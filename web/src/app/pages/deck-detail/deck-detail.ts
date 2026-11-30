@@ -65,7 +65,7 @@ import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/
 import { takeDialogReopen } from '../../shared/dialog-history';
 import { routeTransitionDone } from '../../shared/route-transition';
 import { startScopedTransition } from '../../shared/scoped-transition';
-import { playEnter } from '../../shared/motion';
+import { longJumpStart, playEnter, playHeight } from '../../shared/motion';
 import { SectionBox, anchorScrollDelta, captureAnchor } from '../../shared/deck-detail/view-anchor';
 import { ListItems, restoreListScroll, saveListScrollOnLeave, takeListScroll } from '../../shared/list-scroll';
 
@@ -626,6 +626,10 @@ export class DeckDetail {
     this.jumping = { zone };
     this.setCurrentZone(zone);
     heading.focus({ preventScroll: true });
+    // Brief H-733 S15: a target more than 1.5 screens away is reached by an instant jump to one screen short of it,
+    // then smooth scrolling for the last screen. Short jumps scroll smoothly all the way.
+    const pre = longJumpStart(this.scrollY(), top, win.innerHeight);
+    if (pre !== null && !reduce) win.scrollTo({ top: pre, behavior: 'instant' });
     win.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
     this.armJumpEnd();
   }
@@ -970,7 +974,9 @@ export class DeckDetail {
   /** H-668: a tap (or Enter / Space) on a clamped name shows it in full, or clamps it again. */
   protected toggleName(): void {
     if (!this.nameInteractive()) return;
+    const from = this.nameText()?.nativeElement.offsetHeight ?? 0;
     this.nameExpanded.update((x) => !x);
+    afterNextRender(() => playHeight(this.nameText()?.nativeElement, from), { injector: this.injector });
   }
 
   protected onNameKey(e: KeyboardEvent): void {
@@ -990,7 +996,10 @@ export class DeckDetail {
   }
 
   protected toggleDesc(): void {
+    // Brief H-733 S13: the notes grow and shrink over --dur-med (the clamp can't transition, so the height is animated).
+    const from = this.desc()?.nativeElement.offsetHeight ?? 0;
     this.descExpanded.update((x) => !x);
+    afterNextRender(() => playHeight(this.desc()?.nativeElement, from), { injector: this.injector });
   }
 }
 

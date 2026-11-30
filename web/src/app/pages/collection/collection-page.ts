@@ -1,3 +1,4 @@
+import { playEnter } from '../../shared/motion';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Location } from '@angular/common';
@@ -549,6 +550,11 @@ export class CollectionPage {
   protected setSort(sort: CollectionSort): void {
     this.sort.set(sort);
     this.urlNotice.set(null);
+    // Brief H-733 S12: the new order fades in (the grid only; toolbar and count stay still). Nothing under reduced motion.
+    afterNextRender(
+      () => playEnter(this.gridHost()?.nativeElement, { dur: '--dur-fast', ease: '--ease-out' }),
+      { injector: this.injector },
+    );
   }
 
   protected onDocumentKey(e: KeyboardEvent): void {
