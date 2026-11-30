@@ -193,10 +193,10 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
    - The others are `<button>`s styled as text links (`--color-accent-text`, underline on hover), min-height 32px on desktop / 44px on phones, with `aria-label` "Show OGN-007, 2 copies".
    - Activating one swaps the art, printing line and title focus in place (no animation), keeps the dialog open, and moves focus to the printing line (`tabindex=-1`).
 3. **Locked in** (only when ≥ 1 locked deck holds copies): heading `Locked in`, help line `Decks lock copies by card name, any printing.` (`--font-size-xs` muted).
-   - Rows: `lock` icon (14px, muted) · deck name (a link to `/decks/:id` when that route renders a deck, otherwise plain text) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
+   - Rows: `lock` icon (14px, muted) · deck name (**plain text, as built**: `<span class="deck">` in `card-dialog.ts`, no link; the earlier "a link to `/decks/:id` when that route renders a deck" was not built, H-741; whether to link is Open question 1 below) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
    - Rows are `--space-2` tall gaps with a 1px `--color-border` divider between them.
 4. **Could fit in** (always shown, for every card, runes included, COLL-089): heading `Could fit in`.
-   - Rows: deck name (link as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
+   - Rows: deck name (plain text, as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
    - Order: fully available first, then by deck name.
    - Empty: `None of your decks use this card.`, or `None of your other decks use this card.` when the Locked in section shows (`--font-size-sm` muted; H-086 review).
    - Runes get sections 3 and 4 like any card (COLL-089, H-098); the dialog has no rune-specific line.
@@ -205,6 +205,8 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 **Keyboard:** Tab cycles inside the dialog (focus trap). Escape closes it, and focus returns to
 the tile. On desktop `[` / `]` = Previous / Next card through the current results; the grid
 scrolls so the tile is in view, and focus returns to that tile on close.
+
+**Open question 1 for RJ (H-741, 2026-11-30): "links?"** Should the deck names in this dialog's deck lists link to the deck (`/decks/:id`)? **Default, proposed: no, they stay plain text as built.** If RJ says yes: a builder item adds the links (this section's rows, and the "Decks that need this card" list of SPEC-007 section L when H-723 builds it, which SPEC-015 COPY-074 already specifies as linking to the deck); a link follows OWN-113 (d) and COLL-093 (e): the dialog is in the history stack, and following the link must keep its entry so Back reopens the dialog. The reopen record is already registered (`card-dialog.ts` `reopen`), so no new history work is needed. Until RJ answers nothing is built.
 
 **Motion:** open fades and scales from `.98` to `1` over `--dur-med` with `--ease-enter`. On phones
 it rises 24px instead of scaling. Close fades out over `--dur-fast`. The backdrop is Material's

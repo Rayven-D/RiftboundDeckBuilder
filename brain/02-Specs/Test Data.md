@@ -1,13 +1,13 @@
 ---
 tags: [spec]
 id: SPEC-013
-version: 0.3.1
+version: 0.3.2
 status: review
 depends_on: ["SPEC-007", "SPEC-003", "SPEC-008", "SPEC-010", "SPEC-015"]
 research: ["[[Firestore Data Shape]]", "[[Collection Test Data]]"]
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0004 Hosting (Deferred)]]"]
-board: H-204, H-205, H-252, H-664, H-667, H-672, H-679, H-703, H-719
-as_of: 2026-11-28
+board: H-204, H-205, H-252, H-664, H-667, H-672, H-679, H-703, H-719, H-740
+as_of: 2026-11-30
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
     tier: official
@@ -39,7 +39,7 @@ sources:
 
 **v0.3 (H-719, SPEC-015 COPY-096):** the test data is generated in the **SPEC-015 shape**: test decks hold `copies`, the two locked decks carry per-deck locks (v3), and two reserved test folders hold a few placements (TEST-026, TEST-021); Remove and Replace take them out too; a Load or Remove is 6 writes. Nothing else changed.
 
-**Depends on (v0.2, H-679):** [[My Collection]] 0.18 (COLL-092 guest exception), [[Your Decks Ownership View]] 0.19 (OWN-066), [[Accounts and Sync]] 0.20.1 (SYNC-009 exception, AC 88). Earlier pins: [[My Collection]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Collection Import]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Shared Cards and Lock-in]] 0.6.1 (H-664: the locks are per card name), [[Accounts and Sync]] 0.18.1, [[Firestore Data Shape]], [[Collection Test Data]] (the existing generators). **Consumers:** builder item H-205.
+**Depends on (pins brought to the Spec Index, H-740, 2026-11-30, pin-only; v0.3.2):** [[My Collection]] 0.21 (COLL-092 guest exception), [[Your Decks Ownership View]] 0.25.1 (OWN-066), [[Accounts and Sync]] 0.23.1 (SYNC-009 exception, AC 88), [[Collection Import]] 0.19.2, [[Physical Copies and Folders]] 0.1.3, [[Wishlist]] 0.1.2. The Spec Index changelogs of the versions since the v0.2 pins (SPEC-007 0.18, SPEC-005 0.19, SPEC-010 0.20.1) do not list COLL-092, OWN-066 or SYNC-009 as changed. Pins at v0.2 (H-679): [[My Collection]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Collection Import]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Shared Cards and Lock-in]] 0.6.1 (H-664: the locks are per card name), [[Accounts and Sync]] 0.18.1, [[Firestore Data Shape]], [[Collection Test Data]] (the existing generators). **Consumers:** builder item H-205.
 **BLOCKED (needs research):** none. Nothing here states a game rule; the cards are invented.
 
 ## Purpose
@@ -236,6 +236,7 @@ Nothing blocks the build. Defaults below stand unless RJ answers (the spec-write
 8. **Guest Load on Home or Tournaments:** not offered (RJ asked for the places where the sign-in panel shows). Default: Collection and Decks only.
 
 ## Changelog
+- 0.3.2 (2026-11-30, H-740; text only, pin-only): the "Depends on" pins now match the Spec Index (SPEC-007 0.21, SPEC-005 0.25.1, SPEC-010 0.23.1, SPEC-003 0.19.2, SPEC-015 0.1.3, SPEC-016 0.1.2), see [[Validation H-735 H-690]]. No requirement changed; no builder item.
 - 0.3.1 (2026-11-28, H-719; [[Wishlist]] SPEC-016 0.1; text only, no change to what the generator makes): new TEST-027, test data never touches the Wishlist (no entries, no count change, no automatic update on a test Load, Change set, Remove or Replace). Builder: a test in the SPEC-016 build that a test Load leaves the wishlist unchanged.
 - 0.3 (2026-11-28, H-719; the test-data follow-up of [[Physical Copies and Folders]] COPY-096; small pass, behaviour change for the generator): new TEST-026 (test decks hold `copies`, two reserved test folders with placements and `copiesMigratedAt` set, no over-count, guest form in memory); TEST-021 (one `DeckLock` per locked deck, `StoredDeckLocks` v3, replaces per-name locks), TEST-020 (4), TEST-050 (4) and its dialog text (folders named); write count per Load or Remove 5 → 6; pins SPEC-015 0.1, SPEC-010 0.22. The RJ-approved guest banner and every other requirement are unchanged. Builder: the generator, Load, Remove and the guest loader (SPEC-015 builder item 5).
 - 0.2 (2026-11-26, H-679, RJ 2026-11-26, chat, quoted in the Summary and section G; behaviour change, so a minor bump): TEST-001 rewritten (signed-in unchanged; signed-out guest Load added; lost session and first sync offer none). **New section G, TEST-060…TEST-068:** guest test data is held in memory only (no `localStorage`, `sessionStorage`, IndexedDB, cookie, cache, sync log, `firebase` load or Firestore access), cleared by reload, tab close or leaving the app; the **Load test data** button sits in the sign-in panel on Collection and Decks; Collection, Decks, Deck detail and lock / unlock work as with test data; imports and Tournaments' Add controls stay sign-in only; a not-saved banner (wording proposed); Remove and Change set work; signing in discards guest data (RJ's decision); banner wording RJ-approved; `testDataEnabled` hides it; privacy notice unchanged. **New section H, TEST-070:** bug fix, the catalog re-resolves whenever the test marker changes (first sync done, test data loaded or removed, sign-in or sign-out). New ACs 19 to 27; Open questions 6 to 8; pins SPEC-007 0.18, SPEC-005 0.19, SPEC-010 0.20.1. Builder item H-679.

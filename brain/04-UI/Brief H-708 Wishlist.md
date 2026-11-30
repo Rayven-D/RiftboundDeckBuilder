@@ -2,7 +2,7 @@
 title: Brief H-708 - Wishlist tab, Add missing to wishlist, "Needed for" chip, desktop card sidebar (builds H-728, H-729)
 status: ready (final brief, 2026-11-29). Behaviour is RJ's and the spec's; the visual design is the ui-engineer's recommendation. Items marked "default, proposed" are not RJ's words.
 board: H-708 (brief); builds H-728 (Wishlist page, tab, details) and H-729 (Deck detail button)
-source: "[[Direction H-708 Wishlist]] (draft, input only); [[Wishlist]] SPEC-016 v0.1.1 (current: WISH-001…095); [[Your Decks Ownership View]] OWN-152; [[Accounts and Sync]] SYNC-150 (g)/(h) (tabs), SYNC-161/162 (notices); RJ's answers (H-709, 2026-11-28, chat) in [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §4 and 'RJ answers' part 1 items 3 and 5, part 2 item 8; [[Brief H-698 Card Dialog Mobile]] (the sheet chrome this reuses); [[Design Direction]]; [[Decks Components]] §4, §11, §12"
+source: "[[Direction H-708 Wishlist]] (draft, input only); [[Wishlist]] SPEC-016 v0.1.2 (current: WISH-001…095; pin-only 2026-11-30, H-742: WISH-004 (b) and WISH-020 now say the count line is the polite live region, as this brief's §3.1); [[Your Decks Ownership View]] OWN-152; [[Accounts and Sync]] SYNC-150 (g)/(h) (tabs), SYNC-161/162 (notices); RJ's answers (H-709, 2026-11-28, chat) in [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §4 and 'RJ answers' part 1 items 3 and 5, part 2 item 8; [[Brief H-698 Card Dialog Mobile]] (the sheet chrome this reuses); [[Design Direction]]; [[Decks Components]] §4, §11, §12"
 date: 2026-11-29
 tags: [ui, brief, rj-requested, wishlist, final]
 ---

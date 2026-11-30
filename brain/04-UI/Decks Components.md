@@ -419,15 +419,13 @@ order, for `[` / `]`).
      `Owned for decks: 2` (+ ` (1 more excluded from decks)`), `Locked by other decks: 1`,
      `Available to this deck: 1` (+ ` (1 extra)` when `extra > 0`), `This deck needs: 3`, and when this
      name is locked in this deck `Locked in by this deck: 3` (v0.6: per name, not only in a locked deck).
-     **Lock control (v0.6, H-664, RJ 2026-11-26: "the card dialog (full card info) only"):** directly
-     below these lines, one outlined button, 44 px target, `lock` icon + **`Lock these copies`**, or
-     `lock_open` + **`Unlock these copies`** when `CardAvailability.nameLocked` (labels RJ-approved as built, 2026-11-26;
-     SPEC-008 Open question 9). Pressing it while locking is blocked shows the "Can't lock. ..." notice (SPEC-008 SHARE-096, SHARE-097). Disabled with `aria-disabled="true"` (focusable) and `aria-describedby`
-     a visible muted line, using the SPEC-008 SHARE-081 text of `canLockName()`: **`Lock needs every
-     copy available: 2 of 3`** / `This deck is read-only` / `Locked decks could not be read` /
-     `Ownership unavailable`; hidden for an unknown card. Press: the name lock is saved at once, no
-     confirmation; failure shows `Couldn't save the lock. Try again.`; the label and the tile's lock icon
-     change with no reload. A failed press never closes the dialog.
+     **Lock control: withdrawn (H-740, 2026-11-30).** The per-name "Lock these copies" / "Unlock these copies" button of v0.6
+     (H-664, SPEC-008 SHARE-080…097, RJ 2026-11-26) is gone: SPEC-005 0.23 withdrew OWN-121 and SPEC-015 made locks per deck only (RJ
+     2026-11-28, ADR-0010 §3). The card dialog has **no lock control**; the deck's lock is the icon toggle after the deck name (SPEC-005
+     OWN-116, OWN-144), and a tile or row shows no per-name lock icon (SPEC-005 AC 63). The lines above (Owned for decks, Locked by
+     other decks, Available to this deck, Locked in by this deck) are the SPEC-008 wording; **SPEC-005 OWN-142 replaces them** ("In this
+     deck: 1 of 2", the printings held, "1 more in Showcase (not used for decks)", "2 more are in Jinx Aggro", with Move here;
+     AC 60). This section's other lines stay as written until the builder's deck-side copies item restates them.
   2. **Your printings** – group `Counts toward this deck` (`printingsOwned`) and group `Owned ·
      excluded from decks` (`excludedPrintings`, each row + ` · Collector`). Row: `OGN-012 ×1`,
      `OGN-012a Foil ×1`, `Printing not specified ×2`, `Printing no longer found (OGN-005) ×1`. Each
@@ -549,7 +547,7 @@ Desktop: the opened version (the current one by default) in a sticky 24rem panel
 7. A **damaged** history (a delta that does not fit the cards) shows "Can't create a deck from this version." in the
    panel and refuses fork and restore ("Can't restore this version." is the builder's wording).
 
-## 19. Deck formats: Standard and 2v2 (H-720, built 2026-11-30; SPEC-002 0.8.1 LEGAL-F08, SPEC-005 OWN-149…151, SPEC-006 DECK-117/118)
+## 19. Deck formats: Standard and 2v2 (H-720, built 2026-11-30; SPEC-002 0.8.2 LEGAL-F08, SPEC-005 OWN-149…151, SPEC-006 DECK-117/118)
 As built, from [[Brief H-706 Search and Deck Editor]] B3 / B4 and the existing Decks patterns (no new brief):
 - **Deck detail title row:** `.deck-title` wraps the `h1` (the name only) and `.deck-format`, the main format's
   `FormatDef.name` ("Standard" / "2v2") as plain muted `--font-size-sm` text after the name, baseline-aligned, wrapping

@@ -2,7 +2,7 @@
 title: Brief H-707 - Collection folders, places and moving copies (build H-723)
 status: ready (final brief, 2026-11-29; behaviour is the specs' and RJ's, the visual design and anything marked "default, proposed" is ui-engineer's recommendation)
 board: H-707 (brief), H-723 (build)
-source: "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §3 and 'RJ answers' parts 1 and 2 (RJ 2026-11-28, chat); [[Physical Copies and Folders]] SPEC-015 0.1.2 (COPY-001…026, 040…044, 070…076, 094, 104); [[My Collection]] SPEC-007 0.20.2 (COLL-101, 103, 111…119); [[Card Search and Filters]] SPEC-014 SEARCH-035; draft [[Direction H-707 Collection Folders]]; [[Design Direction]]; [[Collection Components]]; [[Brief H-698 Card Dialog Mobile]]; [[Brief H-706 Search and Deck Editor]] (shared search, Part A)"
+source: "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §3 and 'RJ answers' parts 1 and 2 (RJ 2026-11-28, chat); [[Physical Copies and Folders]] SPEC-015 0.1.3 (COPY-001…026, 040…044, 070…076, 094, 104; pin-only 2026-11-30, H-742: COPY-021 and COPY-041 (b) now agree with this brief); [[My Collection]] SPEC-007 0.21 (COLL-101, 103, 111…119; the earlier pin "0.20.2" named a version that does not exist); [[Card Search and Filters]] SPEC-014 0.4.2 SEARCH-035 and SEARCH-038 (the "Excluded from decks" chip); draft [[Direction H-707 Collection Folders]]; [[Design Direction]]; [[Collection Components]]; [[Brief H-698 Card Dialog Mobile]]; [[Brief H-706 Search and Deck Editor]] (shared search, Part A)"
 date: 2026-11-29
 tags: [ui, brief, rj-requested, collection, folders]
 ---

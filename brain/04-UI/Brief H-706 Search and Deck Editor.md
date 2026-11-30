@@ -2,7 +2,7 @@
 title: Brief H-706 - Card search with filters, the deck editor and New deck (build H-710, H-711)
 status: ready (final brief, 2026-11-29; behaviour is the specs' and RJ's, the visual design and anything marked "default, proposed" is ui-engineer's recommendation)
 board: H-706 (brief), H-710 (search on Collection), H-711 (deck editor and New deck)
-source: "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §1, §2 and 'RJ answers' parts 1 to 6 (RJ 2026-11-28, chat); [[Card Search and Filters]] SPEC-014 0.4.1; [[Deck Import]] SPEC-006 0.23.1 sections P and Q; [[Your Decks Ownership View]] SPEC-005 0.24.1 (OWN-122…128, OWN-138, OWN-140…149); [[Physical Copies and Folders]] SPEC-015 0.1.2 (COPY-035, COPY-077); draft [[Direction H-706 Search and Deck Editor]]; [[Design Direction]]; [[Collection Components]]; [[Decks Components]]; [[Brief H-698 Card Dialog Mobile]]; [[Brief H-733 Motion Fluidity]]"
+source: "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] §1, §2 and 'RJ answers' parts 1 to 6 (RJ 2026-11-28, chat); [[Card Search and Filters]] SPEC-014 0.4.2 (pin-only 2026-11-30, H-742: SEARCH-060, SEARCH-070 and AC 13 now agree with this brief's Cost rows and `energy=` keys); [[Deck Import]] SPEC-006 0.24 sections P and Q (pin-only, H-742, H-746); [[Your Decks Ownership View]] SPEC-005 0.25.1 (OWN-122…128, OWN-138, OWN-140…149; pin-only); [[Physical Copies and Folders]] SPEC-015 0.1.3 (COPY-035, COPY-077; pin-only); draft [[Direction H-706 Search and Deck Editor]]; [[Design Direction]]; [[Collection Components]]; [[Decks Components]]; [[Brief H-698 Card Dialog Mobile]]; [[Brief H-733 Motion Fluidity]]"
 date: 2026-11-29
 tags: [ui, brief, rj-requested, search, deck-editor]
 ---
