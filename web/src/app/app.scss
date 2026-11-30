@@ -145,6 +145,16 @@
   &:focus {
     outline: none;
   }
+
+  /* Brief H-733 S14: the very first page. While its lazy chunk loads, <main> keeps a screen of height so the footer
+   * never shows mid-screen; the page then fades in once (no rise). Home keeps its own entrance. Reduced motion: the
+   * global block ends the fade at once. */
+  &.cold {
+    min-height: calc(100svh - var(--header-height));
+  }
+
+  /* The fade itself is in styles.scss (".site-main.cold > router-outlet + *"): this stylesheet is encapsulated and
+   * can't reach the routed component's host element. */
 }
 
 /* ---- Footer (Brief H-247 F1, SYNC-104 e, LOG-010): slim, one row on the header's content edges ---- */

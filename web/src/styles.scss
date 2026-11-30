@@ -623,7 +623,8 @@ h1 {
 
   .card-image,
   .legend-art {
-    transition: transform var(--dur-slow) var(--ease-out);
+    /* Brief H-733 S15: the return after the pointer leaves is --dur-med; only the zoom-in (below) takes --dur-slow. */
+    transition: transform var(--dur-med) var(--ease-out);
   }
 }
 
@@ -641,6 +642,7 @@ h1 {
   .zoom-art:hover {
     .card-image,
     .legend-art {
+      transition-duration: var(--dur-slow);
       transform: scale(1.03);
     }
   }
@@ -1016,6 +1018,12 @@ html.vt-theme::view-transition-new(*) {
       transform: none;
     }
   }
+}
+
+/* Brief H-733 S14: the first page fades in once on a cold load (opacity only, no rise). The routed component's host is
+ * outside the app component's encapsulated styles, so the rule lives here. Home keeps its own entrance. */
+.site-main.cold > router-outlet + *:not(app-home-page) {
+  animation: fade-in var(--dur-med) var(--ease-enter) both;
 }
 
 /* Brief H-733 S7: notices (at the top, H-671) come down 8 px from under the header and fade in on --dur-med, and leave

@@ -1,6 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, skip, take } from 'rxjs';
+import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountMenu } from './core/sync/account-menu';
 import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
@@ -23,6 +25,32 @@ interface TabItem extends NavItem {
   host: { '(window:scroll)': 'onScroll()' },
 })
 export class App {
+  /**
+   * Brief H-733 S14: true for the first page only (the first paint, which skips the route transition). `.cold` makes
+   * `<main>` keep a viewport of height and fades that page in once (app.scss). Cleared when that fade ends or on the
+   * second navigation, so later pages are left to the route transition.
+   */
+  protected readonly cold = signal(true);
+
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationStart),
+        skip(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.cold.set(false));
+    // The fade may not run at all (reduced motion, Home), so `animationend` is not enough: clear it a moment after the
+    // first page has rendered, once the fade (--dur-med, 220 ms) is over.
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        take(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => setTimeout(() => this.cold.set(false), 400));
+  }
+
   /** Main tabs. There is no Import page (SYNC-159): each import opens from its own page. */
   protected readonly nav: NavItem[] = [
     { path: '/decks', label: 'Decks' },

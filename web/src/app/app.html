@@ -29,7 +29,14 @@
   </div>
 </header>
 
-<main #main id="main" class="site-main" tabindex="-1">
+<main
+  #main
+  id="main"
+  class="site-main"
+  [class.cold]="cold()"
+  tabindex="-1"
+  (animationend)="cold.set(false)"
+>
   <router-outlet />
 </main>
 
