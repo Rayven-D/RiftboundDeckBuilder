@@ -1,0 +1,241 @@
+<div class="toolbar" [class.toolbar--stuck]="stuck()" [class.toolbar--phone]="phone()">
+  <div class="row row--field">
+    <div class="search">
+      <app-icon name="search" class="search-icon" />
+      <input
+        #field
+        type="search"
+        [placeholder]="label()"
+        [attr.aria-label]="label()"
+        autocomplete="off"
+        [value]="draft()"
+        [disabled]="disabled()"
+        (input)="onInput(field.value)"
+        (keydown)="onFieldKey($event)"
+      />
+      @if (draft()) {
+        <button type="button" class="clear" aria-label="Clear search" (click)="clear()">
+          <app-icon name="close" />
+        </button>
+      }
+    </div>
+    @if (phone()) {
+      <!-- SEARCH-053: one Filters button at 40rem and below, named "Filters, <n> active" when n > 0. -->
+      <button
+        type="button"
+        class="icon-button filters-button"
+        [attr.aria-label]="filtersLabel()"
+        aria-haspopup="dialog"
+        [disabled]="disabled()"
+        (click)="openSheet()"
+      >
+        <app-icon name="filter_list" />
+        @if (activeFilters() > 0) {
+          <span class="badge" aria-hidden="true">{{ activeFilters() }}</span>
+        }
+      </button>
+      @if (sorts().length > 1) {
+        <button
+          type="button"
+          class="icon-button sort-button"
+          aria-label="Sort by"
+          aria-haspopup="menu"
+          [disabled]="disabled()"
+          [matMenuTriggerFor]="sortMenu"
+        >
+          <app-icon name="sort" />
+        </button>
+        <mat-menu #sortMenu="matMenu" xPosition="before">
+          @for (s of sorts(); track s.value) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="sort() === s.value"
+              (click)="setSort(s.value)"
+            >
+              <span class="check" aria-hidden="true">{{ sort() === s.value ? '✓' : '' }}</span>{{ s.label }}
+            </button>
+          }
+        </mat-menu>
+      }
+    } @else if (sorts().length > 1) {
+      <div class="sort">
+        <span class="sort-label" id="sort-label">Sort by</span>
+        <mat-select
+          class="sort-select"
+          aria-labelledby="sort-label"
+          [value]="sort()"
+          [disabled]="disabled()"
+          (valueChange)="setSort($event)"
+        >
+          @for (s of sorts(); track s.value) {
+            <mat-option [value]="s.value">{{ s.label }}</mat-option>
+          }
+        </mat-select>
+      </div>
+    }
+  </div>
+
+  @if (!phone()) {
+    <!-- Brief A2 row 2: one button per group with data (SEARCH-004); each opens a menu that applies at once. -->
+    <div class="row row--groups" role="group" aria-label="Filters">
+      @for (b of buttons(); track b.id) {
+        @let n = count(b);
+        <button
+          type="button"
+          class="filter-button"
+          [class.filter-button--active]="n > 0"
+          [attr.data-group]="b.id"
+          [disabled]="disabled()"
+          [matMenuTriggerFor]="menu"
+        >
+          {{ b.label }}@if (n > 0) {<span class="n"> · {{ n }}</span>}<app-icon name="expand_more" />
+        </button>
+        <mat-menu #menu="matMenu" class="search-menu">
+          @for (s of b.sections; track $index) {
+            @if (s.kind === 'rules') {
+              <p class="menu-heading" aria-hidden="true">Rules text</p>
+              <button
+                mat-menu-item
+                type="button"
+                role="menuitemcheckbox"
+                class="menu-row"
+                [attr.aria-checked]="filters().includeRulesText"
+                (click)="toggleRules($event)"
+              >
+                <span class="box" [class.box--on]="filters().includeRulesText" aria-hidden="true">
+                  @if (filters().includeRulesText) {
+                    <app-icon name="check" />
+                  }
+                </span>
+                <span class="row-label">Include rules text</span>
+              </button>
+            } @else {
+              @let g = s.group;
+              @if (b.sections.length > 1) {
+                <p class="menu-heading" aria-hidden="true">{{ g.label }}</p>
+              }
+              @if (g.id === 'domain' || g.id === 'kw') {
+                <!-- SEARCH-021 / SEARCH-028: the group's mode, a two-option radio pair at the top. -->
+                @let modes = g.id === 'domain' ? domainModes : kwModes;
+                @let mode = g.id === 'domain' ? filters().domain.mode : filters().kw.mode;
+                <div class="modes">
+                  @for (m of modes; track m.value) {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      role="menuitemradio"
+                      class="mode"
+                      [class.mode--on]="mode === m.value"
+                      [attr.aria-checked]="mode === m.value"
+                      (click)="setMode($event, g.id, m.value)"
+                    >
+                      {{ m.label }}
+                    </button>
+                  }
+                </div>
+              }
+              @if (g.id === 'kw') {
+                <input
+                  #kw
+                  class="menu-filter"
+                  type="text"
+                  placeholder="Filter keywords"
+                  aria-label="Filter keywords"
+                  autocomplete="off"
+                  [value]="kwFilter()"
+                  (input)="kwFilter.set(kw.value)"
+                  (click)="stop($event)"
+                  (keydown)="onKwKey($event)"
+                />
+              }
+              @switch (g.kind) {
+                @case ('choice') {
+                  @for (o of g.options; track o.value) {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      role="menuitemradio"
+                      class="menu-row"
+                      [attr.aria-checked]="choice(g.id) === o.value"
+                      (click)="setChoice($event, g.id, o.value)"
+                    >
+                      <span class="radio" [class.radio--on]="choice(g.id) === o.value" aria-hidden="true"></span>
+                      <span class="row-label">{{ o.label }}</span>
+                      <span class="row-count">{{ o.count }}</span>
+                    </button>
+                  }
+                }
+                @case ('stat') {
+                  <!-- SEARCH-026: number chips; a contiguous run of selected numbers becomes one chip. -->
+                  <div class="numbers" role="group" [attr.aria-label]="g.label">
+                    @for (o of g.options; track o.value) {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        role="menuitemcheckbox"
+                        class="num"
+                        [class.num--on]="isOn(g.id, o.value)"
+                        [class.num--wide]="o.value === '_unknown'"
+                        [attr.aria-checked]="isOn(g.id, o.value)"
+                        [attr.aria-label]="statName(g, o)"
+                        (click)="toggle($event, g.id, o.value)"
+                      >
+                        {{ o.label }}
+                        @if (isOn(g.id, o.value)) {
+                          <app-icon name="check" class="num-check" />
+                        }
+                      </button>
+                    }
+                  </div>
+                }
+                @default {
+                  @for (o of options(g); track o.value) {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      role="menuitemcheckbox"
+                      class="menu-row"
+                      [attr.aria-checked]="isOn(g.id, o.value)"
+                      (click)="toggle($event, g.id, o.value)"
+                    >
+                      <span class="box" [class.box--on]="isOn(g.id, o.value)" aria-hidden="true">
+                        @if (isOn(g.id, o.value)) {
+                          <app-icon name="check" />
+                        }
+                      </span>
+                      <span class="row-label">{{ o.label }}</span>
+                      <span class="row-count">{{ o.count }}</span>
+                    </button>
+                  }
+                }
+              }
+            }
+          }
+        </mat-menu>
+      }
+    </div>
+  }
+
+  @if (chips().length > 0) {
+    <!-- SEARCH-050: every active option as a removable chip, then Clear all (the typed name stays). -->
+    <div class="row row--chips" [class.row--scroll]="phone()">
+      @for (c of chips(); track c.key; let i = $index) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-label]="'Remove filter: ' + c.text"
+          (click)="remove(c, i)"
+        >
+          <span>{{ c.text }}</span><app-icon name="close" />
+        </button>
+      }
+      <button type="button" class="clear-all" (click)="clearAll()">Clear all</button>
+    </div>
+  }
+
+  @if (countText() !== null) {
+    <p class="count-line" [id]="countId()" role="status" aria-live="polite">{{ countText() }}</p>
+  }
+</div>

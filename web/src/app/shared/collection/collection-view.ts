@@ -8,7 +8,6 @@
  * - Locks are per card name (SHARE-002): the lock summary belongs to the card and is shown on every
  *   printing tile of it, never allocated to a printing (brief §4).
  */
-import { nameKey } from '../../core/cards/name-key';
 import {
   availability,
   banStatus,
@@ -35,6 +34,8 @@ import type {
   VariantKind,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { nameMatcher as searchNameMatcher } from '../search/card-search';
+import type { SearchItem } from '../search/card-search';
 
 // ---------------------------------------------------------------- shapes
 
@@ -279,12 +280,11 @@ export const SORTS: readonly { value: CollectionSort; label: string }[] = [
   { value: 'copies', label: 'Copies' },
 ];
 
-/** COLL-040: every space-separated token of `nameKey(query)` is a substring of the cardKey. */
-export function nameMatcher(query: string): ((cardKey: CardKey) => boolean) | null {
-  const tokens = nameKey(query).split(' ').filter(Boolean);
-  if (tokens.length === 0) return null;
-  return (cardKey) => tokens.every((t) => cardKey.includes(t));
-}
+/**
+ * COLL-040 / SPEC-001 CARD-038: every token of `nameKey(query)` (or of `looseKey(query)`, a leading "a" / "the"
+ * dropped) is a substring of the cardKey. The one matcher of SPEC-014 SEARCH-010.
+ */
+export const nameMatcher = searchNameMatcher;
 
 /** COLL-034 name comparison: locale `en`, base sensitivity, numeric segments. */
 const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
@@ -299,10 +299,31 @@ export function queryTiles(
   sort: CollectionSort,
 ): CollectionTile[] {
   const match = nameMatcher(query);
-  const out = match ? tiles.filter((t) => match(t.cardKey)) : [...tiles];
+  return sortTiles(match ? tiles.filter((t) => match(t.cardKey)) : tiles, sort);
+}
+
+/** One of the three sorts (COLL-108 (b)) over already filtered tiles; ties keep the default order. */
+export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort): CollectionTile[] {
+  const out = [...tiles];
   if (sort === 'name')
     out.sort((a, b) => nameCollator.compare(a.name, b.name) || a.order - b.order);
   else if (sort === 'copies') out.sort((a, b) => b.count - a.count || a.order - b.order);
+  return out;
+}
+
+/**
+ * SPEC-014 Collection host base set (SEARCH-061, COLL-111 (b)): one item per tile, matched per entry. A printing entry
+ * carries its own printing; unassigned and missing-printing entries carry none, so their printing-level fields are
+ * Unknown (SEARCH-002, COLL-012).
+ */
+export function searchItems(view: CollectionView, printings: Readonly<Record<PrintingId, Printing>>): SearchItem[] {
+  const out: SearchItem[] = [];
+  for (const t of view.tiles) {
+    const card = view.cards.get(t.cardKey)?.card;
+    if (!card) continue;
+    const p = t.kind === 'printing' && t.printingId ? printings[t.printingId] : undefined;
+    out.push({ id: t.entryId, card, printings: p ? [p] : [] });
+  }
   return out;
 }
 

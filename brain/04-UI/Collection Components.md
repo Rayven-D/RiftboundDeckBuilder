@@ -77,6 +77,17 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
+[[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
+plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
+with Clear all. Where the build departs from the brief (for RJ / ui-engineer to confirm):
+- The **count line stays in the page header** (§1, COLL-010), not under the chips; it is still the only live region.
+- The Filters button uses the existing `filter_list` icon (no `tune` glyph added).
+- In the phone sheet every option (Set and Keywords too) is a wrap-around toggle chip, not checkbox rows.
+- Desktop Keywords menu: its "Filter keywords" field is reachable by pointer only (a `mat-menu` moves focus through
+  its items and closes on Tab); the keyword rows themselves are keyboard reachable. Hidden on real data until H-020.
+- No `/styleguide` preview of the bar with every group populated yet.
+
 ## 3. Count badge, `app-count-badge`
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3).
 - **Position:** absolute, top-right of the art, inset `--space-1` (4px). Above the art, below the focus ring.

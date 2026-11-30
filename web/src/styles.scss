@@ -411,6 +411,12 @@ html {
   }
 }
 
+/* H-710 (Brief H-706 A3): the search filter menus scroll on their own, at most min(28rem, 70vh) tall. */
+.mat-mdc-menu-panel.search-menu {
+  max-height: min(28rem, 70vh);
+  max-width: min(22rem, calc(100vw - 2 * var(--content-gutter)));
+}
+
 /*
  * H-176 / H-245 (SPEC-007 COLL-094 d, e; SPEC-005 OWN-094; Brief H-175 F4, F5; Brief H-245 D2, D3): while a page shows
  * its floating button (`app-page-fab` sets html.has-fab), (1) the page reserves the button's room above the footer,

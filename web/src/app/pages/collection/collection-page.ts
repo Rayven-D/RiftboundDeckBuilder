@@ -24,9 +24,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { MatOption, MatSelect } from '@angular/material/select';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
@@ -60,14 +58,30 @@ import {
   gridMove,
   ignoredNotice,
   parseUrlQuery,
-  queryTiles,
   queryUnresolved,
   rowHeightFor,
+  searchItems,
   showingLine,
   sortFromStored,
+  sortTiles,
   storedSort,
   urlParams,
 } from '../../shared/collection/collection-view';
+import { CardSearchBar } from '../../shared/search/card-search-bar';
+import {
+  CardFilters,
+  CardSearchInput,
+  FILTER_PARAM_KEYS,
+  NO_MATCH_FILTERS,
+  buildGroups,
+  emptyFilters,
+  filterParams,
+  filterRecord,
+  hasFilters,
+  matchItems,
+  parseFilterParams,
+  pruneFilters,
+} from '../../shared/search/card-search';
 import { exportCollectionCsv } from '../../shared/collection/export-csv';
 import { EmptyState } from '../../shared/empty-state';
 import { FileDrop } from '../../shared/import/file-drop';
@@ -97,7 +111,6 @@ export const COLLECTION_EMPTY = {
 const COLLECTION_TILES: ListItems = { selector: '[data-entry]', key: (el) => el.getAttribute('data-entry') };
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
-const SEARCH_DEBOUNCE_MS = 150;
 const SKELETON_DELAY_MS = 200;
 
 /** Not in SPEC-013: a local store write failed during Remove (storage full or a newer-schema area). */
@@ -106,12 +119,34 @@ const MESSAGE_REMOVE_FAILED = "Couldn't remove test data. Reload the page and tr
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
 
-/** `q=…&sort=…` with defaults left out (encodeURIComponent, so a space is `%20`). */
-function queryString(params: { q: string | null; sort: string | null }): string {
-  return Object.entries(params)
-    .filter((e): e is [string, string] => e[1] !== null)
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join('&');
+/**
+ * `q=…&sort=…` then the SPEC-014 filter keys (SEARCH-070), defaults left out (encodeURIComponent, so a space is `%20`;
+ * filter values are already encoded and comma-joined).
+ */
+function queryString(params: { q: string | null; sort: string | null }, filters: readonly [string, string][]): string {
+  return [
+    ...Object.entries(params)
+      .filter((e): e is [string, string] => e[1] !== null)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`),
+    ...filters.map(([k, v]) => `${k}=${v}`),
+  ].join('&');
+}
+
+/** Raw filter params as pairs in SEARCH-070 order, values encoded per item (for params not applied yet). */
+function rawPairs(record: Readonly<Record<string, string>>): [string, string][] {
+  return FILTER_PARAM_KEYS.filter((k) => k in record).map((k) => [
+    k,
+    record[k].split(',').map(encodeURIComponent).join(','),
+  ]);
+}
+
+/** The remembered filter keys (SEARCH-071), or null when the record holds none or something unreadable. */
+function storedFilters(v: unknown): Record<string, string> | null {
+  if (!v || typeof v !== 'object') return null;
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v as Record<string, unknown>))
+    if (typeof val === 'string' && FILTER_PARAM_KEYS.includes(k)) out[k] = val;
+  return Object.keys(out).length ? out : null;
 }
 
 /** Local calendar date as `YYYY-MM-DD` (SPEC-002 LEGAL-R02 "today"). */
@@ -151,11 +186,7 @@ interface Loaded {
     CdkVirtualScrollableWindow,
     CdkFixedSizeVirtualScroll,
     CdkVirtualForOf,
-    MatSelect,
-    MatOption,
-    MatMenu,
-    MatMenuItem,
-    MatMenuTrigger,
+    CardSearchBar,
     MatIconButton,
     MatButton,
   ],
@@ -185,14 +216,19 @@ export class CollectionPage {
   private readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
 
-  // ---- query (search is debounced; the count line and results follow `query`)
-  protected readonly text = signal('');
+  // ---- query (the search field debounces; the count line and results follow `query`)
   protected readonly query = signal('');
+  /** SPEC-014 Collection host filters (COLL-111). */
+  protected readonly filters = signal<CardFilters>(emptyFilters());
+  /** Filter params read from the URL or memory before the card data is in; applied once the groups are known. */
+  private pendingFilters: Record<string, string> | null = null;
+  /** `sort` values ignored while the filter params wait (one COLL-062 notice counts both). */
+  private sortIgnored = 0;
+  protected readonly noMatchFilters = NO_MATCH_FILTERS;
   protected readonly sort = signal<CollectionSort>('set');
   protected readonly sortLabel = computed(
     () => SORTS.find((s) => s.value === this.sort())?.label ?? '',
   );
-  private debounce: ReturnType<typeof setTimeout> | undefined;
   private queryReady = false;
 
   protected readonly urlNotice = signal<string | null>(null);
@@ -226,21 +262,48 @@ export class CollectionPage {
   /** View-state saves run one after another, so the last query always wins (H-086 review 4). */
   private saveChain: Promise<void> = Promise.resolve();
 
+  /** SPEC-014 SEARCH-061: the Collection host's base set is the user's entries (owned-only, no Owned group). */
+  protected readonly searchInput = computed((): CardSearchInput | null => {
+    const loaded = this.loaded();
+    if (!loaded) return null;
+    const v = loaded.view;
+    return {
+      host: 'collection',
+      items: searchItems(v, loaded.ownership.catalog.printings),
+      sets: loaded.ownership.catalog.sets,
+      banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
+    };
+  });
+  /** Groups with data (SEARCH-004): a group the entries have no values for has no button, menu, chip or URL key. */
+  protected readonly groups = computed(() => {
+    const input = this.searchInput();
+    return input ? buildGroups(input) : [];
+  });
+  protected readonly filtering = computed(() => hasFilters(this.filters()));
   protected readonly results = computed(() => {
     const v = this.view();
-    return v ? queryTiles(v.tiles, this.query(), this.sort()) : [];
+    const input = this.searchInput();
+    if (!v || !input) return [];
+    const ids = new Set(matchItems(input, this.groups(), { ...this.filters(), text: this.query() }));
+    return sortTiles(v.tiles.filter((t) => ids.has(t.entryId)), this.sort());
   });
+  /** COLL-015: the name search applies to unresolved cards; they have no card data, so no filter can match them. */
   protected readonly unresolved = computed(() => {
     const v = this.view();
-    return v ? queryUnresolved(v.unresolved, this.query()) : [];
+    return v && !this.filtering() ? queryUnresolved(v.unresolved, this.query()) : [];
   });
   protected readonly countText = computed(() => {
     const v = this.view();
     if (!v) return '';
-    return this.query().trim()
+    return this.query().trim() || this.filtering()
       ? showingLine(this.results().length, v.tiles.length)
       : countLine(v.totals.copies, v.totals.cards);
   });
+  /** The phone sheet's live "Show n cards" (SEARCH-053): tiles a pending filter set would show with today's text. */
+  protected readonly countMatches = (f: CardFilters): number => {
+    const input = this.searchInput();
+    return input ? matchItems(input, this.groups(), { ...f, text: this.query() }).length : 0;
+  };
   private readonly indexOf = computed(() => new Map(this.results().map((t, i) => [t.entryId, i])));
 
   // ---- layout
@@ -276,7 +339,7 @@ export class CollectionPage {
   // ---- roving focus (brief §7)
   protected readonly activeIndex = signal(0);
   private readonly gridHost = viewChild<ElementRef<HTMLElement>>('gridHost');
-  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly search = viewChild(CardSearchBar);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   protected readonly stuck = signal(false);
   private dialogOpen = false;
@@ -291,7 +354,7 @@ export class CollectionPage {
     // URL ↔ query (COLL-060…063): URL wins; without params the remembered query comes back.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
       if (!this.addHandled) this.addParam = p.get(IMPORT_PARAMS.collection);
-      void this.applyUrl(p.get('q'), p.get('sort'));
+      void this.applyUrl(p);
     });
     // SYNC-159 (c) / COLL-094 (h): `?add=1` opens the dialog once the page can import (list or empty state) and is
     // then removed from the address without a history entry; a page that cannot import (unreadable store, no card
@@ -308,12 +371,27 @@ export class CollectionPage {
         if (decision === 'open') afterNextRender(() => this.openWhenFree(), { injector: this.injector });
       });
     });
+    // SEARCH-043 / SEARCH-063: once the groups are known (and whenever the data changes them) the query is checked
+    // against them: waiting URL or remembered params are applied, values no longer offered are dropped with the notice.
+    effect(() => {
+      const groups = this.groups();
+      if (!this.view()) return;
+      untracked(() => {
+        if (this.pendingFilters) return this.applyPendingNow();
+        const cur = this.filters();
+        const pruned = pruneFilters(cur, groups);
+        if (JSON.stringify(filterRecord(pruned.filters)) === JSON.stringify(filterRecord(cur))) return;
+        this.filters.set(pruned.filters);
+        if (pruned.dropped) this.showIgnored(pruned.dropped);
+      });
+    });
     effect(() => {
       const q = this.query();
       const sort = this.sort();
+      const filters = this.filters();
       if (!this.queryReady) return;
       untracked(() => {
-        this.persistQuery(q, sort);
+        this.persistQuery(q, sort, filters);
         // COLL-093 (d), but never while a COLL-093 (e) Back restore is still waiting for the rows.
         if (this.restoreScroll === null) this.scrollListToTop();
       });
@@ -357,7 +435,6 @@ export class CollectionPage {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       removeEventListener('storage', onStorage);
-      clearTimeout(this.debounce);
     });
 
     void this.load(true);
@@ -462,32 +539,62 @@ export class CollectionPage {
 
   // ---------------------------------------------------------------- query and URL
 
-  private async applyUrl(q: string | null, sort: string | null): Promise<void> {
-    if (q === null && sort === null) {
+  private async applyUrl(p: ParamMap): Promise<void> {
+    const q = p.get('q');
+    const sort = p.get('sort');
+    const keys = FILTER_PARAM_KEYS.filter((k) => p.has(k));
+    if (q === null && sort === null && keys.length === 0) {
       if (!this.queryReady) {
-        // COLL-063: no URL params on first load → the remembered query.
+        // COLL-063 / SEARCH-071: no URL params on first load → the remembered query (filters wait for the groups).
         try {
           const stored = await this.stores.viewState.load();
           const text = typeof stored?.query['text'] === 'string' ? stored.query['text'] : '';
           this.setQuery(text, sortFromStored(stored?.query['sort']));
+          this.pendingFilters = storedFilters(stored?.query['filters']);
         } catch {
           // an unreadable view state is left alone (COLL-071)
         }
+      } else {
+        this.filters.set(emptyFilters()); // a link to the bare `/collection` while the page is open
       }
       this.queryReady = true;
+      this.applyPendingNow();
       this.mirrorUrl();
       return;
     }
     const parsed = parseUrlQuery({ q, sort });
-    this.urlNotice.set(ignoredNotice(parsed.ignored));
     this.setQuery(parsed.text, parsed.sort);
     this.queryReady = true;
-    if (parsed.ignored) this.mirrorUrl();
+    if (keys.length === 0) {
+      this.pendingFilters = null;
+      this.filters.set(emptyFilters());
+      this.showIgnored(parsed.ignored);
+      if (parsed.ignored) this.mirrorUrl();
+      return;
+    }
+    this.pendingFilters = Object.fromEntries(keys.map((k) => [k, p.get(k) ?? '']));
+    this.sortIgnored = parsed.ignored;
+    this.applyPendingNow();
+  }
+
+  /** Applies waiting filter params once the card data (so the groups) is in; before that it does nothing. */
+  private applyPendingNow(): void {
+    const raw = this.pendingFilters;
+    if (!raw || !this.view()) return;
+    this.pendingFilters = null;
+    const parsed = parseFilterParams((k) => raw[k] ?? null, this.groups());
+    this.filters.set(parsed.filters);
+    this.showIgnored(this.sortIgnored + parsed.dropped);
+    this.sortIgnored = 0;
+    this.mirrorUrl();
+  }
+
+  /** COLL-062 "1 filter value not found and was ignored"; nothing when no value was dropped. */
+  private showIgnored(n: number): void {
+    this.urlNotice.set(ignoredNotice(n));
   }
 
   private setQuery(text: string, sort: CollectionSort): void {
-    clearTimeout(this.debounce);
-    this.text.set(text);
     this.query.set(text);
     this.sort.set(sort);
   }
@@ -498,30 +605,38 @@ export class CollectionPage {
    */
   private mirrorUrl(): void {
     const want = urlParams(this.query(), this.sort());
+    const filters = this.pendingFilters ? rawPairs(this.pendingFilters) : filterParams(this.filters());
     const [path, search = ''] = this.location.path().split('?');
     // Other parameters are left alone (SYNC-159 c), except a handled one-shot `add=1`.
     const others = new URLSearchParams(search);
     others.delete('q');
     others.delete('sort');
+    for (const k of FILTER_PARAM_KEYS) others.delete(k);
     if (this.addHandled && others.get(IMPORT_PARAMS.collection) === '1') others.delete(IMPORT_PARAMS.collection);
-    const query = [queryString(want), others.toString()].filter(Boolean).join('&');
+    const query = [queryString(want, filters), others.toString()].filter(Boolean).join('&');
     if (this.location.path() === (query ? `${path}?${query}` : path)) return;
     this.location.replaceState(path, query);
   }
 
-  private persistQuery(text: string, sort: CollectionSort): void {
+  private persistQuery(text: string, sort: CollectionSort, filters: CardFilters): void {
     this.mirrorUrl();
-    this.saveChain = this.saveChain.then(() => this.saveQuery(text, sort));
+    // Filters still waiting for the card data are remembered as they came (not as the empty set shown meanwhile).
+    const record = this.pendingFilters ?? filterRecord(filters);
+    this.saveChain = this.saveChain.then(() => this.saveQuery(text, sort, record));
   }
 
-  private async saveQuery(text: string, sort: CollectionSort): Promise<void> {
+  /**
+   * SEARCH-071: `StoredViewState` v2 keeps its shape; the SPEC-014 filters ride in `query.filters` as the SEARCH-070
+   * keys with decoded values (an older record has none = no filters, so no migration is needed; H-710).
+   */
+  private async saveQuery(text: string, sort: CollectionSort, filters: Record<string, string>): Promise<void> {
     try {
       const stored = await this.stores.viewState.load();
       const base = stored?.query ?? { tags: { ids: [], mode: 'any' as const } };
       await this.stores.viewState.save({
         schemaVersion: 2,
         updatedAt: new Date().toISOString(),
-        query: { ...base, text, sort: storedSort(sort) },
+        query: { ...base, text, sort: storedSort(sort), filters },
         ...(stored?.savedViews ? { savedViews: stored.savedViews } : {}),
       });
     } catch {
@@ -529,22 +644,24 @@ export class CollectionPage {
     }
   }
 
-  protected onSearchInput(value: string): void {
-    this.text.set(value);
-    clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => this.query.set(value), SEARCH_DEBOUNCE_MS);
+  /** The search field committed its text (after its 150 ms debounce). */
+  protected onText(value: string): void {
+    this.query.set(value);
   }
 
   protected clearSearch(focus = true): void {
     this.setQuery('', this.sort());
-    if (focus) this.searchInput()?.nativeElement.focus();
+    this.search()?.clear(focus);
   }
 
-  protected onSearchKey(e: KeyboardEvent): void {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    if (this.text()) this.clearSearch();
-    else this.searchInput()?.nativeElement.blur();
+  /** SEARCH-052: the no-match state's Clear all (the typed name stays, SEARCH-050). */
+  protected clearFilters(): void {
+    this.search()?.clearAll();
+  }
+
+  protected setFilters(f: CardFilters): void {
+    this.filters.set(f);
+    this.urlNotice.set(null);
   }
 
   protected setSort(sort: CollectionSort): void {
@@ -561,10 +678,9 @@ export class CollectionPage {
     if (e.key !== '/' || this.dialogOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
-    const input = this.searchInput()?.nativeElement;
-    if (!input || input.disabled) return;
+    if (this.phase() !== 'ready' || !this.search()) return;
     e.preventDefault();
-    input.focus();
+    this.search()?.focus();
   }
 
   // ---------------------------------------------------------------- grid keyboard

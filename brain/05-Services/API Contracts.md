@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.42
+version: 1.43
 ---
 # API Contracts
 
@@ -637,6 +637,46 @@ Collection view model. TypeScript source of truth: `web/src/app/shared/collectio
 - **Dev only:** `localStorage['rift.dev.sample'] = 'large'` makes `CardData` return a generated
   5,000-entry catalog (`sample-data.ts`), set by the `/styleguide` sample loader.
 
+## Card search and filters (SPEC-014 0.4.1, SEARCH-001…081; H-710)
+Not an endpoint: the pure query model every search host uses, and the `app-card-search` component. Source of truth:
+`web/src/app/shared/search/` (`card-search.ts` model, `search-sections.ts` layout, `card-search-bar.*` component,
+`card-filters-sheet.*` phone sheet). Built on the Collection host only; the deck editor (H-711) and the Wishlist add
+mode (H-728) reuse it unchanged.
+- **Shapes (as built, differs from the SPEC-014 data contract in three places):** `CardFilters` is the filter part of
+  `CardSearchQuery`; `CardSearchQuery = CardFilters & { text }` (the sort is the host's). (1) Every multi-select value is
+  a **string token**, numbers too (`'2'`, `'7plus'`, `'_unknown'`), so one path reads, matches, chips and writes them.
+  (2) There is **no `cost` field**: the Cost group is the `energy` and `power` rows (SEARCH-026; `stats.cost` has no
+  row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
+  a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
+  optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
+  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+- **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
+  field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
+  more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
+  → matching ids in base-set order (groups not passed are ignored, SEARCH-063); `searchCards(input, query)` → `{ results,
+  total, groups }`. `catalogItems(catalog, host)` builds a card-level base set (the editor drops tokens, SEARCH-037).
+  Hosts sort the ids themselves (Collection: COLL-108 `sortTiles`). Name match is CARD-038 (`nameMatcher`, now also
+  used by Collection's `queryTiles` / unresolved list: `nameKey` or `looseKey` tokens).
+- **Chips:** `filterChips(filters, groups)` → `{ key, text, group }[]`; `removeChip(filters, key)`; texts "Fury",
+  "Fits: Fury, Calm", "Unknown domain", "Energy 2–4" (a run of numbers), "Energy 7+", "All of: Shield, Tank", "Champion
+  Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
+- **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
+  values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
+  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
+  notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
+  H-742). A value containing a comma can't round-trip (values are split on `,` after decoding). `pruneFilters`
+  re-checks the query whenever the data changes (SEARCH-043). Collection applies URL / remembered filter params only
+  once the card data (so the groups) is in, and keeps them in the URL meanwhile.
+- **Stored view state:** `StoredViewState` stays **schemaVersion 2**; the filters ride in `query.filters` as
+  `Record<SEARCH-070 key, decoded comma-joined value>`. An older record has none (= no filters), so no migration;
+  unknown keys or non-string values are ignored on load. (COLL-111 (g) left a bump to 3 to the builder; not needed.)
+- **Component** `app-card-search`: inputs `label`, `groups`, `sorts`, `disabled`, `phone`, `stuck`,
+  `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count
+  line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
+  `focus()`, `clear()`, `clearAll()`. It never filters on its own.
+
 ## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
@@ -1126,3 +1166,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.41 (2026-11-27, H-682 part 2, H-075, SPEC-010 0.21.0): no endpoint change and no stored-shape change.
   `MESSAGES.reauthNeededAfterData` (SYNC-096 step 3 (b)); `PushPlan.collectionBytes?`, `collectionDocBytes`,
   `firestoreValueBytes`, `COLLECTION_WARN_BYTES`, `collectionSizeWarning`, optional `EngineDeps.warn` (SYNC-123).
+- v1.43 (2026-11-29, H-710, SPEC-014 0.4.1, SPEC-007 COLL-111): no endpoint change. New "Card search and filters"
+  section (query model, chips, URL keys with `cost` read as Energy, `app-card-search`); Collection's stored view state
+  gains `query.filters` (still schemaVersion 2); `nameMatcher` is CARD-038 (adds the `looseKey` tokens).
