@@ -131,6 +131,19 @@ describe('browser stores (SPEC-003/006/007/008 as mapped by SPEC-010)', () => {
     await expect(s.update(deck('abc'), 'x')).rejects.toBeInstanceOf(UnreadableRecordError);
   });
 
+  it('SPEC-006 AC 61 (DECK-075, v0.22): a deck stored before v0.22 (no format) reads as standard with no migration; a stored 2v2 stays 2v2', async () => {
+    const s = new LocalDeckStore(backend);
+    const old: Partial<UserDeck> = deck('old');
+    delete old.format;
+    backend.set(`${STORAGE_KEYS.deckPrefix}old`, JSON.stringify(old));
+    backend.set(`${STORAGE_KEYS.deckPrefix}two`, JSON.stringify(deck('two', { format: '2v2' })));
+    expect((await s.get('old'))!.format).toBe('standard');
+    expect((await s.list()).map((d) => [d.id, d.format]).sort()).toEqual([['old', 'standard'], ['two', '2v2']]);
+    expect(JSON.parse(backend.get(`${STORAGE_KEYS.deckPrefix}old`)!)).not.toHaveProperty('format'); // read only, nothing written
+    backend.set(`${STORAGE_KEYS.deckPrefix}new`, JSON.stringify({ ...old, id: 'new', schemaVersion: 2 }));
+    expect((await s.newerDecks()).map((d) => d.format)).toEqual(['standard']);
+  });
+
   it('SHARE-062 / SHARE-022 the lock store drops name locks whose deck or name does not exist, one per (deck, name)', async () => {
     const s = new LocalDeckLockStore(backend, async () => new Map([['d1', new Set(['gust', 'hextech ray'])]]));
     await s.save({

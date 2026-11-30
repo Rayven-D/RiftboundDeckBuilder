@@ -98,9 +98,8 @@ export const DECKS_TEXT = {
 } as const;
 
 /**
- * `standard`'s `FormatDef.name` (LEGAL-R08). `web/` has no formats file or legality engine yet (SPEC-002 is not
- * built in the browser), so every deck reads "Not fully checked" (OWN-004: no `LegalityResult`); the name labels the
- * Legality filter options.
+ * `standard`'s `FormatDef.name` (LEGAL-R08): labels the Legality filter options (OWN-006). Each tile's verdict is its
+ * deck's main format's SPEC-002 result (H-748, OWN-004, OWN-149), as on Deck detail.
  */
 const STANDARD: FormatName = { id: 'standard', name: 'Standard' };
 
@@ -380,6 +379,8 @@ export class DecksPage {
       ]);
       const catalog = await this.cardData.loadCatalog();
       const banData = await this.cardData.loadBans();
+      // SPEC-002 ban list and formats (H-748); null = not loaded → "Not fully checked" (OWN-004).
+      const legalityData = await Promise.resolve().then(() => this.cardData.loadLegalityData()).catch(() => null);
       if (!current()) return;
       const today = localToday();
       this.loadedToday = today;
@@ -397,6 +398,7 @@ export class DecksPage {
           : null,
         catalog: catalog.status === 'ok' ? catalog.catalog : null,
         banData,
+        legalityData,
         today,
         format: STANDARD,
       });

@@ -21,11 +21,34 @@ function fakeRef() {
 const popped = () => new Promise<void>((r) => addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+/**
+ * Resolves once no popstate has arrived for `quietMs` (at most `maxMs`). H-743: a fixed 50 ms wait was too short on a
+ * busy machine (the full suite runs many files at once), so a stray popstate from an earlier file's `history.back()`
+ * could land inside "AC 12" and be taken for its own, making `onBack` look uncalled. Waiting for quiet is not timing
+ * luck: the loop only ends when the traversals have stopped.
+ */
+function historyQuiet(quietMs = 100, maxMs = 3000): Promise<void> {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const done = () => {
+      removeEventListener('popstate', arm);
+      resolve();
+    };
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(done, Date.now() - start >= maxMs ? 0 : quietMs);
+    };
+    addEventListener('popstate', arm);
+    arm();
+  });
+}
+
 describe('H-699 closeOnBack (Brief H-698 S7)', () => {
   let injector: Injector;
   beforeEach(async () => {
     // Let history traversals left by earlier spec files (dialogs closed there) land before this file's state starts.
-    await new Promise((r) => setTimeout(r, 50));
+    await historyQuiet();
     resetDialogHistory();
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }])] });
     injector = TestBed.inject(Injector);

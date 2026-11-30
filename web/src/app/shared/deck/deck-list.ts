@@ -18,7 +18,9 @@ import {
   computeSharedPool,
   summarizeDeck,
 } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
 import { OWNERSHIP_OPTION_LABEL } from './deck-status-chip';
+import { tileLegality } from './tile-legality';
 
 /**
  * The Decks list model (SPEC-005 OWN-001…008, OWN-084, OWN-100…105; SPEC-008 SHARE-050…053; H-060). Pure: no Angular,
@@ -198,7 +200,12 @@ export interface DeckListInput {
   readonly catalog: CollectionCatalogView | null;
   readonly banData: BanListFile | null;
   readonly today: IsoDate;
-  /** SPEC-002 verdict per deck, when a legality engine exists in `web/`; until then null → "Not fully checked". */
+  /**
+   * SPEC-002 ban list and formats (H-748): each deck's verdict is its main format's, as on Deck detail (OWN-004,
+   * OWN-149), memoized per deck content and day. Takes precedence over `legality` and `format`. null = not loaded.
+   */
+  readonly legalityData?: LegalityData | null;
+  /** A verdict per deck supplied by the caller (tests); used when `legalityData` is undefined. */
   readonly legality?: (deck: UserDeck) => LegalityVerdict | null;
   /** `FormatDef` of `standard` (LEGAL-R08); null = formats not loaded → "Not fully checked". */
   readonly format: FormatName | null;
@@ -222,7 +229,8 @@ export function buildDeckList(input: DeckListInput): DeckListModel {
   }
   const entries = input.decks.map((deck): DeckListEntry => {
     const view = computeDeckOwnership(deck, ownership, input.catalog, input.banData, input.today);
-    const summary = summarizeDeck(deck, view, input.legality?.(deck) ?? null, input.format);
+    const tl = input.legalityData !== undefined ? tileLegality(input.legalityData, input.catalog, deck, input.today) : null;
+    const summary = tl ? summarizeDeck(deck, view, tl.legality, tl.format) : summarizeDeck(deck, view, input.legality?.(deck) ?? null, input.format);
     return { deck, view, summary };
   });
   return {

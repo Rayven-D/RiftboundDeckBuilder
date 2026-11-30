@@ -16,6 +16,7 @@ import {
   StoredViewState,
   TagStore,
   UserDeck,
+  FORMAT_IDS,
   deckCards,
 } from '../../shared/storage/records';
 import { RandomInt, TagsV2orV3, cryptoRandomInt, migrateTagIds } from '../../shared/storage/tag-id';
@@ -230,6 +231,14 @@ const deckShape = (v: Record<string, unknown>) =>
   Array.isArray(v['runes']) &&
   Array.isArray(v['battlefields']);
 
+/**
+ * SPEC-006 AC 61 / DECK-075 (v0.22): a deck stored before v0.22 has no `format` and reads as `'standard'`, with no
+ * migration (nothing is written). A stored value that is not an offered format reads the same way.
+ */
+function withFormat(d: UserDeck): UserDeck {
+  return FORMAT_IDS.includes(d.format) ? d : { ...d, format: 'standard' };
+}
+
 /** DECK-092 size check of one deck. */
 export function deckTooLarge(d: UserDeck): boolean {
   const cards = deckCards(d);
@@ -294,13 +303,14 @@ export class LocalDeckStore implements DeckStore {
       }
       if (!isObject(v) || typeof v['schemaVersion'] !== 'number' || v['schemaVersion'] <= 1) continue;
       if (!deckShape(v) || !isObject(v['source']) || typeof v['createdAt'] !== 'string') continue;
-      out.push(v as unknown as UserDeck);
+      out.push(withFormat(v as unknown as UserDeck));
     }
     return out;
   }
 
   async get(id: string): Promise<UserDeck | null> {
-    return readVersioned<UserDeck>(this.backend, this.key(id), [1], deckShape);
+    const d = readVersioned<UserDeck>(this.backend, this.key(id), [1], deckShape);
+    return d && withFormat(d);
   }
 
   async create(deck: UserDeck): Promise<void> {
