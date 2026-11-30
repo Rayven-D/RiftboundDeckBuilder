@@ -1,6 +1,6 @@
 ---
 tags: [handoffs, loop]
-next_id: 739
+next_id: 742
 ---
 # Handoff Board
 
@@ -65,6 +65,9 @@ The loop's state. See [[Loop Protocol]]. One row per item. Take the next ID from
 | H-011 | P2 | RJ | needs-RJ | H-009 | researcher | Once there's a working local prototype, put a demo or mockup at a reachable URL and apply via Register Product ([[Riot App Application]]). Ask in an App Note: (a) caching vs. hotlinking card images, (b) whether decklists hand-copied from Riot's articles are OK, (c) storing an API snapshot locally for development, (d) a permitted source for TCGplayer IDs | Application submitted with the App Note | 0 | [[Riot Developer Rules]] |
 | H-012 | P3 | RJ | blocked | MVP complete | RJ | Choose hosting: Firebase vs. AWS, whichever is cheaper | ADR-0004 accepted | 0 | [[ADR-0004 Hosting (Deferred)]] |
 | H-690 | P3 | spec-writer | done | | validator | Record five builder-chosen H-093 behaviours in [[Keyword Explanations]] (none contradicts the spec): bad `keywordId`/`asOf` entry reports `incomplete`; duplicate keyword counting in the report; `keyword-value-mismatch` on an `unverified` entry; report sort order; an invalid glossary is treated as empty (KW-056) | Spec states each behaviour, matching `core/cards/keywords.ts` and its tests | 0 | [[Validation H-093]] · PASS [[Validation H-735 H-690]] |
+| H-739 | P3 | builder | todo | — | validator (H-735 H-690) | Keyword tests the spec admits are missing: KW-038 (b) `keyword-value-mismatch` on an `unverified` entry (SPEC-011 AC 25) and KW-038 (c) report sort order; fix the `web/src/app/core/cards/keywords.ts` header comment that still says "(0.2.2)" (now 0.2.3) | Tests named KW-038 pass; lint, build, tests green | 0 | [[Validation H-735 H-690]] |
+| H-740 | P3 | spec-writer | todo | — | validator (H-735 H-690) | Stale pins only: [[Wishlist]] line 33 pins SPEC-005 v0.24 and SPEC-007 v0.20 (now 0.25 / 0.21), and [[Test Data]] pins; also [[Decks Components]] §12 still describes the per-name Lock control (OWN-121 withdrawn in SPEC-005 0.23) | Pins match the Spec Index; §12 matches SPEC-005; V-009 clean | 0 | [[Validation H-735 H-690]] |
+| H-741 | P3 | spec-writer | todo | — | spec-writer (H-735) | [[Collection Components]] §6 says the Collection card dialog's deck names (Locked in, Could fit in) link to `/decks/:id`; the build shows plain text. Record the build as is, or ask RJ whether he wants links (then file a builder item; links would also need the dialog's reopen record, OWN-113) | §6 matches the build, or RJ's answer is recorded | 0 | [[Validation H-735 H-690]] |
 
 ## Done
 Finished items live in [[Completed Items Handoff Board]] (archived; full rows, each move appended under its date). The board holds open items only: every run moves `done` rows there.
