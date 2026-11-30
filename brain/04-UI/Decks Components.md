@@ -398,8 +398,14 @@ removal that touches no lock shows nothing and adds no dialog).
   silent). Hidden when `missing` is empty or ownership is unavailable.
 
 ## 12. Card dialog, `app-deck-card-dialog`
-Use the `app-card-dialog` shell from Collection (sizes, phone full screen, header row with
-Previous / Next / Close, focus trap, `restoreFocus`, motion). **Data:** `card: OwnershipCard`,
+Use the `app-card-dialog` shell from Collection (sizes, header row with Previous / Next / Close,
+focus trap, `restoreFocus`, motion). **Phones (H-735, 2026-11-29; as built in H-699, PR #147; design: [[Brief H-698 Card Dialog Mobile]]):**
+the bottom sheet of [[Collection Components]] §6 (not full screen): a fixed head (handle, title, Close), a scrolling body, and
+**Previous / Next in a step bar fixed at the bottom** (visible "Previous" / "Next", `aria-label`s "Previous card" / "Next card", each at least
+44 × 96 px, disabled at the ends, padded for the bottom safe area; last in tab order); the head has no Previous / Next there. Stepping swaps the
+card in place and scrolls the body to the top. Swipe down closes (head, or body at its top; RJ 2026-11-28). **History (RJ 2026-11-28):** Back closes the dialog and stays on the
+page; following a link in it (a printing row or an other-deck row) closes it at once, and Back from the linked page reopens it on the card it showed, with the page
+scrolled as before (the next Back closes it, Forward goes to the linked page again); at 64rem and wider Back restores the scroll and selects that card in the panel instead. SPEC-005 OWN-113 has the rules. **Data:** `card: OwnershipCard`,
 `zoneLabel`, `locked`, `ownershipAvailable`, `cards: OwnershipCard[]` (the whole deck in section
 order, for `[` / `]`).
 - **Title** `<h2>` `card.name`. Under it (`--font-size-lg` 600): `Main Deck · 1 of 3 available`
