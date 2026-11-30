@@ -100,7 +100,7 @@ export interface Printing {
   art: { thumbnailUrl: string | null; fullUrl: string | null; artist: string | null };
 }
 
-// ---- SPEC-002 v0.5 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----
+// ---- SPEC-002 v0.8 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----
 export type RegionId = string;
 export type BanKind = 'card' | 'battlefield' | 'legend';
 export interface BanEntry {
@@ -117,13 +117,20 @@ export interface BanWave {
   add: BanEntry[];
   remove: BanEntry[];
   notes?: string;
+  /**
+   * SPEC-002 v0.8 LEGAL-B11 (d), LEGAL-F05: `announced` / `effective` are placeholders (the 2v2 snapshot wave). They
+   * still order the waves, but are never shown: `banStatus` gives `waveName: null, bannedSince: null` for its names.
+   */
+  datesArePlaceholder?: boolean;
 }
 export interface BanList {
-  /** `'2v2'` is stored as data only (LEGAL-B11, SPEC-002 v0.5), never offered or evaluated. */
+  /** `'standard'` or `'2v2'` (SPEC-002 v0.8 LEGAL-F01, LEGAL-B11). */
   format: FormatId | (string & {});
   region: RegionId;
-  /** `unverified`: the 2v2 list, of which only the totals are sourced (LEGAL-B11). */
+  /** `unverified`: the 2v2 list, of which only the full list is a Rules Hub reading (LEGAL-B11). */
   status: 'verified' | 'conflict' | 'unverified';
+  /** SPEC-002 v0.8 LEGAL-F05: an `asOf` before this date is `unknown` (not evaluated); absent = covers every date. */
+  coveredFrom?: IsoDate;
   waves: BanWave[];
 }
 export interface BanListFile {
@@ -132,10 +139,15 @@ export interface BanListFile {
   lastVerified: IsoDate;
   lists: BanList[];
 }
+/**
+ * SPEC-002 LEGAL-B10. v0.8 (LEGAL-F05): `banned` by a wave with `datesArePlaceholder` has `waveName: null` and
+ * `bannedSince: null` (show "Banned" with no date); `unknown` = the list does not cover `asOf` (2v2 before 2026-11-23).
+ */
 export type BanStatus =
-  | { status: 'banned'; waveId: string; waveName: string; bannedSince: IsoDate }
+  | { status: 'banned'; waveId: string; waveName: string | null; bannedSince: IsoDate | null }
   | { status: 'upcoming'; waveId: string; waveName: string; announced: IsoDate; effective: IsoDate }
-  | { status: 'not-banned' };
+  | { status: 'not-banned' }
+  | { status: 'unknown' };
 /** The `LegalityResult` fields `summarizeDeck` reads; a full SPEC-002 `LegalityResult` fits. */
 export interface LegalityVerdict {
   verdict: 'legal' | 'illegal' | 'incomplete';

@@ -371,7 +371,7 @@ export const DECK_REVIEW_WORDS = {
           <h4 class="legality-sub">{{ ruleWords.banned }}</h4>
           <ul class="legality-list banned">
             @for (b of lg.banned; track $index) {
-              <li [class.upcoming]="b.upcoming">{{ b.text }} <span class="muted">· {{ b.zone }} · {{ b.waveName }}</span></li>
+              <li [class.upcoming]="b.upcoming">{{ b.text }} <span class="muted">· {{ b.zone }}@if (b.waveName) { · {{ b.waveName }}}</span></li>
             }
           </ul>
         }

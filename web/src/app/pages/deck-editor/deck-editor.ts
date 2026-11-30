@@ -67,7 +67,9 @@ import {
   zoneCount,
   zonesOf,
 } from '../../shared/deck-editor/editor-draft';
-import { editorLegality, otherFormatChips, verdictLine } from '../../shared/deck-editor/editor-legality';
+import { editorLegality, otherFormatChips, verdictLine, type FormatChip } from '../../shared/deck-editor/editor-legality';
+import { deckRulesOf, zoneTarget } from '../../shared/deck-detail/format-legality';
+import { openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
 import type { EditorResultView } from '../../shared/deck-editor/editor-result';
 import { EditorRow, RowMove } from '../../shared/deck-editor/editor-row';
 import { EditorSearch, EditorSearchContext } from '../../shared/deck-editor/editor-search';
@@ -122,8 +124,8 @@ function localToday(): string {
  * **Save** writes it once (DECK-119). Desktop: search column and a sticky deck panel; tablet: Find cards / Deck (n)
  * tabs; phone: the deck is the page and Add cards opens the search sheet.
  *
- * Not in this item: SPEC-015 copy auto-fill on Save (H-722), version history and fork (H-712), the 2v2 rules (H-720:
- * 2v2 shows "Not fully checked" until its format data exists), the deck stats chart (H-730; its slot is reserved under
+ * Not in this item: SPEC-015 copy auto-fill on Save (H-722), version history and fork (H-712; the 2v2 rules and
+ * zone targets came with H-720), the deck stats chart (H-730; its slot is reserved under
  * the legality block, Brief H-731 §5.2).
  */
 @Component({
@@ -225,9 +227,13 @@ export class DeckEditor {
   protected readonly zoneRows = computed(() => {
     const d = this.draft();
     const cat = this.loaded()?.catalog ?? null;
+    // DECK-117 (H-720): targets only from the draft format's SPEC-002 deckRules; Main Deck counts the Chosen Champion
+    // (LEGAL-003: 40 including it), as the phone tray does.
+    const rules = deckRulesOf(this.loaded()?.legality ?? null, d.format);
     return ZONE_ORDER.map((zone) => ({
       zone,
-      count: zoneCount(d, zone),
+      count: zoneCount(d, zone) + (zone === 'main' ? zoneCount(d, 'champion') : 0),
+      target: zoneTarget(rules, zone),
       rows: zoneEntries(d, zone).map((entry) => {
         const card = cat?.cards[entry.cardKey] ?? null;
         return {
@@ -313,8 +319,11 @@ export class DeckEditor {
     retry: () => void this.retryCatalog(),
   };
 
-  /** Phone sheet tray: "Main Deck 37 · 52 cards". */
-  protected readonly tray = computed(() => `${ZONE_LABEL.main} ${zoneCount(this.draft(), 'main') + zoneCount(this.draft(), 'champion')} · ${this.total()} cards`);
+  /** Phone sheet tray: "Main Deck 37 / 40 · 52 cards" (the target from the format data only, DECK-117). */
+  protected readonly tray = computed(() => {
+    const main = this.zoneRows().find((z) => z.zone === 'main');
+    return `${ZONE_LABEL.main} ${main?.count ?? 0}${main?.target ? ` / ${main.target}` : ''} · ${this.total()} cards`;
+  });
 
   constructor() {
     effect(() => {
@@ -472,6 +481,11 @@ export class DeckEditor {
       const e = entryOf(r.deck, 'legend', cardKey);
       if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
     }
+  }
+
+  /** Brief H-706 B4 / OWN-149 (c) reading: a failing other-format chip opens that format's Rule check. */
+  protected openChip(c: FormatChip): void {
+    if (c.ruleCheck) openRuleCheck(this.dialog, c.ruleCheck);
   }
 
   protected setFormat(format: FormatId): void {

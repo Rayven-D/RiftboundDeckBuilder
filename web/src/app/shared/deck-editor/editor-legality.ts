@@ -1,13 +1,15 @@
 /**
- * SPEC-006 DECK-117 / DECK-118 (H-711): the deck editor's live legality, pure. SPEC-002 runs on the draft with the
- * draft's format, region `global`, `asOf` = the local today; a format with no SPEC-002 format definition yet (2v2 until
- * H-720) is "Not fully checked" (LEGAL-R05, DECK-052: never shown as legal). Nothing here blocks Save (DECK-050).
+ * SPEC-006 DECK-117 / DECK-118 (H-711, H-720): the deck editor's live legality, pure. SPEC-002 runs on the draft with
+ * the draft's format (Standard or 2v2, LEGAL-F01), region `global`, `asOf` = the local today; a format with no usable
+ * SPEC-002 format definition is "Not fully checked" (LEGAL-R05, DECK-052: never shown as legal). Nothing here blocks
+ * Save (DECK-050).
  */
 import type { CollectionCatalogView, DeckZone } from '../../core/decks';
 import { verdictLabel } from '../../core/decks';
 import { evaluateLegality, legalityCatalog, supportedFormat, toDeckInput } from '../../core/legality/evaluate';
 import type { LegalityData, LegalityFormatId, LegalityResult } from '../../core/legality/types';
-import { DECK_FORMATS, formatName, type DraftZones } from './editor-draft';
+import { formatName, type DraftZones } from './editor-draft';
+import { deckFormats, type DeckFormatChip } from '../deck-detail/format-legality';
 
 export type EditorVerdict = LegalityResult['verdict'];
 
@@ -27,14 +29,8 @@ export interface EditorLegality {
   readonly notChecked: readonly string[];
 }
 
-/** DECK-118: the status chip of another deck format, "2v2: legal" (information only). */
-export interface FormatChip {
-  readonly format: string;
-  readonly text: string;
-  readonly verdict: EditorVerdict;
-}
-
-const CHIP_WORD: Record<EditorVerdict, string> = { legal: 'legal', illegal: 'not legal', incomplete: 'not checked' };
+/** DECK-118: the status chip of another deck format, "2v2: legal" (information only; shared with Deck detail). */
+export type FormatChip = DeckFormatChip;
 
 /** DECK-117: SPEC-002 on the draft in `format`; null data (the files failed to load) or no format definition → not checked. */
 export function editorLegality(
@@ -63,18 +59,18 @@ export function editorLegality(
   return { verdict: result.verdict, label: verdictLabel(result, formatName(format)), problems, notChecked: reasons };
 }
 
-/** DECK-118: one chip per other deck format ("2v2: legal" / "2v2: not legal" / "2v2: not checked"). */
+/**
+ * DECK-118 / LEGAL-F08: one chip per other deck format ("2v2: legal" / "2v2: not legal" / "2v2: not checked"); a
+ * failing chip carries that format's Rule check (Brief H-706 B4, OWN-149 (c) reading).
+ */
 export function otherFormatChips(
   data: LegalityData | null,
   catalog: CollectionCatalogView | null,
   draft: DraftZones,
-  format: string,
+  format: LegalityFormatId,
   asOf: string,
-): FormatChip[] {
-  return DECK_FORMATS.filter((f) => f.id !== format).map((f) => {
-    const v = editorLegality(data, catalog, draft, f.id, asOf).verdict;
-    return { format: f.id, text: `${f.name}: ${CHIP_WORD[v]}`, verdict: v };
-  });
+): readonly FormatChip[] {
+  return deckFormats(data, catalog, draft, format, asOf).chips;
 }
 
 /** Brief H-706 B4 verdict line: the label, plus " · n problems" when not legal. */

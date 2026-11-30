@@ -94,7 +94,6 @@ import {
   neighbourId,
   newerDeckRecord,
   parseViewMode,
-  ruleCheckContent,
   sectionCounts,
   sourceParts,
 } from '../../shared/deck-detail/detail-view';
@@ -107,6 +106,9 @@ import type { StoredPrintingCodes } from '../../shared/storage/records';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
+import { type DeckFormatChip, type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
+
+const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
 /**
  * DECK-091: reads a deck record as stored (raw JSON), for one the store refuses because it has a newer
@@ -151,6 +153,8 @@ interface Loaded {
   /** OWN-062: the collection or its tags could not be read. */
   collectionUnreadable: boolean;
   banUnknown: boolean;
+  /** OWN-149…151 (H-720): the deck in its main format (the deck's verdict) and one chip per other format. */
+  formats: DeckFormats;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -244,6 +248,8 @@ export class DeckDetail {
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
+  /** OWN-149: main format and chips; before the first load a not-computed Standard with no chips. */
+  protected readonly formats = computed((): DeckFormats => this.loaded()?.formats ?? { main: formatLegality(null, null, EMPTY_ZONES, 'standard', this.today), chips: [] });
   /** A polite status line (OWN-111 (b), OWN-119 (b)). */
   protected readonly status = signal('');
   protected readonly banDismissed = signal(false);
@@ -517,9 +523,11 @@ export class DeckDetail {
       .then(() => this.cardData.loadCatalog())
       .catch(() => null);
     const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
-    const banData = await Promise.resolve()
-      .then(() => this.cardData.loadBans())
+    // SPEC-002 data (ban list and formats); `banData` null = "The ban list couldn't load" (OWN-015).
+    const legality = await Promise.resolve()
+      .then(() => this.cardData.loadLegalityData())
       .catch(() => null);
+    const banData = legality?.bans ?? null;
 
     const all = decks.some((d) => d.id === deck.id) ? decks.map((d) => (d.id === deck.id ? deck : d)) : [...decks, deck];
     let ownership: CollectionOwnership;
@@ -536,9 +544,12 @@ export class DeckDetail {
     }
     const view = computeDeckOwnership(deck, ownership, catalog, banData, this.today);
     const pool = ownership.status === 'ok' ? ownership.shared : null;
-    // No SPEC-002 engine or format data in `web/` yet (H-194): legality is "Not fully checked" (OWN-004).
-    const tile = summarizeDeck(deck, view, null, null);
-    return { deck, readOnly, view, tile, pool, locksUnreadable: locks === null, catalog, collectionUnreadable, banUnknown: banData === null };
+    // H-720 (OWN-149, LEGAL-F08 (d)): the deck's verdict is its main format's, evaluated as of today; each other
+    // format is a chip. Per-card ban status already follows deck.format (OWN-150, computeDeckOwnership).
+    const formats = deckFormats(legality, catalog, deck, deck.format, this.today);
+    const main = formats.main;
+    const tile = summarizeDeck(deck, view, main.result, main.result ? { id: deck.format, name: main.name } : null);
+    return { deck, readOnly, view, tile, pool, locksUnreadable: locks === null, catalog, collectionUnreadable, banUnknown: banData === null, formats };
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -815,10 +826,16 @@ export class DeckDetail {
 
   // ---------------------------------------------------------------- header actions
 
+  /** OWN-117 / OWN-151: the Rule check next to the legality label is the main format's ("Rule check: Standard"). */
   protected openRuleCheck(): void {
     const d = this.loaded();
     if (!d) return;
-    openRuleCheck(this.dialog, ruleCheckContent(d.view, d.tile.legalityLabel, d.tile.legalityVerdict));
+    openRuleCheck(this.dialog, d.formats.main.ruleCheck);
+  }
+
+  /** OWN-149 (c) / OWN-151: a failing chip opens the Rule check of that chip's format. */
+  protected openChip(c: DeckFormatChip): void {
+    if (c.ruleCheck) openRuleCheck(this.dialog, c.ruleCheck);
   }
 
   /** OWN-052 / OWN-053: the DECK-085 layout, or the merged list. */

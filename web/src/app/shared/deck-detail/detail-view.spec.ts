@@ -32,7 +32,6 @@ import {
   parseViewMode,
   printingRowLabel,
   printingRowText,
-  ruleCheckContent,
   sectionCounts,
   sourceParts,
 } from './detail-view';
@@ -405,16 +404,8 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     });
   });
 
-  describe('rule check (OWN-117) and the device setting (OWN-114)', () => {
-    it('OWN-117: Not fully checked lists why, and every banned card with its zone', () => {
-      const c = ruleCheckContent(view, 'Not fully checked', 'incomplete');
-      expect(c.notChecked).toEqual([
-        "The deck rules aren't checked in this version of Rift Builder yet.",
-        "The ban list couldn't load, so banned cards can't be checked.",
-      ]);
-      expect(c.banned).toEqual([]);
-    });
-
+  // OWN-117 / OWN-151 Rule check content is built per format in format-legality.ts (format-legality.spec.ts, H-720).
+  describe('the device setting (OWN-114)', () => {
     it('OWN-114: the stored view mode is Card view unless it is "list"', () => {
       expect(parseViewMode(null)).toBe('card');
       expect(parseViewMode('list')).toBe('list');

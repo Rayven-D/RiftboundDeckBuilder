@@ -214,7 +214,8 @@ export function labelParts(label: string): { count: string; total: string | null
 export function banText(ban: CardBan): string | null {
   switch (ban.status) {
     case 'banned':
-      return `Banned since ${formatIsoDate(ban.bannedSince)}`;
+      // OWN-150 / SPEC-002 LEGAL-F05 (b): a placeholder-dated 2v2 ban shows "Banned" with no date.
+      return ban.bannedSince ? `Banned since ${formatIsoDate(ban.bannedSince)}` : 'Banned';
     case 'upcoming':
       return `Banned from ${formatIsoDate(ban.effective)}`;
     case 'unknown':
@@ -510,9 +511,11 @@ function isDeckCard(v: unknown): boolean {
 // ---------------------------------------------------------------- rule check (OWN-117)
 
 export interface RuleCheckContent {
+  /** OWN-151: "Rule check: Standard" / "Rule check: 2v2"; plain "Rule check" when no format is known. */
+  title: string;
   label: string;
   verdict: 'legal' | 'illegal' | 'incomplete';
-  /** LEGAL-R07 messages of failed rules (none until the SPEC-002 engine is in `web/`, H-194). */
+  /** LEGAL-R07 messages of failed rules (error violations, rule order). */
   failed: string[];
   /** DECK-052 reasons the deck was not fully checked. */
   notChecked: string[];
@@ -520,14 +523,15 @@ export interface RuleCheckContent {
   notCheckedItems: NotEvaluatedItem[];
   /** DECK-051 wording, one line per banned / upcoming-banned card, with its zone. */
   banned: { text: string; zone: string; upcoming: boolean }[];
+  /** OWN-151: `LegalityResult.notices`, one plain line each under the label (always empty while LEGAL-T04's is shelved). */
+  notices: string[];
 }
 
 /**
- * Not in the spec: why the check is incomplete while `web/` has no SPEC-002 engine (H-194) or ban data
- * (`CardData.loadBans()` resolves to null). Shown under "Not checked".
+ * Not in the spec: why the check could not run (the SPEC-002 data or the card data did not load; H-720 builds the
+ * per-format check in `format-legality.ts`). Shown under "Not checked".
  */
 export const RULE_CHECK_TEXT = {
-  noEngine: "The deck rules aren't checked in this version of Rift Builder yet.",
   noBans: "The ban list couldn't load, so banned cards can't be checked.",
   noCatalog: "Card data didn't load, so the cards can't be checked.",
 } as const;
@@ -535,6 +539,8 @@ export const RULE_CHECK_TEXT = {
 /** OWN-117 Rule check headings, also used by the Deck Import review's legality block (DECK-051, H-344). */
 export const RULE_CHECK_WORDS = {
   title: 'Rule check',
+  /** OWN-151: the dialog title for one format. */
+  titleFor: (formatName: string) => `Rule check: ${formatName}`,
   failed: 'Rules not met',
   notChecked: 'Not checked',
   banned: 'Banned cards',
@@ -542,24 +548,11 @@ export const RULE_CHECK_WORDS = {
 
 /** DECK-051 / DECK-053 ban lines, e.g. "Nocturne, Horrifying, banned since Nov 23, 2026". */
 export const BAN_LINE_TEXT = {
-  banned: (name: string, isoDate: string) => `${name}, banned since ${formatIsoDate(isoDate)}`,
+  /** SPEC-005 OWN-150: a placeholder-dated 2v2 ban (`bannedSince: null`) has no date: "Master Yi, Wuju Bladesman, banned". */
+  banned: (name: string, isoDate: string | null) => (isoDate ? `${name}, banned since ${formatIsoDate(isoDate)}` : `${name}, banned`),
   upcoming: (name: string, isoDate: string) => `${name}, will be banned from ${formatIsoDate(isoDate)}`,
 } as const;
 
-export function ruleCheckContent(view: DeckOwnershipView, legalityLabel: string, verdict: RuleCheckContent['verdict']): RuleCheckContent {
-  const notChecked: string[] = [];
-  if (verdict === 'incomplete') notChecked.push(RULE_CHECK_TEXT.noEngine);
-  const cards = deckCards(view);
-  if (view.catalogVersion === null) notChecked.push(RULE_CHECK_TEXT.noCatalog);
-  if (cards.some((c) => c.banStatus.status === 'unknown')) notChecked.push(RULE_CHECK_TEXT.noBans);
-  const banned: RuleCheckContent['banned'] = [];
-  for (const c of cards) {
-    const b = c.banStatus;
-    if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(c.name, b.bannedSince), zone: ZONE_LABEL[c.zone], upcoming: false });
-    if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(c.name, b.effective), zone: ZONE_LABEL[c.zone], upcoming: true });
-  }
-  return { label: legalityLabel, verdict, failed: [], notChecked, notCheckedItems: notChecked.map((text) => ({ text })), banned };
-}
 
 // ---------------------------------------------------------------- device setting (OWN-114)
 

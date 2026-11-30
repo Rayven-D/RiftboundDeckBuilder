@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.45
+version: 1.46
 ---
 # API Contracts
 
@@ -297,32 +297,49 @@ Notes for the UI:
   through `pin.stores` only while `valid()`, and close their notice on `ended`, so a guest record never reaches the
   account cache (and an account record never reaches guest stores or a signed-out cache).
 
-## Deck legality engine (SPEC-002 0.5, H-194)
+## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
-`types.ts` = the SPEC-002 data contract; `LegalityFormatId` is `'standard'`). There is no API copy yet (LEGAL-R06 wants
+`types.ts` = the SPEC-002 data contract; `LegalityFormatId = FormatId = 'standard' | '2v2'`, LEGAL-F01). There is no API copy yet (LEGAL-R06 wants
 the same evaluator in the API; `services/` has no legality endpoint and is not hosted, ADR-0004).
 
 Data files (versioned JSON in `data/`, LEGAL-B01, LEGAL-C01), bundled into one lazy chunk by
 `CardData.loadLegalityData(): Promise<LegalityData | null>` (`{ bans: BanListFile; formats: FormatsFile }`, once per
 session, a failed load retries next call); `loadBans()` reads the same promise.
-- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-24.1"`): `standard`/`global` `verified`, the four
-  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23); `2v2`/`global` `status: 'unverified'` (LEGAL-B11,
-  data only, never offered or evaluated): one snapshot wave `2v2-before-2026-11-23` (Master Yi + 6 cards + 5
-  battlefields, not a Riot wave, see its `notes`) and the Radiance wave `2v2-2026-11-23`.
-- `data/formats.json` (`schemaVersion: 2`, `dataVersion: "2026-11-24.1"`): `standard` only, deck rules 40 exact / 3 / 3
-  / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`, `notes` (why). No `2v2` `FormatDef`
-  (no 2v2 deck rules are specified).
+- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-30.1"`): `standard`/`global` `verified`, the four
+  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23), no `coveredFrom`, no placeholder wave;
+  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05): one snapshot wave
+  `2v2-before-2026-11-23` (Master Yi + 6 cards + 5 battlefields, not a Riot wave) with **`datesArePlaceholder: true`**
+  (its dates only order the waves and are never shown), and the real Radiance wave `2v2-2026-11-23`. Fight or Flight
+  is not on the 2v2 list (LEGAL-F04).
+- `data/formats.json` (**`schemaVersion: 3`**, `dataVersion: "2026-11-30.1"`, `lastVerified: "2026-11-28"`):
+  `standard` (deck rules 40 exact / 3 / 3 / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`)
+  and **`2v2`** (`name: "2v2"`, `supported: true`, the same deck rules, **`setsSameAs: "standard"`**, `sets: {}`,
+  `excludedSets: []`; LEGAL-F02, F03). `sideboardStatus` is shelved (LEGAL-F06) and not in the file.
+- Shapes added in 0.8: `BanWave.datesArePlaceholder?: boolean`, `BanList.coveredFrom?: IsoDate`,
+  `FormatDef.setsSameAs?: LegalityFormatId`, `FormatsFile.schemaVersion: 3`, `LegalityResult.notices: string[]`
+  (always `[]`: the single-2v2-deck notice is shelved), `TeamRequest`, `TeamResult`, `TeamRuleResult`, `TeamViolation`,
+  `FormatChip`. `BanStatus` (core/decks/types.ts): `banned` has `waveName: string | null` and `bannedSince: IsoDate |
+  null` (null for a placeholder-dated wave), and a new `{ status: 'unknown' }` (the list does not cover `asOf`).
 
 ```ts
 evaluateLegality(req: LegalityRequest, catalog: LegalityCatalog, bans: BanListFile, formats: FormatsFile): LegalityResult
-  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws for a format without a supported FormatDef (LEGAL-R05)
+  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws Error('Invalid input: format not offered: …')
+  // for any id without a supported FormatDef (LEGAL-F01, F07: sealed, draft, 2v2-sealed, free-for-all, …)
+evaluateTeam(req: TeamRequest, catalog, bans, formats): TeamResult
+  // LEGAL-T01…T04: each deck alone as '2v2', then T02 (Legends differ by cardKey) and T03 (no shared battlefield
+  // cardKey, one violation each); verdict = LEGAL-R04 over a.rules, b.rules and teamRules. No screen (T05 shelved).
+otherFormatChips(req, catalog, bans, formats): FormatChip[]       // LEGAL-F08: one per offered format other than req.format
+chipText(formatName, verdict): string                            // "2v2: legal" / "2v2: not legal" / "2v2: not checked"
+OFFERED_FORMATS: ['standard', '2v2']
 legalityCatalog(view: CollectionCatalogView): LegalityCatalog   // cached per view object; isSample = NO_SAMPLE_MARKER
 toDeckInput(deck: Pick<UserDeck, zones>): DeckInput             // SPEC-006 mapping, canonical names
 verdictOf(rules): 'legal' | 'illegal' | 'incomplete'            // LEGAL-R04
-supportedFormat(formats, id): FormatDef | null
+supportedFormat(formats, id): FormatDef | null                    // setsSameAs resolved (sets, excludedSets from the
+                                                                 // target); null if the target is missing or chained
 setStatus(def, region, catalogSets, code, asOf): SetStatus       // LEGAL-C02: legal | excluded | not-yet | preview | rotated | unknown
 bannedSet(bans, format: string, region, asOf): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by banStatus)
-checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings
+checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings,
+                                                                 // 'sets-same-as' (F03: missing or chained target)
 checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve with matching kind
 ```
 - `LegalityCatalog { catalogVersion, cards: Record<cardKey, LegalityCardView>, sets: LegalitySetView[], isSample? }`.
@@ -335,7 +352,23 @@ checkBanList(file, catalog?): DataIssue[]                        // dates, B06 s
 - Dates are calendar dates compared as `YYYY-MM-DD` strings (LEGAL-B12); messages use `formatIsoDate` (LEGAL-R08).
 - `upcomingBans` lists only the deck's cards (ban: not banned now; unban: banned now) from waves with
   `announced <= asOf < effective`.
-- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec).
+- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec, except LEGAL-F05's
+  `banCoverage`: "The 2v2 ban list before Nov 23, 2026 isn't known.").
+- **H-720 (SPEC-002 0.8.1 section E):** LEGAL-016 for a list with `coveredFrom > asOf` is `not_evaluated` with the
+  coverage reason (no bans, no `upcomingBans`), and `banStatus` returns `unknown`. A name from a
+  `datesArePlaceholder` wave fails LEGAL-016 with "{name} is banned in 2v2 as of {asOf}." (no wave, no date, no
+  `effectiveDate`; `banWaveId` is kept) and `banStatus` gives `waveName: null, bannedSince: null`; such a wave is never
+  an upcoming wave. Team texts: `TEAM_TEXT` in `team.ts` (the T02 / T03 templates; "Deck {A|B} has no Legend."; not
+  in the spec: `Deck {A|B}'s Legend "{raw}" is not in the card data.` for an unresolved Legend); an unresolved
+  battlefield makes T03 `not_evaluated` with "Unknown cards not checked: …" unless something is shared.
+- **UI per format (`web/src/app/shared/deck-detail/format-legality.ts`, H-720):** `formatLegality(data, catalog, deck,
+  format, asOf): FormatLegality { format, name, verdict, label, result | null, ruleCheck: RuleCheckContent }`,
+  `deckFormats(…, mainFormat, asOf): { main, chips: DeckFormatChip[] }`, `formatChip(l)` (`ruleCheck` and
+  `buttonLabel` "{chip}. Open rule check for {Format}" only for a failing chip that was computed, OWN-149 (c), (d)),
+  `zoneTarget(deckRules | null, zone)` and `deckRulesOf(data, format)` (DECK-117 heading targets). `RuleCheckContent`
+  gains `title` ("Rule check: {Format}", OWN-151) and `notices: string[]`; its ban lines use that format's list (an
+  `unknown` status gives no line); `BAN_LINE_TEXT.banned(name, null)` = "{name}, banned". `ruleCheckContent()` and
+  `RULE_CHECK_TEXT.noEngine` are removed (Deck detail now runs SPEC-002).
 - **H-676 (SPEC-002 0.7, LEGAL-R09):** `RuleResult.notEvaluatedItems?: NotEvaluatedItem[]` next to the unchanged
   `notEvaluatedReason`. `NotEvaluatedItem { text, label?, cardNames? }`: one per reason, in the order of
   `notEvaluatedReason` (the reasons joined by a space); `text` is the full reason line; `label` (the text before the
@@ -877,12 +910,12 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   `{ status: 'ok', deck, changed: { name, other } } | { status: 'invalid', errors }` (OWN-118: name, description,
   and for user decks source text and URL via `deckSource()`; tournament sources never change; lock untouched);
   `isReadOnlyDeck`, `newerDeckRecord(raw, id)` (OWN-064: a record with a newer `schemaVersion` the store refuses
-  is shown read-only); `ruleCheckContent`; `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
+  is shown read-only); `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
   setting outside `rift.*`, so not synced and not cleared on sign-out). Copy strings in `DETAIL_TEXT`,
   `RENAME_TEXT`, `RULE_CHECK_TEXT`.
 - **Page** (`web/src/app/pages/deck-detail/deck-detail.ts`, `DeckDetail`): reads deck, all decks, locks
   (unreadable → `locksIgnored`), collection + tags (unreadable → ownership unavailable, OWN-062), printing codes,
-  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and bans (`CardData.loadBans`, null or
+  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and the SPEC-002 data (`CardData.loadLegalityData`, H-720; null or
   error → one page notice, OWN-015); `computeSharedPool` over every deck, then `computeDeckOwnership` and
   `summarizeDeck`. Re-reads on `storage` events for `rift.*` keys (not view state), `DeckImport.saved`,
   `CollectionImport.written`, and on focus/visibility when the date changed (OWN-119 (d)). Injection tokens
@@ -904,8 +937,10 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   for `app-name-lock-action`, and the card dialog data has `lockContext()`. Duplicate calls `AppStores.majorAction()`.
   v1.38 (H-668…H-670): the title row is name (two-line clamp, expandable) + `app-lock-actions variant="icon"` + More;
   no header actions row; Copy missing list is in `app-deck-missing` (`copyPlacement="heading"` in the desktop panel).
-- **Not built here:** the legality verdict (the SPEC-002 engine exists since H-194 but this page does not run it yet:
-  always "Not fully checked"). Ban data is real since H-344 (`loadBans()` returns `data/banlist.json`).
+- **Legality (H-720):** the page reads `CardData.loadLegalityData()` and runs `deckFormats(data, catalog, deck,
+  deck.format, today)` (`format-legality.ts`): the main format's `LegalityResult` feeds `summarizeDeck` (label and
+  verdict), the other format is a chip (OWN-149), Rule check opens `main.ruleCheck` or a failing chip's (OWN-151).
+  Ban data is `data.bans` (null = the OWN-015 notice).
 
 ## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
 Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
@@ -932,8 +967,11 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   `freeCopies(pool, deckId, cardKey, ownedForDecks)` (F before SPEC-015: SPEC-008 `availability().available`, or all
   owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
   `editor-legality.ts`: `editorLegality(data, catalog, draft, format, asOf)` → `{ verdict, label, problems[{ text,
-  cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef`, 2v2 until
-  H-720, is "Not fully checked"), `otherFormatChips(...)` ("2v2: legal | not legal | not checked"), `verdictLine`.
+  cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef` is "Not
+  fully checked"; 2v2 is evaluated since H-720), `otherFormatChips(...)` (H-720: the shared `DeckFormatChip` of
+  `format-legality.ts`, "2v2: legal | not legal | not checked", a failing chip carries its `ruleCheck`), `verdictLine`.
+  H-720: zone headings and the phone tray show targets from `deckRulesOf(data, draft.format)` / `zoneTarget` (Main
+  Deck counts the Chosen Champion).
   `isEditedTournamentCopy(deck)` (core/decks) feeds `DeckTileSummary.edited?` (OWN-124).
 - **Page** (`pages/deck-editor/`, `DeckEditorPage` gate wrapper → `DeckEditor`): the draft is a signal, never stored
   (DECK-111); legality re-runs `EDITOR_DEBOUNCE_MS` (150, a token) after the last change; the search is the SPEC-014
@@ -1287,3 +1325,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.45 (2026-11-29, H-712, SPEC-006 section Q DECK-130…144, SPEC-005 OWN-127/128, SPEC-010 SYNC-018 (a)/(b)): no
   endpoint change. New "Deck version history and fork" section; `UserDeck.history?`, `UserDeck.forkedFrom?`; rules and
   indexes accept `history` and `forkedFrom`; measured worst-case deck document 506,395 bytes.
+- v1.46 (2026-11-30, H-720, SPEC-002 0.8.1 section E, SPEC-005 OWN-149…151, SPEC-006 DECK-075/117/118): no endpoint
+  change. "Deck legality engine": `data/formats.json` schema 3 with the `2v2` format (`setsSameAs: 'standard'`),
+  `banlist.json` 2v2 `coveredFrom` and `datesArePlaceholder`; `LegalityFormatId` = `'standard' | '2v2'`;
+  `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
+  `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
+  in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).

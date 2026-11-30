@@ -523,8 +523,7 @@ summary on phones; outlined **Edited** chip after the source line on the tile an
 8. **Locked deck** = the SPEC-008 derived deck lock (every counted name locked) until SPEC-015 per-deck locks (H-721,
    H-722). A partly name-locked deck can still be edited.
 9. **Deck stats**: an empty slot under the legality block (H-730 fills it, Brief H-731 §5.2).
-10. Zone headings show "Main Deck · 40" without a target ("/ 40"): the target must come from SPEC-002 format data
-    (DECK-117), which the page does not read yet.
+10. ~~Zone headings show "Main Deck · 40" without a target~~ Built in H-720: see §19.
 
 ## 18. Version history and fork (H-712, built 2026-11-29; design: [[Brief H-706 Search and Deck Editor]] Part C)
 As built: `app-deck-history` at **`/decks/:id/history`** (the brief's proposed route, kept), `app-version-cards`
@@ -549,3 +548,33 @@ Desktop: the opened version (the current one by default) in a sticky 24rem panel
 6. **Notices** have no COPY-035 copy sentences yet (H-722).
 7. A **damaged** history (a delta that does not fit the cards) shows "Can't create a deck from this version." in the
    panel and refuses fork and restore ("Can't restore this version." is the builder's wording).
+
+## 19. Deck formats: Standard and 2v2 (H-720, built 2026-11-30; SPEC-002 0.8.1 LEGAL-F08, SPEC-005 OWN-149…151, SPEC-006 DECK-117/118)
+As built, from [[Brief H-706 Search and Deck Editor]] B3 / B4 and the existing Decks patterns (no new brief):
+- **Deck detail title row:** `.deck-title` wraps the `h1` (the name only) and `.deck-format`, the main format's
+  `FormatDef.name` ("Standard" / "2v2") as plain muted `--font-size-sm` text after the name, baseline-aligned, wrapping
+  under a long name; the lock toggle, Edit cards and More stay at the right. Screen readers hear "Format: Standard".
+- **Deck detail meta row:** legality label · Rule check · one **format chip** per other format ("2v2: legal" /
+  "2v2: not legal" / "2v2: not checked"), the editor's chip face (1 px `--color-border-strong`, `--radius-sm`,
+  `--font-size-xs`). A failing chip (`not legal`, or `not checked` when it was computed) is a button with a
+  `chevron_right` icon, 28 px high (44 px on coarse pointers), accessible name "`<chip>`. Open rule check for
+  `<Format>`", opening that format's Rule check; a legal chip, or one that could not be computed (no data), is text.
+- **Rule check dialog:** title "Rule check: {Format}" (OWN-151); `notices` as plain lines under the label (always none
+  today). It now shows real SPEC-002 results on Deck detail (failed rules, not checked, banned cards in that format).
+- **Deck editor:** the other-format chip follows the same rule (button when failing, opens the Rule check dialog on
+  every width). **Zone headings** show targets from the draft format's `deckRules` only: "Main Deck · 37 / 40",
+  "Battlefields · 2 / 3", "Runes · 12 / 12", "Sideboard · 8 / 10"; Legend and Chosen Champion have none; no data, no
+  target. The phone sheet tray reads "Main Deck 37 / 40 · 52 cards".
+- **Ban chips by format (OWN-150):** a placeholder-dated 2v2 ban reads "Banned" (no date) on tiles, rows and the card
+  dialog, and "{name}, banned" in the Rule check; a 2v2 `unknown` (before Nov 23, 2026) shows no chip and no page notice.
+
+**Departures and choices (builder, for RJ / ui-engineer to confirm):**
+1. **Main Deck heading counts the Chosen Champion** ("40 / 40" for a complete deck, as LEGAL-003 and the phone tray
+   do); before H-720 the heading counted the Main Deck zone only. The Chosen Champion heading still shows its own 1.
+2. **Sideboard shows "/ 10"** although 10 is a maximum, not a target (the same "n / max" form as the others).
+3. The format label sits **outside the `h1`** (a sibling in `.deck-title`) so the heading stays the deck name.
+4. The editor's failing chip opens the **Rule check dialog on every width**; the brief's desktop inline Problems list
+   is the main format's only.
+5. Deck detail now runs SPEC-002 (it showed "Not fully checked" for every deck before); the **Decks list tiles** still
+   show "Not fully checked" (the list does not run the engine yet; follow-up).
+

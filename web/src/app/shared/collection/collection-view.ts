@@ -416,7 +416,8 @@ export type BanVariant = 'banned' | 'upcoming' | 'unknown';
 export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | null {
   switch (ban.status) {
     case 'banned':
-      return { variant: 'banned', text: `Banned since ${formatIsoDate(ban.bannedSince)}` };
+      // SPEC-005 OWN-150 / SPEC-002 LEGAL-F05 (b): a placeholder-dated 2v2 ban has no date to show.
+      return { variant: 'banned', text: ban.bannedSince ? `Banned since ${formatIsoDate(ban.bannedSince)}` : 'Banned' };
     case 'upcoming':
       return { variant: 'upcoming', text: `Banned from ${formatIsoDate(ban.effective)}` };
     case 'unknown':

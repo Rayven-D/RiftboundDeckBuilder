@@ -112,6 +112,29 @@ p {
   }
 }
 
+// OWN-149 (a) (H-720): name and main-format label share the title side; the label follows the name and wraps under it.
+.deck-title {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.deck-format {
+  flex: none;
+  // Sits on the name's first line box; the h1 has 6 px (8 px on phones) of block padding.
+  padding-block: 6px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+
+  @media (max-width: 39.99rem) {
+    padding-block: 8px 0;
+  }
+}
+
 .deck-name {
   flex: 0 1 auto;
   min-width: 0;
@@ -211,6 +234,39 @@ p {
 
 .legality--incomplete app-icon {
   color: var(--color-text-muted);
+}
+
+// LEGAL-F08 / OWN-149 (b): the other format's status chip (the editor's chip face, Brief H-706 B4).
+.format-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+}
+
+// OWN-149 (c): a failing chip is a button (44 px hit on touch).
+.format-chip--button {
+  gap: 2px;
+  min-height: 28px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+
+  app-icon {
+    font-size: 14px;
+  }
+
+  &:hover {
+    background: var(--color-surface-raised);
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 }
 
 .summary {

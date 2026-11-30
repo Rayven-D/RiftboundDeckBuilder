@@ -4,7 +4,10 @@ import { banStatus } from '../decks/ban-status';
 import type { CollectionCatalogView } from '../decks/types';
 import {
   NO_SAMPLE_MARKER,
+  OFFERED_FORMATS,
   RULES,
+  evaluateTeam,
+  otherFormatChips,
   bannedSet,
   checkBanList,
   checkFormats,
@@ -14,7 +17,7 @@ import {
   toDeckInput,
 } from './index';
 import { KENNEN_1, RIVEN_2, card, catalogOf, catalogWith, fixtureCards, printing, withZone } from './legality-fixtures';
-import type { BanListFile, DeckInput, FormatsFile, LegalityCatalog, LegalityRequest, LegalityResult, RuleResult } from './types';
+import type { BanListFile, DeckInput, FormatsFile, LegalityCatalog, LegalityFormatId, LegalityRequest, LegalityResult, RuleResult } from './types';
 
 const BANS = banlistJson as BanListFile;
 const FORMATS = formatsJson as FormatsFile;
@@ -22,6 +25,9 @@ const CATALOG = catalogOf(fixtureCards());
 
 function run(deck: DeckInput, asOf: string, catalog: LegalityCatalog = CATALOG, formats: FormatsFile = FORMATS, bans: BanListFile = BANS): LegalityResult {
   return evaluateLegality({ deck, format: 'standard', asOf }, catalog, bans, formats);
+}
+function run2v2(deck: DeckInput, asOf: string, catalog: LegalityCatalog = CATALOG, formats: FormatsFile = FORMATS): LegalityResult {
+  return evaluateLegality({ deck, format: '2v2', asOf }, catalog, BANS, formats);
 }
 function rule(r: LegalityResult, id: string): RuleResult {
   const found = r.rules.find((x) => x.ruleId === id);
@@ -329,18 +335,27 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(banStatus(BANS, 'stealthy pursuer', 'standard', 'global', '2026-11-23')).toMatchObject({ status: 'banned', bannedSince: '2026-07-24' });
     });
 
-    it('AC 22 LEGAL-B11: 2v2 data is unverified; 1 Legend (Master Yi), 14 cards, 7 battlefields as of 2026-11-23; 1, 6, 5 on 2026-11-22; not offered', () => {
+    it('AC 22 LEGAL-B11: 2v2 data is unverified; 1 Legend (Master Yi), 14 cards, 7 battlefields as of 2026-11-23; the snapshot wave alone is 1, 6, 5', () => {
       const list = BANS.lists.find((l) => l.format === '2v2');
       expect(list?.status).toBe('unverified');
       expect(list?.region).toBe('global');
+      expect(list?.coveredFrom).toBe('2026-11-23');
       const now = bannedSet(BANS, '2v2', 'global', '2026-11-23');
       expect(counts(now)).toEqual({ card: 14, battlefield: 7, legend: 1 });
       expect([...now.values()].find((b) => b.entry.kind === 'legend')?.entry.name).toBe('Master Yi, Wuju Bladesman');
-      expect(counts(bannedSet(BANS, '2v2', 'global', '2026-11-22'))).toEqual({ card: 6, battlefield: 5, legend: 1 });
-      // Data only: 2v2 is not an offered format, and the evaluator refuses it (LEGAL-R05).
-      expect(supportedFormat(FORMATS, '2v2')).toBeNull();
-      const req = { deck: KENNEN_1, format: '2v2', asOf: '2026-11-23' } as unknown as LegalityRequest;
-      expect(() => evaluateLegality(req, CATALOG, BANS, FORMATS)).toThrow();
+      // The snapshot wave (placeholder dates, LEGAL-B11 (d)) and the real Radiance wave.
+      const snapshot = list!.waves.filter((w) => w.datesArePlaceholder);
+      expect(snapshot).toHaveLength(1);
+      const kinds: Record<string, number> = { card: 0, battlefield: 0, legend: 0 };
+      for (const e of snapshot[0].add) kinds[e.kind]++;
+      expect(kinds).toEqual({ card: 6, battlefield: 5, legend: 1 });
+      expect(snapshot[0].notes).toMatch(/not a Riot wave/);
+      expect(snapshot[0].notes).toMatch(/placeholders/);
+      expect(list!.waves.find((w) => w.id === '2v2-2026-11-23')?.datesArePlaceholder).toBeUndefined();
+      // Standard has no coverage limit and no placeholder wave (LEGAL-F05 (d)).
+      const std = BANS.lists.find((l) => l.format === 'standard')!;
+      expect(std.coveredFrom).toBeUndefined();
+      expect(std.waves.some((w) => w.datesArePlaceholder)).toBe(false);
     });
 
     it('AC 27 LEGAL-B12: Zhonya\'s Hourglass is banned on 2026-11-23 with a date-only asOf, and no message states a time of day', () => {
@@ -378,6 +393,232 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(rule(fury, 'LEGAL-012').violations[0].message).toBe("Minefield doesn't match this deck's domains (Chaos, Order).");
       const unknown = run(KENNEN_1, '2026-11-08', catalogWith(card('Minefield', { category: 'battlefield', domains: null })));
       expect(rule(unknown, 'LEGAL-012').status).toBe('not_evaluated');
+    });
+  });
+
+  describe('section E: Standard and 2v2, chips and the team check (LEGAL-F01…F08, LEGAL-T01…T04; v0.8.1, H-720)', () => {
+    const YI = 'Master Yi, Wuju Bladesman';
+    const yiCard = card(YI, { category: 'legend', domains: ['Chaos', 'Order'], championTag: 'Kennen' });
+    /** KENNEN_1 without its Radiance-banned cards (Nocturne, Rhasa), so it is legal in both formats as of 2026-11-28. */
+    const clean = (extra: DeckInput['main'] = [{ name: 'Filler Spell', qty: 3 }]): DeckInput =>
+      withZone(KENNEN_1, 'main', [
+        ...KENNEN_1.main.filter((x) => x.name !== 'Nocturne, Horrifying' && x.name !== 'Rhasa the Sunderer'),
+        { name: 'Spare Spell', qty: 3 },
+        ...extra,
+      ]);
+    const cat = catalogWith(yiCard, card('Fight or Flight'), card('Filler Spell'), card('Spare Spell'));
+    const withFoF = clean([{ name: 'Fight or Flight', qty: 3 }]);
+    /**
+     * RIVEN_2's Legend with battlefields none of which is in KENNEN_1, around the clean main deck: legal alone in 2v2
+     * (RIVEN_2's own Emperor's Dais and Star Spring are banned in 2v2 since the Radiance wave).
+     */
+    const TEAM_FIELDS = [{ name: "Hunter's Circle", qty: 1 }, { name: 'Sunlit Field', qty: 1 }, { name: 'Quiet Grove', qty: 1 }];
+    const rivenTeammate = (extra?: DeckInput['main']): DeckInput => ({ ...clean(extra), legend: 'Riven, The Exile', battlefields: TEAM_FIELDS });
+    const teamCat = catalogWith(
+      yiCard,
+      card('Fight or Flight'),
+      card('Filler Spell'),
+      card('Spare Spell'),
+      // The teammate keeps KENNEN_1's cards, so give Riven the same identity for this test (invented attributes).
+      card('Riven, The Exile', { category: 'legend', domains: ['Chaos', 'Order'], championTag: 'Kennen' }),
+      card('Sunlit Field', { category: 'battlefield' }),
+      card('Quiet Grove', { category: 'battlefield' }),
+    );
+    const team = (a: DeckInput, b: DeckInput) => evaluateTeam({ deckA: a, deckB: b, asOf: '2026-11-28' }, teamCat, BANS, FORMATS);
+    const PLACEHOLDER = /2026-09-1[58]|Sep 1[58], 2026/;
+
+    it("LEGAL-F01 / F02 / F03: both formats are offered; 2v2 deck rules equal Standard's and its sets come from Standard", () => {
+      expect(OFFERED_FORMATS).toEqual(['standard', '2v2']);
+      expect(FORMATS.schemaVersion).toBe(3);
+      const std = supportedFormat(FORMATS, 'standard')!;
+      const two = supportedFormat(FORMATS, '2v2')!;
+      expect(two.name).toBe('2v2');
+      expect(two.deckRules).toEqual(std.deckRules);
+      expect(two.sets).toBe(std.sets);
+      expect(two.excludedSets).toEqual(['OPP', 'JDG', 'PR']);
+      const raw = FORMATS.formats.find((f) => f.id === '2v2')!;
+      expect(raw).toMatchObject({ setsSameAs: 'standard', sets: {}, excludedSets: [] });
+      expect('sideboardStatus' in raw.deckRules).toBe(false); // LEGAL-F06 shelved, field left out
+      expect(run2v2(clean(), '2026-11-28', cat).verdict).toBe('legal');
+      expect(run(clean(), '2026-11-28', cat).verdict).toBe('legal');
+    });
+
+    it('SPEC-002 AC 29 LEGAL-F04 / F05: Master Yi as Legend is banned in 2v2 with no wave and no date; legal as a Legend in Standard', () => {
+      const deck = { ...clean(), legend: YI };
+      const r = run2v2(deck, '2026-11-28', cat);
+      const v = rule(r, 'LEGAL-016').violations;
+      expect(v.map((x) => [x.message, x.zone])).toEqual([[`${YI} is banned in 2v2 as of Nov 28, 2026.`, 'legend']]);
+      expect(v[0].effectiveDate).toBeUndefined();
+      expect(r.verdict).toBe('illegal');
+      expect(rule(run(deck, '2026-11-28', cat), 'LEGAL-016').violations).toEqual([]);
+    });
+
+    it('SPEC-002 AC 30 LEGAL-F04: Fight or Flight is banned in Standard (First bans) and legal in 2v2', () => {
+      const std = rule(run(withFoF, '2026-11-28', cat), 'LEGAL-016').violations;
+      expect(std.map((x) => x.message)).toEqual(['Fight or Flight is banned in Standard as of Nov 28, 2026 (First bans, effective Mar 31, 2026).']);
+      expect(std[0].banWaveId).toBe('std-2026-03-31');
+      expect(rule(run2v2(withFoF, '2026-11-28', cat), 'LEGAL-016').status).toBe('pass');
+      expect(banStatus(BANS, 'fight or flight', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' });
+      expect(banStatus(BANS, 'fight or flight', 'standard', 'global', '2026-11-28').status).toBe('banned');
+    });
+
+    it('SPEC-002 AC 31 LEGAL-F05: the Radiance wave from 2026-11-23; before it 2v2 is not evaluated and banStatus is unknown; no placeholder date anywhere', () => {
+      const deck = clean([{ name: 'Nocturne, Horrifying', qty: 3 }]);
+      const on = rule(run2v2(deck, '2026-11-23', cat), 'LEGAL-016');
+      expect(on.violations.map((x) => [x.message, x.banWaveId])).toEqual([
+        ['Nocturne, Horrifying is banned in 2v2 as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).', '2v2-2026-11-23'],
+      ]);
+      const before = run2v2(deck, '2026-11-22', cat);
+      const r16 = rule(before, 'LEGAL-016');
+      expect(r16.status).toBe('not_evaluated');
+      expect(r16.notEvaluatedReason).toBe("The 2v2 ban list before Nov 23, 2026 isn't known.");
+      expect(r16.violations).toEqual([]);
+      expect(before.verdict).toBe('incomplete');
+      expect(before.upcomingBans).toEqual([]);
+      expect(banStatus(BANS, 'nocturne horrifying', '2v2', 'global', '2026-11-22')).toEqual({ status: 'unknown' });
+      expect(banStatus(BANS, 'stealthy pursuer', '2v2', 'global', '2026-11-28')).toEqual({
+        status: 'banned',
+        waveId: '2v2-before-2026-11-23',
+        waveName: null,
+        bannedSince: null,
+      });
+      expect(banStatus(BANS, 'zhonyas hourglass', '2v2', 'global', '2026-11-28')).toMatchObject({
+        status: 'banned',
+        waveName: 'Radiance ban list update',
+        bannedSince: '2026-11-23',
+      });
+      // No output carries a placeholder date (2026-09-15 / 2026-09-18).
+      const yiDeck = { ...deck, legend: YI };
+      const outputs = ['2026-11-22', '2026-11-23', '2026-11-28', '2026-09-16'].map((d) => run2v2(yiDeck, d, cat));
+      const statuses = ['stealthy pursuer', 'master yi wuju bladesman', 'called shot'].flatMap((k) =>
+        ['2026-09-16', '2026-11-28'].map((d) => banStatus(BANS, k, '2v2', 'global', d)),
+      );
+      expect(JSON.stringify([outputs, statuses])).not.toMatch(PLACEHOLDER);
+      // Standard has no coverage limit (LEGAL-F05 (d)).
+      expect(banStatus(BANS, 'nocturne horrifying', 'standard', 'global', '2026-11-15').status).toBe('upcoming');
+    });
+
+    it('SPEC-002 AC 32 LEGAL-F02 / F03: LEGAL-003 fails in 2v2 as in AC 8; LGC fails then passes; a Standard legalUntil edit changes 2v2 too', () => {
+      const main = KENNEN_1.main.map((x) => (x.name === 'Trifarian Captain' ? { ...x, qty: 2 } : x));
+      expect(rule(run2v2(withZone(KENNEN_1, 'main', main), '2026-11-08'), 'LEGAL-003').violations[0].message).toBe(
+        'The main deck must have exactly 40 cards including the Chosen Champion; it has 39 (-1).',
+      );
+      const lgc = catalogWith(card('Future Card', { printings: [printing('LGC')] }));
+      expect(rule(run2v2(soloDeck('Future Card'), '2026-11-23', lgc), 'LEGAL-017').violations[0].message).toBe(
+        "Future Card isn't legal in 2v2 on Nov 23, 2026: its sets (LGC) are not legal until Jan 29, 2027.",
+      );
+      expect(rule(run2v2(soloDeck('Future Card'), '2027-01-29', lgc), 'LEGAL-017').violations).toEqual([]);
+      const ogn = catalogWith(card('Origins Card', { printings: [printing('OGN')] }));
+      const rotating = structuredClone(FORMATS);
+      const sets = rotating.formats.find((f) => f.id === 'standard')!.sets['global'];
+      sets[sets.findIndex((x) => x.code === 'OGN')] = { ...sets.find((x) => x.code === 'OGN')!, legalUntil: '2028-01-01' };
+      expect(rule(run2v2(soloDeck('Origins Card'), '2027-12-31', ogn, rotating), 'LEGAL-017').violations).toEqual([]);
+      expect(rule(run2v2(soloDeck('Origins Card'), '2028-01-01', ogn, rotating), 'LEGAL-017').violations.map((v) => v.message)).toContain(
+        "Origins Card isn't legal in 2v2 on Jan 1, 2028: its sets (OGN) are no longer legal.",
+      );
+    });
+
+    it('SPEC-002 AC 33 LEGAL-F06 shelved / F02: 11 sideboard cards fail LEGAL-013 in 2v2 as an error, exactly as in Standard', () => {
+      const deck = withZone(KENNEN_1, 'sideboard', [...KENNEN_1.sideboard, { name: 'Gust', qty: 1 }]);
+      const r = run2v2(deck, '2026-11-08');
+      const two = rule(r, 'LEGAL-013');
+      expect(two.violations.map((v) => [v.severity, v.message])).toEqual([['error', 'The sideboard can have at most 10 cards; it has 11.']]);
+      expect(two).toEqual(rule(run(deck, '2026-11-08'), 'LEGAL-013'));
+      expect(r.verdict).toBe('illegal');
+      expect(r.rules.some((x) => x.status === 'warning' && x.ruleId === 'LEGAL-013')).toBe(false);
+      expect(JSON.stringify(r)).not.toMatch(/aren't confirmed/);
+    });
+
+    it('SPEC-002 AC 34 LEGAL-T01…T04: evaluateTeam checks Legends and battlefields across two decks, each evaluated alone as 2v2', () => {
+      const a = clean();
+      const ok = team(a, rivenTeammate());
+      expect(ok.teamRules.map((r) => [r.ruleId, r.status])).toEqual([
+        ['LEGAL-T02', 'pass'],
+        ['LEGAL-T03', 'pass'],
+      ]);
+      expect([ok.a.format, ok.b.format]).toEqual(['2v2', '2v2']);
+      expect(ok.verdict).toBe('legal');
+      // The verdict follows the two decks: RIVEN_2 as listed holds 2v2-banned cards (Riven, Broken Blade, Zhonya's Hourglass, …).
+      const riven2 = team(a, RIVEN_2);
+      expect(riven2.teamRules.map((r) => r.status)).toEqual(['pass', 'pass']);
+      expect(riven2.b.verdict).toBe('illegal');
+      expect(riven2.verdict).toBe('illegal');
+
+      const sameLegend = team(a, { ...a, battlefields: TEAM_FIELDS });
+      expect(sameLegend.teamRules[0].violations.map((v) => [v.ruleId, v.message, v.cardKey])).toEqual([
+        ['LEGAL-T02', "Both decks use Kennen, Heart of the Tempest as the Legend. Teammates can't share a Champion Legend.", 'kennen heart of the tempest'],
+      ]);
+      expect(sameLegend.teamRules[1].status).toBe('pass');
+      expect(sameLegend.verdict).toBe('illegal');
+
+      const minefield = team(a, { ...rivenTeammate(), battlefields: [{ name: 'Minefield', qty: 1 }, ...TEAM_FIELDS.slice(1)] });
+      expect(minefield.teamRules[1].violations.map((v) => v.message)).toEqual([
+        "Both decks use the battlefield Minefield. Teammates can't share a battlefield.",
+      ]);
+      expect(minefield.verdict).toBe('illegal');
+      const two = team(a, { ...rivenTeammate(), battlefields: [{ name: 'Minefield', qty: 1 }, { name: 'Zaun Warrens', qty: 1 }, { name: 'Quiet Grove', qty: 1 }] });
+      expect(two.teamRules[1].violations.map((v) => v.cardName)).toEqual(['Minefield', 'Zaun Warrens']);
+
+      // LEGAL-T04: 3 Fight or Flight in both decks and the same runes are never a team violation.
+      const shared = team(withFoF, rivenTeammate([{ name: 'Fight or Flight', qty: 3 }]));
+      expect(shared.teamRules.flatMap((r) => r.violations)).toEqual([]);
+      expect(shared.verdict).toBe('legal');
+
+      // Deck B with no Legend: T02 is not evaluated. (Deck B alone also fails LEGAL-001, so the verdict is illegal
+      // by LEGAL-T01 / R04; AC 34 says "incomplete" — see the builder's note, spec question for spec-writer.)
+      const noLegend = team(a, { ...rivenTeammate(), legend: null });
+      expect(noLegend.teamRules[0]).toMatchObject({ status: 'not_evaluated', notEvaluatedReason: 'Deck B has no Legend.', violations: [] });
+      expect(noLegend.verdict).toBe('illegal');
+
+      const yi = team({ ...a, legend: YI }, rivenTeammate());
+      expect(yi.a.verdict).toBe('illegal');
+      expect(yi.verdict).toBe('illegal');
+      // Same inputs, same result (LEGAL-R01).
+      expect(team(a, rivenTeammate())).toEqual(ok);
+    });
+
+    it('SPEC-002 AC 34 LEGAL-T03: an unresolved battlefield name is skipped and the rule is not evaluated with that name', () => {
+      const r = team(clean(), { ...rivenTeammate(), battlefields: [{ name: 'Nowhere Field', qty: 1 }, ...TEAM_FIELDS.slice(1)] });
+      expect(r.teamRules[1]).toMatchObject({ status: 'not_evaluated', notEvaluatedReason: 'Unknown cards not checked: Nowhere Field' });
+    });
+
+    it('SPEC-002 AC 35 LEGAL-T04 notice shelved: a single legal 2v2 deck has notices = [] like Standard', () => {
+      const r = run2v2(clean(), '2026-11-28', cat);
+      expect(r.verdict).toBe('legal');
+      expect(r.notices).toEqual([]);
+      expect(run(clean(), '2026-11-28', cat).notices).toEqual([]);
+      expect(JSON.stringify(r)).not.toMatch(/teammate/i);
+    });
+
+    it('SPEC-002 AC 36 LEGAL-F08: the main format gives the verdict; the other format is a chip ("2v2: legal", "Standard: legal", "2v2: not checked")', () => {
+      const std = { deck: withFoF, format: 'standard' as LegalityFormatId, asOf: '2026-11-28' };
+      expect(evaluateLegality(std, cat, BANS, FORMATS).verdict).toBe('illegal');
+      expect(otherFormatChips(std, cat, BANS, FORMATS)).toEqual([{ format: '2v2', verdict: 'legal', text: '2v2: legal' }]);
+      const yi = { deck: { ...clean(), legend: YI }, format: '2v2' as LegalityFormatId, asOf: '2026-11-28' };
+      expect(evaluateLegality(yi, cat, BANS, FORMATS).verdict).toBe('illegal');
+      expect(otherFormatChips(yi, cat, BANS, FORMATS)).toEqual([{ format: 'standard', verdict: 'legal', text: 'Standard: legal' }]);
+      const missing = catalogWith(yiCard, card('Filler Spell'), card('Spare Spell'), card('Gust', { domains: null }));
+      expect(otherFormatChips({ ...std, deck: clean() }, missing, BANS, FORMATS)[0].text).toBe('2v2: not checked');
+      expect(otherFormatChips({ ...std, deck: withZone(clean(), 'main', []) }, cat, BANS, FORMATS)[0].text).toBe('2v2: not legal');
+    });
+
+    it('SPEC-002 AC 37 LEGAL-F01 / F07: sealed, draft, 2v2-sealed and free-for-all are rejected as invalid input; only Standard and 2v2 are offered', () => {
+      for (const format of ['sealed', 'draft', '2v2-sealed', 'free-for-all']) {
+        const req = { deck: KENNEN_1, format, asOf: '2026-11-28' } as unknown as LegalityRequest;
+        expect(() => evaluateLegality(req, CATALOG, BANS, FORMATS)).toThrow(/Invalid input/);
+        expect(supportedFormat(FORMATS, format)).toBeNull();
+      }
+      expect(FORMATS.formats.filter((f) => f.supported).map((f) => f.name)).toEqual(['Standard', '2v2']);
+    });
+
+    it('LEGAL-F03 data check: a missing or chained setsSameAs target is an error', () => {
+      const missing = structuredClone(FORMATS);
+      missing.formats = missing.formats.filter((f) => f.id !== 'standard');
+      expect(checkFormats(missing).map((i) => i.code)).toContain('sets-same-as');
+      expect(supportedFormat(missing, '2v2')).toBeNull();
+      const chained = structuredClone(FORMATS);
+      chained.formats.find((f) => f.id === 'standard')!.setsSameAs = '2v2';
+      expect(checkFormats(chained).map((i) => i.code)).toContain('sets-same-as');
     });
   });
 

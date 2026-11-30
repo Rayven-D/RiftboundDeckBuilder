@@ -462,6 +462,14 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find((o) => text(o) === '2v2')!.click();
     await settle(h);
     expect(qa(h, '.format-chip').map(text)).toEqual([expect.stringMatching(/^Standard: /)]);
+    // H-720: the deck is short of 40 in Standard too, so the chip is a button that opens "Rule check: Standard".
+    const chip = q(h, 'button.format-chip')!;
+    expect(chip.getAttribute('aria-label')).toBe('Standard: not legal. Open rule check for Standard');
+    chip.click();
+    await settle(h);
+    expect(text(document.querySelector('mat-dialog-container h2'))).toBe('Rule check: Standard');
+    (document.querySelector('mat-dialog-container button[mat-dialog-close]') as HTMLElement).click();
+    await settle(h);
     expect(text(q(h, '.unsaved'))).toBe('Unsaved changes');
     q(h, 'button.save')!.click();
     await settle(h);
@@ -488,8 +496,8 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
   it('DECK-126: the draft is listed by zone in Riot order with each zone count; rows carry a name and the copies', async () => {
     const h = await setup(EDIT);
     const headings = qa(h, 'h2.zone-heading').map(text);
-    expect(headings[0]).toBe('Legend · 1');
-    expect(headings.filter((t) => t.endsWith('· 3'))).toHaveLength(1);
+    // H-720 (DECK-117): targets only from the format data; Main Deck counts the Chosen Champion (LEGAL-003).
+    expect(headings).toEqual(['Legend · 1', 'Chosen Champion · 0', 'Main Deck · 3 / 40', 'Battlefields · 0 / 3', 'Runes · 0 / 12', 'Sideboard · 0 / 10']);
     expect(rowNames(h, 'legend')).toEqual(['Kennen, Heart of the Tempest']);
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush']);
     expect(text(row(h, 'main', 'lightning rush').querySelector('.qty'))).toBe('3');

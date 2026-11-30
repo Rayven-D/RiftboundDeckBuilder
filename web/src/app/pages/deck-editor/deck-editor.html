@@ -177,8 +177,15 @@
         }
       }
     }
+    <!-- LEGAL-F08 / OWN-149 (c), (d): a failing chip is a button opening that format's Rule check; else plain text. -->
     @for (c of chips(); track c.format) {
-      <p class="format-chip">{{ c.text }}</p>
+      @if (c.buttonLabel) {
+        <button type="button" class="format-chip format-chip--button" aria-haspopup="dialog" [attr.aria-label]="c.buttonLabel" (click)="openChip(c)">
+          {{ c.text }}<app-icon name="chevron_right" />
+        </button>
+      } @else {
+        <p class="format-chip">{{ c.text }}</p>
+      }
     }
   </div>
 </ng-template>
@@ -190,7 +197,7 @@
 <ng-template #zoneList>
   @for (z of zoneRows(); track z.zone) {
     <section class="zone" [attr.aria-labelledby]="'zone-' + z.zone">
-      <h2 class="zone-heading" [id]="'zone-' + z.zone" tabindex="-1">{{ zoneLabel[z.zone] }} · {{ z.count }}</h2>
+      <h2 class="zone-heading" [id]="'zone-' + z.zone" tabindex="-1">{{ zoneLabel[z.zone] }} · {{ z.count }}@if (z.target) { / {{ z.target }}}</h2>
       @for (r of z.rows; track r.entry.cardKey) {
         <app-editor-row
           [attr.data-row]="rowId(z.zone, r.entry.cardKey)"
