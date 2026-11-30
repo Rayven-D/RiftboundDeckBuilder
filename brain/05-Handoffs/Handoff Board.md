@@ -1,6 +1,6 @@
 ---
 tags: [handoffs, loop]
-next_id: 743
+next_id: 744
 ---
 # Handoff Board
 
@@ -69,6 +69,7 @@ The loop's state. See [[Loop Protocol]]. One row per item. Take the next ID from
 | H-740 | P3 | spec-writer | todo | — | validator (H-735 H-690) | Stale pins only: [[Wishlist]] line 33 pins SPEC-005 v0.24 and SPEC-007 v0.20 (now 0.25 / 0.21), and [[Test Data]] pins; also [[Decks Components]] §12 still describes the per-name Lock control (OWN-121 withdrawn in SPEC-005 0.23) | Pins match the Spec Index; §12 matches SPEC-005; V-009 clean | 0 | [[Validation H-735 H-690]] |
 | H-741 | P3 | spec-writer | todo | — | spec-writer (H-735) | [[Collection Components]] §6 says the Collection card dialog's deck names (Locked in, Could fit in) link to `/decks/:id`; the build shows plain text. Record the build as is, or ask RJ whether he wants links (then file a builder item; links would also need the dialog's reopen record, OWN-113) | §6 matches the build, or RJ's answer is recorded | 0 | [[Validation H-735 H-690]] |
 | H-742 | P2 | spec-writer | todo | — | ui-engineer, validator (briefs H-706, H-707, H-708, H-731) | Spec gaps the final briefs found (each brief follows the spec meanwhile): SEARCH-060 More list still names Energy, Power (SEARCH-026 made Cost one group); SEARCH-070 key list vs SPEC-014 AC 13; COPY-021 vs COPY-074 on locked decks "needing" copies; COPY-041 (b) "Show" filters to excluded copies but SPEC-014 has no such filter (brief proposes an "Excluded from decks" chip); WISH-020 vs WISH-004 (b) on the count line; record a route for version history (brief proposes `/decks/:id/history`); OWN-136 (b) 1 px divider vs the brief's 2 px visual gap; DECK-145 editor stats placement (Brief H-731 §5.2) | Each gap resolved in the spec (builder choices labelled default, proposed); V-009 clean | 0 | [[Validation H-706 H-707 H-708 H-731]] |
+| H-743 | P3 | builder | todo | — | validator (H-736 H-737 H-738) | Real-browser e2e for Brief H-733 S12 (Collection sort fade), S13 (disclosure height) and S15 (long-jump scroll), like `web/e2e/cold-load.e2e.ts` does for S14 (the unit tests for checks 14, 15 and the H-698 style checks only match source text); and look at the `dialog-history.spec.ts` "AC 12" flake (failed once in 4 runs on 2026-11-29) | e2e pass at 375 and 1440 with reduced motion on and off; the flake fixed or explained | 0 | [[Validation H-736 H-737 H-738]] |
 
 ## Done
 Finished items live in [[Completed Items Handoff Board]] (archived; full rows, each move appended under its date). The board holds open items only: every run moves `done` rows there.
