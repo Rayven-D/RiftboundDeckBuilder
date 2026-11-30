@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.2.2): the glossary shape and its load checks (KW-010…016), the card keyword
+ * SPEC-011 Keyword Explanations (0.2.3): the glossary shape and its load checks (KW-010…016), the card keyword
  * engine over `PlayableCard.keywords` (KW-030…037), the build report, and the source line (KW-050, KW-051).
  * Pure, no Angular. No glossary ships until ADR-0008 is accepted, so in production the glossary is empty and
  * every card gets no rows (KW-056). The `keywords[]` string format is assumed until H-020 (KW-030a, KW-032a,

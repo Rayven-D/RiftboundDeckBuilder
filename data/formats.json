@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 2,
-  "dataVersion": "2026-11-24.1",
-  "lastVerified": "2026-11-24",
+  "schemaVersion": 3,
+  "dataVersion": "2026-11-30.1",
+  "lastVerified": "2026-11-28",
   "formats": [
     {
       "id": "standard",
@@ -31,7 +31,26 @@
         ]
       },
       "excludedSets": ["OPP", "JDG", "PR"],
-      "notes": "excludedSets (LEGAL-C07, RJ-confirmed 2026-11-25): the promo groupings OPP, JDG and PR are not legal as sets, so a printing in them never makes a card legal on its own. Promos are legal by name: a promo printing of a card whose name has a printing in a legal set is legal, because legality is keyed by cardKey. A card whose only printings are in OPP / JDG / PR fails LEGAL-017. Every legalUntil is null: Riot says the first rotation is at the start of 2028 (Sets 1-5) but publishes no per-set date (LEGAL-C05). OGN-VEN have no Riot-published legalFrom (LEGAL-C08). 2v2 is not listed: it is data only in banlist.json (LEGAL-B11) and no 2v2 deck rules are specified."
+      "notes": "excludedSets (LEGAL-C07, RJ-confirmed 2026-11-25): the promo groupings OPP, JDG and PR are not legal as sets, so a printing in them never makes a card legal on its own. Promos are legal by name: a promo printing of a card whose name has a printing in a legal set is legal, because legality is keyed by cardKey. A card whose only printings are in OPP / JDG / PR fails LEGAL-017. Every legalUntil is null: Riot says the first rotation is at the start of 2028 (Sets 1-5) but publishes no per-set date (LEGAL-C05). OGN-VEN have no Riot-published legalFrom (LEGAL-C08)."
+    },
+    {
+      "id": "2v2",
+      "name": "2v2",
+      "official": true,
+      "supported": true,
+      "deckRules": {
+        "mainDeckSize": 40,
+        "mainDeckSizeMode": "exact",
+        "copyLimit": 3,
+        "signatureLimit": 3,
+        "runeDeckSize": 12,
+        "battlefieldCount": 3,
+        "sideboardMax": 10
+      },
+      "setsSameAs": "standard",
+      "sets": {},
+      "excludedSets": [],
+      "notes": "2v2 Constructed (SPEC-002 v0.8.1 LEGAL-F01...F04; [[Format Catalog]] 2v2 row, Rules Hub and TR 603, as of 2026-11-28). Deck rules = Standard's (LEGAL-F02; TR 603 sets none of its own). Legal sets = Standard's, read through setsSameAs (LEGAL-F03), so sets and excludedSets stay empty here. Its own ban list is in banlist.json (LEGAL-F04, LEGAL-B11). The 2v2 sideboard is unverified in the sources (Format Catalog fact 4); RJ shelved the overflow warning (2026-11-28), so the Standard sideboard rule applies unchanged and sideboardStatus is left out (LEGAL-F06)."
     }
   ]
 }

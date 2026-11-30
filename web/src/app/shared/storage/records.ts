@@ -113,8 +113,9 @@ export interface CollectionViewStateStore {
 }
 
 // ---- SPEC-006 ----
-export type FormatId = 'standard';
-export const FORMAT_IDS: readonly FormatId[] = ['standard'];
+/** SPEC-006 v0.22 DECK-075: a deck stores one deck format, Standard or 2v2 (SPEC-002 LEGAL-F01; H-711 stores it, H-720 checks 2v2). */
+export type FormatId = 'standard' | '2v2';
+export const FORMAT_IDS: readonly FormatId[] = ['standard', '2v2'];
 export type DeckSourceFormat =
   | 'riot-text'
   | 'plain-text'
@@ -174,6 +175,12 @@ export interface UserDeck {
   updatedAt: IsoDateTime;
   catalogVersion: string;
   duplicatedFrom?: string;
+  /** SPEC-006 v0.19 DECK-122: the last Save with a card change in the deck editor; absent = never edited. */
+  cardsEditedAt?: IsoDateTime;
+  /** SPEC-006 v0.20 DECK-143: set once by "New deck from this version"; at most one of this and `duplicatedFrom`. */
+  forkedFrom?: DeckForkedFrom;
+  /** SPEC-006 v0.19 DECK-137: the version history (reverse deltas); absent until the first version is recorded. */
+  history?: DeckHistory;
   importRemovedLines?: string[];
   legend: DeckCard | null;
   champion: DeckCard | null;
@@ -181,6 +188,44 @@ export interface UserDeck {
   sideboard: DeckCard[];
   runes: DeckCard[];
   battlefields: DeckCard[];
+}
+
+// ---- SPEC-006 section Q (v0.19 / v0.20): deck version history and fork (DECK-130…144) ----
+/** The six deck zones (as `DeckZone` in core/decks). */
+export type DeckZoneId = 'legend' | 'champion' | 'main' | 'sideboard' | 'runes' | 'battlefields';
+
+/** DECK-137 (b): one (zone, cardKey) whose qty differs between version n (old) and n + 1 (new); 0 = absent. */
+export interface DeckDeltaEntry {
+  cardKey: CardKey;
+  zone: DeckZoneId;
+  oldQty: number;
+  newQty: number;
+  /** Canonical name, the display fallback (DECK-095). */
+  name: string;
+}
+
+export type DeckVersionKind = 'imported' | 'added' | 'created' | 'duplicated' | 'forked' | 'baseline' | 'edit' | 'restore';
+
+export interface DeckVersionMeta {
+  /** 1, 2, 3 … per deck; keeps counting past the window (DECK-130, DECK-137 (a)). */
+  n: number;
+  savedAt: IsoDateTime;
+  kind: DeckVersionKind;
+  /** kind 'restore' (DECK-133). */
+  restoredFrom?: number;
+  /** kind 'forked' (DECK-143) and, as built, 'duplicated' (DECK-136): the original's name at that moment, ≤ 80. */
+  fromName?: string;
+}
+
+/** DECK-137: the current version is the deck's own zones; `older` is newest first, at most 14 (window of 15). */
+export interface DeckHistory {
+  current: DeckVersionMeta;
+  older: { meta: DeckVersionMeta; toNext: DeckDeltaEntry[] }[];
+}
+
+export interface DeckForkedFrom {
+  deckId: string;
+  version: number;
 }
 
 /** Zones that hold card lists, in SPEC-006 field order. */

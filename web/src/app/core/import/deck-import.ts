@@ -10,6 +10,7 @@ import {
   prepareDeckImport,
 } from '../../shared/import/deck-import';
 import { type ParseResult, sourceLines } from '../../shared/import/parse-card-list';
+import { initialHistory } from '../../shared/deck-history/history-shape';
 import { LIMITS, type UserDeck } from '../../shared/storage/records';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
@@ -78,7 +79,8 @@ export class DeckImport implements DeckImportCommitter {
   async commit(_prepared: PreparedDeck, request: DeckSaveRequest): Promise<CommitOutcome> {
     if (!this.gate.open()) return { status: 'error', message: DECK_SAVE_TEXT.signedOut };
     const at = new Date().toISOString();
-    const record: UserDeck = { ...request.draft, id: this.newId(), createdAt: at, updatedAt: at };
+    // DECK-136 (H-712): version 1 of an imported deck is the imported list ("Imported").
+    const record: UserDeck = { ...request.draft, id: this.newId(), createdAt: at, updatedAt: at, history: initialHistory('imported', at) };
     try {
       await this.stores.decks.create(record);
     } catch (err) {

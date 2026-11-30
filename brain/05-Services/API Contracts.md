@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.42
+version: 1.46
 ---
 # API Contracts
 
@@ -297,32 +297,49 @@ Notes for the UI:
   through `pin.stores` only while `valid()`, and close their notice on `ended`, so a guest record never reaches the
   account cache (and an account record never reaches guest stores or a signed-out cache).
 
-## Deck legality engine (SPEC-002 0.5, H-194)
+## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
-`types.ts` = the SPEC-002 data contract; `LegalityFormatId` is `'standard'`). There is no API copy yet (LEGAL-R06 wants
+`types.ts` = the SPEC-002 data contract; `LegalityFormatId = FormatId = 'standard' | '2v2'`, LEGAL-F01). There is no API copy yet (LEGAL-R06 wants
 the same evaluator in the API; `services/` has no legality endpoint and is not hosted, ADR-0004).
 
 Data files (versioned JSON in `data/`, LEGAL-B01, LEGAL-C01), bundled into one lazy chunk by
 `CardData.loadLegalityData(): Promise<LegalityData | null>` (`{ bans: BanListFile; formats: FormatsFile }`, once per
 session, a failed load retries next call); `loadBans()` reads the same promise.
-- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-24.1"`): `standard`/`global` `verified`, the four
-  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23); `2v2`/`global` `status: 'unverified'` (LEGAL-B11,
-  data only, never offered or evaluated): one snapshot wave `2v2-before-2026-11-23` (Master Yi + 6 cards + 5
-  battlefields, not a Riot wave, see its `notes`) and the Radiance wave `2v2-2026-11-23`.
-- `data/formats.json` (`schemaVersion: 2`, `dataVersion: "2026-11-24.1"`): `standard` only, deck rules 40 exact / 3 / 3
-  / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`, `notes` (why). No `2v2` `FormatDef`
-  (no 2v2 deck rules are specified).
+- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-30.1"`): `standard`/`global` `verified`, the four
+  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23), no `coveredFrom`, no placeholder wave;
+  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05): one snapshot wave
+  `2v2-before-2026-11-23` (Master Yi + 6 cards + 5 battlefields, not a Riot wave) with **`datesArePlaceholder: true`**
+  (its dates only order the waves and are never shown), and the real Radiance wave `2v2-2026-11-23`. Fight or Flight
+  is not on the 2v2 list (LEGAL-F04).
+- `data/formats.json` (**`schemaVersion: 3`**, `dataVersion: "2026-11-30.1"`, `lastVerified: "2026-11-28"`):
+  `standard` (deck rules 40 exact / 3 / 3 / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`)
+  and **`2v2`** (`name: "2v2"`, `supported: true`, the same deck rules, **`setsSameAs: "standard"`**, `sets: {}`,
+  `excludedSets: []`; LEGAL-F02, F03). `sideboardStatus` is shelved (LEGAL-F06) and not in the file.
+- Shapes added in 0.8: `BanWave.datesArePlaceholder?: boolean`, `BanList.coveredFrom?: IsoDate`,
+  `FormatDef.setsSameAs?: LegalityFormatId`, `FormatsFile.schemaVersion: 3`, `LegalityResult.notices: string[]`
+  (always `[]`: the single-2v2-deck notice is shelved), `TeamRequest`, `TeamResult`, `TeamRuleResult`, `TeamViolation`,
+  `FormatChip`. `BanStatus` (core/decks/types.ts): `banned` has `waveName: string | null` and `bannedSince: IsoDate |
+  null` (null for a placeholder-dated wave), and a new `{ status: 'unknown' }` (the list does not cover `asOf`).
 
 ```ts
 evaluateLegality(req: LegalityRequest, catalog: LegalityCatalog, bans: BanListFile, formats: FormatsFile): LegalityResult
-  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws for a format without a supported FormatDef (LEGAL-R05)
+  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws Error('Invalid input: format not offered: …')
+  // for any id without a supported FormatDef (LEGAL-F01, F07: sealed, draft, 2v2-sealed, free-for-all, …)
+evaluateTeam(req: TeamRequest, catalog, bans, formats): TeamResult
+  // LEGAL-T01…T04: each deck alone as '2v2', then T02 (Legends differ by cardKey) and T03 (no shared battlefield
+  // cardKey, one violation each); verdict = LEGAL-R04 over a.rules, b.rules and teamRules. No screen (T05 shelved).
+otherFormatChips(req, catalog, bans, formats): FormatChip[]       // LEGAL-F08: one per offered format other than req.format
+chipText(formatName, verdict): string                            // "2v2: legal" / "2v2: not legal" / "2v2: not checked"
+OFFERED_FORMATS: ['standard', '2v2']
 legalityCatalog(view: CollectionCatalogView): LegalityCatalog   // cached per view object; isSample = NO_SAMPLE_MARKER
 toDeckInput(deck: Pick<UserDeck, zones>): DeckInput             // SPEC-006 mapping, canonical names
 verdictOf(rules): 'legal' | 'illegal' | 'incomplete'            // LEGAL-R04
-supportedFormat(formats, id): FormatDef | null
+supportedFormat(formats, id): FormatDef | null                    // setsSameAs resolved (sets, excludedSets from the
+                                                                 // target); null if the target is missing or chained
 setStatus(def, region, catalogSets, code, asOf): SetStatus       // LEGAL-C02: legal | excluded | not-yet | preview | rotated | unknown
 bannedSet(bans, format: string, region, asOf): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by banStatus)
-checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings
+checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings,
+                                                                 // 'sets-same-as' (F03: missing or chained target)
 checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve with matching kind
 ```
 - `LegalityCatalog { catalogVersion, cards: Record<cardKey, LegalityCardView>, sets: LegalitySetView[], isSample? }`.
@@ -335,7 +352,23 @@ checkBanList(file, catalog?): DataIssue[]                        // dates, B06 s
 - Dates are calendar dates compared as `YYYY-MM-DD` strings (LEGAL-B12); messages use `formatIsoDate` (LEGAL-R08).
 - `upcomingBans` lists only the deck's cards (ban: not banned now; unban: banned now) from waves with
   `announced <= asOf < effective`.
-- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec).
+- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec, except LEGAL-F05's
+  `banCoverage`: "The 2v2 ban list before Nov 23, 2026 isn't known.").
+- **H-720 (SPEC-002 0.8.1 section E):** LEGAL-016 for a list with `coveredFrom > asOf` is `not_evaluated` with the
+  coverage reason (no bans, no `upcomingBans`), and `banStatus` returns `unknown`. A name from a
+  `datesArePlaceholder` wave fails LEGAL-016 with "{name} is banned in 2v2 as of {asOf}." (no wave, no date, no
+  `effectiveDate`; `banWaveId` is kept) and `banStatus` gives `waveName: null, bannedSince: null`; such a wave is never
+  an upcoming wave. Team texts: `TEAM_TEXT` in `team.ts` (the T02 / T03 templates; "Deck {A|B} has no Legend."; not
+  in the spec: `Deck {A|B}'s Legend "{raw}" is not in the card data.` for an unresolved Legend); an unresolved
+  battlefield makes T03 `not_evaluated` with "Unknown cards not checked: …" unless something is shared.
+- **UI per format (`web/src/app/shared/deck-detail/format-legality.ts`, H-720):** `formatLegality(data, catalog, deck,
+  format, asOf): FormatLegality { format, name, verdict, label, result | null, ruleCheck: RuleCheckContent }`,
+  `deckFormats(…, mainFormat, asOf): { main, chips: DeckFormatChip[] }`, `formatChip(l)` (`ruleCheck` and
+  `buttonLabel` "{chip}. Open rule check for {Format}" only for a failing chip that was computed, OWN-149 (c), (d)),
+  `zoneTarget(deckRules | null, zone)` and `deckRulesOf(data, format)` (DECK-117 heading targets). `RuleCheckContent`
+  gains `title` ("Rule check: {Format}", OWN-151) and `notices: string[]`; its ban lines use that format's list (an
+  `unknown` status gives no line); `BAN_LINE_TEXT.banned(name, null)` = "{name}, banned". `ruleCheckContent()` and
+  `RULE_CHECK_TEXT.noEngine` are removed (Deck detail now runs SPEC-002).
 - **H-676 (SPEC-002 0.7, LEGAL-R09):** `RuleResult.notEvaluatedItems?: NotEvaluatedItem[]` next to the unchanged
   `notEvaluatedReason`. `NotEvaluatedItem { text, label?, cardNames? }`: one per reason, in the order of
   `notEvaluatedReason` (the reasons joined by a space); `text` is the full reason line; `label` (the text before the
@@ -637,6 +670,46 @@ Collection view model. TypeScript source of truth: `web/src/app/shared/collectio
 - **Dev only:** `localStorage['rift.dev.sample'] = 'large'` makes `CardData` return a generated
   5,000-entry catalog (`sample-data.ts`), set by the `/styleguide` sample loader.
 
+## Card search and filters (SPEC-014 0.4.1, SEARCH-001…081; H-710)
+Not an endpoint: the pure query model every search host uses, and the `app-card-search` component. Source of truth:
+`web/src/app/shared/search/` (`card-search.ts` model, `search-sections.ts` layout, `card-search-bar.*` component,
+`card-filters-sheet.*` phone sheet). Built on the Collection host only; the deck editor (H-711) and the Wishlist add
+mode (H-728) reuse it unchanged.
+- **Shapes (as built, differs from the SPEC-014 data contract in three places):** `CardFilters` is the filter part of
+  `CardSearchQuery`; `CardSearchQuery = CardFilters & { text }` (the sort is the host's). (1) Every multi-select value is
+  a **string token**, numbers too (`'2'`, `'7plus'`, `'_unknown'`), so one path reads, matches, chips and writes them.
+  (2) There is **no `cost` field**: the Cost group is the `energy` and `power` rows (SEARCH-026; `stats.cost` has no
+  row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
+  a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
+  optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
+  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+- **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
+  field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
+  more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
+  → matching ids in base-set order (groups not passed are ignored, SEARCH-063); `searchCards(input, query)` → `{ results,
+  total, groups }`. `catalogItems(catalog, host)` builds a card-level base set (the editor drops tokens, SEARCH-037).
+  Hosts sort the ids themselves (Collection: COLL-108 `sortTiles`). Name match is CARD-038 (`nameMatcher`, now also
+  used by Collection's `queryTiles` / unresolved list: `nameKey` or `looseKey` tokens).
+- **Chips:** `filterChips(filters, groups)` → `{ key, text, group }[]`; `removeChip(filters, key)`; texts "Fury",
+  "Fits: Fury, Calm", "Unknown domain", "Energy 2–4" (a run of numbers), "Energy 7+", "All of: Shield, Tank", "Champion
+  Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
+- **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
+  values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
+  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
+  notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
+  H-742). A value containing a comma can't round-trip (values are split on `,` after decoding). `pruneFilters`
+  re-checks the query whenever the data changes (SEARCH-043). Collection applies URL / remembered filter params only
+  once the card data (so the groups) is in, and keeps them in the URL meanwhile.
+- **Stored view state:** `StoredViewState` stays **schemaVersion 2**; the filters ride in `query.filters` as
+  `Record<SEARCH-070 key, decoded comma-joined value>`. An older record has none (= no filters), so no migration;
+  unknown keys or non-string values are ignored on load. (COLL-111 (g) left a bump to 3 to the builder; not needed.)
+- **Component** `app-card-search`: inputs `label`, `groups`, `sorts`, `disabled`, `phone`, `stuck`,
+  `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count
+  line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
+  `focus()`, `clear()`, `clearAll()`. It never filters on its own.
+
 ## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
@@ -837,12 +910,12 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   `{ status: 'ok', deck, changed: { name, other } } | { status: 'invalid', errors }` (OWN-118: name, description,
   and for user decks source text and URL via `deckSource()`; tournament sources never change; lock untouched);
   `isReadOnlyDeck`, `newerDeckRecord(raw, id)` (OWN-064: a record with a newer `schemaVersion` the store refuses
-  is shown read-only); `ruleCheckContent`; `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
+  is shown read-only); `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
   setting outside `rift.*`, so not synced and not cleared on sign-out). Copy strings in `DETAIL_TEXT`,
   `RENAME_TEXT`, `RULE_CHECK_TEXT`.
 - **Page** (`web/src/app/pages/deck-detail/deck-detail.ts`, `DeckDetail`): reads deck, all decks, locks
   (unreadable → `locksIgnored`), collection + tags (unreadable → ownership unavailable, OWN-062), printing codes,
-  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and bans (`CardData.loadBans`, null or
+  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and the SPEC-002 data (`CardData.loadLegalityData`, H-720; null or
   error → one page notice, OWN-015); `computeSharedPool` over every deck, then `computeDeckOwnership` and
   `summarizeDeck`. Re-reads on `storage` events for `rift.*` keys (not view state), `DeckImport.saved`,
   `CollectionImport.written`, and on focus/visibility when the date changed (OWN-119 (d)). Injection tokens
@@ -864,8 +937,125 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   for `app-name-lock-action`, and the card dialog data has `lockContext()`. Duplicate calls `AppStores.majorAction()`.
   v1.38 (H-668…H-670): the title row is name (two-line clamp, expandable) + `app-lock-actions variant="icon"` + More;
   no header actions row; Copy missing list is in `app-deck-missing` (`copyPlacement="heading"` in the desktop panel).
-- **Not built here:** the legality verdict (the SPEC-002 engine exists since H-194 but this page does not run it yet:
-  always "Not fully checked"). Ban data is real since H-344 (`loadBans()` returns `data/banlist.json`).
+- **Legality (H-720):** the page reads `CardData.loadLegalityData()` and runs `deckFormats(data, catalog, deck,
+  deck.format, today)` (`format-legality.ts`): the main format's `LegalityResult` feeds `summarizeDeck` (label and
+  verdict), the other format is a chip (OWN-149), Rule check opens `main.ruleCheck` or a failing chip's (OWN-151).
+  Ban data is `data.bans` (null = the OWN-015 notice).
+
+## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
+Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
+  card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
+  DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
+  `DECK_SOURCE_FORMATS`). Sync: `DeckDocLive.cardsEditedAt?: Ms` (ISO ↔ ms in `deckToDoc` / `deckFromDoc`, a
+  Firestore `Timestamp` in the adapter, SYNC-018 (a)); the pull check (`validDeck`) accepts it when it is a time.
+  Firestore rules (`firestore.rules`, `validLiveDeck`): optional key `cardsEditedAt` (must be a `timestamp`),
+  `format in ['standard', '2v2']`, `'manual'` source format; `firestore.indexes.json` exempts `decks.cardsEditedAt`
+  (SYNC-115). `history` and `forkedFrom`: see "Deck version history and fork" (H-712). Not yet: `copies`,
+  `copiesUpdatedAt` (H-721/H-722).
+- **Pure logic** (`web/src/app/shared/deck-editor/editor-draft.ts`, no Angular): `defaultZone(card)` (DECK-113; token →
+  null), `allowedZones(card | null)` (DECK-114; null or `unknown` → every zone), `canBeChosenChampion`,
+  `addCard(deck, card) → { deck, zone, replacedLegend }` (DECK-112: +1 merged in place or appended at the end, 999 cap
+  per entry, no copy cap; a new Legend replaces the old one, which leaves the deck), `addToZone`, `setQty` (below 1
+  removes), `removeEntry`, `moveCard(deck, from, cardKey, to, count | 'all')` (DECK-115/116: into Chosen Champion one
+  copy, the old champion goes to Main Deck merged), `isCardChange(stored, draft)` (DECK-121: (zone, cardKey, qty)
+  multisets, order ignored), `hasChanges(stored | null, draft)` (card or format change; New deck: any card),
+  `newDraft(catalogVersion)` (DECK-124), `newDeckName(legend, typed)` ("New deck" → Legend name → typed, 80 max),
+  `savedRecord(stored | null, draft, { id, now, catalogVersion, name })` (DECK-119: keeps name, notes, source,
+  sourceFormat, createdAt and every other stored field; takes zones and format; `cardsEditedAt = now` only for a card
+  change; New deck gets id / createdAt / updatedAt, no `cardsEditedAt`), `ownershipText(N, M, F)` (DECK-125),
+  `freeCopies(pool, deckId, cardKey, ownedForDecks)` (F before SPEC-015: SPEC-008 `availability().available`, or all
+  owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
+  `editor-legality.ts`: `editorLegality(data, catalog, draft, format, asOf)` → `{ verdict, label, problems[{ text,
+  cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef` is "Not
+  fully checked"; 2v2 is evaluated since H-720), `otherFormatChips(...)` (H-720: the shared `DeckFormatChip` of
+  `format-legality.ts`, "2v2: legal | not legal | not checked", a failing chip carries its `ruleCheck`), `verdictLine`.
+  H-720: zone headings and the phone tray show targets from `deckRulesOf(data, draft.format)` / `zoneTarget` (Main
+  Deck counts the Chosen Champion).
+  `isEditedTournamentCopy(deck)` (core/decks) feeds `DeckTileSummary.edited?` (OWN-124).
+- **Page** (`pages/deck-editor/`, `DeckEditorPage` gate wrapper → `DeckEditor`): the draft is a signal, never stored
+  (DECK-111); legality re-runs `EDITOR_DEBOUNCE_MS` (150, a token) after the last change; the search is the SPEC-014
+  deck-editor host (`catalogItems(catalog, 'deck-editor')`, Owned and Ban groups, sorts Name / Set & number), query
+  state owned by the page (kept while the phone sheet closes). Route guard `canDeactivate` → `canLeave()` (DECK-120
+  dialog), `beforeunload` while changed. Locked (SPEC-008 derived deck lock, `storedLockState`) or read-only decks
+  never open: `/edit` goes to Deck detail (`replaceUrl`), locked with "Can't edit cards. This deck is locked."
+- **Writes:** Save → existing: re-read locks and the deck (locked → refused, draft kept), `stores.decks.update(record,
+  stored.updatedAt)`; `'conflict'` → "This deck changed in another tab. Overwrite or reload?" (Overwrite = update over
+  the latest record; Reload = reopen on the stored deck). New: `stores.decks.create(record)` (`NEW_DECK_ID`). After a
+  write: `AppStores.majorAction()` (SYNC-126), navigate to `/decks/<id>` (`replaceUrl`), snack "Deck saved.". Errors
+  (`DECK_LIMIT`, `DECK_TOO_LARGE`, `STORAGE_FULL`) keep the editor and the draft. Save with no change writes nothing.
+- **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), deck stats (H-730; an empty slot under the
+  legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
+
+## Deck version history and fork (SPEC-006 DECK-130…144; SPEC-005 OWN-127, OWN-128; SPEC-010 SYNC-018; H-712)
+Not an endpoint. `/decks/:id/history` reads and writes through the **tracked** stores only.
+- **Stored shape (v1.45; `schemaVersion` stays 1):** `UserDeck` gains optional **`history?: DeckHistory`** and
+  **`forkedFrom?: { deckId: string; version: number }`** (`web/src/app/shared/storage/records.ts`).
+  `DeckHistory = { current: DeckVersionMeta; older: { meta: DeckVersionMeta; toNext: DeckDeltaEntry[] }[] }`: the
+  deck's own zones are the current version in full; `older` is newest first, at most **14** (window of 15, DECK-137);
+  `older[i].toNext` is the reverse delta from version `older[i].meta.n` to the next one.
+  `DeckDeltaEntry = { cardKey, zone, oldQty, newQty, name }` (0 = absent; one per (zone, cardKey) that differs; never
+  equal qtys). `DeckVersionMeta = { n, savedAt: IsoDateTime, kind, restoredFrom?, fromName? }`, `kind` one of
+  `imported | added | created | duplicated | forked | baseline | edit | restore`. **As built:** `fromName` is also set
+  on `duplicated` (the original's name, for "Duplicated from <name>"; the spec names it only for `forked`); the
+  `forked` label's version number is read from the deck's `forkedFrom.version`; `added` reads the event name from the
+  deck's `TournamentDeckSource.eventName`.
+- **Example** (an imported deck after one card Save):
+  ```json
+  { "current": { "n": 2, "savedAt": "2026-11-29T10:01:00.000Z", "kind": "edit" },
+    "older": [ { "meta": { "n": 1, "savedAt": "2026-11-29T10:00:00.000Z", "kind": "imported" },
+                 "toNext": [ { "cardKey": "ion arc", "zone": "main", "oldQty": 0, "newQty": 2, "name": "Ion Arc" } ] } ] }
+  ```
+- **Who records what:** Import deck save → version 1 `imported` (`DeckImport.commit`); New deck → `created`;
+  Duplicate → its own version 1 `duplicated` (the original's history and `forkedFrom` are not copied); fork →
+  `forked`; an editor Save with a **card change** → `edit` on top (`savedRecord`); a format-only change, a rename or a
+  description change records nothing (DECK-134). A deck with no `history` (saved before H-712) is treated as one
+  version 1 `baseline` with `savedAt = updatedAt` (*builder's choice*), stored at its first card Save, which is
+  version 2. "Add to your decks" (`added`) has no code path yet (Tournaments has no Add); `initialHistory('added', …)`
+  is ready for it.
+- **Sync (SYNC-018):** `history` and `forkedFrom` ride in the deck document **as they are** (`deckToDoc` /
+  `deckFromDoc`; `savedAt` stays an ISO string, not a Firestore `Timestamp`: the rules don't check it). Pull check
+  (`validDeck` → `validHistory`, `validForkedFrom` in `shared/deck-history/history-shape.ts`, SYNC-047): `current` and
+  every `older` meta valid (n ≥ 1, known kind, `fromName` ≤ 80, `restoredFrom` ≥ 1), ≤ 14 older, every delta entry
+  valid (zone known, qty 0…999, old ≠ new); `forkedFrom` `{ deckId ≤ 36, version int ≥ 1 }`. A Save, a Restore and a
+  fork are each **one** deck write.
+- **Rules** (`firestore.rules`, `validLiveDeck`): optional keys `forkedFrom` (exactly `deckId` string ≤ 36 and
+  `version` int ≥ 1) and `history` (exactly `current` and `older`; `older` a list ≤ 14; `current.kind` one of the eight;
+  `current.fromName`, when present, a string ≤ 80). The `older` entries and deltas are not checked by the rules
+  (lists can't be looped). `firestore.indexes.json` exempts `decks.history` and `decks.forkedFrom` (SYNC-115). Rules
+  tests: `web/rules-tests/firestore.rules.test.ts` (H-712 block), `indexes.test.ts`.
+- **Size (DECK-137 (c), measured):** the worst case (150 entries, 14 deltas of 300 entries each, 47-character names)
+  is **506,395 bytes** as JSON (spec estimate ≈ 441 KB), under the 1 MiB document limit and SYNC-123's 700 KB level
+  (`deck-history.spec.ts`). Firestore's own size count differs slightly from JSON (field names + 1 byte each).
+- **Pure logic** (`web/src/app/shared/deck-history/deck-history.ts`, no Angular): `deltaBetween(older, newer)` (zone
+  order, then stored order, then entries only the older had), `withNewVersion(stored, nextZones, { savedAt, kind,
+  restoredFrom? })` (drops past 15), `effectiveHistory(deck)`, `keptVersions`, `versionMeta`,
+  `versionZones(deck, n) → zones | null` (applies newer deltas backwards; checks each entry's `newQty` against the
+  cards first and returns null on a mismatch = **damaged**; a re-added entry goes to the end of its zone),
+  `changeLines(delta)` ("Added 2 Ion Arc to Main Deck", "Removed Gust from Sideboard", "Lightning Rush: 2 → 3 in Main
+  Deck", "Moved 1 Gust from Main Deck to Sideboard" for the same amount down in one zone and up in another),
+  `versionLabel`, `listVersions(deck) → VersionRow[]` (newest first; `lines` = the forward delta from the version
+  before; `oldestKept` only when the oldest kept n > 1), `shownLines` (3 + "and n more"),
+  `restoredRecord(stored, n, { now, catalogVersion? }) → UserDeck | 'same' | null` (zones of n, `updatedAt` and
+  `cardsEditedAt` = now, a `restore` version on top; `'same'` = the cards already match: nothing is written, the
+  notice still shows, *builder's choice*), `forkName(name, n)` (suffix kept whole, the name part shortened with "…"),
+  `forkedDeck(original, n, { id, now }) → UserDeck | null` (DECK-142: format, notes, source, sourceFormat,
+  catalogVersion copied; not `importRemovedLines`, `duplicatedFrom`, locks; `cardsEditedAt = now` only for a
+  tournament source whose forked version's kind is not `added` / `baseline`), `addedCopiesOf(decks, decklistId)`
+  (DECK-064 lookup that skips forks and counts Duplicates; for the Tournaments build), `HISTORY_TEXT`.
+- **Page** (`pages/deck-history/`, `DeckHistoryPage` gate wrapper → `DeckHistory`): entry Deck detail ⋮ → **Version
+  history** (a menu link, on every deck, read-only included). Desktop ≥ 64rem: list + a sticky 24rem panel with the
+  opened version (default the current one); below: View opens `VersionDialog` (`shared/deck-history/version-dialog.ts`,
+  H-698 sheet on phones, a dialog on tablets) which closes with `'restore' | 'fork'`. Restore: read-only →
+  `disabled` + `disabledInteractive` (`aria-disabled`) with the OWN-119 (c) reason; locked (SPEC-008 derived lock,
+  `storedLockState`) → "Can't restore. This deck is locked.", no dialog; else `confirmRestore` (Cancel first; opened
+  with `closeOnNavigation: false` so the sheet's history clean-up does not close it) → re-read the deck and locks,
+  "changed in another tab" question when `updatedAt` moved, `stores.decks.update(record, latest.updatedAt)`,
+  `majorAction()`, "Restored version n.". Fork: no confirmation, never blocked by a lock, read-only included (the
+  original is only read), `stores.decks.create`, `majorAction()`, "New deck created from version n." with **Open**;
+  the page stays. Errors: `DECK_LIMIT` / `DECK_TOO_LARGE` / `STORAGE_FULL` texts; a damaged version → "Can't create a
+  deck from this version." / "Can't restore this version.".
+- **Not here:** SPEC-015 copy auto-fill after a Restore / fork and the COPY-035 sentences (H-722).
 
 ## Test data on live (SPEC-013, H-205)
 Not an endpoint and no new Firestore field: test data is ordinary account data told apart by reserved values
@@ -1126,3 +1316,18 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.41 (2026-11-27, H-682 part 2, H-075, SPEC-010 0.21.0): no endpoint change and no stored-shape change.
   `MESSAGES.reauthNeededAfterData` (SYNC-096 step 3 (b)); `PushPlan.collectionBytes?`, `collectionDocBytes`,
   `firestoreValueBytes`, `COLLECTION_WARN_BYTES`, `collectionSizeWarning`, optional `EngineDeps.warn` (SYNC-123).
+- v1.43 (2026-11-29, H-710, SPEC-014 0.4.1, SPEC-007 COLL-111): no endpoint change. New "Card search and filters"
+  section (query model, chips, URL keys with `cost` read as Energy, `app-card-search`); Collection's stored view state
+  gains `query.filters` (still schemaVersion 2); `nameMatcher` is CARD-038 (adds the `looseKey` tokens).
+- v1.44 (2026-11-29, H-711, SPEC-006 0.23.1 section P, SPEC-005 OWN-122…125, SPEC-010 SYNC-018 (a)): no endpoint
+  change. New "Deck editor and New deck" section; `UserDeck.cardsEditedAt?`, `FormatId` adds `'2v2'`,
+  `DeckTileSummary.edited?`; rules and indexes accept `cardsEditedAt` and `format: '2v2'`.
+- v1.45 (2026-11-29, H-712, SPEC-006 section Q DECK-130…144, SPEC-005 OWN-127/128, SPEC-010 SYNC-018 (a)/(b)): no
+  endpoint change. New "Deck version history and fork" section; `UserDeck.history?`, `UserDeck.forkedFrom?`; rules and
+  indexes accept `history` and `forkedFrom`; measured worst-case deck document 506,395 bytes.
+- v1.46 (2026-11-30, H-720, SPEC-002 0.8.1 section E, SPEC-005 OWN-149…151, SPEC-006 DECK-075/117/118): no endpoint
+  change. "Deck legality engine": `data/formats.json` schema 3 with the `2v2` format (`setsSameAs: 'standard'`),
+  `banlist.json` 2v2 `coveredFrom` and `datesArePlaceholder`; `LegalityFormatId` = `'standard' | '2v2'`;
+  `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
+  `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
+  in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).

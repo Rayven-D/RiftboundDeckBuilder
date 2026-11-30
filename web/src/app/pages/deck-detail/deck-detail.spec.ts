@@ -12,7 +12,9 @@ import { Subject, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { CardData, CatalogResult } from '../../core/cards/card-data';
 import { lock, makeDeck, makeInput } from '../../core/decks/engine-fixtures';
-import type { NameLock, TournamentDeckSource, UserDeck } from '../../core/decks';
+import type { CollectionCatalogView, NameLock, TournamentDeckSource, UserDeck } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
+import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, deckOf, formatInput } from '../../shared/deck-detail/format-fixtures';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
@@ -21,6 +23,7 @@ import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
+import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
 import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
 
@@ -36,6 +39,10 @@ interface Setup {
   catalogError?: boolean;
   device?: Record<string, string>;
   raw?: Record<string, string>;
+  /** H-720: the catalog the page loads (default DETAIL_CATALOG). */
+  catalog?: CollectionCatalogView;
+  /** H-720: SPEC-002 data (ban list and formats); default: not loaded. */
+  legality?: LegalityData;
 }
 
 const TOURNAMENT: TournamentDeckSource = {
@@ -68,7 +75,8 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [detailDeck()]) await stores.raw.decks.put(d);
-  if (s.owned !== null) await stores.raw.collection.save(makeInput(DETAIL_CATALOG, { owned: s.owned ?? DETAIL_OWNED }).collection);
+  const catalog = s.catalog ?? DETAIL_CATALOG;
+  if (s.owned !== null) await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? DETAIL_OWNED }).collection);
   if (s.locks || s.nameLocks)
     await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: [...(s.locks ?? []).flatMap((id) => lock(id)), ...(s.nameLocks ?? [])] });
   if (s.corruptCollection) backend.set(STORAGE_KEYS.collection, '{not json');
@@ -81,9 +89,10 @@ async function setup(url: string, s: Setup = {}) {
   });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
-    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog: DETAIL_CATALOG }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: DETAIL_CATALOG }),
-    loadBans: async () => null,
+    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
+    loadBans: async () => s.legality?.bans ?? null,
+    loadLegalityData: async () => s.legality ?? null,
   };
   let n = 0;
   TestBed.configureTestingModule({
@@ -141,7 +150,7 @@ describe('Deck detail (H-254)', () => {
   });
 
   describe('header (OWN-010, OWN-101)', () => {
-    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list and More (no Edit cards)', async () => {
+    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list, Edit cards (H-711, OWN-122) and More', async () => {
       const deck = { ...detailDeck(), notes: 'Budget list, swap the sideboard later.' };
       const h = await setup(URL_, { decks: [deck] });
       expect(q(h, 'a.back')!.getAttribute('href')).toBe('/decks');
@@ -156,8 +165,8 @@ describe('Deck detail (H-254)', () => {
       await openMissing(h);
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
-      expect(root(h).textContent).not.toMatch(/Edit cards/);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
+      expect(text(q(h, '.title-row button.edit-cards'))).toBe('Edit cards'); // DECK-080 active again (v0.19)
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
     });
 
@@ -500,13 +509,16 @@ describe('Deck detail (H-254)', () => {
       expect(header.querySelector('.header-top > .actions')).toBeNull(); // H-669: Copy missing list moved to the Missing panel
       expect(main.nextElementSibling).toBeNull();
       for (const sel of ['.deck-name', '.meta', '.summary']) expect(main.querySelector(sel)).not.toBeNull();
-      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → More (H-668) → status.
+      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → Edit cards (H-711, OWN-122,
+      // before More) → More (H-668) → status.
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Decks', 'Lock deck', 'More actions', 'Rule check']);
+      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check']);
       // H-662: the toggle sits in the title row right after the name; H-668: More is the row's last item.
       const titleRow = main.querySelector('.title-row')!;
-      expect(titleRow.firstElementChild!.matches('h1.deck-name')).toBe(true);
-      expect(titleRow.querySelector('h1 + app-lock-actions.variant-icon + button.more')).not.toBeNull();
+      // H-720 (OWN-149 (a)): the name and the main-format label share the title side, the label after the h1.
+      expect(titleRow.firstElementChild!.matches('.deck-title')).toBe(true);
+      expect(titleRow.querySelector('.deck-title > h1.deck-name + .deck-format')).not.toBeNull();
+      expect(titleRow.querySelector('.deck-title + app-lock-actions.variant-icon + button.edit-cards + button.more')).not.toBeNull();
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 
@@ -537,7 +549,7 @@ describe('Deck detail (H-254)', () => {
       const size = cssRules((s) => s.trim() === '.more');
       expect(size.map((r) => [r.media, r.style.getPropertyValue('width'), r.style.getPropertyValue('height')])).toEqual([[null, '44px', '44px']]);
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
     });
 
     describe('H-668 long names: two lines, then an ellipsis; a clamped name can be expanded', () => {
@@ -753,6 +765,7 @@ describe('Deck detail (H-254)', () => {
         ['Download .txt', false],
         ['Duplicate', true],
         ['Rename', true],
+        ['Version history', undefined], // OWN-127 / DECK-139: a link, open on a read-only deck too
         ['Delete', true],
       ]);
       await openMissing(h);
@@ -831,12 +844,45 @@ describe('Deck detail (H-254)', () => {
       expect((await stores.locks.load())!.locks).toEqual(before);
     });
 
-    it('OWN-117: Rule check opens a dialog listing what was not checked', async () => {
+    it('SPEC-005 OWN-127 AC 52 (H-712): More lists Version history on a locked deck too, and it opens /decks/:id/history', async () => {
+      const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
+      await openMore(h);
+      const item = menuItem('Version history');
+      expect(item).toBeTruthy();
+      expect(item.getAttribute('aria-disabled')).not.toBe('true');
+      item.click();
+      await settle(h, 10);
+      expect(TestBed.inject(Router).url).toBe(`/decks/${DETAIL_DECK_ID}/history`);
+      expect(text(q(h, 'h1'))).toBe('Version history');
+    });
+
+    it('SPEC-006 DECK-138 AC 56 (H-712): a deck with 4 versions is deleted and Undo brings its 4 versions back', async () => {
+      let deck: UserDeck = { ...detailDeck(), history: initialHistory('imported', '2026-11-22T10:00:00.000Z') };
+      for (let i = 1; i <= 3; i++) {
+        const next = { ...deck, main: deck.main.slice(0, deck.main.length - 1) };
+        deck = { ...next, history: withNewVersion(deck, next, { savedAt: `2026-11-22T1${i}:00:00.000Z`, kind: 'edit' }) };
+      }
+      expect(keptVersions(deck)).toEqual([4, 3, 2, 1]);
+      const h = await setup(URL_, { decks: [deck] });
+      await openMore(h);
+      menuItem('Delete').click();
+      await settle(h);
+      Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+      await settle(h, 10);
+      expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull(); // the history left with the deck
+      snackAction()!.click();
+      await settle(h, 10);
+      const back = (await stores.decks.get(DETAIL_DECK_ID))!;
+      expect(keptVersions(back)).toEqual([4, 3, 2, 1]);
+      expect(back.history).toEqual(deck.history);
+    });
+
+    it('OWN-117 / OWN-151: Rule check opens "Rule check: Standard" listing what was not checked (no rules data loaded)', async () => {
       const h = await setup(URL_);
       q(h, '.meta button')!.click();
       await settle(h);
-      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check');
-      expect(text(dialogEl())).toContain("The deck rules aren't checked in this version of Rift Builder yet.");
+      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
+      expect(text(dialogEl())).toContain("The ban list couldn't load, so banned cards can't be checked.");
     });
   });
 
@@ -1439,6 +1485,66 @@ describe('Deck detail (H-254)', () => {
       const h = await setup(URL_, { decks: [tempo()], owned });
       expect(qa(h, '.tabpanel app-name-lock-action')).toHaveLength(1);
       expect(qa(h, 'app-deck-card-tile app-name-lock-action, app-deck-card-row app-name-lock-action')).toHaveLength(0);
+    });
+  });
+  describe('formats (H-720: SPEC-005 OWN-149…151, ACs 65 to 67; SPEC-002 LEGAL-F08)', () => {
+    const at = (iso: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${iso}T12:00:00`));
+    };
+    afterEach(() => vi.useRealTimers());
+    /** A fresh page on `deck` (a second call in one test starts a new test module: the "after" state of AC 65, 67). */
+    const open = (deck: UserDeck) => {
+      TestBed.resetTestingModule();
+      return setup(`/decks/${deck.id}`, { decks: [deck], catalog: FORMAT_CATALOG, legality: FORMAT_DATA, owned: {} });
+    };
+    const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
+
+    it('SPEC-005 AC 65 (OWN-149, OWN-150): Standard deck with Fight or Flight: label "Standard", chip "2v2: legal", Banned chip; as 2v2: label "2v2", chip "Standard: not legal", no ban chip', async () => {
+      at('2026-11-28');
+      let h = await open(FORMAT_DECK);
+      expect(text(q(h, '.deck-format'))).toBe('Format: Standard');
+      expect(text(q(h, 'h1'))).toBe('Kennen Formats');
+      expect(text(q(h, '.legality'))).toBe('Not legal in Standard today');
+      expect(qa(h, '.meta .format-chip').map(text)).toEqual(['2v2: legal']);
+      expect(q(h, '.meta button.format-chip')).toBeNull(); // a legal chip is plain text
+      expect(banOn(h, 'fight or flight')).toBe('Banned since Mar 31, 2026');
+
+      h = await open({ ...FORMAT_DECK, format: '2v2' });
+      expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
+      expect(text(q(h, '.legality'))).toBe('Legal in 2v2 as of Nov 28, 2026');
+      expect(qa(h, '.meta .format-chip').map(text)).toEqual(['Standard: not legal']);
+      expect(banOn(h, 'fight or flight')).toBeNull();
+    });
+
+    it('SPEC-005 AC 66 (OWN-149 (c), OWN-151): the chip "Standard: not legal" opens "Rule check: Standard" with Fight or Flight; Rule check opens "Rule check: 2v2"; no notices line', async () => {
+      at('2026-11-28');
+      const h = await open({ ...FORMAT_DECK, format: '2v2' });
+      const chip = q(h, '.meta button.format-chip')!;
+      expect(chip.getAttribute('aria-label')).toBe('Standard: not legal. Open rule check for Standard');
+      chip.click();
+      await settle(h);
+      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
+      expect(text(dialogEl())).toContain('Fight or Flight, banned since Mar 31, 2026 · Main Deck');
+      expect(dialogEl()!.querySelector('.notice')).toBeNull();
+      (dialogEl()!.querySelector('button[mat-dialog-close]') as HTMLElement).click();
+      await settle(h);
+      document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+      Array.from(qa(h, '.meta button')).find((b) => text(b) === 'Rule check')!.click();
+      await settle(h);
+      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: 2v2');
+    });
+
+    it('SPEC-005 AC 67 (OWN-150): a placeholder-dated 2v2 ban shows "Banned" with no date; before Nov 23, 2026 no ban chip and no "ban list could not load" notice', async () => {
+      const deck = deckOf(formatInput([{ name: 'Stealthy Pursuer', qty: 3 }]), { format: '2v2' });
+      at('2026-11-28');
+      let h = await open(deck);
+      expect(banOn(h, 'stealthy pursuer')).toBe('Banned');
+      at('2026-11-20');
+      h = await open(deck);
+      expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
+      expect(text(root(h))).not.toContain("The ban list couldn't load");
+      expect(text(q(h, '.legality'))).toBe('Not fully checked');
     });
   });
 });

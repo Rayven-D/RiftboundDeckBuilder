@@ -1,0 +1,415 @@
+import {
+  CardFilters,
+  CardSearchInput,
+  FilterGroup,
+  SearchItem,
+  buildGroups,
+  cardCountLine,
+  catalogItems,
+  emptyFilters,
+  filterChips,
+  filterParams,
+  matchItems,
+  parseFilterParams,
+  pruneFilters,
+  removeChip,
+  searchCards,
+  setDomainMode,
+  showButtonText,
+  toggleValue,
+} from './card-search';
+import { buttonCount, searchButtons } from './search-sections';
+import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
+
+const cardItems = (cards: readonly FixtureCard[]): SearchItem[] =>
+  cards.map((c) => ({ id: c.card.cardKey, card: c.card, printings: c.printings }));
+
+function input(cards: readonly FixtureCard[], extra: Partial<CardSearchInput> = {}): CardSearchInput {
+  return { host: 'deck-editor', items: cardItems(cards), sets: catalogOf(cards).sets, banStatus: null, ...extra };
+}
+
+/** Runs a query and returns the matching card names. */
+function names(inp: CardSearchInput, f: Partial<CardFilters> = {}, text = ''): string[] {
+  const r = searchCards(inp, { ...emptyFilters(), ...f, text });
+  const byId = new Map(inp.items.map((i) => [i.id, i.card.name]));
+  return r.results.map((id) => byId.get(id)!);
+}
+
+const group = (groups: readonly FilterGroup[], id: string) => groups.find((g) => g.id === id);
+const values = (g: FilterGroup | undefined) => g?.options.map((o) => o.value);
+
+describe('SPEC-014 card search model (H-710)', () => {
+  it('SPEC-014 AC 1 / SEARCH-010: name search is CARD-038 (token order free, optional "the", empty = everything)', () => {
+    const inp = input([fixtureCard('The Dreaming Tree'), fixtureCard('Lightning Rush'), fixtureCard('Gust')]);
+    expect(names(inp, {}, 'dreaming')).toContain('The Dreaming Tree');
+    expect(names(inp, {}, 'the')).toContain('The Dreaming Tree');
+    expect(names(inp, {}, 'rush light')).toEqual(['Lightning Rush']);
+    expect(names(inp, {}, '')).toHaveLength(3);
+    // CARD-038: a query with a leading article also finds a card named without it.
+    const bare = input([fixtureCard('Dreaming Tree')]);
+    expect(names(bare, {}, 'the dreaming tree')).toEqual(['Dreaming Tree']);
+  });
+
+  describe('SPEC-014 AC 2 / SEARCH-020, SEARCH-021, SEARCH-005: Domain, Any of vs Fits', () => {
+    const cards = [
+      fixtureCard('A', { domains: ['Fury'] }),
+      fixtureCard('B', { domains: ['Fury', 'Calm'] }),
+      fixtureCard('C', { domains: [] }),
+      fixtureCard('D', { domains: null }),
+      fixtureCard('E', { domains: ['Mind'] }),
+    ];
+    const inp = input(cards);
+    const domain = (vals: string[], mode: 'any' | 'fits' = 'any') => ({ domain: { values: vals, mode } });
+
+    it('Any of: Fury and Calm match A and B', () => {
+      expect(names(inp, domain(['Fury', 'Calm']))).toEqual(['A', 'B']);
+    });
+
+    it('Fits: A, B and C match, and the chip reads "Fits: Fury, Calm"', () => {
+      expect(names(inp, domain(['Fury', 'Calm'], 'fits'))).toEqual(['A', 'B', 'C']);
+      const f = { ...emptyFilters(), ...domain(['Fury', 'Calm'], 'fits') };
+      expect(filterChips(f, buildGroups(inp)).map((c) => c.text)).toEqual(['Fits: Fury, Calm']);
+    });
+
+    it('Fits with Fury only: A and C (B also needs Calm)', () => {
+      expect(names(inp, domain(['Fury'], 'fits'))).toEqual(['A', 'C']);
+    });
+
+    it('Unknown matches D only; D never matches another option in either mode', () => {
+      expect(names(inp, domain(['_unknown']))).toEqual(['D']);
+      expect(names(inp, domain(['_unknown'], 'fits'))).toEqual(['D']);
+      for (const mode of ['any', 'fits'] as const) {
+        const opts = mode === 'any' ? ['Fury', 'Calm', 'Mind', '_none'] : ['Fury', 'Calm', 'Mind'];
+        for (const v of opts) expect(names(inp, domain([v], mode))).not.toContain('D');
+      }
+    });
+
+    it('No domain matches C in Any of; Fits mode does not offer it', () => {
+      expect(names(inp, domain(['_none']))).toEqual(['C']);
+      const groups = buildGroups(inp);
+      expect(values(group(groups, 'domain'))).toEqual(['Calm', 'Fury', 'Mind', '_none', '_unknown']);
+      const fits = setDomainMode({ ...emptyFilters(), ...domain(['_none', 'Fury']) }, 'fits');
+      expect(fits.domain.values).toEqual(['Fury']);
+    });
+  });
+
+  describe('SPEC-014 AC 3 / SEARCH-026: Energy numbers and 7+', () => {
+    const energies = [0, 2, 2, 3, 4, 9, null];
+    const inp = input(energies.map((e, i) => fixtureCard(`Card ${i}`, { stats: { energy: e } })));
+
+    it('the Energy row of the Cost group offers 0 to 6, 7+ and Unknown', () => {
+      const g = group(buildGroups(inp), 'energy');
+      expect(values(g)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7plus', '_unknown']);
+      expect(g?.options.find((o) => o.value === '7plus')?.label).toBe('7+');
+      const cost = searchButtons(buildGroups(inp)).find((b) => b.id === 'cost');
+      expect(cost?.label).toBe('Cost');
+      expect(cost?.sections.map((s) => (s.kind === 'group' ? s.group.label : s.kind))).toEqual(['Energy']);
+    });
+
+    it('2 matches 2 cards; 2, 3 and 4 match 4 cards with one chip "Energy 2–4"; 7+ matches the 9', () => {
+      expect(names(inp, { energy: ['2'] })).toHaveLength(2);
+      expect(names(inp, { energy: ['2', '3', '4'] })).toHaveLength(4);
+      const f = { ...emptyFilters(), energy: ['4', '2', '3'] };
+      expect(filterChips(f, buildGroups(inp)).map((c) => c.text)).toEqual(['Energy 2–4']);
+      expect(names(inp, { energy: ['7plus'] })).toEqual(['Card 5']);
+    });
+
+    it('with a largest value of 5 the row is 0 to 5 with no 7+', () => {
+      const small = input([0, 5].map((e, i) => fixtureCard(`S ${i}`, { stats: { energy: e } })));
+      expect(values(group(buildGroups(small), 'energy'))).toEqual(['0', '1', '2', '3', '4', '5']);
+    });
+  });
+
+  describe('SPEC-014 AC 3a / SEARCH-026: Energy and Power together', () => {
+    const cards = [
+      fixtureCard('A', { stats: { energy: 2, power: 1 } }),
+      fixtureCard('B', { stats: { energy: 2, power: 0 } }),
+      fixtureCard('C', { stats: { energy: 3, power: 1 } }),
+    ];
+    const inp = input(cards);
+
+    it('Energy 2 → A, B; adding Power 1 → A only with chips "Energy 2", "Power 1"; removing Energy 2 → A, C', () => {
+      let f = { ...emptyFilters(), energy: ['2'] };
+      expect(names(inp, f)).toEqual(['A', 'B']);
+      f = { ...f, power: ['1'] };
+      expect(names(inp, f)).toEqual(['A']);
+      const chips = filterChips(f, buildGroups(inp));
+      expect(chips.map((c) => c.text)).toEqual(['Energy 2', 'Power 1']);
+      const energy = chips.find((c) => c.text === 'Energy 2')!;
+      expect(names(inp, removeChip(f, energy.key))).toEqual(['A', 'C']);
+      expect(buttonCount(searchButtons(buildGroups(inp)).find((b) => b.id === 'cost')!, f)).toBe(2);
+    });
+
+    it('no power value: the Power row is hidden and Cost shows only Energy', () => {
+      const noPower = input([fixtureCard('A', { stats: { energy: 2 } })]);
+      const groups = buildGroups(noPower);
+      expect(group(groups, 'power')).toBeUndefined();
+      const cost = searchButtons(groups).find((b) => b.id === 'cost')!;
+      expect(cost.sections).toHaveLength(1);
+    });
+
+    it('both rows empty: there is no Cost button at all (SEARCH-004)', () => {
+      expect(searchButtons(buildGroups(input([fixtureCard('A')]))).map((b) => b.id)).not.toContain('cost');
+    });
+  });
+
+  it('SPEC-014 AC 4 / SEARCH-040: OR within a group, AND across groups and with the name', () => {
+    const inp = input([
+      fixtureCard('Fury Bolt', { domains: ['Fury'], category: 'spell', type: 'Spell', stats: { energy: 2 } }),
+      fixtureCard('Fury Unit', { domains: ['Fury'], category: 'unit', stats: { energy: 2 } }),
+      fixtureCard('Fury Big', { domains: ['Fury'], category: 'unit', stats: { energy: 5 } }),
+      fixtureCard('Calm Bolt', { domains: ['Calm'], category: 'spell', type: 'Spell', stats: { energy: 2 } }),
+      fixtureCard('Fury Gear', { domains: ['Fury'], category: 'gear', type: 'Gear', stats: { energy: 2 } }),
+    ]);
+    const f = { domain: { values: ['Fury'], mode: 'any' as const }, cat: ['unit', 'spell'], energy: ['2'] };
+    expect(names(inp, f)).toEqual(['Fury Bolt', 'Fury Unit']);
+    expect(names(inp, f, 'bolt')).toEqual(['Fury Bolt']);
+  });
+
+  describe('SPEC-014 AC 5 / SEARCH-002, SEARCH-025, SEARCH-027: printing-level filters per host', () => {
+    const rush = fixtureCard('Lightning Rush', {}, [
+      { set: 'OGN', number: '010', rarity: 'Common' },
+      { set: 'SFD', number: '020', rarity: 'Rare' },
+    ]);
+    const gust = fixtureCard('Gust', {}, [{ set: 'OGN', number: '030', rarity: 'Common' }]);
+
+    it('the deck editor (card-level): Set = SFD gives Lightning Rush once', () => {
+      const inp = input([rush, gust]);
+      expect(names(inp, { set: ['SFD'] })).toEqual(['Lightning Rush']);
+      // SEARCH-027: "<set name> (<CODE>)", newest first.
+      expect(group(buildGroups(inp), 'set')?.options.map((o) => o.label)).toEqual(['Spiritforged (SFD)', 'Origins (OGN)']);
+    });
+
+    it('Collection (per entry): Rarity = Rare is only the SFD entry; an unassigned entry matches only Unknown', () => {
+      const items: SearchItem[] = [
+        { id: 'p:ogn', card: rush.card, printings: [rush.printings[0]] },
+        { id: 'p:sfd', card: rush.card, printings: [rush.printings[1]] },
+        { id: 'u:rush', card: rush.card, printings: [] },
+      ];
+      const inp: CardSearchInput = { host: 'collection', items, sets: catalogOf([rush]).sets, banStatus: null };
+      const ids = (f: Partial<CardFilters>) => searchCards(inp, { ...emptyFilters(), ...f, text: '' }).results;
+      expect(ids({ rarity: ['Rare'] })).toEqual(['p:sfd']);
+      expect(ids({ rarity: ['_unknown'] })).toEqual(['u:rush']);
+      expect(ids({ set: ['_unknown'] })).toEqual(['u:rush']);
+      expect(ids({ rarity: ['Common', 'Rare'] })).not.toContain('u:rush');
+    });
+  });
+
+  it('SPEC-014 AC 6 / SEARCH-004, SEARCH-063: groups without data are hidden and their keys ignored without a count', () => {
+    const inp = input([fixtureCard('A'), fixtureCard('B')]); // domains, isChampionUnit, might all null
+    const groups = buildGroups(inp);
+    for (const id of ['domain', 'champ', 'might', 'energy', 'power', 'kw', 'rarity']) expect(group(groups, id)).toBeUndefined();
+    const parsed = parseFilterParams((k) => ({ domain: 'Fury', might: '3' })[k] ?? null, groups);
+    expect(parsed.dropped).toBe(0);
+    expect(filterParams(parsed.filters)).toEqual([]);
+    // The query model ignores a hidden group's values even if one is set.
+    expect(names(inp, { domain: { values: ['Fury'], mode: 'any' } })).toEqual(['A', 'B']);
+  });
+
+  it('SPEC-014 AC 7 / SEARCH-023: Type Champion also matches a Champion Unit; Unit matches both units', () => {
+    const inp = input([
+      fixtureCard('F', { category: 'unit', isChampionUnit: true }),
+      fixtureCard('G', { category: 'unit', isChampionUnit: null }),
+    ]);
+    expect(names(inp, { cat: ['champion'] })).toEqual(['F']);
+    expect(names(inp, { cat: ['unit'] })).toEqual(['F', 'G']);
+    expect(group(buildGroups(inp), 'cat')?.options.map((o) => o.label)).toEqual(['Champion', 'Unit']);
+  });
+
+  describe('SPEC-014 AC 8 / SEARCH-033: Ban status', () => {
+    const cards = [
+      fixtureCard('Nocturne, Horrifying'),
+      fixtureCard('Upcoming Card'),
+      fixtureCard('Unknown Card'),
+      fixtureCard('Plain Card'),
+    ];
+    // today 2026-11-23: Nocturne banned since Nov 23, 2026 (Standard); one upcoming ban; one with ban status unknown.
+    const status = (k: string) =>
+      k === 'nocturne horrifying' ? 'banned' : k === 'upcoming card' ? 'upcoming' : k === 'unknown card' ? 'unknown' : 'not-banned';
+    const inp = input(cards, { banStatus: status });
+
+    it('Banned only: only Nocturne; Hide banned keeps the upcoming and the unknown cards', () => {
+      expect(names(inp, { ban: 'only' })).toEqual(['Nocturne, Horrifying']);
+      expect(names(inp, { ban: 'hide' })).toEqual(['Upcoming Card', 'Unknown Card', 'Plain Card']);
+      expect(filterChips({ ...emptyFilters(), ban: 'hide' }, buildGroups(inp)).map((c) => c.text)).toEqual(['Hide banned']);
+    });
+
+    it('ban data not loaded: the group is hidden', () => {
+      expect(group(buildGroups(input(cards)), 'ban')).toBeUndefined();
+      expect(group(buildGroups(inp), 'ban')?.more).toBe(true);
+    });
+  });
+
+  describe('SPEC-014 AC 9 / SEARCH-034, SEARCH-060, SEARCH-061: Owned in the editor', () => {
+    const cards = [fixtureCard('Lightning Rush'), fixtureCard('Gust')];
+    // 3 Lightning Rush owned (2 of them tagged "exclude from decks" still count), 0 Gust.
+    const qty = (k: string) => (k === 'lightning rush' ? 3 : 0);
+
+    it('Owned shows Lightning Rush, Not owned shows Gust', () => {
+      const inp = input(cards, { ownedQuantity: qty });
+      expect(names(inp, { owned: 'owned' })).toEqual(['Lightning Rush']);
+      expect(names(inp, { owned: 'not-owned' })).toEqual(['Gust']);
+    });
+
+    it('Collection offers no Owned group (and no Location group)', () => {
+      const inp: CardSearchInput = { ...input(cards, { ownedQuantity: qty }), host: 'collection' };
+      const ids = buildGroups(inp).map((g) => g.id as string);
+      expect(ids).not.toContain('owned');
+      expect(ids).not.toContain('location');
+    });
+  });
+
+  it('SPEC-014 AC 10 / SEARCH-011: rules text is off by default; with the toggle the text matches and a chip shows', () => {
+    const inp = input([fixtureCard('Ion Arc', { text: 'Deal 2 damage to a unit.' })]);
+    expect(emptyFilters().includeRulesText).toBe(false);
+    expect(names(inp, {}, 'damage')).toEqual([]);
+    expect(names(inp, { includeRulesText: true }, 'damage')).toEqual(['Ion Arc']);
+    expect(filterChips({ ...emptyFilters(), includeRulesText: true }, buildGroups(inp)).map((c) => c.text)).toEqual([
+      'Rules text',
+    ]);
+    // The switch lives under More (brief A3), after Ban status.
+    const more = searchButtons(buildGroups(inp)).find((b) => b.id === 'more')!;
+    expect(more.sections.some((s) => s.kind === 'rules')).toBe(true);
+  });
+
+  it('SPEC-014 AC 11 / SEARCH-053: the sheet button reads "Show 12 cards", "Show 1 card", and "No cards match" at 0', () => {
+    expect(showButtonText(12)).toBe('Show 12 cards');
+    expect(showButtonText(1)).toBe('Show 1 card');
+    expect(showButtonText(0)).toBe('No cards match');
+  });
+
+  it('SPEC-014 AC 12 / SEARCH-050, SEARCH-052: chips name each filter; removing one keeps the rest; Clear all is the defaults', () => {
+    const inp = input([
+      fixtureCard('Lightning Rush', { domains: ['Calm'], stats: { energy: 3 } }),
+      fixtureCard('Fury Bolt', { domains: ['Fury'], stats: { energy: 1 } }),
+    ]);
+    const groups = buildGroups(inp);
+    const f = { ...emptyFilters(), domain: { values: ['Fury'], mode: 'any' as const }, energy: ['2'] };
+    expect(names(inp, f, 'rush')).toEqual([]);
+    const chips = filterChips(f, groups);
+    expect(chips.map((c) => c.text)).toEqual(['Fury', 'Energy 2']);
+    const left = removeChip(f, chips[1].key);
+    expect(filterChips(left, groups).map((c) => c.text)).toEqual(['Fury']);
+    // Clear all is emptyFilters(): the name text is not part of the filters, so it stays (RJ, H-715).
+    expect(filterChips(emptyFilters(), groups)).toEqual([]);
+  });
+
+  describe('SPEC-014 AC 13 / SEARCH-070: URL keys', () => {
+    const cards = [
+      fixtureCard('Fury Card', { domains: ['Fury'], stats: { energy: 2 } }),
+      fixtureCard('Calm Card', { domains: ['Calm'], stats: { energy: 9 } }),
+    ];
+    const inp: CardSearchInput = { ...input(cards, { banStatus: () => 'not-banned' }), host: 'collection' };
+    const groups = buildGroups(inp);
+
+    it('Fury and Calm in Fits mode, Energy 2 and 7+, Hide banned: keys in SEARCH-070 order, defaults omitted', () => {
+      const f: CardFilters = {
+        ...emptyFilters(),
+        domain: { values: ['Fury', 'Calm'], mode: 'fits' },
+        energy: ['2', '7plus'],
+        ban: 'hide',
+      };
+      expect(filterParams(f).map(([k, v]) => `${k}=${v}`).join('&')).toBe(
+        'domain=Fury,Calm&domainMode=fits&energy=2,7plus&ban=hide',
+      );
+      const get = (k: string) => new URLSearchParams('domain=Fury,Calm&domainMode=fits&energy=2,7plus&ban=hide').get(k);
+      expect(parseFilterParams(get, groups)).toEqual({ filters: f, dropped: 0 });
+    });
+
+    it('AC 13 as written (`cost=2,7plus`) is read as the Cost group\'s Energy row (H-742)', () => {
+      const get = (k: string) => new URLSearchParams('domain=Fury,Calm&domainMode=fits&cost=2,7plus&ban=hide').get(k);
+      const parsed = parseFilterParams(get, groups);
+      expect(parsed.dropped).toBe(0);
+      expect(parsed.filters.energy).toEqual(['2', '7plus']);
+    });
+
+    it('a value not in the data is dropped and counted (set=ZZZ), a bad mode too; a hidden group is silent', () => {
+      const withSet = buildGroups({ ...inp });
+      const get = (k: string) => ({ set: 'ZZZ', domainMode: 'odd', kw: 'Shield' })[k] ?? null;
+      const parsed = parseFilterParams(get, withSet);
+      expect(parsed.dropped).toBe(2); // ZZZ and domainMode=odd; kw is a hidden group
+      expect(filterParams(parsed.filters)).toEqual([]);
+    });
+
+    it('SEARCH-043: after the data changes, a value no longer offered drops out with a count', () => {
+      const f = { ...emptyFilters(), domain: { values: ['Fury', 'Mind'], mode: 'any' as const } };
+      const pruned = pruneFilters(f, groups);
+      expect(pruned.dropped).toBe(1);
+      expect(pruned.filters.domain.values).toEqual(['Fury']);
+    });
+  });
+
+  it('SPEC-014 AC 14 / SEARCH-037, SEARCH-051: the editor base set leaves tokens out; the count line reads "<n> cards"', () => {
+    const catalog = catalogOf([
+      fixtureCard('Lightning Rush', { category: 'spell' }),
+      fixtureCard('Gust', { category: 'spell' }),
+      fixtureCard('Sprite', { category: 'token', type: 'Token' }),
+    ]);
+    const items = catalogItems(catalog, 'deck-editor');
+    expect(items.map((i) => i.card.name)).toEqual(['Lightning Rush', 'Gust']);
+    const inp: CardSearchInput = { host: 'deck-editor', items, sets: catalog.sets, banStatus: null };
+    const r = searchCards(inp, { ...emptyFilters(), text: '' });
+    expect(cardCountLine(r.results.length, r.total, false)).toBe('2 cards');
+    expect(cardCountLine(1, 2, true)).toBe('Showing 1 of 2 cards');
+    // The editor's query starts empty each time it opens (SEARCH-072): the default query is emptyFilters() + ''.
+    expect(filterChips(emptyFilters(), null)).toEqual([]);
+    // Wishlist add mode keeps tokens (SEARCH-062).
+    expect(catalogItems(catalog, 'wishlist')).toHaveLength(3);
+  });
+
+  it('SEARCH-041, SEARCH-042, SEARCH-003: options come from the data, Unknown last and only when present, with counts', () => {
+    const inp = input([
+      fixtureCard('A', {}, [{ set: 'OGN', number: '1', rarity: 'Rare' }]),
+      fixtureCard('B', {}, [{ set: 'OGN', number: '2', rarity: 'Common' }]),
+      fixtureCard('C', {}, [{ set: 'OGN', number: '3', rarity: null }]),
+      fixtureCard('D', {}, [{ set: 'OGN', number: '4', rarity: 'Common' }]),
+    ]);
+    const rarity = group(buildGroups(inp), 'rarity')!;
+    expect(rarity.options).toEqual([
+      { value: 'Common', label: 'Common', count: 2 },
+      { value: 'Rare', label: 'Rare', count: 1 },
+      { value: '_unknown', label: 'Unknown', count: 1 },
+    ]);
+    const known = input([fixtureCard('A', {}, [{ set: 'OGN', number: '1', rarity: 'Rare' }])]);
+    expect(values(group(buildGroups(known), 'rarity'))).toEqual(['Rare']);
+  });
+
+  it('SEARCH-028: Keywords Has any (default) and Has all, with the "All of" chip', () => {
+    const inp = input([
+      fixtureCard('Both', { keywords: ['Shield', 'Tank'] }),
+      fixtureCard('Shield Only', { keywords: ['Shield'] }),
+      fixtureCard('None', { keywords: [] }),
+    ]);
+    const any = { kw: { values: ['Shield', 'Tank'], mode: 'any' as const } };
+    expect(names(inp, any)).toEqual(['Both', 'Shield Only']);
+    const all = { kw: { values: ['Shield', 'Tank'], mode: 'all' as const } };
+    expect(names(inp, all)).toEqual(['Both']);
+    expect(filterChips({ ...emptyFilters(), ...all }, buildGroups(inp)).map((c) => c.text)).toEqual([
+      'All of: Shield, Tank',
+    ]);
+  });
+
+  it('SEARCH-029, SEARCH-030: flags and Variant under More, with "Champion Unit: yes" and "Variant: Showcase" chips', () => {
+    const cards = [
+      fixtureCard('Jinx', { isChampionUnit: true }, [{ set: 'OGN', number: '1', variant: 'showcase' }]),
+      fixtureCard('Grunt', { isChampionUnit: false }, [{ set: 'OGN', number: '2', variant: 'base' }]),
+    ];
+    const inp: CardSearchInput = { ...input(cards), host: 'collection' };
+    const groups = buildGroups(inp);
+    expect(group(groups, 'champ')?.more).toBe(true);
+    let f = toggleValue(emptyFilters(), 'champ', 'yes');
+    f = toggleValue(f, 'variant', 'showcase');
+    expect(names(inp, f)).toEqual(['Jinx']);
+    expect(filterChips(f, groups).map((c) => c.text)).toEqual(['Champion Unit: yes', 'Variant: Showcase']);
+    // The deck editor has no Variant (a deck stores no printing, DECK-096).
+    expect(group(buildGroups(input(cards)), 'variant')).toBeUndefined();
+  });
+
+  it('SEARCH-006: matching never changes its input', () => {
+    const cards = [fixtureCard('A', { domains: ['Fury'] })];
+    const inp = input(cards);
+    const before = JSON.stringify(inp.items);
+    matchItems(inp, buildGroups(inp), { ...emptyFilters(), domain: { values: ['Fury'], mode: 'fits' }, text: 'a' });
+    expect(JSON.stringify(inp.items)).toBe(before);
+  });
+});

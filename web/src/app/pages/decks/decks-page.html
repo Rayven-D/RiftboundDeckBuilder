@@ -1,5 +1,11 @@
 <header class="page-header head">
-  <h1>Decks</h1>
+  <div class="title-row">
+    <h1>Decks</h1>
+    @if (gate.open()) {
+      <!-- OWN-123 (RJ, H-706 Q4): New deck in the title row at every width; Import deck stays the floating button. -->
+      <a class="button button--outlined new-deck" routerLink="/decks/new"><app-icon name="add" />New deck</a>
+    }
+  </div>
   <!-- OWN-105 (g) -->
   <p class="page-lede">{{ text.lede }}</p>
   @if (gate.content()) {
@@ -42,6 +48,10 @@
     <app-empty-state [heading]="empty.heading" [message]="empty.message">
       @if (!guest()) {
         <button #emptyImport type="button" class="button" aria-haspopup="dialog" (click)="openImport()">Import deck</button>
+      }
+      @if (gate.open()) {
+        <!-- OWN-123 (RJ, H-715): the empty state offers New deck next to Import deck. -->
+        <a class="button button--outlined" routerLink="/decks/new">New deck</a>
       }
       <a class="button button--outlined" routerLink="/tournaments">Tournaments</a>
     </app-empty-state>

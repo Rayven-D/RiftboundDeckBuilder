@@ -411,6 +411,12 @@ html {
   }
 }
 
+/* H-710 (Brief H-706 A3): the search filter menus scroll on their own, at most min(28rem, 70vh) tall. */
+.mat-mdc-menu-panel.search-menu {
+  max-height: min(28rem, 70vh);
+  max-width: min(22rem, calc(100vw - 2 * var(--content-gutter)));
+}
+
 /*
  * H-176 / H-245 (SPEC-007 COLL-094 d, e; SPEC-005 OWN-094; Brief H-175 F4, F5; Brief H-245 D2, D3): while a page shows
  * its floating button (`app-page-fab` sets html.has-fab), (1) the page reserves the button's room above the footer,
@@ -623,7 +629,8 @@ h1 {
 
   .card-image,
   .legend-art {
-    transition: transform var(--dur-slow) var(--ease-out);
+    /* Brief H-733 S15: the return after the pointer leaves is --dur-med; only the zoom-in (below) takes --dur-slow. */
+    transition: transform var(--dur-med) var(--ease-out);
   }
 }
 
@@ -641,6 +648,7 @@ h1 {
   .zoom-art:hover {
     .card-image,
     .legend-art {
+      transition-duration: var(--dur-slow);
       transform: scale(1.03);
     }
   }
@@ -1016,6 +1024,12 @@ html.vt-theme::view-transition-new(*) {
       transform: none;
     }
   }
+}
+
+/* Brief H-733 S14: the first page fades in once on a cold load (opacity only, no rise). The routed component's host is
+ * outside the app component's encapsulated styles, so the rule lives here. Home keeps its own entrance. */
+.site-main.cold > router-outlet + *:not(app-home-page) {
+  animation: fade-in var(--dur-med) var(--ease-enter) both;
 }
 
 /* Brief H-733 S7: notices (at the top, H-671) come down 8 px from under the header and fade in on --dur-med, and leave

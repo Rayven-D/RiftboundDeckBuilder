@@ -57,6 +57,9 @@
                  in the title attribute and in the heading text). A clamped name is a button inside the heading: a tap,
                  Enter or Space shows the full name; blur or Escape clamps it again. Focus order: name, lock, More. -->
             <div class="title-row">
+              <!-- OWN-149 (a) (H-720): the main format as plain muted text after the name; it wraps with the name, and
+                   the lock toggle and More stay at the right. Outside the h1 so the heading is the name alone. -->
+              <div class="deck-title">
               <h1 class="deck-name" [attr.title]="d.deck.name">
                 <span
                   #nameText
@@ -71,6 +74,8 @@
                   >{{ d.deck.name }}</span
                 >
               </h1>
+              <span class="deck-format"><span class="visually-hidden">Format: </span>{{ formats().main.name }}</span>
+              </div>
               <app-lock-actions
                 variant="icon"
                 [deck]="d.deck"
@@ -80,6 +85,19 @@
                 [locksUnreadable]="d.locksUnreadable"
                 (changed)="lockChanged()"
               />
+              @if (!isPhone()) {
+                <!-- OWN-122 / Brief H-706 B1: Edit cards in the right-hand group, before More (the lock stays after the name). -->
+                <button
+                  type="button"
+                  class="button button--outlined edit-cards"
+                  [attr.aria-disabled]="d.readOnly ? 'true' : null"
+                  [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
+                  [attr.title]="d.readOnly ? text.readOnly : null"
+                  (click)="editCards()"
+                >
+                  <app-icon name="edit" />Edit cards
+                </button>
+              }
               <button #moreButton matIconButton type="button" class="more" aria-label="More actions" [matMenuTriggerFor]="moreMenu">
                 <app-icon name="more_vert" />
               </button>
@@ -88,6 +106,8 @@
                 <button mat-menu-item type="button" (click)="downloadDeckList()"><app-icon name="download" class="menu-icon" matMenuItemIcon />Download .txt</button>
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="duplicate()"><app-icon name="library_add" class="menu-icon" matMenuItemIcon />Duplicate</button>
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="rename()"><app-icon name="edit" class="menu-icon" matMenuItemIcon />Rename</button>
+                <!-- OWN-127 (H-712): on every deck, locked and read-only included. -->
+                <a mat-menu-item [routerLink]="['/decks', d.deck.id, 'history']"><app-icon name="history" class="menu-icon" matMenuItemIcon />Version history</a>
                 <mat-divider />
                 <button mat-menu-item type="button" class="danger" [disabled]="d.readOnly" (click)="delete()">
                   <app-icon name="delete" class="menu-icon" matMenuItemIcon />Delete
@@ -119,6 +139,9 @@
                 <a class="source-link" [href]="url" target="_blank" rel="noopener noreferrer nofollow"
                   >Source<app-icon name="open_in_new" /><span class="visually-hidden"> (opens in a new tab)</span></a
                 >
+              }@if (d.tile.edited) {
+                <!-- OWN-124: right after the source line. -->
+                <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
               }
             </p>
             <div class="meta">
@@ -129,6 +152,17 @@
                 }}
               </span>
               <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
+              <!-- OWN-149 (b)-(d), LEGAL-F08: one status chip per other format, information only. A failing chip that was
+                   computed opens that format's Rule check (OWN-151); a legal or not computed chip is plain text. -->
+              @for (c of formats().chips; track c.format) {
+                @if (c.buttonLabel) {
+                  <button type="button" class="format-chip format-chip--button" aria-haspopup="dialog" [attr.aria-label]="c.buttonLabel" (click)="openChip(c)">
+                    {{ c.text }}<app-icon name="chevron_right" />
+                  </button>
+                } @else {
+                  <span class="format-chip">{{ c.text }}</span>
+                }
+              }
             </div>
             <!-- OWN-010 (f): the summary at the top on every screen size; the copies line ends with the completion
                  percentage, view.summary.completionPercent as it is (OWN-101 (d)); nothing at all when it is null. -->
@@ -143,6 +177,21 @@
                 <p class="cards">{{ h.cards }}</p>
               }
             </div>
+            @if (isPhone()) {
+              <!-- OWN-122 / Brief H-706 B1: phones get a full-width Edit cards under the summary lines. -->
+              <button
+                type="button"
+                class="button button--outlined edit-cards edit-cards--wide"
+                [attr.aria-disabled]="d.readOnly ? 'true' : null"
+                [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
+                (click)="editCards()"
+              >
+                <app-icon name="edit" />Edit cards
+              </button>
+            }
+            @if (d.readOnly) {
+              <p id="edit-cards-reason" [class.visually-hidden]="!isPhone()" class="edit-reason">{{ text.readOnly }}</p>
+            }
           </div>
           <!-- H-668: More actions is on the title row. H-669 (RJ 2026-11-26): Copy missing list moved into the Missing
                area at every width (the desktop panel's Missing heading row; under the list below 64rem), so the header

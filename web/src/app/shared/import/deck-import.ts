@@ -249,7 +249,7 @@ export interface ReviewLegality {
   /** H-676 / LEGAL-R09: the same reasons, structured (card names for the count lines, DECK-107). */
   readonly notCheckedItems: readonly NotEvaluatedItem[];
   /** DECK-051 / DECK-053: banned and upcoming-banned cards, zone order, with zone and wave name. */
-  readonly banned: readonly { readonly text: string; readonly zone: string; readonly waveName: string; readonly upcoming: boolean }[];
+  readonly banned: readonly { readonly text: string; readonly zone: string; readonly waveName: string | null; readonly upcoming: boolean }[];
   /** DECK-056: "N unresolved cards not checked", or null. */
   readonly unresolved: string | null;
   /** The full SPEC-002 result; null when the ban or format data did not load. */

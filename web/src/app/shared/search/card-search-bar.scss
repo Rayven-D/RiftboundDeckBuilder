@@ -1,0 +1,453 @@
+// app-card-search (Brief H-706 A2–A4, A8). The sticky bar keeps the Collection toolbar rule (Collection Components §2):
+// top = header height, translucent background with blur, the bottom border fades in once stuck.
+:host {
+  display: block;
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  margin: 0 calc(-1 * var(--content-gutter)) var(--space-4);
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--content-gutter);
+  border-bottom: 1px solid transparent;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &.toolbar--stuck {
+    border-bottom-color: var(--color-border);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.row--groups {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// ---- name field (SEARCH-010)
+.search {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  max-width: 28rem;
+
+  @media (max-width: 39.99rem) {
+    max-width: none;
+  }
+
+  input {
+    width: 100%;
+    height: 40px;
+    padding: 0 44px 0 36px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-md);
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    &::-webkit-search-cancel-button {
+      appearance: none;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--color-text-muted);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
+
+    @media (max-width: 39.99rem) {
+      height: 44px;
+    }
+  }
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 20px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.clear {
+  position: absolute;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  @media (max-width: 39.99rem) {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+// ---- sort
+.sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.sort-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.sort-select {
+  min-width: 11rem;
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+}
+
+.icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 22px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: inline-block;
+  width: 1.5em;
+}
+
+// ---- group buttons (brief A2: outlined, 36 px look, 44 px hit on touch)
+.filter-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  app-icon {
+    font-size: 18px;
+    color: var(--color-text-muted);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-text-muted);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+
+  // The count in the label is the signal; the accent border only repeats it.
+  &.filter-button--active {
+    border-color: var(--color-accent);
+  }
+
+  .n {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px 0;
+    }
+  }
+}
+
+// ---- chips (brief A4)
+.row--chips {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  &.row--scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline-end: calc(-1 * var(--content-gutter));
+    padding-inline-end: var(--content-gutter);
+    mask-image: linear-gradient(to left, transparent 0, #000 24px);
+
+    > * {
+      flex: none;
+    }
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 16px;
+    color: var(--color-text-muted);
+  }
+
+  &:hover app-icon {
+    color: var(--color-text);
+  }
+
+  @media (pointer: coarse) {
+    height: 44px;
+  }
+}
+
+.clear-all {
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  @media (pointer: coarse) {
+    height: 44px;
+  }
+}
+
+.count-line {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+// ---- menu content (rendered in the overlay; these elements are this component's, so the rules still apply)
+.menu-heading {
+  margin: var(--space-2) var(--space-4) var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.menu-row {
+  min-height: 44px;
+
+  ::ng-deep .mat-mdc-menu-item-text {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+}
+
+.row-label {
+  flex: 1 1 auto;
+}
+
+.row-count {
+  margin-inline-start: var(--space-4);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.box,
+.radio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 3px;
+  font-size: 14px;
+
+  &.box--on {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+}
+
+.radio {
+  border-radius: 50%;
+
+  &.radio--on {
+    border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 3px var(--color-surface), inset 0 0 0 9px var(--color-accent);
+  }
+}
+
+.modes {
+  display: flex;
+  gap: var(--space-1);
+  margin: var(--space-1) var(--space-3) var(--space-2);
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.mode.mat-mdc-menu-item {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--radius-sm) - 2px);
+  font-size: var(--font-size-sm);
+  text-align: center;
+
+  &.mode--on {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+}
+
+.menu-filter {
+  display: block;
+  width: calc(100% - 2 * var(--space-3));
+  height: 36px;
+  margin: 0 var(--space-3) var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  box-sizing: border-box;
+}
+
+// Number chips (brief A3): 36 px on desktop, 44 px on touch; selected = accent fill plus a check mark (not colour only).
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+
+.num.mat-mdc-menu-item {
+  position: relative;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+
+  &.num--wide {
+    width: auto;
+    padding: 0 var(--space-2);
+  }
+
+  &.num--on {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  @media (pointer: coarse) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+.num-check {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  font-size: 10px;
+}
+
+@media (forced-colors: active) {
+  .num.num--on,
+  .box--on,
+  .mode--on {
+    border: 2px solid CanvasText;
+  }
+}

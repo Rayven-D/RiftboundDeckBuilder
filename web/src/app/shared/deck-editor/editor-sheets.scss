@@ -1,0 +1,157 @@
+// The deck editor's two overlays (Brief H-706 B2 phone sheet, B6 Card details). On phones both use the H-698 sheet
+// chrome; the Add cards sheet adds a sticky tray with Done.
+@use '../card-sheet/card-sheet' as sheet;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.head {
+  margin-bottom: var(--space-4);
+}
+
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: 1.15;
+}
+
+.head-actions button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  font-size: 24px;
+}
+
+.sheet-body {
+  overflow: auto;
+}
+
+.tray {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tray-text {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tray button {
+  min-height: 48px;
+}
+
+.card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.info {
+  min-width: 0;
+}
+
+.in-deck h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+}
+
+.qty {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.add-to {
+  margin: var(--space-2) var(--space-2) 0 0;
+  min-height: 44px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.rules {
+  margin: var(--space-3) 0 0;
+  white-space: pre-line;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 40rem) {
+  .card-body {
+    grid-template-columns: 1fr;
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .card-body .art {
+    max-width: 12rem;
+    margin: 0 auto;
+  }
+
+  app-editor-search {
+    display: block;
+    padding: 0 var(--space-4) var(--space-4);
+  }
+}
+
+@include sheet.chrome($footer: true);

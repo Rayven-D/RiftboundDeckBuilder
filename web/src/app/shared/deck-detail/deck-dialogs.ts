@@ -256,16 +256,20 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
 /**
  * OWN-117 Rule check: the legality label, the failed rules (LEGAL-R07 messages), what was not checked (DECK-052) and
  * every banned or upcoming-banned card with its zone and date (DECK-051 wording). Changes nothing. Close only.
+ * OWN-151 (H-720): titled "Rule check: {Format}" for the format it shows; `notices` are plain lines under the label.
  */
 @Component({
   selector: 'app-rule-check-dialog',
   imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, Icon, NotCheckedList],
   template: `
-    <h2 mat-dialog-title>{{ words.title }}</h2>
+    <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
       <p class="verdict">
         <app-icon [name]="data.verdict === 'legal' ? 'check_circle' : data.verdict === 'illegal' ? 'block' : 'help'" />{{ data.label }}
       </p>
+      @for (n of data.notices; track $index) {
+        <p class="notice">{{ n }}</p>
+      }
       @if (data.failed.length) {
         <h3>{{ words.failed }}</h3>
         <ul>

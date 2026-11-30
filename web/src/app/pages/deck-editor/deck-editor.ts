@@ -1,0 +1,709 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  InjectionToken,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { Title } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { CardData } from '../../core/cards/card-data';
+import {
+  ZONE_ORDER,
+  banStatus,
+  computeSharedPool,
+  ownedForDecksOf,
+  storedLockState,
+  zoneEntries,
+  type CollectionCatalogView,
+  type DeckOwnershipInput,
+  type DeckZone,
+  type NameLock,
+  type SharedPool,
+  type StoredCollection,
+  type UserDeck,
+} from '../../core/decks';
+import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
+import type { LegalityData } from '../../core/legality/types';
+import { AppStores } from '../../core/storage/app-stores';
+import { DeckStoreError } from '../../core/storage/local-stores';
+import { SignInGate } from '../../core/sync/sign-in-gate';
+import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
+import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
+import {
+  DECK_FORMATS,
+  EDITOR_TEXT,
+  addCard,
+  addLabel,
+  addToZone,
+  allowedZones,
+  copiesInDeck,
+  entryOf,
+  freeCopies,
+  hasChanges,
+  isCardChange,
+  moveCard,
+  newDeckName,
+  newDraft,
+  ownershipText,
+  removeEntry,
+  savedRecord,
+  setQty,
+  totalCopies,
+  zoneCount,
+  zonesOf,
+} from '../../shared/deck-editor/editor-draft';
+import { editorLegality, otherFormatChips, verdictLine, type FormatChip } from '../../shared/deck-editor/editor-legality';
+import { deckRulesOf, zoneTarget } from '../../shared/deck-detail/format-legality';
+import { openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
+import type { EditorResultView } from '../../shared/deck-editor/editor-result';
+import { EditorRow, RowMove } from '../../shared/deck-editor/editor-row';
+import { EditorSearch, EditorSearchContext } from '../../shared/deck-editor/editor-search';
+import { openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/editor-sheets';
+import { EmptyState } from '../../shared/empty-state';
+import { Icon } from '../../shared/icon';
+import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import {
+  CardFilters,
+  CardSearchInput,
+  buildGroups,
+  cardCountLine,
+  catalogItems,
+  emptyFilters,
+  hasFilters,
+  matchItems,
+} from '../../shared/search/card-search';
+import type { FormatId, StoredTags } from '../../shared/storage/records';
+import { noticeOptions } from '../../shared/sync/notice';
+import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
+import { GuestBanner } from '../collection/guest-banner';
+
+/** DECK-117: the legality re-run waits this long after the last draft change. Replaceable in tests. */
+export const EDITOR_DEBOUNCE_MS = new InjectionToken<number>('EDITOR_DEBOUNCE_MS', { providedIn: 'root', factory: () => 150 });
+
+type Phase = 'loading' | 'ready' | 'not-found';
+type TabletTab = 'find' | 'deck';
+
+interface Loaded {
+  /** The stored deck the draft started from; null = New deck. */
+  stored: UserDeck | null;
+  catalog: CollectionCatalogView | null;
+  legality: LegalityData | null;
+  collection: StoredCollection | null;
+  pool: SharedPool | null;
+  ownedForDecks: (k: string) => number;
+}
+
+const PHONE = '(max-width: 39.99rem)';
+const DESKTOP = '(min-width: 64rem)';
+const SKELETON_DELAY_MS = 200;
+const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
+
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * The deck editor at `/decks/:id/edit` and `/decks/new` (SPEC-006 section P, DECK-110…128; SPEC-005 OWN-125; Brief
+ * H-706 Part B). The stored deck is copied into a draft in memory (DECK-111); every control changes only the draft;
+ * **Save** writes it once (DECK-119). Desktop: search column and a sticky deck panel; tablet: Find cards / Deck (n)
+ * tabs; phone: the deck is the page and Add cards opens the search sheet.
+ *
+ * Not in this item: SPEC-015 copy auto-fill on Save (H-722), version history and fork (H-712; the 2v2 rules and
+ * zone targets came with H-720), the deck stats chart (H-730; its slot is reserved under
+ * the legality block, Brief H-731 §5.2).
+ */
+@Component({
+  selector: 'app-deck-editor',
+  imports: [RouterLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption],
+  templateUrl: './deck-editor.html',
+  styleUrl: './deck-editor.scss',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+})
+export class DeckEditor {
+  /** The deck id; null = New deck (`/decks/new`). */
+  readonly deckId = input<string | null>(null);
+
+  private readonly app = inject(AppStores);
+  protected readonly guest = this.app.guest;
+  private readonly stores = this.app.stores;
+  private readonly cardData = inject(CardData);
+  private readonly gate = inject(SignInGate);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = injectNotices();
+  private readonly router = inject(Router);
+  private readonly title = inject(Title);
+  private readonly doc = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly newId = inject(NEW_DECK_ID);
+  private readonly debounceMs = inject(EDITOR_DEBOUNCE_MS);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  protected readonly text = EDITOR_TEXT;
+  protected readonly zoneLabel = ZONE_LABEL;
+  protected readonly zones = ZONE_ORDER;
+  protected readonly formats = DECK_FORMATS;
+  protected readonly phase = signal<Phase>('loading');
+  protected readonly showSkeleton = signal(false);
+  protected readonly loaded = signal<Loaded | null>(null);
+  protected readonly draft = signal<UserDeck>(newDraft(''));
+  /** DECK-124: a name the user typed for a new deck; null = follows the Legend. */
+  protected readonly typedName = signal<string | null>(null);
+  protected readonly renaming = signal(false);
+  protected readonly saving = signal(false);
+  /** Polite status for "<name> is now the Legend." (DECK-113), separate from the verdict line. */
+  protected readonly status = signal('');
+  protected readonly problemsOpen = signal(false);
+  protected readonly tab = signal<TabletTab>('find');
+  /** The last row added, for its one-time highlight (Brief H-706 B3). */
+  protected readonly added = signal<string | null>(null);
+  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
+
+  protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
+  protected readonly isDesktop = toSignal(this.breakpoints.observe(DESKTOP).pipe(map((s) => s.matches)), { initialValue: true });
+
+  // ---- search state (kept while the phone sheet closes and reopens, SEARCH-072; empty at each open)
+  private readonly searchText = signal('');
+  private readonly searchFilters = signal<CardFilters>(emptyFilters());
+  private readonly searchSort = signal('name');
+  private readonly searchRef = viewChild<EditorSearch>('search');
+  private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
+  private sheetRef: MatDialogRef<unknown> | null = null;
+  /** Set once the editor leaves on purpose (after Save, Reload, a confirmed Discard): the guard lets it go. */
+  private leaving = false;
+  private destroyed = false;
+  private loadSeq = 0;
+  private readonly today = localToday();
+
+  // ---- derived
+  protected readonly isNew = computed(() => this.deckId() === null);
+  protected readonly stored = computed(() => this.loaded()?.stored ?? null);
+  protected readonly name = computed(() => {
+    const s = this.stored();
+    return s ? s.name : newDeckName(this.draft().legend, this.typedName());
+  });
+  protected readonly changed = computed(() => this.phase() === 'ready' && hasChanges(this.stored(), this.draft()));
+  protected readonly total = computed(() => totalCopies(this.draft()));
+  /** DECK-124: a new deck needs one card before Save. */
+  protected readonly needsCard = computed(() => this.isNew() && this.total() === 0);
+  protected readonly backLink = computed(() => (this.isNew() ? ['/decks'] : ['/decks', this.deckId()]));
+  protected readonly backText = computed(() => (this.isNew() ? 'Back to Decks' : `Back to ${this.stored()?.name ?? 'deck'}`));
+
+  /** DECK-117: the draft the legality runs on, about 150 ms behind the last change. */
+  private readonly checkedDraft = signal<UserDeck | null>(null);
+  protected readonly legality = computed(() => {
+    const d = this.checkedDraft();
+    const l = this.loaded();
+    if (!d || !l) return null;
+    return editorLegality(l.legality, l.catalog, d, d.format, this.today);
+  });
+  /** The verdict line's live text: verdict and format only, so a recount alone is not announced (DECK-117). */
+  protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
+  protected readonly verdictText = computed(() => {
+    const l = this.legality();
+    return l ? verdictLine(l) : '';
+  });
+  protected readonly chips = computed(() => {
+    const d = this.checkedDraft();
+    const l = this.loaded();
+    return d && l ? otherFormatChips(l.legality, l.catalog, d, d.format, this.today) : [];
+  });
+
+  protected readonly zoneRows = computed(() => {
+    const d = this.draft();
+    const cat = this.loaded()?.catalog ?? null;
+    // DECK-117 (H-720): targets only from the draft format's SPEC-002 deckRules; Main Deck counts the Chosen Champion
+    // (LEGAL-003: 40 including it), as the phone tray does.
+    const rules = deckRulesOf(this.loaded()?.legality ?? null, d.format);
+    return ZONE_ORDER.map((zone) => ({
+      zone,
+      count: zoneCount(d, zone) + (zone === 'main' ? zoneCount(d, 'champion') : 0),
+      target: zoneTarget(rules, zone),
+      rows: zoneEntries(d, zone).map((entry) => {
+        const card = cat?.cards[entry.cardKey] ?? null;
+        return {
+          entry,
+          imageUrl: card ? (cat?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null) : null,
+          moves: allowedZones(cat ? card : null).filter((z) => z !== zone),
+        };
+      }),
+    }));
+  });
+
+  private readonly searchInput = computed((): CardSearchInput | null => {
+    const l = this.loaded();
+    if (!l?.catalog) return null;
+    const format = this.draft().format;
+    const bans = l.legality?.bans ?? null;
+    return {
+      host: 'deck-editor',
+      items: catalogItems(l.catalog, 'deck-editor'),
+      sets: l.catalog.sets,
+      ownedQuantity: (k) => l.collection?.cards[k]?.quantity ?? 0,
+      banStatus: bans ? (k) => banStatus(bans, k, format, 'global', this.today).status : null,
+    };
+  });
+  private readonly groups = computed(() => {
+    const i = this.searchInput();
+    return i ? buildGroups(i) : [];
+  });
+  private readonly matched = computed(() => {
+    const i = this.searchInput();
+    if (!i) return [];
+    const ids = new Set(matchItems(i, this.groups(), { ...this.searchFilters(), text: this.searchText() }));
+    const items = i.items.filter((it) => ids.has(it.id));
+    const cat = this.loaded()!.catalog!;
+    const setKey = (k: string) => {
+      const p = cat.printings[cat.cards[k].defaultPrintingId];
+      return p ? `${p.setCode}\n${p.collectorNumber.padStart(6, '0')}` : '￿';
+    };
+    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => a.card.name.localeCompare(b.card.name);
+    return this.searchSort() === 'set'
+      ? items.sort((a, b) => setKey(a.id).localeCompare(setKey(b.id)) || byName(a, b))
+      : items.sort(byName);
+  });
+  private readonly results = computed((): EditorResultView[] => {
+    const l = this.loaded();
+    const d = this.draft();
+    if (!l?.catalog) return [];
+    const bans = l.legality?.bans ?? null;
+    return this.matched().map(({ card }) => {
+      const inDeck = copiesInDeck(d, card.cardKey);
+      const owned = l.collection?.cards[card.cardKey]?.quantity ?? 0;
+      const free = freeCopies(l.pool, d.id, card.cardKey, l.ownedForDecks(card.cardKey));
+      const ban = bans ? banStatus(bans, card.cardKey, d.format, 'global', this.today) : null;
+      return {
+        cardKey: card.cardKey,
+        name: card.name,
+        imageUrl: l.catalog!.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null,
+        landscape: card.category === 'battlefield',
+        inDeck,
+        ownership: ownershipText(owned, inDeck, free),
+        addLabel: addLabel(card),
+        banned: ban?.status === 'banned' ? 'Banned' : null,
+      };
+    });
+  });
+
+  protected readonly searchCtx: EditorSearchContext = {
+    text: this.searchText,
+    filters: this.searchFilters,
+    sort: this.searchSort,
+    groups: this.groups,
+    countMatches: computed(() => {
+      const i = this.searchInput();
+      const t = this.searchText();
+      return (f: CardFilters) => (i ? matchItems(i, this.groups(), { ...f, text: t }).length : 0);
+    }),
+    results: this.results,
+    countText: computed(() => cardCountLine(this.results().length, this.searchInput()?.items.length ?? 0, hasFilters(this.searchFilters()) || this.searchText().trim() !== '')),
+    phone: this.isPhone,
+    catalogMissing: computed(() => this.phase() === 'ready' && !this.loaded()?.catalog),
+    add: (k) => this.add(k),
+    details: (k) => this.openDetails(k),
+    retry: () => void this.retryCatalog(),
+  };
+
+  /** Phone sheet tray: "Main Deck 37 / 40 · 52 cards" (the target from the format data only, DECK-117). */
+  protected readonly tray = computed(() => {
+    const main = this.zoneRows().find((z) => z.zone === 'main');
+    return `${ZONE_LABEL.main} ${main?.count ?? 0}${main?.target ? ` / ${main.target}` : ''} · ${this.total()} cards`;
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.deckId();
+      untracked(() => void this.load(id));
+    });
+    // DECK-117: re-run legality about 150 ms after the last change.
+    effect((onCleanup) => {
+      const d = this.draft();
+      if (this.phase() !== 'ready') return;
+      if (untracked(this.checkedDraft) === null || this.debounceMs <= 0) {
+        this.checkedDraft.set(d);
+        return;
+      }
+      const t = setTimeout(() => this.checkedDraft.set(d), this.debounceMs);
+      onCleanup(() => clearTimeout(t));
+    });
+    effect(() => {
+      if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.sheetRef?.close();
+    });
+  }
+
+  // ---------------------------------------------------------------- loading
+
+  private async load(id: string | null): Promise<void> {
+    const seq = ++this.loadSeq;
+    const current = () => seq === this.loadSeq && !this.destroyed;
+    this.phase.set('loading');
+    const timer = setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS);
+    try {
+      const s = this.stores;
+      let stored: UserDeck | null = null;
+      if (id !== null) {
+        try {
+          stored = await s.decks.get(id);
+        } catch {
+          // DECK-091 / DECK-110: a newer record is read-only; its /edit route goes to Deck detail.
+          if (current()) this.leave(['/decks', id]);
+          return;
+        }
+        if (!stored) {
+          if (current()) this.phase.set('not-found');
+          return;
+        }
+        if (isReadOnlyDeck(stored)) {
+          if (current()) this.leave(['/decks', id]);
+          return;
+        }
+      }
+      let collectionUnreadable = false;
+      const [decks, locks, collection, tags] = await Promise.all([
+        s.decks.list().catch((): UserDeck[] => []),
+        s.locks.load().then(
+          (l): readonly NameLock[] => l?.locks ?? [],
+          () => null,
+        ),
+        s.collection.load().catch(() => {
+          collectionUnreadable = true;
+          return null;
+        }),
+        s.tags.load().catch(() => {
+          collectionUnreadable = true;
+          return null;
+        }),
+      ]);
+      if (!current()) return;
+      // DECK-123: a locked deck's cards can't be edited; /edit goes to Deck detail with the notice.
+      if (stored && storedLockState(locks, stored)?.locked) {
+        this.leave(['/decks', stored.id]);
+        this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+        return;
+      }
+      const catalogResult = await Promise.resolve()
+        .then(() => this.cardData.loadCatalog())
+        .catch(() => null);
+      const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
+      const legality = await Promise.resolve()
+        .then(() => this.cardData.loadLegalityData())
+        .catch(() => null);
+      if (!current()) return;
+      let pool: SharedPool | null = null;
+      if (!collectionUnreadable && catalog) {
+        const input: DeckOwnershipInput = {
+          collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
+          tags: tags ?? EMPTY_TAGS,
+          printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+          catalog,
+        };
+        pool = computeSharedPool({ decks, locks, ownership: input });
+      }
+      this.loaded.set({
+        stored,
+        catalog,
+        legality,
+        collection: collectionUnreadable ? null : collection,
+        pool,
+        ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
+      });
+      this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
+      this.typedName.set(null);
+      this.checkedDraft.set(null);
+      this.phase.set('ready');
+    } finally {
+      clearTimeout(timer);
+      if (current()) this.showSkeleton.set(false);
+    }
+  }
+
+  protected async retryCatalog(): Promise<void> {
+    await this.cardData.reload();
+    const l = this.loaded();
+    const c = await this.cardData.loadCatalog().catch(() => null);
+    if (l && c?.status === 'ok') this.loaded.set({ ...l, catalog: c.catalog });
+  }
+
+  // ---------------------------------------------------------------- draft changes
+
+  private cardOf(k: string) {
+    return this.loaded()?.catalog?.cards[k] ?? null;
+  }
+
+  /** DECK-112 / DECK-113 Add: one copy into the default zone; a new Legend replaces the old one, announced. */
+  protected add(cardKey: string): void {
+    const card = this.cardOf(cardKey);
+    if (!card) return;
+    const r = addCard(this.draft(), card);
+    if (!r.zone) return;
+    this.draft.set(r.deck);
+    this.flash(r.zone, cardKey);
+    if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card.name));
+  }
+
+  protected inc(zone: DeckZone, cardKey: string): void {
+    const e = entryOf(this.draft(), zone, cardKey);
+    if (e) this.draft.set(setQty(this.draft(), zone, cardKey, e.qty + 1));
+  }
+
+  protected dec(zone: DeckZone, cardKey: string): void {
+    const e = entryOf(this.draft(), zone, cardKey);
+    if (e) this.draft.set(setQty(this.draft(), zone, cardKey, e.qty - 1));
+  }
+
+  protected remove(zone: DeckZone, cardKey: string): void {
+    this.draft.set(removeEntry(this.draft(), zone, cardKey));
+  }
+
+  protected move(zone: DeckZone, cardKey: string, m: RowMove): void {
+    const r = moveCard(this.draft(), zone, cardKey, m.to, m.count);
+    this.draft.set(r.deck);
+    if (r.replacedLegend) {
+      const e = entryOf(r.deck, 'legend', cardKey);
+      if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
+    }
+  }
+
+  /** Brief H-706 B4 / OWN-149 (c) reading: a failing other-format chip opens that format's Rule check. */
+  protected openChip(c: FormatChip): void {
+    if (c.ruleCheck) openRuleCheck(this.dialog, c.ruleCheck);
+  }
+
+  protected setFormat(format: FormatId): void {
+    this.draft.update((d) => ({ ...d, format }));
+  }
+
+  private announce(text: string): void {
+    this.status.set('');
+    queueMicrotask(() => this.status.set(text));
+  }
+
+  private flash(zone: DeckZone, cardKey: string): void {
+    this.added.set(`${zone}|${cardKey}`);
+  }
+
+  protected rowId(zone: DeckZone, cardKey: string): string {
+    return `${zone}|${cardKey}`;
+  }
+
+  // ---------------------------------------------------------------- name (New deck, DECK-124)
+
+  protected startRename(): void {
+    this.renaming.set(true);
+    afterNextRender(() => this.nameField()?.nativeElement.select(), { injector: this.injector });
+  }
+
+  protected commitRename(value: string): void {
+    if (!this.renaming()) return;
+    this.renaming.set(false);
+    const t = value.trim();
+    this.typedName.set(t ? t : null);
+  }
+
+  protected onRenameKey(e: KeyboardEvent, value: string): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      this.commitRename(value);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.renaming.set(false);
+    }
+  }
+
+  // ---------------------------------------------------------------- problems (DECK-117)
+
+  protected goToProblem(cardKey: string | null, zone: DeckZone | null): void {
+    if (!cardKey) return;
+    if (!this.isDesktop() && !this.isPhone()) this.tab.set('deck');
+    const z = zone ?? zonesOf(this.draft(), cardKey)[0];
+    if (!z) return;
+    afterNextRender(
+      () => {
+        const row = this.doc.querySelector<HTMLElement>(`[data-row="${CSS.escape(this.rowId(z, cardKey))}"]`);
+        row?.scrollIntoView?.({ block: 'center' });
+        row?.querySelector<HTMLElement>('button')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Tablet tabs: Left / Right (and Home / End) move between Find cards and Deck (ARIA tabs pattern). */
+  protected onTabKey(e: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next: TabletTab = e.key === 'Home' ? 'find' : e.key === 'End' ? 'deck' : this.tab() === 'find' ? 'deck' : 'find';
+    this.tab.set(next);
+    afterNextRender(() => this.doc.getElementById(next === 'find' ? 'tab-find' : 'tab-deck')?.focus(), { injector: this.injector });
+  }
+
+  protected skipToDeck(): void {
+    this.doc.querySelector<HTMLElement>('.deck-panel .format-select, .deck-panel h2')?.focus();
+  }
+
+  // ---------------------------------------------------------------- overlays
+
+  protected openSheet(): void {
+    if (this.sheetRef) return;
+    this.sheetRef = openEditorSearchSheet(this.dialog, { ctx: this.searchCtx, tray: this.tray });
+    this.sheetRef.afterClosed().subscribe(() => (this.sheetRef = null));
+  }
+
+  protected openDetails(cardKey: string): void {
+    const card = () => this.cardOf(cardKey);
+    openEditorCard(this.dialog, this.isPhone(), {
+      cardKey,
+      card,
+      name: () => card()?.name ?? zonesOf(this.draft(), cardKey).map((z) => entryOf(this.draft(), z, cardKey)!.name)[0] ?? cardKey,
+      imageUrl: () => {
+        const c = card();
+        return c ? (this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.fullUrl ?? this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.thumbnailUrl ?? null) : null;
+      },
+      inZones: () => zonesOf(this.draft(), cardKey).map((zone) => ({ zone, qty: entryOf(this.draft(), zone, cardKey)!.qty })),
+      addable: () => {
+        const inZ = new Set(zonesOf(this.draft(), cardKey));
+        return allowedZones(this.loaded()?.catalog ? card() : null).filter((z) => !inZ.has(z));
+      },
+      setQty: (zone, qty) => this.draft.set(setQty(this.draft(), zone, cardKey, qty)),
+      addTo: (zone) => {
+        const r = addToZone(this.draft(), card() ?? { cardKey, name: cardKey }, zone);
+        this.draft.set(r.deck);
+        this.flash(zone, cardKey);
+        if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card()?.name ?? cardKey));
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- Save / Discard / leaving (DECK-119, DECK-120)
+
+  /** The route guard (DECK-120): true = leave. With changes, asks first. */
+  async canLeave(): Promise<boolean> {
+    if (this.leaving || !this.changed()) return true;
+    const ok = await confirmDiscard(this.dialog, this.name());
+    if (ok) this.leaving = true;
+    return ok;
+  }
+
+  protected onBeforeUnload(e: BeforeUnloadEvent): void {
+    if (this.leaving || !this.changed()) return;
+    e.preventDefault();
+    e.returnValue = '';
+  }
+
+  protected discard(): void {
+    void this.router.navigate(this.backLink());
+  }
+
+  private leave(target: unknown[]): void {
+    this.leaving = true;
+    void this.router.navigate(target, { replaceUrl: true });
+  }
+
+  protected async save(): Promise<void> {
+    if (this.saving() || this.phase() !== 'ready') return;
+    if (this.needsCard()) {
+      // Brief H-706 B8: a press while disabled moves to the search (desktop / tablet) or opens Add cards (phone).
+      if (this.isPhone()) this.openSheet();
+      else {
+        if (!this.isDesktop()) this.tab.set('find');
+        afterNextRender(() => this.searchRef()?.focus(), { injector: this.injector });
+      }
+      return;
+    }
+    const stored = this.stored();
+    const draft = this.draft();
+    if (!hasChanges(stored, draft)) {
+      this.leave(this.backLink()); // DECK-119: no change → close with no write and no notice
+      return;
+    }
+    if (!this.gate.content()) {
+      this.snackBar.open(DECK_SAVE_TEXT.signedOut, undefined, noticeOptions('error'));
+      return;
+    }
+    this.saving.set(true);
+    try {
+      const l = this.loaded()!;
+      const catalogVersion = l.catalog?.catalogVersion ?? draft.catalogVersion;
+      const now = new Date().toISOString();
+      if (!stored) {
+        const record = savedRecord(null, draft, { id: this.newId(), now, catalogVersion, name: this.name() });
+        await this.stores.decks.create(record);
+        this.done(record.id);
+        return;
+      }
+      // DECK-123: locked on another device while the draft was open → refused, the draft stays.
+      const locks = await this.stores.locks.load().then((x) => x?.locks ?? [], () => [] as NameLock[]);
+      const latest = await this.stores.decks.get(stored.id);
+      if (!latest) {
+        this.snackBar.open(DETAIL_TEXT.deletedElsewhere, undefined, noticeOptions('error'));
+        return;
+      }
+      if (isCardChange(stored, draft) && storedLockState(locks, latest)?.locked) {
+        this.snackBar.open(EDITOR_TEXT.lockedSave, undefined, noticeOptions('info'));
+        return;
+      }
+      const record = savedRecord(stored, draft, { id: stored.id, now, catalogVersion, name: stored.name });
+      const outcome = await this.stores.decks.update(record, stored.updatedAt);
+      if (outcome === 'ok') {
+        this.done(stored.id);
+        return;
+      }
+      // DECK-094: changed in another tab since the draft started.
+      const choice = await askConflict(this.dialog);
+      if (choice === 'overwrite') {
+        const again = await this.stores.decks.get(stored.id);
+        if (!again) return;
+        const over = savedRecord(again, draft, { id: again.id, now: new Date().toISOString(), catalogVersion, name: again.name });
+        if ((await this.stores.decks.update(over, again.updatedAt)) === 'ok') this.done(again.id);
+      } else if (choice === 'reload') {
+        await this.load(stored.id); // the draft is discarded; the editor reopens on the stored deck
+      }
+    } catch (err) {
+      this.snackBar.open(saveError(err), undefined, noticeOptions('error'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** After a written Save: Deck detail with "Deck saved." (DECK-119, DECK-124), and an immediate sync (DECK-127). */
+  private done(id: string): void {
+    this.app.majorAction();
+    this.leave(['/decks', id]);
+    this.snackBar.open(DECK_SAVE_TEXT.saved, undefined, noticeOptions('success'));
+  }
+}
+
+function saveError(err: unknown): string {
+  if (err instanceof DeckStoreError) {
+    switch (err.code) {
+      case 'DECK_LIMIT':
+        return DECK_SAVE_TEXT.limit;
+      case 'DECK_TOO_LARGE':
+        return DECK_SAVE_TEXT.tooLarge;
+      case 'STORAGE_FULL':
+        return DECK_SAVE_TEXT.storageFull;
+      default:
+        return DECK_SAVE_TEXT.failed;
+    }
+  }
+  if (err instanceof ReadOnlyAreaError) return err.message;
+  return DECK_SAVE_TEXT.failed;
+}

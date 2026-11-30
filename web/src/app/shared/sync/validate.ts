@@ -7,6 +7,7 @@ import {
   TAG_COLOURS,
   deckCards,
 } from '../storage/records';
+import { validForkedFrom, validHistory } from '../deck-history/history-shape';
 import type { CloudAssignment, CloudCard, CloudLock, CloudTag, DeckDoc } from './sync-types';
 
 /**
@@ -83,6 +84,10 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
     if (!Array.isArray(list) || list.length > LIMITS.maxDeckEntries || !list.every(validDeckCard)) return false;
   }
   if (v['duplicatedFrom'] !== undefined && typeof v['duplicatedFrom'] !== 'string') return false;
+  if (v['cardsEditedAt'] !== undefined && !isTime(v['cardsEditedAt'])) return false;
+  // H-712: SYNC-047 checks what the rules can't (SYNC-112: they check only history.current).
+  if (v['forkedFrom'] !== undefined && !validForkedFrom(v['forkedFrom'])) return false;
+  if (v['history'] !== undefined && !validHistory(v['history'])) return false;
   const removed = v['importRemovedLines'];
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;
   const cards = deckCards(v as unknown as Parameters<typeof deckCards>[0]);

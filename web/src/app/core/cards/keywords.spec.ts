@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.2.2) engine, named by requirement ID and acceptance criterion. Terms are the
+ * SPEC-011 Keyword Explanations (0.2.3) engine, named by requirement ID and acceptance criterion. Terms are the
  * spec's placeholders (Alpha, Beta takes a value, Gamma has no entry, Delta Step), not Riftbound keywords.
  * ACs 3, 5, 8, 18 and 23 assume the `keywords[]` string format and are provisional until H-020 (KW-030a).
  */
@@ -240,5 +240,46 @@ describe('SPEC-011 card keyword engine (KW-030…037, ACs)', () => {
     const cards = [{ cardKey: 'card-x', keywords: ['Alpha,', 'Alpha:', 'Alpha;', 'Beta 2.'] }];
     expect(rows(cards[0].keywords)).toEqual(['Alpha', 'Beta 2']);
     expect(keywordReport(cards, indexGlossary(standard()))).toEqual([]);
+  });
+  it('AC 25 / KW-038 (a), (b): a mismatch on an unverified entry is reported next to its no-definition row; duplicate counts once per card', () => {
+    const g = glossary(entry('Alpha'), entry('ALPHA'), entry('Beta', { status: 'unverified', takesValue: false }));
+    const cards = [{ cardKey: 'card-x', keywords: ['Alpha', 'Alpha', 'Beta 2'] }];
+    expect(keywordReport(cards, indexGlossary(g))).toEqual([
+      { code: 'duplicate-keyword', keywordId: 'alpha', rawStrings: ['Alpha', 'ALPHA'], cardCount: 1, cardKeys: ['card-x'] },
+      { code: 'keyword-no-definition', keywordId: 'beta', reason: 'unverified', rawStrings: ['Beta 2'], cardCount: 1, cardKeys: ['card-x'] },
+      { code: 'keyword-value-mismatch', keywordId: 'beta', rawStrings: ['Beta 2'], cardCount: 1, cardKeys: ['card-x'] },
+    ]);
+    // No card: the duplicate row has cardCount 0 (KW-038 (a)).
+    expect(keywordReport([], indexGlossary(g))[0]).toEqual(expect.objectContaining({ code: 'duplicate-keyword', cardCount: 0, cardKeys: [] }));
+  });
+
+  it('KW-038 (b): an incomplete entry has no usable takesValue, so it is never a mismatch', () => {
+    const g = glossary(entry('Beta', { takesValue: false, definition: '' }));
+    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Beta 2'] }], indexGlossary(g)).map((r) => r.code)).toEqual(['keyword-no-definition']);
+  });
+
+  it('AC 26 / KW-038 (c): rows sort by code, then keywordId, as plain string comparison (not locale)', () => {
+    const g = glossary(
+      entry('Zeta', { takesValue: false }),
+      entry('Alpha', { takesValue: false }),
+      entry('Eta'),
+      entry('Eta'),
+      entry('Beta', { takesValue: true }),
+    );
+    const cards = [
+      { cardKey: 'c1', keywords: ['Zeta 1', 'Alpha 1', 'Beta', 'Beta 2', 'Omega', 'Èta', 'Eta'] },
+      { cardKey: 'c2', keywords: ['Zulu', 'Aardvark', 'alpha 3'] },
+    ];
+    const report = keywordReport(cards, indexGlossary(g));
+    expect(report.map((r) => `${r.code}:${r.keywordId}`)).toEqual([
+      'duplicate-keyword:eta',
+      'keyword-mixed-value:beta',
+      'keyword-no-definition:aardvark',
+      'keyword-no-definition:omega',
+      'keyword-no-definition:zulu',
+      'keyword-no-definition:èta',
+      'keyword-value-mismatch:alpha',
+      'keyword-value-mismatch:zeta',
+    ]);
   });
 });

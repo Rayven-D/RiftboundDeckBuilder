@@ -8,6 +8,8 @@
 import type {
   CardKey,
   DeckCard,
+  DeckForkedFrom,
+  DeckHistory,
   DeckSource,
   DeckSourceFormat,
   FormatId,
@@ -85,6 +87,12 @@ export interface DeckDocLive extends DocMeta {
   notes: string;
   catalogVersion: string;
   duplicatedFrom?: string;
+  /** SYNC-018 (a) v0.22: DECK-122, a timestamp in Firestore. */
+  cardsEditedAt?: Ms;
+  /** SYNC-018 (a) v0.22: DECK-143. */
+  forkedFrom?: DeckForkedFrom;
+  /** SYNC-018 (b) v0.22: DECK-137, stored as it is in the browser (`savedAt` stays an ISO string). */
+  history?: DeckHistory;
   importRemovedLines?: string[];
   legend: DeckCard | null;
   champion: DeckCard | null;

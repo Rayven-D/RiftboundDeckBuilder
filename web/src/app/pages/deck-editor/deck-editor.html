@@ -1,0 +1,220 @@
+<!-- DECK-113: "<name> is now the Legend." (polite, separate from the verdict line). -->
+<p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
+
+@switch (phase()) {
+  @case ('loading') {
+    <div class="loading" [attr.aria-busy]="showSkeleton() ? 'true' : null">
+      <h1 class="visually-hidden">{{ isNew() ? 'New deck' : 'Edit cards' }}</h1>
+      @if (showSkeleton()) {
+        <span class="visually-hidden">Loading the deck editor…</span>
+        <div class="skeleton-title" aria-hidden="true"></div>
+        <div class="skeleton-tiles" aria-hidden="true">
+          @for (t of [0, 1, 2, 3]; track t) {
+            <div class="skeleton-tile"></div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @case ('not-found') {
+    <!-- DECK-110: OWN-119 (b) not-found page. -->
+    <header class="editor-header">
+      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+    </header>
+    <app-empty-state [heading]="notFound.heading" [headingLevel]="1" [message]="notFound.message">
+      <a class="button" routerLink="/decks">Back to Decks</a>
+    </app-empty-state>
+  }
+
+  @case ('ready') {
+    @if (guest()) {
+      <app-guest-banner />
+    }
+    <!-- Brief H-706 B2: back link · Unsaved changes · Discard · Save, then the title. -->
+    <header class="editor-header">
+      <div class="bar">
+        <a class="back" [routerLink]="backLink()"><app-icon name="arrow_back" />{{ isPhone() ? 'Back' : backText() }}</a>
+        <div class="actions">
+          @if (changed()) {
+            <span class="unsaved">{{ isPhone() ? 'Unsaved' : text.unsaved }}</span>
+          }
+          @if (!isPhone()) {
+            <button type="button" class="button button--outlined discard" [disabled]="saving()" (click)="discard()">Discard</button>
+          }
+          <button
+            type="button"
+            class="button save"
+            [attr.aria-disabled]="needsCard() || saving() ? 'true' : null"
+            [attr.aria-describedby]="needsCard() ? 'save-help' : null"
+            [attr.aria-busy]="saving() ? 'true' : null"
+            (click)="save()"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+      @if (needsCard()) {
+        <p id="save-help" class="save-help">{{ text.needOneCard }}</p>
+      }
+      <div class="title-row">
+        @if (renaming()) {
+          <label class="visually-hidden" for="deck-name-field">Deck name</label>
+          <input
+            #nameField
+            id="deck-name-field"
+            class="name-field"
+            type="text"
+            maxlength="80"
+            [value]="name()"
+            (blur)="commitRename(nameField.value)"
+            (keydown)="onRenameKey($event, nameField.value)"
+          />
+        } @else {
+          <h1 class="deck-name">{{ name() }}</h1>
+          @if (isNew()) {
+            <button type="button" class="icon-button" aria-label="Rename deck" (click)="startRename()"><app-icon name="edit" /></button>
+          }
+        }
+      </div>
+    </header>
+
+    @if (isDesktop()) {
+      <div class="layout">
+        <section class="search-col" aria-label="Find cards">
+          <app-editor-search #search [ctx]="searchCtx" [showSkip]="true" (skip)="skipToDeck()" />
+        </section>
+        <aside class="deck-panel" aria-label="Deck">
+          <ng-container *ngTemplateOutlet="legalityBlock" />
+          <ng-container *ngTemplateOutlet="statsSlot" />
+          <ng-container *ngTemplateOutlet="zoneList" />
+        </aside>
+      </div>
+    } @else if (!isPhone()) {
+      <!-- Tablet: the verdict line stays visible above the two tabs (Brief H-706 B2). -->
+      <div class="deck-panel deck-panel--flat">
+        <ng-container *ngTemplateOutlet="legalityBlock" />
+      </div>
+      <div class="tabs" role="tablist" aria-label="Deck editor">
+        <button type="button" role="tab" id="tab-find" aria-controls="panel-find" [attr.aria-selected]="tab() === 'find'" [attr.tabindex]="tab() === 'find' ? 0 : -1" (click)="tab.set('find')" (keydown)="onTabKey($event)">
+          Find cards
+        </button>
+        <button type="button" role="tab" id="tab-deck" aria-controls="panel-deck" [attr.aria-selected]="tab() === 'deck'" [attr.tabindex]="tab() === 'deck' ? 0 : -1" (click)="tab.set('deck')" (keydown)="onTabKey($event)">
+          Deck ({{ total() }})
+        </button>
+      </div>
+      <div id="panel-find" role="tabpanel" aria-labelledby="tab-find" [hidden]="tab() !== 'find'">
+        <ng-container *ngTemplateOutlet="searchArea" />
+      </div>
+      <div id="panel-deck" class="deck-panel deck-panel--flat" role="tabpanel" aria-labelledby="tab-deck" [hidden]="tab() !== 'deck'">
+        <ng-container *ngTemplateOutlet="statsSlot" />
+        <ng-container *ngTemplateOutlet="zoneList" />
+      </div>
+    } @else {
+      <!-- Phone: the deck is the page; Add cards opens the search sheet (Brief H-706 B2). -->
+      <div class="deck-panel deck-panel--flat">
+        <ng-container *ngTemplateOutlet="legalityBlock" />
+        <ng-container *ngTemplateOutlet="statsSlot" />
+        @if (total() === 0) {
+          <app-empty-state [heading]="text.startEmpty" />
+        }
+        <ng-container *ngTemplateOutlet="zoneList" />
+      </div>
+      <div class="phone-bar">
+        <button type="button" class="button add-cards" aria-haspopup="dialog" (click)="openSheet()"><app-icon name="add" />Add cards</button>
+        <button type="button" class="button button--outlined" [disabled]="saving()" (click)="discard()">Discard</button>
+      </div>
+    }
+  }
+}
+
+<ng-template #searchArea>
+  <app-editor-search #search [ctx]="searchCtx" />
+</ng-template>
+
+<!-- DECK-117 / DECK-118, Brief H-706 B4: format selector, verdict line, problems, the other format's chip. -->
+<ng-template #legalityBlock>
+  <div class="legality-block">
+    <mat-select
+      class="format-select"
+      aria-label="Deck format"
+      [value]="draft().format"
+      (selectionChange)="setFormat($event.value)"
+      panelWidth="auto"
+    >
+      @for (f of formats; track f.id) {
+        <mat-option [value]="f.id">{{ f.name }}</mat-option>
+      }
+    </mat-select>
+    @if (legality(); as l) {
+      <p class="verdict" [class]="'verdict verdict--' + l.verdict">
+        <app-icon [name]="l.verdict === 'legal' ? 'check_circle' : l.verdict === 'illegal' ? 'block' : 'help'" />
+        <span role="status" aria-live="polite">{{ verdictLabel() }}</span>
+        @if (l.problems.length > 0) {
+          <span class="count" aria-hidden="true">&nbsp;· {{ l.problems.length }} {{ l.problems.length === 1 ? 'problem' : 'problems' }}</span>
+        }
+      </p>
+      @if (l.problems.length > 0 || l.notChecked.length > 0) {
+        <button type="button" class="text-button" aria-controls="editor-problems" [attr.aria-expanded]="problemsOpen()" (click)="problemsOpen.set(!problemsOpen())">
+          {{ l.problems.length > 0 ? 'Problems' : 'What was not checked' }}<span class="visually-hidden">: {{ verdictText() }}</span>
+          <app-icon [name]="problemsOpen() ? 'expand_more' : 'chevron_right'" />
+        </button>
+        @if (problemsOpen()) {
+          <ul id="editor-problems" class="problems">
+            @for (p of l.problems; track $index) {
+              <li>
+                @if (p.cardKey) {
+                  <button type="button" class="problem-link" (click)="goToProblem(p.cardKey, p.zone)">{{ p.text }}</button>
+                } @else {
+                  {{ p.text }}
+                }
+              </li>
+            }
+            @for (n of l.notChecked; track n) {
+              <li class="muted">{{ n }}</li>
+            }
+          </ul>
+        }
+      }
+    }
+    <!-- LEGAL-F08 / OWN-149 (c), (d): a failing chip is a button opening that format's Rule check; else plain text. -->
+    @for (c of chips(); track c.format) {
+      @if (c.buttonLabel) {
+        <button type="button" class="format-chip format-chip--button" aria-haspopup="dialog" [attr.aria-label]="c.buttonLabel" (click)="openChip(c)">
+          {{ c.text }}<app-icon name="chevron_right" />
+        </button>
+      } @else {
+        <p class="format-chip">{{ c.text }}</p>
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- Brief H-731 §5.2: the Deck stats disclosure goes here (H-730); reserved, nothing rendered yet. -->
+<ng-template #statsSlot></ng-template>
+
+<!-- DECK-126 / DECK-116: the draft by zone in Riot order; every zone shows, "No cards yet" when empty. -->
+<ng-template #zoneList>
+  @for (z of zoneRows(); track z.zone) {
+    <section class="zone" [attr.aria-labelledby]="'zone-' + z.zone">
+      <h2 class="zone-heading" [id]="'zone-' + z.zone" tabindex="-1">{{ zoneLabel[z.zone] }} · {{ z.count }}@if (z.target) { / {{ z.target }}}</h2>
+      @for (r of z.rows; track r.entry.cardKey) {
+        <app-editor-row
+          [attr.data-row]="rowId(z.zone, r.entry.cardKey)"
+          [class.added]="added() === rowId(z.zone, r.entry.cardKey)"
+          [entry]="r.entry"
+          [zone]="z.zone"
+          [imageUrl]="r.imageUrl"
+          [moves]="r.moves"
+          (inc)="inc(z.zone, r.entry.cardKey)"
+          (dec)="dec(z.zone, r.entry.cardKey)"
+          (remove)="remove(z.zone, r.entry.cardKey)"
+          (move)="move(z.zone, r.entry.cardKey, $event)"
+          (details)="openDetails(r.entry.cardKey)"
+        />
+      } @empty {
+        <p class="muted empty-zone">{{ text.noCards }}</p>
+      }
+    </section>
+  }
+</ng-template>

@@ -1,0 +1,159 @@
+<div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="head-row">
+    <h2 class="title" [id]="titleId" tabindex="-1">Filters</h2>
+    <div class="head-actions">
+      <button matIconButton type="button" class="close-button" aria-label="Close" (click)="closeClicked()">
+        <app-icon name="close" />
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
+  @for (b of main; track b.id) {
+    <section class="section" role="group" [attr.aria-labelledby]="sectionId(b)">
+      <h3 [id]="sectionId(b)">{{ b.label }}</h3>
+      @for (s of b.sections; track $index) {
+        @if (s.kind === 'group') {
+          @let g = s.group;
+          <ng-container *ngTemplateOutlet="group; context: { $implicit: g, rows: b.sections.length > 1 }" />
+        }
+      }
+    </section>
+  }
+
+  @if (more) {
+    <button
+      type="button"
+      class="more-toggle"
+      [attr.aria-expanded]="moreOpen()"
+      aria-controls="filters-sheet-more"
+      (click)="moreOpen.set(!moreOpen())"
+    >
+      More<app-icon name="expand_more" [class.open]="moreOpen()" />
+    </button>
+    @if (moreOpen()) {
+      <div id="filters-sheet-more">
+        @for (s of more.sections; track $index) {
+          @if (s.kind === 'rules') {
+            <section class="section" role="group" aria-labelledby="filters-sheet-rules">
+              <h3 id="filters-sheet-rules">Rules text</h3>
+              <div class="options">
+                <button
+                  type="button"
+                  class="opt"
+                  role="checkbox"
+                  [class.opt--on]="pending().includeRulesText"
+                  [attr.aria-checked]="pending().includeRulesText"
+                  (click)="toggleRules()"
+                >
+                  @if (pending().includeRulesText) {
+                    <app-icon name="check" />
+                  }
+                  Include rules text
+                </button>
+              </div>
+            </section>
+          } @else {
+            @let g = s.group;
+            <section class="section" role="group" [attr.aria-labelledby]="'filters-sheet-' + g.id">
+              <h3 [id]="'filters-sheet-' + g.id">{{ g.label }}</h3>
+              <ng-container *ngTemplateOutlet="group; context: { $implicit: g, rows: false }" />
+            </section>
+          }
+        }
+      </div>
+    }
+  }
+</div>
+
+<div class="footer">
+  <button type="button" class="button button--text" (click)="clearAll()">Clear all</button>
+  <button
+    type="button"
+    class="button show"
+    [attr.aria-disabled]="matches() === 0 ? 'true' : null"
+    (click)="show()"
+  >
+    {{ showText() }}
+  </button>
+</div>
+
+<!-- One group's options as toggle chips; stat rows carry their row label when the section holds two (Cost). -->
+<ng-template #group let-g let-rows="rows">
+  @if (g.id === 'domain' || g.id === 'kw') {
+    @let modes = g.id === 'domain' ? domainModes : kwModes;
+    <div class="modes" role="radiogroup" [attr.aria-label]="g.label + ' mode'">
+      @for (m of modes; track m.value) {
+        <button
+          type="button"
+          role="radio"
+          class="mode"
+          [class.mode--on]="mode(g.id) === m.value"
+          [attr.aria-checked]="mode(g.id) === m.value"
+          (click)="setMode(g.id, m.value)"
+        >
+          {{ m.label }}
+        </button>
+      }
+    </div>
+  }
+  @if (g.id === 'kw') {
+    <input
+      #kw
+      class="filter-field"
+      type="text"
+      placeholder="Filter keywords"
+      aria-label="Filter keywords"
+      autocomplete="off"
+      [value]="kwFilter()"
+      (input)="kwFilter.set(kw.value)"
+    />
+  }
+  <div
+    class="options"
+    [class.options--stat]="g.kind === 'stat'"
+    [attr.role]="rows ? 'group' : null"
+    [attr.aria-label]="rows ? g.label : null"
+  >
+    @if (rows) {
+      <span class="row-label" aria-hidden="true">{{ g.label }}</span>
+    }
+    @if (g.kind === 'choice') {
+      @for (o of g.options; track o.value) {
+        <button
+          type="button"
+          role="radio"
+          class="opt"
+          [class.opt--on]="choice(g.id) === o.value"
+          [attr.aria-checked]="choice(g.id) === o.value"
+          (click)="setChoice(g.id, o.value)"
+        >
+          @if (choice(g.id) === o.value) {
+            <app-icon name="check" />
+          }
+          {{ o.label }}
+        </button>
+      }
+    } @else {
+      @for (o of options(g); track o.value) {
+        <button
+          type="button"
+          role="checkbox"
+          class="opt"
+          [class.opt--num]="g.kind === 'stat' && o.value !== '_unknown'"
+          [class.opt--on]="isOn(g.id, o.value)"
+          [attr.aria-checked]="isOn(g.id, o.value)"
+          [attr.aria-label]="g.kind === 'stat' ? statName(g, o) : null"
+          (click)="toggle(g.id, o.value)"
+        >
+          @if (isOn(g.id, o.value)) {
+            <app-icon name="check" />
+          }
+          {{ o.label }}
+        </button>
+      }
+    }
+  </div>
+</ng-template>

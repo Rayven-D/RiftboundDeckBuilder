@@ -41,7 +41,13 @@ const ENTER_ID = 'h716-enter';
  */
 export function playEnter(
   el: Element | null | undefined,
-  opts: { axis?: 'x' | 'y'; shift?: string; sign?: 1 | -1; dur?: '--dur-fast' | '--dur-med' } = {},
+  opts: {
+    axis?: 'x' | 'y';
+    shift?: string;
+    sign?: 1 | -1;
+    dur?: '--dur-fast' | '--dur-med';
+    ease?: '--ease-out' | '--ease-enter';
+  } = {},
 ): void {
   if (!el || typeof (el as HTMLElement).animate !== 'function') return;
   if (el.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true) return;
@@ -57,7 +63,35 @@ export function playEnter(
   }
   const a = (el as HTMLElement).animate([from, { opacity: 1, transform: 'none' }], {
     duration: ms,
-    easing: style.getPropertyValue('--ease-enter').trim() || 'ease-out',
+    easing: style.getPropertyValue(opts.ease ?? '--ease-enter').trim() || 'ease-out',
   });
   a.id = ENTER_ID;
+}
+
+/**
+ * Brief H-733 S13: animates `el`'s block size from `from` px to wherever it is now (`--dur-med` / `--ease-out`), for a
+ * toggle that changes the height in one step (the deck notes' "Show more"). Only the content below moves, with it.
+ * Nothing under reduced motion, or when the size did not change.
+ */
+export function playHeight(el: HTMLElement | null | undefined, from: number): void {
+  if (!el || typeof el.animate !== 'function') return;
+  if (el.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true) return;
+  const to = el.offsetHeight;
+  const style = getComputedStyle(el);
+  const ms = cssMs(style.getPropertyValue('--dur-med').trim());
+  if (ms <= 0 || Math.abs(to - from) < 1) return;
+  el.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }], {
+    duration: ms,
+    easing: style.getPropertyValue('--ease-out').trim() || 'ease-out',
+  });
+}
+
+/**
+ * Brief H-733 S15: where to jump to, without animation, before smooth-scrolling to `target`: one viewport short of it
+ * on the side the page is coming from, when the target is more than 1.5 viewports away; otherwise null (just scroll
+ * smoothly).
+ */
+export function longJumpStart(current: number, target: number, viewport: number): number | null {
+  if (!(viewport > 0) || Math.abs(target - current) <= 1.5 * viewport) return null;
+  return target > current ? target - viewport : target + viewport;
 }

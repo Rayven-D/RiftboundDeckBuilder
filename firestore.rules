@@ -118,11 +118,11 @@ service cloud.firestore {
           ['schemaVersion', 'updatedAt', 'syncedAt', 'deletedAt', 'createdAt', 'name', 'format', 'source',
            'sourceFormat', 'notes', 'catalogVersion', 'legend', 'champion', 'main', 'sideboard', 'runes',
            'battlefields'],
-          ['duplicatedFrom', 'importRemovedLines'])
+          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history'])
         && d.deletedAt == null
         && d.createdAt is timestamp
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
-        && d.format in ['standard']
+        && d.format in ['standard', '2v2']
         && d.source is map
         && d.sourceFormat in ['riot-text', 'plain-text', 'piltover-code', 'tts', 'csv', 'tournament', 'manual']
         && shortString(d.notes, 4000)
@@ -130,7 +130,29 @@ service cloud.firestore {
         && cardSlot(d.legend) && cardSlot(d.champion)
         && cardList(d.main) && cardList(d.sideboard) && cardList(d.runes) && cardList(d.battlefields)
         && (!('duplicatedFrom' in d) || shortString(d.duplicatedFrom, 36))
-        && (!('importRemovedLines' in d) || d.importRemovedLines is list);
+        && (!('importRemovedLines' in d) || d.importRemovedLines is list)
+        // SYNC-018 (a) v0.22, DECK-122: the last card Save of the deck editor (H-711).
+        && (!('cardsEditedAt' in d) || d.cardsEditedAt is timestamp)
+        // SYNC-018 (a) v0.22, DECK-143: New deck from a version (H-712).
+        && (!('forkedFrom' in d) || validForkedFrom(d.forkedFrom))
+        // SYNC-018 (b) v0.22, DECK-137: the version history lives in the deck document (H-712).
+        && (!('history' in d) || validHistory(d.history));
+    }
+
+    function validForkedFrom(f) {
+      return f is map && exactKeys(f, ['deckId', 'version'], [])
+        && shortString(f.deckId, 36)
+        && f.version is int && f.version >= 1;
+    }
+
+    // Rules cannot loop over a list: only `current` is checked; the `older` entries and the deltas are the
+    // client's check (SYNC-047), and the 1 MiB document limit bounds them (SYNC-112).
+    function validHistory(h) {
+      return h is map && exactKeys(h, ['current', 'older'], [])
+        && h.older is list && h.older.size() <= 14
+        && h.current is map
+        && h.current.kind in ['imported', 'added', 'created', 'duplicated', 'forked', 'baseline', 'edit', 'restore']
+        && (!('fromName' in h.current) || shortString(h.current.fromName, 80));
     }
 
     function validDeckTombstone(d) {

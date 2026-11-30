@@ -133,3 +133,17 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 ## 2026-11-28 ui-engineer: H-698 card dialog mobile brief
 - RJ asked to clean up the card dialog on phones. Looked at both card dialogs via `/styleguide` (pane forced to the phone config) at 375 x 812 and 360 x 780, light and dark; no console errors. Found: no sheet affordance, sticky header slides 16 px off the top (bug), no top safe-area inset, crowded header, focus ring on open, the two dialogs use different type sizes, gaps and list styles.
 - Wrote [[Brief H-698 Card Dialog Mobile]] (bottom sheet with grab handle, swipe-down from the head and system Back close it per RJ, deck Previous / Next in a bottom step bar, shared rhythm, motion on tokens, 21 acceptance checks). Desktop unchanged. Board row left to the orchestrator.
+
+## 2026-11-29/30: /board 10 (one branch, usage-saving mode)
+- Branch `loop/board-2026-11-29-2159`, one PR into `dev` (RJ asked mid-run: everything on one branch; usage-saving mode is now the default for all work and the nightly run, board.md and the nightly prompt updated). Rounds 1–3 ran in parallel worktrees before RJ's correction; rounds 4–10 one at a time.
+- Round 1: final briefs H-706 (search + deck editor), H-707 (Collection folders), H-708 (Wishlist), H-731 (deck stats chart); [[Validation H-706 H-707 H-708 H-731]] (H-706, H-708 PASS on attempt 2).
+- Round 2: H-736 (already fixed on dev), H-737 brief check tests, H-738 motion P3 S12–S15 + cold-load e2e; [[Validation H-736 H-737 H-738]] (H-738 attempt 2).
+- Round 3: spec text H-735 (phone sheet / Back), H-690 (keyword behaviours); [[Validation H-735 H-690]].
+- Round 4: H-710 shared card search on Collection; [[Validation H-710]].
+- Round 5: H-713 owned but not available; [[Validation H-713]].
+- Round 6: H-711 deck editor + New deck (rules: `cardsEditedAt`, `format` 2v2); [[Validation H-711]] (attempt 2: DECK-126…128 tests).
+- Round 7: H-712 version history + fork (rules: `history`, `forkedFrom`); [[Validation H-712]] (attempt 2: e2e flake from an incomplete `web/node_modules`, repaired).
+- Round 8: H-720 formats + 2v2; [[Validation H-720]].
+- Round 9: spec text H-740, H-741, H-742, H-746, H-747; [[Validation H-740 H-741 H-742 H-746 H-747]] (H-740 attempt 2, pins).
+- Round 10: H-748 Decks list legality, H-739 tests (found and fixed: pre-v0.22 local decks read as Not fully checked), H-743 motion e2e + flake; [[Validation H-748 H-739 H-743]] (cloud-path concern ruled out: rules always required `format`).
+- Filed: H-739…H-748 (H-745 gate for RJ). Trimmed done rows to the archive at start (1) and end (22). `next_id` 749.

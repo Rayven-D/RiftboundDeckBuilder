@@ -77,6 +77,17 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
+[[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
+plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
+with Clear all. Where the build departs from the brief (for RJ / ui-engineer to confirm):
+- The **count line stays in the page header** (§1, COLL-010), not under the chips; it is still the only live region.
+- The Filters button uses the existing `filter_list` icon (no `tune` glyph added).
+- In the phone sheet every option (Set and Keywords too) is a wrap-around toggle chip, not checkbox rows.
+- Desktop Keywords menu: its "Filter keywords" field is reachable by pointer only (a `mat-menu` moves focus through
+  its items and closes on Tab); the keyword rows themselves are keyboard reachable. Hidden on real data until H-020.
+- No `/styleguide` preview of the bar with every group populated yet.
+
 ## 3. Count badge, `app-count-badge`
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3).
 - **Position:** absolute, top-right of the art, inset `--space-1` (4px). Above the art, below the focus ring.
@@ -156,7 +167,10 @@ close button, `restoreFocus: true` (back to the tile).
 | Radius | `--radius-lg` | `--radius-lg` | 0 |
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
-**Header row** (sticky at the top of the dialog body on phones): the title
+> **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-lg`, bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+
+**Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
 on desktop). On the right: desktop has `Previous card` / `Next card` icon buttons (`chevron_left`
 / `chevron_right`, `aria-label` with those exact words, 40×40, disabled at the ends), then
@@ -179,10 +193,10 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
    - The others are `<button>`s styled as text links (`--color-accent-text`, underline on hover), min-height 32px on desktop / 44px on phones, with `aria-label` "Show OGN-007, 2 copies".
    - Activating one swaps the art, printing line and title focus in place (no animation), keeps the dialog open, and moves focus to the printing line (`tabindex=-1`).
 3. **Locked in** (only when ≥ 1 locked deck holds copies): heading `Locked in`, help line `Decks lock copies by card name, any printing.` (`--font-size-xs` muted).
-   - Rows: `lock` icon (14px, muted) · deck name (a link to `/decks/:id` when that route renders a deck, otherwise plain text) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
+   - Rows: `lock` icon (14px, muted) · deck name (**plain text, as built**: `<span class="deck">` in `card-dialog.ts`, no link; the earlier "a link to `/decks/:id` when that route renders a deck" was not built, H-741; whether to link is Open question 1 below) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
    - Rows are `--space-2` tall gaps with a 1px `--color-border` divider between them.
 4. **Could fit in** (always shown, for every card, runes included, COLL-089): heading `Could fit in`.
-   - Rows: deck name (link as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
+   - Rows: deck name (plain text, as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
    - Order: fully available first, then by deck name.
    - Empty: `None of your decks use this card.`, or `None of your other decks use this card.` when the Locked in section shows (`--font-size-sm` muted; H-086 review).
    - Runes get sections 3 and 4 like any card (COLL-089, H-098); the dialog has no rune-specific line.
@@ -191,6 +205,8 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 **Keyboard:** Tab cycles inside the dialog (focus trap). Escape closes it, and focus returns to
 the tile. On desktop `[` / `]` = Previous / Next card through the current results; the grid
 scrolls so the tile is in view, and focus returns to that tile on close.
+
+**Open question 1 for RJ (H-741, 2026-11-30): "links?"** Should the deck names in this dialog's deck lists link to the deck (`/decks/:id`)? **Default, proposed: no, they stay plain text as built.** If RJ says yes: a builder item adds the links (this section's rows, and the "Decks that need this card" list of SPEC-007 section L when H-723 builds it, which SPEC-015 COPY-074 already specifies as linking to the deck); a link follows OWN-113 (d) and COLL-093 (e): the dialog is in the history stack, and following the link must keep its entry so Back reopens the dialog. The reopen record is already registered (`card-dialog.ts` `reopen`), so no new history work is needed. Until RJ answers nothing is built.
 
 **Motion:** open fades and scales from `.98` to `1` over `--dur-med` with `--ease-enter`. On phones
 it rises 24px instead of scaling. Close fades out over `--dur-fast`. The backdrop is Material's

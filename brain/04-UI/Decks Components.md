@@ -398,8 +398,14 @@ removal that touches no lock shows nothing and adds no dialog).
   silent). Hidden when `missing` is empty or ownership is unavailable.
 
 ## 12. Card dialog, `app-deck-card-dialog`
-Use the `app-card-dialog` shell from Collection (sizes, phone full screen, header row with
-Previous / Next / Close, focus trap, `restoreFocus`, motion). **Data:** `card: OwnershipCard`,
+Use the `app-card-dialog` shell from Collection (sizes, header row with Previous / Next / Close,
+focus trap, `restoreFocus`, motion). **Phones (H-735, 2026-11-29; as built in H-699, PR #147; design: [[Brief H-698 Card Dialog Mobile]]):**
+the bottom sheet of [[Collection Components]] §6 (not full screen): a fixed head (handle, title, Close), a scrolling body, and
+**Previous / Next in a step bar fixed at the bottom** (visible "Previous" / "Next", `aria-label`s "Previous card" / "Next card", each at least
+44 × 96 px, disabled at the ends, padded for the bottom safe area; last in tab order); the head has no Previous / Next there. Stepping swaps the
+card in place and scrolls the body to the top. Swipe down closes (head, or body at its top; RJ 2026-11-28). **History (RJ 2026-11-28):** Back closes the dialog and stays on the
+page; following a link in it (a printing row or an other-deck row) closes it at once, and Back from the linked page reopens it on the card it showed, with the page
+scrolled as before (the next Back closes it, Forward goes to the linked page again); at 64rem and wider Back restores the scroll and selects that card in the panel instead. SPEC-005 OWN-113 has the rules. **Data:** `card: OwnershipCard`,
 `zoneLabel`, `locked`, `ownershipAvailable`, `cards: OwnershipCard[]` (the whole deck in section
 order, for `[` / `]`).
 - **Title** `<h2>` `card.name`. Under it (`--font-size-lg` 600): `Main Deck · 1 of 3 available`
@@ -413,15 +419,13 @@ order, for `[` / `]`).
      `Owned for decks: 2` (+ ` (1 more excluded from decks)`), `Locked by other decks: 1`,
      `Available to this deck: 1` (+ ` (1 extra)` when `extra > 0`), `This deck needs: 3`, and when this
      name is locked in this deck `Locked in by this deck: 3` (v0.6: per name, not only in a locked deck).
-     **Lock control (v0.6, H-664, RJ 2026-11-26: "the card dialog (full card info) only"):** directly
-     below these lines, one outlined button, 44 px target, `lock` icon + **`Lock these copies`**, or
-     `lock_open` + **`Unlock these copies`** when `CardAvailability.nameLocked` (labels RJ-approved as built, 2026-11-26;
-     SPEC-008 Open question 9). Pressing it while locking is blocked shows the "Can't lock. ..." notice (SPEC-008 SHARE-096, SHARE-097). Disabled with `aria-disabled="true"` (focusable) and `aria-describedby`
-     a visible muted line, using the SPEC-008 SHARE-081 text of `canLockName()`: **`Lock needs every
-     copy available: 2 of 3`** / `This deck is read-only` / `Locked decks could not be read` /
-     `Ownership unavailable`; hidden for an unknown card. Press: the name lock is saved at once, no
-     confirmation; failure shows `Couldn't save the lock. Try again.`; the label and the tile's lock icon
-     change with no reload. A failed press never closes the dialog.
+     **Lock control: withdrawn (H-740, 2026-11-30).** The per-name "Lock these copies" / "Unlock these copies" button of v0.6
+     (H-664, SPEC-008 SHARE-080…097, RJ 2026-11-26) is gone: SPEC-005 0.23 withdrew OWN-121 and SPEC-015 made locks per deck only (RJ
+     2026-11-28, ADR-0010 §3). The card dialog has **no lock control**; the deck's lock is the icon toggle after the deck name (SPEC-005
+     OWN-116, OWN-144), and a tile or row shows no per-name lock icon (SPEC-005 AC 63). The lines above (Owned for decks, Locked by
+     other decks, Available to this deck, Locked in by this deck) are the SPEC-008 wording; **SPEC-005 OWN-142 replaces them** ("In this
+     deck: 1 of 2", the printings held, "1 more in Showcase (not used for decks)", "2 more are in Jinx Aggro", with Move here;
+     AC 60). This section's other lines stay as written until the builder's deck-side copies item restates them.
   2. **Your printings** – group `Counts toward this deck` (`printingsOwned`) and group `Owned ·
      excluded from decks` (`excludedPrintings`, each row + ` · Collector`). Row: `OGN-012 ×1`,
      `OGN-012a Foil ×1`, `Printing not specified ×2`, `Printing no longer found (OGN-005) ×1`. Each
@@ -493,3 +497,82 @@ Nothing plays on load; the global reduced-motion block covers everything.
   store, disabled with reason, Unlock, locks unreadable) and the Lock in dialog, card tiles and list rows (as above,
   plus ownership unavailable), the desktop panel (Card / Missing tabs), the collapsed missing list, ownership
   unavailable, and the card dialog. Not yet: excluded printings in the dialog.
+
+## 17. Deck editor and New deck (H-711, built 2026-11-29; design: [[Brief H-706 Search and Deck Editor]] Part B)
+As built: `app-deck-editor` (`web/src/app/pages/deck-editor/`), `app-editor-row`, `app-editor-result`,
+`app-editor-search` (hosts `app-card-search`), the phone "Add cards" sheet and the editor Card details
+(`shared/deck-editor/`). Entry points: **New deck** in the Decks title row and empty state (only while the gate is open,
+so not in guest test data, like Import deck); **Edit cards** on Deck detail before ⋮ from 40rem, full width under the
+summary on phones; outlined **Edited** chip after the source line on the tile and the Deck detail header.
+**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+1. **1024 px is desktop (two columns).** B2 defines desktop as ≥ 64rem (= 1024 px, the app's `min-width: 64rem`
+   breakpoint), but B14 #3 lists 1024 with the tablets. Built to B2; tabs below 64rem (768 checked).
+2. **Problems on phones** open the same inline disclosure as desktop / tablet (max 12rem, own scroll), not the Rule
+   check sheet; each problem that names a card scrolls to its row and focuses it.
+3. **Card details in the editor** is its own small dialog (full-colour art, type, domains, energy / power / might,
+   rules text, then the B6 "In this deck" block with steppers and "Add to <zone>"), not the OWN-112 content: that
+   content's "ownership unavailable" wording would be wrong in a full-colour editor. Phones get the H-698 sheet shell.
+4. **Results render 60 at a time** with a "Show more cards" button (the whole catalog is about 1,200 cards; the
+   brief does not say how to page). The count line still counts every match.
+5. **Tablet tabs** are plain ARIA tabs (buttons, Left / Right / Home / End), not `mat-tab-group`.
+6. **Verdict line:** only the label ("Not legal in Standard today") is the polite live region; the " · n problems"
+   count sits next to it outside the region, so a recount is not announced (B4, DECK-117).
+7. **Save notice** is "Deck saved." only: the COPY-035 copy sentences wait on H-722 (SPEC-015 not built).
+8. **Locked deck** = the SPEC-008 derived deck lock (every counted name locked) until SPEC-015 per-deck locks (H-721,
+   H-722). A partly name-locked deck can still be edited.
+9. **Deck stats**: an empty slot under the legality block (H-730 fills it, Brief H-731 §5.2).
+10. ~~Zone headings show "Main Deck · 40" without a target~~ Built in H-720: see §19.
+
+## 18. Version history and fork (H-712, built 2026-11-29; design: [[Brief H-706 Search and Deck Editor]] Part C)
+As built: `app-deck-history` at **`/decks/:id/history`** (the brief's proposed route, kept), `app-version-cards`
+(one version's cards by zone, read-only, full colour, Riot order, empty zones left out) and `app-version-dialog`
+(below 64rem; H-698 sheet on phones, a dialog on tablets). Entry: Deck detail ⋮ → **Version history** (a menu link,
+`history` icon, after Rename; enabled on locked and read-only decks). Each version is a row card: "Version n" with an
+outlined **Current** chip (or a muted **Oldest kept version** chip), the date and local time, the version label
+("Imported", "Restored version 3", …), up to 3 change lines then "and n more" (a disclosure, "Show less" to close),
+and **View** / **New deck from this version** (`call_split` icon, accessible name "New deck from version n").
+Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore this version**
+(outlined) and New deck from this version; the opened row gets the accent border.
+**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+1. **New icons** `history` (menu item) and `call_split` added to `app-icon`; the brief listed only `call_split`.
+2. **Restore confirm** is the editor's two-action dialog with a body line (Cancel first and focused, Restore filled),
+   opened with `closeOnNavigation: false` so it is not closed by the sheet's Back-history clean-up.
+3. **Locked deck:** Restore stays enabled and shows "Can't restore. This deck is locked." with no dialog (as the
+   brief); "locked" is still the SPEC-008 derived deck lock until SPEC-015 (H-721, H-722).
+4. **Read-only deck:** Restore is `disabled` + `disabledInteractive` (so `aria-disabled`, focusable) with the
+   OWN-119 (c) reason as a line under the panel actions (desktop) and as the button title (sheet).
+5. **Restoring a version whose cards equal the current ones** writes nothing and adds no version, but still says
+   "Restored version n." (DECK-130: no card change, no version).
+6. **Notices** have no COPY-035 copy sentences yet (H-722).
+7. A **damaged** history (a delta that does not fit the cards) shows "Can't create a deck from this version." in the
+   panel and refuses fork and restore ("Can't restore this version." is the builder's wording).
+
+## 19. Deck formats: Standard and 2v2 (H-720, built 2026-11-30; SPEC-002 0.8.2 LEGAL-F08, SPEC-005 OWN-149…151, SPEC-006 DECK-117/118)
+As built, from [[Brief H-706 Search and Deck Editor]] B3 / B4 and the existing Decks patterns (no new brief):
+- **Deck detail title row:** `.deck-title` wraps the `h1` (the name only) and `.deck-format`, the main format's
+  `FormatDef.name` ("Standard" / "2v2") as plain muted `--font-size-sm` text after the name, baseline-aligned, wrapping
+  under a long name; the lock toggle, Edit cards and More stay at the right. Screen readers hear "Format: Standard".
+- **Deck detail meta row:** legality label · Rule check · one **format chip** per other format ("2v2: legal" /
+  "2v2: not legal" / "2v2: not checked"), the editor's chip face (1 px `--color-border-strong`, `--radius-sm`,
+  `--font-size-xs`). A failing chip (`not legal`, or `not checked` when it was computed) is a button with a
+  `chevron_right` icon, 28 px high (44 px on coarse pointers), accessible name "`<chip>`. Open rule check for
+  `<Format>`", opening that format's Rule check; a legal chip, or one that could not be computed (no data), is text.
+- **Rule check dialog:** title "Rule check: {Format}" (OWN-151); `notices` as plain lines under the label (always none
+  today). It now shows real SPEC-002 results on Deck detail (failed rules, not checked, banned cards in that format).
+- **Deck editor:** the other-format chip follows the same rule (button when failing, opens the Rule check dialog on
+  every width). **Zone headings** show targets from the draft format's `deckRules` only: "Main Deck · 37 / 40",
+  "Battlefields · 2 / 3", "Runes · 12 / 12", "Sideboard · 8 / 10"; Legend and Chosen Champion have none; no data, no
+  target. The phone sheet tray reads "Main Deck 37 / 40 · 52 cards".
+- **Ban chips by format (OWN-150):** a placeholder-dated 2v2 ban reads "Banned" (no date) on tiles, rows and the card
+  dialog, and "{name}, banned" in the Rule check; a 2v2 `unknown` (before Nov 23, 2026) shows no chip and no page notice.
+
+**Departures and choices (builder, for RJ / ui-engineer to confirm):**
+1. **Main Deck heading counts the Chosen Champion** ("40 / 40" for a complete deck, as LEGAL-003 and the phone tray
+   do); before H-720 the heading counted the Main Deck zone only. The Chosen Champion heading still shows its own 1.
+2. **Sideboard shows "/ 10"** although 10 is a maximum, not a target (the same "n / max" form as the others).
+3. The format label sits **outside the `h1`** (a sibling in `.deck-title`) so the heading stays the deck name.
+4. The editor's failing chip opens the **Rule check dialog on every width**; the brief's desktop inline Problems list
+   is the main format's only.
+5. Deck detail now runs SPEC-002 (it showed "Not fully checked" for every deck before); the **Decks list tiles** still
+   show "Not fully checked" (the list does not run the engine yet; follow-up).
+
