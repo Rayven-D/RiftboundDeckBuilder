@@ -16,7 +16,8 @@ Owner: **researcher**. Every note needs sources and an *as-of* date. Status: `to
 | Organized play formats | [[Formats]] | partial | Rotation conflict resolved 2026-11-24 (H-022): first rotation start of 2028, Sets 1-5 leave; OGS membership unconfirmed; promos legal by name |
 | Ban & restriction list | [[Ban List]] | verified | Current official list for organized play, effective dates, change history. 2v2 conflict closed 2026-11-24; effective-date time zone unpublished |
 | Sets & release schedule | [[Sets]] | partial | OGN to VEN dates now from Riot press releases (H-022); RAD/LGC/PG2/REC official; ARC = Arcane Box Set code |
-| Card data & images | [[Card Data & Images]] | unverified | Official card gallery/API? Community DBs? Stable IDs? **Terms: hotlink vs. cache?** |
+| Card data & images | [[Card Data & Images]] | conflict | Updated 2026-11-27: no recorded successful Riot response found; docs list no `keywords`; one report of `media[]` instead of `art`; reports of 403 without Riftbound access (dev keys too); no source on incomplete data; approval waits of months. Open: **hotlink vs. cache**, the live payload (H-020) |
+| Card data alternative: RiftHunt API | [[RiftHunt API]] | conflict | Evaluated 2026-11-27 as the card data source (RJ): use with conditions; Riot asset rule still applies; 2v2 ban flag disagrees with the Rules Hub. Coverage measured the same day. Deferred ([[ADR-0009 RiftHunt Card Data]]): compare with the Riot API once approved |
 | Meta overview | [[Meta Overview]] (archived) | archived | Background only; app shows no meta stats (ADR-0003) |
 | Tournaments | [[Tournament Results]] | unverified | Major events worldwide (Regionals, Nationals, Worlds…), placings, decklist sources |
 | Import formats | [[Collection Import Formats]] | partial | Piltover table (to RAD), TTS suffix = art number, Riot text sample done (H-022); real CSV/TXT export samples still unobtainable |

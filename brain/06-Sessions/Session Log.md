@@ -7,6 +7,17 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-11-27: researcher, real Riot API responses and note tidy (RJ's request)
+- No recorded successful `riftbound-content-v1` response found, and no source saying the API is incomplete. Reports: `media[]` instead of `art`; 403 without Riftbound access, dev keys included (affects H-020 / SPEC-001 CARD-067); approval waits of months. [[Card Data & Images]] #17-#22 and Impacts.
+- Tidied [[Card Data & Images]] (now `conflict`), [[RiftHunt API]] (side-by-side field table), ADR-0009 links and the Research Index. ADR-0009 stays deferred. No new board rows, specs, code or git.
+
+## 2026-11-27: RiftHunt coverage and ADR draft (RJ's request)
+- RJ: not yet. [[ADR-0009 RiftHunt Card Data]] is deferred; compare the two when Riot API access is approved (checklist in the ADR, pointer on H-021). The RiftHunt board row (H-686) is closed as deferred.
+- Measured all 1,732 printings (counts only, in [[RiftHunt API]]) and drafted [[ADR-0009 RiftHunt Card Data]] (proposed: preview only, temporary). Preview shares the production Firebase project. No git. The RiftHunt board row (H-686) went into the H-093 commit (`0f12115`); `loop/H-682-email-notice` uses H-686 for another item, so one needs renumbering at merge.
+
+## 2026-11-27: researcher, RiftHunt API evaluation (RJ's request)
+- Added [[RiftHunt API]]: use with conditions; Riot's "assets only from the Riot API" policy still applies; 2v2 Fight or Flight flag conflicts with the Rules Hub. [[Card Data & Images]] unchanged. RJ decides in H-686 before any change. No git.
+
 ## 2026-11-26 (all day): Decks finished and released (orchestrator, one session; RJ on the phone)
 - Usage rules adopted (memory): trim the board into [[Completed Items Handoff Board]], validate in bulk, ui-engineer only when needed, pick each agent's model by task size.
 - Merged: #112 (H-197), #113 (board trim 263 KB to about 60 KB), #114 (H-194 + H-344 legality), #115 (H-662/663, H-148/233/486), #116 and #117 (specs), #118 (H-665 card-name locks, H-667 instant sync, H-668 to H-671), #119 (H-672/673), #120 (H-674 to H-676), #121 (H-084, H-345; gates H-340 and H-382 closed), #123 (H-679 guest test data and the "Card data not loaded" fix, H-680 notice OK / swipe, H-681).
