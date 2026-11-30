@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.44
+version: 1.45
 ---
 # API Contracts
 
@@ -916,7 +916,8 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   Firestore `Timestamp` in the adapter, SYNC-018 (a)); the pull check (`validDeck`) accepts it when it is a time.
   Firestore rules (`firestore.rules`, `validLiveDeck`): optional key `cardsEditedAt` (must be a `timestamp`),
   `format in ['standard', '2v2']`, `'manual'` source format; `firestore.indexes.json` exempts `decks.cardsEditedAt`
-  (SYNC-115). Not yet: `history`, `forkedFrom` (H-712), `copies`, `copiesUpdatedAt` (H-721/H-722).
+  (SYNC-115). `history` and `forkedFrom`: see "Deck version history and fork" (H-712). Not yet: `copies`,
+  `copiesUpdatedAt` (H-721/H-722).
 - **Pure logic** (`web/src/app/shared/deck-editor/editor-draft.ts`, no Angular): `defaultZone(card)` (DECK-113; token →
   null), `allowedZones(card | null)` (DECK-114; null or `unknown` → every zone), `canBeChosenChampion`,
   `addCard(deck, card) → { deck, zone, replacedLegend }` (DECK-112: +1 merged in place or appended at the end, 999 cap
@@ -945,8 +946,78 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   the latest record; Reload = reopen on the stored deck). New: `stores.decks.create(record)` (`NEW_DECK_ID`). After a
   write: `AppStores.majorAction()` (SYNC-126), navigate to `/decks/<id>` (`replaceUrl`), snack "Deck saved.". Errors
   (`DECK_LIMIT`, `DECK_TOO_LARGE`, `STORAGE_FULL`) keep the editor and the draft. Save with no change writes nothing.
-- **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), version history and fork (H-712), deck stats
-  (H-730; an empty slot under the legality block), the 2v2 rules and ban list (H-720).
+- **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), deck stats (H-730; an empty slot under the
+  legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
+
+## Deck version history and fork (SPEC-006 DECK-130…144; SPEC-005 OWN-127, OWN-128; SPEC-010 SYNC-018; H-712)
+Not an endpoint. `/decks/:id/history` reads and writes through the **tracked** stores only.
+- **Stored shape (v1.45; `schemaVersion` stays 1):** `UserDeck` gains optional **`history?: DeckHistory`** and
+  **`forkedFrom?: { deckId: string; version: number }`** (`web/src/app/shared/storage/records.ts`).
+  `DeckHistory = { current: DeckVersionMeta; older: { meta: DeckVersionMeta; toNext: DeckDeltaEntry[] }[] }`: the
+  deck's own zones are the current version in full; `older` is newest first, at most **14** (window of 15, DECK-137);
+  `older[i].toNext` is the reverse delta from version `older[i].meta.n` to the next one.
+  `DeckDeltaEntry = { cardKey, zone, oldQty, newQty, name }` (0 = absent; one per (zone, cardKey) that differs; never
+  equal qtys). `DeckVersionMeta = { n, savedAt: IsoDateTime, kind, restoredFrom?, fromName? }`, `kind` one of
+  `imported | added | created | duplicated | forked | baseline | edit | restore`. **As built:** `fromName` is also set
+  on `duplicated` (the original's name, for "Duplicated from <name>"; the spec names it only for `forked`); the
+  `forked` label's version number is read from the deck's `forkedFrom.version`; `added` reads the event name from the
+  deck's `TournamentDeckSource.eventName`.
+- **Example** (an imported deck after one card Save):
+  ```json
+  { "current": { "n": 2, "savedAt": "2026-11-29T10:01:00.000Z", "kind": "edit" },
+    "older": [ { "meta": { "n": 1, "savedAt": "2026-11-29T10:00:00.000Z", "kind": "imported" },
+                 "toNext": [ { "cardKey": "ion arc", "zone": "main", "oldQty": 0, "newQty": 2, "name": "Ion Arc" } ] } ] }
+  ```
+- **Who records what:** Import deck save → version 1 `imported` (`DeckImport.commit`); New deck → `created`;
+  Duplicate → its own version 1 `duplicated` (the original's history and `forkedFrom` are not copied); fork →
+  `forked`; an editor Save with a **card change** → `edit` on top (`savedRecord`); a format-only change, a rename or a
+  description change records nothing (DECK-134). A deck with no `history` (saved before H-712) is treated as one
+  version 1 `baseline` with `savedAt = updatedAt` (*builder's choice*), stored at its first card Save, which is
+  version 2. "Add to your decks" (`added`) has no code path yet (Tournaments has no Add); `initialHistory('added', …)`
+  is ready for it.
+- **Sync (SYNC-018):** `history` and `forkedFrom` ride in the deck document **as they are** (`deckToDoc` /
+  `deckFromDoc`; `savedAt` stays an ISO string, not a Firestore `Timestamp`: the rules don't check it). Pull check
+  (`validDeck` → `validHistory`, `validForkedFrom` in `shared/deck-history/history-shape.ts`, SYNC-047): `current` and
+  every `older` meta valid (n ≥ 1, known kind, `fromName` ≤ 80, `restoredFrom` ≥ 1), ≤ 14 older, every delta entry
+  valid (zone known, qty 0…999, old ≠ new); `forkedFrom` `{ deckId ≤ 36, version int ≥ 1 }`. A Save, a Restore and a
+  fork are each **one** deck write.
+- **Rules** (`firestore.rules`, `validLiveDeck`): optional keys `forkedFrom` (exactly `deckId` string ≤ 36 and
+  `version` int ≥ 1) and `history` (exactly `current` and `older`; `older` a list ≤ 14; `current.kind` one of the eight;
+  `current.fromName`, when present, a string ≤ 80). The `older` entries and deltas are not checked by the rules
+  (lists can't be looped). `firestore.indexes.json` exempts `decks.history` and `decks.forkedFrom` (SYNC-115). Rules
+  tests: `web/rules-tests/firestore.rules.test.ts` (H-712 block), `indexes.test.ts`.
+- **Size (DECK-137 (c), measured):** the worst case (150 entries, 14 deltas of 300 entries each, 47-character names)
+  is **506,395 bytes** as JSON (spec estimate ≈ 441 KB), under the 1 MiB document limit and SYNC-123's 700 KB level
+  (`deck-history.spec.ts`). Firestore's own size count differs slightly from JSON (field names + 1 byte each).
+- **Pure logic** (`web/src/app/shared/deck-history/deck-history.ts`, no Angular): `deltaBetween(older, newer)` (zone
+  order, then stored order, then entries only the older had), `withNewVersion(stored, nextZones, { savedAt, kind,
+  restoredFrom? })` (drops past 15), `effectiveHistory(deck)`, `keptVersions`, `versionMeta`,
+  `versionZones(deck, n) → zones | null` (applies newer deltas backwards; checks each entry's `newQty` against the
+  cards first and returns null on a mismatch = **damaged**; a re-added entry goes to the end of its zone),
+  `changeLines(delta)` ("Added 2 Ion Arc to Main Deck", "Removed Gust from Sideboard", "Lightning Rush: 2 → 3 in Main
+  Deck", "Moved 1 Gust from Main Deck to Sideboard" for the same amount down in one zone and up in another),
+  `versionLabel`, `listVersions(deck) → VersionRow[]` (newest first; `lines` = the forward delta from the version
+  before; `oldestKept` only when the oldest kept n > 1), `shownLines` (3 + "and n more"),
+  `restoredRecord(stored, n, { now, catalogVersion? }) → UserDeck | 'same' | null` (zones of n, `updatedAt` and
+  `cardsEditedAt` = now, a `restore` version on top; `'same'` = the cards already match: nothing is written, the
+  notice still shows, *builder's choice*), `forkName(name, n)` (suffix kept whole, the name part shortened with "…"),
+  `forkedDeck(original, n, { id, now }) → UserDeck | null` (DECK-142: format, notes, source, sourceFormat,
+  catalogVersion copied; not `importRemovedLines`, `duplicatedFrom`, locks; `cardsEditedAt = now` only for a
+  tournament source whose forked version's kind is not `added` / `baseline`), `addedCopiesOf(decks, decklistId)`
+  (DECK-064 lookup that skips forks and counts Duplicates; for the Tournaments build), `HISTORY_TEXT`.
+- **Page** (`pages/deck-history/`, `DeckHistoryPage` gate wrapper → `DeckHistory`): entry Deck detail ⋮ → **Version
+  history** (a menu link, on every deck, read-only included). Desktop ≥ 64rem: list + a sticky 24rem panel with the
+  opened version (default the current one); below: View opens `VersionDialog` (`shared/deck-history/version-dialog.ts`,
+  H-698 sheet on phones, a dialog on tablets) which closes with `'restore' | 'fork'`. Restore: read-only →
+  `disabled` + `disabledInteractive` (`aria-disabled`) with the OWN-119 (c) reason; locked (SPEC-008 derived lock,
+  `storedLockState`) → "Can't restore. This deck is locked.", no dialog; else `confirmRestore` (Cancel first; opened
+  with `closeOnNavigation: false` so the sheet's history clean-up does not close it) → re-read the deck and locks,
+  "changed in another tab" question when `updatedAt` moved, `stores.decks.update(record, latest.updatedAt)`,
+  `majorAction()`, "Restored version n.". Fork: no confirmation, never blocked by a lock, read-only included (the
+  original is only read), `stores.decks.create`, `majorAction()`, "New deck created from version n." with **Open**;
+  the page stays. Errors: `DECK_LIMIT` / `DECK_TOO_LARGE` / `STORAGE_FULL` texts; a damaged version → "Can't create a
+  deck from this version." / "Can't restore this version.".
+- **Not here:** SPEC-015 copy auto-fill after a Restore / fork and the COPY-035 sentences (H-722).
 
 ## Test data on live (SPEC-013, H-205)
 Not an endpoint and no new Firestore field: test data is ordinary account data told apart by reserved values
@@ -1213,3 +1284,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.44 (2026-11-29, H-711, SPEC-006 0.23.1 section P, SPEC-005 OWN-122…125, SPEC-010 SYNC-018 (a)): no endpoint
   change. New "Deck editor and New deck" section; `UserDeck.cardsEditedAt?`, `FormatId` adds `'2v2'`,
   `DeckTileSummary.edited?`; rules and indexes accept `cardsEditedAt` and `format: '2v2'`.
+- v1.45 (2026-11-29, H-712, SPEC-006 section Q DECK-130…144, SPEC-005 OWN-127/128, SPEC-010 SYNC-018 (a)/(b)): no
+  endpoint change. New "Deck version history and fork" section; `UserDeck.history?`, `UserDeck.forkedFrom?`; rules and
+  indexes accept `history` and `forkedFrom`; measured worst-case deck document 506,395 bytes.

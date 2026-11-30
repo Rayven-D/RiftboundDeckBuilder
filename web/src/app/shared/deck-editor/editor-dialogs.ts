@@ -5,6 +5,7 @@ import {
   MatDialog,
   MatDialogActions,
   MatDialogClose,
+  MatDialogContent,
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +14,8 @@ import { EDITOR_TEXT } from './editor-draft';
 
 export interface EditorChoiceData {
   readonly title: string;
+  /** H-712: an optional sentence under the title (the DECK-132 Restore question). */
+  readonly body?: string;
   /** The default-focus action (first, outlined). */
   readonly keep: { readonly label: string; readonly value: string };
   /** The second action (filled; danger for Discard). */
@@ -25,9 +28,14 @@ export interface EditorChoiceData {
  */
 @Component({
   selector: 'app-editor-choice-dialog',
-  imports: [MatDialogTitle, MatDialogActions, MatDialogClose, MatButton],
+  imports: [MatDialogTitle, MatDialogActions, MatDialogClose, MatDialogContent, MatButton],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
+    @if (data.body) {
+      <mat-dialog-content>
+        <p>{{ data.body }}</p>
+      </mat-dialog-content>
+    }
     <mat-dialog-actions align="end">
       <button matButton="outlined" type="button" [mat-dialog-close]="data.keep.value">{{ data.keep.label }}</button>
       <button matButton="filled" type="button" [class.danger]="data.act.danger" [mat-dialog-close]="data.act.value">{{ data.act.label }}</button>
@@ -38,9 +46,10 @@ export class EditorChoiceDialog {
   protected readonly data = inject<EditorChoiceData>(MAT_DIALOG_DATA);
 }
 
-async function ask(dialog: MatDialog, data: EditorChoiceData): Promise<string | undefined> {
+async function ask(dialog: MatDialog, data: EditorChoiceData, closeOnNavigation = true): Promise<string | undefined> {
   const ref = dialog.open<EditorChoiceDialog, EditorChoiceData, string>(EditorChoiceDialog, {
     ...DIALOG_MOTION,
+    closeOnNavigation,
     data,
     width: '28rem',
     maxWidth: 'calc(100vw - 2rem)',
@@ -68,4 +77,23 @@ export async function askConflict(dialog: MatDialog): Promise<'overwrite' | 'rel
     act: { label: 'Overwrite', value: 'overwrite', danger: false },
   });
   return r === 'overwrite' || r === 'reload' ? r : null;
+}
+
+/**
+ * DECK-132: "Restore version <n>? Your deck's cards will match it." Cancel (focused) / Restore. True = restore.
+ * Opened right after the version sheet closes, whose history clean-up (`history.back()`, dialog-history) would close a
+ * dialog that closes on navigation, so this one doesn't.
+ */
+export async function confirmRestore(dialog: MatDialog, n: number): Promise<boolean> {
+  const r = await ask(
+    dialog,
+    {
+      title: `Restore version ${n}?`,
+      body: "Your deck's cards will match it.",
+      keep: { label: 'Cancel', value: 'cancel' },
+      act: { label: 'Restore', value: 'restore', danger: false },
+    },
+    false,
+  );
+  return r === 'restore';
 }

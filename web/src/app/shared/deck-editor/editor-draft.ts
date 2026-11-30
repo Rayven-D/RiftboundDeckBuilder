@@ -12,6 +12,7 @@ import type { CardKey, DeckCard, DeckZone, PlayableCard, SharedPool, UserDeck } 
 import { availability } from '../../core/decks';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
 import { DECK_LIST_ZONES, LIMITS, type FormatId } from '../storage/records';
+import { initialHistory, withNewVersion } from '../deck-history/deck-history';
 
 export type ListZone = (typeof DECK_LIST_ZONES)[number];
 export type DraftZones = Pick<UserDeck, 'legend' | 'champion' | 'main' | 'sideboard' | 'runes' | 'battlefields'>;
@@ -293,6 +294,8 @@ export function newDeckName(legend: DeckCard | null, typed: string | null): stri
  * `now` (the store makes it monotonic, DECK-074) and, for a card change, `cardsEditedAt` = `now` (DECK-122). A new deck
  * gets its `id`, `createdAt` and `updatedAt` here (DECK-124); its first Save sets no `cardsEditedAt` (it was created,
  * not edited, *design choice*; only a tournament copy shows the chip anyway, OWN-124).
+ * H-712: a card change records a version (DECK-130; a deck with no history first gets its baseline version 1, DECK-136);
+ * a new deck starts with version 1 "Created" (DECK-136). A format-only change records none (DECK-134).
  */
 export function savedRecord(
   stored: UserDeck | null,
@@ -308,10 +311,22 @@ export function savedRecord(
     battlefields: draft.battlefields.map((e) => ({ ...e })),
   };
   if (!stored) {
-    return { ...newDraft(o.catalogVersion), ...zones, id: o.id, name: o.name, format: draft.format, createdAt: o.now, updatedAt: o.now };
+    return {
+      ...newDraft(o.catalogVersion),
+      ...zones,
+      id: o.id,
+      name: o.name,
+      format: draft.format,
+      createdAt: o.now,
+      updatedAt: o.now,
+      history: initialHistory('created', o.now),
+    };
   }
   const out: UserDeck = { ...structuredClone(stored), ...zones, format: draft.format, catalogVersion: o.catalogVersion, updatedAt: o.now };
-  if (isCardChange(stored, draft)) out.cardsEditedAt = o.now;
+  if (isCardChange(stored, draft)) {
+    out.cardsEditedAt = o.now;
+    out.history = withNewVersion(stored, zones, { savedAt: o.now, kind: 'edit' });
+  }
   return out;
 }
 

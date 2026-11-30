@@ -115,6 +115,8 @@ export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
   };
   if (d.duplicatedFrom !== undefined) deck.duplicatedFrom = d.duplicatedFrom;
   if (d.cardsEditedAt !== undefined) deck.cardsEditedAt = msToIso(d.cardsEditedAt);
+  if (d.forkedFrom !== undefined) deck.forkedFrom = { deckId: d.forkedFrom.deckId, version: d.forkedFrom.version };
+  if (d.history !== undefined) deck.history = d.history;
   if (d.importRemovedLines !== undefined) deck.importRemovedLines = d.importRemovedLines;
   return deck;
 };
@@ -141,6 +143,8 @@ export const deckToDoc = (d: UserDeck): DeckDocLive => {
   };
   if (d.duplicatedFrom !== undefined) doc.duplicatedFrom = d.duplicatedFrom;
   if (d.cardsEditedAt !== undefined) doc.cardsEditedAt = isoToMs(d.cardsEditedAt);
+  if (d.forkedFrom !== undefined) doc.forkedFrom = { deckId: d.forkedFrom.deckId, version: d.forkedFrom.version };
+  if (d.history !== undefined) doc.history = d.history;
   if (d.importRemovedLines !== undefined) doc.importRemovedLines = d.importRemovedLines;
   return doc;
 };

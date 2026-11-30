@@ -19,6 +19,7 @@ import type {
   ZoneSection,
 } from '../../core/decks';
 import { LIMITS } from '../storage/records';
+import { initialHistory } from '../deck-history/history-shape';
 
 /** OWN-011 section headings (Riot decklist order). */
 export const ZONE_LABEL: Readonly<Record<DeckZone, string>> = {
@@ -401,14 +402,18 @@ export function exportFileName(name: string): string {
 export function duplicateDeck(deck: UserDeck, id: string, nowIso: string): UserDeck {
   const suffix = ' (copy)';
   const base = deck.name.slice(0, LIMITS.maxDeckName - suffix.length).trimEnd();
-  return {
+  const copy: UserDeck = {
     ...structuredClone(deck),
     id,
     name: `${base}${suffix}`,
     createdAt: nowIso,
     updatedAt: nowIso,
     duplicatedFrom: deck.id,
+    // DECK-136 / DECK-138 (H-712): its own history, version 1 "Duplicated from <name>"; the original's is not copied.
+    history: initialHistory('duplicated', nowIso, deck.name),
   };
+  delete copy.forkedFrom; // DECK-143: a deck has at most one of duplicatedFrom / forkedFrom
+  return copy;
 }
 
 /** The Rename dialog's fields (OWN-118 (a), DECK-081). */

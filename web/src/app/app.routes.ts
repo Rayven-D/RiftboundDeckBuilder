@@ -32,6 +32,12 @@ export const routes: Routes = [
     canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
   },
   {
+    // SPEC-005 OWN-127 / SPEC-006 DECK-131: version history (Brief H-706 Part C; route default, proposed).
+    path: 'decks/:id/history',
+    title: 'Version history · Rift Builder',
+    loadComponent: () => import('./pages/deck-history/deck-history-page').then((m) => m.DeckHistoryPage),
+  },
+  {
     path: 'decks/:id',
     title: 'Deck detail · Rift Builder',
     loadComponent: () =>

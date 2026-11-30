@@ -210,6 +210,50 @@ describe('SYNC-112 field validation', () => {
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), cardsEditedAt: T }));
   });
 
+  // H-712: SPEC-010 SYNC-018 (a), (b) v0.22, SYNC-112, AC 94; SPEC-006 DECK-137, DECK-143.
+  const vmeta = (n: number, kind: string, extra: Record<string, unknown> = {}) => ({ n, savedAt: '2026-11-29T10:00:00.000Z', kind, ...extra });
+  const delta = (i: number) => ({ cardKey: `card ${i}`, zone: 'main', oldQty: 2, newQty: 0, name: `Card ${i}` });
+  const older = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ meta: vmeta(count - i, 'edit'), toNext: [delta(i), delta(i + 100)] }));
+  const history = (current: Record<string, unknown>, count = 0) => ({ current, older: older(count) });
+
+  it('SYNC-112 DECK-137 AC 94 a deck with a history of 15 versions (current + 14 older) and every version kind is allowed', async () => {
+    const a = db('uA');
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(15, 'edit'), 14) })));
+    for (const kind of ['imported', 'added', 'created', 'duplicated', 'forked', 'baseline', 'edit', 'restore']) {
+      await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(1, kind)) })));
+    }
+    await assertSucceeds(
+      setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(4, 'restore', { restoredFrom: 1 }), 3), cardsEditedAt: T })),
+    );
+  });
+
+  it('SYNC-112 DECK-137 AC 94 a history with 15 older entries, an unknown kind, or extra keys is denied', async () => {
+    const a = db('uA');
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(16, 'edit'), 15) })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(1, 'merged')) })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: { ...history(vmeta(1, 'edit')), extra: 1 } })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: { current: vmeta(1, 'edit') } })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: { current: vmeta(1, 'edit'), older: {} } })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: 'v1' })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), history: history(vmeta(1, 'edit')) }));
+  });
+
+  it('SYNC-112 DECK-143 AC 94 a forked deck: fromName up to 80 characters and forkedFrom { deckId, version } are allowed', async () => {
+    const a = db('uA');
+    const forked = (fromName: string, forkedFrom: unknown) =>
+      liveDeck({ history: history(vmeta(1, 'forked', { fromName })), forkedFrom });
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('x'.repeat(80), { deckId: DECK, version: 2 })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('x'.repeat(81), { deckId: DECK, version: 2 })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', { deckId: 'x'.repeat(37), version: 2 })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', { deckId: DECK, version: 0 })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', { deckId: DECK, version: 1.5 })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', { deckId: DECK })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', { deckId: DECK, version: 2, at: T })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), forked('Storm test', DECK)));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ history: history(vmeta(1, 'forked', { fromName: 7 })) })));
+  });
+
   it('SYNC-112 deck limits: 151 main entries, a 0- or 81-character name, an unknown format are denied', async () => {
     const a = db('uA');
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ main: Array.from({ length: 151 }, (_, i) => card(i)) })));

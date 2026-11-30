@@ -21,6 +21,7 @@ import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
+import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
 import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
 
@@ -156,7 +157,7 @@ describe('Deck detail (H-254)', () => {
       await openMissing(h);
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
       expect(text(q(h, '.title-row button.edit-cards'))).toBe('Edit cards'); // DECK-080 active again (v0.19)
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
     });
@@ -538,7 +539,7 @@ describe('Deck detail (H-254)', () => {
       const size = cssRules((s) => s.trim() === '.more');
       expect(size.map((r) => [r.media, r.style.getPropertyValue('width'), r.style.getPropertyValue('height')])).toEqual([[null, '44px', '44px']]);
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
     });
 
     describe('H-668 long names: two lines, then an ellipsis; a clamped name can be expanded', () => {
@@ -754,6 +755,7 @@ describe('Deck detail (H-254)', () => {
         ['Download .txt', false],
         ['Duplicate', true],
         ['Rename', true],
+        ['Version history', undefined], // OWN-127 / DECK-139: a link, open on a read-only deck too
         ['Delete', true],
       ]);
       await openMissing(h);
@@ -830,6 +832,39 @@ describe('Deck detail (H-254)', () => {
       await settle(h, 10);
       expect((await stores.decks.get(DETAIL_DECK_ID))!.name).toBe('Kennen Tempo');
       expect((await stores.locks.load())!.locks).toEqual(before);
+    });
+
+    it('SPEC-005 OWN-127 AC 52 (H-712): More lists Version history on a locked deck too, and it opens /decks/:id/history', async () => {
+      const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
+      await openMore(h);
+      const item = menuItem('Version history');
+      expect(item).toBeTruthy();
+      expect(item.getAttribute('aria-disabled')).not.toBe('true');
+      item.click();
+      await settle(h, 10);
+      expect(TestBed.inject(Router).url).toBe(`/decks/${DETAIL_DECK_ID}/history`);
+      expect(text(q(h, 'h1'))).toBe('Version history');
+    });
+
+    it('SPEC-006 DECK-138 AC 56 (H-712): a deck with 4 versions is deleted and Undo brings its 4 versions back', async () => {
+      let deck: UserDeck = { ...detailDeck(), history: initialHistory('imported', '2026-11-22T10:00:00.000Z') };
+      for (let i = 1; i <= 3; i++) {
+        const next = { ...deck, main: deck.main.slice(0, deck.main.length - 1) };
+        deck = { ...next, history: withNewVersion(deck, next, { savedAt: `2026-11-22T1${i}:00:00.000Z`, kind: 'edit' }) };
+      }
+      expect(keptVersions(deck)).toEqual([4, 3, 2, 1]);
+      const h = await setup(URL_, { decks: [deck] });
+      await openMore(h);
+      menuItem('Delete').click();
+      await settle(h);
+      Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+      await settle(h, 10);
+      expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull(); // the history left with the deck
+      snackAction()!.click();
+      await settle(h, 10);
+      const back = (await stores.decks.get(DETAIL_DECK_ID))!;
+      expect(keptVersions(back)).toEqual([4, 3, 2, 1]);
+      expect(back.history).toEqual(deck.history);
     });
 
     it('OWN-117: Rule check opens a dialog listing what was not checked', async () => {

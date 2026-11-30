@@ -58,6 +58,10 @@ const ICON_PATHS = {
   // H-176 (Brief H-175 §12): the FAB, the account control and the menu's radio check.
   add: 'M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z',
   remove: 'M200-440v-80h560v80H200Z',
+  // H-712 (Brief H-706 Part C): Version history (Deck detail More menu) and New deck from this version.
+  history:
+    'M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z',
+  call_split: 'M440-160v-304L240-664v104h-80v-240h240v80H296l224 224v336h-80Zm154-376-58-58 128-126H560v-80h240v240h-80v-104L594-536Z',
   expand_more: 'M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z',
   // H-468 (5): Duplicate in the Deck detail More menu (`stacks` already means "Also in other decks").
   library_add:

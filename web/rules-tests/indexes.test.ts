@@ -24,9 +24,14 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
   it('SYNC-115 exempts every deck field (UserDeck fields plus deletedAt, updatedAt, createdAt, schemaVersion) except syncedAt', () => {
     const userDeckFields = [
       'name', 'format', 'source', 'sourceFormat', 'notes', 'catalogVersion', 'duplicatedFrom', 'importRemovedLines',
-      'cardsEditedAt', 'legend', 'champion', 'main', 'sideboard', 'runes', 'battlefields',
+      'cardsEditedAt', 'forkedFrom', 'history', 'legend', 'champion', 'main', 'sideboard', 'runes', 'battlefields',
     ];
     expect([...exempt('decks')].sort()).toEqual([...userDeckFields, 'deletedAt', 'updatedAt', 'createdAt', 'schemaVersion'].sort());
+  });
+
+  it('SYNC-115 SYNC-018 (c) AC 94 (H-712) exempts the deck history and forkedFrom from indexing', () => {
+    expect(exempt('decks').has('history')).toBe(true);
+    expect(exempt('decks').has('forkedFrom')).toBe(true);
   });
 
   it('SYNC-115 keeps syncedAt indexed and needs no composite index', () => {

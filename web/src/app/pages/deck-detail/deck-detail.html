@@ -101,6 +101,8 @@
                 <button mat-menu-item type="button" (click)="downloadDeckList()"><app-icon name="download" class="menu-icon" matMenuItemIcon />Download .txt</button>
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="duplicate()"><app-icon name="library_add" class="menu-icon" matMenuItemIcon />Duplicate</button>
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="rename()"><app-icon name="edit" class="menu-icon" matMenuItemIcon />Rename</button>
+                <!-- OWN-127 (H-712): on every deck, locked and read-only included. -->
+                <a mat-menu-item [routerLink]="['/decks', d.deck.id, 'history']"><app-icon name="history" class="menu-icon" matMenuItemIcon />Version history</a>
                 <mat-divider />
                 <button mat-menu-item type="button" class="danger" [disabled]="d.readOnly" (click)="delete()">
                   <app-icon name="delete" class="menu-icon" matMenuItemIcon />Delete

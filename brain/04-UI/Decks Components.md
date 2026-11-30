@@ -525,3 +525,27 @@ summary on phones; outlined **Edited** chip after the source line on the tile an
 9. **Deck stats**: an empty slot under the legality block (H-730 fills it, Brief H-731 §5.2).
 10. Zone headings show "Main Deck · 40" without a target ("/ 40"): the target must come from SPEC-002 format data
     (DECK-117), which the page does not read yet.
+
+## 18. Version history and fork (H-712, built 2026-11-29; design: [[Brief H-706 Search and Deck Editor]] Part C)
+As built: `app-deck-history` at **`/decks/:id/history`** (the brief's proposed route, kept), `app-version-cards`
+(one version's cards by zone, read-only, full colour, Riot order, empty zones left out) and `app-version-dialog`
+(below 64rem; H-698 sheet on phones, a dialog on tablets). Entry: Deck detail ⋮ → **Version history** (a menu link,
+`history` icon, after Rename; enabled on locked and read-only decks). Each version is a row card: "Version n" with an
+outlined **Current** chip (or a muted **Oldest kept version** chip), the date and local time, the version label
+("Imported", "Restored version 3", …), up to 3 change lines then "and n more" (a disclosure, "Show less" to close),
+and **View** / **New deck from this version** (`call_split` icon, accessible name "New deck from version n").
+Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore this version**
+(outlined) and New deck from this version; the opened row gets the accent border.
+**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+1. **New icons** `history` (menu item) and `call_split` added to `app-icon`; the brief listed only `call_split`.
+2. **Restore confirm** is the editor's two-action dialog with a body line (Cancel first and focused, Restore filled),
+   opened with `closeOnNavigation: false` so it is not closed by the sheet's Back-history clean-up.
+3. **Locked deck:** Restore stays enabled and shows "Can't restore. This deck is locked." with no dialog (as the
+   brief); "locked" is still the SPEC-008 derived deck lock until SPEC-015 (H-721, H-722).
+4. **Read-only deck:** Restore is `disabled` + `disabledInteractive` (so `aria-disabled`, focusable) with the
+   OWN-119 (c) reason as a line under the panel actions (desktop) and as the button title (sheet).
+5. **Restoring a version whose cards equal the current ones** writes nothing and adds no version, but still says
+   "Restored version n." (DECK-130: no card change, no version).
+6. **Notices** have no COPY-035 copy sentences yet (H-722).
+7. A **damaged** history (a delta that does not fit the cards) shows "Can't create a deck from this version." in the
+   panel and refuses fork and restore ("Can't restore this version." is the builder's wording).

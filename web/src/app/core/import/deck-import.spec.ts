@@ -125,6 +125,14 @@ describe('SPEC-006 Deck Import save (DeckImport, H-253)', () => {
     expect(log?.pending.decks).toEqual([d.id]);
   });
 
+  it('DECK-136 (H-712): an imported deck starts its history at version 1 "Imported"', async () => {
+    const importer = setup();
+    await save(importer);
+    const d = (await stores.decks.list())[0];
+    expect(d.history).toEqual({ current: { n: 1, savedAt: d.createdAt, kind: 'imported' }, older: [] });
+    expect('forkedFrom' in d).toBe(false);
+  });
+
   it('DECK-070 / AC 26: two imports of the same list are two decks with the same name, no suffix', async () => {
     const importer = setup();
     await save(importer);
