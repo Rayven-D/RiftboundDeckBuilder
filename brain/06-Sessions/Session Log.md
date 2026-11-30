@@ -78,3 +78,58 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 - Round 4 (ui-engineer + validator Sonnet): H-270 import review audit (code read; visual pass H-697) + H-173 scrolling guidance (measurement H-696) → [#138](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/138) merged by the loop.
 - Round 5 (researcher + validator Sonnet): H-621 Firestore Data Shape → [#139](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/139) merged by the loop.
 - All attempt 1. Code PRs #135–#137 each bump the board's `next_id` and #135/#137 both touch [[API Contracts]]: expect small merge conflicts; keep the highest `next_id` (698). Another session's uncommitted brain work (ADR-0009 RiftHunt, H-021 row) was left unstaged.
+
+## 2026-11-28: Claude (discussion session): deck building idea
+- Did: talked through deck building with RJ in chat; recorded his decisions as [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] and filed H-700…H-708 (researcher: formats; spec-writer: search, editor, physical copies + folders, legality formats, wishlist; ui-engineer: three briefs). No code.
+- Changed notes: [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]], [[Handoff Board]], [[Decision Log]], [[Current State]], [[Inbox]]
+- Open questions: none for RJ now; the spec-writer asks what the ADR leaves open (H-703 migration details, H-704 format picker).
+- Next: H-701, then H-702, H-703, H-705; H-700 in parallel. H-698 (card dialog cleanup, another session) keeps its ID; `next_id` is 709.
+
+## 2026-11-28: Claude (discussion session): formats research + UI directions
+- Did: researcher H-700 (Sonnet) → [[Format Catalog]]; ui-engineer (Opus) → [[Direction H-706 Search and Deck Editor]], [[Direction H-707 Collection Folders]], [[Direction H-708 Wishlist]]; one validator pass (Sonnet), both PASS attempt 1 ([[Validation H-700 H-706]]). Filed RJ gate H-709 for the drafts' open questions.
+- Changed notes: [[Format Catalog]], [[Formats]], [[Ban List]], [[Research Index]], [[UI Index]], the three directions, [[Handoff Board]], [[Current State]]
+- Open questions: H-709 (RJ). The H-698 brief link in the H-708 draft resolves once that session commits its brief.
+- Next: RJ answers H-709, then spec-writer H-701 → H-702 → H-703 → H-705, H-704 after H-702.
+
+## 2026-11-28: Claude (discussion session): search and deck editor specs
+- Did: recorded RJ's H-709 answers in ADR-0010 (parts 1–3, incl. deck version history); spec-writer (Opus) wrote SPEC-014 [[Card Search and Filters]] and updated SPEC-005/006/007; validator (Sonnet) PASS attempt 1 ([[Validation H-701 H-702]]). Filed builder H-710…H-713, spec-writer H-714 (SPEC-010 impacts), RJ H-715.
+- Changed notes: [[Card Search and Filters]], [[Deck Import]], [[Your Decks Ownership View]], [[My Collection]], [[Spec Index]], [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]], [[Handoff Board]], [[Current State]], [[Decision Log]]
+- Open questions: H-715 (RJ); `cost` field waits on H-020 (SEARCH-026).
+- Next: H-710 → H-711 → H-712 (with H-714); H-713; spec-writer H-703 → H-705, H-704.
+
+## 2026-11-28: Claude (discussion session): deck fork + cost filter
+- Did: RJ "Yes to all" on H-715; new fork from any version (H-716, spec-writer Sonnet) and Cost = energy + power (SEARCH-026); validator PASS ([[Validation H-716]]); read-only/locked fork labelled default, proposed. Filed RJ H-717, spec-writer H-718; H-712 and H-710 pins updated.
+- Changed notes: [[Deck Import]], [[Your Decks Ownership View]], [[Card Search and Filters]], [[Spec Index]], [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]], [[Handoff Board]], [[Current State]]
+- Open questions: H-717 (RJ).
+- Next: builder H-710 → H-711 → H-712 (with H-714); H-713; spec-writer H-703 → H-705, H-704.
+
+## 2026-11-28: Claude (discussion session): all deck-building specs
+- Did: RJ asked to finish every spec from the deck-building discussion, build nothing, and keep the build next on deck. Specs: deck stats (H-719, SPEC-005 section O), physical copies + folders (H-703, new SPEC-015, SPEC-008 superseded), 2v2 (H-704, SPEC-002 0.8.1; RJ shelved the teammate check, 2v2 sideboard warning, single-deck notice), Wishlist (H-705, new SPEC-016), sync impacts (H-714, SPEC-010 0.23), H-718, SPEC-013/014 follow-ups. One bulk validation: H-703 failed on labels (Restore/Fork auto-fill and editor live stats had been cited as RJ's; fixed as default, proposed) and stale pins; re-check PASS ([[Validation H-719 H-703 H-704 H-705 H-714]]).
+- Changed notes: [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]], the specs above, [[Spec Index]], [[Handoff Board]], [[Current State]]
+- Open questions: H-725 (RJ, default, proposed items).
+- Next: builder chain H-710…H-730 (P1, next on deck); ui-engineer H-706, H-707, H-708, H-731; researcher H-732.
+
+## 2026-11-28: H-699 card dialogs on phones + Back closes them + list scroll on Back (builder, worktree `loop/H-699`)
+- Built [[Brief H-698 Card Dialog Mobile]] (RJ request): both card dialogs are a bottom sheet at 40rem and below (handle, fixed head, scrolling body, deck step bar, swipe down to close, slide motion, reduced motion instant). Shared code: `web/src/app/shared/card-sheet/` (config, sheet behaviour, SCSS mixin). 768 and 1440 are pixel-identical to before.
+- Back closes any card dialog at every width (RJ 2026-11-28): `shared/dialog-history.ts` `closeOnBack` (one same-URL pushState entry; other closes remove it with a swallowed `history.back()`; links in the dialog use `replaceUrl`). Reusable for other MatDialogs (open them with `closeOnNavigation: false`).
+- Scroll on Back (COLL-093 (e), OWN-084): root cause was `/decks` reading `scrollY` in `onDestroy`, after Angular had already removed the list (clamped to 0). Now saved on `NavigationStart` with a top-tile anchor (`shared/list-scroll.ts`), restored over a few frames; Collection gets the same (it had none).
+- Checks: lint clean; web unit tests 1660 pass, 1 fail that was already on `dev` (`preview-deploy.spec`: `firebase.preview.json` not mirrored after the H-064 regex); build OK; Playwright 23 / 23 (new: `card-sheet.e2e.ts`, `list-scroll-back.e2e.ts`). Not pushed.
+- RJ tried the preview (2026-11-28): swipe down now also works from the **body** once it is at its top, including a drag that starts mid-scroll (the sheet moves from where the top was reached). Touch events, non-passive `touchmove` cancelled only while the sheet moves, `overscroll-behavior-y: none` meanwhile. Brief S6 updated. Tests: `bodyDragMove` unit tests and real-touch (CDP) e2e for (a), (b), a mid-scroll drag that does not close, sideways/upward drags and row taps.
+- RJ 2026-11-28: a card dialog is now part of the history stack. A link in it keeps the dialog's entry (no more `replaceUrl`) and records kind + card id in that entry's `history.state`; Back from the linked page rebuilds the page, restores its scroll, then reopens the dialog on the same card (deck dialog: current step) on that entry (`takeDialogReopen` + `adopt`); next Back closes it; Forward returns to the linked page. Only on Back/Forward, never after a reload; a stale card opens nothing. Deck detail got a Back scroll restore of its own. The reopen waits for the route's view transition, and a history move to another page closes the sheet without its animation: an overlay opening or animating during the transition crashed Chromium's renderer in the e2e. Brief S7 and check 14 updated. New `e2e/dialog-reopen.e2e.ts`.
+- Spec follow-ups to file: SPEC-005 OWN-113 (phone step bar, Back), OWN-084 / SPEC-007 COLL-093 (e) (now built for both lists), Collection Components §6 / Decks Components §12 (sheet on phones).
+
+## 2026-11-28: H-734 motion fluidity pass (builder, worktree `loop/H-698-card-dialog-mobile`)
+- Built [[Brief H-733 Motion Fluidity]] P1 and most of P2 (RJ: "not too much motion, but not too blocky"). RJ decisions recorded in the brief: no deck-title morph; no minimum skeleton time, nothing may delay content.
+- New shared code: `shared/scoped-transition.ts` (`startScopedTransition`: in-page view transitions styled by a class on `<html>`; skipped under reduced motion, during a route or another scoped transition, or while a dialog / menu / select overlay is open), `shared/motion.ts` (`DIALOG_MOTION`, `playEnter`, token readers), `shared/deck-detail/view-anchor.ts` (S1 anchor). Tokens `--move-rise` 6px, `--move-shift` 12px, `--move-enter` 8px ([[Design Direction]]).
+- P1: S1 Card / List keeps the section at the reading line (±4 px) and cross-fades in place; S2 a link in a card dialog closes it with the page swap so the route transition fades it out, Back to a reopened dialog is instant behind it and the dialog fades in place; S4 footer fades; S5 (1-2) chips keep their width, the active-filter row grows and shrinks; S7 dialogs rise 8 px from 98 % (no 80 % zoom), exit 120 ms, notices come down from the header, swipe timings from tokens. `MAT_DIALOG_DEFAULT_OPTIONS` would add 29 kB to the initial bundle, so every `dialog.open` spreads `DIALOG_MOTION` instead.
+- P2: S3 theme cross-fade; S5 (3) tile moves on chip / filter-chip / Clear filters (tiles named only near the viewport, max 24; Filters "Show" and list-jumps cross-fade); S6 Previous / Next enter from the side, panel pick and Card / Missing fade; S8 art fade on load; S10 tab indicators slide; S11 FAB label eases, the FAB fades in with each page. Skipped: S9 skeleton fade (see report), P3 (S12–S15).
+- Checks: lint clean; build OK (initial 471.06 kB, was 464.27); web unit tests 1677 pass, 1 known fail (preview-deploy.spec); dialog-history.spec AC 12 failed once in 4 full runs (jsdom history timing, logic untouched, passes alone); Playwright 49 / 49 (new e2e/motion.e2e.ts, 17 tests by check number). S2 link-out fade reverted: the captured dialog crashed Chromium's renderer on a deck-to-deck link. Not pushed.
+
+## 2026-11-28: card sheet + motion session (orchestrator)
+- RJ asked for a cleaner phone card dialog, Back/swipe to close, list scroll kept on Back, then a motion pass. ui-engineer briefs H-698, H-733 → builder H-699, H-734 → validator (bulk) → [PR #147](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/147), merged by RJ. RJ tested each step on the `card-sheet` preview channel (expires 2026-12-05).
+- ID clash: the motion items were H-716/H-717 on the branch while dev used those IDs; renumbered to H-733/H-734.
+- Follow-ups H-735 (spec catch-up), H-736 (`firebase.preview.json` `/api` regex), H-737 (missing tests), H-738 (motion P3). Board trimmed: 23 done rows to the archive.
+
+## 2026-11-28 ui-engineer: H-698 card dialog mobile brief
+- RJ asked to clean up the card dialog on phones. Looked at both card dialogs via `/styleguide` (pane forced to the phone config) at 375 x 812 and 360 x 780, light and dark; no console errors. Found: no sheet affordance, sticky header slides 16 px off the top (bug), no top safe-area inset, crowded header, focus ring on open, the two dialogs use different type sizes, gaps and list styles.
+- Wrote [[Brief H-698 Card Dialog Mobile]] (bottom sheet with grab handle, swipe-down from the head and system Back close it per RJ, deck Previous / Next in a bottom step bar, shared rhythm, motion on tokens, 21 acceptance checks). Desktop unchanged. Board row left to the orchestrator.
