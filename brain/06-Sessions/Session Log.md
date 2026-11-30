@@ -147,3 +147,4 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 - Round 9: spec text H-740, H-741, H-742, H-746, H-747; [[Validation H-740 H-741 H-742 H-746 H-747]] (H-740 attempt 2, pins).
 - Round 10: H-748 Decks list legality, H-739 tests (found and fixed: pre-v0.22 local decks read as Not fully checked), H-743 motion e2e + flake; [[Validation H-748 H-739 H-743]] (cloud-path concern ruled out: rules always required `format`).
 - Filed: H-739…H-748 (H-745 gate for RJ). Trimmed done rows to the archive at start (1) and end (22). `next_id` 749.
+- 2026-11-30 after the run: RJ merged PR #151. Deployed preview channel `deck-building` (`web-preview-f9ea1bd`, expires 2026-12-07) and, at RJ's request, the Firestore rules and indexes from `f9ea1bd` (adds `cardsEditedAt`, `history`, `forkedFrom`, format `2v2`). Smoke check with guest test data passed; signed-in save left for RJ (H-745).
