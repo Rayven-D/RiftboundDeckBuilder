@@ -186,6 +186,30 @@ describe('SYNC-112 field validation', () => {
     await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ duplicatedFrom: 'x'.repeat(36) })));
   });
 
+  it('SYNC-112 / SYNC-114 v0.22 (H-711) a deck with cardsEditedAt (timestamp) and sourceFormat manual is allowed', async () => {
+    const a = db('uA');
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ cardsEditedAt: T })));
+    await assertSucceeds(
+      setDoc(
+        ref(a, `users/uA/decks/${DECK}`),
+        liveDeck({ sourceFormat: 'manual', name: 'New deck', legend: null, main: [{ cardKey: 'gust', name: 'Gust', qty: 1 }] }),
+      ),
+    );
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ sourceFormat: 'manual', cardsEditedAt: T })));
+    // DECK-118 v0.22: the editor's format selector saves 'standard' or '2v2'; 'sealed' is never a deck format.
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ format: '2v2' })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ format: 'sealed' })));
+  });
+
+  it('SYNC-112 (H-711) a cardsEditedAt that is not a timestamp, or an unknown sourceFormat, is denied', async () => {
+    const a = db('uA');
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ cardsEditedAt: '2026-11-29T10:00:00.000Z' })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ cardsEditedAt: null })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ sourceFormat: 'built' })));
+    // a tombstone never carries it (SYNC-018: the set without merge removes every other field)
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), cardsEditedAt: T }));
+  });
+
   it('SYNC-112 deck limits: 151 main entries, a 0- or 81-character name, an unknown format are denied', async () => {
     const a = db('uA');
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ main: Array.from({ length: 151 }, (_, i) => card(i)) })));

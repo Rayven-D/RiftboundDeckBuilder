@@ -80,6 +80,19 @@
                 [locksUnreadable]="d.locksUnreadable"
                 (changed)="lockChanged()"
               />
+              @if (!isPhone()) {
+                <!-- OWN-122 / Brief H-706 B1: Edit cards in the right-hand group, before More (the lock stays after the name). -->
+                <button
+                  type="button"
+                  class="button button--outlined edit-cards"
+                  [attr.aria-disabled]="d.readOnly ? 'true' : null"
+                  [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
+                  [attr.title]="d.readOnly ? text.readOnly : null"
+                  (click)="editCards()"
+                >
+                  <app-icon name="edit" />Edit cards
+                </button>
+              }
               <button #moreButton matIconButton type="button" class="more" aria-label="More actions" [matMenuTriggerFor]="moreMenu">
                 <app-icon name="more_vert" />
               </button>
@@ -119,6 +132,9 @@
                 <a class="source-link" [href]="url" target="_blank" rel="noopener noreferrer nofollow"
                   >Source<app-icon name="open_in_new" /><span class="visually-hidden"> (opens in a new tab)</span></a
                 >
+              }@if (d.tile.edited) {
+                <!-- OWN-124: right after the source line. -->
+                <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
               }
             </p>
             <div class="meta">
@@ -143,6 +159,21 @@
                 <p class="cards">{{ h.cards }}</p>
               }
             </div>
+            @if (isPhone()) {
+              <!-- OWN-122 / Brief H-706 B1: phones get a full-width Edit cards under the summary lines. -->
+              <button
+                type="button"
+                class="button button--outlined edit-cards edit-cards--wide"
+                [attr.aria-disabled]="d.readOnly ? 'true' : null"
+                [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
+                (click)="editCards()"
+              >
+                <app-icon name="edit" />Edit cards
+              </button>
+            }
+            @if (d.readOnly) {
+              <p id="edit-cards-reason" [class.visually-hidden]="!isPhone()" class="edit-reason">{{ text.readOnly }}</p>
+            }
           </div>
           <!-- H-668: More actions is on the title row. H-669 (RJ 2026-11-26): Copy missing list moved into the Missing
                area at every width (the desktop panel's Missing heading row; under the list below 64rem), so the header

@@ -322,3 +322,56 @@ p {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+
+// OWN-122 / Brief H-706 B1 (H-711): Edit cards before More on the title row from 40rem; full width under the summary on
+// phones. It takes the auto margin, so the right-hand group (Edit cards, More) never wraps.
+.title-row > .edit-cards {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 44px;
+  gap: var(--space-1);
+  white-space: nowrap;
+
+  + .more {
+    margin-inline-start: 0;
+  }
+}
+
+.edit-cards[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.edit-cards--wide {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-3);
+}
+
+.edit-reason {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+// OWN-124: the outlined "Edited" chip right after the source line.
+.edited-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  app-icon {
+    font-size: 12px;
+  }
+}

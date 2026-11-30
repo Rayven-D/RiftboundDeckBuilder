@@ -24,7 +24,7 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
   it('SYNC-115 exempts every deck field (UserDeck fields plus deletedAt, updatedAt, createdAt, schemaVersion) except syncedAt', () => {
     const userDeckFields = [
       'name', 'format', 'source', 'sourceFormat', 'notes', 'catalogVersion', 'duplicatedFrom', 'importRemovedLines',
-      'legend', 'champion', 'main', 'sideboard', 'runes', 'battlefields',
+      'cardsEditedAt', 'legend', 'champion', 'main', 'sideboard', 'runes', 'battlefields',
     ];
     expect([...exempt('decks')].sort()).toEqual([...userDeckFields, 'deletedAt', 'updatedAt', 'createdAt', 'schemaVersion'].sort());
   });

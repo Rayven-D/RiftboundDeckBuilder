@@ -113,8 +113,9 @@ export interface CollectionViewStateStore {
 }
 
 // ---- SPEC-006 ----
-export type FormatId = 'standard';
-export const FORMAT_IDS: readonly FormatId[] = ['standard'];
+/** SPEC-006 v0.22 DECK-075: a deck stores one deck format, Standard or 2v2 (SPEC-002 LEGAL-F01; H-711 stores it, H-720 checks 2v2). */
+export type FormatId = 'standard' | '2v2';
+export const FORMAT_IDS: readonly FormatId[] = ['standard', '2v2'];
 export type DeckSourceFormat =
   | 'riot-text'
   | 'plain-text'
@@ -174,6 +175,8 @@ export interface UserDeck {
   updatedAt: IsoDateTime;
   catalogVersion: string;
   duplicatedFrom?: string;
+  /** SPEC-006 v0.19 DECK-122: the last Save with a card change in the deck editor; absent = never edited. */
+  cardsEditedAt?: IsoDateTime;
   importRemovedLines?: string[];
   legend: DeckCard | null;
   champion: DeckCard | null;

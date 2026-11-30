@@ -106,6 +106,7 @@ import { Icon } from '../../shared/icon';
 import type { StoredPrintingCodes } from '../../shared/storage/records';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
+import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 
 /**
  * DECK-091: reads a deck record as stored (raw JSON), for one the store refuses because it has a newer
@@ -873,6 +874,20 @@ export class DeckDetail {
   }
 
   /** OWN-118 / DECK-081: Rename on every deck, locked and tournament decks included; read-only decks excepted. */
+  /**
+   * OWN-122 / DECK-110 / DECK-123: Edit cards opens `/decks/:id/edit`. A locked deck shows "Can't edit cards. This deck
+   * is locked." and stays; a read-only deck (DECK-091) does nothing (its button is `aria-disabled` with the reason).
+   */
+  protected editCards(): void {
+    const d = this.loaded();
+    if (!d || d.readOnly) return;
+    if (this.locked()) {
+      this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+      return;
+    }
+    void this.router.navigate(['/decks', d.deck.id, 'edit']);
+  }
+
   protected rename(): void {
     const d = this.loaded();
     if (!d || d.readOnly) return;

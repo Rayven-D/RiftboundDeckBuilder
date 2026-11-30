@@ -83,6 +83,7 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
     if (!Array.isArray(list) || list.length > LIMITS.maxDeckEntries || !list.every(validDeckCard)) return false;
   }
   if (v['duplicatedFrom'] !== undefined && typeof v['duplicatedFrom'] !== 'string') return false;
+  if (v['cardsEditedAt'] !== undefined && !isTime(v['cardsEditedAt'])) return false;
   const removed = v['importRemovedLines'];
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;
   const cards = deckCards(v as unknown as Parameters<typeof deckCards>[0]);

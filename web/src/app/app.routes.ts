@@ -18,6 +18,20 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/decks/decks-page').then((m) => m.DecksPage),
   },
   {
+    // SPEC-006 DECK-124: New deck (before `decks/:id`, so "new" is never read as a deck id).
+    path: 'decks/new',
+    title: 'New deck · Rift Builder',
+    loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
+  },
+  {
+    // SPEC-006 DECK-110: the deck editor.
+    path: 'decks/:id/edit',
+    title: 'Edit cards · Rift Builder',
+    loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
+  },
+  {
     path: 'decks/:id',
     title: 'Deck detail · Rift Builder',
     loadComponent: () =>

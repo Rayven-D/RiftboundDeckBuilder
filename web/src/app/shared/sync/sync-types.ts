@@ -85,6 +85,8 @@ export interface DeckDocLive extends DocMeta {
   notes: string;
   catalogVersion: string;
   duplicatedFrom?: string;
+  /** SYNC-018 (a) v0.22: DECK-122, a timestamp in Firestore. */
+  cardsEditedAt?: Ms;
   importRemovedLines?: string[];
   legend: DeckCard | null;
   champion: DeckCard | null;

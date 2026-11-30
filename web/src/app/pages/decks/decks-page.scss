@@ -8,6 +8,20 @@
   }
 }
 
+// OWN-123 (H-711): New deck at the right end of the title row, phones included.
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.new-deck {
+  gap: var(--space-1);
+  min-height: 44px;
+}
+
 .count-line {
   min-height: 1.5em;
   margin: var(--space-2) 0 0;

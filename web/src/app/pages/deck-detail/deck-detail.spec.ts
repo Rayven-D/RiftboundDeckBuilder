@@ -141,7 +141,7 @@ describe('Deck detail (H-254)', () => {
   });
 
   describe('header (OWN-010, OWN-101)', () => {
-    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list and More (no Edit cards)', async () => {
+    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list, Edit cards (H-711, OWN-122) and More', async () => {
       const deck = { ...detailDeck(), notes: 'Budget list, swap the sideboard later.' };
       const h = await setup(URL_, { decks: [deck] });
       expect(q(h, 'a.back')!.getAttribute('href')).toBe('/decks');
@@ -157,7 +157,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
       expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
-      expect(root(h).textContent).not.toMatch(/Edit cards/);
+      expect(text(q(h, '.title-row button.edit-cards'))).toBe('Edit cards'); // DECK-080 active again (v0.19)
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
     });
 
@@ -500,13 +500,14 @@ describe('Deck detail (H-254)', () => {
       expect(header.querySelector('.header-top > .actions')).toBeNull(); // H-669: Copy missing list moved to the Missing panel
       expect(main.nextElementSibling).toBeNull();
       for (const sel of ['.deck-name', '.meta', '.summary']) expect(main.querySelector(sel)).not.toBeNull();
-      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → More (H-668) → status.
+      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → Edit cards (H-711, OWN-122,
+      // before More) → More (H-668) → status.
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Decks', 'Lock deck', 'More actions', 'Rule check']);
+      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check']);
       // H-662: the toggle sits in the title row right after the name; H-668: More is the row's last item.
       const titleRow = main.querySelector('.title-row')!;
       expect(titleRow.firstElementChild!.matches('h1.deck-name')).toBe(true);
-      expect(titleRow.querySelector('h1 + app-lock-actions.variant-icon + button.more')).not.toBeNull();
+      expect(titleRow.querySelector('h1 + app-lock-actions.variant-icon + button.edit-cards + button.more')).not.toBeNull();
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 

@@ -1,0 +1,309 @@
+// The deck editor (Brief H-706 Part B): desktop two columns with a sticky deck panel (B2), tablet tabs, phone page
+// with a sticky Add cards bar above the tab bar. No new colour tokens.
+:host {
+  display: block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.editor-header {
+  margin-bottom: var(--space-4);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.unsaved {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.save[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.save-help {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.deck-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.name-field {
+  flex: 1;
+  max-width: 32rem;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-lg);
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.deck-panel {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-3));
+  max-height: calc(100dvh - var(--header-height) - var(--space-5));
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.deck-panel--flat {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  margin-bottom: var(--space-3);
+}
+
+.legality-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.format-select {
+  width: 10rem;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.verdict--illegal {
+  color: var(--color-danger);
+}
+
+.verdict--legal {
+  color: var(--color-owned);
+}
+
+.verdict .count {
+  font-weight: 400;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.problems {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.problem-link {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.format-chip {
+  display: inline-flex;
+  margin: var(--space-1) 0 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+}
+
+.zone {
+  padding-top: var(--space-3);
+}
+
+.zone-heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.empty-zone {
+  margin: 0;
+  padding: var(--space-1) 0;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs button {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.phone-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--content-gutter));
+  padding: var(--space-2) var(--content-gutter);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.add-cards {
+  flex: 1;
+  min-height: 48px;
+  gap: var(--space-1);
+}
+
+.loading .skeleton-title {
+  width: 16rem;
+  height: 2rem;
+  margin: var(--space-4) 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.skeleton-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+  gap: var(--space-3);
+}
+
+.skeleton-tile {
+  aspect-ratio: var(--card-aspect-ratio);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+@media (max-width: 40rem) {
+  .deck-name {
+    font-size: var(--font-size-xl);
+  }
+
+  .save-help {
+    text-align: left;
+  }
+}

@@ -54,6 +54,7 @@ import type {
   CloudTag,
   CollectionDoc,
   DeckDoc,
+  DeckDocLive,
   DeleteAllResult,
   LocksDoc,
   Ms,
@@ -360,12 +361,15 @@ function readDeck(d: DocumentData): DeckDoc {
   if (d['deletedAt'] !== null && d['deletedAt'] !== undefined) {
     return { ...meta, createdAt, deletedAt: fromTs(d['deletedAt']) };
   }
-  return { ...(d as DeckDoc), ...meta, createdAt, deletedAt: null } as DeckDoc;
+  const live = { ...(d as DeckDoc), ...meta, createdAt, deletedAt: null } as DeckDocLive;
+  if (d['cardsEditedAt'] !== undefined && d['cardsEditedAt'] !== null) live.cardsEditedAt = fromTs(d['cardsEditedAt']);
+  return live;
 }
 
 function writeDeck(d: DeckDoc): DocumentData {
   const out: DocumentData = { ...d, createdAt: toTs(d.createdAt), updatedAt: toTs(d.updatedAt), syncedAt: serverTimestamp() };
   out['deletedAt'] = d.deletedAt === null ? null : toTs(d.deletedAt);
+  if (d.deletedAt === null && d.cardsEditedAt !== undefined) out['cardsEditedAt'] = toTs(d.cardsEditedAt); // SYNC-018 (a)
   return out;
 }
 

@@ -403,6 +403,8 @@ export interface DeckTileSummary {
   pilot: string | null;
   /** DECK-091: the record has a newer `schemaVersion` than this app knows (OWN-002 "Read-only" tag). */
   readOnly: boolean;
+  /** OWN-124 (H-711): a tournament copy saved with a card change (`cardsEditedAt` set) shows the "Edited" chip. */
+  edited?: boolean;
 }
 
 /** OWN-103 ban flag counts on a deck tile. */

@@ -87,6 +87,12 @@
     },
     {
       "collectionGroup": "decks",
+      "fieldPath": "cardsEditedAt",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
       "fieldPath": "importRemovedLines",
       "ttl": false,
       "indexes": []

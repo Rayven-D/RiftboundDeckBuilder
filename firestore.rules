@@ -118,11 +118,11 @@ service cloud.firestore {
           ['schemaVersion', 'updatedAt', 'syncedAt', 'deletedAt', 'createdAt', 'name', 'format', 'source',
            'sourceFormat', 'notes', 'catalogVersion', 'legend', 'champion', 'main', 'sideboard', 'runes',
            'battlefields'],
-          ['duplicatedFrom', 'importRemovedLines'])
+          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt'])
         && d.deletedAt == null
         && d.createdAt is timestamp
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
-        && d.format in ['standard']
+        && d.format in ['standard', '2v2']
         && d.source is map
         && d.sourceFormat in ['riot-text', 'plain-text', 'piltover-code', 'tts', 'csv', 'tournament', 'manual']
         && shortString(d.notes, 4000)
@@ -130,7 +130,9 @@ service cloud.firestore {
         && cardSlot(d.legend) && cardSlot(d.champion)
         && cardList(d.main) && cardList(d.sideboard) && cardList(d.runes) && cardList(d.battlefields)
         && (!('duplicatedFrom' in d) || shortString(d.duplicatedFrom, 36))
-        && (!('importRemovedLines' in d) || d.importRemovedLines is list);
+        && (!('importRemovedLines' in d) || d.importRemovedLines is list)
+        // SYNC-018 (a) v0.22, DECK-122: the last card Save of the deck editor (H-711).
+        && (!('cardsEditedAt' in d) || d.cardsEditedAt is timestamp);
     }
 
     function validDeckTombstone(d) {

@@ -499,3 +499,29 @@ Nothing plays on load; the global reduced-motion block covers everything.
   store, disabled with reason, Unlock, locks unreadable) and the Lock in dialog, card tiles and list rows (as above,
   plus ownership unavailable), the desktop panel (Card / Missing tabs), the collapsed missing list, ownership
   unavailable, and the card dialog. Not yet: excluded printings in the dialog.
+
+## 17. Deck editor and New deck (H-711, built 2026-11-29; design: [[Brief H-706 Search and Deck Editor]] Part B)
+As built: `app-deck-editor` (`web/src/app/pages/deck-editor/`), `app-editor-row`, `app-editor-result`,
+`app-editor-search` (hosts `app-card-search`), the phone "Add cards" sheet and the editor Card details
+(`shared/deck-editor/`). Entry points: **New deck** in the Decks title row and empty state (only while the gate is open,
+so not in guest test data, like Import deck); **Edit cards** on Deck detail before ⋮ from 40rem, full width under the
+summary on phones; outlined **Edited** chip after the source line on the tile and the Deck detail header.
+**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+1. **1024 px is desktop (two columns).** B2 defines desktop as ≥ 64rem (= 1024 px, the app's `min-width: 64rem`
+   breakpoint), but B14 #3 lists 1024 with the tablets. Built to B2; tabs below 64rem (768 checked).
+2. **Problems on phones** open the same inline disclosure as desktop / tablet (max 12rem, own scroll), not the Rule
+   check sheet; each problem that names a card scrolls to its row and focuses it.
+3. **Card details in the editor** is its own small dialog (full-colour art, type, domains, energy / power / might,
+   rules text, then the B6 "In this deck" block with steppers and "Add to <zone>"), not the OWN-112 content: that
+   content's "ownership unavailable" wording would be wrong in a full-colour editor. Phones get the H-698 sheet shell.
+4. **Results render 60 at a time** with a "Show more cards" button (the whole catalog is about 1,200 cards; the
+   brief does not say how to page). The count line still counts every match.
+5. **Tablet tabs** are plain ARIA tabs (buttons, Left / Right / Home / End), not `mat-tab-group`.
+6. **Verdict line:** only the label ("Not legal in Standard today") is the polite live region; the " · n problems"
+   count sits next to it outside the region, so a recount is not announced (B4, DECK-117).
+7. **Save notice** is "Deck saved." only: the COPY-035 copy sentences wait on H-722 (SPEC-015 not built).
+8. **Locked deck** = the SPEC-008 derived deck lock (every counted name locked) until SPEC-015 per-deck locks (H-721,
+   H-722). A partly name-locked deck can still be edited.
+9. **Deck stats**: an empty slot under the legality block (H-730 fills it, Brief H-731 §5.2).
+10. Zone headings show "Main Deck · 40" without a target ("/ 40"): the target must come from SPEC-002 format data
+    (DECK-117), which the page does not read yet.

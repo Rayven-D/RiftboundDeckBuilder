@@ -114,6 +114,7 @@ export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
     battlefields: d.battlefields,
   };
   if (d.duplicatedFrom !== undefined) deck.duplicatedFrom = d.duplicatedFrom;
+  if (d.cardsEditedAt !== undefined) deck.cardsEditedAt = msToIso(d.cardsEditedAt);
   if (d.importRemovedLines !== undefined) deck.importRemovedLines = d.importRemovedLines;
   return deck;
 };
@@ -139,6 +140,7 @@ export const deckToDoc = (d: UserDeck): DeckDocLive => {
     battlefields: d.battlefields,
   };
   if (d.duplicatedFrom !== undefined) doc.duplicatedFrom = d.duplicatedFrom;
+  if (d.cardsEditedAt !== undefined) doc.cardsEditedAt = isoToMs(d.cardsEditedAt);
   if (d.importRemovedLines !== undefined) doc.importRemovedLines = d.importRemovedLines;
   return doc;
 };

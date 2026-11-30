@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.43
+version: 1.44
 ---
 # API Contracts
 
@@ -907,6 +907,47 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
 - **Not built here:** the legality verdict (the SPEC-002 engine exists since H-194 but this page does not run it yet:
   always "Not fully checked"). Ban data is real since H-344 (`loadBans()` returns `data/banlist.json`).
 
+## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
+Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
+  card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
+  DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
+  `DECK_SOURCE_FORMATS`). Sync: `DeckDocLive.cardsEditedAt?: Ms` (ISO ↔ ms in `deckToDoc` / `deckFromDoc`, a
+  Firestore `Timestamp` in the adapter, SYNC-018 (a)); the pull check (`validDeck`) accepts it when it is a time.
+  Firestore rules (`firestore.rules`, `validLiveDeck`): optional key `cardsEditedAt` (must be a `timestamp`),
+  `format in ['standard', '2v2']`, `'manual'` source format; `firestore.indexes.json` exempts `decks.cardsEditedAt`
+  (SYNC-115). Not yet: `history`, `forkedFrom` (H-712), `copies`, `copiesUpdatedAt` (H-721/H-722).
+- **Pure logic** (`web/src/app/shared/deck-editor/editor-draft.ts`, no Angular): `defaultZone(card)` (DECK-113; token →
+  null), `allowedZones(card | null)` (DECK-114; null or `unknown` → every zone), `canBeChosenChampion`,
+  `addCard(deck, card) → { deck, zone, replacedLegend }` (DECK-112: +1 merged in place or appended at the end, 999 cap
+  per entry, no copy cap; a new Legend replaces the old one, which leaves the deck), `addToZone`, `setQty` (below 1
+  removes), `removeEntry`, `moveCard(deck, from, cardKey, to, count | 'all')` (DECK-115/116: into Chosen Champion one
+  copy, the old champion goes to Main Deck merged), `isCardChange(stored, draft)` (DECK-121: (zone, cardKey, qty)
+  multisets, order ignored), `hasChanges(stored | null, draft)` (card or format change; New deck: any card),
+  `newDraft(catalogVersion)` (DECK-124), `newDeckName(legend, typed)` ("New deck" → Legend name → typed, 80 max),
+  `savedRecord(stored | null, draft, { id, now, catalogVersion, name })` (DECK-119: keeps name, notes, source,
+  sourceFormat, createdAt and every other stored field; takes zones and format; `cardsEditedAt = now` only for a card
+  change; New deck gets id / createdAt / updatedAt, no `cardsEditedAt`), `ownershipText(N, M, F)` (DECK-125),
+  `freeCopies(pool, deckId, cardKey, ownedForDecks)` (F before SPEC-015: SPEC-008 `availability().available`, or all
+  owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
+  `editor-legality.ts`: `editorLegality(data, catalog, draft, format, asOf)` → `{ verdict, label, problems[{ text,
+  cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef`, 2v2 until
+  H-720, is "Not fully checked"), `otherFormatChips(...)` ("2v2: legal | not legal | not checked"), `verdictLine`.
+  `isEditedTournamentCopy(deck)` (core/decks) feeds `DeckTileSummary.edited?` (OWN-124).
+- **Page** (`pages/deck-editor/`, `DeckEditorPage` gate wrapper → `DeckEditor`): the draft is a signal, never stored
+  (DECK-111); legality re-runs `EDITOR_DEBOUNCE_MS` (150, a token) after the last change; the search is the SPEC-014
+  deck-editor host (`catalogItems(catalog, 'deck-editor')`, Owned and Ban groups, sorts Name / Set & number), query
+  state owned by the page (kept while the phone sheet closes). Route guard `canDeactivate` → `canLeave()` (DECK-120
+  dialog), `beforeunload` while changed. Locked (SPEC-008 derived deck lock, `storedLockState`) or read-only decks
+  never open: `/edit` goes to Deck detail (`replaceUrl`), locked with "Can't edit cards. This deck is locked."
+- **Writes:** Save → existing: re-read locks and the deck (locked → refused, draft kept), `stores.decks.update(record,
+  stored.updatedAt)`; `'conflict'` → "This deck changed in another tab. Overwrite or reload?" (Overwrite = update over
+  the latest record; Reload = reopen on the stored deck). New: `stores.decks.create(record)` (`NEW_DECK_ID`). After a
+  write: `AppStores.majorAction()` (SYNC-126), navigate to `/decks/<id>` (`replaceUrl`), snack "Deck saved.". Errors
+  (`DECK_LIMIT`, `DECK_TOO_LARGE`, `STORAGE_FULL`) keep the editor and the draft. Save with no change writes nothing.
+- **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), version history and fork (H-712), deck stats
+  (H-730; an empty slot under the legality block), the 2v2 rules and ban list (H-720).
+
 ## Test data on live (SPEC-013, H-205)
 Not an endpoint and no new Firestore field: test data is ordinary account data told apart by reserved values
 ([[Test Data]] TEST-030). No `firestore.rules` change (rules test `web/rules-tests/test-data.test.ts`).
@@ -1169,3 +1210,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.43 (2026-11-29, H-710, SPEC-014 0.4.1, SPEC-007 COLL-111): no endpoint change. New "Card search and filters"
   section (query model, chips, URL keys with `cost` read as Energy, `app-card-search`); Collection's stored view state
   gains `query.filters` (still schemaVersion 2); `nameMatcher` is CARD-038 (adds the `looseKey` tokens).
+- v1.44 (2026-11-29, H-711, SPEC-006 0.23.1 section P, SPEC-005 OWN-122…125, SPEC-010 SYNC-018 (a)): no endpoint
+  change. New "Deck editor and New deck" section; `UserDeck.cardsEditedAt?`, `FormatId` adds `'2v2'`,
+  `DeckTileSummary.edited?`; rules and indexes accept `cardsEditedAt` and `format: '2v2'`.

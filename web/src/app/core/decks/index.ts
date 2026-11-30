@@ -34,6 +34,7 @@ export {
   completionPercent,
   computeDeckOwnership,
   formatIsoDate,
+  isEditedTournamentCopy,
   sourceLine,
   summarizeDeck,
   verdictLabel,

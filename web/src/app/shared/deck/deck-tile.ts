@@ -86,7 +86,13 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
           }
         </h3>
         <div class="details" [id]="detailsId">
-          <p class="source" [title]="s.sourceLine">{{ s.sourceLine }}</p>
+          <p class="source" [title]="s.sourceLine">
+            <span class="source-text">{{ s.sourceLine }}</span>
+            @if (s.edited) {
+              <!-- OWN-124 (H-711): right after the source line. -->
+              <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
+            }
+          </p>
           @if (s.pilot) {
             <p class="pilot">{{ s.pilot }}</p>
           }
@@ -217,9 +223,30 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       color: var(--color-text-muted);
     }
     .source {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+    .source-text {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .edited-chip {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 2px;
+      padding: 0 var(--space-1);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--color-text);
+      font-size: var(--font-size-xs);
+      line-height: 1.5;
+    }
+    .edited-chip app-icon {
+      font-size: 12px;
     }
     .ownership {
       display: flex;
