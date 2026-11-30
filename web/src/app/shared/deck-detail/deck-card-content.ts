@@ -13,6 +13,7 @@ import {
   breakdownLines,
   cardFacts,
   labelParts,
+  notAvailableView,
   otherUseText,
   printingRowLabel,
   printingRowText,
@@ -109,6 +110,28 @@ import {
                 </ul>
               }
             </section>
+            @if (notAvailable(); as na) {
+              <section class="section" data-test="not-available">
+                @if (na.heading) {
+                  <h3>{{ na.heading }}</h3>
+                }
+                @if (na.rows.length > 0) {
+                  <ul class="plain links">
+                    @for (row of na.rows; track row.deckId) {
+                      <li>
+                        <a [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
+                          ><span class="link-text"><app-icon name="lock" class="lock" />{{ row.text }}</span
+                          ><app-icon name="chevron_right" class="chev" aria-hidden="true"
+                        /></a>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (na.excluded) {
+                  <p class="muted">{{ na.excluded }}</p>
+                }
+              </section>
+            }
             <section class="section">
               <h3>Other decks using this card</h3>
               @if (c.otherUses.length === 0) {
@@ -345,6 +368,7 @@ export class DeckCardContent {
   protected readonly rowText = printingRowText;
   protected readonly rowLabel = printingRowLabel;
   protected readonly useText = otherUseText;
+  protected readonly notAvailable = computed(() => notAvailableView(this.card()));
 
   /** Thumbnail first, swapped for the full image once it has loaded (no layout shift; as Collection's dialog). */
   private readonly loadedFull = signal<string | null>(null);

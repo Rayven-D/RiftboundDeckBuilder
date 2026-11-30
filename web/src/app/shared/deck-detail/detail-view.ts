@@ -295,6 +295,26 @@ export function otherUseText(use: CardUse): string {
   return `${use.deckName} · needs ${use.need} · ${use.locked ? `Locked, holds ${use.hold}` : 'Not locked'}`;
 }
 
+/** OWN-126 (H-713, today's model): the other decks holding copies of the card are the locked ones (SHARE-043's Y =
+ *  `lockedByOthers`); copies excluded by a tag are their own line (COLL-081). Null when both are 0. H-722 / SPEC-015
+ *  extends `rows` to every deck (and folders): only this function changes. Wording: the heading and row text are the
+ *  spec's; "excluded from decks" is the spec's too. */
+export interface NotAvailableView {
+  heading: string | null;
+  rows: { deckId: string; text: string }[];
+  excluded: string | null;
+}
+export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
+  const u = card.lockedByOthers;
+  const e = card.ownedExcluded;
+  if (u <= 0 && e <= 0) return null;
+  return {
+    heading: u > 0 ? `${u} owned but not available` : null,
+    rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, text: `${x.deckName} · holds ${x.hold}` })),
+    excluded: e > 0 ? `${e} excluded from decks` : null,
+  };
+}
+
 /** OWN-014 / OWN-060 card facts: "Spell · Spell", "Domains: Fury, Calm", "Energy 2 · Might 3"; null when absent. */
 export function cardFacts(card: OwnershipCard): { typeLine: string; domains: string; stats: string | null; text: string } | null {
   const c = card.card;

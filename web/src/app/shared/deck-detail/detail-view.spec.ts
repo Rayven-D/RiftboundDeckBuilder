@@ -25,6 +25,7 @@ import {
   missingCopies,
   missingGroups,
   navLabel,
+  notAvailableView,
   neighbourId,
   newerDeckRecord,
   otherUseText,
@@ -281,6 +282,24 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     it('SHARE-043: other-deck rows read "<name> · needs n · Locked, holds h" / "· Not locked"', () => {
       expect(otherUseText({ deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' })).toBe('Jinx Aggro · needs 2 · Locked, holds 2');
       expect(otherUseText({ deckId: 'b', deckName: 'Draven Midrange', need: 3, locked: false, hold: 0, lockedAt: null })).toBe('Draven Midrange · needs 3 · Not locked');
+    });
+
+    it('H-713 SPEC-005 AC 51 / OWN-126: "2 owned but not available" with "Jinx Aggro · holds 2"; unlocked decks are not listed', () => {
+      const card = {
+        lockedByOthers: 2,
+        ownedExcluded: 0,
+        otherUses: [
+          { deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' },
+          { deckId: 'b', deckName: 'Kennen Tempo', need: 1, locked: false, hold: 0, lockedAt: null },
+        ],
+      } as unknown as Parameters<typeof notAvailableView>[0];
+      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', text: 'Jinx Aggro · holds 2' }], excluded: null });
+    });
+
+    it('H-713 AC 51 / OWN-126: hidden when nothing is locked and nothing excluded; excluded copies are their own line', () => {
+      const none = { lockedByOthers: 0, ownedExcluded: 0, otherUses: [] } as unknown as Parameters<typeof notAvailableView>[0];
+      expect(notAvailableView(none)).toBeNull();
+      expect(notAvailableView({ ...none, ownedExcluded: 1 } as typeof none)).toEqual({ heading: null, rows: [], excluded: '1 excluded from decks' });
     });
   });
 
