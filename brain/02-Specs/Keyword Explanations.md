@@ -1,13 +1,13 @@
 ---
 tags: [spec]
 id: SPEC-011
-version: 0.2.2
+version: 0.2.3
 status: review
 status_note: "Core (data shape, matching, value parsing, repeats, hiding, display) is testable on fixtures. Definition source BLOCKED on ADR-0008 (proposed). Exact API keyword strings BLOCKED on H-020. With no accepted glossary the section is hidden everywhere (KW-056)."
 depends_on: ["[[Card Data Model]]", "[[My Collection]]"]
 research: ["[[Card Keywords]]", "[[Card Data & Images]]", "[[Rules Overview]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0008 Keyword Glossary Source]]"]
-as_of: 2026-11-24
+as_of: 2026-11-29
 ---
 # SPEC-011: Keyword Explanations
 
@@ -80,6 +80,7 @@ and testable now.
 | KW-013 | MUST | `status` is `verified` only when research has checked the entry's exact text against the official Riot document named in `source` (for the Core Rules: the official PDF, not a community transcription). Otherwise `unverified`. Only `verified` entries are shown (KW-052). As of 2026-11-24, research has 0 of 28 definitions verified. | | [[Card Keywords]] F counts; CLAUDE.md |
 | KW-014 | MUST | One entry per `keywordId`. If two entries normalize to the same `keywordId`, the glossary load reports `duplicate-keyword` (with both `displayName`s) and neither entry is shown. | | data integrity |
 | KW-015 | SHOULD | `introducedIn` holds a set code only when research cites the patch notes that added the keyword, else `null`. Not shown in the UI. | ADR-0008 | [[Card Keywords]] D1-D5 |
+| KW-017 | MUST | **Incomplete entry (0.2.3, H-690; as built (builder default) in H-093, not RJ's decision; none of it contradicts KW-010…016).** An entry is **complete** only when all of these hold: its stored `keywordId` equals `keywordKey(displayName)`; `definition` is non-blank text; `takesValue` is `true`, `false` or `null`; `source` is an object whose `title` is non-blank text and whose `locator`, `url` and `documentDate` are text or `null`; `asOf` is non-blank text that starts with an ISO date (`YYYY-MM-DD`); `status` is `verified` or `unverified`; `introducedIn` is text, `null` or missing. Otherwise the entry is **incomplete**: it is not shown, and the report row `keyword-no-definition` carries reason `incomplete` (KW-035). So a wrong `keywordId`, or an `asOf` that is not an ISO date (e.g. "Nov 24"), reports `incomplete`, never a load error. Order of checks: an incomplete entry reports `incomplete` even if its `status` is `unverified`. An entry with no usable `displayName` has no id and is dropped without any report row. | | the build (`indexGlossary`, `isComplete`) and its tests; [[Validation H-093]] |
 | KW-016 | MUST | `takesValue` is `true` when research cites a rule giving the keyword an integer value, `false` when research cites that it has none, else `null`. It is used only for the `keyword-value-mismatch` report (KW-037), never to change what is shown. | | [[Card Keywords]] F "Value / cost", Q5 |
 
 ### Matching a card's keywords
@@ -97,6 +98,8 @@ and testable now.
 | KW-036 | MUST | Rows are ordered by first appearance of their `keywordId` in `keywords[]`. | | Riot data order, like CARD-070 |
 | KW-037 | SHOULD | The build reports `keyword-value-mismatch` (term, `cardKey`) when a value is present and `takesValue` is `false`. A missing value on a keyword with `takesValue: true` is **not** reported, because the rules allow it (omitted = 1, KW-032). The chip still shows exactly what Riot's data says. | | KW-016 |
 
+| KW-038 | MUST | **Report details (0.2.3, H-690; as built (builder default) in H-093, not RJ's decision; none of it contradicts KW-014, KW-034, KW-035 or KW-037).** (a) **Duplicate counting (KW-014):** every `keywordId` shared by two or more glossary entries gets one `duplicate-keyword` row whose `rawStrings` are the entries' `displayName`s, even when no card uses it (`cardCount` 0, `cardKeys` `[]`). Each card that uses that id then adds to the same row's `cardCount` and `cardKeys` (at most 20), once per card however often the id repeats in its list. A duplicate id gets **no** `keyword-no-definition` row and no `keyword-value-mismatch` row (neither entry is shown and there is no single entry to check); `keyword-mixed-value` (KW-034) is still reported for it. (b) **Mismatch on an `unverified` entry (KW-037):** `keyword-value-mismatch` is reported whenever the entry for the id has `takesValue: false` and the card gives a value, whether the entry is shown or is `unverified`, so research sees the problem before an entry is verified; both rows can appear for one card (`keyword-no-definition` with reason `unverified`, and `keyword-value-mismatch`). An **incomplete** entry has no usable `takesValue`, so it is never reported as a mismatch. (c) **Row order:** one row per (code, `keywordId`); rows are sorted by `code` and then by `keywordId`, both as plain string comparison (not locale): `duplicate-keyword`, `keyword-mixed-value`, `keyword-no-definition`, `keyword-value-mismatch`. Within a row `rawStrings` are the distinct raw strings in first-seen order (for `duplicate-keyword`, the `displayName`s in glossary order) and `cardKeys` follow card order. | | the build (`keywordReport`); [[Validation H-093]] |
+
 ### Display
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
@@ -106,7 +109,7 @@ and testable now.
 | KW-053 | MUST | The section heading is **Keywords**. When no keyword on the card is shown (or the card has none), the heading is hidden too. | | [[Collection]] A7 |
 | KW-054 | MUST | Every card category (Legend, Unit, Spell, Gear, Battlefield, Rune, token) follows the same rules. No category is special-cased. | | [[Card Keywords]] C4 (Legends carry keywords; no keyword limited to Legends, Battlefields or Runes) |
 | KW-055 | MUST | Chips are text, not controls: they are not focusable, and screen readers read chip, definition and source line in that order. | | WCAG 1.3.1 |
-| KW-056 | MUST | **Feature off:** if the glossary is empty, absent or fails to load, the Keywords section is hidden on every card. No error is shown and the rest of the dialog works unchanged. | | [[Collection]] A7 |
+| KW-056 | MUST | **Feature off:** if the glossary is empty, absent or fails to load, the Keywords section is hidden on every card. No error is shown and the rest of the dialog works unchanged. **As built (builder default, 0.2.3, H-690):** a glossary that is not a glossary is **treated as an empty glossary**, never an error: absent, `null`, not an object, with no `entries` list, or with `entries` that is not an array (`undefined`, `null`, a string, `{}`, `{ entries: "x" }`). Inside a valid `entries` list, a value that is not an object (`null`, a number) is skipped; one malformed entry never switches the whole feature off or hides the other entries (KW-017). | | [[Collection]] A7 |
 
 ### Refresh and errata (only if ADR-0008 allows a glossary)
 | ID | Level | Requirement | Blocked | Source |
@@ -223,6 +226,9 @@ assumed string format and are re-checked when the payload arrives (KW-030a).
     runs **Then** the dialog shows one row, "Alpha", and the report has no row for the empty or whitespace strings.
 23. **Trailing punctuation** (KW-033) **[H-020]** **Given** card keywords `["Alpha,", "Alpha:", "Alpha;", "Beta 2."]`
     **When** matched **Then** two rows: "Alpha" and "Beta 2" (Beta's definition), and nothing is reported.
+24. **Bad entry fields are incomplete** (KW-017) **Given** glossary entries Beta with `asOf` "Nov 24", Delta Step with `takesValue` "yes", and an entry named Epsilon whose stored `keywordId` is "other" **When** the glossary loads **Then** none is shown, all three are `incomplete`, and a card with `["Beta 2"]` reports `keyword-no-definition` for `beta` with reason `incomplete`.
+25. **Duplicate counting and mismatch on an unverified entry** (KW-038 (a), (b)) **Given** entries "Alpha" and "ALPHA", and Beta with `status: 'unverified'` and `takesValue: false`, and card `card-x` with `["Alpha", "Alpha", "Beta 2"]` **When** the build runs **Then** the report has one `duplicate-keyword` row for `alpha` (`rawStrings` `["Alpha", "ALPHA"]`, `cardCount` 1, `cardKeys` `["card-x"]`), no `keyword-no-definition` row for `alpha`, and for `beta` one `keyword-no-definition` row (reason `unverified`) and one `keyword-value-mismatch` row. With no card, the `duplicate-keyword` row has `cardCount` 0.
+26. **Report order and a bad glossary** (KW-038 (c), KW-056) **Given** report rows of all four codes **Then** they are ordered `duplicate-keyword`, `keyword-mixed-value`, `keyword-no-definition`, `keyword-value-mismatch`, and by `keywordId` inside a code. **Given** the glossary is `null`, `"oops"`, `{}` or `{ entries: "x" }` **Then** it is treated as empty: no row is shown and no error is raised.
 
 ## Out of scope
 - Keyword search or filters on the Collection page (SPEC-007 / H-091 may add them later).
@@ -251,6 +257,11 @@ assumed string format and are re-checked when the payload arrives (KW-030a).
   value fields or `null`, SPEC-001 and KW-030a are bumped together.
 
 ## Changelog
+- 0.2.3 (2026-11-29, H-690, text only; no behaviour change): records five behaviours the builder chose in H-093 (as built
+  (builder default), none is RJ's decision, none contradicts an earlier requirement): new KW-017 (what makes an entry
+  complete; a wrong `keywordId` or non-ISO `asOf` reports `incomplete`) and KW-038 ((a) duplicate-keyword counting,
+  (b) `keyword-value-mismatch` also on an `unverified` entry, (c) report sort order); KW-056 adds that a non-glossary
+  value is treated as empty. ACs 24 to 26. KW-038 (b) on an `unverified` entry is in the code but has no test yet.
 - 0.2.2 (2026-11-27, H-186, text only): the "SPEC-007 pointer missing" open note is closed by SPEC-007 COLL-107 (0.13);
   the 0.2.1 line below is history. No requirement changed.
 - 0.2.1 (2026-11-24): validation fixes for H-090. Research gaps: only Ganking, Tank, Temporary and Vision are

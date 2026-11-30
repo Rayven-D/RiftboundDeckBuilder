@@ -156,7 +156,10 @@ close button, `restoreFocus: true` (back to the tile).
 | Radius | `--radius-lg` | `--radius-lg` | 0 |
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
-**Header row** (sticky at the top of the dialog body on phones): the title
+> **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-lg`, bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+
+**Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
 on desktop). On the right: desktop has `Previous card` / `Next card` icon buttons (`chevron_left`
 / `chevron_right`, `aria-label` with those exact words, 40×40, disabled at the ends), then
