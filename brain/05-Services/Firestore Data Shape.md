@@ -1,8 +1,8 @@
 ---
 tags: [services, data, firestore, design]
 status: proposed
-as_of: 2026-11-26
-board: H-061, H-070
+as_of: 2026-12-01
+board: H-061, H-070, H-732
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -16,6 +16,10 @@ sources:
   - url: https://firebase.google.com/docs/firestore/security/rules-conditions
     tier: official
   - url: https://firebase.google.com/docs/reference/rules/rules.firestore
+    tier: official
+  - url: https://firebase.google.com/docs/firestore/query-data/index-overview
+    tier: official
+  - url: https://firebase.google.com/docs/firestore/query-data/indexing
     tier: official
 ---
 # Firestore Data Shape and Sizing
@@ -42,6 +46,10 @@ sources:
 - **Free-tier headroom (Spark, reads recomputed 2026-11-26, still writes-bound):** **≈ 1,300 daily active signed-in users** at a mix of 90 % realistic and 10 % heavy users.
   Writes run out first, then outbound data. Storage holds **≈ 7,000 accounts** at that mix (storage counts
   every account, active or not).
+- **Refresh 2026-12-01 (H-732, see "Refresh 2026-12-01" below):** with deck `history` and `copies`, `state/folders` and `state/wishlist`, the
+  upper-bound account is **≈ 220 KB (realistic) to ≈ 2.1 MB (heavy)** (estimates) and the free 1 GiB holds **≈ 2,600 to 2,700 accounts** at the 90 / 10 mix
+  (estimate; SPEC-010's figure, reproduced). The size figures above this bullet do not count these four. An index exemption on a map field
+  **does cover its subfields** (official, index-overview page, 2026-12-01).
 - **Decisions for RJ:** see the end of this note.
 
 ## Free-tier facts used (Cloud Firestore Standard, Spark plan)
@@ -281,6 +289,65 @@ Daily limits: 50,000 reads, 20,000 writes, 10 GiB / 30 ≈ 358 MB outbound.
 New sign-ins also count: a heavy first sign-in is 104 writes, so 100 new heavy users in one day use about 10,400 of the 20,000 free writes.
 What makes the biggest difference: **debouncing saves** (each un-debounced +/− click is a write) and
 **not listening to the whole `decks` collection** (each reconnect after 30 minutes re-reads every deck).
+
+## Refresh 2026-12-01 (H-732): history, copies, folders, wishlist
+Layout additions (from [[Accounts and Sync]] 0.24): `users/{uid}/state/folders` (SYNC-020) and `users/{uid}/state/wishlist` (SYNC-021) join
+the `state` subcollection, so the same `state where syncedAt > cursor` query still covers them (a reopen stays 3 reads, a cold open reads
+the extra documents). The deck document gains optional `history`, `copies`, `copiesUpdatedAt`, `cardsEditedAt`, `forkedFrom` (SYNC-018 (a)).
+Document-size rules used below are the official ones in facts 6 and 7 (storage-size page, re-read 2026-12-01; still no "last updated" date).
+Each figure is labelled **measured** (a builder test, cited), **spec estimate** (SPEC-010 or the spec it cites, inputs shown) or **unverified**.
+
+| Item | Figure | Label | Inputs / source |
+|---|---|---|---|
+| Deck `history`, worst case | 441 KB (history alone, plus largest deck) | spec estimate | SPEC-006 DECK-137 (c): 14 deltas × 300 entries + the largest deck, via SYNC-018 (b) |
+| Deck `history`, worst case, built | **506,395 B** (≈ 495 KiB); with `copies` ≈ 521 KB | **measured** (H-712, v0.23.1; [[Validation H-712]]) | 47-character card names, ≈ 115 to 120 B per entry, not the 100 B estimated. Not re-read by me; taken from SYNC-018 (b) |
+| Deck `history`, typical | ≈ 8 KB (a full 15-version window on a typical deck) | spec estimate | SYNC-018 (b)/(e) |
+| Deck `copies` | typical ≈ 2 KB, worst ≈ 15 KB | spec estimate | SPEC-015 COPY-106 via SYNC-018 (b): map `cardKey` → map `CopyKey` → int; copy keys ≈ 17 B each (8 + 1 + 8, item rules above) |
+| Deck document, worst case | ≈ 456 KB (shorter names) / ≈ 521 KB (measured, long names) | estimate / measured | both under 1 MiB (fact 3) and the 700 KB level (SYNC-123) |
+| Deck document, typical | ≈ 3.7 KB + 2 KB + up to 8 KB ≈ 14 KB | spec estimate | SYNC-018 (e) |
+| `state/folders` at heavy use | ≈ 2,400 placements ≈ 300 KB | spec estimate | 1,200 cards in 2 folders each; ≈ 105 B per placement + ≈ 17 B per copy key (SYNC-020). COPY-106's older estimate was ≈ 200 KB |
+| `state/folders` at the cap | 6,000 placements ≈ **780 KB** (≈ 130 B each) | spec estimate, **not measured** | above SYNC-123's 700 KB level, under 1 MiB (1,048,576 B, fact 3). The builder was asked to measure it as `locks-size.spec.ts` did; no result found in this refresh |
+| `state/wishlist` at the cap | 2,000 entries ≈ **430 KB** | spec estimate, `unverified` (the spec says so) | ≈ 125 B per entry + ≈ 44 B per contributing deck, 2 decks each ≈ 213 B × 2,000 = 426 KB (SYNC-021, WISH-093) |
+
+### Storage per account (estimates, inputs shown)
+Firestore counts stored size as document names + field names + values + 32 B per document, **plus index entries** (facts 6 and 7). The
+figures below keep the per-profile numbers of "Per user" above and add the four new items; the old totals already include ≈ 400 B of `syncedAt` index per document.
+Index entries: with the exemptions below, only `syncedAt` is indexed, so each new `state` document adds ≈ 400 B, and each deck ≈ 400 B (already in the old figures).
+
+| Profile | Old total (above) | + deck `history` and `copies` | + `state/folders` | + `state/wishlist` | **New total (estimate)** |
+|---|---|---|---|---|---|
+| Realistic (10 decks) | ≈ 102 KB | 10 × (8 + 2) KB = 100 KB | ≈ 15 KB (assumed, a few hundred placements: **my assumption, not a spec figure**) | ≈ 3 KB (assumed ≈ 15 entries × 213 B) | **≈ 220 KB** (SPEC-010 gives ≈ 220 KB) |
+| Heavy (100 decks) | ≈ 710 KB | 100 × 10 KB = 1,000 KB | ≈ 300 KB (SYNC-020 heavy case) | ≈ 100 KB (assumed ≈ 470 entries; **my assumption**) | **≈ 2.1 MB** (SPEC-010 says ≈ 2 MB) |
+
+The history term assumes a **full 15-version window on every deck**, so these are upper bounds for the profile (SYNC-018 (e) says the same).
+
+**Accounts per 1 GiB** (2^30 = 1,073,741,824 B; the free storage quota is 1 GiB, fact 1, quotas and pricing pages, as of 2026-12-01):
+- realistic: 2^30 / 220 KB ≈ **4,900** (220,000 B) to 4,800 (220 KiB)
+- heavy: 2^30 / 2.1 MB ≈ **510** (2,100,000 B)
+- 90 / 10 mix: 0.9 × 220 + 0.1 × 2,100 = 408 KB; 2^30 / 408,000 B ≈ **2,630** (≈ 2,600 if KB means KiB). SPEC-010 Open question 21 (e) says ≈ 2,700 (0.9 × 220 + 0.1 × 2,000 = 398 KB gives ≈ 2,700). The two agree within the rounding of the inputs; **estimate**, to be replaced when the builder measures real accounts.
+- Storage counts every account, active or not (as before). The 1 GiB is a quota on the whole database, not per user.
+- Worst-case single account (every cap full): `state/locks` 715 KB + `state/folders` 780 KB + `state/wishlist` 430 KB + `state/tags` 616 KB + `state/collection` 485 KB + decks. I did not total this: the caps are not meant to coincide and the spec states no such case.
+
+Blaze threshold in Decision 1 ("≈ 4,000 accounts") now sits **above** the free storage capacity (≈ 2,600 to 2,700 at the 90 / 10 mix), so storage, not daily reads or writes, becomes the first limit to approach on account count. This follows from the estimates above and should be re-checked once real accounts are measured.
+
+### Index exemption on a map field: does it cover the subfields? (official, as of 2026-12-01)
+**Yes.** Source: https://firebase.google.com/docs/firestore/query-data/index-overview (read 2026-12-01; no "last updated" date shown):
+- By default Firestore indexes each map subfield recursively and also indexes the whole map value.
+- An exemption on a map field applies to its subfields: they inherit its setting. You can still set an exemption on a specific subfield, and if you delete a subfield's exemption it inherits its parent's (or the database-wide default).
+- The page advises exempting a large map or array field you do not query, because it can approach the 40,000-index-entries-per-document limit (also quotas page, fact 4; 8 MiB of index entries per document).
+- An exemption only affects the automatic single-field indexes; a manual composite index on the field still works.
+- Single-field configurations are capped at 200 without billing (1,000 with billing), counted per field path (one entry may hold several settings).
+
+For this app: one exemption each on `history`, `copies`, `placements`, `folders` and `entries` (and `cards`, `tags`, `assignments`, `locks` as before) covers all of their
+subfields, so no per-subfield exemption is needed. Because Firestore indexes map subfields, the map keys here (a `cardKey`, `<folderId>|<cardKey>`, a `deckId`) would
+otherwise each be an indexed field path, which is why the exemptions matter. Index-entry sizes follow fact 7. The same page does not say whether the exemption
+must be declared in `firestore.indexes.json` before the first write; the emulator does not enforce indexes. **`unverified`:** that an exemption on `history` actually keeps
+a 14-delta document under 40,000 entries has not been measured on a live database (the estimate of ≈ 42,000 entries without it is the spec-writer's, SYNC-018 (c)).
+Index-config limits and the "deleted subfield inherits parent" rule are from the same page. `firestore.indexes.json` lists the exemptions as `fieldOverrides`, as in "Indexes" above; I did not re-read that file in this task.
+The indexing page (https://firebase.google.com/docs/firestore/query-data/indexing) was also read and does not discuss map subfields.
+
+**Still `unverified` after this refresh:** the builder's measured size of `state/folders` and `state/wishlist`; the realistic and heavy folder and wishlist inputs
+above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
 ## For SPEC-010 SYNC-113 (H-070, as of 2026-11-26)
 - **Can be resolved, point (b):** replace "whether repeated identical lookups in one batch are billed once" with: "Firebase bills one read per
