@@ -1,6 +1,6 @@
 ---
 tags: [handoffs, loop]
-next_id: 761
+next_id: 762
 ---
 # Handoff Board
 
@@ -12,6 +12,7 @@ The loop's state. See [[Loop Protocol]]. One row per item. Take the next ID from
 ## Open
 | ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
 |---|---|---|---|---|---|---|---|---|---|
+| H-761 | P2 | spec-writer | todo | — | RJ 2026-12-01, chat | **Every dialog closes on Back and Escape; phone dialogs are bottom sheets (RJ 2026-12-01: "change the dialogs on mobile to feel like the cards dialog where swiping can close it and back navigation closes the dialog as well. on all dialogs, mobile and desktop, navigating back will always just close the dialog, along with the escape button").** Already built on branch `claude/dialogs-back-sheet` (`web/src/app/shared/app-dialog.ts`, provided as `MatDialog` app-wide): Back closes any dialog and stays on the page (the H-699 history entry); on phones (40rem and below) a plain dialog opens as the card dialog's bottom sheet: handle, slide up, swipe down on the handle or title, or from the content at its top, using the Brief H-698 S6 thresholds; every close slides it down. Builder's *default, proposed*: the import dialog stays full screen (it holds pasted text, so no swipe-to-close), and the editor's leave warning keeps Material's own behaviour (it opens during a navigation). Write this as one cross-cutting requirement (in the spec that owns H-699's dialog Back rule) with ACs, and cite RJ's words | Requirement and ACs cover Back, Escape, the phone sheet and both exceptions; V-009 | 0 | `web/src/app/shared/app-dialog.ts` |
 | H-751 | P2 | spec-writer | done | — | builder (H-723) | **SPEC-015 AC 4 vs COPY-021:** AC 4 says a locked deck that holds the card is "not listed" in the Move dialog's To list; COPY-021 and [[Brief H-707 Collection Folders]] list it disabled "Locked, complete". H-723 built COPY-021. Make AC 4 match (or say which wins and file a builder item). Also COLL-109 (b)/(c) still name "Could fit in" / "Locked in": the build says "Your decks couldn't be read, so Decks that need this card isn't shown." (*default, proposed*) | SPEC-015 AC 4 and SPEC-007 COLL-109 agree with COPY-021 / COLL-117; spec validated | 0 | [[Validation H-751]] |
 | H-752 | P3 | builder | todo | H-723 | ui-engineer ([[Critique H-723 Collection Places]]) | Collection places polish: the card dialog's "Where your copies are" row actions (Move, Locked) are about 20 px tall, give them a 44 px target on phones; measure the rail's muted 12 px count text against 4.5:1 in light mode and fix if short | Both fixed with a test or recorded as kept in [[Collection Components]]; lint, build, tests green | 0 | [[Critique H-723 Collection Places]] |
 | H-753 | P3 | builder | todo | H-723, H-745 | builder (H-723) | Collection rail motion and loading: the active-bar slide between places ([[Brief H-707 Collection Folders]] §13, reduced motion = none) and rail skeleton rows while the folders load; not built in H-723. Wait for RJ's H-745 look in case the rail changes | Built per the brief with a test; lint, build, tests green | 0 | [[Collection Components]] |
