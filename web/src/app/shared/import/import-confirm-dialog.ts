@@ -115,6 +115,10 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
     }
   `,
   styles: `
+    /* H-762: 44px action buttons. */
+    .mat-mdc-dialog-actions .mat-mdc-button-base {
+      min-height: 44px;
+    }
     .line {
       margin-bottom: var(--space-3);
     }

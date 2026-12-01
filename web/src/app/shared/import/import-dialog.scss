@@ -146,6 +146,35 @@
   .mat-mdc-radio-button {
     /* label text is two lines: the option and its hint */
     align-items: flex-start;
+    /* H-762: a 44px row (the touch target is the row itself). */
+    min-height: 44px;
+  }
+
+  /* H-765: Material's 48px touch target hung 4px below the last 40px row and made the dialog content scroll for
+     nothing; the 44px row is the target now. */
+  .mat-mdc-radio-touch-target {
+    display: none;
+  }
+
+  .mdc-form-field {
+    min-height: 44px;
+  }
+}
+
+/* H-762: every button in the dialog's actions (list, review, deck review) is 44px tall. */
+.mat-mdc-dialog-actions .mat-mdc-button-base {
+  min-height: 44px;
+}
+
+/* H-765: at phone width the review's primary sits on its own row under Back / Cancel in both modes, so the buttons
+   don't move when "Add cards" and "Replace collection" swap. */
+@media (max-width: 40rem) {
+  .mat-mdc-dialog-actions {
+    flex-wrap: wrap;
+
+    .commit:not(.save-deck) {
+      flex: 1 0 100%;
+    }
   }
 }
 

@@ -194,13 +194,21 @@ export function hasFiles(event: DragEvent): boolean {
             [value]="mode()"
             (change)="mode.set($event.value)"
           >
-            <mat-radio-button value="add">
+            <mat-radio-button
+              value="add"
+              [aria-label]="words.add"
+              aria-describedby="import-mode-add-hint"
+            >
               <span class="mode-label">{{ words.add }}</span>
-              <span class="mode-hint">{{ words.addHint }}</span>
+              <span class="mode-hint" id="import-mode-add-hint">{{ words.addHint }}</span>
             </mat-radio-button>
-            <mat-radio-button value="replace">
+            <mat-radio-button
+              value="replace"
+              [aria-label]="words.replace"
+              aria-describedby="import-mode-replace-hint"
+            >
               <span class="mode-label">{{ words.replace }}</span>
-              <span class="mode-hint">{{ words.replaceHint }}</span>
+              <span class="mode-hint" id="import-mode-replace-hint">{{ words.replaceHint }}</span>
             </mat-radio-button>
           </mat-radio-group>
         }
@@ -552,10 +560,12 @@ export class ImportDialog {
   protected async commit(r: PreparedOk): Promise<void> {
     const committer = this.data.committer;
     if (!committer || this.busy()) return;
-    this.busy.set(true);
+    const mode = this.mode();
+    // H-764: Replace asks first; "Saving…" starts when the committer reports the confirmation answered yes.
+    if (mode === 'add') this.busy.set(true);
     this.submitError.set(null);
     try {
-      const out = await committer.commit(r, this.mode());
+      const out = await committer.commit(r, mode, { confirmed: () => this.busy.set(true) });
       if (out.status === 'written') this.dialogRef.close('committed');
       else if (out.status === 'error') this.submitError.set(out.message);
     } finally {

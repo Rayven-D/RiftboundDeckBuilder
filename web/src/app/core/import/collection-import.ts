@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import {
   CommitMode,
   CommitOutcome,
+  CommitHooks,
   ImportCommitter,
   PreparedImport,
   UNDO_TEXT,
@@ -107,7 +108,7 @@ export class CollectionImport implements ImportCommitter {
    * written as one change (COPY-105). On a written commit the notice with Undo shows (IMP-073) and an immediate sync
    * starts (SYNC-126 (a) 2); a failed write returns the error and shows nothing.
    */
-  async commit(prepared: PreparedOk, mode: CommitMode): Promise<CommitOutcome> {
+  async commit(prepared: PreparedOk, mode: CommitMode, hooks?: CommitHooks): Promise<CommitOutcome> {
     // H-679: imports stay sign-in only; guest test data never takes an import (the pages offer none).
     if (this.app.guest()) return { status: 'error', message: COMMIT_TEXT.failed };
     const pin = this.app.pin(); // H-681: the Undo belongs to this mode
@@ -138,6 +139,7 @@ export class CollectionImport implements ImportCommitter {
       });
       if (!answer) return { status: 'cancelled' };
       choice = answer.choice;
+      hooks?.confirmed?.(); // H-764: the dialog shows "Saving…" from here
     }
 
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile

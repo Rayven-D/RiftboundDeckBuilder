@@ -233,7 +233,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     click(f, 'Add cards');
     await settle(f);
     expect(close).toHaveBeenCalledWith('committed');
-    expect(commit).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ok' }), 'add');
+    expect(commit).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ok' }), 'add', expect.anything());
   });
 
   it('H-345 / IMP-072: while the commit runs the review button reads as disabled (aria-disabled) and a second press does nothing', async () => {
@@ -255,6 +255,66 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     release();
     await settle(f);
+  });
+
+  it('H-763 / IMP-049: each radio is named by its short label only and described by its hint; the group name is unchanged', async () => {
+    const { f } = withCommitter(vi.fn());
+    type(f, '1 Gust');
+    click(f, 'Continue');
+    await settle(f);
+    const radios = el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(radios[0].getAttribute('aria-label')).toBe('Add to your collection');
+    expect(radios[1].getAttribute('aria-label')).toBe('Replace your collection');
+    const hintOf = (r: HTMLInputElement) => el(f).querySelector(`#${r.getAttribute('aria-describedby')}`)!.textContent!.trim();
+    expect(hintOf(radios[0])).toBe('Adds these copies to the cards you already have.');
+    expect(hintOf(radios[1])).toBe('Your collection becomes exactly this list.');
+    expect(el(f).querySelector('mat-radio-group')!.getAttribute('aria-label')).toBe('How to add them');
+  });
+
+  it('H-764 / IMP-050: choosing Replace keeps "Replace collection" and no busy state until the confirmation is answered yes', async () => {
+    let confirmed!: () => void;
+    let release!: () => void;
+    const commit = vi.fn<ImportCommitter['commit']>(
+      (_p, _m, hooks) =>
+        new Promise((resolve) => {
+          confirmed = () => hooks?.confirmed?.();
+          release = () => resolve({ status: 'written' });
+        }),
+    );
+    const { f } = withCommitter(commit);
+    type(f, '1 Gust');
+    click(f, 'Continue');
+    await settle(f);
+    el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    await settle(f);
+    const btn = el(f).querySelector<HTMLButtonElement>('button.commit')!;
+    expect(btn.textContent!.trim()).toBe('Replace collection');
+    btn.click();
+    await settle(f);
+    // the confirmation is open: the button behind it still reads as ready
+    expect(btn.textContent!.trim()).toBe('Replace collection');
+    expect(btn.getAttribute('aria-disabled')).not.toBe('true');
+    confirmed();
+    await settle(f);
+    expect(btn.textContent!.trim()).toBe('Saving…');
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    release();
+    await settle(f);
+  });
+
+  it('H-764 / IMP-050: a cancelled Replace never shows Saving… and the button stays usable', async () => {
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'cancelled' });
+    const { f } = withCommitter(commit);
+    type(f, '1 Gust');
+    click(f, 'Continue');
+    await settle(f);
+    el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    await settle(f);
+    click(f, 'Replace collection');
+    await settle(f);
+    const btn = el(f).querySelector<HTMLButtonElement>('button.commit')!;
+    expect(btn.textContent!.trim()).toBe('Replace collection');
+    expect(btn.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('H-677: while Continue prepares the review, the button reads aria-disabled, stays focusable, and a second press does nothing', async () => {
