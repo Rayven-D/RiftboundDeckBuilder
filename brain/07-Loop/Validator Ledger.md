@@ -1,0 +1,19 @@
+---
+tags: [loop, validation]
+---
+# Validator Ledger
+
+One line per validation, appended by `/validate` (Step 3). [[Validator Lessons]] is learned from
+the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
+
+| Date | Item | Owner | Model | Verdict | Try | Categories | Lessons hit |
+|---|---|---|---|---|---|---|---|
+| 2026-11-30 | H-725 | spec-writer | sonnet | FAIL | try 1 | docs, pins | — |
+| 2026-11-30 | H-725 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-11-30 | H-721 | builder | sonnet | FAIL | try 1 | runtime | — |
+| 2026-11-30 | H-721 | builder | sonnet | PASS | try 2 | — | — |
+| 2026-11-30 | H-722 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-11-30 | H-723 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-01 | H-727 | builder | sonnet | PASS | try 1 | pins | L-001 |
+| 2026-12-01 | H-749 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-01 | H-730 | builder | sonnet | PASS | try 1 | — | L-001 |
