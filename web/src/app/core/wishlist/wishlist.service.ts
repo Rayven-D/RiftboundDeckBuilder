@@ -90,7 +90,7 @@ export class Wishlist {
     const w = await this.load();
     if (w === 'unreadable') return false;
     const decks = await this.app.stores.decks.list();
-    const next = setWant(w, id, want, decks, this.now());
+    const next = setWant(w, id, want, decks, this.now(), await this.app.stores.decks.unreadableIds());
     if (next !== w) await this.save(next);
     return true;
   }
@@ -104,7 +104,7 @@ export class Wishlist {
     const catalog = await this.catalog();
     if (w === 'unreadable' || !catalog) return 'unavailable';
     const decks = await this.app.stores.decks.list();
-    const r = setPrinting(w, id, choice, catalog, decks, this.now());
+    const r = setPrinting(w, id, choice, catalog, decks, this.now(), await this.app.stores.decks.unreadableIds());
     if (r.wishlist !== w) await this.save(r.wishlist);
     return { mergedInto: r.mergedInto, notice: r.notice };
   }
@@ -130,10 +130,11 @@ export class Wishlist {
   /**
    * WISH-050…056: Add missing on Deck detail, one click, one write, no dialog. `unavailable` carries the WISH-055 reason
    * (wishlist unreadable, folders unreadable (COPY-026), card data not loaded). Works on read-only decks (it doesn't
-   * change the deck).
+   * change the deck): the deck list leaves a newer record out (DECK-091), so the page passes it as `readOnlyDeck`.
    */
   async addMissing(
     deckId: string,
+    readOnlyDeck?: UserDeck,
   ): Promise<
     | { status: 'done'; result: AddMissingResult; notice: { kind: 'success' | 'info'; text: string }; undo: WishlistUndo }
     | { status: 'unavailable'; reason: string }
@@ -143,10 +144,15 @@ export class Wishlist {
     const input = await this.copies.input();
     if (!input) return { status: 'unavailable', reason: COPIES_UNREADABLE };
     if (!input.catalog) return { status: 'unavailable', reason: CARD_DATA_REASON };
-    const places = computePlaces(input);
-    const deck = input.decks.find((d) => d.id === deckId);
+    const extra = readOnlyDeck && !input.decks.some((d) => d.id === readOnlyDeck.id) ? readOnlyDeck : null;
+    const decks = extra ? [...input.decks, extra] : input.decks;
+    const places = computePlaces(
+      extra ? { ...input, decks, readOnlyDeckIds: new Set([...(input.readOnlyDeckIds ?? []), extra.id]) } : input,
+    );
+    const deck = decks.find((d) => d.id === deckId);
+    const keptDeckIds = await this.app.stores.decks.unreadableIds();
     const r = addMissing(
-      { wishlist: w, decks: input.decks, places, catalog: input.catalog, banStatus: () => 'unknown' },
+      { wishlist: w, decks, keptDeckIds, places, catalog: input.catalog, banStatus: () => 'unknown' },
       deckId,
       this.now(),
     );
@@ -180,7 +186,8 @@ export class Wishlist {
     }
     if (!w || !w.entries.length) return null;
     const noTags: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
-    const r = applyArrivals(w, before, after, tags ?? noTags, decks, this.now(), catalog);
+    const kept = await stores.decks.unreadableIds();
+    const r = applyArrivals(w, before, after, tags ?? noTags, decks, this.now(), catalog, kept);
     if (r.wishlist === w) return null;
     await stores.wishlist.save(r.wishlist);
     this.changed.next();

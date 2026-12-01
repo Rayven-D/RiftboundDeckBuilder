@@ -184,12 +184,13 @@ export function setWant(
   want: number,
   decks: readonly UserDeck[],
   now: IsoDateTime,
+  keptDeckIds: readonly string[] = [],
 ): StoredWishlist {
   const e = wishlist.entries.find((x) => x.id === id);
   if (!e) return wishlist;
   const w = Math.max(1, Math.min(WISH_MAX_WANT, Math.trunc(want)));
   if (w === e.want) return wishlist;
-  const next = written({ ...e, want: w, updatedAt: now }, decks);
+  const next = written({ ...e, want: w, updatedAt: now }, decks, deckIds(decks), existingDeckIds(decks, keptDeckIds));
   return withEntry(wishlist, next, now);
 }
 
@@ -206,6 +207,7 @@ export function setPrinting(
   catalog: CollectionCatalogView,
   decks: readonly UserDeck[],
   now: IsoDateTime,
+  keptDeckIds: readonly string[] = [],
 ): { wishlist: StoredWishlist; mergedInto: WishlistEntryId | null; notice: string | null } {
   const e = wishlist.entries.find((x) => x.id === id);
   const card = e ? catalog.cards[e.cardKey] : undefined;
@@ -222,6 +224,8 @@ export function setPrinting(
   const merged = written(
     { ...keep, anyPrinting, printingId, want: Math.min(WISH_MAX_WANT, keep.want + drop.want), fromDecks, updatedAt: now },
     decks,
+    deckIds(decks),
+    existingDeckIds(decks, keptDeckIds),
   );
   const label = anyPrinting ? 'Any printing' : (printingLabelOf(catalog, printingId) ?? printingId);
   return {
@@ -324,7 +328,7 @@ export function addMissing(
   const deck = input.decks.find((d) => d.id === deckId);
   const dp = input.places.byDeck[deckId];
   if (!deck || !dp || dp.locked) return { wishlist: input.wishlist, result };
-  const existing = new Set(input.decks.map((d) => d.id));
+  const existing = existingDeckIds(input.decks, input.keptDeckIds);
   const entries = [...input.wishlist.entries];
   const taken = takenIds(input.wishlist);
   const seen = new Set<CardKey>();
@@ -427,6 +431,7 @@ export function applyArrivals(
   decks: readonly UserDeck[],
   now: IsoDateTime,
   catalog: CollectionCatalogView | null = null,
+  keptDeckIds: readonly string[] = [],
 ): { wishlist: StoredWishlist; result: ArrivalResult } {
   const result: ArrivalResult = { changes: [], removedCount: 0 };
   const byCard = new Map<CardKey, WishlistEntry[]>();
@@ -438,7 +443,7 @@ export function applyArrivals(
   }
   if (!byCard.size) return { wishlist, result };
   const order = deckIds(decks);
-  const existing = new Set(decks.map((d) => d.id));
+  const existing = existingDeckIds(decks, keptDeckIds);
   const emptyCollection: StoredCollection = { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} };
   const was = before ?? emptyCollection;
   const updated = new Map<WishlistEntryId, WishlistEntry | null>();
@@ -528,12 +533,20 @@ export function mergeWishlist(local: StoredWishlist, cloud: StoredWishlist, now:
 // helpers
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * WISH-043: the decks that still exist, so their keys stay: the readable ones and `keptDeckIds`, the records the deck
+ * list leaves out because this version can't read them (a newer, read-only deck, DECK-091; H-758).
+ */
+function existingDeckIds(decks: readonly UserDeck[], keptDeckIds: readonly string[] = []): ReadonlySet<string> {
+  return new Set([...decks.map((d) => d.id), ...keptDeckIds]);
+}
+
 /** An entry as it is written: WISH-043 cap (Decks list order) and gone deck keys dropped. */
 function written(
   e: WishlistEntry,
   decks: readonly UserDeck[],
   order: readonly string[] = deckIds(decks),
-  existing: ReadonlySet<string> = new Set(decks.map((d) => d.id)),
+  existing: ReadonlySet<string> = existingDeckIds(decks),
 ): WishlistEntry {
   return dropGoneDecks(capFromDecks(e, order), existing);
 }

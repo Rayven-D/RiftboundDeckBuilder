@@ -25,6 +25,8 @@ import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
 import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
 import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
+import { COPIES_UNREADABLE } from '../../core/copies/copies.service';
+import { Wishlist } from '../../core/wishlist/wishlist.service';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 interface Setup {
@@ -643,23 +645,20 @@ describe('Deck detail (H-254)', () => {
       });
     });
 
-    it('H-461 (A13): both halves of Copy missing list are 44px tall on phones / touch (header split and the Missing copy), 40px on desktop', async () => {
+    it('H-461 (A13): both halves of Copy missing list are 44px tall on phones / touch (and, since H-729, at every width beside Add to wishlist)', async () => {
       const phone = await setup(URL_, { width: 'phone' });
       expect(q(phone, '.split-main')).toBeNull(); // the phone shows the copy button under the Missing list
       expect(q(phone, 'app-deck-missing .copy-main')).not.toBeNull();
-      const PHONE_OR_TOUCH = (m: string | null) => !!m && m.includes('pointer: coarse') && m.includes('max-width: 39.99rem');
-      // H-669: the header split button is gone; one copy control (app-deck-missing) at every width.
-      for (const [main, more] of [['copy-main', 'copy-more']]) {
-        const height = (cls: string, prop: string) =>
-          cssRules((s) => targets(s, cls))
-            .filter((r) => PHONE_OR_TOUCH(r.media))
-            .map((r) => r.style.getPropertyValue(prop).trim())
-            .find((v) => v !== '');
-        expect(height(main, '--mat-button-outlined-container-height')).toBe('44px');
-        expect(height(more, 'height')).toBe('44px');
-        // Desktop / fine pointer: no top-level height override on the main half (Material's 40px).
-        expect(cssRules((s) => targets(s, main)).filter((r) => r.media === null && r.style.getPropertyValue('--mat-button-outlined-container-height'))).toHaveLength(0);
-      }
+      // H-669: one copy control (app-deck-missing) at every width. H-729 (OWN-152, Brief H-708 §5): it is the same size
+      // as Add to wishlist, 44px high, with no media condition.
+      const height = (cls: string, prop: string) =>
+        cssRules((s) => targets(s, cls))
+          .filter((r) => r.media === null)
+          .map((r) => r.style.getPropertyValue(prop).trim())
+          .find((v) => v !== '');
+      expect(height('copy-main', '--mat-button-outlined-container-height')).toBe('44px');
+      expect(height('wishlist-add', '--mat-button-outlined-container-height')).toBe('44px');
+      expect(height('copy-more', 'height')).toBe('44px');
     });
 
     it('OWN-113: the dialog follows the deck and closes with "This card is no longer in this deck." when its card leaves', async () => {
@@ -1299,8 +1298,8 @@ describe('Deck detail (H-254)', () => {
       const head = q(h, '.tabpanel app-deck-missing .missing-head')!;
       expect(text(head.querySelector('h2'))).toBe('Missing · 11 copies');
       const order = Array.from(head.children).map((c) => c.tagName.toLowerCase() + '.' + c.className.split(' ')[0]);
-      expect(order).toEqual(['h2.missing-title', 'div.copy']);
-      expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options']);
+      expect(order).toEqual(['h2.missing-title', 'div.actions']);
+      expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options', 'Add missing cards to wishlist']);
       const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title'))[0].style;
       expect([st.getPropertyValue('display'), st.getPropertyValue('justify-content')]).toEqual(['flex', 'space-between']);
       expect(qa(h, '.tabpanel .copy-main')).toHaveLength(1);
@@ -1380,6 +1379,144 @@ describe('Deck detail (H-254)', () => {
       expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
       expect(text(root(h))).not.toContain("The ban list couldn't load");
       expect(text(q(h, '.legality'))).toBe('Not fully checked');
+    });
+  });
+
+  describe('Add to wishlist (H-729, OWN-152, WISH-050…056)', () => {
+    const JINX_ID = '0b7c0000-0000-4000-8000-0000000000c1';
+    const twoRush = (id: string, name: string) => makeDeck(id, name, { main: [['Lightning Rush', 2]] });
+    const addButton = (h: RouterTestingHarness) => q(h, '[data-test="add-to-wishlist"]');
+    const wishes = async () => ((await stores.wishlist.load())?.entries ?? []).map((e) => [e.cardKey, e.want, e.anyPrinting]);
+    const press = async (h: RouterTestingHarness) => {
+      addButton(h)!.click();
+      await settle(h);
+    };
+
+    it('SPEC-005 AC 68 / OWN-152 (b), (c), (e) / WISH-050…054: one press adds, a second adds nothing, a second deck sums to Want 4; the deck is unchanged', async () => {
+      const decks = [twoRush(JINX_ID, 'Jinx Aggro'), twoRush(DETAIL_DECK_ID, 'Kennen Tempo')];
+      const h = await setup(`/decks/${JINX_ID}`, { decks, owned: {} });
+      await openMissing(h);
+      const deckBefore = backend.get(`${STORAGE_KEYS.deckPrefix}${JINX_ID}`);
+      const foldersBefore = backend.get(STORAGE_KEYS.folders);
+      const button = addButton(h)!;
+      expect(text(button)).toBe('Add to wishlist');
+      expect(button.getAttribute('aria-label')).toBe('Add missing cards to wishlist');
+      expect(button.getAttribute('aria-disabled')).not.toBe('true');
+      // OWN-152 (a): on the Missing heading row, after Copy missing list.
+      expect(button.closest('.missing-head')).not.toBeNull();
+      expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
+      await press(h);
+      expect(dialogEl()).toBeNull(); // WISH-050: no dialog
+      expect(snack()).toBe('Added 2 copies of 1 card to your wishlist.');
+      expect(text(snackAction())).toBe('Undo');
+      expect(await wishes()).toEqual([['lightning rush', 2, true]]);
+      await press(h);
+      expect(snack()).toBe('Your wishlist already has every missing card from Jinx Aggro.');
+      expect(await wishes()).toEqual([['lightning rush', 2, true]]);
+      expect(backend.get(`${STORAGE_KEYS.deckPrefix}${JINX_ID}`)).toBe(deckBefore);
+      expect(backend.get(STORAGE_KEYS.folders)).toBe(foldersBefore);
+      await h.navigateByUrl(URL_);
+      await settle(h);
+      await openMissing(h);
+      await press(h);
+      expect(await wishes()).toEqual([['lightning rush', 4, true]]);
+    });
+
+    it('SPEC-016 AC 6 / WISH-051 / WISH-054 (a), (c): a free copy is left out and said so; Undo takes back what the press added', async () => {
+      const h = await setup(URL_, { decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')], owned: { 'Lightning Rush': 1 } });
+      await openMissing(h);
+      await press(h);
+      expect(snack()).toBe(
+        "Added 1 copy of 1 card to your wishlist. 1 missing copy wasn't added because you already have it free.",
+      );
+      expect(await wishes()).toEqual([['lightning rush', 1, true]]);
+      snackAction()!.click();
+      await settle(h);
+      expect(await wishes()).toEqual([]);
+    });
+
+    it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a complete deck has no button', async () => {
+      const h = await setup(URL_, { owned: DETAIL_ALL_OWNED });
+      await openMissing(h);
+      expect(addButton(h)).toBeNull();
+    });
+
+    it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a read-only deck missing 1 card shows the button and it works', async () => {
+      const newer = { ...makeDeck(DETAIL_DECK_ID, 'Kennen Tempo', { main: [['Lightning Rush', 1]] }), schemaVersion: 2 };
+      const key = `${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`;
+      const record = JSON.stringify(newer);
+      const h = await setup(URL_, { decks: [], owned: {}, raw: { [key]: record } });
+      expect(q(h, '#edit-cards-reason')).not.toBeNull(); // read-only
+      await openMissing(h);
+      await press(h);
+      expect(snack()).toBe('Added 1 copy of 1 card to your wishlist.');
+      expect(await wishes()).toEqual([['lightning rush', 1, true]]);
+      expect(backend.get(key)).toBe(record);
+    });
+
+    it('H-758 / WISH-052 / WISH-043: a read-only deck keeps what it added through another deck, the stepper, a Printing change and an import', async () => {
+      const RO_ID = '0b7c0000-0000-4000-8000-0000000000c2';
+      const newer = { ...makeDeck(RO_ID, 'Newer Deck', { main: [['Lightning Rush', 1]] }), schemaVersion: 2 };
+      const h = await setup(`/decks/${RO_ID}`, {
+        decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')],
+        owned: {},
+        raw: { [`${STORAGE_KEYS.deckPrefix}${RO_ID}`]: JSON.stringify(newer) },
+      });
+      const visit = async (url: string) => {
+        await h.navigateByUrl(url);
+        await settle(h);
+        await openMissing(h);
+        await press(h);
+      };
+      await openMissing(h);
+      await press(h);
+      await visit(URL_);
+      expect(await wishes()).toEqual([['lightning rush', 3, true]]);
+      await visit(`/decks/${RO_ID}`);
+      expect(snack()).toBe('Your wishlist already has every missing card from Newer Deck.');
+      expect(await wishes()).toEqual([['lightning rush', 3, true]]);
+
+      const wishlist = TestBed.inject(Wishlist);
+      const entry = async () => (await stores.wishlist.load())!.entries[0];
+      const { id } = await entry();
+      await wishlist.setWant(id, 4);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
+      const printingId = DETAIL_CATALOG.cards['lightning rush'].defaultPrintingId;
+      await wishlist.setPrinting(id, printingId);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
+      await wishlist.setPrinting(id, 'any');
+      const before = await stores.collection.load();
+      const after = makeInput(DETAIL_CATALOG, { owned: { 'Lightning Rush': 1 } }).collection;
+      await wishlist.applyImport(stores, before, after, null, await stores.decks.list(), DETAIL_CATALOG);
+      expect((await entry()).want).toBe(3);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
+    });
+
+    it('SPEC-005 AC 69 / WISH-055 / WISH-083: an unreadable wishlist keeps the button focusable; a press says why and writes nothing', async () => {
+      const record = JSON.stringify({ schemaVersion: 2, updatedAt: '', entries: [] });
+      const h = await setup(URL_, { raw: { [STORAGE_KEYS.wishlist]: record } });
+      await openMissing(h);
+      expect(addButton(h)!.getAttribute('aria-disabled')).toBe('true');
+      expect(addButton(h)!.hasAttribute('disabled')).toBe(false);
+      await press(h);
+      expect(snack()).toBe("Your wishlist couldn't be read, so cards can't be added right now.");
+      expect(backend.get(STORAGE_KEYS.wishlist)).toBe(record);
+    });
+
+    it('WISH-055: unreadable folders give the COPY-026 reason and write nothing', async () => {
+      const h = await setup(URL_, { raw: { [STORAGE_KEYS.folders]: '{not json' } });
+      await openMissing(h);
+      expect(addButton(h)!.getAttribute('aria-disabled')).toBe('true');
+      await press(h);
+      expect(snack()).toBe(COPIES_UNREADABLE);
+      expect(backend.get(STORAGE_KEYS.wishlist) ?? null).toBeNull();
+    });
+
+    it('OWN-152 (a): below 64rem the button sits under the missing list, after Copy missing list', async () => {
+      const h = await setup(URL_, { width: 'phone' });
+      const button = q(h, '.missing-flow [data-test="add-to-wishlist"]')!;
+      expect(button.closest('.missing-head')).toBeNull();
+      expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
     });
   });
 });

@@ -5,7 +5,7 @@
  * details order (AC 15), Remove with Undo (AC 12). No console errors.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 
 let empty: Seed;
@@ -194,5 +194,47 @@ test('AC 14 phone 375: a tile opens the H-698 sheet (handle, step bar); Back clo
   await expect(pane).toHaveCount(0);
   await expect(page).toHaveURL(/\/wishlist$/);
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('SPEC-005 ACs 68, 69 / OWN-152 (H-729): Add to wishlist sits by Copy missing list at every width, 44px; a press fills the Wishlist', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await seedStorage(page, empty);
+  const button = page.getByRole('button', { name: 'Add missing cards to wishlist' });
+  const copy = page.locator('app-deck-missing .copy-main');
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/decks/${OPEN_DECK_ID}`);
+    if (width >= 1024) await page.getByRole('tab', { name: 'Missing' }).click();
+    await expect(button).toBeVisible();
+    await expect(button).toHaveText('Add to wishlist');
+    const b = (await button.boundingBox())!;
+    const c = (await copy.boundingBox())!;
+    expect(b.height, `height at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(c.height).toBeGreaterThanOrEqual(44);
+    // Copy missing list first: on the same row to its left, or above it.
+    expect(c.y < b.y - 1 || c.x < b.x, `order at ${width}`).toBe(true);
+    // Stacked (a narrow row): the two end at the same right edge as the area.
+    const area = (await page.locator('app-deck-missing .actions').boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(area.x + area.width + 0.5);
+    if (c.y < b.y - 1) expect(Math.abs(b.x + b.width - (area.x + area.width))).toBeLessThan(1);
+    await expect(page.locator('app-deck-missing .missing-head')).toHaveCount(width >= 1024 ? 1 : 0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `horizontal scroll at ${width}`).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/h729-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/decks/${OPEN_DECK_ID}`);
+  await page.getByRole('tab', { name: 'Missing' }).click();
+  await button.click();
+  await expect(snack(page)).toContainText(/Added \d+ cop(y|ies) of \d+ cards? to your wishlist\./);
+  await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect(snack(page)).toContainText('Your wishlist already has every missing card from Generated Open.');
+  await page.goto('/wishlist');
+  await expect(tiles(page).first()).toBeVisible();
+  await expect(page.locator('app-wishlist-tile').first()).toContainText('Needed for');
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });

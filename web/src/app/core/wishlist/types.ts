@@ -9,6 +9,8 @@ import type { BanStatus, CollectionCatalogView } from '../decks/types';
 export interface WishlistInput {
   wishlist: StoredWishlist;
   decks: readonly UserDeck[];
+  /** H-758: ids of deck records that exist but aren't in `decks` (can't be read here); their `fromDecks` keys stay. */
+  keptDeckIds?: readonly string[];
   places: PlacesView;
   catalog: CollectionCatalogView;
   /** Standard, global, today (SPEC-002 `banStatus`); 'unknown' while ban data is not loaded (WISH-084). */

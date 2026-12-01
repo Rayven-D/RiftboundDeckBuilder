@@ -296,6 +296,11 @@ export class TrackedDeckStore implements DeckStore {
     return this.inner.get(id);
   }
 
+  /** Records that exist but can't be read (newer or damaged); `list()` leaves them out (H-758). */
+  unreadableIds(): Promise<string[]> {
+    return this.inner.unreadableIds();
+  }
+
   /** DECK-091 / OWN-064: newer-schema decks to show read-only; never written or synced (SYNC-033). */
   newerDecks(): Promise<UserDeck[]> {
     return this.inner.newerDecks?.() ?? Promise.resolve([]);
