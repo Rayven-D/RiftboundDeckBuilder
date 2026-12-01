@@ -1,0 +1,198 @@
+/**
+ * H-728 (SPEC-016 WISH-001…007, 020…034, 080…085; SPEC-010 SYNC-150 (h); Brief H-708 §10): the Wishlist page in a real
+ * browser on the Large test set (signed-in look, Firebase blocked). Phone tabs (five, "Events"), desktop tabs, the
+ * empty state and Add cards (AC 3, AC 19), the desktop sidebar, the tablet dialog and the phone sheet (AC 14), the
+ * details order (AC 15), Remove with Undo (AC 12). No console errors.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { generateLargeSample } from '../src/app/shared/collection/sample-data';
+
+let empty: Seed;
+let three: Seed;
+const cards = Object.values(generateLargeSample(5000).catalog.cards);
+
+test.beforeAll(async () => {
+  empty = await buildSeed();
+  three = await buildSeed({ wishlist: 3 });
+});
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+const snack = (page: Page) => page.locator('mat-snack-bar-container').last();
+const tiles = (page: Page) => page.locator('app-wishlist-tile button.tile');
+
+test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; Events opens Tournaments; desktop tabs', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await seedStorage(page, three);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto('/wishlist');
+    const bar = page.locator('nav.tab-bar');
+    const items = bar.locator('li');
+    await expect(items).toHaveCount(5);
+    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Events']);
+    // Five equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
+    const boxes = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    for (const w of boxes) expect(Math.abs(w - boxes[0])).toBeLessThan(1);
+    // 64 px each on a phone; a desktop browser's classic scrollbar takes 15 px of a 320 px window.
+    const room = await bar.locator('ul').evaluate((u) => u.getBoundingClientRect().width);
+    expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 5 - 0.5));
+    const cut = await bar.locator('.tab-label').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
+    expect(cut, `labels truncated at ${width}`).toBe(0);
+    // The active Wishlist tab: aria-current and the filled bookmark.
+    await expect(bar.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
+  }
+  await page.locator('nav.tab-bar').getByRole('link', { name: 'Events' }).click();
+  await expect(page).toHaveURL(/\/tournaments$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tournaments');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/wishlist');
+  await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Tournaments']);
+  await expect(page.locator('nav.site-nav').getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
+  // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards adds 1, then 2, to an Any entry', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedStorage(page, empty);
+  await page.goto('/wishlist');
+  await expect(page.getByRole('heading', { level: 2, name: 'Your wishlist is empty' })).toBeVisible();
+  await expect(page.locator('#wish-count')).toHaveCount(0);
+  await expect(page.locator('app-card-search')).toHaveCount(0);
+
+  const card = cards[0];
+  await page.getByRole('button', { name: 'Add cards' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Add cards' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('searchbox').or(dlg.getByRole('textbox')).first().fill(card.name);
+  const add = dlg.getByRole('button', { name: `Add ${card.name} to wishlist` });
+  await add.click();
+  await expect(dlg.getByRole('status').filter({ hasText: `Added ${card.name}.` })).toHaveCount(1);
+  await expect(dlg.locator('.badge').first()).toHaveText('Want 1');
+  await dlg.getByRole('button', { name: 'Close' }).click();
+  await expect(dlg).toBeHidden();
+  // Focus returns to Add cards (the title-row button now that the list has an entry).
+  await expect(page.getByRole('button', { name: 'Add cards' })).toBeFocused();
+
+  await expect(tiles(page)).toHaveCount(1);
+  await expect(page.locator('app-wishlist-tile .name')).toHaveText(card.name);
+  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 1');
+  await expect(page.locator('#wish-count')).toHaveText('1 card · 1 copy wanted');
+  await expect(tiles(page).first()).toHaveAccessibleName(new RegExp(`^${card.name}, any printing, want 1`));
+
+  await page.getByRole('button', { name: 'Add cards' }).click();
+  await dlg.getByRole('searchbox').or(dlg.getByRole('textbox')).first().fill(card.name);
+  await dlg.getByRole('button', { name: `Add ${card.name} to wishlist` }).click();
+  await expect(dlg.locator('.badge').first()).toHaveText('Want 2');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 2');
+  await expect(page.locator('#wish-count')).toHaveText('1 card · 2 copies wanted');
+  // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('AC 14 / AC 15 / AC 12 desktop 1440: first selected, ✕ hint, Enter focuses the sidebar, [ ] step, details order, Remove + Undo', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedStorage(page, three);
+  await page.goto('/wishlist');
+  await expect(tiles(page)).toHaveCount(3);
+  await expect(page.locator('#wish-count')).toHaveText('3 cards · 6 copies wanted');
+  // Recently added: the newest first (cards[0] was stamped now, the others earlier).
+  await expect(tiles(page).first()).toHaveAttribute('aria-current', 'true');
+  const side = page.getByRole('complementary', { name: 'Card details' });
+  await expect(side.getByRole('heading', { level: 2 })).toHaveText(cards[0].name);
+  // AC 15: the sections in the WISH-033 order.
+  await expect(side.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+  await expect(side.getByRole('combobox', { name: 'Printing' })).toHaveValue('any');
+  await expect(side.getByRole('button', { name: 'Remove from wishlist' })).toBeVisible();
+  // Grid columns: 4 beside the sidebar.
+  const cols = await page.locator('ul.grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  expect(cols).toBe(4);
+  // No focus trap: Tab leaves the sidebar.
+  await side.getByRole('button', { name: 'Clear selection' }).click();
+  await expect(side).toContainText('Select a card to see its details.');
+  await expect(page.locator('app-wishlist-tile button[aria-current]')).toHaveCount(0);
+
+  // Enter on a tile moves focus to the sidebar heading; a click doesn't.
+  await tiles(page).nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(side.getByRole('heading', { level: 2 })).toBeFocused();
+  await tiles(page).nth(2).click();
+  await expect(tiles(page).nth(2)).toBeFocused();
+  await expect(tiles(page).nth(2)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('[');
+  await expect(tiles(page).nth(1)).toHaveAttribute('aria-current', 'true');
+
+  // Stepper: + then − (want 2 → 3 → 2).
+  const name = await side.getByRole('heading', { level: 2 }).innerText();
+  await side.getByRole('button', { name: 'Want one more' }).click();
+  await expect(side.locator('app-wishlist-stepper .value')).toHaveText('Want 3');
+  await side.getByRole('button', { name: 'Want one fewer' }).click();
+  await expect(side.locator('app-wishlist-stepper .value')).toHaveText('Want 2');
+
+  // AC 12: Remove, no confirmation; the notice with Undo puts it back.
+  await side.getByRole('button', { name: 'Remove from wishlist' }).click();
+  await expect(tiles(page)).toHaveCount(2);
+  await expect(snack(page)).toContainText(`Removed ${name} from your wishlist.`);
+  await snack(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(tiles(page)).toHaveCount(3);
+  // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('AC 14 tablet 768: a tile opens the centred dialog with Previous / Next; Escape returns focus', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, three);
+  await page.goto('/wishlist');
+  await expect(page.getByRole('complementary', { name: 'Card details' })).toHaveCount(0);
+  await tiles(page).first().click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toHaveAccessibleName(cards[0].name);
+  await expect(dlg.getByRole('button', { name: 'Next card' }).first()).toBeVisible();
+  await expect(dlg.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+  // The blocked sync's "Couldn't sync" notice sits over the dialog head here, so step with `]` (WISH-034).
+  await page.keyboard.press(']');
+  await expect(dlg.getByRole('heading', { level: 2 })).toHaveText(cards[1].name);
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await expect(tiles(page).nth(1)).toBeFocused();
+  // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('AC 14 phone 375: a tile opens the H-698 sheet (handle, step bar); Back closes it and the URL stays', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 375, height: 780 });
+  await seedStorage(page, three);
+  await page.goto('/wishlist');
+  // Phone: Add cards is icon-only with its accessible name; 2 columns.
+  await expect(page.getByRole('button', { name: 'Add cards' })).toBeVisible();
+  const cols = await page.locator('ul.grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  expect(cols).toBe(2);
+  await tiles(page).first().click();
+  const pane = page.locator('.card-sheet-panel');
+  await expect(pane).toBeVisible();
+  await expect(pane.locator('.sheet-handle')).toBeVisible();
+  await expect(pane.locator('.step-bar')).toBeVisible();
+  await page.goBack();
+  await expect(pane).toHaveCount(0);
+  await expect(page).toHaveURL(/\/wishlist$/);
+  // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});

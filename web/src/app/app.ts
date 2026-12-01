@@ -11,6 +11,9 @@ import { Icon, IconName } from './shared/icon';
 interface NavItem {
   path: string;
   label: string;
+  /** WISH-002: only the Wishlist tab has an icon on the desktop tabs (outlined; `activeIcon` when active). */
+  icon?: IconName;
+  activeIcon?: IconName;
 }
 
 interface TabItem extends NavItem {
@@ -67,6 +70,7 @@ export class App {
   protected readonly nav: NavItem[] = [
     { path: '/decks', label: 'Decks' },
     { path: '/collection', label: 'Collection' },
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
     { path: '/tournaments', label: 'Tournaments' },
   ];
 
@@ -77,7 +81,9 @@ export class App {
   protected readonly tabs: TabItem[] = [
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
-    { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
+    // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h): five tabs; "Events" is Tournaments' phone label only.
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    { path: '/tournaments', label: 'Events', icon: 'trophy' },
   ];
 
   protected readonly accountTab = inject(AccountTab);

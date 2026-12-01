@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/collection/collection-gate').then((m) => m.CollectionGate),
   },
   {
+    // SPEC-016 WISH-001, WISH-003: the Wishlist, gated like Collection.
+    path: 'wishlist',
+    title: 'Wishlist · Rift Builder',
+    loadComponent: () => import('./pages/wishlist/wishlist-gate').then((m) => m.WishlistGate),
+  },
+  {
     path: 'decks',
     title: 'Decks · Rift Builder',
     loadComponent: () => import('./pages/decks/decks-page').then((m) => m.DecksPage),

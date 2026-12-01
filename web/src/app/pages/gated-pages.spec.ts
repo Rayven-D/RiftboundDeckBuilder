@@ -103,6 +103,41 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
     return { harness, el: harness.routeNativeElement as HTMLElement };
   }
 
+  describe('Wishlist (SPEC-016 WISH-003, AC 2)', () => {
+    it('WISH-003 / AC 2 signed out: the heading "Wishlist", then the shared sign-in panel; the page is not created, no Firebase', async () => {
+      setup();
+      const { el } = await open('/wishlist');
+      expect(TestBed.inject(Router).url).toBe('/wishlist');
+      expect(text(el.querySelector('header.page-header h1'))).toBe('Wishlist');
+      const panel = el.querySelector('app-sign-in-panel')!;
+      expect(text(panel.querySelector('p'))).toBe(GATE_TEXT.signedOut);
+      expect(el.querySelector('header.page-header')!.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(el.querySelector('app-wishlist-page')).toBeNull();
+      // No search bar, no sidebar, no Add cards (Brief H-708 §2.3).
+      expect(el.querySelector('app-card-search, aside')).toBeNull();
+      expect(buttons(el)).toEqual(['Sign in']);
+      expect(adapterLoads).toBe(0);
+    });
+
+    it('WISH-003 / AC 2 signed-out guest test data has no wishlist: the same panel shows', async () => {
+      setup();
+      expect(await TestBed.inject(GuestTestData).load('small')).toBe('ok');
+      const { el, harness } = await open('/wishlist');
+      harness.fixture.detectChanges();
+      expect(TestBed.inject(SignInGate).content()).toBe(true); // Collection would show its content…
+      expect(el.querySelector('app-sign-in-panel')).not.toBeNull(); // …the Wishlist doesn't
+      expect(el.querySelector('app-wishlist-page')).toBeNull();
+      expect(adapterLoads).toBe(0);
+    });
+
+    it('WISH-003 signed in (first sync done): the page itself', async () => {
+      setup(SYNCED);
+      const { el } = await open('/wishlist');
+      expect(el.querySelector('app-sign-in-panel')).toBeNull();
+      expect(el.querySelector('app-wishlist-page')).not.toBeNull();
+    });
+  });
+
   describe('every build (no sign-in flag, SYNC-001 / SYNC-007)', () => {
     it.each(GATED)('SYNC-009 / AC 46 / AC 26 signed out, %s keeps its URL and shows the signed-out line, no panel heading, and Sign in', async (url) => {
       setup();
@@ -361,9 +396,9 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const el = fixture.nativeElement as HTMLElement;
       const hrefs = (selector: string) =>
         Array.from(el.querySelectorAll(selector)).map((a) => a.getAttribute('href'));
-      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/tournaments']);
-      // The phone tab bar (H-085) has the same three tabs (SYNC-150: no Import tab), then the account (SYNC-150 g).
-      expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/tournaments']);
+      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+      // The phone tab bar (H-085) has the same four tabs (SYNC-150: no Import tab; WISH-001: Wishlist), then the account (SYNC-150 g).
+      expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
       expect(el.querySelector('header .import-action')).toBeNull();
       await vi.waitFor(() => {
         fixture.detectChanges();

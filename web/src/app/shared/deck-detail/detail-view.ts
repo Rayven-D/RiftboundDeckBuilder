@@ -15,6 +15,7 @@ import type {
   MissingLine,
   OwnedPrintingRow,
   OwnershipCard,
+  PlayableCard,
   UserDeck,
   ZoneSection,
 } from '../../core/decks';
@@ -322,9 +323,19 @@ export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
 }
 
 /** OWN-014 / OWN-060 card facts: "Spell · Spell", "Domains: Fury, Calm", "Energy 2 · Might 3"; null when absent. */
-export function cardFacts(card: OwnershipCard): { typeLine: string; domains: string; stats: string | null; text: string } | null {
-  const c = card.card;
-  if (!c) return null;
+export function cardFacts(card: OwnershipCard): CardFacts | null {
+  return card.card ? playableFacts(card.card) : null;
+}
+
+export interface CardFacts {
+  typeLine: string;
+  domains: string;
+  stats: string | null;
+  text: string;
+}
+
+/** The OWN-014 facts of one catalog card (also the Wishlist details' Card section, WISH-033 (g)). */
+export function playableFacts(c: PlayableCard): CardFacts {
   const category = c.category === 'unknown' ? 'Unknown' : c.category.charAt(0).toUpperCase() + c.category.slice(1);
   const domains = c.domains === null ? 'Domains: Unknown' : c.domains.length === 0 ? 'No domain' : `Domains: ${c.domains.join(', ')}`;
   const stats = (
