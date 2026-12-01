@@ -89,6 +89,7 @@
           [attr.data-group]="b.id"
           [disabled]="disabled()"
           [matMenuTriggerFor]="menu"
+          (menuOpened)="onMenuOpened(b.id)"
         >
           {{ b.label }}@if (n > 0) {<span class="n"> · {{ n }}</span>}<app-icon name="expand_more" />
         </button>

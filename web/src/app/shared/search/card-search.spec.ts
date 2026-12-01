@@ -9,6 +9,7 @@ import {
   emptyFilters,
   filterChips,
   filterParams,
+  filterRecord,
   matchItems,
   parseFilterParams,
   pruneFilters,
@@ -17,6 +18,7 @@ import {
   setDomainMode,
   showButtonText,
   toggleValue,
+  urlValue,
 } from './card-search';
 import { buttonCount, searchButtons } from './search-sections';
 import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
@@ -411,5 +413,24 @@ describe('SPEC-014 card search model (H-710)', () => {
     const before = JSON.stringify(inp.items);
     matchItems(inp, buildGroups(inp), { ...emptyFilters(), domain: { values: ['Fury'], mode: 'fits' }, text: 'a' });
     expect(JSON.stringify(inp.items)).toBe(before);
+  });
+});
+
+describe('H-744 a filter value with a comma survives the URL and the remembered state (SEARCH-070, SEARCH-071)', () => {
+  const kwCard = fixtureCard('Comma Card', { keywords: ['Fury, Fire', 'Shield'] });
+  const inp = input([kwCard]);
+  const groups = buildGroups(inp);
+
+  it('SEARCH-070: filterParams writes %2C inside the value, urlValue keeps the separating comma, parse reads it back', () => {
+    const f = { ...emptyFilters(), kw: { values: ['Fury, Fire', 'Shield'], mode: 'any' as const } };
+    const [[key, value]] = filterParams(f);
+    expect(key).toBe('kw');
+    expect(value).toBe('Fury%2C%20Fire,Shield');
+    expect(urlValue(value)).toBe('Fury%252C%2520Fire,Shield');
+    // `get` of a URL (one decode of the wire text) hands back `value`:
+    const wire = new URLSearchParams(`kw=${urlValue(value)}`);
+    expect(parseFilterParams((k) => wire.get(k), groups).filters.kw.values).toEqual(['Fury, Fire', 'Shield']);
+    expect(parseFilterParams((k) => filterRecord(f)[k] ?? null, groups).dropped).toBe(0);
+    expect(pruneFilters(f, groups).filters.kw.values).toEqual(['Fury, Fire', 'Shield']);
   });
 });

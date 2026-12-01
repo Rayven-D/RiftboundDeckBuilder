@@ -86,3 +86,57 @@ test('H-710 phone 390: the Filters sheet applies on Show, Back keeps the query',
   await page.screenshot({ path: test.info().outputPath('phone-chips.png') });
   expect(errors).toEqual([]);
 });
+
+/** WCAG relative luminance of an `rgb()` / `rgba()` string. */
+function luminance(rgb: string): number {
+  const [r, g, b] = (rgb.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test('H-744 /styleguide preview, dark and reduced motion: keyboard reaches Filter keywords, Escape returns focus, contrast holds', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/styleguide');
+  const bar = page.locator('app-styleguide-search app-card-search');
+  await bar.scrollIntoViewIfNeeded();
+  const groups = await bar.locator('.filter-button').evaluateAll((els) => els.map((e) => e.getAttribute('data-group')));
+  expect(groups).toEqual(['domain', 'cat', 'rarity', 'cost', 'might', 'set', 'kw', 'more']);
+
+  const kw = bar.locator('.filter-button[data-group="kw"]');
+  await kw.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.locator('.mat-mdc-menu-panel');
+  await expect(menu.getByRole('textbox', { name: 'Filter keywords' })).toBeFocused();
+  await page.keyboard.type('fury');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: 'Has any' })).toBeFocused(); // the first row after the field
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Fury, Fire/ })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(bar.getByRole('button', { name: 'Remove filter: Fury, Fire' })).toBeVisible();
+  await expect(page.locator('#sg-search-count')).toContainText('Showing 2 of 4');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(kw).toBeFocused();
+
+  // Reduced motion: no transition on the controls. Dark: text on its own background keeps 4.5:1.
+  const style = await kw.evaluate((e) => {
+    const cs = getComputedStyle(e);
+    return { color: cs.color, bg: cs.backgroundColor, t: cs.transitionDuration };
+  });
+  expect(style.t.split(',').every((d) => parseFloat(d) <= 0.01)).toBe(true);
+  const page_bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const bg = style.bg === 'rgba(0, 0, 0, 0)' ? page_bg : style.bg;
+  expect(contrast(style.color, bg)).toBeGreaterThanOrEqual(4.5);
+  expect(errors).toEqual([]);
+});

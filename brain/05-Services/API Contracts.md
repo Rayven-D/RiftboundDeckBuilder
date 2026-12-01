@@ -792,11 +792,14 @@ mode (H-728) reuse it unchanged.
   `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
   hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
   notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
-  H-742). A value containing a comma can't round-trip (values are split on `,` after decoding). `pruneFilters`
+  H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d
+  (`Fury%2C%20Fire,Shield`), `get` hands that text back and `parseFilterParams` decodes each token after splitting on `,`;
+  `urlValue(v)` is the one more encoding the Collection address bar gets, with the separating commas kept readable
+  (`kw=Fury%252C%2520Fire,Shield`). `pruneFilters`
   re-checks the query whenever the data changes (SEARCH-043). Collection applies URL / remembered filter params only
   once the card data (so the groups) is in, and keeps them in the URL meanwhile.
 - **Stored view state:** `StoredViewState` stays **schemaVersion 2**; the filters ride in `query.filters` as
-  `Record<SEARCH-070 key, decoded comma-joined value>`. An older record has none (= no filters), so no migration;
+  `Record<SEARCH-070 key, the `filterParams` value>` (tokens encoded, comma-joined; H-744, an older record with plain values reads the same). An older record has none (= no filters), so no migration;
   unknown keys or non-string values are ignored on load. (COLL-111 (g) left a bump to 3 to the builder; not needed.)
 - **Component** `app-card-search`: inputs `label`, `groups`, `sorts`, `disabled`, `phone`, `stuck`,
   `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count

@@ -201,9 +201,28 @@ export class CardSearchBar {
     this.filters.update((f) => ({ ...f, includeRulesText: !f.includeRulesText }));
   }
 
-  /** The keyword field types into itself: the menu's typeahead and its close-on-click never see it. */
+  /**
+   * The keyword field types into itself: the menu's typeahead and its close-on-click never see it. It is not a menu
+   * item, so the arrow keys could never reach it (H-744): the Keywords menu opens with focus in it, and ArrowDown moves
+   * on to the first row (Escape closes the menu as everywhere else).
+   */
   protected onKwKey(e: KeyboardEvent): void {
     if (e.key.length === 1) e.stopPropagation();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      // Material's own focusFirstItem does nothing while focus is already inside the panel; native focus syncs its keys.
+      (e.target as HTMLElement).closest('.mat-mdc-menu-panel')?.querySelector<HTMLElement>('[mat-menu-item]')?.focus();
+    }
+  }
+
+  /** The Keywords menu opens on its filter field (desktop), after Material has put focus on its first row. */
+  protected onMenuOpened(id: string): void {
+    if (id !== 'kw') return;
+    afterNextRender(
+      () => document.querySelector<HTMLInputElement>('.search-menu .menu-filter')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected stop(e: Event): void {
