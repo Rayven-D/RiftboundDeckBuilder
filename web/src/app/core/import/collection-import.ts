@@ -26,13 +26,16 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { refocusAfterDialog } from '../sync/sync.service';
 import { CardData } from '../cards/card-data';
-import { CollectionCatalogView, LockLoss, computeDeckPool, lockLosses } from '../decks';
-import { DeckLocks } from '../../shared/deck/deck-locks.service';
-import { LOCK_REMOVAL_TEXT } from '../../shared/deck/deck-locks';
+import type { CollectionCatalogView } from '../decks';
 import { StorageFullError } from '../storage/kv-backend';
 import { AppStores } from '../storage/app-stores';
+import type { BrowserStores } from '../storage/browser-stores';
 import { removeTestDecks } from '../test-data/test-data-ops';
 import { isTestDeck } from '../../shared/collection/test-data';
+import { Copies } from '../copies/copies.service';
+import { planRemoval, reverseMoves } from '../copies';
+import type { CopyMove, PlacesInput, RemovalChoice } from '../copies';
+import { CommitPlaces, REMOVAL_TEXT, placesKey, removalStep, removalWrite } from '../../shared/import/removal-step';
 
 /** IMP-074 (RJ confirmed 2026-11-25): the commit notice and its Undo stay 10 s. */
 export const COMMIT_NOTICE_MS = 10_000;
@@ -54,12 +57,15 @@ interface LastCommit {
   snapshotAt: string;
   /** H-681: the stores instance and mode the commit was written in; its Undo writes there only. */
   pin: ReturnType<AppStores['pin']>;
+  /** SPEC-015 COPY-064: the places the commit changed, restored by its Undo while nothing moved since; null = unknown. */
+  places: CommitPlaces | null;
 }
 
 /**
- * SPEC-003 Owned Cards Import commit and its Undo (IMP-049…052, IMP-072…075; SPEC-007 COLL-058, COLL-088, COLL-091).
- * App-level (root), so the commit notice and its Undo outlive the Collection page (IMP-074). Writes go through the
- * tracked stores only (SPEC-010 SYNC-031). Deck Import (SPEC-006, H-253) has its own save and never comes here.
+ * SPEC-003 Owned Cards Import commit and its Undo (IMP-049…052, IMP-072…075; SPEC-007 COLL-058, COLL-091; SPEC-015
+ * COPY-060…064). App-level (root), so the commit notice and its Undo outlive the Collection page (IMP-074). Writes go
+ * through the tracked stores only (SPEC-010 SYNC-031). Deck Import (SPEC-006, H-253) has its own save and never comes
+ * here.
  */
 @Injectable({ providedIn: 'root' })
 export class CollectionImport implements ImportCommitter {
@@ -68,7 +74,7 @@ export class CollectionImport implements ImportCommitter {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
   private readonly app = inject(AppStores);
-  private readonly deckLocks = inject(DeckLocks);
+  private readonly copies = inject(Copies);
 
   /** Emits after every commit or Undo this app wrote, so an open Collection refreshes in place (COLL-091, COLL-073). */
   readonly written = new Subject<void>();
@@ -90,10 +96,11 @@ export class CollectionImport implements ImportCommitter {
   }
 
   /**
-   * IMP-049…052 / IMP-072: Add at once; Replace after its IMP-050 confirmation, which lists the card-name locks it
-   * would unlock (IMP-050a, SHARE-087…090: free copies go first, so only locks it must take are listed). Confirm
-   * writes the collection and drops exactly those name locks. On a written commit the notice with Undo shows
-   * (IMP-073) and an immediate sync starts (SYNC-126 (a) 2); a failed write returns the error and shows nothing.
+   * IMP-049…052 / IMP-072: Add at once (its new copies land in Card Inbox and no deck takes them, COPY-060); Replace
+   * after its IMP-050 confirmation and, when Card Inbox can't cover what it removes, the step "Where should the rest
+   * come from?" (IMP-050a, IMP-050b; SPEC-015 COPY-061…063). The collection, the placements and any unlocks are
+   * written as one change (COPY-105). On a written commit the notice with Undo shows (IMP-073) and an immediate sync
+   * starts (SYNC-126 (a) 2); a failed write returns the error and shows nothing.
    */
   async commit(prepared: PreparedOk, mode: CommitMode): Promise<CommitOutcome> {
     // H-679: imports stay sign-in only; guest test data never takes an import (the pages offer none).
@@ -109,43 +116,58 @@ export class CollectionImport implements ImportCommitter {
     const after =
       mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at);
 
-    let losses: LockLoss[] = [];
+    // TEST-033: the test decks go in this commit, so they hold nothing to ask about (their copies count as Card Inbox).
+    const input = await this.placesInput(pin.stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
+    const plan = input ? planRemoval(input, after) : null;
+    let choice: RemovalChoice | null = null;
     if (mode === 'replace') {
       const nameOf = (k: string) => prepared.catalog.cards[k]?.name ?? k;
-      // TEST-033: the test decks go in this commit, so they are left out of the IMP-050a lines.
-      losses = await this.losses(before, after, prepared.catalog, { withoutTestDecks: true });
-      const ok = await confirmImport(this.dialog, {
+      const answer = await confirmImport(this.dialog, {
         title: COMMIT_TEXT.replaceTitle,
         text: replaceConfirmText(replaceChanges(before, after, nameOf)),
-        losses,
         confirm: COMMIT_TEXT.replaceConfirm,
+        removal: input && plan ? removalStep(input, plan, REMOVAL_TEXT.replaceContinue) : null,
       });
-      if (!ok) return { status: 'cancelled' };
+      if (!answer) return { status: 'cancelled' };
+      choice = answer.choice;
     }
 
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile
-    try {
+    const write = input && plan ? removalWrite(input, plan, choice) : { moves: [], unlockedDeckIds: [] };
+    const saveCollection = async () => {
       await pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace' });
-    } catch (err) {
-      return { status: 'error', message: writeError(err) };
-    }
-    await this.dropLosses(losses);
-    if (mode === 'replace') {
+      if (mode !== 'replace') return;
       // SPEC-013 TEST-033 / TEST-034 (H-233): the new collection's real `catalogVersion` ends the test state (and the
       // banner, with Remove), so the same commit removes the three test decks and their locks (a no-op when there
-      // are none). After the collection write, so a failed write leaves everything as it was. If this part fails the
-      // import still stands; a stray test deck is removed by the next Replace or Remove (TEST-034).
+      // are none). After the collection write, so a failed write leaves everything as it was, and inside the same
+      // held change, so the repair never sees test decks holding copies the collection no longer owns. If this part
+      // fails the import still stands; a stray test deck is removed by the next Replace or Remove (TEST-034).
       try {
         await removeTestDecks(this.stores, () => Date.now());
       } catch {
         // see above
       }
+    };
+    try {
+      if (input) {
+        await this.copies.writeWithCollection(
+          pin.stores,
+          input,
+          { moves: write.moves, unlock: write.unlockedDeckIds },
+          saveCollection,
+        );
+      } else {
+        await saveCollection(); // COPY-026: places unreadable; the load repair (COPY-065) settles them later
+      }
+    } catch (err) {
+      return { status: 'error', message: writeError(err) };
     }
     this.last = {
       pin,
       message: commitNotice(mode, prepared.resolved, after),
       commitAt: after.updatedAt,
       snapshotAt: before?.updatedAt ?? EMPTY_SNAPSHOT_AT,
+      places: input ? await this.commitPlaces(pin.stores, input, write.moves, write.unlockedDeckIds) : null,
     };
     this.written.next();
     this.showCommitNotice();
@@ -196,39 +218,59 @@ export class CollectionImport implements ImportCommitter {
     }
     const restore = snapshot!;
     const changed = changedSinceCommit(current, commit.commitAt);
-    const catalog = await this.cardData.loadCatalog();
-    const losses = catalog.status === 'ok' ? await this.losses(current, restore, catalog.catalog) : [];
-    // IMP-075 (a) / IMP-050a (b): the COLL-058 confirmation when the collection changed since the commit (with the
-    // lock lines inside); otherwise a confirmation only when a name lock would be unlocked (SHARE-088 wording).
-    if (changed || losses.length > 0) {
-      const ok = await confirmImport(
-        this.dialog,
-        changed
-          ? { title: UNDO_TEXT.confirmTitle, text: UNDO_TEXT.changedSince, losses, confirm: UNDO_TEXT.confirm }
-          : { title: LOCK_REMOVAL_TEXT.title, text: '', losses, confirm: LOCK_REMOVAL_TEXT.confirm },
-      );
+    const catalog = await this.cardData.loadCatalog().catch(() => null);
+    const input = await this.placesInput(stores, catalog?.status === 'ok' ? catalog.catalog : null);
+    // COPY-064: while nothing moved since the commit, Undo puts the places back as they were. Otherwise its removals
+    // take Card Inbox first and ask for the rest (COPY-061, COPY-062); copies it adds land in Card Inbox (COPY-060).
+    const samePlaces = !!input && !!commit.places && placesKey(input) === commit.places.key;
+    const plan = input && !samePlaces ? planRemoval(input, restore) : null;
+    const step = input && plan ? removalStep(input, plan, REMOVAL_TEXT.undoContinue) : null;
+    let choice: RemovalChoice | null = null;
+    // IMP-075 (a): the COLL-058 confirmation when the collection changed since the commit; then the removal step
+    // (IMP-050b, in its own dialog when there is no confirmation); with neither, Undo runs at once.
+    if (changed || step) {
+      const answer = await confirmImport(this.dialog, {
+        title: UNDO_TEXT.confirmTitle,
+        text: changed ? UNDO_TEXT.changedSince : '',
+        confirm: UNDO_TEXT.confirm,
+        confirmStep: changed,
+        removal: step,
+      });
       refocusAfterDialog(undefined);
-      if (!ok) {
+      if (!answer) {
         // (c) Cancel: nothing written, the commit notice again with a fresh 10 s.
         if (this.last === commit) this.showCommitNotice();
         return;
       }
+      choice = answer.choice;
     }
     if (!commit.pin.valid()) {
       notice(UNDO_TEXT.nothing); // H-681: the mode changed while the confirmation was open
       return;
     }
-    try {
+    let placesChange: { moves: readonly CopyMove[]; unlock?: readonly string[]; relock?: CommitPlaces['unlocked'] } = {
+      moves: [],
+    };
+    if (samePlaces && commit.places) {
+      placesChange = { moves: reverseMoves(commit.places.moves), relock: commit.places.unlocked };
+    } else if (input && plan) {
+      const w = removalWrite(input, plan, choice);
+      placesChange = { moves: w.moves, unlock: w.unlockedDeckIds };
+    }
+    const saveCollection = async () => {
       const latest = await stores.collection.load();
       await stores.collection.save(
         { ...restore, updatedAt: nextUpdatedAt(Date.now(), latest?.updatedAt) },
         { replace: true },
       );
+    };
+    try {
+      if (input) await this.copies.writeWithCollection(stores, input, placesChange, saveCollection);
+      else await saveCollection();
     } catch (err) {
       notice(err instanceof ReadOnlyAreaError ? err.message : UNDO_TEXT.failed, 'error');
       return;
     }
-    await this.dropLosses(losses);
     this.last = null; // (b) spent: Undo works once
     try {
       await stores.collection.clearPrevious();
@@ -241,51 +283,32 @@ export class CollectionImport implements ImportCommitter {
     this.app.majorAction(); // SYNC-126 (a) 3
   }
 
-  /**
-   * SHARE-088 Confirm: removes exactly the listed name locks after the collection write. Not a separate sync (the
-   * commit or Undo starts one). If it fails the collection change stands; the pool settles the short locks anyway
-   * (SHARE-090), so nothing shows them as locked.
-   */
-  private async dropLosses(losses: readonly LockLoss[]): Promise<void> {
-    try {
-      await this.deckLocks.dropLosses(losses, { sync: false });
-    } catch {
-      // see above
-    }
+  /** COPY-064: what the commit changed in places, and the places as it left them (null when they can't be read). */
+  private async commitPlaces(
+    stores: BrowserStores,
+    input: PlacesInput,
+    moves: readonly CopyMove[],
+    unlockedDeckIds: readonly string[],
+  ): Promise<CommitPlaces | null> {
+    const now = await this.copies.input(stores);
+    if (!now) return null;
+    const gone = new Set(unlockedDeckIds);
+    return { moves, unlocked: (input.locks?.locks ?? []).filter((l) => gone.has(l.deckId)), key: placesKey(now) };
   }
 
-  /** SPEC-008 `lockLosses(before, after)` over the shared pool (IMP-050a); empty when anything can't be read. */
-  private async losses(
-    before: StoredCollection | null,
-    after: StoredCollection,
-    catalog: CollectionCatalogView,
+  /** The places input on `stores` (SPEC-015); null when anything it needs can't be read (COPY-026). */
+  private async placesInput(
+    stores: BrowserStores,
+    catalog: CollectionCatalogView | null,
     opts: { withoutTestDecks?: boolean } = {},
-  ): Promise<LockLoss[]> {
-    try {
-      const [allDecks, locks, tags, printingCodes] = await Promise.all([
-        this.stores.decks.list(),
-        this.stores.locks.load(),
-        this.stores.tags.load(),
-        this.stores.printingCodes.load(),
-      ]);
-      if (!locks?.locks.length) return [];
-      const decks = opts.withoutTestDecks ? allDecks.filter((d) => !isTestDeck(d)) : allDecks;
-      const pool = (collection: StoredCollection) =>
-        computeDeckPool({
-          decks,
-          locks: locks.locks,
-          ownership: {
-            collection,
-            tags: tags ?? { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} },
-            printingCodes: printingCodes ?? { schemaVersion: 1, updatedAt: '', codes: {} },
-            catalog,
-          },
-        });
-      const empty: StoredCollection = { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} };
-      return lockLosses(pool(before ?? empty), pool(after));
-    } catch {
-      return [];
-    }
+  ): Promise<PlacesInput | null> {
+    const input = await this.copies.input(stores);
+    if (!input) return null;
+    return {
+      ...input,
+      catalog: catalog ?? input.catalog,
+      decks: opts.withoutTestDecks ? input.decks.filter((d) => !isTestDeck(d)) : input.decks,
+    };
   }
 }
 

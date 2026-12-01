@@ -163,3 +163,6 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 ## 2026-11-30: /board operator run closed (`loop/board-2026-11-30-1930`)
 - Operator mode (RJ 2026-11-30): one sub-session per item, sequential, operator picks the model (Sonnet for spec text and validators, Opus for builds). Done: H-725, H-721, H-722, H-723; all validator PASS.
 - RJ stopped the run for the day. Not started: H-724, H-726, H-727, H-749, H-728, H-729, H-730. Filed this run: H-749, H-751, H-752, H-753.
+
+## 2026-12-01 operator run (`loop/board-2026-12-01-0906`)
+- 2026-12-01 builder H-724 (import removal step): Replace and Undo take Card Inbox first, then "Where should the rest come from?" (IMP-050a, IMP-050b; COPY-061…064) as a second step of the confirmation dialog; collection, placements and unlocks written as one held change; Undo restores places when unchanged since the commit; old name-lock lines removed. Lint, build, 1941 unit tests green; validator PASS ([[Validation H-724]]). Defaults, proposed: step lives in the confirmation dialog (Undo: own dialog, no Back); Undo puts back locks the commit dropped.

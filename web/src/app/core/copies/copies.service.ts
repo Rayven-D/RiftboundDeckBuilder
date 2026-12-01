@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject, debounceTime } from 'rxjs';
-import type { CardKey, CopyKey, Folder, FolderIcon, StoredCollection, StoredDeckLocks, StoredFolders, UserDeck } from '../../shared/storage/records';
+import type { CardKey, CopyKey, DeckLock, Folder, FolderIcon, StoredCollection, StoredDeckLocks, StoredFolders, UserDeck } from '../../shared/storage/records';
+import type { BrowserStores } from '../storage/browser-stores';
 import { cryptoRandomInt } from '../../shared/storage/tag-id';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions } from '../../shared/sync/notice';
@@ -99,6 +100,17 @@ function placeNamer(input: PlacesInput): (p: PlaceRef) => string {
   return (p) => (p.kind === 'none' ? CARD_INBOX : p.kind === 'folder' ? (folders.get(p.folderId) ?? CARD_INBOX) : (decks.get(p.deckId) ?? ''));
 }
 
+/** The lock store after an import change: `unlock` dropped, `relock` put back (decks that still exist); null = unchanged. */
+function nextLocks(input: PlacesInput, unlock: readonly string[], relock: readonly DeckLock[], now: string): StoredDeckLocks | null {
+  if (!unlock.length && !relock.length) return null;
+  const base = input.locks ?? { schemaVersion: 3 as const, updatedAt: '', locks: [] };
+  const gone = new Set(unlock);
+  const locks = base.locks.filter((l) => !gone.has(l.deckId));
+  for (const l of relock) if (input.decks.some((d) => d.id === l.deckId) && !locks.some((x) => x.deckId === l.deckId)) locks.push(l);
+  if (locks.length === base.locks.length && locks.every((l, i) => l === base.locks[i])) return null;
+  return { ...base, updatedAt: now, locks };
+}
+
 function outcome(input: PlacesInput, result: AutoFillResult): FillOutcome {
   const name = placeNamer(input);
   const order = folderOrder(input.folders.folders).map((f) => f.id);
@@ -128,6 +140,7 @@ export class Copies {
   readonly changed = new Subject<void>();
 
   private running: Promise<void> | null = null;
+  private held = 0;
   private again = false;
   private watching = false;
 
@@ -141,6 +154,10 @@ export class Copies {
 
   /** Runs the migration or the repair once; concurrent calls coalesce into one more run. */
   settle(): Promise<void> {
+    if (this.held > 0) {
+      this.again = true; // runs when the held change is written (`whileHeld`)
+      return this.running ?? Promise.resolve();
+    }
     if (this.running) {
       this.again = true;
       return this.running;
@@ -158,8 +175,8 @@ export class Copies {
    * The current places input, or null when anything it needs can't be read (COPY-026: moves and auto-fill are then
    * unavailable). A missing record is an empty one.
    */
-  async input(): Promise<PlacesInput | null> {
-    const s = this.app.stores;
+  async input(stores: BrowserStores = this.app.stores): Promise<PlacesInput | null> {
+    const s = stores;
     try {
       const [collection, tags, decks, folders, locks] = await Promise.all([
         s.collection.load(),
@@ -457,6 +474,66 @@ export class Copies {
     const plan = planUndo(input, moves);
     if (plan.moves.length) await this.write(input, plan.moves);
     return { partial: plan.partial };
+  }
+
+  /**
+   * SPEC-003 IMP-050a / IMP-050b, SPEC-015 COPY-061…064, COPY-105: an import commit or its Undo writes the collection,
+   * the placements and any lock changes as **one change**: the decks, the folders record and the locks first, then
+   * `saveCollection`; when any write fails, what was already written is put back and the error is rethrown. The
+   * migration and the repair (COPY-065) are held back meanwhile, so they never see the change half written.
+   * `unlock`: decks that lose their lock (COPY-056); `relock`: locks an Undo puts back (COPY-064).
+   */
+  async writeWithCollection(
+    stores: BrowserStores,
+    input: PlacesInput,
+    change: { moves: readonly CopyMove[]; unlock?: readonly string[]; relock?: readonly DeckLock[] },
+    saveCollection: () => Promise<void>,
+  ): Promise<void> {
+    await this.whileHeld(async () => {
+      const now = this.now();
+      const applied = applyMoves({ folders: input.folders, decks: input.decks }, change.moves, now);
+      const before = new Map(input.decks.map((d) => [d.id, d] as const));
+      const done: UserDeck[] = [];
+      let foldersSaved = false;
+      let locksSaved = false;
+      const locks = nextLocks(input, change.unlock ?? [], change.relock ?? [], now);
+      try {
+        for (const d of applied.decks) {
+          if ((await stores.decks.update(d, d.updatedAt)) === 'conflict') throw new Error('conflict');
+          done.push(d);
+        }
+        if (applied.folders) {
+          await stores.folders.save(applied.folders);
+          foldersSaved = true;
+        }
+        if (locks) {
+          await stores.locks.save(locks);
+          locksSaved = true;
+        }
+        await saveCollection();
+      } catch (e) {
+        for (const d of done) await stores.decks.update(before.get(d.id)!, d.updatedAt).catch(() => undefined);
+        if (foldersSaved) await stores.folders.save(input.folders).catch(() => undefined);
+        if (locksSaved && input.locks) await stores.locks.save(input.locks).catch(() => undefined);
+        throw e;
+      }
+    });
+    this.changed.next();
+  }
+
+  /** Runs `fn` with the migration and the repair held back; they run once after it if a write asked for them. */
+  async whileHeld<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.running) await this.running;
+    this.held++;
+    try {
+      return await fn();
+    } finally {
+      this.held--;
+      if (this.held === 0 && this.again) {
+        this.again = false;
+        void this.settle();
+      }
+    }
   }
 
   /**
