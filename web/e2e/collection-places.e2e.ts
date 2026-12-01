@@ -94,7 +94,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   // COPY-015: Delete folder, lands on Card Inbox, Undo restores it.
   await page.getByRole('button', { name: 'Folder actions for Main binder' }).click();
   await page.getByRole('menuitem', { name: 'Delete folder' }).click();
-  const confirm = page.getByRole('dialog');
+  const confirm = page.getByRole('alertdialog'); // the shared confirm dialog (RJ 2026-12-01)
   await expect(confirm).toContainText('Delete Main binder?');
   await confirm.getByRole('button', { name: 'Delete folder' }).click();
   await expect(page).toHaveURL(/in=none/);

@@ -2,6 +2,7 @@ import { Subject } from 'rxjs';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { CardData, CatalogResult, DEV_SAMPLE_DECKS_KEY, DEV_SAMPLE_KEY } from '../../core/cards/card-data';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
@@ -122,6 +123,28 @@ describe('StyleguidePage Buttons section (H-102)', { timeout: PAGE_TIMEOUT }, ()
     const row = [...section.querySelectorAll('.dialog-actions button')];
     expect(row.map((b) => b.textContent!.trim())).toEqual(['Cancel', 'Delete account']);
     expect(row[1].classList.contains('danger')).toBe(true);
+  });
+
+  it('RJ 2026-12-01: the Dialogs section lists the sizes and opens the shell and the confirm dialog', async () => {
+    const { fixture } = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    const section = el.querySelector<HTMLElement>('section[aria-labelledby="sg-dialogs"]')!;
+    expect([...section.querySelectorAll('dt')].map((d) => d.textContent!.trim())).toEqual(['small', 'medium', 'large', 'wide']);
+    const press = (label: string) =>
+      [...section.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === label)!.click();
+    press('Shell with ✕');
+    fixture.detectChanges();
+    const shell = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    expect(shell.querySelector('.mat-mdc-dialog-title')!.textContent!.trim()).toBe('Dialog shell · medium');
+    expect(shell.querySelector('button.app-dialog-close')!.getAttribute('aria-label')).toBe('Close');
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    press('Confirm, danger');
+    fixture.detectChanges();
+    const confirm = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    expect(confirm.getAttribute('role')).toBe('alertdialog');
+    expect(confirm.querySelector('button.confirm')!.classList).toContain('danger');
+    TestBed.inject(MatDialog).closeAll();
   });
 });
 

@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import type { Folder, FolderIcon } from '../storage/records';
 import { Icon } from '../icon';
@@ -13,6 +13,7 @@ import {
   clampFolderName,
   duplicateWarning,
 } from './places-view';
+import { DialogShell } from '../dialog/dialog-shell';
 
 export interface FolderDialogData {
   /** The folder being edited (Rename, Change icon); absent = New folder. */
@@ -36,10 +37,9 @@ let seq = 0;
  */
 @Component({
   selector: 'app-folder-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatSlideToggle, Icon],
+  imports: [DialogShell, MatButton, MatSlideToggle, Icon],
   template: `
-    <h2 mat-dialog-title>{{ data.folder ? text.editTitle : text.newTitle }}</h2>
-    <mat-dialog-content>
+    <app-dialog-shell [title]="data.folder ? text.editTitle : text.newTitle">
       <form class="form" (submit)="$event.preventDefault(); submit()">
         <div class="field">
           <label class="label" [for]="ids.name">Name</label>
@@ -101,21 +101,21 @@ let seq = 0;
           <p class="help" [id]="ids.switchHelp">{{ useForDecks() ? text.helpOn : text.helpOff }}</p>
         </div>
       </form>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" (click)="ref.close()">Cancel</button>
-      <button
-        matButton="filled"
-        type="button"
-        class="primary"
-        [disabled]="!trimmed()"
-        disabledInteractive
-        [attr.aria-describedby]="!trimmed() ? ids.help : null"
-        (click)="submit()"
-      >
-        {{ data.folder ? text.save : text.create }}
-      </button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" (click)="ref.close()">Cancel</button>
+        <button
+          matButton="filled"
+          type="button"
+          class="primary"
+          [disabled]="!trimmed()"
+          disabledInteractive
+          [attr.aria-describedby]="!trimmed() ? ids.help : null"
+          (click)="submit()"
+        >
+          {{ data.folder ? text.save : text.create }}
+        </button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .form {

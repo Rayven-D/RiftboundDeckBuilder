@@ -18,7 +18,7 @@ import { ConfirmEmailDialog, SignInDialog, SignInDialogData } from './sync-dialo
 import { UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
 import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
-import { DIALOG_MOTION } from '../../shared/motion';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore }>;
 
@@ -231,7 +231,7 @@ export class SyncService {
       providers: enabledProviders(this.providers),
       sendEmailLink: (e) => this.sendEmailLink(e),
     };
-    const ref = this.dialog.open(SignInDialog, { ...DIALOG_MOTION, data, autoFocus: 'first-tabbable', restoreFocus: trigger ?? true });
+    const ref = this.dialog.open(SignInDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     const choice = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) refocusAfterDialog(trigger);
     if (choice === 'google' && this.providers.includes('google')) {
@@ -268,13 +268,7 @@ export class SyncService {
       ready: this.accountReady,
       save: (v) => this.saveUsername(v),
     };
-    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, {
-      ...DIALOG_MOTION,
-      data,
-      autoFocus: false,
-      restoreFocus: false,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, dialogConfig('small', { data, autoFocus: false, restoreFocus: false }));
     await firstValueFrom(ref.afterClosed());
     if (this.destroyed) return;
     // SYNC-150 (g): the header control at 40rem and wider, the phone tab below; only one of them is displayed.
@@ -324,12 +318,7 @@ export class SyncService {
    * (100vw - 32px under 600px) keeps it the Sign in dialog's width.
    */
   private async confirmEmail(): Promise<string | undefined> {
-    const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, {
-      ...DIALOG_MOTION,
-      autoFocus: 'first-tabbable',
-      restoreFocus: false,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, dialogConfig('small', { restoreFocus: false }));
     const email = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) focusDocumentStart();
     return email;

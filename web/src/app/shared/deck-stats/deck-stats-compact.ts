@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, output, type Signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogClose } from '@angular/material/dialog';
 import { barLevelLabel, segmentLine, statsSummary, STATS_TEXT, type DeckStats } from '../../core/decks/deck-stats';
-import { DIALOG_MOTION } from '../motion';
+import { DialogShell } from '../dialog/dialog-shell';
+import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
 import { DeckStatsSection } from './deck-stats';
 import { barHeightPercent, categoryFill } from './deck-stats-view';
@@ -65,15 +66,14 @@ export interface DeckStatsDialogData {
 /** RJ 2026-12-01: the full Deck stats (SPEC-005 OWN-130…138) in a dialog, opened from the compact card. */
 @Component({
   selector: 'app-deck-stats-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, DeckStatsSection],
+  imports: [DialogShell, MatDialogClose, MatButton, DeckStatsSection],
   template: `
-    <h2 mat-dialog-title>Deck stats</h2>
-    <mat-dialog-content>
+    <app-dialog-shell title="Deck stats">
       <app-deck-stats [stats]="data.stats()" [embedded]="true" />
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton="filled" type="button" mat-dialog-close>Close</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton="filled" type="button" mat-dialog-close>Close</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
 })
 export class DeckStatsDialog {
@@ -81,11 +81,5 @@ export class DeckStatsDialog {
 }
 
 export function openDeckStats(dialog: MatDialog, stats: Signal<DeckStats | null>) {
-  return dialog.open(DeckStatsDialog, {
-    ...DIALOG_MOTION,
-    data: { stats } satisfies DeckStatsDialogData,
-    width: '52rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    autoFocus: 'dialog',
-  });
+  return dialog.open(DeckStatsDialog, dialogConfig('wide', { data: { stats } satisfies DeckStatsDialogData, autoFocus: 'dialog' }));
 }

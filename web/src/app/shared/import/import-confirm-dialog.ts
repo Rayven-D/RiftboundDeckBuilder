@@ -3,15 +3,13 @@ import { MatButton, MatIconButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogActions,
-  MatDialogContent,
   MatDialogRef,
-  MatDialogTitle,
 } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import type { RemovalChoice } from '../../core/copies';
 import { Icon } from '../icon';
-import { DIALOG_MOTION } from '../motion';
+import { DialogShell } from '../dialog/dialog-shell';
+import { dialogConfig } from '../dialog/dialog-sizes';
 import {
   REMOVAL_TEXT,
   RemovalStep,
@@ -47,22 +45,20 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
  */
 @Component({
   selector: 'app-import-confirm-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatIconButton, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, Icon],
   template: `
     @if (step() === 'confirm') {
-      <h2 mat-dialog-title>{{ data.title }}</h2>
-      <mat-dialog-content>
+      <app-dialog-shell [title]="data.title">
         @if (data.text) {
           <p>{{ data.text }}</p>
         }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button matButton type="button" (click)="ref.close(null)">Cancel</button>
-        <button matButton="filled" type="button" (click)="confirm()">{{ data.confirm }}</button>
-      </mat-dialog-actions>
+        <ng-container dialogActions>
+          <button matButton type="button" (click)="ref.close(null)">Cancel</button>
+          <button matButton="filled" type="button" (click)="confirm()">{{ data.confirm }}</button>
+        </ng-container>
+      </app-dialog-shell>
     } @else {
-      <h2 mat-dialog-title>{{ text.title }}</h2>
-      <mat-dialog-content>
+      <app-dialog-shell [title]="text.title">
         @for (line of removal.lines; track $index; let i = $index) {
           <section class="line" [attr.aria-labelledby]="'removal-line-' + i">
             <p class="line-text" [id]="'removal-line-' + i">{{ line.text }}</p>
@@ -102,16 +98,16 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
         @if (unlocked().length) {
           <p class="unlocked">{{ unlockedLine() }}</p>
         }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button matButton type="button" class="suggested" (click)="useSuggested()">{{ text.useSuggested }}</button>
-        <span class="spacer"></span>
-        @if (hasConfirm) {
-          <button matButton type="button" (click)="step.set('confirm')">{{ text.back }}</button>
-        }
-        <button matButton type="button" (click)="ref.close(null)">{{ text.cancel }}</button>
-        <button matButton="filled" type="button" [disabled]="!complete()" (click)="finish()">{{ removal.continueLabel }}</button>
-      </mat-dialog-actions>
+        <ng-container dialogActions>
+          <button matButton type="button" class="suggested" (click)="useSuggested()">{{ text.useSuggested }}</button>
+          <span class="spacer"></span>
+          @if (hasConfirm) {
+            <button matButton type="button" (click)="step.set('confirm')">{{ text.back }}</button>
+          }
+          <button matButton type="button" (click)="ref.close(null)">{{ text.cancel }}</button>
+          <button matButton="filled" type="button" [disabled]="!complete()" (click)="finish()">{{ removal.continueLabel }}</button>
+        </ng-container>
+      </app-dialog-shell>
     }
   `,
   styles: `
@@ -189,12 +185,9 @@ export class ImportConfirmDialog {
 
 /** Opens the confirmation (and the removal step); resolves null on Cancel or Escape. */
 export async function confirmImport(dialog: MatDialog, data: ImportConfirmData): Promise<ImportConfirmResult> {
-  const ref = dialog.open<ImportConfirmDialog, ImportConfirmData, ImportConfirmResult>(ImportConfirmDialog, {
-    ...DIALOG_MOTION,
-    data,
-    width: data.removal ? '32rem' : '28rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    autoFocus: 'first-tabbable',
-  });
+  const ref = dialog.open<ImportConfirmDialog, ImportConfirmData, ImportConfirmResult>(
+    ImportConfirmDialog,
+    dialogConfig(data.removal ? 'medium' : 'small', { data }),
+  );
   return (await firstValueFrom(ref.afterClosed())) ?? null;
 }

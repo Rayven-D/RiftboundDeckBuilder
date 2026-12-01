@@ -56,6 +56,8 @@ See [[Design Direction]]: candidate visual directions awaiting RJ's choice, and 
 
 Routes: `/`, `/collection`, `/decks`, `/decks/:id`, `/tournaments`, `/styleguide`; `/import` is being removed and `/account` proposed ([[Brief H-175]]).
 
+- [[Dialog Conventions]]: the shared dialog shell, confirm dialog and sizes (RJ 2026-12-01, conventions *default, proposed*; spec text H-762).
+
 ## Engine
 Decks screens read the pure ownership engine in `web/src/app/core/decks/` (H-059): shared pool, lock
 checks, shortfalls, `computeDeckOwnership()` and `summarizeDeck()`. Types and notes:

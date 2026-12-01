@@ -8,7 +8,7 @@ import { TEST_DATA_ENABLED } from '../../core/test-data/test-data-flag';
 import { TEST_TEXT } from '../../shared/collection/test-data';
 import { noticeOptions } from '../../shared/sync/notice';
 import { TestLoadDialog, TestLoadDialogData } from './test-data-dialogs';
-import { DIALOG_MOTION } from '../../shared/motion';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /**
  * H-679: **Load test data** under Sign in on the signed-out panel of Collection and Decks (flag on, never for a lost
@@ -50,14 +50,7 @@ export class GuestLoad {
   protected open(e: Event): void {
     const opener = e.currentTarget as HTMLElement;
     const data: TestLoadDialogData = { replacing: false, guest: true, load: (set) => this.guest.load(set) };
-    const ref = this.dialog.open<TestLoadDialog, TestLoadDialogData, boolean>(TestLoadDialog, {
-      ...DIALOG_MOTION,
-      data,
-      width: '32rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'first-tabbable',
-      restoreFocus: false,
-    });
+    const ref = this.dialog.open<TestLoadDialog, TestLoadDialogData, boolean>(TestLoadDialog, dialogConfig('medium', { data, restoreFocus: false }));
     ref.afterClosed().subscribe((ok) => {
       if (this.appRef.destroyed) return; // app teardown closes every dialog
       if (ok) this.snackBar.open(TEST_TEXT.loaded, 'OK', noticeOptions('success'));
