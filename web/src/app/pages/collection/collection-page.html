@@ -355,6 +355,7 @@
             *cdkVirtualFor="let row of rows(); let r = index; templateCacheSize: 0"
             class="grid-row"
             [style.height.px]="rowHeight()"
+            [style.top.px]="r * rowHeight()"
           >
             @for (tile of row; track tile.entryId; let c = $index) {
               <app-collection-tile

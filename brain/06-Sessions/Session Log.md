@@ -198,3 +198,7 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 - Operator mode: one sub-session per item, sequential, all on Sonnet (spec text and a small polish; validators via `/validate`). Done, all PASS on attempt 1: H-754, H-760, H-751, H-759. No follow-up rows filed. Board trimmed first (10 done rows to the archive).
 - Stopped after 4 of 5 rounds: another session (Deck stats expansion UI) was editing `web/` in this checkout, so H-696 (Collection scroll measure) was not started, to avoid mixing its work. The run branch also carries `7853ead` (preview-channel note from another session).
 - Left from H-760: stale "always open" Deck stats wording in [[Brief H-731 Deck Stats Chart]] and [[API Contracts]] (Current State fixed here).
+
+## 2026-12-01 operator run 2 (`loop/board-2026-12-01-1516`)
+
+- H-696 (Collection scroll measure, Large 5,000 set at 390 px): PASS on try 1. Frames 0 over 100 ms, max 22 card nodes, list CLS was 7.6-31 and is now 0 (rows placed by index x row height). New `collection-scroll.e2e.ts`. [[Validation H-696]]

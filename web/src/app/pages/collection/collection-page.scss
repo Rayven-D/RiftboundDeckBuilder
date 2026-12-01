@@ -142,9 +142,18 @@
   padding-bottom: var(--gap);
   box-sizing: border-box;
   align-items: start;
+  // H-696: placed by its own index, not by the viewport's content-wrapper transform (which trails the scroll by a
+  // frame, so fast flicks showed as layout shifts, CLS > 0).
+  position: absolute;
+  inset-inline: 0;
 }
 
 cdk-virtual-scroll-viewport {
+  ::ng-deep .cdk-virtual-scroll-content-wrapper {
+    transform: none !important;
+    contain: none;
+  }
+
   display: block;
   // Let tile focus rings and hover shadows show past the row edges.
   overflow: visible;
