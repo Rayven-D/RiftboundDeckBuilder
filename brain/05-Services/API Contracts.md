@@ -377,7 +377,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 - **`repairAfterPull(input, now?)`** (`copies.service.ts`, pure): the COPY-065 repair wired as the sync engine's `EngineDeps.repairAfterPull` by `SyncService`; returns the changed records and the COPY-065 notice, or null.
 - **`Copies` service** (`core/copies/copies.service.ts`, root; started by the app shell): `settle()` runs the one-time migration (signed in: only after the first pull) with the COPY-094 notice and a SYNC-126 major action, else the COPY-065 repair with its notice; `input()` (null = unreadable, COPY-026); `fill(deckId, { only?, major? })` → `FillOutcome { result, moves, text(first), places() }` or `'unavailable'` (one write set, decks then folders, rolled back on failure); `undo(moves)` → `{ partial }`; **H-722:** `moveHere(deckId, cardKey, from)` → `{ taken, moves }` or `'unavailable'` (COPY-079 Move here: up to the deck's missing count, take order, never an excluded copy, never out of or into a locked / read-only deck); `holdDeleted(deck)` / `releaseDeleted(deckId)` (COPY-055: a deleted deck's copies are not free while its Undo window is open; `input()` lists it as a read-only deck); `changed` emits after every write. Notice texts `MIGRATION_NOTICE`, `REPAIR_NOTICE`, `PARTIAL_UNDO_NOTICE`, `COPIES_UNREADABLE` (COPY-026), `fillMovedNotice(n, deck, places)` (COPY-080), `CARD_INBOX`; `fillSources(moves, placeName, folderOrder)` in `notices.ts`.
 - **Deck side (H-722, SPEC-005 OWN-142…147, SPEC-006 DECK-119 / 132 / 140 / 083, SPEC-015 COPY-035, 052, 053, 077…081):** `FillNotices` (`shared/deck/fill-notices.ts`, root): `afterWrite(deckId, first, action?)` runs auto-fill after a deck write (editor Save, Restore, Fork, Duplicate, Import deck) and shows the COPY-035 notice, with **Undo** (10 s, `FILL_UNDO_MS`) when copies moved and the caller's own action (Open, View deck) beside it; `fillFree(deckId, deckName, only?)` (COPY-080); `moveHere(...)` ("Moved 1 copy of Ion Arc to Kennen Tempo.", COPY-023 wording). Two-action notices: `openTwoActionNotice(snackBar, message, action, extra, config)` and `NoticeData.extra` in `notice-snack-bar.ts`. Pure view: `deckCardCopies({ places, deckId, card, folders, tags, canMove, foldersUnreadable })` → `{ heldLine, keyLines, excludedHeldLine, shortfall[{ text, fill?, move?, placeName? }], notAvailable }` and `fillableCopies(places, deckId)` (`shared/deck-detail/copies-view.ts`); `DeckListEntry.freeHint` and `freeHintText(f)` (OWN-145); `DeleteDialogData.copies` and `deleteCopiesLine(n)` (COPY-055); `freeCopies` = held + free after the migration (COPY-077); `LOCK_TEXT.confirmBody` and `unlockedNotice` are the COPY-053 texts.
-- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the deck UI are built in H-722 (above); Collection places UI H-723; import removal step H-724; test data shape H-726.
+- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the deck UI are built in H-722 (above); Collection places UI H-723; import removal step H-724; test data shape H-726 (see "Test data on live").
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
@@ -1147,15 +1147,26 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   (`n` or null), `isTestCollection(c)` (≥ 1 card **and** the prefix; an empty collection never is),
   `TEST_DECK_IDS` (`00000000-0000-4000-8000-00000000000{1,2,3}`, same as `sampleDeckId(1…3)`), `isTestDeck(d)` (reserved
   id **and** the prefix, so the dev tool's `catalogVersion: 'sample'` decks are not test decks), `canLoadTestData(c)`,
-  `planTestLoad(sample, n, locks, nowIso)`, `planTestRemove(collection, decks, locks, nowIso, { removeCollection? })`,
-  and the spec strings `TEST_TEXT`.
+  `planTestLoad(sample, n, locks, nowIso, own?)` → `{ collection, decks (with copies), locks, folders }`,
+  `planTestRemove(collection, decks, locks, nowIso, { removeCollection?, folders? })`, `withoutTestFolders(record, now)`,
+  `TEST_FOLDER_IDS` (`f_test01`, `f_test02`), `isTestFolder(f)` (reserved id only; ids in `test-ids.ts`) and the spec
+  strings `TEST_TEXT`.
+- **SPEC-015 shape (H-726, TEST-026):** `placeTestCopies({ catalog, collection, decks, own? }, now)`
+  (`shared/collection/test-places.ts`, pure) fills the test decks in deck order with `autoFill` (COPY-033, from Card
+  Inbox only), then puts printings no deck or own folder holds into "Generated Binder" (4, used for decks) and
+  "Generated Box" (3, not). The user's own folders and decks are never changed and their copies count as taken.
+  `generateLargeSample(n)` returns decks with `copies`, `folders`, and `locks: DeckLock[]` (two). `copiesMigratedAt` is
+  the load time, or kept when the account already has one. *Default, proposed:* a test deck that can't get all its
+  copies (own places hold them) is not locked; test folders are added only up to the 100-folder limit (COPY-016).
 - **Operations** (`web/src/app/core/test-data/test-data-ops.ts`, over the **tracked** stores `collection`, `decks`,
-  `locks` only): `loadTestData(stores, 'small'|'large', now) → 'ok' | 'real-cards'` (decks by id: `create` when
+  `locks`, `folders` only; a Load or Remove is 6 writes): `loadTestData(stores, 'small'|'large', now) → 'ok' | 'real-cards'` (decks by id: `create` when
   missing, then always `update`, so a Load inside a just-removed deck's Undo window is still stamped; then the
-  collection `save(…, { replace: true })`, one `set()`; then the locks with the two test locks added);
+  collection `save(…, { replace: true })`, one `set()`; then the locks with the two test locks added; then the
+  folders record with the two test folders added);
   `removeTestData(stores, now)` (locks without the test ids, the test decks deleted (tombstones after the 10 s Undo
-  window), the collection saved with `cards: {}` and `catalogVersion: ""`: one `update()` with a tombstone per card);
-  `removeTestDecks(stores, now)`: the TEST-033 part for a Replace import (test decks and their locks only).
+  window), the folders record without the two test folders, the collection saved with `cards: {}` and `catalogVersion: ""`: one `update()` with a tombstone per card);
+  `removeTestDecks(stores, now)`: the TEST-033 part for a Replace import (test decks, their locks and the test
+  folders; the import's removal step plans without them).
   `CollectionImport.commit` calls it on **every Replace**, right after the collection write (H-233; a no-op without
   test decks, and it also clears a stray test deck, TEST-034); an Add never calls it (TEST-032 blocks Add first).
 - **Catalog** (`CardData.loadCatalog()`): reads the stored collection (`stores.raw.collection`, read only); with the

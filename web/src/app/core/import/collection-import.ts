@@ -31,7 +31,7 @@ import { StorageFullError } from '../storage/kv-backend';
 import { AppStores } from '../storage/app-stores';
 import type { BrowserStores } from '../storage/browser-stores';
 import { removeTestDecks } from '../test-data/test-data-ops';
-import { isTestDeck } from '../../shared/collection/test-data';
+import { isTestDeck, withoutTestFolders } from '../../shared/collection/test-data';
 import { Copies } from '../copies/copies.service';
 import { planRemoval, reverseMoves } from '../copies';
 import type { CopyMove, PlacesInput, RemovalChoice } from '../copies';
@@ -116,9 +116,12 @@ export class CollectionImport implements ImportCommitter {
     const after =
       mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at);
 
-    // TEST-033: the test decks go in this commit, so they hold nothing to ask about (their copies count as Card Inbox).
+    // TEST-033: the test decks and test folders go in this commit, so they hold nothing to ask about (their copies
+    // count as Card Inbox). The folders record that is written (and put back when a write fails) stays whole:
+    // `removeTestDecks` takes the test folders out after the collection write.
     const input = await this.placesInput(pin.stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
-    const plan = input ? planRemoval(input, after) : null;
+    const planInput = input && mode === 'replace' ? { ...input, folders: foldersWithoutTest(input.folders) } : input;
+    const plan = planInput ? planRemoval(planInput, after) : null;
     let choice: RemovalChoice | null = null;
     if (mode === 'replace') {
       const nameOf = (k: string) => prepared.catalog.cards[k]?.name ?? k;
@@ -126,14 +129,14 @@ export class CollectionImport implements ImportCommitter {
         title: COMMIT_TEXT.replaceTitle,
         text: replaceConfirmText(replaceChanges(before, after, nameOf)),
         confirm: COMMIT_TEXT.replaceConfirm,
-        removal: input && plan ? removalStep(input, plan, REMOVAL_TEXT.replaceContinue) : null,
+        removal: planInput && plan ? removalStep(planInput, plan, REMOVAL_TEXT.replaceContinue) : null,
       });
       if (!answer) return { status: 'cancelled' };
       choice = answer.choice;
     }
 
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile
-    const write = input && plan ? removalWrite(input, plan, choice) : { moves: [], unlockedDeckIds: [] };
+    const write = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
     const saveCollection = async () => {
       await pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace' });
       if (mode !== 'replace') return;
@@ -310,6 +313,11 @@ export class CollectionImport implements ImportCommitter {
       decks: opts.withoutTestDecks ? input.decks.filter((d) => !isTestDeck(d)) : input.decks,
     };
   }
+}
+
+/** The folders as a Replace import plans over them: without the two test folders (SPEC-013 TEST-033). */
+function foldersWithoutTest(folders: PlacesInput['folders']): PlacesInput['folders'] {
+  return withoutTestFolders(folders, folders.updatedAt) ?? folders;
 }
 
 function writeError(err: unknown): string {

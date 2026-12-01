@@ -44,7 +44,7 @@ async function setup(url: string, s: Setup = {}) {
   if (sample?.collection) await stores.raw.collection.save(sample.collection);
   for (const d of sample?.decks ?? []) await stores.raw.decks.put(d);
   if (sample?.locks)
-    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: sample.locks });
+    await stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: '', locks: sample.locks });
   if (s.corruptCollection) backend.set(STORAGE_KEYS.collection, '{not json');
   if (s.corruptLocks)
     backend.set(
@@ -261,7 +261,10 @@ describe('CollectionPage (H-086)', () => {
   });
 
   it('SHARE-061 S7 and COLL-008 S9: unreadable locks and missing ban data show their notices', async () => {
-    const h = await setup('/collection', { corruptLocks: true });
+    const s = generateLargeSample(30);
+    // Decks that hold no copies: any band would then be a lock band.
+    const sample = { ...s, decks: s.decks.map((d) => ({ ...d, copies: undefined })) };
+    const h = await setup('/collection', { corruptLocks: true, sample });
     const notices = [...el(h).querySelectorAll('.notice')].map((n) => n.textContent ?? '');
     expect(
       notices.some((n) =>

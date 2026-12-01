@@ -1,4 +1,3 @@
-import { deckLocksFrom } from '../../core/decks/copies-pool';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, inject, isDevMode, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
@@ -330,7 +329,7 @@ export class StyleguidePage {
     for (const d of await this.stores.raw.decks.list()) await this.stores.raw.decks.delete(d.id);
     for (const d of s.decks) await this.stores.raw.decks.put(d);
     localStorage.setItem(DEV_SAMPLE_DECKS_KEY, JSON.stringify(s.decks.map((d) => d.id)));
-    await this.stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: new Date().toISOString(), locks: deckLocksFrom(s.locks, s.decks) });
+    await this.stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: new Date().toISOString(), locks: s.locks });
   }
 
   private confirmReplace(): boolean {

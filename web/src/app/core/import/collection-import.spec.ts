@@ -281,7 +281,23 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
       expect(deckIds.filter((id) => TEST_DECK_IDS.includes(id))).toEqual([]);
       expect(deckIds).toContain('00000000-0000-4000-8000-0000000000aa');
       expect((await stores.locks.load())!.locks.map((l) => l.deckId)).toEqual(['00000000-0000-4000-8000-0000000000aa']);
+      // TEST-026 (e): the two test folders and their placements go too.
+      expect((await stores.folders.load())!.folders).toEqual([]);
+      expect((await stores.folders.load())!.placements).toEqual({});
       expect(snackText()).toBe('Collection replaced: 2 cards.');
+    });
+
+    it('TEST-033 / TEST-026 (e) a Replace over test data that fails to write leaves the test folders as they were', async () => {
+      const importer = setup();
+      await withTestData();
+      const before = await stores.folders.load();
+      expect(before!.folders).toHaveLength(2);
+      const p = await prepared(importer, '2 Gust');
+      vi.spyOn(stores.collection, 'save').mockRejectedValue(new Error('quota'));
+      const out = await commitWith(importer, p, 'replace', 'Replace');
+      expect(out.status).toBe('error');
+      expect((await stores.folders.load())!.folders).toEqual(before!.folders);
+      expect((await stores.folders.load())!.placements).toEqual(before!.placements);
     });
 
     it('TEST-033 the Replace confirmation does not warn about test decks, which go in the same commit', async () => {
