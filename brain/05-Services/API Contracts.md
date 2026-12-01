@@ -299,7 +299,7 @@ Notes for the UI:
   through `pin.stores` only while `valid()`, and close their notice on `ended`, so a guest record never reaches the
   account cache (and an account record never reaches guest stores or a signed-out cache).
 
-## Folders, deck copies and per-deck locks sync (SPEC-010 0.24 v0.22, SPEC-015 0.2; H-721)
+## Folders, deck copies and per-deck locks sync (SPEC-010 0.24 v0.22, SPEC-015 0.2.1; H-721)
 - **`users/{uid}/state/folders`** (SYNC-020): `{ schemaVersion: 1, updatedAt, syncedAt, folders, placements,
   copiesMigratedAt }`. `folders`: `FolderId` → `{ name, icon, useForDecks, createdAt, updatedAt }` (timestamps) or the
   tombstone `{ deleted: true, updatedAt }`. `placements`: `<folderId>|<cardKey>` (`placementKey` / `parsePlacementKey`
@@ -362,7 +362,7 @@ Notes for the UI:
 - **Measured (H-721, `locks-size.spec.ts`):** see the test output; 100 locked decks under 15 KB; 2,400 placements
   with 2 copy keys under 700 KB; the 6,000-placement cap with 2 keys under 1 MiB.
 
-## Physical copies engine (SPEC-015 0.2 COPY-001…107; SPEC-005 OWN-140, OWN-141; H-721)
+## Physical copies engine (SPEC-015 0.2.1 COPY-001…107; SPEC-005 OWN-140, OWN-141; H-721)
 Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, storage or clock.
 - **Stored shapes** (`shared/storage/records.ts`): `CopyKey` (`printingId` or `u`), `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders` (`schemaVersion: 1`, key `rift-builder.folders`), `UserDeck.copies?` / `copiesUpdatedAt?` (COPY-101), `DeckLock`, `StoredDeckLocks` **v3** (COPY-102). The SPEC-008 v2 record is now `StoredNameLocks` (migration input only). `LIMITS.maxFolders` 100, `maxFolderName` 40.
 - **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
