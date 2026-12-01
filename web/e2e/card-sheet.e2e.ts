@@ -242,8 +242,9 @@ test('AC 20 / S7: at 1440 the Collection dialog is the centred dialog as before 
   const pane = page.locator('.cdk-overlay-pane.card-dialog-panel');
   await expect(pane).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
-  const labels = await page.locator('app-card-dialog .head button:visible').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
-  expect(labels).toEqual(['Previous card', 'Next card', 'Close']);
+  // The pane shows a frame before the dialog's content renders, so the head buttons are polled for.
+  const head = page.locator('app-card-dialog .head button:visible');
+  await expect.poll(() => head.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Previous card', 'Next card', 'Close']);
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Close');
   const box = (await pane.boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - (720 - 7.5))).toBeLessThanOrEqual(1); // centred in the viewport minus the page scrollbar
@@ -358,13 +359,15 @@ test.describe('S6 swipe down from the body (RJ 2026-11-28), real touch', () => {
   test('upward and sideways drags in the body never move the sheet; a tap on a row still works', async ({ page }) => {
     await start(page, '/collection');
     await openCollectionCard(page);
-    await touch(page, 180, steps(600, 300, 10), 20); // upward: scrolls
+    // The setup drags hold still before lifting, so no fling is left running: Chromium can use the next tap to stop one
+    // (no click). In H-755 the sideways drag was the one that lost taps.
+    await touch(page, 180, [...steps(600, 300, 10), 300, 300], 40); // upward: scrolls
     await page.locator('app-card-dialog .sheet-body').evaluate((el) => el.scrollTo({ top: 0 }));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: 400 }] });
-    for (const [x, y] of [[90, 405], [140, 410], [220, 420], [300, 430]]) {
+    for (const [x, y] of [[90, 405], [140, 410], [220, 420], [300, 430], [300, 430], [300, 430]]) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
-      await page.waitForTimeout(20);
+      await page.waitForTimeout(40);
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
