@@ -203,3 +203,4 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 
 - H-696 (Collection scroll measure, Large 5,000 set at 390 px): PASS on try 1. Frames 0 over 100 ms, max 22 card nodes, list CLS was 7.6-31 and is now 0 (rows placed by index x row height). New `collection-scroll.e2e.ts`. [[Validation H-696]]
 - H-697 (signed-in import review pass, Firebase emulators, 1440/390 dark+light): PASS on try 1. Radio rows 40 px (60 px at 390); filed H-762..H-765 (44 px targets, radio names, Saving… too early, 4 px scrollbar/390 wrap). [[Validation H-697]]
+- H-732 (Firestore Data Shape refresh: deck history/copies, folders, wishlist; ~2,630 accounts per 1 GiB at a 90/10 mix; map-field index exemption covers subfields): PASS on try 2 (try 1: wrong "no last updated" claim, fixed; H-766 done). [[Validation H-732]]

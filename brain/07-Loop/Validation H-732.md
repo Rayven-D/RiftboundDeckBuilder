@@ -21,3 +21,19 @@
 ## Notes
 - The summary bullet above the refresh bullet still says storage holds about 7,000 accounts and SPEC-010 says "from about 6,600"; the refresh bullet discloses that the older figures exclude the new data, so not a failure.
 - Decision 1 still says Blaze at about 4,000 accounts; the refresh paragraph flags it as now above storage capacity, no edit made (RJ decision).
+
+## Retry 2
+
+2026-12-01 · H-732 · PASS (try 2) · live page re-fetch (quotas, storage-size, index-overview), grep for remaining "last updated" claims, diff vs HEAD scope, line endings, lessons L-001 to L-004
+
+| Check | Result |
+|---|---|
+| docs / source dates | PASS: all three pages fetched 2026-12-01 show "Last updated 2026-12-01 UTC"; lines 297 and 334 now state exactly that |
+| No other "no last updated" claim in the Refresh section | PASS: grep finds only line 56 (older section, read 2026-11-23, left deliberately) |
+| Diff vs HEAD | PASS: only the H-732 board row (todo to doing), lines 297 and 334 of the note, and H-766 (this validation) |
+| Line endings | PASS: unchanged from HEAD (note and board are LF in the repo) |
+| L-001 to L-004 | none in scope (no spec version bump, no web/ change, no AC list) |
+
+## Notes
+- Line 56 ("None showed a last updated date", read 2026-11-23) is unverifiable now and contradicts the live pages; it is the older section. Not a failure for H-766 (its Accept names the refresh section), but a researcher may reword it to "date not recorded".
+- H-766 satisfied by this fix and marked done.

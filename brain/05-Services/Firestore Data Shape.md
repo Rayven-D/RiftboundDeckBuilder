@@ -294,7 +294,7 @@ What makes the biggest difference: **debouncing saves** (each un-debounced +/−
 Layout additions (from [[Accounts and Sync]] 0.24): `users/{uid}/state/folders` (SYNC-020) and `users/{uid}/state/wishlist` (SYNC-021) join
 the `state` subcollection, so the same `state where syncedAt > cursor` query still covers them (a reopen stays 3 reads, a cold open reads
 the extra documents). The deck document gains optional `history`, `copies`, `copiesUpdatedAt`, `cardsEditedAt`, `forkedFrom` (SYNC-018 (a)).
-Document-size rules used below are the official ones in facts 6 and 7 (storage-size page, re-read 2026-12-01; still no "last updated" date).
+Document-size rules used below are the official ones in facts 6 and 7 (storage-size page, re-read 2026-12-01; the quotas, storage-size and index-overview pages each show "Last updated 2026-12-01 UTC", as fetched 2026-12-01).
 Each figure is labelled **measured** (a builder test, cited), **spec estimate** (SPEC-010 or the spec it cites, inputs shown) or **unverified**.
 
 | Item | Figure | Label | Inputs / source |
@@ -331,7 +331,7 @@ The history term assumes a **full 15-version window on every deck**, so these ar
 Blaze threshold in Decision 1 ("≈ 4,000 accounts") now sits **above** the free storage capacity (≈ 2,600 to 2,700 at the 90 / 10 mix), so storage, not daily reads or writes, becomes the first limit to approach on account count. This follows from the estimates above and should be re-checked once real accounts are measured.
 
 ### Index exemption on a map field: does it cover the subfields? (official, as of 2026-12-01)
-**Yes.** Source: https://firebase.google.com/docs/firestore/query-data/index-overview (read 2026-12-01; no "last updated" date shown):
+**Yes.** Source: https://firebase.google.com/docs/firestore/query-data/index-overview (read 2026-12-01; page shows "Last updated 2026-12-01 UTC"):
 - By default Firestore indexes each map subfield recursively and also indexes the whole map value.
 - An exemption on a map field applies to its subfields: they inherit its setting. You can still set an exemption on a specific subfield, and if you delete a subfield's exemption it inherits its parent's (or the database-wide default).
 - The page advises exempting a large map or array field you do not query, because it can approach the 40,000-index-entries-per-document limit (also quotas page, fact 4; 8 MiB of index entries per document).
