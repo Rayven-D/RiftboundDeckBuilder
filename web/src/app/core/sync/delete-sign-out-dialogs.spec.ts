@@ -29,7 +29,7 @@ const isDisabled = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-
 const flush = () => new Promise((r) => setTimeout(r));
 
 const DELETE_PARAGRAPH =
-  "This deletes your account and the collection, tags, decks and locks saved in it, including the copy on this device and on every other device that syncs it. This can't be undone.";
+  "This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, including the copy on this device and on every other device that syncs it. This can't be undone.";
 const STEP_1 = 'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.';
 
 describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {

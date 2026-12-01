@@ -550,8 +550,8 @@ let deleteDialogSeq = 0;
     <h2 mat-dialog-title>Delete your Rift Builder account?</h2>
     <mat-dialog-content>
       <p>
-        This deletes your account and the collection, tags, decks and locks saved in it, including the copy on
-        this device and on every other device that syncs it. This can't be undone.
+        This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it,
+        including the copy on this device and on every other device that syncs it. This can't be undone.
       </p>
       @if (signInFirst) {
         <!-- Plain body text, no role or live region: it is there from the start (Brief decisions 3-4). -->

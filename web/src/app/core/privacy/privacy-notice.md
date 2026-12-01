@@ -1,6 +1,6 @@
 # Privacy notice
 
-Effective 2026-11-25 · Last updated 2026-11-25
+Effective 2026-11-25 · Last updated 2026-12-01
 
 ## Who we are
 
@@ -65,7 +65,7 @@ Until you delete your account. When you sign out, the copy on your device is cle
 ## Your choices
 
 - Change what you store in the app at any time.
-- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, tags, decks and locks saved in it, on every device.
+- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.
 - For anything else, write to [riftbuilder.support@gmail.com](mailto:riftbuilder.support@gmail.com).
 
 ## Your rights (people in the EU and UK)
