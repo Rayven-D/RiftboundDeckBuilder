@@ -190,3 +190,4 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 ## 2026-12-01 operator run (`loop/board-2026-12-01-1420`)
 
 - H-754 (spec-writer): SPEC-013 [[Test Data]] 0.3.4. Load/Remove = 6 writes (7 after a build change), Remove 8 reads, ACs 28-31 for TEST-026/027, the three H-726 defaults and Remove with own placements recorded; validated PASS ([[Validation H-754]]).
+- H-760 (spec-writer): SPEC-005 [[Your Decks Ownership View]] 0.27. OWN-129 and AC 54 now describe the Deck detail header stats card and Expand dialog (RJ words quoted; card contents and 52rem dialog *default, proposed*), pins updated. PASS ([[Validation H-760]]). Stale "always open" wording left in Brief H-731, API Contracts, Current State.
