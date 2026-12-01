@@ -199,7 +199,7 @@ Notes are muted text under the part they belong to, never colour alone.
 Test on **1440, 1024, 768, 390 and 320**, dark and light, forced colors once, reduced motion once, with the fixture values (OWN-139).
 1. The six colours match §1 and exist as tokens; the contrast table in [[Design Direction]] is filled. Reviewer recomputes any three of them (method in §1) and gets the same ratios to 0.05.
 2. Each category shows its §2 pattern in the bar, legend swatch, list swatch, tooltip and table header; in a greyscale screenshot and in forced colors neighbouring segments are still told apart.
-3. Deck detail: the Deck stats section sits between the toolbar and the Legend and is expanded at 1440, 1024, 768 and 390, with no control that collapses it.
+3. Deck detail (SPEC-005 0.27, OWN-129): at 1440, 1024, 768 and 390 the deck shows a compact stats header card with an Expand button, and the fuller stats open in a dialog from that button; the stats are not an always-open section. Placement and contents follow OWN-129.
 4. Energy bars: always 1 to 8+ (and 0 only when present); each bar has its count above, level below; an empty level shows "0" and a baseline tick; heights share one scale; segments follow OWN-132 order and the 2 px gap shows.
 5. At 390 and 320 the bars and the stacked bar fit with no horizontal scroll; at 320 each column is ≥ 24 px wide; the legend wraps; the table scrolls inside its own region with the first column sticky.
 6. Hover shows the tooltip at once; moving into it keeps it open; Escape closes. Tap opens, tapping again or outside closes, tapping another bar moves it. Vertical scrolling over a bar still scrolls the page.

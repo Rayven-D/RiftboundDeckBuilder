@@ -35,3 +35,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-01 | H-763 | builder | sonnet | PASS | try 1 | — | L-002 |
 | 2026-12-01 | H-764 | builder | sonnet | PASS | try 1 | — | L-002 |
 | 2026-12-01 | H-765 | builder | sonnet | PASS | try 1 | — | L-002 |
+| 2026-12-01 | H-761 | spec-writer | sonnet | PASS | try 2 | docs | L-001, L-004 |
+| 2026-12-01 | H-768 | spec-writer | sonnet | PASS | try 1 | docs | L-001 |
