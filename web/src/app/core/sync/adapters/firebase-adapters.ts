@@ -53,6 +53,7 @@ import type {
   CloudFolder,
   CloudLock,
   CloudTag,
+  CloudWishlistEntry,
   CollectionDoc,
   DeckDoc,
   DeckDocLive,
@@ -67,6 +68,7 @@ import type {
   RemoteStore,
   StoredSyncLog,
   TagsDoc,
+  WishlistDoc,
 } from '../../../shared/sync/sync-types';
 import {
   PROVIDER_LABELS,
@@ -74,6 +76,7 @@ import {
   enabledProviders,
   isFolderTombstone,
   isTagTombstone,
+  isWishlistTombstone,
 } from '../../../shared/sync/sync-types';
 import { safeReturnPath } from '../../../shared/sync/return-path';
 
@@ -380,6 +383,25 @@ function writeFolder(f: CloudFolder): DocumentData {
   return { ...f, createdAt: toTs(f.createdAt), updatedAt: toTs(f.updatedAt) };
 }
 
+/** SYNC-021 (v0.23): an entry of `state/wishlist` (`createdAt` / `updatedAt` are timestamps; tombstone `{ deleted, updatedAt }`). */
+function readWishlistEntry(v: DocumentData): CloudWishlistEntry {
+  if (v['deleted'] === true) return { deleted: true, updatedAt: fromTs(v['updatedAt']) };
+  return {
+    cardKey: v['cardKey'],
+    printingId: v['printingId'],
+    anyPrinting: v['anyPrinting'],
+    want: v['want'],
+    fromDecks: v['fromDecks'] ?? {},
+    createdAt: fromTs(v['createdAt']),
+    updatedAt: fromTs(v['updatedAt']),
+  };
+}
+
+function writeWishlistEntry(e: CloudWishlistEntry): DocumentData {
+  if (isWishlistTombstone(e)) return { deleted: true, updatedAt: toTs(e.updatedAt) };
+  return { ...e, createdAt: toTs(e.createdAt), updatedAt: toTs(e.updatedAt) };
+}
+
 function readDeck(d: DocumentData): DeckDoc {
   const meta = readMeta(d);
   const createdAt = fromTs(d['createdAt']);
@@ -401,8 +423,11 @@ function writeDeck(d: DeckDoc): DocumentData {
   return out;
 }
 
-/** SYNC-010: the state documents (v0.22: `folders`), in SYNC-096 deletion order after the account and the decks. */
-export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders'] as const;
+/**
+ * SYNC-010: the state documents (v0.22: `folders`; v0.23: `wishlist`), in SYNC-096 deletion order after the account and
+ * the decks.
+ */
+export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const;
 
 export class FirestoreRemoteStore implements RemoteStore {
   constructor(private readonly db: Firestore) {}
@@ -480,6 +505,11 @@ export class FirestoreRemoteStore implements RemoteStore {
             placements: d['placements'] ?? {},
             copiesMigratedAt: migrated === null || migrated === undefined ? null : fromTs(migrated),
           };
+        } else if (s.id === 'wishlist') {
+          // SYNC-021 (v0.23): entries carry timestamps; `fromDecks` is a plain map.
+          const entries: WishlistDoc['entries'] = {};
+          for (const [k, v] of Object.entries((d['entries'] ?? {}) as Record<string, DocumentData>)) entries[k] = readWishlistEntry(v);
+          result.wishlist = { ...meta, entries };
         }
       }
       for (const s of decks.docs) {
@@ -605,6 +635,12 @@ export class FirestoreRemoteStore implements RemoteStore {
         ['folders', folders, f.purgeFolders],
         ['placements', f.placements as Record<string, DocumentData>, f.purgePlacements],
       ]);
+    }
+    if (ch.wishlist) {
+      // SYNC-021: one FieldPath per changed entry; each entry value is replaced whole (never a deep merge).
+      const w = ch.wishlist;
+      const entries = Object.fromEntries(Object.entries(w.entries).map(([k, v]) => [k, writeWishlistEntry(v)]));
+      mapWrite('wishlist', 'wishlist', w.replace, meta(w.updatedAt), [['entries', entries, w.purge]]);
     }
     if (ch.account && !ch.account.create) {
       // SYNC-012: updated with update(), never set().

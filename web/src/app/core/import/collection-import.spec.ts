@@ -392,3 +392,68 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     expect(await quantities()).toEqual({ gust: 1 });
   });
 });
+
+describe('SPEC-016 WISH-070…076 / SPEC-003 IMP-052, IMP-073, IMP-075 v0.19.1: the wishlist update on an import commit (H-727)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  const RUSH = 'lightning rush';
+  const GUST = 'gust';
+  async function wishFor(entries: Record<string, number>): Promise<void> {
+    await stores.wishlist.save({
+      schemaVersion: 1,
+      updatedAt: '2026-11-24T00:00:00.000Z',
+      entries: Object.entries(entries).map(([cardKey, want], i) => ({
+        id: `w_test0${i}`,
+        cardKey,
+        printingId: CATALOG.cards[cardKey].defaultPrintingId,
+        anyPrinting: true,
+        want,
+        fromDecks: {},
+        createdAt: `2026-11-24T00:00:0${i}.000Z`,
+        updatedAt: `2026-11-24T00:00:0${i}.000Z`,
+      })),
+    });
+  }
+  const wants = async () => Object.fromEntries(((await stores.wishlist.load())?.entries ?? []).map((e) => [e.cardKey, e.want]));
+
+  it('WISH-070 / WISH-074 an Add import counts entries down in the same save; entries that reach 0 leave and the commit notice says so', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 3, [GUST]: 5 });
+    const out = await commitWith(importer, await prepared(importer, '3 Lightning Rush\n2 Gust'), 'add');
+    expect(out).toEqual({ status: 'written' });
+    expect(await wants()).toEqual({ [GUST]: 3 });
+    expect(snackText()).toBe('Added 5 copies of 2 cards. 1 card left your wishlist: you have it now.');
+  });
+
+  it('WISH-074 entries that only count down are not announced', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 4 });
+    await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
+    expect(await wants()).toEqual({ [RUSH]: 3 });
+    expect(snackText()).toBe('Added 1 copy of 1 card.');
+  });
+
+  it('WISH-076 / IMP-075 the import Undo restores the entries the commit counted down or removed', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 3, [GUST]: 5 });
+    await commitWith(importer, await prepared(importer, '3 Lightning Rush\n2 Gust'), 'add');
+    snackAction()!.click();
+    await flush();
+    await flush();
+    expect(snackText()).toBe('Import undone.');
+    expect(await wants()).toEqual({ [RUSH]: 3, [GUST]: 5 });
+    expect(((await stores.wishlist.load())?.entries ?? []).map((e) => e.id).sort()).toEqual(['w_test00', 'w_test01']);
+  });
+
+  it('WISH-083 an unreadable wishlist is skipped and never written; the import still stands', async () => {
+    const importer = setup();
+    backend.set(STORAGE_KEYS.wishlist, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', entries: [] }));
+    const out = await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
+    expect(out).toEqual({ status: 'written' });
+    expect(snackText()).toBe('Added 1 copy of 1 card.');
+    expect(JSON.parse(backend.get(STORAGE_KEYS.wishlist)!).schemaVersion).toBe(2);
+  });
+});

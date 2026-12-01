@@ -5,6 +5,7 @@ import {
   DeckLockStore,
   DeckStore,
   FolderStore,
+  WishlistStore,
   EMPTY_SNAPSHOT_AT,
   IsoDateTime,
   LIMITS,
@@ -13,6 +14,7 @@ import {
   StoredDeckLocks,
   StoredDeckLocksV1,
   StoredFolders,
+  StoredWishlist,
   StoredNameLocks,
   StoredPrintingCodes,
   StoredTags,
@@ -37,6 +39,7 @@ export const STORAGE_KEYS = {
   tags: `${KEY_PREFIX}tags`,
   locks: `${KEY_PREFIX}locks`,
   folders: `${KEY_PREFIX}folders`,
+  wishlist: `${KEY_PREFIX}wishlist`,
   printingCodes: `${KEY_PREFIX}printingCodes`,
   viewState: `${KEY_PREFIX}viewState`,
   syncLog: `${KEY_PREFIX}syncLog`,
@@ -449,6 +452,25 @@ export class LocalFolderStore implements FolderStore {
   async save(f: StoredFolders): Promise<void> {
     assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.folders, [1], foldersShape));
     this.backend.set(STORAGE_KEYS.folders, JSON.stringify(f));
+  }
+}
+
+const wishlistShape = (v: Record<string, unknown>) => typeof v['updatedAt'] === 'string' && Array.isArray(v['entries']);
+
+/**
+ * SPEC-016 `WishlistStore` (`StoredWishlist`, `schemaVersion: 1`, WISH-090). A newer or damaged record throws on load
+ * and is never overwritten (WISH-083).
+ */
+export class LocalWishlistStore implements WishlistStore {
+  constructor(private readonly backend: KeyValueBackend) {}
+
+  async load(): Promise<StoredWishlist | null> {
+    return readVersioned<StoredWishlist>(this.backend, STORAGE_KEYS.wishlist, [1], wishlistShape);
+  }
+
+  async save(w: StoredWishlist): Promise<void> {
+    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.wishlist, [1], wishlistShape));
+    this.backend.set(STORAGE_KEYS.wishlist, JSON.stringify(w));
   }
 }
 

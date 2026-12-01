@@ -36,6 +36,8 @@ import { Copies } from '../copies/copies.service';
 import { planRemoval, reverseMoves } from '../copies';
 import type { CopyMove, PlacesInput, RemovalChoice } from '../copies';
 import { CommitPlaces, REMOVAL_TEXT, placesKey, removalStep, removalWrite } from '../../shared/import/removal-step';
+import { ImportWishlistChange, Wishlist } from '../wishlist/wishlist.service';
+import { wishlistLeftSentence } from '../wishlist/wishlist';
 
 /** IMP-074 (RJ confirmed 2026-11-25): the commit notice and its Undo stay 10 s. */
 export const COMMIT_NOTICE_MS = 10_000;
@@ -59,6 +61,8 @@ interface LastCommit {
   pin: ReturnType<AppStores['pin']>;
   /** SPEC-015 COPY-064: the places the commit changed, restored by its Undo while nothing moved since; null = unknown. */
   places: CommitPlaces | null;
+  /** SPEC-016 WISH-076: the wishlist entries the commit counted down or removed (IMP-052 v0.19.1); null = none. */
+  wishlist: ImportWishlistChange | null;
 }
 
 /**
@@ -75,6 +79,7 @@ export class CollectionImport implements ImportCommitter {
   private readonly snackBar = injectNotices();
   private readonly app = inject(AppStores);
   private readonly copies = inject(Copies);
+  private readonly wishlist = inject(Wishlist);
 
   /** Emits after every commit or Undo this app wrote, so an open Collection refreshes in place (COLL-091, COLL-073). */
   readonly written = new Subject<void>();
@@ -137,8 +142,11 @@ export class CollectionImport implements ImportCommitter {
 
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile
     const write = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
+    let wish = null as ImportWishlistChange | null;
     const saveCollection = async () => {
       await pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace' });
+      // SPEC-016 WISH-070: the automatic update, in the same local save as the collection change, before the notice.
+      wish = await this.wishlistArrivals(pin.stores, before, after, prepared.catalog);
       if (mode !== 'replace') return;
       // SPEC-013 TEST-033 / TEST-034 (H-233): the new collection's real `catalogVersion` ends the test state (and the
       // banner, with Remove), so the same commit removes the three test decks and their locks (a no-op when there
@@ -167,10 +175,11 @@ export class CollectionImport implements ImportCommitter {
     }
     this.last = {
       pin,
-      message: commitNotice(mode, prepared.resolved, after),
+      message: commitNotice(mode, prepared.resolved, after) + wishlistLeftSentence(wish?.removedCount ?? 0),
       commitAt: after.updatedAt,
       snapshotAt: before?.updatedAt ?? EMPTY_SNAPSHOT_AT,
       places: input ? await this.commitPlaces(pin.stores, input, write.moves, write.unlockedDeckIds) : null,
+      wishlist: wish,
     };
     this.written.next();
     this.showCommitNotice();
@@ -266,6 +275,8 @@ export class CollectionImport implements ImportCommitter {
         { ...restore, updatedAt: nextUpdatedAt(Date.now(), latest?.updatedAt) },
         { replace: true },
       );
+      // WISH-076: the entries the commit counted down or removed come back, each when unchanged since.
+      if (commit.wishlist) await this.wishlist.undoImport(stores, commit.wishlist).catch(() => undefined);
     };
     try {
       if (input) await this.copies.writeWithCollection(stores, input, placesChange, saveCollection);
@@ -284,6 +295,24 @@ export class CollectionImport implements ImportCommitter {
     // IMP-075 (b) v0.16: just "Import undone." (no per-deck notice after it any more).
     notice(UNDO_TEXT.undone);
     this.app.majorAction(); // SYNC-126 (a) 3
+  }
+
+  /**
+   * WISH-070…073: the wishlist's automatic update for this commit (skipped while the wishlist can't be read, WISH-083).
+   * A failure never fails the import: the collection is already written.
+   */
+  private async wishlistArrivals(
+    stores: BrowserStores,
+    before: StoredCollection | null,
+    after: StoredCollection,
+    catalog: CollectionCatalogView,
+  ): Promise<ImportWishlistChange | null> {
+    try {
+      const [tags, decks] = await Promise.all([stores.tags.load().catch(() => null), stores.decks.list()]);
+      return await this.wishlist.applyImport(stores, before, after, tags, decks, catalog);
+    } catch {
+      return null;
+    }
   }
 
   /** COPY-064: what the commit changed in places, and the places as it left them (null when they can't be read). */

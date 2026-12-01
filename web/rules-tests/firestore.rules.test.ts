@@ -69,6 +69,22 @@ const foldersDoc = () => ({
   placements: { "f_Bnd001|kai'sa, survivor": { c: { 'OGN-012': 2, u: 1 }, t: 1 }, 'f_Old001|gust': { c: {}, t: 2 } },
   copiesMigratedAt: T,
 });
+// SYNC-021 (v0.23): wishlist entries (live or tombstone), keyed by `w_` + 6 characters.
+const wishlistDoc = () => ({
+  ...meta(),
+  entries: {
+    w_a1B2c3: {
+      cardKey: 'ion arc',
+      printingId: 'OGN-012',
+      anyPrinting: true,
+      want: 2,
+      fromDecks: { [DECK]: 2 },
+      createdAt: T,
+      updatedAt: T,
+    },
+    w_Old001: { deleted: true, updatedAt: T },
+  },
+});
 const card = (n: number) => ({ cardKey: `card ${n}`, name: `Card ${n}`, qty: 1 });
 const liveDeck = (over: Record<string, unknown> = {}) => ({
   ...meta(),
@@ -96,6 +112,7 @@ const PATHS = [
   'users/uA/state/tags',
   'users/uA/state/locks',
   'users/uA/state/folders',
+  'users/uA/state/wishlist',
   `users/uA/decks/${DECK}`,
 ];
 const VALID: Record<string, () => Record<string, unknown>> = {
@@ -104,6 +121,7 @@ const VALID: Record<string, () => Record<string, unknown>> = {
   'users/uA/state/tags': tagsDoc,
   'users/uA/state/locks': locksDoc,
   'users/uA/state/folders': foldersDoc,
+  'users/uA/state/wishlist': wishlistDoc,
   [`users/uA/decks/${DECK}`]: liveDeck,
 };
 
@@ -401,6 +419,43 @@ describe('SYNC-112 field validation', () => {
         serverTimestamp(),
       ),
     );
+  });
+
+  it('SPEC-010 AC 98 / SYNC-021 the wishlist: a live entry and a tombstone are allowed, and a FieldPath update of one entry', async () => {
+    const a = db('uA');
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/wishlist'), wishlistDoc()));
+    await assertSucceeds(
+      updateDoc(
+        ref(a, 'users/uA/state/wishlist'),
+        new FieldPath('entries', 'w_a1B2c3'),
+        { cardKey: 'ion arc', printingId: 'OGN-012', anyPrinting: true, want: 3, fromDecks: {}, createdAt: T, updatedAt: T },
+        new FieldPath('updatedAt'),
+        T,
+        new FieldPath('syncedAt'),
+        serverTimestamp(),
+      ),
+    );
+  });
+
+  it('SPEC-010 AC 98 / SYNC-112 the wishlist: 2000 entries pass, 2001 fail; an extra key, schemaVersion 2, a client syncedAt or no entries map are denied', async () => {
+    const a = db('uA');
+    const entries = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`w_${String(i).padStart(6, '0')}`, { deleted: true, updatedAt: T }]));
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), entries: entries(2000) }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), entries: entries(2001) }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), extra: true }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), schemaVersion: 2 }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), syncedAt: Timestamp.now() }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), { ...wishlistDoc(), entries: [] }));
+    const { entries: _e, ...noEntries } = wishlistDoc();
+    void _e;
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlist'), noEntries));
+  });
+
+  it('SPEC-010 AC 98 / SYNC-111 state/wishlists (an unknown name) is denied', async () => {
+    const a = db('uA');
+    await assertFails(setDoc(ref(a, 'users/uA/state/wishlists'), wishlistDoc()));
+    await assertFails(getDoc(ref(a, 'users/uA/state/wishlists')));
   });
 
   it('SYNC-018 (a) v0.22 a deck with copies (map) and copiesUpdatedAt (timestamp) is allowed; other types are denied', async () => {

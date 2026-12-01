@@ -12,6 +12,7 @@ import type {
   StoredDeckLocks,
   StoredFolders,
   StoredTags,
+  StoredWishlist,
   UserDeck,
 } from '../../storage/records';
 import { emptySyncLog } from '../sync-log';
@@ -325,6 +326,16 @@ export class Device {
   /** A copies-only change of a deck (COPY-101): `copies` set, nothing else. */
   async setDeckCopies(id: string, copies: CopyCounts): Promise<void> {
     await this.editDeck(id, { copies });
+  }
+
+  // ---- SPEC-016 wishlist (SYNC-021, v0.23) ----
+  async wishlist(): Promise<StoredWishlist> {
+    return (await this.stores.wishlist.load()) ?? { schemaVersion: 1, updatedAt: new Date(this.now).toISOString(), entries: [] };
+  }
+
+  /** A user save of the wishlist (one action), stamped at this device's clock. */
+  async saveWishlist(w: StoredWishlist): Promise<void> {
+    await this.stores.wishlist.save({ ...w, updatedAt: new Date(this.now).toISOString() });
   }
 
   async deckNames(): Promise<string[]> {

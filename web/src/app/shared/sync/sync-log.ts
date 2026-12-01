@@ -1,4 +1,4 @@
-import type { CollectionCard, CopyKey, Folder, Tag, TagId } from '../storage/records';
+import type { CollectionCard, CopyKey, Folder, Tag, TagId, WishlistEntry } from '../storage/records';
 import type { StoredSyncLog } from './sync-types';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ export function emptySyncLog(): StoredSyncLog {
     schemaVersion: 1,
     uid: null,
     sessionExpected: false,
-    recordUpdatedAt: { collection: null, tags: null, locks: null, folders: null },
+    recordUpdatedAt: { collection: null, tags: null, locks: null, folders: null, wishlist: null },
     knownDecks: {},
     rejected: [],
     cursors: { state: null, decks: null },
@@ -26,8 +26,9 @@ export function emptySyncLog(): StoredSyncLog {
     folders: {},
     placements: {},
     copiesMigratedSynced: false,
+    wishlist: {},
     deckTombstones: {},
-    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [], folders: [], placements: [] },
+    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [], folders: [], placements: [], wishlist: [] },
     cloudDocs: [],
     deckCreated: {},
     lastBuild: null,
@@ -41,7 +42,8 @@ export function emptySyncLog(): StoredSyncLog {
 export type FullSyncLog = StoredSyncLog & {
   folders: NonNullable<StoredSyncLog['folders']>;
   placements: NonNullable<StoredSyncLog['placements']>;
-  pending: StoredSyncLog['pending'] & { folders: string[]; placements: string[] };
+  wishlist: NonNullable<StoredSyncLog['wishlist']>;
+  pending: StoredSyncLog['pending'] & { folders: string[]; placements: string[]; wishlist: string[] };
 };
 
 /** Deep copy (the log is plain JSON). Pure functions never mutate their input log. Fills fields added since v0.22. */
@@ -52,6 +54,9 @@ export function cloneLog(log: StoredSyncLog): FullSyncLog {
   next.pending.folders ??= [];
   next.pending.placements ??= [];
   next.recordUpdatedAt.folders ??= null;
+  next.wishlist ??= {};
+  next.pending.wishlist ??= [];
+  next.recordUpdatedAt.wishlist ??= null;
   return next as FullSyncLog;
 }
 
@@ -91,7 +96,20 @@ export const hashFolder = (f: Folder): string =>
   fnv1a(canonicalJson({ n: f.name, i: f.icon, u: f.useForDecks, c: Date.parse(f.createdAt) }));
 export const hashPlacement = (c: Readonly<Record<CopyKey, number>>): string => fnv1a(canonicalJson(c));
 
-export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' | 'folders' | 'placements';
+/** SYNC-021: a wishlist entry's value without its `updatedAt` (the change time is the stamp). */
+export const hashWishlistEntry = (e: WishlistEntry): string =>
+  fnv1a(
+    canonicalJson({
+      k: e.cardKey,
+      p: e.printingId,
+      a: e.anyPrinting,
+      w: e.want,
+      d: e.fromDecks,
+      c: Date.parse(e.createdAt),
+    }),
+  );
+
+export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' | 'folders' | 'placements' | 'wishlist';
 
 const pendingArray = (log: StoredSyncLog, list: PendingList): string[] => (log.pending[list] ??= []);
 
@@ -130,6 +148,7 @@ export function pendingCount(log: StoredSyncLog): number {
     p.decks.length +
     (p.folders?.length ?? 0) +
     (p.placements?.length ?? 0) +
+    (p.wishlist?.length ?? 0) +
     (p.copiesMigrated ? 1 : 0)
   );
 }

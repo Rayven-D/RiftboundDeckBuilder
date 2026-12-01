@@ -51,6 +51,12 @@
     },
     {
       "collectionGroup": "state",
+      "fieldPath": "entries",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
       "fieldPath": "updatedAt",
       "ttl": false,
       "indexes": []

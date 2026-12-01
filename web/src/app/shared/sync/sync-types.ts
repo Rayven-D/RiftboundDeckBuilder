@@ -24,6 +24,7 @@ import type {
   TagColour,
   TagId,
   TagTarget,
+  WishlistEntryId,
 } from '../storage/records';
 
 export type Ms = number;
@@ -120,6 +121,26 @@ export interface FoldersDoc extends DocMeta {
   copiesMigratedAt: Ms | null;
 }
 
+/** SYNC-021 (v0.23): a live entry of `state/wishlist` (`createdAt` / `updatedAt` are timestamps in Firestore). */
+export interface CloudWishlistEntryLive {
+  cardKey: CardKey;
+  printingId: PrintingId;
+  anyPrinting: boolean;
+  want: number;
+  fromDecks: Record<string, number>;
+  createdAt: Ms;
+  updatedAt: Ms;
+}
+export interface CloudWishlistTombstone {
+  deleted: true;
+  updatedAt: Ms;
+}
+export type CloudWishlistEntry = CloudWishlistEntryLive | CloudWishlistTombstone;
+export const isWishlistTombstone = (e: CloudWishlistEntry): e is CloudWishlistTombstone => 'deleted' in e;
+export interface WishlistDoc extends DocMeta {
+  entries: Record<WishlistEntryId, CloudWishlistEntry>;
+}
+
 /** SYNC-020: the placement key, `<folderId>|<cardKey>` (a folder id is 8 characters). */
 export const placementKey = (folderId: FolderId, cardKey: CardKey): string => `${folderId}|${cardKey}`;
 export const parsePlacementKey = (key: string): { folderId: FolderId; cardKey: CardKey } => ({
@@ -189,12 +210,18 @@ export interface DeckTombstoneEntry {
   /** Whether the deck was pending before the delete, so an Undo restores that (SYNC-035). */
   wasPending: boolean;
 }
-export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders';
+export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
 export interface StoredSyncLog {
   schemaVersion: 1;
   uid: string | null;
   sessionExpected: boolean;
-  recordUpdatedAt: { collection: string | null; tags: string | null; locks: string | null; folders?: string | null };
+  recordUpdatedAt: {
+    collection: string | null;
+    tags: string | null;
+    locks: string | null;
+    folders?: string | null;
+    wishlist?: string | null;
+  };
   knownDecks: Record<string, Ms>;
   rejected: string[];
   cursors: { state: Ms | null; decks: Ms | null };
@@ -214,6 +241,8 @@ export interface StoredSyncLog {
    * device). Until then a local `copiesMigratedAt` is pending (`pending.copiesMigrated`).
    */
   copiesMigratedSynced?: boolean;
+  /** SYNC-021 (v0.23): per wishlist entry id. Absent in a log written before v0.23 (filled by `cloneLog`). */
+  wishlist?: Record<WishlistEntryId, ItemStamp>;
   deckTombstones: Record<string, DeckTombstoneEntry>;
   pending: {
     account: boolean;
@@ -227,11 +256,13 @@ export interface StoredSyncLog {
     placements?: string[];
     /** SYNC-020: the local `copiesMigratedAt` is not in the cloud yet. */
     copiesMigrated?: boolean;
+    /** SYNC-021 (v0.23). Absent in a log written before v0.23 (filled by `cloneLog`). */
+    wishlist?: string[];
     /** The next collection write is a Replace import: one `set()` of the whole map (SYNC-014). */
     collectionReplace?: boolean;
   };
   /**
-   * Documents this device knows exist in the cloud: 'collection' | 'tags' | 'locks' | 'folders' | 'deck:<id>'.
+   * Documents this device knows exist in the cloud: 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>'.
    * Decides `set()` vs `update()` and whether a denied write was a create (SYNC-053).
    */
   cloudDocs: string[];
@@ -358,6 +389,7 @@ export interface PullResult {
   tags?: TagsDoc;
   locks?: LocksDoc;
   folders?: FoldersDoc;
+  wishlist?: WishlistDoc;
   decks: Record<string, DeckDoc>;
   cursors: StoredSyncLog['cursors'];
 }
@@ -393,12 +425,19 @@ export interface PushChanges {
     /** Written only when set locally (never unset: COPY-090); `undefined` = leave the cloud field as it is. */
     copiesMigratedAt?: Ms;
   };
+  /** SYNC-021: one `update()` by FieldPath per changed entry (or one `set()` for the first write). */
+  wishlist?: {
+    replace: boolean;
+    updatedAt: Ms;
+    entries: WishlistDoc['entries'];
+    purge: string[];
+  };
   /** One `set()` each, without merge (SYNC-018). */
   decks?: Record<string, DeckDoc>;
   hardDelete?: string[];
 }
 
-/** Outcome per document ref: 'account' | 'collection' | 'tags' | 'locks' | 'folders' | 'deck:<id>' | 'delete:<id>'. */
+/** Outcome per document ref: 'account' | 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>' | 'delete:<id>'. */
 export type PushOutcome = Record<string, 'ok' | RemoteErrorCode>;
 
 /**
@@ -423,7 +462,7 @@ export interface RemoteStore {
   setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode>;
   /** Never throws for a single document: each document's result is in the outcome (SYNC-043, SYNC-118). */
   push(uid: string, changes: PushChanges): Promise<PushOutcome>;
-  /** SYNC-096 step 2: account document first, then every deck, then the four state documents (v0.22: `folders`). */
+  /** SYNC-096 step 2: account document first, then every deck, then the state documents (v0.22: `folders`; v0.23: `wishlist`). */
   deleteAll(uid: string): Promise<DeleteAllResult>;
 }
 
