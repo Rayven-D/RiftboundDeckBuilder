@@ -9,7 +9,9 @@ tags: [ui, brief, rj-requested, dataviz, final]
 
 # Brief H-731: deck stats chart
 
-> **Summary.** One **Deck stats** section, one shared component, shown on Deck detail (disclosure between the toolbar and the Legend) and in the deck editor (disclosure in the deck panel). It holds three parts: **Average might** (a stat), **Energy distribution** (bars 1 to 8+, each split by domain, one control per column) and **Domain distribution** (a stacked bar plus a list). Six domain colours, each with its own **fill pattern**, measured at 3:1 or better against the surface in light and dark. Colour is never the only signal: patterns, a 2 px gap between segments, text names, and a **Show as table** disclosure.
+> **H-725 (RJ 2026-11-30, chat):** the place formerly "Not in a folder" is now the system folder **Card Inbox** (SPEC-015 COPY-009); the strings below are updated. On Deck detail, Deck stats is **always open, with no disclosure** (SPEC-005 OWN-129); the editor is unchanged. The specs win over this note.
+
+> **Summary.** One **Deck stats** section, one shared component, shown on Deck detail (always open, between the toolbar and the Legend) and in the deck editor (disclosure in the deck panel). It holds three parts: **Average might** (a stat), **Energy distribution** (bars 1 to 8+, each split by domain, one control per column) and **Domain distribution** (a stacked bar plus a list). Six domain colours, each with its own **fill pattern**, measured at 3:1 or better against the surface in light and dark. Colour is never the only signal: patterns, a 2 px gap between segments, text names, and a **Show as table** disclosure.
 
 ## 0. Method and ground rules
 - **RJ's words** are quoted only from [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] part 5: "how many cards at each energy level (1-8+), the average might (all main deck cards even non units), and the domain distribution"; bars "coloured by the deck's two domains at their ratio"; "hover (tap on phones) shows a tooltip with the exact domain ratios"; dual-domain cards "count as their own category"; "Yes to all those" to the proposals (no Riot symbols, never colour alone, legend, keyboard-reachable tooltip, text equivalent, fixture values until H-020). Everything else here is *default, proposed*.
@@ -83,7 +85,7 @@ The pattern ink is the **surface colour** (`--chart-ink`) drawn over the domain 
 ```
 - A full-width **button** (the disclosure header), 48 px tall, `--color-surface`, 1 px `--color-border`, `--radius-lg`. Left: `h2` "Deck stats" (`--font-size-md`, 600, Archivo like other section headings). Centre-right: the **summary**, `--font-size-sm`, `--color-text-muted`, shown **only while closed** ("52 cards · Average might 2.2"; "No Main Deck cards yet." when empty; hidden below 30rem width to avoid wrapping, the heading and chevron stay). Right: `expand_more` (20 px), rotating 180° over `--dur-fast` / `--ease-out` when open, no rotation under reduced motion.
 - `aria-expanded`, `aria-controls` the content region; the region is `role="region"` labelled by the heading. The body appears and disappears **at once** (no height animation; OWN-133 (h) and the editor's live updates make motion here pure cost).
-- **Open state is not stored** (OWN-129): Deck detail opens by default from **64rem** and starts closed below it; a toggle by the user lasts until the page unmounts.
+- **Deck detail has no disclosure** (RJ 2026-11-30, chat, H-725; OWN-129): it is always open at every width, with no header button, chevron or closed summary (§5.1). The bullets above and this section's closed state apply to the **editor** only, which starts closed (§5.2); its open state is not stored, and a toggle lasts until the page unmounts.
 - Open: the body sits inside the same bordered surface, padding `--space-4`, `--space-4` between its parts.
 
 ### 3.2 Body layout per breakpoint (Deck detail and editor panel share it)
@@ -156,7 +158,7 @@ and for outside categories "· Outside this deck's domains" appended. An empty b
 
 ## 5. Placement
 ### 5.1 Deck detail (OWN-129)
-Between the toolbar and the Legend section, as the spec's default: the disclosure of §3.1 at the same width as the page content (1152 at 1440), `--space-4` above and below. **Open at 1024 and 1440** (from 64rem), **closed** at 768 and below. It never shows on the Decks list tile, the Card tab or the Missing tab (OWN-129). It shows while ownership is unavailable (it only needs the deck and the card data), and takes **no ownership fill**: colours are domain colours only.
+Between the toolbar and the Legend section, at the same width as the page content (1152 at 1440), `--space-4` above and below. **Always open at every width, with no disclosure** (RJ 2026-11-30, chat, H-725; OWN-129): the §3.1 chrome on this page is a plain section with the `h2` "Deck stats": no header button, chevron or closed summary (the §3.1 disclosure applies to the editor only). It never shows on the Decks list tile, the Card tab or the Missing tab (OWN-129). It shows while ownership is unavailable (it only needs the deck and the card data), and takes **no ownership fill**: colours are domain colours only.
 The desktop panel (right) and the section nav are unchanged. The section does not take part in the card-tile ownership legend (that legend is about fills).
 
 ### 5.2 Deck editor (DECK-145; placement was left to this brief)
@@ -197,7 +199,7 @@ Notes are muted text under the part they belong to, never colour alone.
 Test on **1440, 1024, 768, 390 and 320**, dark and light, forced colors once, reduced motion once, with the fixture values (OWN-139).
 1. The six colours match §1 and exist as tokens; the contrast table in [[Design Direction]] is filled. Reviewer recomputes any three of them (method in §1) and gets the same ratios to 0.05.
 2. Each category shows its §2 pattern in the bar, legend swatch, list swatch, tooltip and table header; in a greyscale screenshot and in forced colors neighbouring segments are still told apart.
-3. Deck detail: the disclosure sits between the toolbar and the Legend; open at 1440 and 1024, closed at 768 and 390; the closed summary reads "N cards · Average might X".
+3. Deck detail: the Deck stats section sits between the toolbar and the Legend and is expanded at 1440, 1024, 768 and 390, with no control that collapses it.
 4. Energy bars: always 1 to 8+ (and 0 only when present); each bar has its count above, level below; an empty level shows "0" and a baseline tick; heights share one scale; segments follow OWN-132 order and the 2 px gap shows.
 5. At 390 and 320 the bars and the stacked bar fit with no horizontal scroll; at 320 each column is ≥ 24 px wide; the legend wraps; the table scrolls inside its own region with the first column sticky.
 6. Hover shows the tooltip at once; moving into it keeps it open; Escape closes. Tap opens, tapping again or outside closes, tapping another bar moves it. Vertical scrolling over a bar still scrolls the page.

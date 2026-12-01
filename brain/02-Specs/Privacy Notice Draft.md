@@ -1,7 +1,7 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.4
+version: 0.5
 status: approved   # RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved")
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
@@ -16,6 +16,10 @@ as_of: 2026-11-25
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.5 (2026-11-30, H-725; RJ 2026-11-30, chat: the Delete account dialog and this line name folders and the
+  wishlist):** the "Delete everything" line under "Your choices" now reads "the collection, folders, tags, decks, locks
+  and wishlist". The word order is *default, proposed*; no other sentence changed, and RJ's 0.4 approval (H-182)
+  covers the rest. The built page changes with its builder item.
 - **0.4 (2026-11-25, H-249, RJ: "does the privacy notice have to be so detailed? we even gave way we use firestore,
   and moreso from a Dallas server" and "Yes, trim it"):** less technical detail, every required fact kept.
   (1) "Where it is stored" names only the country: the data is stored by Google Firebase in the United States; the
@@ -158,7 +162,7 @@ Google removes the data from its systems within about 180 days. Sign-in IP logs 
 ### Your choices
 - Change what you store in the app at any time.
 - Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This
-  deletes your account and the collection, tags, decks and locks saved in it, on every device.
+  deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.
 - For anything else, write to `riftbuilder.support@gmail.com`.
 
 ### Your rights (people in the EU and UK)

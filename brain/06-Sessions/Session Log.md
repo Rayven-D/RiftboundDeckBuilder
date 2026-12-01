@@ -148,3 +148,7 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 - Round 10: H-748 Decks list legality, H-739 tests (found and fixed: pre-v0.22 local decks read as Not fully checked), H-743 motion e2e + flake; [[Validation H-748 H-739 H-743]] (cloud-path concern ruled out: rules always required `format`).
 - Filed: H-739…H-748 (H-745 gate for RJ). Trimmed done rows to the archive at start (1) and end (22). `next_id` 749.
 - 2026-11-30 after the run: RJ merged PR #151. Deployed preview channel `deck-building` (`web-preview-f9ea1bd`, expires 2026-12-07) and, at RJ's request, the Firestore rules and indexes from `f9ea1bd` (adds `cardsEditedAt`, `history`, `forkedFrom`, format `2v2`). Smoke check with guest test data passed; signed-in save left for RJ (H-745).
+
+## 2026-11-30: H-725 recorded (spec-writer, run `loop/board-2026-11-30-1930`)
+- RJ answered H-725 in chat: system folder **Card Inbox**; **Undo** on the auto-fill notice; deck stats **always open** on Deck detail; the Delete account dialog names folders and the wishlist; every other asked default approved.
+- SPEC-015 0.2, 005 0.26, 006 0.25, 010 0.24, 016 0.1.3, 003 0.19.3, 007 0.21.1, 013 0.3.3, 014 0.4.3; Privacy Notice Draft 0.5. Filed H-749 (dialog + notice text). H-721…H-730 no longer depend on H-725.

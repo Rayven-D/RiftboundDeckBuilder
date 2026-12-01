@@ -20,7 +20,7 @@ as_of: 2026-11-26
 > - **Counted zones and need** (SHARE-001, 003, 005, 006) → COPY-005, COPY-008 (same rules).
 > - **Lock in / Unlock** (SHARE-020…029, 096, 097) → COPY-052, COPY-053 (the RJ-approved "Can't lock. Missing `<x>` cards." and "Can't lock. `<reason>`." notices and "`<deck name>` is locked in." carry over; the confirmation and unlock texts are reworded, *default, proposed*).
 > - **Delete with Undo keeps the lock** (SHARE-024) → COPY-055 (copies freed when the Undo window ends).
-> - **Removal confirmations** (SHARE-087…091, `lockLosses()`) → COPY-061…065 (Not in a folder first, then the user picks; repair after a sync).
+> - **Removal confirmations** (SHARE-087…091, `lockLosses()`) → COPY-061…065 (Card Inbox first, then the user picks; repair after a sync).
 > - **Display** (SHARE-040…044, 050, 051, 053) → SPEC-005 v0.23 and COPY-070…081; "Could fit in" → "Decks that need this card" (COPY-074).
 > - **Storage** (`StoredDeckLocks` v2, SHARE-060…065) → v3 per deck (COPY-102); migration COPY-090…096.
 > - **Neutrality** (SHARE-052, SHARE-095) → COPY-039.
