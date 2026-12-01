@@ -19,7 +19,7 @@ import { loadTestData } from '../src/app/core/test-data/test-data-ops';
 import { generateLargeSample, sampleDeckId } from '../src/app/shared/collection/sample-data';
 import { TEST_DECK_IDS } from '../src/app/shared/collection/test-data';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import type { StoredCollection, UserDeck } from '../src/app/shared/storage/records';
+import type { StoredCollection, UserDeck, WishlistEntry } from '../src/app/shared/storage/records';
 
 /** "Generated Open": the unlocked test deck, all six zones filled (SPEC-013 TEST-025). */
 export const OPEN_DECK_ID = TEST_DECK_IDS[2];
@@ -33,8 +33,11 @@ export interface Seed {
   decks: UserDeck[];
 }
 
-/** The Large test set, plus `extraDecks` own copies of "Generated Open" (named "E2E Deck n") for a long list. */
-export async function buildSeed(opts: { extraDecks?: number } = {}): Promise<Seed> {
+/**
+ * The Large test set, plus `extraDecks` own copies of "Generated Open" (named "E2E Deck n") for a long list, and
+ * (H-728) `wishlist` Any entries for the first n cards of the generated catalog (Want 1, 2, 3, …).
+ */
+export async function buildSeed(opts: { extraDecks?: number; wishlist?: number } = {}): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
@@ -52,6 +55,16 @@ export async function buildSeed(opts: { extraDecks?: number } = {}): Promise<See
   for (let i = 0; i < (opts.extraDecks ?? 0); i++) {
     const at = new Date(now - (i + 1) * 60_000).toISOString();
     await stores.decks.create({ ...open, id: sampleDeckId(100 + i), name: `E2E Deck ${i + 1}`, createdAt: at, updatedAt: at });
+  }
+  if (opts.wishlist) {
+    const cards = Object.values(generateLargeSample(5000).catalog.cards).slice(0, opts.wishlist);
+    const entries: WishlistEntry[] = cards.map((c, i) => {
+      const at = new Date(now - i * 60_000).toISOString();
+      const id = `w_e2e${String(i).padStart(3, '0')}`;
+      return { id, cardKey: c.cardKey, printingId: c.defaultPrintingId, anyPrinting: true, want: i + 1, fromDecks: {}, createdAt: at, updatedAt: at };
+    });
+    // Raw store: a synced record (nothing pending), so the app never tries to push it to the blocked Firebase.
+    await stores.raw.wishlist.save({ schemaVersion: 1, updatedAt: new Date(now).toISOString(), entries });
   }
   const collection = await stores.collection.load();
   if (!collection) throw new Error('collection missing');

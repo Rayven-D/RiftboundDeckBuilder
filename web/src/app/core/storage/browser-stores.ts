@@ -9,6 +9,7 @@ import {
   TrackedDeckStore,
   TrackedFolderStore,
   TrackedTagStore,
+  TrackedWishlistStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
 import { KeyValueBackend } from './kv-backend';
@@ -20,6 +21,7 @@ import {
   LocalPrintingCodeStore,
   LocalTagStore,
   LocalViewStateStore,
+  LocalWishlistStore,
   STORAGE_KEYS,
   clearLocalData,
 } from './local-stores';
@@ -57,6 +59,8 @@ export interface BrowserStores {
   locks: TrackedDeckLockStore;
   /** SPEC-015 / SYNC-020: folders and their placements. */
   folders: TrackedFolderStore;
+  /** SPEC-016 / SYNC-021: the wishlist (`state/wishlist`). */
+  wishlist: TrackedWishlistStore;
   printingCodes: LocalPrintingCodeStore;
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
@@ -114,6 +118,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
   // v0.22: a v1 / v2 record is no longer converted on load; the copies migration does it (COPY-090, COPY-093).
   const rawLocks = new LocalDeckLockStore(backend, deckCardKeys);
   const rawFolders = new LocalFolderStore(backend);
+  const rawWishlist = new LocalWishlistStore(backend);
   const ctx: TrackingContext = { log, queue, now: opts.now, changed: opts.changed, readOnly: opts.readOnly };
 
   return {
@@ -122,6 +127,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     decks: new TrackedDeckStore(rawDecks, ctx),
     locks: new TrackedDeckLockStore(rawLocks, ctx, deckCardKeys),
     folders: new TrackedFolderStore(rawFolders, ctx),
+    wishlist: new TrackedWishlistStore(rawWishlist, ctx),
     printingCodes: new LocalPrintingCodeStore(backend),
     viewState,
     log,
@@ -131,6 +137,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       tags: rawTags,
       locks: rawLocks,
       folders: rawFolders,
+      wishlist: rawWishlist,
       decks: rawDecks,
       clearAll: async () => clearLocalData(backend),
     },

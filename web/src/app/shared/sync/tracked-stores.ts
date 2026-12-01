@@ -3,10 +3,12 @@ import type {
   DeckLockStore,
   DeckStore,
   FolderStore,
+  WishlistStore,
   IsoDateTime,
   StoredCollection,
   StoredDeckLocks,
   StoredFolders,
+  StoredWishlist,
   StoredTags,
   TagStore,
   UserDeck,
@@ -18,12 +20,14 @@ import {
   reconcileFolders,
   reconcileLocks,
   reconcileTags,
+  reconcileWishlist,
   stampCollection,
   stampDeckDelete,
   stampDeckSave,
   stampFolders,
   stampLocks,
   stampTags,
+  stampWishlist,
 } from './stamp';
 import { emptySyncLog } from './sync-log';
 import type { AnyStoredLocks, Ms, StoredSyncLog, SyncLogStore } from './sync-types';
@@ -236,6 +240,37 @@ export class TrackedFolderStore implements FolderStore {
 }
 
 /**
+ * SPEC-016 `WishlistStore` with SYNC-031 stamping (SYNC-021): each entry is stamped on its own. A newer or damaged
+ * record is never overwritten (WISH-083: the store throws); a newer cloud document makes the area read-only (SYNC-046).
+ */
+export class TrackedWishlistStore implements WishlistStore {
+  constructor(
+    private readonly inner: WishlistStore,
+    private readonly ctx: TrackingContext,
+  ) {}
+
+  load(): Promise<StoredWishlist | null> {
+    return this.ctx.queue.run(async () => {
+      const rec = await this.inner.load();
+      await withLog(this.ctx, async (log) => reconcileWishlist(log, rec));
+      return rec;
+    });
+  }
+
+  async save(w: StoredWishlist): Promise<void> {
+    if (this.ctx.readOnly('wishlist')) throw new ReadOnlyAreaError('wishlist');
+    await this.ctx.queue.run(() =>
+      withLog(this.ctx, async (log) => {
+        const next = stampWishlist(log, w, this.ctx.now());
+        await this.inner.save(w);
+        return next;
+      }),
+    );
+    this.ctx.changed();
+  }
+}
+
+/**
  * SPEC-006 `DeckStore` with SYNC-031 stamping: `updatedAt` is made monotonic on every save (so the
  * stored `updatedAt` may be later than the one passed in; read it back with `get()`), a delete leaves
  * a tombstone pushed after the 10 s Undo window, and an Undo (`create()` of the returned record within
@@ -259,6 +294,11 @@ export class TrackedDeckStore implements DeckStore {
 
   get(id: string): Promise<UserDeck | null> {
     return this.inner.get(id);
+  }
+
+  /** Records that exist but can't be read (newer or damaged); `list()` leaves them out (H-758). */
+  unreadableIds(): Promise<string[]> {
+    return this.inner.unreadableIds();
   }
 
   /** DECK-091 / OWN-064: newer-schema decks to show read-only; never written or synced (SYNC-033). */

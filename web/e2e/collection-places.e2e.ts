@@ -36,7 +36,9 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(links.nth(1)).toHaveAccessibleName(/^Card Inbox, /);
   await expect(links.nth(2)).toHaveAccessibleName(/^In decks, /);
   await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
-  await expect(rail(page)).toContainText('Group your copies into binders, boxes and top loaders.');
+  // SPEC-013 TEST-026 (c): the test set brings its two folders (so no "no folders yet" hint).
+  await expect(rail(page).getByRole('link', { name: /^Generated Binder, / })).toBeVisible();
+  await expect(rail(page).getByRole('link', { name: /^Generated Box, / })).toBeVisible();
 
   // COPY-010 / COPY-011: New folder.
   await rail(page).getByRole('button', { name: 'New folder' }).click();

@@ -105,12 +105,18 @@ import { Icon } from '../../shared/icon';
 import type { StoredFolders, StoredPrintingCodes } from '../../shared/storage/records';
 import type { PlaceRef } from '../../core/copies/types';
 import { Copies } from '../../core/copies/copies.service';
-import { FillNotices } from '../../shared/deck/fill-notices';
+import { FillNotices, FILL_UNDO_MS as WISH_UNDO_MS } from '../../shared/deck/fill-notices';
+import { COPIES_UNREADABLE } from '../../core/copies/copies.service';
+import type { WishlistUndo } from '../../core/wishlist/types';
+import { WISH_TEXT } from '../../core/wishlist/wishlist';
+import { CARD_DATA_REASON, Wishlist } from '../../core/wishlist/wishlist.service';
 import { type DeckCardCopiesView, deckCardCopies, fillableCopies } from '../../shared/deck-detail/copies-view';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormatChip, type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
+import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { computeDeckStats } from '../../core/decks/deck-stats';
 
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
@@ -163,6 +169,8 @@ interface Loaded {
   folders: StoredFolders | null;
   /** OWN-147 / COPY-104: the folders record could not be read (Fill, Move here are unavailable). */
   foldersUnreadable: boolean;
+  /** WISH-055 (H-729): why "Add to wishlist" can't work now (the button is `aria-disabled`), or null. */
+  wishlistBlocked: string | null;
   tags: StoredTags | null;
 }
 
@@ -214,6 +222,7 @@ function localToday(): string {
     MatMenuItem,
     MatMenuTrigger,
     MatDivider,
+    DeckStatsSection,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
@@ -251,6 +260,9 @@ export class DeckDetail {
   private readonly listFocus = inject(DeckListFocus);
   private readonly copiesService = inject(Copies);
   private readonly fillNotices = inject(FillNotices);
+  private readonly wishlist = inject(Wishlist);
+  /** A second press while the write runs does nothing. */
+  private wishlistBusy = false;
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
@@ -259,6 +271,11 @@ export class DeckDetail {
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
+  /** OWN-129 / OWN-138 (b): the deck's stats from the stored deck and the card data; null = card data not loaded. */
+  protected readonly deckStats = computed(() => {
+    const l = this.loaded();
+    return l?.catalog ? computeDeckStats(l.deck, l.catalog.cards) : null;
+  });
   /** OWN-149: main format and chips; before the first load a not-computed Standard with no chips. */
   protected readonly formats = computed((): DeckFormats => this.loaded()?.formats ?? { main: formatLegality(null, null, EMPTY_ZONES, 'standard', this.today), chips: [] });
   /** A polite status line (OWN-111 (b), OWN-119 (b)). */
@@ -522,6 +539,7 @@ export class DeckDetail {
 
     let collectionUnreadable = false;
     let foldersUnreadable = false;
+    let wishlistUnreadable = false;
     const [decks, locks, collection, tags, printingCodes, folders] = await Promise.all([
       s.decks.list().catch((): UserDeck[] => []),
       s.locks.load().then(
@@ -542,6 +560,9 @@ export class DeckDetail {
         return null;
       }),
     ]);
+    await s.wishlist.load().catch(() => {
+      wishlistUnreadable = true; // WISH-083
+    });
     // OWN-063 / OWN-015: a card data or ban list failure degrades the page (banner, "ban status unknown"), never breaks it.
     const catalogResult = await Promise.resolve()
       .then(() => this.cardData.loadCatalog())
@@ -587,6 +608,13 @@ export class DeckDetail {
       folders,
       foldersUnreadable,
       tags,
+      wishlistBlocked: wishlistUnreadable
+        ? WISH_TEXT.addMissingUnreadable
+        : foldersUnreadable
+          ? COPIES_UNREADABLE
+          : !catalog
+            ? CARD_DATA_REASON
+            : null,
     };
   }
 
@@ -916,6 +944,55 @@ export class DeckDetail {
     const v = this.view();
     if (!v) return;
     await this.copyText(mode === 'sections' ? v.missingText : mergedMissingText(v.missing), DETAIL_TEXT.missingCopied);
+  }
+
+  /**
+   * OWN-152 / WISH-050…056 (H-729): add this deck's shortfall to the wishlist in one write, no dialog. It never
+   * changes the deck (read-only decks included). The notice offers Undo for 10 s when something was added.
+   */
+  protected async addToWishlist(): Promise<void> {
+    const d = this.loaded();
+    if (!d || this.guest() || this.wishlistBusy) return;
+    if (d.wishlistBlocked !== null) {
+      this.snackBar.open(d.wishlistBlocked, undefined, noticeOptions('info'));
+      return;
+    }
+    this.wishlistBusy = true;
+    const pin = this.app.pin();
+    try {
+      const r = await this.wishlist.addMissing(d.deck.id, d.readOnly ? d.deck : undefined);
+      if (!pin.valid()) return;
+      if (r.status === 'unavailable') {
+        this.snackBar.open(r.reason, undefined, noticeOptions('info'));
+        return;
+      }
+      if (r.notice.kind === 'info') {
+        this.snackBar.open(r.notice.text, undefined, noticeOptions('info'));
+        return;
+      }
+      const ref = this.snackBar.open(r.notice.text, 'Undo', { duration: WISH_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
+      // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo.
+      const ended = pin.ended.subscribe(() => ref.dismiss());
+      ref.afterDismissed().subscribe(() => ended.unsubscribe());
+      ref.onAction().subscribe(() => {
+        if (pin.valid()) void this.undoWishlistAdd(r.undo);
+      });
+    } catch (err) {
+      this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
+    } finally {
+      this.wishlistBusy = false;
+    }
+  }
+
+  /** WISH-054 (a): Undo, one write; an entry changed since is left as it is. */
+  private async undoWishlistAdd(undo: WishlistUndo): Promise<void> {
+    try {
+      const r = await this.wishlist.undo(undo);
+      if (r === 'unavailable') this.snackBar.open(WISH_TEXT.unreadable, undefined, noticeOptions('error'));
+      else if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+    } catch (err) {
+      this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
+    }
   }
 
   /** DECK-085 Export: copy the deck list. */

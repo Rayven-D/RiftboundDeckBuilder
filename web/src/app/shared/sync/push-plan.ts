@@ -1,5 +1,5 @@
 import { parseLockKey } from '../storage/records';
-import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags } from '../storage/records';
+import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, StoredWishlist } from '../storage/records';
 import type { LocalSnapshot } from './merge';
 import { deckToDoc } from './merge';
 import { deckChangeTime } from './stamp';
@@ -12,6 +12,7 @@ import type {
   CloudLock,
   CloudPlacement,
   CloudTag,
+  CloudWishlistEntry,
   DeckDoc,
   ItemStamp,
   Ms,
@@ -24,14 +25,23 @@ import type {
  * SYNC-112 map caps (design decision 7; `locks` stays 6000 while old keys may exist, SYNC-017 v0.22; v0.22 SYNC-020:
  * `folders` 200 entries with tombstones, `placements` 6000).
  */
-export const MAP_CAPS = { cards: 6000, tags: 400, assignments: 6000, locks: 6000, folders: 200, placements: 6000 } as const;
+export const MAP_CAPS = {
+  cards: 6000,
+  tags: 400,
+  assignments: 6000,
+  locks: 6000,
+  folders: 200,
+  placements: 6000,
+  /** SYNC-021 / SYNC-112 (v0.23): the `entries` map, tombstones included; live entries never pass it (WISH-015). */
+  wishlist: 2000,
+} as const;
 /** COPY-016 / SYNC-020: live folders; more is never sent (SYNC-119 -> SYNC-124). */
 export const LIVE_FOLDER_CAP = 100;
 
 /** SYNC-017 v0.22: a `state/locks` key of an older shape (v0.18 `<deckId>|<cardKey>` or pre-v0.18 `<deckId>`). */
 const oldLockKey = (key: string) => parseLockKey(key).shape !== 'v3';
 
-type MapDoc = 'collection' | 'tags' | 'locks' | 'folders';
+type MapDoc = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
 
 export interface PlannedItem {
   list: PendingList;
@@ -78,7 +88,7 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
   const plan: PushPlan = {
     changes: {},
     items: {},
-    purged: { collection: [], tags: [], locks: [], folders: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
     tooLarge: [],
     empty: true,
   };
@@ -271,6 +281,29 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
     }
   }
 
+  // ---- Wishlist (SYNC-021, v0.23): one FieldPath per changed entry ----
+  const wishlistArea = local.wishlist ?? null;
+  const wishlistRec = rec(wishlistArea);
+  if (wishlistArea !== 'unreadable' && !ro.has('wishlist')) {
+    const keys = pendingOf('wishlist');
+    if (keys.length) {
+      const replace = !log.cloudDocs.includes('wishlist');
+      const entryLog = log.wishlist ?? {};
+      const w = planMap('wishlist', 'wishlist', entryLog, replace ? Object.keys(entryLog) : keys, MAP_CAPS.wishlist, now, plan, (k, e) =>
+        wishlistValue(wishlistRec, k, e),
+      );
+      if (w) {
+        plan.changes.wishlist = {
+          replace,
+          updatedAt: w.updatedAt,
+          entries: w.values as Record<string, CloudWishlistEntry>,
+          purge: w.purge,
+        };
+        plan.empty = false;
+      }
+    }
+  }
+
   return plan;
 }
 
@@ -283,7 +316,7 @@ export function planAccountPush(account: NonNullable<PushChanges['account']>): P
   return {
     changes: { account },
     items: {},
-    purged: { collection: [], tags: [], locks: [], folders: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
     tooLarge: [],
     empty: false,
   };
@@ -425,6 +458,22 @@ function placementValue(rec: StoredFolders | null, key: string, e: ItemStamp): C
   return c && Object.keys(c).length ? { c: { ...c }, t: e.t } : undefined;
 }
 
+function wishlistValue(rec: StoredWishlist | null, id: string, e: ItemStamp): CloudWishlistEntry | undefined {
+  if (e.deleted) return { deleted: true, updatedAt: e.t };
+  const w = rec?.entries.find((x) => x.id === id);
+  return w
+    ? {
+        cardKey: w.cardKey,
+        printingId: w.printingId,
+        anyPrinting: w.anyPrinting,
+        want: w.want,
+        fromDecks: { ...w.fromDecks },
+        createdAt: isoToMs(w.createdAt),
+        updatedAt: e.t,
+      }
+    : undefined;
+}
+
 /** Current stamp of an item in the log (decks: knownDecks). */
 function currentStamp(log: StoredSyncLog, item: PlannedItem): Ms | undefined {
   if (item.list === 'decks') return log.deckTombstones[item.key]?.deletedAt ?? log.knownDecks[item.key];
@@ -446,7 +495,7 @@ export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: Pu
     for (const item of items) if (currentStamp(next, item) === item.t) removePending(next, item.list, item.key);
     if (ref === 'collection') delete next.pending.collectionReplace;
   }
-  for (const doc of ['collection', 'tags', 'locks', 'folders'] as const) {
+  for (const doc of ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const) {
     if (!ok(doc)) continue;
     for (const item of plan.purged[doc]) {
       if (currentStamp(next, item) !== item.t) continue;

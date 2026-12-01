@@ -284,6 +284,42 @@ export interface FolderStore {
   save(f: StoredFolders): Promise<void>;
 }
 
+// ---- SPEC-016 (Wishlist, WISH-010…016, WISH-090) ----
+/** `w_` + 6 characters [0-9A-Za-z], unique per account (like `TagId`, `FolderId`). */
+export type WishlistEntryId = string;
+export const WISHLIST_ENTRY_ID_PATTERN = /^w_[0-9A-Za-z]{6}$/;
+
+/** WISH-010: one wanted card printing with a count. */
+export interface WishlistEntry {
+  id: WishlistEntryId;
+  cardKey: CardKey;
+  /** The default printing for an Any entry (WISH-011, WISH-012). */
+  printingId: PrintingId;
+  /** true = any printing counts; false = only `printingId` (WISH-012, WISH-013). */
+  anyPrinting: boolean;
+  /** Integer 1..99 (WISH-015). */
+  want: number;
+  /** deckId → copies added by Add missing; Σ ≤ want (WISH-016, WISH-043). Never shown. */
+  fromDecks: Record<string, number>;
+  /** Recently added sort; merge winner (WISH-014, WISH-091). */
+  createdAt: IsoDateTime;
+  /** Per-entry merge (WISH-090). */
+  updatedAt: IsoDateTime;
+}
+
+/** WISH-090: the wishlist record (cloud `state/wishlist`, SYNC-021). At most 2,000 entries (WISH-015). */
+export interface StoredWishlist {
+  schemaVersion: 1;
+  updatedAt: IsoDateTime;
+  entries: WishlistEntry[];
+}
+
+/** WISH-090: the store interface (as SYNC-130). A newer or damaged record throws on load and is never overwritten. */
+export interface WishlistStore {
+  load(): Promise<StoredWishlist | null>;
+  save(w: StoredWishlist): Promise<void>;
+}
+
 /** COPY-057: one lock per locked deck. */
 export interface DeckLock {
   deckId: string;

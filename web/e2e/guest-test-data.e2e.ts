@@ -27,6 +27,10 @@ test('H-679 guest test data: load signed out, see cards and decks, nothing store
   await expect(page.locator('#count-line')).toContainText('of 50 cards');
   await expect(page.locator('.banner--test')).toContainText("You're trying Rift Builder with test data.");
   await expect(page.getByRole('button', { name: 'Add to your collection' })).toHaveCount(0);
+  // TEST-026 (f): the two test folders, in memory only like the rest.
+  for (const name of ['Generated Binder', 'Generated Box']) {
+    await expect(page.getByRole('link', { name: new RegExp(`^${name}, `) }).first()).toBeVisible();
+  }
 
   await page.getByRole('link', { name: 'Decks' }).first().click();
   await expect(page.locator('app-deck-tile')).toHaveCount(3);

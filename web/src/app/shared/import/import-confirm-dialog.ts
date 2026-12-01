@@ -1,59 +1,200 @@
-import { Component, inject } from '@angular/core';
-import { MatButton } from '@angular/material/button';
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
   MatDialogActions,
-  MatDialogClose,
   MatDialogContent,
+  MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import type { LockLoss } from '../../core/decks';
-import { LockRemovalNotice } from '../deck/lock-removal-notice';
+import type { RemovalChoice } from '../../core/copies';
+import { Icon } from '../icon';
 import { DIALOG_MOTION } from '../motion';
+import {
+  REMOVAL_TEXT,
+  RemovalStep,
+  choiceOf,
+  stepComplete,
+  suggestedCounts,
+  unlockedLineText,
+  unlockedNames,
+} from './removal-step';
 
 export interface ImportConfirmData {
   readonly title: string;
   readonly text: string;
-  /** SPEC-008 SHARE-088 (v0.6): the name locks this change unlocks (IMP-050a); empty = no lock hit, no mention. */
-  readonly losses: readonly LockLoss[];
   readonly confirm: string;
+  /**
+   * False: there is no confirmation of its own (an Undo with no later change), so the dialog opens on the removal step
+   * and it has no Back (IMP-050b "Undo: its own dialog").
+   */
+  readonly confirmStep?: boolean;
+  /** SPEC-003 IMP-050b / SPEC-015 COPY-062: the "Where should the rest come from?" step; null = skipped. */
+  readonly removal?: RemovalStep | null;
 }
 
+/** The answer: null = Cancel (nothing written); else the removal choice (empty when there was no step). */
+export type ImportConfirmResult = { choice: RemovalChoice } | null;
+
 /**
- * The Replace confirmation (SPEC-003 IMP-050, IMP-050a a) and the Undo confirmation (COLL-058, IMP-050a b), with the
- * SHARE-088 lock lines inside when the change unlocks a card-name lock: Cancel first, the action last. Closes with true only for the action; Cancel and Escape change nothing.
+ * The Replace confirmation (SPEC-003 IMP-050, IMP-079) and the Undo confirmation (COLL-058, IMP-075), then, when
+ * Card Inbox can't cover the removal, the step "Where should the rest come from?" (IMP-050a, IMP-050b; SPEC-015
+ * COPY-061, COPY-062) in the same dialog: one line per (card, printing) with a stepper per place holding it, prefilled
+ * with the suggestion; Continue only when every line adds up; Use suggested; Back returns to the confirmation; Cancel
+ * and Escape change nothing.
  */
 @Component({
   selector: 'app-import-confirm-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, LockRemovalNotice],
+  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatIconButton, Icon],
   template: `
-    <h2 mat-dialog-title>{{ data.title }}</h2>
-    <mat-dialog-content>
-      @if (data.text) {
-        <p>{{ data.text }}</p>
-      }
-      <app-lock-removal-notice [losses]="data.losses" />
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="button" [mat-dialog-close]="true">{{ data.confirm }}</button>
-    </mat-dialog-actions>
+    @if (step() === 'confirm') {
+      <h2 mat-dialog-title>{{ data.title }}</h2>
+      <mat-dialog-content>
+        @if (data.text) {
+          <p>{{ data.text }}</p>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" (click)="ref.close(null)">Cancel</button>
+        <button matButton="filled" type="button" (click)="confirm()">{{ data.confirm }}</button>
+      </mat-dialog-actions>
+    } @else {
+      <h2 mat-dialog-title>{{ text.title }}</h2>
+      <mat-dialog-content>
+        @for (line of removal.lines; track $index; let i = $index) {
+          <section class="line" [attr.aria-labelledby]="'removal-line-' + i">
+            <p class="line-text" [id]="'removal-line-' + i">{{ line.text }}</p>
+            @for (row of line.rows; track $index; let j = $index) {
+              <div class="row">
+                <span class="place" [id]="'removal-row-' + i + '-' + j">
+                  {{ row.text }}
+                  @if (row.unlocksDeck) {
+                    <span class="unlocks">{{ text.unlocksDeck }}</span>
+                  }
+                </span>
+                <div class="stepper" role="group" [attr.aria-labelledby]="'removal-row-' + i + '-' + j">
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Take fewer from ' + placeLabel(row.text)"
+                    [disabled]="counts()[i][j] <= 0"
+                    (click)="set(i, j, counts()[i][j] - 1)"
+                  >
+                    <app-icon name="remove" />
+                  </button>
+                  <span class="num" aria-live="polite">{{ counts()[i][j] }}</span>
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Take more from ' + placeLabel(row.text)"
+                    [disabled]="counts()[i][j] >= row.has"
+                    (click)="set(i, j, counts()[i][j] + 1)"
+                  >
+                    <app-icon name="add" />
+                  </button>
+                </div>
+              </div>
+            }
+          </section>
+        }
+        @if (unlocked().length) {
+          <p class="unlocked">{{ unlockedLine() }}</p>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" class="suggested" (click)="useSuggested()">{{ text.useSuggested }}</button>
+        <span class="spacer"></span>
+        @if (hasConfirm) {
+          <button matButton type="button" (click)="step.set('confirm')">{{ text.back }}</button>
+        }
+        <button matButton type="button" (click)="ref.close(null)">{{ text.cancel }}</button>
+        <button matButton="filled" type="button" [disabled]="!complete()" (click)="finish()">{{ removal.continueLabel }}</button>
+      </mat-dialog-actions>
+    }
+  `,
+  styles: `
+    .line {
+      margin-bottom: var(--space-3);
+    }
+    .line-text {
+      margin: 0 0 var(--space-1);
+      font-weight: 600;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .unlocks {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .num {
+      min-width: 2ch;
+      text-align: center;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .unlocked {
+      margin: var(--space-2) 0 0;
+    }
+    .spacer {
+      flex: 1;
+    }
   `,
 })
 export class ImportConfirmDialog {
   protected readonly data = inject<ImportConfirmData>(MAT_DIALOG_DATA);
+  protected readonly ref = inject<MatDialogRef<ImportConfirmDialog, ImportConfirmResult>>(MatDialogRef);
+  protected readonly text = REMOVAL_TEXT;
+  protected readonly hasConfirm = this.data.confirmStep !== false;
+  protected readonly step = signal<'confirm' | 'removal'>(this.hasConfirm ? 'confirm' : 'removal');
+  protected readonly removal = this.data.removal ?? { plan: { fromNone: [], lines: [], reKeyed: [] }, lines: [], continueLabel: '' };
+  protected readonly counts = signal<number[][]>(suggestedCounts(this.removal));
+  protected readonly complete = computed(() => stepComplete(this.removal, this.counts()));
+  protected readonly unlocked = computed(() => unlockedNames(this.removal, this.counts()));
+  protected readonly unlockedLine = computed(() => unlockedLineText(this.unlocked()));
+
+  protected placeLabel(rowText: string): string {
+    return rowText.replace(/ · has \d+$/, '');
+  }
+
+  protected confirm(): void {
+    if (this.data.removal) this.step.set('removal');
+    else this.ref.close({ choice: [] });
+  }
+
+  protected set(i: number, j: number, n: number): void {
+    const max = this.removal.lines[i].rows[j].has;
+    this.counts.update((c) => c.map((row, x) => (x === i ? row.map((v, y) => (y === j ? Math.max(0, Math.min(max, n)) : v)) : row)));
+  }
+
+  protected useSuggested(): void {
+    this.counts.set(suggestedCounts(this.removal));
+  }
+
+  protected finish(): void {
+    if (this.complete()) this.ref.close({ choice: choiceOf(this.removal, this.counts()) });
+  }
 }
 
-/** Opens the confirmation; resolves true only for the action button. */
-export async function confirmImport(dialog: MatDialog, data: ImportConfirmData): Promise<boolean> {
-  const ref = dialog.open<ImportConfirmDialog, ImportConfirmData, boolean>(ImportConfirmDialog, {
+/** Opens the confirmation (and the removal step); resolves null on Cancel or Escape. */
+export async function confirmImport(dialog: MatDialog, data: ImportConfirmData): Promise<ImportConfirmResult> {
+  const ref = dialog.open<ImportConfirmDialog, ImportConfirmData, ImportConfirmResult>(ImportConfirmDialog, {
     ...DIALOG_MOTION,
     data,
-    width: '28rem',
+    width: data.removal ? '32rem' : '28rem',
     maxWidth: 'calc(100vw - 2rem)',
     autoFocus: 'first-tabbable',
   });
-  return (await firstValueFrom(ref.afterClosed())) === true;
+  return (await firstValueFrom(ref.afterClosed())) ?? null;
 }

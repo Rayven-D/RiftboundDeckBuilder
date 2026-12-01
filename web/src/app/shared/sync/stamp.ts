@@ -1,5 +1,5 @@
 import { deckLockKey } from '../storage/records';
-import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, UserDeck } from '../storage/records';
+import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, StoredWishlist, UserDeck } from '../storage/records';
 import {
   PendingList,
   addPending,
@@ -10,6 +10,7 @@ import {
   hashFolder,
   hashPlacement,
   hashTag,
+  hashWishlistEntry,
   isoToMs,
   msToIso,
   rememberCreated,
@@ -133,6 +134,17 @@ export function stampFolders(log: StoredSyncLog, record: StoredFolders, now: Ms)
 }
 
 /**
+ * SYNC-031 / SYNC-021 (v0.23): a user save of the wishlist record. Each entry is stamped on its own (as folders and
+ * tags are): a changed entry is pending, a removed one becomes a pending tombstone.
+ */
+export function stampWishlist(log: StoredSyncLog, record: StoredWishlist, now: Ms): StoredSyncLog {
+  const next = cloneLog(log);
+  stampItems(next, 'wishlist', Object.fromEntries(record.entries.map((e) => [e.id, hashWishlistEntry(e)])), now);
+  next.recordUpdatedAt.wishlist = record.updatedAt;
+  return next;
+}
+
+/**
  * SYNC-032 reconcile on load. A record whose `updatedAt` differs from the one the log last wrote is
  * stamped with the record's own `updatedAt` as the base time; unchanged items keep their stamps.
  * A missing record (null) never produces tombstones (SYNC-033).
@@ -153,6 +165,11 @@ export function reconcileLocks(log: StoredSyncLog, record: AnyStoredLocks | null
 export function reconcileFolders(log: StoredSyncLog, record: StoredFolders | null): StoredSyncLog {
   if (!record || record.updatedAt === (log.recordUpdatedAt.folders ?? null)) return log;
   return stampFolders(log, record, baseTime(record.updatedAt));
+}
+
+export function reconcileWishlist(log: StoredSyncLog, record: StoredWishlist | null): StoredSyncLog {
+  if (!record || record.updatedAt === (log.recordUpdatedAt.wishlist ?? null)) return log;
+  return stampWishlist(log, record, baseTime(record.updatedAt));
 }
 
 const baseTime = (iso: string): Ms => {

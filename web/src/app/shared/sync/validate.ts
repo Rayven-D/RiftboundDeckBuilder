@@ -7,10 +7,20 @@ import {
   FORMAT_IDS,
   LIMITS,
   TAG_COLOURS,
+  WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
 import { validForkedFrom, validHistory } from '../deck-history/history-shape';
-import type { CloudAssignment, CloudCard, CloudFolder, CloudLock, CloudPlacement, CloudTag, DeckDoc } from './sync-types';
+import type {
+  CloudAssignment,
+  CloudCard,
+  CloudFolder,
+  CloudLock,
+  CloudPlacement,
+  CloudTag,
+  CloudWishlistEntry,
+  DeckDoc,
+} from './sync-types';
 
 /**
  * SYNC-047: the client checks each pulled item against SYNC-013…018 and the SPEC-003/006/007 limits,
@@ -84,6 +94,29 @@ const validCopyCounts = (v: unknown): boolean =>
 export function validPlacement(key: string, v: unknown): v is CloudPlacement {
   if (!validFolderId(key.slice(0, 8)) || key[8] !== '|' || key.length < 10) return false;
   return isObj(v) && isTime(v['t']) && validCopyCounts(v['c']);
+}
+
+/** SYNC-021 / SYNC-047: an entry id key of `state/wishlist` (`w_` + 6 characters, WISH-090). */
+export const validWishlistEntryId = (id: string): boolean => WISHLIST_ENTRY_ID_PATTERN.test(id);
+
+/**
+ * SYNC-021 / SYNC-047: a wishlist entry (`want` 1..99, `fromDecks` deckId → integer ≥ 1 with Σ ≤ want) or the
+ * tombstone `{ deleted: true, updatedAt }`.
+ */
+export function validWishlistEntry(v: unknown): v is CloudWishlistEntry {
+  if (!isObj(v) || !isTime(v['updatedAt'])) return false;
+  if (v['deleted'] === true) return Object.keys(v).length === 2;
+  const from = v['fromDecks'];
+  if (!isObj(from) || !Object.values(from).every((n) => isInt(n, 1, 99))) return false;
+  const fromSum = (Object.values(from) as number[]).reduce((s, n) => s + n, 0);
+  return (
+    isStr(v['cardKey'], 1, 500) &&
+    isStr(v['printingId'], 1, 200) &&
+    typeof v['anyPrinting'] === 'boolean' &&
+    isInt(v['want'], 1, 99) &&
+    fromSum <= (v['want'] as number) &&
+    isTime(v['createdAt'])
+  );
 }
 
 function validDeckCard(v: unknown): boolean {

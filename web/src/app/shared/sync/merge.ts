@@ -7,9 +7,11 @@ import {
   StoredDeckLocks,
   StoredFolders,
   StoredTags,
+  StoredWishlist,
   Tag,
   TagId,
   UserDeck,
+  WishlistEntry,
   deckCards,
   deckLockKey,
   nameLockKey,
@@ -25,6 +27,7 @@ import {
   hashFolder,
   hashPlacement,
   hashTag,
+  hashWishlistEntry,
   isoToMs,
   msToIso,
   rememberCreated,
@@ -43,10 +46,12 @@ import {
   Ms,
   StoredSyncLog,
   TagsDoc,
+  WishlistDoc,
   docChangeTime,
   isDeckTombstone,
   isFolderTombstone,
   isTagTombstone,
+  isWishlistTombstone,
   parsePlacementKey,
   placementKey,
 } from './sync-types';
@@ -59,7 +64,10 @@ import {
   validLock,
   validPlacement,
   validTag,
+  validWishlistEntry,
+  validWishlistEntryId,
 } from './validate';
+import { combineDuplicates } from '../storage/wishlist-entries';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
@@ -80,6 +88,8 @@ export interface LocalSnapshot {
   locks: Area<AnyStoredLocks>;
   /** SYNC-020 (v0.22). Optional for callers written before it: absent = no record. */
   folders?: Area<StoredFolders>;
+  /** SYNC-021 (v0.23). Optional for callers written before it: absent = no record. */
+  wishlist?: Area<StoredWishlist>;
   decks: UserDeck[];
   /** Deck ids whose stored record is newer or corrupt (DECK-091): never merged or pushed. */
   unreadableDecks: string[];
@@ -90,6 +100,7 @@ export interface PulledDocs {
   tags?: TagsDoc;
   locks?: LocksDoc;
   folders?: FoldersDoc;
+  wishlist?: WishlistDoc;
   decks: Record<string, DeckDoc>;
   /** Every `decks` document was read (SYNC-045), so a missing one was purged (SYNC-044). */
   fullRead: boolean;
@@ -111,13 +122,14 @@ export interface MergeResult {
   /** v3 once the copies migration ran (here or on another device); before it, the v1 / v2 migration input. */
   locks?: AnyStoredLocks;
   folders?: StoredFolders;
+  wishlist?: StoredWishlist;
   decksPut: UserDeck[];
   decksDelete: string[];
   log: StoredSyncLog;
   notices: string[];
   /** SYNC-047: at least one pulled item was invalid and skipped. */
   invalid: boolean;
-  /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'folders' | 'deck:<id>'). */
+  /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>'). */
   newerSchema: string[];
 }
 
@@ -334,6 +346,20 @@ export function mergePulled(input: MergeInput): MergeResult {
       if (merged) {
         result.folders = { ...merged, updatedAt: iso };
         log.recordUpdatedAt.folders = iso;
+      }
+    }
+  }
+
+  // ---- Wishlist (SYNC-021, v0.23): per entry, newer wins, then the WISH-091 duplicate rule ----
+  const localWishlist = local.wishlist ?? null;
+  if (localWishlist !== 'unreadable' && pulled.wishlist) {
+    const doc = pulled.wishlist;
+    if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('wishlist');
+    else {
+      const merged = mergeWishlistDoc(localWishlist, doc, log, absentMeansDeleted, now, result);
+      if (merged) {
+        result.wishlist = { ...merged, updatedAt: iso };
+        log.recordUpdatedAt.wishlist = iso;
       }
     }
   }
@@ -633,6 +659,87 @@ function mergeFolders(
     placements,
     copiesMigratedAt,
   };
+}
+
+/**
+ * SYNC-021 / SYNC-041 (v0.23): `state/wishlist` merges per entry (by `updatedAt`, ties to the cloud; a newer tombstone
+ * removes the entry, a newer edit restores it). Then two live entries of the same choice combine into the older
+ * (WISH-091); the combined entry and the newer one's tombstone are stamped `max(now, pulled + 1 ms)` and pending (a
+ * SYNC-041 exception), so every device receives the result. A merge never counts copies (WISH-075). Returns the merged
+ * record, or null when nothing changed locally. Mutates `log` and `result`.
+ */
+function mergeWishlistDoc(
+  local: StoredWishlist | null,
+  doc: WishlistDoc,
+  log: FullSyncLog,
+  absentMeansDeleted: boolean,
+  now: Ms,
+  result: MergeResult,
+): StoredWishlist | null {
+  const entries = new Map<string, WishlistEntry>((local?.entries ?? []).map((e) => [e.id, e]));
+  let changed = false;
+  addCloudDoc(log, 'wishlist');
+
+  for (const [id, ce] of Object.entries(doc.entries ?? {})) {
+    if (!validWishlistEntryId(id) || !validWishlistEntry(ce)) {
+      result.invalid = true;
+      continue;
+    }
+    const e = log.wishlist[id];
+    if (ce.updatedAt < (e?.t ?? -Infinity)) {
+      addPending(log, 'wishlist', id);
+      continue;
+    }
+    if (isWishlistTombstone(ce)) {
+      if (entries.delete(id)) changed = true;
+      log.wishlist[id] = { t: ce.updatedAt, deleted: true, h: '' };
+    } else {
+      const entry: WishlistEntry = {
+        id,
+        cardKey: ce.cardKey,
+        printingId: ce.printingId,
+        anyPrinting: ce.anyPrinting,
+        want: ce.want,
+        fromDecks: { ...ce.fromDecks },
+        createdAt: msToIso(ce.createdAt),
+        updatedAt: msToIso(ce.updatedAt),
+      };
+      if (canonicalJson(entries.get(id)) !== canonicalJson(entry)) {
+        entries.set(id, entry);
+        changed = true;
+      }
+      log.wishlist[id] = { t: ce.updatedAt, deleted: false, h: hashWishlistEntry(entry) };
+    }
+    removePending(log, 'wishlist', id);
+    unreject(log, 'wishlist', id);
+  }
+
+  if (absentMeansDeleted) {
+    for (const id of Object.keys(log.wishlist)) {
+      if (id in (doc.entries ?? {}) || log.pending.wishlist.includes(id)) continue;
+      if (entries.delete(id)) changed = true;
+      delete log.wishlist[id];
+    }
+  }
+
+  // WISH-091: duplicates (made offline on two devices) combine into the older entry.
+  const combined = combineDuplicates([...entries.values()], msToIso(now));
+  for (const c of combined.combined) {
+    const t = nextStamp(now, log.wishlist[c.keep.id]?.t);
+    const keep = { ...c.keep, updatedAt: msToIso(t) };
+    entries.set(keep.id, keep);
+    log.wishlist[keep.id] = { t, deleted: false, h: hashWishlistEntry(keep) };
+    addPending(log, 'wishlist', keep.id);
+    for (const id of c.dropped) {
+      entries.delete(id);
+      log.wishlist[id] = { t: nextStamp(now, log.wishlist[id]?.t), deleted: true, h: '' };
+      addPending(log, 'wishlist', id);
+    }
+    changed = true;
+  }
+
+  if (!changed && local) return null;
+  return { schemaVersion: 1, updatedAt: local?.updatedAt ?? msToIso(now), entries: [...entries.values()] };
 }
 
 /** Returns the merged tags record, or null when nothing changed locally. Mutates `log` and `result`. */

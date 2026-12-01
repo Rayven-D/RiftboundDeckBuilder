@@ -190,8 +190,10 @@
   </div>
 </ng-template>
 
-<!-- Brief H-731 §5.2: the Deck stats disclosure goes here (H-730); reserved, nothing rendered yet. -->
-<ng-template #statsSlot></ng-template>
+<!-- DECK-145 (H-730, Brief H-731 §5.2): the Deck stats disclosure, closed by default, live from the draft (~150 ms). -->
+<ng-template #statsSlot>
+  <app-deck-stats class="deck-stats" [stats]="deckStats()" [disclosure]="true" />
+</ng-template>
 
 <!-- DECK-126 / DECK-116: the draft by zone in Riot order; every zone shows, "No cards yet" when empty. -->
 <ng-template #zoneList>

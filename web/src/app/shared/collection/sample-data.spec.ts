@@ -6,6 +6,7 @@
 import { availability, computeSharedPool, countedEntries } from '../../core/decks';
 import type { DeckCard, UserDeck } from '../../core/decks';
 import { isChampionUnit } from '../import/deck-import';
+import { nameLocksFrom } from '../../core/decks/copies-pool';
 import { LIMITS } from '../storage/records';
 import { generateLargeSample, sampleDeckId } from './sample-data';
 import { TEST_DECK_IDS, planTestLoad } from './test-data';
@@ -20,7 +21,7 @@ const pool = (n: number) => {
     s,
     pool: computeSharedPool({
       decks: s.decks,
-      locks: s.locks,
+      locks: nameLocksFrom(s.locks, s.decks),
       ownership: {
         catalog: s.catalog,
         collection: s.collection,

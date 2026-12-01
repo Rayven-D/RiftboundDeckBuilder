@@ -7,6 +7,7 @@ import type {
   CardSet,
   CollectionCatalogView,
   DeckCard,
+  DeckLock,
   NameLock,
   PlayableCard,
   Printing,
@@ -14,14 +15,19 @@ import type {
   StoredPrintingCodes,
   UserDeck,
 } from '../../core/decks';
+import { deckLocksFrom } from '../../core/decks/copies-pool';
+import type { StoredFolders } from '../storage/records';
+import { placeTestCopies } from './test-places';
 
 export interface SampleData {
   catalog: CollectionCatalogView;
   collection: StoredCollection;
   printingCodes: StoredPrintingCodes;
   decks: UserDeck[];
-  /** SPEC-008 v0.6 name locks: one per counted name of each locked deck, one `lockedAt` per deck (SPEC-013 TEST-021). */
-  locks: NameLock[];
+  /** SPEC-015 COPY-057: one `DeckLock` per locked deck (SPEC-013 TEST-021). */
+  locks: DeckLock[];
+  /** SPEC-013 TEST-026 (c): the two test folders of the generated set; the fixture sample has none. */
+  folders?: StoredFolders;
 }
 
 /** A name lock on every counted name of `deck` (the deck toggle, SHARE-084), all with `lockedAt`. */
@@ -184,6 +190,7 @@ function card(cardKey: string, name: string, printingIds: string[], role: CardRo
  * A generated catalog of ⌈entries / 3⌉ cards with three printings each (regular, `a` suffix,
  * overnumbered) and a collection owning exactly `entries` of them (one tile each), with three
  * decks: two locked, one unlocked (full shape from 150 entries on, TEST-025: see `DECK_PLANS`).
+ * The decks hold `copies` and two test folders hold a few placements (TEST-026, `placeTestCopies`).
  */
 export function generateLargeSample(entries: number): SampleData {
   const setCodes = ['GNA', 'GNB', 'GNC', 'GND', 'GNE', 'GNF'];
@@ -242,16 +249,19 @@ export function generateLargeSample(entries: number): SampleData {
     }
     if (quantity > 0) collection.cards[cardKey] = { quantity, byPrinting };
   }
-  const decks = generatedDecks(Object.keys(cards), cards);
+  const catalog: CollectionCatalogView = { catalogVersion: 'generated', sets, cards, printings };
+  const placed = placeTestCopies({ catalog, collection, decks: generatedDecks(Object.keys(cards), cards) }, STAMP);
+  const decks = placed.decks;
   return {
-    catalog: { catalogVersion: 'generated', sets, cards, printings },
+    catalog,
     collection,
     printingCodes: { schemaVersion: 1, updatedAt: STAMP, codes: {} },
     decks,
     locks: [
-      ...lockEveryName(decks[0], '2026-11-20T10:00:00.000Z'),
-      ...lockEveryName(decks[1], '2026-11-21T10:00:00.000Z'),
+      { deckId: decks[0].id, lockedAt: '2026-11-20T10:00:00.000Z' },
+      { deckId: decks[1].id, lockedAt: '2026-11-21T10:00:00.000Z' },
     ],
+    folders: placed.folders,
   };
 }
 
@@ -416,9 +426,12 @@ export function sampleOverCatalog(catalog: CollectionCatalogView): Omit<SampleDa
     },
     printingCodes: { schemaVersion: 1, updatedAt: STAMP, codes },
     decks,
-    locks: [
-      ...lockEveryName(decks[0], '2026-11-20T10:00:00.000Z'),
-      ...lockEveryName(decks[1], '2026-11-21T10:00:00.000Z'),
-    ],
+    locks: deckLocksFrom(
+      [
+        ...lockEveryName(decks[0], '2026-11-20T10:00:00.000Z'),
+        ...lockEveryName(decks[1], '2026-11-21T10:00:00.000Z'),
+      ],
+      decks,
+    ),
   };
 }

@@ -114,6 +114,16 @@
     color: var(--color-text);
     background: var(--color-surface-raised);
   }
+
+  /* WISH-002: the Wishlist tab's bookmark, before its label; filled and accent when active. */
+  .nav-icon {
+    margin-right: var(--space-1);
+    font-size: 18px;
+  }
+
+  &.active .nav-icon {
+    color: var(--color-accent-text);
+  }
 }
 
 /* Brief H-733 S10: the active tab's 2px accent underline, drawn over the link's (transparent) bottom border. Only the
@@ -275,8 +285,8 @@
 
     ul {
       display: grid;
-      /* SYNC-150 (g): Decks, Collection, Tournaments, then the account. */
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      /* SYNC-150 (g, h) / WISH-001: Decks, Collection, Wishlist, Events, then the account. */
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       margin: 0;
       padding: 0;
       list-style: none;

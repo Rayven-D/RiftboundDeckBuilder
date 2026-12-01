@@ -10,6 +10,7 @@ rules_version = '2';
 //   users/{uid}/state/tags         { tags: map, assignments: map }
 //   users/{uid}/state/locks        { locks: map }
 //   users/{uid}/state/folders      { folders: map, placements: map, copiesMigratedAt } (v0.22, SYNC-020)
+//   users/{uid}/state/wishlist     { entries: map } (v0.23, SYNC-021)
 //   users/{uid}/decks/{deckId}     one UserDeck, or a deck tombstone
 // Every document: schemaVersion (int 1), updatedAt (timestamp, client clock),
 // syncedAt (== request.time, i.e. serverTimestamp()).
@@ -109,6 +110,11 @@ service cloud.firestore {
           && d.folders is map && d.folders.size() <= 200
           && d.placements is map && d.placements.size() <= 6000
           && (!('copiesMigratedAt' in d) || d.copiesMigratedAt == null || d.copiesMigratedAt is timestamp))
+        // SYNC-021 / SYNC-112 v0.23: wishlist entries (live + tombstones) <= 2000. The entries are the client's check
+        // (SYNC-047).
+        || (name == 'wishlist'
+          && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'entries'], [])
+          && d.entries is map && d.entries.size() <= 2000)
       );
     }
 
@@ -187,9 +193,9 @@ service cloud.firestore {
 
       match /state/{name} {
         // A list query cannot name the document, so it is owner-only; writes keep the
-        // collection to the four known documents (v0.22: folders, SYNC-010).
+        // collection to the five known documents (v0.22: folders; v0.23: wishlist; SYNC-010, SYNC-111).
         allow list: if isOwner(uid);
-        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders'];
+        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders', 'wishlist'];
         allow create: if isOwner(uid) && validState(name, request.resource.data) && accountExistsAfter(uid);
         allow update: if isOwner(uid) && validState(name, request.resource.data);
       }

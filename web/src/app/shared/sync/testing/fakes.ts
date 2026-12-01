@@ -13,6 +13,7 @@ import {
   DeckDoc,
   DeleteAllResult,
   FoldersDoc,
+  WishlistDoc,
   LocksDoc,
   Ms,
   PullResult,
@@ -117,6 +118,7 @@ export class FakeRemote implements RemoteStore {
       if (name === 'tags') result.tags = d as unknown as TagsDoc;
       if (name === 'locks') result.locks = d as unknown as LocksDoc;
       if (name === 'folders') result.folders = { copiesMigratedAt: null, ...d } as unknown as FoldersDoc;
+      if (name === 'wishlist') result.wishlist = d as unknown as WishlistDoc;
       result.cursors.state = Math.max(result.cursors.state ?? 0, d.syncedAt);
     }
     for (const [id, d] of query(`users/${uid}/decks/`, cursors?.decks ?? null)) {
@@ -155,7 +157,7 @@ export class FakeRemote implements RemoteStore {
       const path = `${base}/decks/${id}`;
       ops.push({ ref: `deck:${id}`, path, create: !exists(path), apply: () => this.set(path, { ...d }) });
     }
-    const mapDoc = (name: 'collection' | 'tags' | 'locks' | 'folders', replace: boolean, full: Record<string, unknown>, maps: Record<string, [Record<string, unknown>, string[]]>) => {
+    const mapDoc = (name: 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist', replace: boolean, full: Record<string, unknown>, maps: Record<string, [Record<string, unknown>, string[]]>) => {
       const path = `${base}/state/${name}`;
       ops.push({
         ref: name,
@@ -206,6 +208,10 @@ export class FakeRemote implements RemoteStore {
         folders: [f.folders, f.purgeFolders],
         placements: [f.placements, f.purgePlacements],
       });
+    }
+    if (ch.wishlist) {
+      const w = ch.wishlist;
+      mapDoc('wishlist', w.replace, meta(w.updatedAt), { entries: [w.entries, w.purge] });
     }
     for (const id of ch.hardDelete ?? []) {
       const path = `${base}/decks/${id}`;
@@ -273,6 +279,7 @@ export class FakeRemote implements RemoteStore {
       `${base}/state/tags`,
       `${base}/state/locks`,
       `${base}/state/folders`,
+      `${base}/state/wishlist`,
     ];
     this.db.reads += 1; // the decks listing
     for (let i = 0; i < order.length; i++) {

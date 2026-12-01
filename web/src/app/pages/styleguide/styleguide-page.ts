@@ -1,4 +1,3 @@
-import { deckLocksFrom } from '../../core/decks/copies-pool';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, inject, isDevMode, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
@@ -26,6 +25,9 @@ import { CardTile } from '../../shared/deck/card-tile';
 import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { StyleguideDecks } from './decks-preview';
+import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { computeDeckStats } from '../../core/decks/deck-stats';
+import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 
 interface SampleCard {
   readonly name: string;
@@ -53,6 +55,7 @@ interface SampleCard {
     StatusLabel,
     CollectionTile,
     StyleguideDecks,
+    DeckStatsSection,
   ],
   template: `
     <p class="page-eyebrow sample">Component preview · sample data, not real cards</p>
@@ -119,6 +122,17 @@ interface SampleCard {
           [required]="2"
         />
       </div>
+    </section>
+
+    <!-- H-730: SPEC-005 OWN-129…137 on the AC 54 fixture deck (no real card data has energy, might or domains yet). -->
+    <section class="stats-preview" aria-labelledby="sg-stats">
+      <h2 id="sg-stats" class="zone">Deck stats (H-730, fixture values)</h2>
+      <app-deck-stats id="sg-stats-open" [stats]="statsSample" />
+      <h3 class="sub">Editor disclosure (DECK-145)</h3>
+      <app-deck-stats id="sg-stats-editor" [stats]="statsSample" [disclosure]="true" />
+      <h3 class="sub">States</h3>
+      <app-deck-stats id="sg-stats-live" [stats]="statsLive" />
+      <app-deck-stats id="sg-stats-empty" [stats]="statsEmpty" />
     </section>
 
     <section class="collection-preview" aria-labelledby="sg-collection">
@@ -246,6 +260,9 @@ interface SampleCard {
     .collection-preview {
       margin-top: var(--space-7);
     }
+    .stats-preview app-deck-stats {
+      margin-bottom: var(--space-4);
+    }
     .sub {
       margin: var(--space-5) 0 var(--space-2);
       font-family: var(--font-sans);
@@ -271,6 +288,16 @@ interface SampleCard {
   `,
 })
 export class StyleguidePage {
+  /** H-730: the AC 54 fixture deck; the live payload (no energy, might or domains, OWN-139); no Main Deck cards. */
+  protected readonly statsSample = computeDeckStats(statsFixtureDeck(), statsFixtureCatalog().cards);
+  protected readonly statsLive = computeDeckStats(
+    statsFixtureDeck(),
+    Object.fromEntries(
+      Object.values(statsFixtureCatalog().cards).map((c) => [c.cardKey, { ...c, domains: null, stats: { energy: null, might: null, cost: null, power: null } }]),
+    ),
+  );
+  protected readonly statsEmpty = computeDeckStats({ ...statsFixtureDeck(), champion: null, main: [] }, statsFixtureCatalog().cards);
+
   protected readonly cards: readonly SampleCard[] = [
     { name: 'Hextech Ray', type: 'Spell', owned: 3, required: 3, color: '#4a6fb5' },
     { name: 'Rally Banner', type: 'Gear', owned: 1, required: 3, color: '#b8563a' },
@@ -330,7 +357,7 @@ export class StyleguidePage {
     for (const d of await this.stores.raw.decks.list()) await this.stores.raw.decks.delete(d.id);
     for (const d of s.decks) await this.stores.raw.decks.put(d);
     localStorage.setItem(DEV_SAMPLE_DECKS_KEY, JSON.stringify(s.decks.map((d) => d.id)));
-    await this.stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: new Date().toISOString(), locks: deckLocksFrom(s.locks, s.decks) });
+    await this.stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: new Date().toISOString(), locks: s.locks });
   }
 
   private confirmReplace(): boolean {

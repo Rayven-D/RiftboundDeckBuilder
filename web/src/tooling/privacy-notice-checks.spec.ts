@@ -18,8 +18,8 @@ import {
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const notice = () => read(NOTICE_PATH);
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** The date line as the sign-in release step left it (2026-11-25). */
-const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-11-25';
+/** Effective since the sign-in release (2026-11-25); last updated with the H-749 delete line (2026-12-01). */
+const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-01';
 /** The notice text with the release-day markers put back, as it was before the release step. */
 const unreleased = () => {
   const text = notice();
@@ -81,7 +81,7 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-101 / AC 66 the shipped notice is released: both dates are 2026-11-25, no marker left, and check 2 passes', () => {
+  it('SYNC-101 / AC 66 the shipped notice is released: effective 2026-11-25, last updated 2026-12-01, no marker left, and check 2 passes', () => {
     expect(notice()).toContain(RELEASED_LINE);
     expect(notice()).not.toContain(RELEASE_MARKER);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: true });

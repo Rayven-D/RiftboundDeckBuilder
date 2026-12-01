@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.0.3",
+    "date": null,
+    "title": "Privacy notice update",
+    "bullets": [
+      "The privacy notice and the Delete account box now say that folders and your wishlist are deleted with your account."
+    ]
+  },
+  {
     "version": "0.0.2",
     "date": "2026-11-26",
     "title": "Decks are here",

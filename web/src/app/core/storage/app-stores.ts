@@ -144,6 +144,9 @@ export class AppStores {
       get folders() {
         return cur().folders;
       },
+      get wishlist() {
+        return cur().wishlist;
+      },
       get printingCodes() {
         return cur().printingCodes;
       },

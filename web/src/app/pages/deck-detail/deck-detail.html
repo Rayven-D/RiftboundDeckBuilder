@@ -239,7 +239,7 @@
       @if (!isDesktop() && v.ownershipAvailable && v.summary.copiesRequired > 0) {
         <!-- OWN-051 / OWN-111 (d): below 64rem the missing list sits under the header (counts are in the header). -->
         <section class="missing-flow" aria-label="Missing cards">
-          <app-deck-missing [view]="v" [showCounts]="false" [showCopy]="true" [collapsible]="true" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" />
+          <app-deck-missing [view]="v" [showCounts]="false" [showCopy]="true" [collapsible]="true" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
         </section>
       }
 
@@ -270,6 +270,9 @@
           </button>
         </div>
       </div>
+
+      <!-- OWN-129 (H-730): Deck stats between the toolbar and the Legend; always open at every width (RJ 2026-11-30, H-725). -->
+      <app-deck-stats class="deck-stats" [stats]="deckStats()" />
 
       <div class="layout" [class.layout--panel]="isDesktop()">
         <div class="sections">
@@ -362,7 +365,7 @@
                   <p class="muted">{{ text.noDeckCards }}</p>
                 }
               } @else {
-                <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" />
+                <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
               }
             </div>
           </aside>
