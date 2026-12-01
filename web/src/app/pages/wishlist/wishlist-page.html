@@ -129,6 +129,7 @@
               @if (catalog(); as cat) {
                 <app-wishlist-details
                   ids="wish-side"
+                  [announceWant]="false"
                   [view]="v"
                   [catalog]="cat"
                   [folders]="folders()"

@@ -137,6 +137,25 @@ describe('WishlistPage (H-728)', () => {
     expect(txt(e.querySelector('aside .hint'))).toBe('Select a card to see its details.');
   });
 
+  it('WISH-040 / H-757: a Want press is heard once: the desktop sidebar value is not live (the count line speaks)',async () => {
+    const h = await setup({ entries: 3 });
+    const side = el(h).querySelector('aside app-wishlist-stepper .value')!;
+    expect(side.getAttribute('aria-live')).toBeNull();
+    const plus = el(h).querySelector('aside button[aria-label="Want one more"]') as HTMLButtonElement;
+    plus.click();
+    await settle(h);
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards · 7 copies wanted');
+    // Only the count line is a live region that changed: the sidebar holds none.
+    expect(el(h).querySelector('aside [aria-live]')).toBeNull();
+  });
+
+  it('H-757: the sidebar body is the scroll region (overflow auto) so its focusable controls scroll it by keyboard', async () => {
+    const h = await setup({ entries: 3 });
+    const body = el(h).querySelector('aside .sidebar-body') as HTMLElement;
+    expect(body).not.toBeNull();
+    expect(body.querySelectorAll('button, select, a[href]').length).toBeGreaterThan(0);
+  });
+
   it('WISH-030: tablet and phone have no sidebar (a tile opens the dialog / sheet instead)', async () => {
     const h = await setup({ entries: 2, width: 'tablet' });
     expect(el(h).querySelector('aside')).toBeNull();

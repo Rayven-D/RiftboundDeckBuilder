@@ -216,6 +216,12 @@
   padding: var(--space-3) var(--space-4) var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
+  // H-757: scroll cue, a soft shadow at an edge only while more content lies past it (scroll-linked shadows).
+  background:
+    linear-gradient(var(--color-surface) 30%, transparent) top / 100% 2rem local no-repeat,
+    linear-gradient(transparent, var(--color-surface) 70%) bottom / 100% 2rem local no-repeat,
+    linear-gradient(to bottom, var(--color-border), transparent) top / 100% 0.5rem scroll no-repeat,
+    linear-gradient(to top, var(--color-border), transparent) bottom / 100% 0.5rem scroll no-repeat;
 }
 
 .hint {
