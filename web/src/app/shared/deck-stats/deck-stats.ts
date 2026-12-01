@@ -224,7 +224,10 @@ export class DeckStatsSection implements OnDestroy {
     const left = Math.max(8, Math.min(centre - tw / 2, vw - 8 - tw));
     const top = t.group === 'dist' ? a.top + 10 : a.top; // the stacked bar's hit area extends 10 px above it
     const bottom = t.group === 'dist' ? a.bottom - 10 : a.bottom;
-    const below = top - 8 - th < 8;
+    // H-759: above the stacked bar the tip must not cover the "Domain distribution" heading (it would on phones).
+    const heading = t.group === 'dist' ? root.querySelector<HTMLElement>('.dist .label') : null;
+    const floor = Math.max(8, heading ? heading.getBoundingClientRect().bottom : 0);
+    const below = top - 8 - th < floor;
     const y = below ? bottom + 8 : top - 8 - th;
     this.tipPos.set({ left: left - w.left, top: y - w.top, arrow: Math.max(12, Math.min(centre - left, tw - 12)), below });
   }
