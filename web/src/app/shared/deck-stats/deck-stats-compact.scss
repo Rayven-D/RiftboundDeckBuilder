@@ -1,0 +1,145 @@
+/* RJ 2026-12-01: the compact Deck stats card in the Deck detail header. Same surface and fills as the full section. */
+@use 'fills';
+
+:host {
+  display: block;
+  --chart-ink: var(--color-surface);
+}
+
+.mini {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.expand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  margin-inline-end: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent-text, var(--color-accent));
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 16px;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* H-461: 44 px touch targets on phones. */
+  @media (max-width: 40rem) {
+    min-height: 44px;
+  }
+}
+
+.line {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.col {
+  display: grid;
+  gap: 2px;
+}
+
+.plot {
+  display: flex;
+  align-items: flex-end;
+  height: 32px;
+}
+
+.bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-accent);
+}
+
+.bar--zero {
+  background: var(--color-border-strong);
+}
+
+.level {
+  font-size: 0.6875rem;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stack {
+  display: flex;
+  height: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  :host {
+    --chart-ink: CanvasText;
+  }
+
+  .fill {
+    --c1: Canvas !important;
+  }
+
+  .fill--bands {
+    --c2: CanvasText !important;
+  }
+
+  .seg,
+  .bar {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

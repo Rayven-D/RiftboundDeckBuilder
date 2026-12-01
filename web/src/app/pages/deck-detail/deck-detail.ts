@@ -115,7 +115,7 @@ import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormatChip, type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
-import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
@@ -222,7 +222,7 @@ function localToday(): string {
     MatMenuItem,
     MatMenuTrigger,
     MatDivider,
-    DeckStatsSection,
+    DeckStatsCompact,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
@@ -932,6 +932,11 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d) return;
     openRuleCheck(this.dialog, d.formats.main.ruleCheck);
+  }
+
+  /** RJ 2026-12-01: the compact header card's Expand opens the full Deck stats in a dialog. */
+  protected openStats(): void {
+    openDeckStats(this.dialog, this.deckStats);
   }
 
   /** OWN-149 (c) / OWN-151: a failing chip opens the Rule check of that chip's format. */

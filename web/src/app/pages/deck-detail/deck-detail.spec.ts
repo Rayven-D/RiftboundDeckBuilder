@@ -214,7 +214,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, '.copies'))).toBe('Ownership unavailable');
       // No completion percentage anywhere (the Deck stats' domain percentages, H-730, are not ownership figures).
       const page = root(h).cloneNode(true) as HTMLElement;
-      page.querySelector('app-deck-stats')?.remove();
+      page.querySelector('app-deck-stats-compact')?.remove();
       expect(page.textContent).not.toMatch(/%/);
       expect(qa(h, 'app-ownership-chip')).toHaveLength(0);
       expect(text(q(h, '#zone-main'))).toBe('Main Deck · 6 cards');
@@ -515,9 +515,9 @@ describe('Deck detail (H-254)', () => {
       expect(main.nextElementSibling).toBeNull();
       for (const sel of ['.deck-name', '.meta', '.summary']) expect(main.querySelector(sel)).not.toBeNull();
       // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → Edit cards (H-711, OWN-122,
-      // before More) → More (H-668) → status.
+      // before More) → More (H-668) → status → the Deck stats card's Expand (RJ 2026-12-01).
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check']);
+      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check', 'Expand']);
       // H-662: the toggle sits in the title row right after the name; H-668: More is the row's last item.
       const titleRow = main.querySelector('.title-row')!;
       // H-720 (OWN-149 (a)): the name and the main-format label share the title side, the label after the h1.
@@ -1525,44 +1525,52 @@ describe('Deck detail (H-254)', () => {
   });
 });
 
-describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58)', () => {
+describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; header card RJ 2026-12-01)', () => {
   const STATS_URL = '/decks/deck-stats-fixture';
   const statsSetup = (s: Setup = {}) => setup(STATS_URL, { decks: [statsFixtureDeck()], catalog: statsFixtureCatalog(), owned: {}, ...s });
+  const card = (h: RouterTestingHarness) => q(h, 'app-deck-stats-compact')!;
+  const expand = async (h: RouterTestingHarness) => {
+    card(h).querySelector<HTMLButtonElement>('.expand')!.click();
+    await settle(h);
+    return dialogEl()!.querySelector<HTMLElement>('app-deck-stats')!;
+  };
 
   for (const width of ['desktop', 'tablet', 'phone'] as const) {
-    it(`OWN-129 / AC 54 the Deck stats section is expanded with no control that collapses it (${width})`, async () => {
+    it(`RJ 2026-12-01: a compact Deck stats card in the header; Expand opens the full stats in a dialog (${width})`, async () => {
       const h = await statsSetup({ width });
-      const stats = q(h, 'app-deck-stats')!;
-      expect(stats).not.toBeNull();
-      expect(text(stats.querySelector('h2'))).toBe('Deck stats');
-      expect(stats.querySelector('.disclosure')).toBeNull();
-      // The only expandable control is Show as table; the chart, average and list are all shown.
-      expect(Array.from(stats.querySelectorAll('[aria-expanded]')).map((b) => text(b))).toEqual(['Show as table']);
-      expect(stats.querySelectorAll('.chart .col').length).toBe(9);
-      expect(text(stats.querySelector('.might-value'))).toBe('2.2');
-      expect(text(stats.querySelector('.list-head'))).toBe('13 cards');
+      expect(q(h, '.header-body app-deck-stats-compact')).not.toBeNull();
+      expect(q(h, 'app-deck-stats')).toBeNull(); // no full section on the page any more
+      expect(text(card(h).querySelector('h2'))).toBe('Deck stats');
+      expect(text(card(h).querySelector('.line'))).toBe('13 cards · Average might 2.2');
+      expect(card(h).querySelectorAll('.bars .col').length).toBe(9);
+      const full = await expand(h);
+      expect(text(dialogEl()!.querySelector('h2'))).toBe('Deck stats');
+      expect(full.querySelectorAll('.chart .col').length).toBe(9);
+      expect(text(full.querySelector('.might-value'))).toBe('2.2');
+      expect(text(full.querySelector('.list-head'))).toBe('13 cards');
+      expect(full.querySelector('.disclosure')).toBeNull();
     });
   }
 
-  it('OWN-129 sits between the toolbar (section bar) and the Legend section', async () => {
+  it('the card sits in the header, after the deck info and before the section bar', async () => {
     const h = await statsSetup();
-    const stats = q(h, 'app-deck-stats')!;
+    const info = q(h, '.header-info')!;
     const bar = q(h, '.deck-bar')!;
-    const legend = q(h, '#section-legend')!;
-    expect(bar.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(stats.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Not on the Card tab or the Missing tab (OWN-129).
-    expect(q(h, '.panel app-deck-stats')).toBeNull();
+    expect(info.compareDocumentPosition(card(h)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card(h).compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(q(h, '.panel app-deck-stats-compact')).toBeNull();
   });
 
   it('OWN-129 / AC 58 the stats still show while ownership is unavailable', async () => {
     const h = await statsSetup({ corruptCollection: true });
-    expect(text(q(h, 'app-deck-stats .might-value'))).toBe('2.2');
+    expect(text(card(h).querySelector('.line'))).toBe('13 cards · Average might 2.2');
   });
 
   it('OWN-137 (b) card data not loaded: the stats say the card data is not loaded', async () => {
     const h = await statsSetup({ catalogError: true });
-    expect(text(q(h, 'app-deck-stats .body'))).toBe("Stats need the card data, which isn't loaded.");
+    expect(text(card(h).querySelector('.line'))).toBe("Stats need the card data, which isn't loaded.");
+    const full = await expand(h);
+    expect(text(full.querySelector('.body'))).toBe("Stats need the card data, which isn't loaded.");
   });
 
   it('OWN-138 (b) recomputes on store changes', async () => {
@@ -1573,7 +1581,10 @@ describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58)', 
     await new Promise((r) => setTimeout(r, 50));
     await settle(h);
     // G (2 copies at energy 0) is gone: no 0 bar, 11 counted.
-    expect(qa(h, 'app-deck-stats .chart .col').length).toBe(8);
-    expect(text(q(h, 'app-deck-stats .list-head'))).toBe('11 cards');
+    expect(card(h).querySelectorAll('.bars .col').length).toBe(8);
+    expect(text(card(h).querySelector('.line'))).toMatch(/^11 cards · Average might \d\.\d$/);
+    const full = await expand(h);
+    expect(full.querySelectorAll('.chart .col').length).toBe(8);
+    expect(text(full.querySelector('.list-head'))).toBe('11 cards');
   });
 });

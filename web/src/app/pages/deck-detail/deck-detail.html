@@ -114,6 +114,9 @@
                 </button>
               </mat-menu>
             </div>
+            <!-- RJ 2026-12-01: the deck info on the left, the compact Deck stats on the right from 40rem (under it on phones). -->
+            <div class="header-body">
+            <div class="header-info">
             @if (d.deck.notes) {
               <div class="description">
                 <p #desc id="deck-description" class="description-text" [class.clamped]="!descExpanded()">{{ d.deck.notes }}</p>
@@ -192,6 +195,9 @@
             @if (d.readOnly) {
               <p id="edit-cards-reason" [class.visually-hidden]="!isPhone()" class="edit-reason">{{ text.readOnly }}</p>
             }
+            </div>
+            <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
+            </div>
           </div>
           <!-- H-668: More actions is on the title row. H-669 (RJ 2026-11-26): Copy missing list moved into the Missing
                area at every width (the desktop panel's Missing heading row; under the list below 64rem), so the header
@@ -270,9 +276,6 @@
           </button>
         </div>
       </div>
-
-      <!-- OWN-129 (H-730): Deck stats between the toolbar and the Legend; always open at every width (RJ 2026-11-30, H-725). -->
-      <app-deck-stats class="deck-stats" [stats]="deckStats()" />
 
       <div class="layout" [class.layout--panel]="isDesktop()">
         <div class="sections">
