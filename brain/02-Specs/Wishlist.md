@@ -30,7 +30,7 @@ as_of: 2026-11-30
 - WISH-090…095: `StoredWishlist` in a new cloud document `state/wishlist`, merged per entry. One write per action. Size ≈ 440 KB at the cap (`unverified` estimate). The final Firestore mapping belongs to SPEC-010.
 
 **Shared types:** `WishlistEntryId`, `WishlistEntry`, `StoredWishlist`, `WishlistInput`, `WishlistView`, `WishlistEntryView`, `NeededFor`, `AddMissingResult`, `ArrivalResult`. Pure functions: `computeWishlistView()`, `addMissing()`, `applyArrivals()`, `mergeWishlist()`.
-**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.2 (`banStatus`; pin-only), SPEC-003 v0.19.2 (import commit and Undo), SPEC-005 v0.25.1 (OWN-152; pin-only since 0.24), SPEC-007 v0.21 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.23.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.2, SPEC-014 v0.4.2 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.1.3 (`free`, `missing`, `CardPlaces`).
+**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.2 (`banStatus`; pin-only), SPEC-003 v0.19.2 (import commit and Undo), SPEC-005 v0.25.1 (OWN-152; pin-only since 0.24), SPEC-007 v0.21 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.23.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.4 (pin-only, H-754), SPEC-014 v0.4.2 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.1.3 (`free`, `missing`, `CardPlaces`).
 **Open:** none for RJ: Open questions 1 to 16 are resolved (RJ 2026-11-30, chat, H-725). Nothing is BLOCKED on research: this spec states no game rule. The only `unverified` items are the size estimates (WISH-093), and the variant labels wait on H-020 (CARD-040).
 
 ## Purpose

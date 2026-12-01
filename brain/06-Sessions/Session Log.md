@@ -186,3 +186,7 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 - Checked in the browser (guest test data at 1280 and 375, fixture values on `/styleguide`, tooltip inside the dialog). Unit 2077 green, lint clean, e2e `deck-stats`, `deck-detail-section-bar`, `guest-test-data` 13/13.
 - Spec catch-up filed as H-760 (OWN-129, AC 54). Not committed yet: waiting on RJ.
 - RJ merged PR #154 (`dev` @ `a8a4db1`) and asked to push `dev` to preview: redeployed preview channel `deck-building` from `a8a4db1` (https://riftbound-deckbuilder--deck-building-b72ij1a4.web.app, `web-preview-a8a4db1`, expires 2026-12-08). Guest smoke check passed: Small test data, Deck detail header card "40 cards", Expand opens the "Deck stats" dialog, no section on the page, no console errors. Browsers that had the old preview open may need a hard reload: a cached `index.html` asks for the old `main-*.js`, which is gone.
+
+## 2026-12-01 operator run (`loop/board-2026-12-01-1420`)
+
+- H-754 (spec-writer): SPEC-013 [[Test Data]] 0.3.4. Load/Remove = 6 writes (7 after a build change), Remove 8 reads, ACs 28-31 for TEST-026/027, the three H-726 defaults and Remove with own placements recorded; validated PASS ([[Validation H-754]]).
