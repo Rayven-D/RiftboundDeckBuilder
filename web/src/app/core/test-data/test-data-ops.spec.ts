@@ -196,7 +196,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     // own data kept
     expect(await laptop.deckNames()).toEqual(['My Deck']);
     expect(await laptop.lockedIds()).toEqual([own.id]);
-    expect(db.get(LOCKS).locks[`${own.id}|ashen warden 1`].lockedAt).not.toBeNull();
+    expect(db.get(LOCKS).locks[`d|${own.id}`].lockedAt).not.toBeNull();
     expect((await laptop.tags()).tags.map((t) => t.id)).toEqual(['t_keep01']);
   });
 

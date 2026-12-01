@@ -9,6 +9,7 @@ rules_version = '2';
 //   users/{uid}/state/collection   { catalogVersion, cards: map }
 //   users/{uid}/state/tags         { tags: map, assignments: map }
 //   users/{uid}/state/locks        { locks: map }
+//   users/{uid}/state/folders      { folders: map, placements: map, copiesMigratedAt } (v0.22, SYNC-020)
 //   users/{uid}/decks/{deckId}     one UserDeck, or a deck tombstone
 // Every document: schemaVersion (int 1), updatedAt (timestamp, client clock),
 // syncedAt (== request.time, i.e. serverTimestamp()).
@@ -101,6 +102,13 @@ service cloud.firestore {
         || (name == 'locks'
           && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'locks'], [])
           && d.locks is map && d.locks.size() <= 6000)
+        // SYNC-020 / SYNC-112 v0.22: folders (live + tombstones) <= 200, placements <= 6000; copiesMigratedAt is a
+        // timestamp or null (COPY-090). The entries are the client's check (SYNC-047).
+        || (name == 'folders'
+          && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'folders', 'placements'], ['copiesMigratedAt'])
+          && d.folders is map && d.folders.size() <= 200
+          && d.placements is map && d.placements.size() <= 6000
+          && (!('copiesMigratedAt' in d) || d.copiesMigratedAt == null || d.copiesMigratedAt is timestamp))
       );
     }
 
@@ -118,7 +126,7 @@ service cloud.firestore {
           ['schemaVersion', 'updatedAt', 'syncedAt', 'deletedAt', 'createdAt', 'name', 'format', 'source',
            'sourceFormat', 'notes', 'catalogVersion', 'legend', 'champion', 'main', 'sideboard', 'runes',
            'battlefields'],
-          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history'])
+          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt'])
         && d.deletedAt == null
         && d.createdAt is timestamp
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
@@ -136,7 +144,11 @@ service cloud.firestore {
         // SYNC-018 (a) v0.22, DECK-143: New deck from a version (H-712).
         && (!('forkedFrom' in d) || validForkedFrom(d.forkedFrom))
         // SYNC-018 (b) v0.22, DECK-137: the version history lives in the deck document (H-712).
-        && (!('history' in d) || validHistory(d.history));
+        && (!('history' in d) || validHistory(d.history))
+        // SYNC-018 (a) v0.22, COPY-101: the copies the deck holds (entries checked by the client, SYNC-047) and the
+        // time of the last copies-only change.
+        && (!('copies' in d) || d.copies is map)
+        && (!('copiesUpdatedAt' in d) || d.copiesUpdatedAt is timestamp);
     }
 
     function validForkedFrom(f) {
@@ -175,9 +187,9 @@ service cloud.firestore {
 
       match /state/{name} {
         // A list query cannot name the document, so it is owner-only; writes keep the
-        // collection to the three known documents.
+        // collection to the four known documents (v0.22: folders, SYNC-010).
         allow list: if isOwner(uid);
-        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks'];
+        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders'];
         allow create: if isOwner(uid) && validState(name, request.resource.data) && accountExistsAfter(uid);
         allow update: if isOwner(uid) && validState(name, request.resource.data);
       }

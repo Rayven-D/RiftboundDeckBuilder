@@ -1,3 +1,4 @@
+import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -7,7 +8,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
-import { storedLockState, type CollectionCatalogView, type NameLock, type UserDeck } from '../../core/decks';
+import { storedLockState, type CollectionCatalogView, type AnyLock, type UserDeck } from '../../core/decks';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
 import { DeckStoreError } from '../../core/storage/local-stores';
@@ -76,6 +77,7 @@ export class DeckHistory {
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly newId = inject(NEW_DECK_ID);
@@ -183,7 +185,7 @@ export class DeckHistory {
     if (!deck) return null;
     readOnly ||= isReadOnlyDeck(deck);
     const locks = await this.stores.locks.load().then(
-      (l): readonly NameLock[] => l?.locks ?? [],
+      (l): readonly AnyLock[] => l?.locks ?? [],
       () => null,
     );
     const catalogResult = await Promise.resolve()
@@ -275,11 +277,16 @@ export class DeckHistory {
         this.snackBar.open(HISTORY_TEXT.changedElsewhere, undefined, noticeOptions('error'));
         return;
       }
-      this.app.majorAction(); // DECK-127 / SYNC-126 (a) 7: a Restore syncs at once
     }
     await this.load(id);
     this.picked.set(null);
-    this.snackBar.open(HISTORY_TEXT.restored(n), undefined, noticeOptions('success'));
+    if (record === 'same') {
+      this.snackBar.open(HISTORY_TEXT.restored(n), undefined, noticeOptions('success'));
+      return;
+    }
+    // COPY-030 (b) / DECK-132: auto-fill once after the restore; its notice has Undo when copies moved.
+    await this.fillNotices.afterWrite(id, HISTORY_TEXT.restored(n));
+    this.app.majorAction(); // DECK-127 / SYNC-126 (a) 7: a Restore syncs at once
   }
 
   // ---------------------------------------------------------------- Fork (DECK-140…144, OWN-128)
@@ -297,9 +304,10 @@ export class DeckHistory {
         return;
       }
       await this.stores.decks.create(deck);
+      // COPY-030 (c) / DECK-140: the new deck takes free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
+      const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', deck.id]) };
+      await this.fillNotices.afterWrite(deck.id, HISTORY_TEXT.forked(r.n), open);
       this.app.majorAction(); // DECK-140 / SYNC-126 (a) 8
-      const ref = this.snackBar.open(HISTORY_TEXT.forked(r.n), DETAIL_TEXT.open, noticeOptions('success'));
-      ref.onAction().subscribe(() => void this.router.navigate(['/decks', deck.id]));
     } catch (err) {
       this.snackBar.open(saveErrorText(err), undefined, noticeOptions('error'));
     } finally {

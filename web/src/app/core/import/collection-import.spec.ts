@@ -248,7 +248,7 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
     await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
     expect(await quantities()).toEqual({ 'lightning rush': 3 });
-    await stores.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') }); // locked after the import
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: lock('d1') }); // locked after the import
 
     snackAction()!.click();
     await flush();
@@ -269,7 +269,7 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     const importer = setup();
     await store({ 'lightning rush': 3 });
     await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
-    await stores.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
     await commitWith(importer, await prepared(importer, '2 Lightning Rush'), 'add');
     snackAction()!.click();
     await flush();
@@ -344,11 +344,11 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     });
   });
 
-  it('IMP-050a (a) / SPEC-008 AC 31: the Replace confirmation lists the name lock it unlocks; Cancel changes nothing; Replace drops exactly that lock', async () => {
+  it('IMP-050a (a) / SPEC-008 AC 31: the Replace confirmation lists the name lock it unlocks; Cancel changes nothing; Replace unlocks that deck (H-721: per-deck locks, COPY-056)', async () => {
     const importer = setup();
     await store({ 'lightning rush': 3, gust: 2 });
     await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3], ['Gust', 2]] }));
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
     const out = importer.commit(await prepared(importer, '2 Lightning Rush\n2 Gust'), 'replace');
     await flush();
     const text = dialog()?.textContent ?? '';
@@ -360,21 +360,21 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     dialogButton('Cancel').click();
     expect(await out).toEqual({ status: 'cancelled' });
     expect(await quantities()).toEqual({ 'lightning rush': 3, gust: 2 });
-    expect((await stores.locks.load())!.locks).toHaveLength(2);
+    expect((await stores.locks.load())!.locks).toHaveLength(1);
 
     const out2 = importer.commit(await prepared(importer, '2 Lightning Rush\n2 Gust'), 'replace');
     await flush();
     dialogButton('Replace').click();
     expect(await out2).toEqual({ status: 'written' });
     expect(await quantities()).toEqual({ 'lightning rush': 2, gust: 2 });
-    expect((await stores.locks.load())!.locks.map((l) => l.cardKey)).toEqual(['gust']);
+    expect((await stores.locks.load())!.locks).toEqual([]);
   });
 
   it('SPEC-008 AC 30 / IMP-050a: a Replace that free copies cover shows no lock lines and keeps the lock', async () => {
     const importer = setup();
     await store({ 'lightning rush': 5 });
     await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
     const out = importer.commit(await prepared(importer, '3 Lightning Rush'), 'replace');
     await flush();
     expect(dialog()?.textContent).not.toContain('Going on unlocks them');

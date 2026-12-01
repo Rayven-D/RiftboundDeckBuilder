@@ -1,10 +1,13 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
+import type { PlaceRef } from '../../core/copies/types';
+import type { DeckCardCopiesView } from './copies-view';
 import type { OwnershipCard } from '../../core/decks';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { StatusLabel, StatusVariant } from '../status-label';
-import { NameLockAction, NameLockContext } from './name-lock-action';
+import type { NameLockContext } from './name-lock-action';
 import {
   DETAIL_TEXT,
   ZONE_LABEL,
@@ -29,7 +32,7 @@ import {
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, RouterLink, NameLockAction],
+  imports: [CardArt, StatusLabel, Icon, RouterLink, MatButton],
   template: `
     @let c = card();
     @if (headingLevel() === 2) {
@@ -61,17 +64,50 @@ import {
                 <p class="muted">{{ split }}</p>
               }
             </div>
-            <section class="section">
+            <section class="section" data-test="this-deck">
               <h3>This deck</h3>
-              <ul class="plain lines">
-                @for (line of breakdown(); track $index) {
-                  <li>{{ line }}</li>
+              @if (copies(); as cv) {
+                <!-- OWN-142 / COPY-079 (H-722): held copies, then the shortfall lines with Fill / Move here. -->
+                <ul class="plain lines">
+                  <li>{{ cv.heldLine }}</li>
+                  @for (line of cv.keyLines; track $index) {
+                    <li class="muted">{{ line }}</li>
+                  }
+                  @if (cv.excludedHeldLine) {
+                    <li class="muted">{{ cv.excludedHeldLine }}</li>
+                  }
+                </ul>
+                @if (cv.shortfall.length > 0) {
+                  <ul class="plain lines shortfall" data-test="shortfall">
+                    @for (line of cv.shortfall; track $index) {
+                      <li>
+                        <span>{{ line.text }}</span>
+                        @if (line.fill) {
+                          <button matButton type="button" class="act" (click)="fill.emit()">{{ text.fillFree }}</button>
+                        }
+                        @if (line.move; as from) {
+                          <button
+                            matButton
+                            type="button"
+                            class="act"
+                            [attr.aria-label]="text.moveHere + ' from ' + line.placeName"
+                            (click)="moveHere.emit(from)"
+                          >
+                            {{ text.moveHere }}
+                          </button>
+                        }
+                      </li>
+                    }
+                  </ul>
                 }
-              </ul>
-              @if (lockContext(); as ctx) {
-                <!-- H-665 (SHARE-094 (a)): the per-name Lock / Unlock control lives here only. -->
-                <app-name-lock-action [card]="c" [context]="ctx" />
+              } @else {
+                <ul class="plain lines">
+                  @for (line of breakdown(); track $index) {
+                    <li>{{ line }}</li>
+                  }
+                </ul>
               }
+              <!-- SPEC-015 COPY-050 / OWN-144: per-name locks are withdrawn; the deck lock is the only lock (H-721). -->
             </section>
             <section class="section">
               <h3>Your printings</h3>
@@ -117,12 +153,19 @@ import {
                 }
                 @if (na.rows.length > 0) {
                   <ul class="plain links">
-                    @for (row of na.rows; track row.deckId) {
+                    @for (row of na.rows; track $index) {
                       <li>
-                        <a [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
-                          ><span class="link-text"><app-icon name="lock" class="lock" />{{ row.text }}</span
-                          ><app-icon name="chevron_right" class="chev" aria-hidden="true"
-                        /></a>
+                        @if (row.deckId) {
+                          <a [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
+                            ><span class="link-text"
+                              >@if (row.locked) {
+                                <app-icon name="lock" class="lock" aria-label="Locked" />
+                              }{{ row.text }}</span
+                            ><app-icon name="chevron_right" class="chev" aria-hidden="true"
+                          /></a>
+                        } @else {
+                          <span class="link-text">{{ row.text }}</span>
+                        }
                       </li>
                     }
                   </ul>
@@ -132,6 +175,7 @@ import {
                 }
               </section>
             }
+            @if (!copies()) {
             <section class="section">
               <h3>Other decks using this card</h3>
               @if (c.otherUses.length === 0) {
@@ -152,6 +196,7 @@ import {
                 </ul>
               }
             </section>
+            }
           }
           @if (facts(); as f) {
             <section class="section">
@@ -322,6 +367,24 @@ import {
     .lock {
       font-size: 14px;
     }
+    .shortfall {
+      margin-top: var(--space-2);
+    }
+    .shortfall li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1) var(--space-2);
+    }
+    .act {
+      min-height: 36px;
+    }
+    @media (pointer: coarse), (max-width: 40rem) {
+      .act {
+        min-height: 44px;
+      }
+    }
     .rules {
       margin-top: var(--space-2);
       white-space: pre-line;
@@ -344,6 +407,15 @@ export class DeckCardContent {
   readonly wide = input(false);
   /** A link was followed (the dialog closes, OWN-113). */
   readonly navigated = output<void>();
+  /**
+   * H-722 (OWN-142, COPY-079): the copies part of "This deck" and OWN-126 from SPEC-015's places; null = the SPEC-008
+   * breakdown (before the copies migration). When set, "Other decks using this card" is not shown (OWN-142).
+   */
+  readonly copies = input<DeckCardCopiesView | null>(null);
+  /** COPY-080 / OWN-143: Fill with free copies for this card. */
+  readonly fill = output<void>();
+  /** COPY-079: Move here from a place. */
+  readonly moveHere = output<PlaceRef>();
 
   protected readonly text = DETAIL_TEXT;
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
@@ -368,7 +440,10 @@ export class DeckCardContent {
   protected readonly rowText = printingRowText;
   protected readonly rowLabel = printingRowLabel;
   protected readonly useText = otherUseText;
-  protected readonly notAvailable = computed(() => notAvailableView(this.card()));
+  protected readonly notAvailable = computed(() => {
+    const cv = this.copies();
+    return cv ? cv.notAvailable : notAvailableView(this.card());
+  });
 
   /** Thumbnail first, swapped for the full image once it has loaded (no layout shift; as Collection's dialog). */
   private readonly loadedFull = signal<string | null>(null);

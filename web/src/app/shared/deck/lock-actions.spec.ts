@@ -56,7 +56,7 @@ async function setup(opts: { owned: number; locks?: NameLock[] | 'newer'; collec
   const other = makeDeck(OTHER_ID, 'Kennen Control', { main: [['Hextech Ray', 3]] });
   await stores.raw.decks.put(tempo);
   await stores.raw.decks.put(other);
-  if (opts.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+  if (opts.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
   else if (opts.locks) backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', locks: opts.locks }));
   TestBed.configureTestingModule({
     imports: [Host],
@@ -136,8 +136,9 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     button.click();
     await settle(fixture);
     expect(text(dialog()!.querySelector('h2'))).toBe("Lock in 'Kennen Tempo'?");
-    expect(text(dialog())).toContain("Its cards won't count toward your other decks until you unlock or delete it.");
-    expect(text(dialog())).toContain('1 other deck uses some of these cards: Kennen Control');
+    // SPEC-015 COPY-053 (H-722): the RJ-approved body; the SHARE-021 other-decks line is gone with the shared pool.
+    expect(text(dialog())).toContain('Its cards and copies stay as they are until you unlock it.');
+    expect(text(dialog())).not.toContain('other deck uses');
     expect(document.activeElement?.classList).toContain('confirm');
     let release!: () => void;
     const locks = TestBed.inject(DeckLocks);
@@ -169,7 +170,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     expect(el.querySelector('button.lock-in')).not.toBeNull();
   });
 
-  it('SPEC-008 AC 23 / SHARE-023 Unlock: at once, no confirmation, snack with "Its cards count toward your other decks again." and no Undo', async () => {
+  it('COPY-053 / SHARE-023 Unlock: at once, no confirmation, snack "You can change its cards and copies again." and no Undo', async () => {
     const { el, fixture } = await setup({ owned: 3, locks: lock(TEMPO_ID) });
     const unlock = el.querySelector<HTMLButtonElement>('button.unlock')!;
     expect(text(unlock)).toBe('Unlock');
@@ -179,7 +180,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       expect(el.querySelector('button.lock-in')).not.toBeNull();
     });
     expect(dialog()).toBeNull();
-    expect(snack()).toContain('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+    expect(snack()).toContain('Kennen Tempo is unlocked. You can change its cards and copies again.');
     expect(snack()).not.toContain('Undo');
     expect((JSON.parse(backend.get(STORAGE_KEYS.locks)!) as StoredDeckLocks).locks).toEqual([]);
   });
@@ -215,7 +216,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     const button = el.querySelector<HTMLButtonElement>('button.lock-in')!;
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(text(el.querySelector('.reason'))).toBe('Locked decks could not be read');
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
   });
 
   it('SPEC-008 AC 15 / SHARE-020 an empty deck: "Lock in needs at least one card"; read-only: "This deck is read-only"', async () => {
@@ -258,7 +259,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       await press(fixture, el);
       expect(snack()).toBe("Can't lock. Locked decks could not be read.");
       expect(dialog()).toBeNull();
-      expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+      expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
     });
 
     it('H-675 AC 40 no cards: notice "Cannot lock. Lock in needs at least one card", nothing locked', async () => {

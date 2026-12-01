@@ -9,6 +9,8 @@ tags: [ui, brief, rj-requested, search, deck-editor]
 
 # Brief H-706: card search with filters, the deck editor and New deck
 
+> **H-725 (RJ 2026-11-30, chat):** the place formerly "Not in a folder" is now the system folder **Card Inbox** (SPEC-015 COPY-009); the strings below are updated. The auto-fill notice now has **Undo** (SPEC-015 COPY-035). The specs win over this note.
+
 ## Summary
 - **Final build brief** for two builder items: **H-710** builds the shared search component `app-card-search` and puts it on Collection (Part A); **H-711** builds the deck editor at `/decks/:id/edit` and `/decks/new`, its entry points and the Edited chip (Part B). Part C (version history and fork view) is for whichever item builds SPEC-006 section Q; it can ride with H-711 or be its own item (coordinator's call).
 - **One search, three hosts.** `app-card-search` owns the name field, the filter buttons, the chips, the count line, the phone Filters sheet and the no-match state. The host decides the result unit, the groups shown, the sorts, the tile and where the query lives (SEARCH-001). Collection keeps its image-only tile; the editor gets a full-colour tile with **Add**.
@@ -29,7 +31,7 @@ tags: [ui, brief, rj-requested, search, deck-editor]
 ### Where the draft and the specs differ (specs win)
 1. Draft §2.2 had one Cost row `0…7+`; spec SEARCH-026: Cost has **Energy and Power rows**, `0…6` plus `7+`, chips name the row ("Energy 2–4").
 2. Draft §2.2 put **Location** under More; spec SEARCH-035: Location is the Collection **location rail** ([[Brief H-707 Collection Folders]]), not a filter group, chip or sheet row.
-3. Draft §4.5 offered **Undo** after auto-fill; spec COPY-035: **no Undo for auto-fill** (default, proposed in SPEC-015). The save notice has no action.
+3. Draft §4.5 offered **Undo** after auto-fill; spec COPY-035 now has it (RJ 2026-11-30, chat, H-725): the save notice has **Undo** when copies moved.
 4. Draft §5 / Q8 allowed per-card-name locks; RJ and DECK-123 / COPY-050: **per-deck locks only**, so there are no frozen rows in the editor.
 5. Draft §4.3 wrote "Own 3 · 1 free"; DECK-125 / COPY-077: the full text is "Own `<N>` · `<M>` in deck · `<F>` free" (the "in deck" part is always there, "free" only when F ≠ N).
 6. Draft §7 listed Deck detail sources per folder ("1 from Main binder"); OWN-142: "In this deck: held of need" lists **one line per printing held** ("2 × OGN-012"). That screen is not built by H-711; noted for the Deck detail item.
@@ -251,7 +253,7 @@ Own 3 · 2 in deck · 1 free     --font-size-xs muted; "Not owned" when N = 0
 ## B7. Save, Discard, leaving
 | Moment | What shows | Spec |
 |---|---|---|
-| Save, existing deck, card change | writes, closes onto `/decks/<id>`; notice COPY-035: "Deck saved. 8 copies moved in from Main binder and 1 other place." (+ " 2 copies went back to Not in a folder." when any were released); "Deck saved." when nothing moved. No Undo | DECK-119, COPY-035 |
+| Save, existing deck, card change | writes, closes onto `/decks/<id>`; notice COPY-035: "Deck saved. 8 copies moved in from Main binder and 1 other place." (+ " 2 copies went back to Card Inbox." when any were released); "Deck saved." when nothing moved (no Undo). **Undo** when copies moved (COPY-035) | DECK-119, COPY-035 |
 | Save with no change | closes, no write, no notice | DECK-119 |
 | Save while saving | Save shows a 16 px progress ring in place of its label, `aria-busy="true"`, all editing controls stay usable but Save and Discard are disabled until it returns (default, proposed) | — |
 | Save error (`DECK_LIMIT`, `DECK_TOO_LARGE`, `STORAGE_FULL`) | the editor stays, draft intact, error notice (danger) with the existing DECK-092/093 text | DECK-119 |
@@ -296,7 +298,7 @@ Only: the badge bump (B5), the row highlight fade (B3), the H-698 sheet slide an
 | Search cards by name · Showing x of y cards · No cards match these filters. · No cards match “q”. · Clear search · Clear all · Filters · Show n cards · No cards match · Remove filter: … · Include rules text · Rules text · Any of · Fits these domains · Fits my Legend · Has any · Has all | SPEC-014 |
 | Own N · M in deck · F free · Not owned · Add `<name>` to `<zone>` | DECK-125, COPY-077 |
 | Unsaved changes · Discard your changes to `<deck>`? · Discard changes · Keep editing · Add at least one card to save. · Can't edit cards. This deck is locked. · Can't save card changes. This deck is locked. · `<name>` is now the Legend. · Edited · Edited after adding from the tournament | DECK-120, 123, 124, 113, OWN-124 |
-| Deck saved. n copies moved in from … · n copies went back to Not in a folder. | COPY-035 |
+| Deck saved. n copies moved in from … · n copies went back to Card Inbox. | COPY-035 |
 | Start with a Legend or any card. · Card search needs the card data, which isn't loaded. | default, proposed |
 
 ## B14. H-711 acceptance (reviewer checks)
@@ -308,7 +310,7 @@ Only: the badge bump (B5), the row highlight fade (B3), the H-698 sheet slide an
 6. ⋮ offers only DECK-114 zones; Move 1 to … appears at qty > 1; − at 1 is a delete icon named "Remove …"; no confirm on removal.
 7. Format selector "Deck format" switches Standard / 2v2 live; one other-format chip; verdict line announces only when the verdict changes (screen reader or snapshot check); Save works on an illegal deck with no extra step.
 8. "Unsaved changes" appears on the first change; Discard, a tab tap, the back link and system Back all show the DECK-120 dialog with Keep editing focused; reload shows the browser prompt; no prompt without changes.
-9. Save: lands on Deck detail with the COPY-035 notice (no Undo action); a no-change Save writes nothing.
+9. Save: lands on Deck detail with the COPY-035 notice (with **Undo** when copies moved); a no-change Save writes nothing.
 10. New deck: title "New deck" → the Legend's name after adding a Legend; rename in place; Save `aria-disabled` with "Add at least one card to save." until a card is in.
 11. Deck stats disclosure is placed as Brief H-731 §5.2 says (top of the panel, Deck tab and deck list screen, under the legality block), closed by default, and shows the same figures as Deck detail for the same cards.
 12. Edited chip on a tournament copy's tile and header after a card Save; not on imported or new decks.

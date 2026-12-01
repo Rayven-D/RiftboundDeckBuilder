@@ -1,4 +1,4 @@
-import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { FillNotices } from '../../shared/deck/fill-notices';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -12,7 +12,6 @@ import {
 import { type ParseResult, sourceLines } from '../../shared/import/parse-card-list';
 import { initialHistory } from '../../shared/deck-history/history-shape';
 import { LIMITS, type UserDeck } from '../../shared/storage/records';
-import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { CardData } from '../cards/card-data';
 import { DeckStoreError } from '../storage/local-stores';
@@ -54,7 +53,7 @@ export class DeckImport implements DeckImportCommitter {
   private readonly stores = this.app.stores;
   private readonly cardData = inject(CardData);
   private readonly gate = inject(SignInGate);
-  private readonly snackBar = injectNotices();
+  private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
   private readonly newId = inject(NEW_DECK_ID);
 
@@ -93,9 +92,10 @@ export class DeckImport implements DeckImportCommitter {
       // written; the stamped copy is read again by whoever lists the decks
     }
     this.saved.next(stored);
+    // COPY-030 (d): the new deck takes its free copies; the notice keeps View deck and adds Undo (COPY-035 (a)).
+    const view = { label: DECK_SAVE_TEXT.view, run: () => void this.router.navigate(['/decks', stored.id]) };
+    await this.fillNotices.afterWrite(stored.id, DECK_SAVE_TEXT.saved, view);
     this.app.majorAction(); // SYNC-126 (a) 1: an imported deck saved
-    const ref = this.snackBar.open(DECK_SAVE_TEXT.saved, DECK_SAVE_TEXT.view, noticeOptions('success'));
-    ref.onAction().subscribe(() => void this.router.navigate(['/decks', stored.id]));
     return { status: 'written' };
   }
 }

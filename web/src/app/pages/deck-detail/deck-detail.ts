@@ -28,11 +28,11 @@ import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import {
   computeDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   summarizeDeck,
   type CollectionCatalogView,
   type CollectionOwnership,
-  type NameLock,
+  type AnyLock,
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
@@ -102,7 +102,11 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { LockActions } from '../../shared/deck/lock-actions';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
-import type { StoredPrintingCodes } from '../../shared/storage/records';
+import type { StoredFolders, StoredPrintingCodes } from '../../shared/storage/records';
+import type { PlaceRef } from '../../core/copies/types';
+import { Copies } from '../../core/copies/copies.service';
+import { FillNotices } from '../../shared/deck/fill-notices';
+import { type DeckCardCopiesView, deckCardCopies, fillableCopies } from '../../shared/deck-detail/copies-view';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
@@ -155,6 +159,11 @@ interface Loaded {
   banUnknown: boolean;
   /** OWN-149…151 (H-720): the deck in its main format (the deck's verdict) and one chip per other format. */
   formats: DeckFormats;
+  /** SPEC-015 folders (H-722): names and "used for decks" for the card details; null = none or unreadable. */
+  folders: StoredFolders | null;
+  /** OWN-147 / COPY-104: the folders record could not be read (Fill, Move here are unavailable). */
+  foldersUnreadable: boolean;
+  tags: StoredTags | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -184,7 +193,7 @@ function localToday(): string {
  * Missing tabs, the first card selected on load. Below 64rem a press opens the card dialog and the missing list sits
  * under the header. Rename only (no card editor, DECK-080 deferred).
  *
- * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeSharedPool` run, as on
+ * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeDeckPool` run, as on
  * the list (OWN-073). Lock in / Unlock is H-060's shared `app-lock-actions`, since H-662 an icon-only toggle right after
  * the deck name (no lock badge or lock date in the header); a lock change re-reads the page through `DeckLocks.changed`.
  */
@@ -240,6 +249,8 @@ export class DeckDetail {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly deckLocks = inject(DeckLocks);
   private readonly listFocus = inject(DeckListFocus);
+  private readonly copiesService = inject(Copies);
+  private readonly fillNotices = inject(FillNotices);
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
@@ -272,6 +283,12 @@ export class DeckDetail {
   protected readonly lockContext = computed((): NameLockContext | null => {
     const d = this.loaded();
     return d ? { deck: d.deck, pool: d.pool, readOnly: d.readOnly, locksUnreadable: d.locksUnreadable } : null;
+  });
+  /** OWN-143: copies Fill with free copies could move now (0 hides it: locked, read-only, unreadable, nothing free). */
+  protected readonly fillable = computed(() => {
+    const d = this.loaded();
+    if (!d || d.readOnly || d.foldersUnreadable || this.locked()) return 0;
+    return fillableCopies(d.pool?.places, d.deck.id);
   });
   protected readonly nameExpanded = signal(false);
   /** H-668: the clamped name overflows its two lines (measured on render and resize). */
@@ -398,6 +415,8 @@ export class DeckDetail {
     inject(GuestTestData).changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     // SHARE-029 / SHARE-064: a lock change this tab wrote raises no storage event; recompute in place.
     this.deckLocks.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
+    // H-722: an auto-fill, Fill, Move here or Undo this tab wrote (COPY-025: the fill changes at once, OWN-070).
+    this.copiesService.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       clearTimeout(this.jumpTimer);
@@ -502,10 +521,11 @@ export class DeckDetail {
     readOnly ||= isReadOnlyDeck(deck);
 
     let collectionUnreadable = false;
-    const [decks, locks, collection, tags, printingCodes] = await Promise.all([
+    let foldersUnreadable = false;
+    const [decks, locks, collection, tags, printingCodes, folders] = await Promise.all([
       s.decks.list().catch((): UserDeck[] => []),
       s.locks.load().then(
-        (l): readonly NameLock[] => l?.locks ?? [],
+        (l): readonly AnyLock[] => l?.locks ?? [],
         () => null, // SHARE-061: unreadable → locks ignored
       ),
       s.collection.load().catch(() => {
@@ -517,6 +537,10 @@ export class DeckDetail {
         return null;
       }),
       s.printingCodes.load().catch(() => null),
+      s.folders.load().catch(() => {
+        foldersUnreadable = true; // OWN-147 / COPY-104
+        return null;
+      }),
     ]);
     // OWN-063 / OWN-015: a card data or ban list failure degrades the page (banner, "ban status unknown"), never breaks it.
     const catalogResult = await Promise.resolve()
@@ -540,7 +564,7 @@ export class DeckDetail {
         printingCodes: printingCodes ?? EMPTY_CODES,
         catalog,
       };
-      ownership = { status: 'ok', input, shared: computeSharedPool({ decks: all, locks, ownership: input }) };
+      ownership = { status: 'ok', input, shared: computeDeckPool({ decks: all, locks, folders, ownership: input, readOnlyDeckIds: readOnly ? new Set([deck.id]) : undefined }) };
     }
     const view = computeDeckOwnership(deck, ownership, catalog, banData, this.today);
     const pool = ownership.status === 'ok' ? ownership.shared : null;
@@ -549,7 +573,21 @@ export class DeckDetail {
     const formats = deckFormats(legality, catalog, deck, deck.format, this.today);
     const main = formats.main;
     const tile = summarizeDeck(deck, view, main.result, main.result ? { id: deck.format, name: main.name } : null);
-    return { deck, readOnly, view, tile, pool, locksUnreadable: locks === null, catalog, collectionUnreadable, banUnknown: banData === null, formats };
+    return {
+      deck,
+      readOnly,
+      view,
+      tile,
+      pool,
+      locksUnreadable: locks === null,
+      catalog,
+      collectionUnreadable,
+      banUnknown: banData === null,
+      formats,
+      folders,
+      foldersUnreadable,
+      tags,
+    };
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -779,6 +817,38 @@ export class DeckDetail {
     return fullArtUrl(card, this.loaded()?.catalog ?? null);
   }
 
+  // ---------------------------------------------------------------- copies (H-722: OWN-142, OWN-143, COPY-079, COPY-080)
+
+  /** OWN-142: the card's copies view, or null before the copies migration (the SPEC-008 breakdown stays). */
+  protected copiesFor(card: OwnershipCard): DeckCardCopiesView | null {
+    const d = this.loaded();
+    const places = d?.pool?.places;
+    if (!d || !places) return null;
+    return deckCardCopies({
+      places,
+      deckId: d.deck.id,
+      card,
+      folders: d.folders?.folders ?? [],
+      tags: d.tags,
+      canMove: !d.readOnly && !d.foldersUnreadable && !this.locked(),
+      foldersUnreadable: d.foldersUnreadable,
+    });
+  }
+
+  /** COPY-080 / OWN-143: Fill with free copies, the whole deck (Missing area) or one card (card details). */
+  protected fillFree(card?: OwnershipCard): void {
+    const d = this.loaded();
+    if (!d || d.readOnly || this.locked()) return;
+    void this.fillNotices.fillFree(d.deck.id, d.deck.name, card?.cardKey);
+  }
+
+  /** COPY-079 Move here. */
+  protected moveHere(card: OwnershipCard, from: PlaceRef): void {
+    const d = this.loaded();
+    if (!d || d.readOnly || this.locked()) return;
+    void this.fillNotices.moveHere(d.deck.id, d.deck.name, card.cardKey, card.name, from);
+  }
+
   // ---------------------------------------------------------------- card dialog (OWN-113)
 
   private openCard(id: string, historyToken: string | null = null): void {
@@ -797,6 +867,9 @@ export class DeckDetail {
       locked: () => this.locked(),
       ownershipAvailable: () => this.view()?.ownershipAvailable ?? false,
       lockContext: () => this.lockContext(),
+      copies: (c) => this.copiesFor(c),
+      fill: (c) => this.fillFree(c),
+      moveHere: (c, from) => this.moveHere(c, from),
     };
     const ref = this.dialog.open<DeckCardDialog, DeckCardDialogData, DeckCardDialogResult>(DeckCardDialog, {
       data,
@@ -885,9 +958,10 @@ export class DeckDetail {
       return;
     }
     this.scheduleReload(); // the shared lines of this deck change too
+    // COPY-038 / OWN-146: the copy holds no placements and takes its own free copies; the notice keeps Open, adds Undo.
+    const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', copy.id]) };
+    await this.fillNotices.afterWrite(copy.id, DETAIL_TEXT.duplicated, open);
     this.app.majorAction(); // SYNC-126 (a) 5: Duplicate
-    const ref = this.snackBar.open(DETAIL_TEXT.duplicated, DETAIL_TEXT.open, noticeOptions('success'));
-    ref.onAction().subscribe(() => void this.router.navigate(['/decks', copy.id]));
   }
 
   /** OWN-118 / DECK-081: Rename on every deck, locked and tournament decks included; read-only decks excepted. */
@@ -955,7 +1029,8 @@ export class DeckDetail {
   protected async delete(): Promise<void> {
     const d = this.loaded();
     if (!d || d.readOnly) return;
-    const ok = await confirmDelete(this.dialog, { name: d.deck.name, locked: this.locked() });
+    const held = Object.values(d.deck.copies ?? {}).reduce((t, m) => t + Object.values(m).reduce((a, n) => a + n, 0), 0);
+    const ok = await confirmDelete(this.dialog, { name: d.deck.name, locked: this.locked(), copies: held });
     if (!ok) {
       afterNextRender(() => this.focusMore(), { injector: this.injector });
       return;
@@ -975,6 +1050,9 @@ export class DeckDetail {
       this.leaving = false;
       return;
     }
+    // COPY-055: during the 10 s Undo window the deck's copies stay with it (not free); they go to Card Inbox after.
+    const copies = this.copiesService;
+    copies.holdDeleted(removed);
     // SHARE-024 / SYNC-035 / AC 87: the deck's name locks stay stored, ignored while the deck is gone (SHARE-062), and
     // leave with the deck tombstone when the 10 s Undo window ends; an Undo keeps them as they were.
     const stores = pin.stores;
@@ -985,7 +1063,10 @@ export class DeckDetail {
     const ref = this.snackBar.open(DETAIL_TEXT.deleted, DETAIL_TEXT.undo, { duration: DELETE_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo and closes its notice.
     const ended = pin.ended.subscribe(() => ref.dismiss());
-    ref.afterDismissed().subscribe(() => ended.unsubscribe());
+    ref.afterDismissed().subscribe(() => {
+      ended.unsubscribe();
+      copies.releaseDeleted(removed.id);
+    });
     ref.onAction().subscribe(async () => {
       if (!pin.valid()) return;
       try {

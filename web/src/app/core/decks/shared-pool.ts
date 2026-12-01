@@ -5,6 +5,7 @@ import type {
   CardPool,
   CardUse,
   DeckCard,
+  DeckLock,
   DeckLockState,
   DeckZone,
   LockCheck,
@@ -246,6 +247,24 @@ export function computeSharedPool(input: SharedPoolInput): SharedPool {
  */
 export function availability(pool: SharedPool, deckId: string, cardKey: CardKey): CardAvailability {
   const card = pool.byCard[cardKey];
+  if (pool.places) {
+    // OWN-140: available = held(D, k); the other decks' copies are never available to D (COPY-002).
+    const h = pool.places.byDeck[deckId]?.cards[cardKey];
+    const held = h?.held ?? 0;
+    const deckLocked = pool.byDeck[deckId]?.locked ?? false;
+    return {
+      deckId,
+      cardKey,
+      ownedForDecks: card?.ownedForDecks ?? 0,
+      ownedExcluded: card?.ownedExcluded ?? 0,
+      lockedByOthers: (h?.otherDecks ?? []).reduce((n, o) => n + o.holds, 0),
+      available: held,
+      need: h?.need ?? 0,
+      heldByThisDeck: deckLocked ? held : null,
+      nameLocked: deckLocked,
+      otherUses: (card?.uses ?? []).filter((u) => u.deckId !== deckId),
+    };
+  }
   if (!card) {
     return {
       deckId,
@@ -337,28 +356,29 @@ export function canLockName(
 }
 
 /**
- * SPEC-008 SHARE-053 (a) / SPEC-005 OWN-065 (a): a deck's lock state while ownership is unavailable, built from the
- * stored name locks (no ownership needed): `{ locked: true, lockedAt, lockedNames, complete: false }` when every
- * counted name of `deck` has a stored name lock (lockedAt = the latest in lock order), else null; null for every deck
- * when the lock store is unreadable (`locks === null`, SHARE-061). Holds are unknown (SHARE-053 (f)).
+ * SPEC-005 OWN-065 (a) with SPEC-015 per-deck locks (COPY-050): a deck's lock state while ownership is unavailable,
+ * from the stored locks (no ownership needed): `{ locked: true, lockedAt, lockedNames: every counted name,
+ * complete: false }` when the deck has a `DeckLock` (or, legacy, a name lock on every counted name) and at least one
+ * counted entry, else null; null for every deck when the lock store is unreadable (`locks === null`, COPY-102).
  */
-export function storedLockState(locks: readonly NameLock[] | null, deck: UserDeck): DeckLockState | null {
-  if (!locks) return null;
+export function storedLockState(locks: readonly (DeckLock | NameLock)[] | null, deck: UserDeck): DeckLockState | null {
   const names = storedLockedNames(locks, deck);
   const need = deckNeeds(deck);
   if (need.size === 0 || names.length !== need.size) return null;
-  const own = locks.filter((l) => l.deckId === deck.id && need.has(l.cardKey)).sort(compareLockOrder);
-  return { deckId: deck.id, locked: true, lockedAt: own[own.length - 1].lockedAt, lockedNames: names, complete: false };
+  const own = locks!.filter((l) => l.deckId === deck.id).map((l) => l.lockedAt).sort();
+  return { deckId: deck.id, locked: true, lockedAt: own[own.length - 1], lockedNames: names, complete: false };
 }
 
-/** The counted names of `deck` with a stored name lock, deck order (used while ownership is unavailable). */
-export function storedLockedNames(locks: readonly NameLock[] | null, deck: UserDeck): CardKey[] {
+/** The counted names of `deck` that are locked: all of them with a `DeckLock`, else those with a legacy name lock. */
+export function storedLockedNames(locks: readonly (DeckLock | NameLock)[] | null, deck: UserDeck): CardKey[] {
   if (!locks) return [];
-  const own = new Set(locks.filter((l) => l.deckId === deck.id).map((l) => l.cardKey));
-  return [...deckNeeds(deck).keys()].filter((k) => own.has(k));
+  const own = locks.filter((l) => l.deckId === deck.id);
+  const names = [...deckNeeds(deck).keys()];
+  if (own.some((l) => typeof (l as NameLock).cardKey !== 'string')) return names;
+  const keys = new Set(own.map((l) => (l as NameLock).cardKey));
+  return names.filter((k) => keys.has(k));
 }
 
-/** "1 card short" / "3 cards short" (SHARE-020 `incomplete`). */
 export function cardsShortText(n: number): string {
   return `${n} ${n === 1 ? 'card' : 'cards'} short`;
 }

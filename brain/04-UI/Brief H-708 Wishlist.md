@@ -9,6 +9,8 @@ tags: [ui, brief, rj-requested, wishlist, final]
 
 # Brief H-708: Wishlist tab, Add missing to wishlist, "Needed for" chip, desktop card sidebar
 
+> **H-725 (RJ 2026-11-30, chat):** the place formerly "Not in a folder" is now the system folder **Card Inbox** (SPEC-015 COPY-009); the strings below are updated. The specs win over this note.
+
 > **Summary.** A fifth phone tab and a fourth desktop tab, one Wishlist page of **full-colour** tiles ("Want 2", a "Needed for" chip), one **shared card-details content** shown in three containers (the H-698 bottom sheet on phones, today's centred dialog on tablets, a sticky 22rem sidebar from 64rem), and one **Add to wishlist** button in Deck detail's Missing area. Nothing new in colour or type: every value below is an existing token.
 
 ## 0. How to read this brief
@@ -138,7 +140,7 @@ Label "Printing". A 44 px select showing "Any printing" first, then every printi
 Rows "Jinx Aggro · needs 2" (deck name left, `needs 2` right with `tabular-nums`), each a link to `/decks/:id` with a trailing chevron, 44 px. Empty: the muted line "None of your decks need this card right now." Never ranked or reordered by anything but Decks list order (WISH-063).
 
 ### 4.4 You own (WISH-033 (f))
-"You own 1" (md, 600) then one row per place with copies: "Main binder" . "1" (Not in a folder first, then folders, then decks; shared row style from [[Direction H-707 Collection Folders]] §5, no Move action here). A specific entry leads "You own 1 of this printing · 3 in all". No copies: "You don't own any yet". Text and numbers, never colour alone.
+"You own 1" (md, 600) then one row per place with copies: "Main binder" . "1" (Card Inbox first, then folders, then decks; shared row style from [[Direction H-707 Collection Folders]] §5, no Move action here). A specific entry leads "You own 1 of this printing · 3 in all". No copies: "You don't own any yet". Text and numbers, never colour alone.
 
 ### 4.5 Remove from wishlist (WISH-042)
 Text button, `--color-danger` text (7.07:1 on white, 5.66:1 on the dark raised surface, 6.51:1 on the dark surface, measured), `delete` icon, 44 px. **No confirmation.** Result: the tile leaves; notice "Removed `<card name>` from your wishlist." with **Undo** for 10 s.

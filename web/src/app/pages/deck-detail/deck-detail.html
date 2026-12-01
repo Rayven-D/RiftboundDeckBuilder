@@ -239,7 +239,7 @@
       @if (!isDesktop() && v.ownershipAvailable && v.summary.copiesRequired > 0) {
         <!-- OWN-051 / OWN-111 (d): below 64rem the missing list sits under the header (counts are in the header). -->
         <section class="missing-flow" aria-label="Missing cards">
-          <app-deck-missing [view]="v" [showCounts]="false" [showCopy]="true" [collapsible]="true" (copyRequested)="copyMissing($event)" />
+          <app-deck-missing [view]="v" [showCounts]="false" [showCopy]="true" [collapsible]="true" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" />
         </section>
       }
 
@@ -348,12 +348,21 @@
             <div #panelBody class="tabpanel" id="deck-tabpanel" role="tabpanel" tabindex="0" [attr.aria-labelledby]="'deck-tab-' + tab()">
               @if (tab() === 'card') {
                 @if (selected(); as c) {
-                  <app-deck-card-content [card]="c" [locked]="locked()" [ownershipAvailable]="v.ownershipAvailable" [fullUrl]="fullUrl(c)" [lockContext]="lockContext()" />
+                  <app-deck-card-content
+                    [card]="c"
+                    [locked]="locked()"
+                    [ownershipAvailable]="v.ownershipAvailable"
+                    [fullUrl]="fullUrl(c)"
+                    [lockContext]="lockContext()"
+                    [copies]="copiesFor(c)"
+                    (fill)="fillFree(c)"
+                    (moveHere)="moveHere(c, $event)"
+                  />
                 } @else {
                   <p class="muted">{{ text.noDeckCards }}</p>
                 }
               } @else {
-                <app-deck-missing [view]="v" copyPlacement="heading" (copyRequested)="copyMissing($event)" />
+                <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" />
               }
             </div>
           </aside>

@@ -81,7 +81,7 @@ async function setup(url: string, s: Setup = {}) {
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [kennen1()]) await stores.raw.decks.put(d);
   await stores.raw.collection.save(makeInput(CATALOG, { owned: s.owned ?? {} }).collection);
-  if (s.locks) await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: s.locks });
+  if (s.locks) await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: s.locks });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
@@ -321,7 +321,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     const deck = kennen1();
     const h = await setup(EDIT, { decks: [deck], owned: { 'Kennen, Heart of the Tempest': 1, 'Lightning Rush': 3 } });
     await add(h, 'gust');
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock(deck) });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: lock(deck) });
     q(h, 'button.save')!.click();
     await settle(h);
     expect(snack()).toBe("Can't save card changes. This deck is locked.");

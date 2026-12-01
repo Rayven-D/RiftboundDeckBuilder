@@ -64,6 +64,12 @@ let nextId = 0;
               </ul>
             }
           </div>
+          @if (fillable() > 0) {
+            <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
+            <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
+              <app-icon name="library_add" />{{ text.fillFree }}
+            </button>
+          }
           @if (collapsible() && lineCount() > 10) {
             <button type="button" class="text-button" [attr.aria-expanded]="expanded()" [attr.aria-controls]="listId" (click)="expanded.set(!expanded())">
               {{ expanded() ? 'Show fewer' : 'Show all ' + lineCount() + ' lines' }}
@@ -113,6 +119,10 @@ let nextId = 0;
     }
     .small {
       font-size: var(--font-size-xs);
+    }
+    .fill {
+      margin: var(--space-3) 0 var(--space-2);
+      min-height: 44px;
     }
     .missing-title {
       margin: 0 0 var(--space-2);
@@ -230,6 +240,9 @@ export class DeckMissing {
   /** Collapse the list past 10 lines (below 64rem, OWN-051). */
   readonly collapsible = input(false);
   readonly copyRequested = output<CopyMode>();
+  /** OWN-143: copies Fill with free copies could move (0 = the button is hidden: locked, read-only or nothing free). */
+  readonly fillable = input(0);
+  readonly fillRequested = output<void>();
 
   protected readonly text = DETAIL_TEXT;
   protected readonly listId = `missing-list-${++nextId}`;

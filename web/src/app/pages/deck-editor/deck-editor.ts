@@ -1,3 +1,4 @@
+import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
@@ -25,14 +26,14 @@ import { CardData } from '../../core/cards/card-data';
 import {
   ZONE_ORDER,
   banStatus,
-  computeSharedPool,
+  computeDeckPool,
   ownedForDecksOf,
   storedLockState,
   zoneEntries,
   type CollectionCatalogView,
   type DeckOwnershipInput,
   type DeckZone,
-  type NameLock,
+  type AnyLock,
   type SharedPool,
   type StoredCollection,
   type UserDeck,
@@ -146,6 +147,7 @@ export class DeckEditor {
   private readonly gate = inject(SignInGate);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
@@ -381,7 +383,7 @@ export class DeckEditor {
       const [decks, locks, collection, tags] = await Promise.all([
         s.decks.list().catch((): UserDeck[] => []),
         s.locks.load().then(
-          (l): readonly NameLock[] => l?.locks ?? [],
+          (l): readonly AnyLock[] => l?.locks ?? [],
           () => null,
         ),
         s.collection.load().catch(() => {
@@ -416,7 +418,7 @@ export class DeckEditor {
           printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
           catalog,
         };
-        pool = computeSharedPool({ decks, locks, ownership: input });
+        pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
       }
       this.loaded.set({
         stored,
@@ -646,11 +648,11 @@ export class DeckEditor {
       if (!stored) {
         const record = savedRecord(null, draft, { id: this.newId(), now, catalogVersion, name: this.name() });
         await this.stores.decks.create(record);
-        this.done(record.id);
+        await this.done(record.id);
         return;
       }
       // DECK-123: locked on another device while the draft was open → refused, the draft stays.
-      const locks = await this.stores.locks.load().then((x) => x?.locks ?? [], () => [] as NameLock[]);
+      const locks = await this.stores.locks.load().then((x) => x?.locks ?? [], () => [] as AnyLock[]);
       const latest = await this.stores.decks.get(stored.id);
       if (!latest) {
         this.snackBar.open(DETAIL_TEXT.deletedElsewhere, undefined, noticeOptions('error'));
@@ -663,7 +665,7 @@ export class DeckEditor {
       const record = savedRecord(stored, draft, { id: stored.id, now, catalogVersion, name: stored.name });
       const outcome = await this.stores.decks.update(record, stored.updatedAt);
       if (outcome === 'ok') {
-        this.done(stored.id);
+        await this.done(stored.id);
         return;
       }
       // DECK-094: changed in another tab since the draft started.
@@ -672,7 +674,7 @@ export class DeckEditor {
         const again = await this.stores.decks.get(stored.id);
         if (!again) return;
         const over = savedRecord(again, draft, { id: again.id, now: new Date().toISOString(), catalogVersion, name: again.name });
-        if ((await this.stores.decks.update(over, again.updatedAt)) === 'ok') this.done(again.id);
+        if ((await this.stores.decks.update(over, again.updatedAt)) === 'ok') await this.done(again.id);
       } else if (choice === 'reload') {
         await this.load(stored.id); // the draft is discarded; the editor reopens on the stored deck
       }
@@ -684,10 +686,12 @@ export class DeckEditor {
   }
 
   /** After a written Save: Deck detail with "Deck saved." (DECK-119, DECK-124), and an immediate sync (DECK-127). */
-  private done(id: string): void {
-    this.app.majorAction();
+  private async done(id: string): Promise<void> {
     this.leave(['/decks', id]);
-    this.snackBar.open(DECK_SAVE_TEXT.saved, undefined, noticeOptions('success'));
+    // COPY-030 (a) / DECK-119: auto-fill once for the saved deck, its notice (with Undo when copies moved), then the
+    // DECK-127 sync carries the deck and its copies together (COPY-105).
+    await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved);
+    this.app.majorAction();
   }
 }
 

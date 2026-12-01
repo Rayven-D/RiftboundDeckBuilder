@@ -9,6 +9,8 @@ tags: [ui, direction, draft, rj-requested]
 
 # Direction H-706: shared card search and the deck editor
 
+> **H-725 (RJ 2026-11-30, chat):** the place formerly "Not in a folder" is now the system folder **Card Inbox** (SPEC-015 COPY-009); the strings below are updated. The auto-fill notice has **Undo** (SPEC-015 COPY-035). The specs win over this note.
+
 ## Summary
 - **Draft design direction, not a build brief.** The specs it depends on (H-701 search, H-702 editor, H-703 physical copies, H-704 formats) aren't written yet. Spec-writer reads this as input; the final brief is written after the specs pass. Anything that needs a product rule is in **Open questions** (§9) with a recommendation, not decided here.
 - **One search component, three hosts:** `app-card-search` (field + filters + results) is used by the deck editor, Collection and the Wishlist ([[Direction H-708 Wishlist]]). The host decides the result tile and which filters show; the query model, URL keys, chips and phone filter sheet are shared.
@@ -179,7 +181,7 @@ Own 3 · 2 in deck     xs muted, text only ("Not owned" when 0)
 - A "Reset to the tournament list" action is not in the ADR; leave it out unless RJ wants it (Q9).
 
 ## 7. Auto-filled copies on Deck detail
-- The ownership fill now reflects copies the deck **holds** (H-703). The card dialog's ownership section becomes "In this deck: 2 of 3" with one row per source ("1 from Main binder", "1 from Not in a folder"), sharing the "Where your copies are" rows of [[Direction H-707 Collection Folders]] §5.
+- The ownership fill now reflects copies the deck **holds** (H-703). The card dialog's ownership section becomes "In this deck: 2 of 3" with one row per source ("1 from Main binder", "1 from Card Inbox"), sharing the "Where your copies are" rows of [[Direction H-707 Collection Folders]] §5.
 - A shortfall line explains why free copies weren't taken when the reason is a rule: "1 more in Showcase top loader (not used for decks)", "1 more is tagged Exclude from decks", "2 more are in Jinx Aggro". Each with a **Move here** action where moving is allowed (not out of a locked deck).
 
 ## 8. Accessibility, motion, copy notes

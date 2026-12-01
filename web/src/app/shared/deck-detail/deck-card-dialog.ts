@@ -1,3 +1,5 @@
+import type { PlaceRef } from '../../core/copies/types';
+import type { DeckCardCopiesView } from './copies-view';
 import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -19,6 +21,12 @@ export interface DeckCardDialogData {
   ownershipAvailable(): boolean;
   /** H-665: the per-name lock control's context (SHARE-094 (a)); null = none. Optional for older callers. */
   lockContext?(): NameLockContext | null;
+  /** H-722 (OWN-142): the card's copies view; absent or null = the SPEC-008 breakdown. */
+  copies?(card: OwnershipCard): DeckCardCopiesView | null;
+  /** COPY-080: Fill with free copies for this card. */
+  fill?(card: OwnershipCard): void;
+  /** COPY-079: Move here from a place. */
+  moveHere?(card: OwnershipCard, from: PlaceRef): void;
   /** Reopened from its history entry (Back from a page a link led to): that entry's token (dialog-history). */
   readonly historyToken?: string | null;
 }
@@ -78,7 +86,10 @@ export const DECK_CARD_DIALOG_KIND = 'deck-card';
           [fullUrl]="data.fullUrl(c)"
           [headingLevel]="0"
           [wide]="true"
+          [copies]="data.copies?.(c) ?? null"
           (navigated)="leave()"
+          (fill)="data.fill?.(c)"
+          (moveHere)="data.moveHere?.(c, $event)"
         />
       </div>
       <!-- Brief H-698 S5: on phones Previous / Next live in a bar at the bottom of the sheet (last in tab order). -->

@@ -214,6 +214,8 @@ export function openRenameDialog(dialog: MatDialog, data: RenameDialogData): Mat
 export interface DeleteDialogData {
   readonly name: string;
   readonly locked: boolean;
+  /** COPY-055 / DECK-083: the copies the deck holds; >= 1 adds "Its <n> copies go back to Card Inbox." */
+  readonly copies?: number;
 }
 
 /**
@@ -225,7 +227,11 @@ export interface DeleteDialogData {
   imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton],
   template: `
     <h2 mat-dialog-title>Delete '{{ data.name }}'?</h2>
-    @if (data.locked) {
+    @if ((data.copies ?? 0) >= 1) {
+      <mat-dialog-content>
+        <p>{{ copiesLine }}</p>
+      </mat-dialog-content>
+    } @else if (data.locked) {
       <mat-dialog-content>
         <p>Its locked cards will count toward your other decks again.</p>
       </mat-dialog-content>
@@ -238,7 +244,12 @@ export interface DeleteDialogData {
 })
 export class DeleteDeckDialog {
   protected readonly data = inject<DeleteDialogData>(MAT_DIALOG_DATA);
+  /** COPY-055: "Its 2 copies go back to Card Inbox." / "Its 1 copy goes back to Card Inbox." */
+  protected readonly copiesLine = deleteCopiesLine(this.data.copies ?? 0);
 }
+
+export const deleteCopiesLine = (n: number): string =>
+  n === 1 ? 'Its 1 copy goes back to Card Inbox.' : `Its ${n} copies go back to Card Inbox.`;
 
 export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): Promise<boolean> {
   const ref = dialog.open<DeleteDeckDialog, DeleteDialogData, boolean>(DeleteDeckDialog, {

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, skip, take } from 'rxjs';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -33,6 +33,18 @@ export class App {
   protected readonly cold = signal(true);
 
   constructor() {
+    // SPEC-015 (H-721): the one-time copies migration (COPY-090) and the load repair (COPY-065) run on every page.
+    // Loaded after the first frame, so the copies engine stays out of the initial bundle.
+    const injector = inject(Injector);
+    let destroyed = false;
+    inject(DestroyRef).onDestroy(() => (destroyed = true));
+    afterNextRender(() => {
+      void import('./core/copies/copies.service')
+        .then((m) => {
+          if (!destroyed) injector.get(m.Copies).watch();
+        })
+        .catch(() => undefined);
+    });
     inject(Router)
       .events.pipe(
         filter((e) => e instanceof NavigationStart),

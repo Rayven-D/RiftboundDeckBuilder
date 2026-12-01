@@ -94,7 +94,7 @@ describe('SPEC-011 card dialog Keywords section (KW-050…056)', () => {
   it('AC 14 / KW-056 / KW-003: with the shipped (empty) glossary the section is hidden and the dialog still works', () => {
     const el = render(detail(['Alpha']));
     expect(headings(el)).not.toContain('Keywords');
-    expect(headings(el)).toContain('Could fit in');
+    expect(headings(el)).not.toContain('Could fit in'); // COLL-117 replaced it
     expect(text(el.querySelector('.title'))).toBe('Test Card');
   });
 

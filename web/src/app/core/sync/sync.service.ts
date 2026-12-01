@@ -11,6 +11,7 @@ import { statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import { AppStores } from '../storage/app-stores';
+import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
 import { AUTH_PROVIDERS } from './auth-providers';
 import { ConfirmEmailDialog, SignInDialog, SignInDialogData } from './sync-dialogs';
@@ -140,6 +141,7 @@ export class SyncService {
       withTabLock: tabLock,
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      repairAfterPull: (input) => repairAfterPull(input), // COPY-065 after a pull (H-721)
     });
     this.app.connect(
       () => this.engine.scheduleChange(),

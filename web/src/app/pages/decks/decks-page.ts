@@ -1,3 +1,4 @@
+import { Copies } from '../../core/copies/copies.service';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT, Location } from '@angular/common';
 import {
@@ -288,7 +289,7 @@ export class DecksPage {
 
     // DECK-098 / OWN-070: a deck saved here, a lock change, or a collection commit in this tab → read again.
     // H-679 TEST-070: the catalog source changed (a pull brought test data) or a guest Change set wrote: read again.
-    merge(this.deckImport.saved, this.locks.changed, this.collectionImport.written, this.cardData.sourceChanged, inject(GuestTestData).changed)
+    merge(this.deckImport.saved, this.locks.changed, this.collectionImport.written, this.cardData.sourceChanged, inject(GuestTestData).changed, inject(Copies).changed)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.scheduleReload());
     // OWN-071 / SHARE-064: another tab changed the stores → recompute in place (scroll and focus stay).
@@ -371,11 +372,12 @@ export class DecksPage {
         return;
       }
       const ok = <T>(p: Promise<T>) => p.then((v) => ({ ok: true as const, v }), () => ({ ok: false as const }));
-      const [collection, tags, printingCodes, locks] = await Promise.all([
+      const [collection, tags, printingCodes, locks, folders] = await Promise.all([
         ok(this.stores.collection.load()),
         ok(this.stores.tags.load()),
         this.stores.printingCodes.load().catch(() => null),
         this.locks.load(),
+        this.stores.folders.load().catch(() => null), // COPY-104: unreadable → held still shows from the decks
       ]);
       const catalog = await this.cardData.loadCatalog();
       const banData = await this.cardData.loadBans();
@@ -389,6 +391,7 @@ export class DecksPage {
       const model = buildDeckList({
         decks,
         locks,
+        folders,
         collection: readable
           ? {
               collection: collection.v ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },

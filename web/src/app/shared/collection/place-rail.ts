@@ -1,0 +1,328 @@
+import { Component, inject, input, output } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { CardSheet } from '../card-sheet/card-sheet';
+import { Icon } from '../icon';
+import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } from './places-view';
+
+/**
+ * One place row (Brief H-707 §2.1): icon · name (ellipsis, full name in `title`) · count; a folder not used for decks
+ * adds the `block` glyph. The accessible name is the row's label ("Main binder, 612 copies, not used for decks").
+ */
+@Component({
+  selector: 'app-place-row',
+  imports: [Icon],
+  template: `
+    <app-icon [name]="row().icon" class="row-icon" />
+    <span class="row-name" [attr.title]="row().name">{{ row().name }}</span>
+    @if (row().notForDecks) {
+      <app-icon name="block" class="row-block" />
+    }
+    <span class="row-count">{{ row().count.toLocaleString('en-US') }}</span>
+  `,
+  styles: `
+    :host {
+      display: contents;
+    }
+    .row-icon {
+      flex: none;
+      font-size: 20px;
+    }
+    .row-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row-block {
+      flex: none;
+      font-size: 14px;
+      color: var(--color-text-muted);
+    }
+    .row-count {
+      flex: none;
+      font-size: var(--font-size-xs);
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text-muted);
+    }
+  `,
+})
+export class PlaceRow {
+  readonly row = input.required<RailRow>();
+}
+
+/** Shared row styles for the rail and the phone sheet. */
+const ROW_STYLES = `
+  .place-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    text-decoration: none;
+  }
+  .place-link:hover {
+    background: color-mix(in srgb, var(--color-surface-raised) 60%, transparent);
+  }
+  .place-link[aria-current='page'] {
+    background: var(--color-surface-raised);
+    font-weight: 600;
+  }
+  .place-link[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+  }
+  .eyebrow {
+    margin: var(--space-3) 0 var(--space-1);
+    padding: 0 var(--space-3);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .empty-line {
+    margin: var(--space-2) 0;
+    padding: 0 var(--space-3);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+  .new {
+    justify-content: flex-start;
+    min-height: 44px;
+    margin-top: var(--space-1);
+  }
+  .limit {
+    margin: 0;
+    padding: 0 var(--space-3);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+`;
+
+/**
+ * SPEC-015 COPY-075 / SPEC-007 COLL-112 (Brief H-707 §2.1): the desktop location rail. A `nav` "Collection places" of
+ * links (`aria-current="page"` on the shown place): Master collection, Card Inbox, In decks, FOLDERS, each folder in
+ * creation order, New folder. A click is handed to the page (`picked`), which keeps the search keys in the address.
+ */
+@Component({
+  selector: 'app-place-rail',
+  imports: [PlaceRow, MatButton, Icon],
+  template: `
+    <nav aria-label="Collection places" class="rail">
+      <ul>
+        @for (row of fixed(); track $index) {
+          <li>
+            <a
+              class="place-link"
+              [attr.href]="href(row.sel)"
+              [attr.aria-current]="isActive(row.sel) ? 'page' : null"
+              [attr.aria-label]="row.label"
+              (click)="$event.preventDefault(); picked.emit(row.sel)"
+              ><app-place-row [row]="row"
+            /></a>
+          </li>
+        }
+      </ul>
+      @if (folders().length > 0) {
+        <p class="eyebrow" aria-hidden="true">Folders</p>
+        <ul aria-label="Folders">
+          @for (row of folders(); track $index) {
+            <li>
+              <a
+                class="place-link"
+                [attr.href]="href(row.sel)"
+                [attr.aria-current]="isActive(row.sel) ? 'page' : null"
+                [attr.aria-label]="row.label"
+                (click)="$event.preventDefault(); picked.emit(row.sel)"
+                ><app-place-row [row]="row"
+              /></a>
+            </li>
+          }
+        </ul>
+      } @else if (showFolders()) {
+        <p class="empty-line">{{ text.noFolders }}</p>
+      }
+      @if (showFolders()) {
+        <button
+          matButton
+          type="button"
+          class="new"
+          [attr.aria-disabled]="atLimit() ? 'true' : null"
+          [attr.aria-describedby]="atLimit() ? 'folder-limit' : null"
+          (click)="!atLimit() && newFolder.emit()"
+        >
+          <app-icon name="add" />New folder
+        </button>
+        @if (atLimit()) {
+          <p class="limit" id="folder-limit">{{ text.limit }}</p>
+        }
+      }
+    </nav>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    ${ROW_STYLES}
+  `,
+})
+export class PlaceRail {
+  readonly rows = input.required<readonly RailRow[]>();
+  readonly active = input.required<PlaceSel>();
+  /** False while the folders can't be read (Master only, no New folder, COLL-119). */
+  readonly showFolders = input(true);
+  readonly atLimit = input(false);
+  readonly newFolder = output<void>();
+  readonly picked = output<PlaceSel>();
+  protected readonly text = FOLDER_TEXT;
+  /** A plain link (middle-click opens the place); a click is handled by the page, which keeps the search keys. */
+  protected href(sel: PlaceSel): string {
+    const v = placeParam(sel);
+    return v ? `/collection?in=${encodeURIComponent(v)}` : '/collection';
+  }
+  protected fixed(): RailRow[] {
+    return this.rows().filter((r) => !r.folder);
+  }
+  protected folders(): RailRow[] {
+    return this.rows().filter((r) => r.folder);
+  }
+  protected isActive(sel: PlaceSel): boolean {
+    return samePlaceSel(sel, this.active());
+  }
+}
+
+export interface PlaceSheetData {
+  readonly rows: readonly RailRow[];
+  readonly active: PlaceSel;
+  readonly showFolders: boolean;
+  readonly atLimit: boolean;
+}
+
+/** Closed with the place picked, or 'new' for New folder. */
+export type PlaceSheetResult = PlaceSel | 'new';
+
+/**
+ * Brief H-707 §2.2 (phones): the location button opens an H-698 sheet titled "Show" with the same rows (52 px) and
+ * New folder at the bottom; Back, swipe and Escape close it.
+ */
+@Component({
+  selector: 'app-place-sheet',
+  imports: [PlaceRow, MatButton, MatIconButton, Icon],
+  template: `
+    <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="head-row">
+        <h2 class="title" id="place-sheet-title">Show</h2>
+        <button matIconButton type="button" class="close-button" aria-label="Close" (click)="close()">
+          <app-icon name="close" />
+        </button>
+      </div>
+    </div>
+    <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
+      <ul class="sheet-list">
+        @for (row of data.rows; track $index) {
+          @if (row.folder && $index > 0 && !data.rows[$index - 1].folder) {
+            <li class="eyebrow" aria-hidden="true">Folders</li>
+          }
+          <li>
+            <a
+              class="place-link sheet-link"
+              href=""
+              [attr.aria-current]="isActive(row.sel) ? 'page' : null"
+              [attr.aria-label]="row.label"
+              (click)="$event.preventDefault(); pick(row.sel)"
+              ><app-place-row [row]="row"
+            /></a>
+          </li>
+        }
+      </ul>
+      @if (data.showFolders) {
+        @if (!hasFolders) {
+          <p class="empty-line">{{ text.noFolders }}</p>
+        }
+        <button
+          matButton
+          type="button"
+          class="new"
+          [attr.aria-disabled]="data.atLimit ? 'true' : null"
+          (click)="!data.atLimit && ref.close('new')"
+        >
+          <app-icon name="add" />New folder
+        </button>
+        @if (data.atLimit) {
+          <p class="limit">{{ text.limit }}</p>
+        }
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: var(--space-4);
+      background: var(--color-surface);
+      color: var(--color-text);
+    }
+    .head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .title {
+      margin: 0;
+      font-size: var(--font-size-lg);
+    }
+    .sheet-body {
+      display: block;
+      overflow: auto;
+      padding: var(--space-2) 0 var(--space-4);
+    }
+    .sheet-link {
+      min-height: 52px;
+    }
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      margin: 0 auto var(--space-2);
+      border-radius: 2px;
+      background: var(--color-border-strong);
+    }
+    ${ROW_STYLES}
+  `,
+})
+export class PlaceSheet {
+  protected readonly data = inject<PlaceSheetData>(MAT_DIALOG_DATA);
+  protected readonly ref = inject<MatDialogRef<PlaceSheet, PlaceSheetResult>>(MatDialogRef);
+  protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
+  protected readonly text = FOLDER_TEXT;
+  protected readonly hasFolders = this.data.rows.some((r) => r.folder);
+
+  protected isActive(sel: PlaceSel): boolean {
+    return samePlaceSel(sel, this.data.active);
+  }
+
+  protected pick(sel: PlaceSel): void {
+    this.ref.close(sel);
+  }
+
+  protected close(): void {
+    this.sheet.dismiss();
+  }
+}

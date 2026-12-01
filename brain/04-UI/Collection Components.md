@@ -265,3 +265,15 @@ All of this goes through the global reduced-motion block. Nothing plays on load.
 - The grid is one Tab stop. Arrows move focus, Enter opens the dialog, and Escape returns focus to the same tile.
 - 44×44 targets on phones: clear search, sort, close, the printing switcher rows and More.
 - `/styleguide` shows: the badge (×2, ×12, ×999), the band (one deck, long deck name, several decks), tiles (printing, unassigned, missing, no image, focused), the dialog (multi-printing, locked + short, no decks, a rune in a locked and an unlocked deck, shown like any card) and the status labels.
+
+## 11. Collection places (H-723, built 2026-11-30)
+
+Built from [[Brief H-707 Collection Folders]], [[My Collection]] COLL-112…119 and [[Physical Copies and Folders]] COPY-009…026, 070…076. Code: `shared/collection/places-view.ts` (pure view model and every string), `place-rail.ts` (rail and phone "Show" sheet), `folder-dialog.ts`, `move-dialog.ts`, `delete-copies-dialog.ts`; `core/copies/copies.service.ts` gains `move`, `createFolder`, `updateFolder`, `deleteFolder` / `restoreFolder`, `deleteFromCollection` / `undoDelete`.
+
+- **Rail** (desktop ≥ 1024): `nav "Collection places"`, plain links with `aria-current="page"`; a click keeps the search keys (the page navigates). Phone: the location button "Place: <name>" opens the sheet "Show"; tablet: a menu.
+- **Place header:** H2 (focused on a place change, title "<place> · Collection · Rift Builder"), Select (Card Inbox and folders), folder ⋮ menu (Rename, Change icon, Use for decks as a menu checkbox, Delete folder), count line, tag line with Show (`excluded=1`).
+- **Tiles:** deck band ("1 in Jinx Aggro", "3 in 2 decks") in Master and In decks only; Select mode adds a check and `aria-pressed`.
+- **Card dialog:** the place block (Move…, Remove from folder with "Remove how many?", Delete from collection), "Where your copies are", "Decks that need this card"; Could fit in and Locked in are gone. Decks unreadable: "Your decks couldn't be read, so Decks that need this card isn't shown." (COLL-109 (c) renamed, *default, proposed*).
+- **Disabled buttons** (Create folder, Move, New folder at 100) use `disabledInteractive` so they stay focusable and say why.
+
+**Builder departures from the brief** (*default, proposed*, for RJ in H-745): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Not built: the rail's active-bar slide (brief §13) and rail skeleton rows.

@@ -292,7 +292,7 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
           { deckId: 'b', deckName: 'Kennen Tempo', need: 1, locked: false, hold: 0, lockedAt: null },
         ],
       } as unknown as Parameters<typeof notAvailableView>[0];
-      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', text: 'Jinx Aggro · holds 2' }], excluded: null });
+      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', text: 'Jinx Aggro · holds 2', locked: true }], excluded: null });
     });
 
     it('H-713 AC 51 / OWN-126: hidden when nothing is locked and nothing excluded; excluded copies are their own line', () => {

@@ -1,3 +1,4 @@
+import type { StoredFolders } from '../storage/records';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
  * brain/04-UI/Collection.md rev 3; SPEC-008 holds and availability). Pure functions of the stored
@@ -12,7 +13,7 @@ import {
   availability,
   banStatus,
   cachedDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   formatIsoDate,
   tileOwnership,
 } from '../../core/decks';
@@ -21,7 +22,7 @@ import type {
   CardBan,
   CardCategory,
   CardKey,
-  NameLock,
+  AnyLock,
   DeckOwnershipInput,
   EntryKind,
   IsoDate,
@@ -109,7 +110,9 @@ export interface CollectionViewInput {
   /** null = the deck store couldn't be read; treated as no decks, and flagged. */
   readonly decks: readonly UserDeck[] | null;
   /** null = the lock store couldn't be read (SHARE-061). */
-  readonly locks: readonly NameLock[] | null;
+  readonly locks: readonly AnyLock[] | null;
+  /** SPEC-015 folders record (null / absent = none yet or unreadable). */
+  readonly folders?: StoredFolders | null;
   /** null = ban data couldn't be loaded (COLL-008). */
   readonly banData: BanListFile | null;
   readonly today: IsoDate;
@@ -142,7 +145,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
   const own = input.ownership;
   const catalog = own.catalog;
   const ranks = printingRanks(catalog.sets, catalog.printings);
-  const pool = computeSharedPool({ decks: input.decks ?? [], locks: input.locks, ownership: own });
+  const pool = computeDeckPool({ decks: input.decks ?? [], locks: input.locks, folders: input.folders, ownership: own });
 
   interface Ranked {
     tile: Omit<CollectionTile, 'order'>;
@@ -431,9 +434,16 @@ export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | 
  * Tile button name (brief §4, components note §5): name, printing, copies, card-level lock text
  * with every deck name, ban.
  */
-export function tileAccessibleName(tile: CollectionTile, card: CardSummary | undefined): string {
+export function tileAccessibleName(
+  tile: CollectionTile,
+  card: CardSummary | undefined,
+  band?: { copies: number; decks: readonly string[] } | null,
+): string {
   const parts = [tile.name, tile.printingLabel, copiesText(tile.count)];
-  if (card && card.lockedCopies > 0) {
+  if (band !== undefined) {
+    // COLL-115: ", 2 in Jinx Aggro" with every deck name.
+    if (band && band.copies > 0) parts.push(`${n(band.copies)} in ${joinAnd(band.decks)}`);
+  } else if (card && card.lockedCopies > 0) {
     parts.push(
       `${n(card.lockedCopies)} of this card locked in ${joinAnd(card.locked.map((u) => u.deckName))}`,
     );
@@ -455,7 +465,8 @@ export function landscapeFor(category: CardCategory | undefined): boolean | null
 }
 
 /** Page notice and dialog line when the deck store couldn't be read. */
-export const DECKS_UNREADABLE = "Your decks couldn't be read, so Could fit in isn't shown.";
+/** COLL-109 (c), renamed with COLL-117 (H-723, *default, proposed*). */
+export const DECKS_UNREADABLE = "Your decks couldn't be read, so Decks that need this card isn't shown.";
 
 export interface PrintingRow {
   readonly entryId: string;

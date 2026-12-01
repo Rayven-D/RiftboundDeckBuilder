@@ -74,6 +74,10 @@ export const DETAIL_TEXT = {
   unknownCard: 'Card no longer in the card data',
   notOwned: "You don't own this card",
   noOtherDeck: 'No other deck uses this card.',
+  /** SPEC-015 COPY-080 / SPEC-005 OWN-143. */
+  fillFree: 'Fill with free copies',
+  /** SPEC-015 COPY-079 (b). */
+  moveHere: 'Move here',
   missingCopied: 'Missing list copied',
   deckListCopied: 'Deck list copied',
   copyFailed: "Couldn't copy. Select the list and copy it yourself.",
@@ -303,7 +307,7 @@ export function otherUseText(use: CardUse): string {
  *  spec's; "excluded from decks" is the spec's too. */
 export interface NotAvailableView {
   heading: string | null;
-  rows: { deckId: string; text: string }[];
+  rows: { deckId: string | null; text: string; locked: boolean }[];
   excluded: string | null;
 }
 export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
@@ -312,7 +316,7 @@ export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
   if (u <= 0 && e <= 0) return null;
   return {
     heading: u > 0 ? `${u} owned but not available` : null,
-    rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, text: `${x.deckName} · holds ${x.hold}` })),
+    rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, text: `${x.deckName} · holds ${x.hold}`, locked: true })),
     excluded: e > 0 ? `${e} excluded from decks` : null,
   };
 }

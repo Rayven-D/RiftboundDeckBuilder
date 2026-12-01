@@ -1,7 +1,8 @@
-import type { StoredCollection, StoredDeckLocks, StoredTags, UserDeck } from '../storage/records';
-import { LocalSnapshot, MergeInput, deckToDoc, mergePulled } from './merge';
+import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, UserDeck } from '../storage/records';
+import { LocalSnapshot, MergeInput, deckFromDoc, deckToDoc, mergePulled } from './merge';
+import { validDeck } from './validate';
 import { emptySyncLog, hashCard } from './sync-log';
-import type { CollectionDoc, DeckDoc, LocksDoc, StoredSyncLog, TagsDoc } from './sync-types';
+import type { CollectionDoc, DeckDoc, FoldersDoc, LocksDoc, StoredSyncLog, TagsDoc } from './sync-types';
 
 const NOW = 1_000_000;
 const coll = (cards: StoredCollection['cards']): StoredCollection => ({
@@ -216,21 +217,27 @@ describe('mergePulled (SPEC-010 sections E and F)', () => {
     });
   });
 
-  describe('decks and locks (SYNC-017 v0.18: one entry per deck and card name)', () => {
+  describe('decks and locks (SYNC-017 v0.22: one entry per deck, key `d|<deckId>`)', () => {
     const ldoc = (locks: LocksDoc['locks']): LocksDoc => ({ schemaVersion: 1, updatedAt: 1, syncedAt: 1, locks });
-    const at10 = 36_000_000;
-    const at10_05 = 36_300_000;
-    const K1 = `${D1}|hextech ray`;
-    const locks = (ids: [string, number][], cardKey = 'hextech ray'): StoredDeckLocks => ({
-      schemaVersion: 2,
+    const K1 = `d|${D1}`;
+    const locks = (ids: [string, number][]): StoredDeckLocks => ({
+      schemaVersion: 3,
       updatedAt: 'x',
-      locks: ids.map(([deckId, t]) => ({ deckId, cardKey, lockedAt: new Date(t).toISOString() })),
+      locks: ids.map(([deckId, t]) => ({ deckId, lockedAt: new Date(t).toISOString() })),
+    });
+    const iso = (t: number) => new Date(t).toISOString();
+    const migratedFolders = (): StoredFolders => ({
+      schemaVersion: 1,
+      updatedAt: 'x',
+      folders: [],
+      placements: {},
+      copiesMigratedAt: iso(500),
     });
 
     it('SYNC-071 a lock on a deck deleted elsewhere is dropped and becomes a pending unlock tombstone (AC 11)', () => {
       const log = emptySyncLog();
       log.knownDecks[D1] = 500;
-      log.locks[K1] = { t: 600, unlocked: false, h: new Date(600).toISOString() };
+      log.locks[K1] = { t: 600, unlocked: false, h: iso(600) };
       const tomb: DeckDoc = { schemaVersion: 1, createdAt: 100, updatedAt: 900, deletedAt: 900, syncedAt: 2 };
       const r = merge({
         local: local({ decks: [deck(D1, 'Kennen Tempo', 500)], locks: locks([[D1, 600]]) }),
@@ -238,48 +245,29 @@ describe('mergePulled (SPEC-010 sections E and F)', () => {
         pulled: { decks: { [D1]: tomb }, fullRead: false },
       });
       expect(r.decksDelete).toEqual([D1]);
-      expect(r.locks!.locks).toEqual([]);
+      expect(r.locks).toEqual({ schemaVersion: 3, updatedAt: iso(NOW), locks: [] });
       expect(r.log.locks[K1]).toMatchObject({ unlocked: true });
       expect(r.log.pending.locks).toEqual([K1]);
     });
 
-    it('SYNC-072 / SHARE-093 / SPEC-010 AC 12: a locked name whose need changed elsewhere is unlocked (pushed); the notice stays', () => {
+    it('SYNC-072 v0.22: a locked deck whose cards changed elsewhere keeps its lock; the notice stays', () => {
       const log = emptySyncLog();
-      log.locks[K1] = { t: 600, unlocked: false, h: new Date(600).toISOString() };
+      log.locks[K1] = { t: 600, unlocked: false, h: iso(600) };
       const changed = deckToDoc(deck(D1, 'Kennen Tempo', 700, [{ cardKey: 'hextech ray', name: 'Hextech Ray', qty: 4 }]));
       const r = merge({
-        local: local({ collection: coll({ 'hextech ray': { quantity: 3, byPrinting: {} } }), decks: [deck(D1, 'Kennen Tempo', 500)], locks: locks([[D1, 600]]) }),
+        local: local({ decks: [deck(D1, 'Kennen Tempo', 500)], locks: locks([[D1, 600]]) }),
         log,
         pulled: { decks: { [D1]: changed }, fullRead: false },
       });
       expect(r.decksPut[0].main[0].qty).toBe(4);
-      expect(r.locks!.locks).toEqual([]);
-      expect(r.log.pending.locks).toEqual([K1]);
-      expect(r.notices).toEqual(["'Kennen Tempo' changed on another device while it was locked."]);
-      expect(r.notices.join(' ')).not.toContain('cards short');
-    });
-
-    it('SYNC-072 a deck changed elsewhere keeps the name locks whose need did not change', () => {
-      const log = emptySyncLog();
-      log.locks[K1] = { t: 600, unlocked: false, h: new Date(600).toISOString() };
-      const changed = deckToDoc(
-        deck(D1, 'Kennen Tempo', 700, [
-          { cardKey: 'hextech ray', name: 'Hextech Ray', qty: 3 },
-          { cardKey: 'gust', name: 'Gust', qty: 1 },
-        ]),
-      );
-      const r = merge({
-        local: local({ collection: coll({ 'hextech ray': { quantity: 3, byPrinting: {} } }), decks: [deck(D1, 'Kennen Tempo', 500)], locks: locks([[D1, 600]]) }),
-        log,
-        pulled: { decks: { [D1]: changed }, fullRead: false },
-      });
       expect(r.locks).toBeUndefined();
+      expect(r.log.pending.locks).toEqual([]);
       expect(r.notices).toEqual(["'Kennen Tempo' changed on another device while it was locked."]);
     });
 
-    it('SYNC-073 the later of lock and unlock wins, per (deck, name)', () => {
+    it('SYNC-073 / SPEC-010 AC 96: the later of lock and unlock wins, per deck', () => {
       const log = emptySyncLog();
-      log.locks[K1] = { t: 1000, unlocked: false, h: new Date(1000).toISOString() };
+      log.locks[K1] = { t: 1000, unlocked: false, h: iso(1000) };
       const r = merge({
         local: local({ decks: [deck(D1, 'K', 1)], locks: locks([[D1, 1000]]) }),
         log,
@@ -303,94 +291,132 @@ describe('mergePulled (SPEC-010 sections E and F)', () => {
       expect(r.locks).toBeUndefined();
     });
 
-    describe('SYNC-074 / SYNC-068 / SHARE-091 (v0.18, H-665): a pulled change that leaves a name lock short', () => {
-      const tempo = deck(D1, 'Kennen Tempo', 1, [
-        { cardKey: 'hextech ray', name: 'Hextech Ray', qty: 3 },
-        { cardKey: 'gust', name: 'Gust', qty: 2 },
-      ]);
-      const synced = () => {
-        const log = emptySyncLog();
-        withCards(log, { 'hextech ray': [100, { quantity: 3, byPrinting: {} }], gust: [100, { quantity: 2, byPrinting: {} }] });
-        log.locks[K1] = { t: 600, unlocked: false, h: new Date(600).toISOString() };
-        log.locks[`${D1}|gust`] = { t: 600, unlocked: false, h: new Date(600).toISOString() };
-        return log;
-      };
-      const tempoLocked = () =>
-        local({
-          collection: coll({ 'hextech ray': { quantity: 3, byPrinting: {} }, gust: { quantity: 2, byPrinting: {} } }),
-          decks: [tempo],
-          locks: { schemaVersion: 2, updatedAt: 'x', locks: [...locks([[D1, 600]]).locks, ...locks([[D1, 600]], 'gust').locks] },
-        });
-
-      it('SPEC-010 AC 13 / SPEC-008 AC 32: the phone lowers Hextech Ray to 2: no dialog, its lock drops (pushed), Gust stays, one notice', () => {
-        const r = merge({
-          local: tempoLocked(),
-          log: synced(),
-          pulled: { collection: cdoc({ 'hextech ray': { q: 2, t: 900, p: {} } }), decks: {}, fullRead: false },
-          absentMeansDeleted: false,
-        });
-        expect(r.collection!.cards['hextech ray'].quantity).toBe(2);
-        expect(r.locks!.locks.map((l) => l.cardKey)).toEqual(['gust']);
-        expect(r.log.locks[K1]).toMatchObject({ unlocked: true });
-        expect(r.log.pending.locks).toEqual([K1]);
-        expect(r.notices).toEqual(["Locks removed after a change on another device. 'Kennen Tempo' is no longer locked: Hextech Ray unlocked."]);
+    it('SPEC-010 AC 96 a v3 key `d|<id>` and a pre-v0.18 key `<id>` for the same deck: only the v3 key is a lock; the old one is removed at the next lock write', () => {
+      const r = merge({
+        local: local({ decks: [deck(D1, 'Kennen Tempo', 1)], locks: locks([]) }),
+        pulled: {
+          locks: ldoc({ [D1]: { lockedAt: 300, updatedAt: 300 }, [K1]: { lockedAt: null, updatedAt: 400 } }),
+          decks: {},
+          fullRead: false,
+        },
+        absentMeansDeleted: false,
       });
-
-      it('SHARE-091 a partly locked deck reads "\'<deck>\': <names> unlocked."; only free copies taken: no change, no notice', () => {
-        const partly = tempoLocked();
-        (partly.locks as StoredDeckLocks).locks = locks([[D1, 600]]).locks;
-        const r = merge({
-          local: partly,
-          log: synced(),
-          pulled: { collection: cdoc({ 'hextech ray': { q: 2, t: 900, p: {} } }), decks: {}, fullRead: false },
-          absentMeansDeleted: false,
-        });
-        expect(r.notices).toEqual(["Locks removed after a change on another device. 'Kennen Tempo': Hextech Ray unlocked."]);
-        const free = merge({
-          local: { ...tempoLocked(), collection: coll({ 'hextech ray': { quantity: 5, byPrinting: {} }, gust: { quantity: 2, byPrinting: {} } }) },
-          log: synced(),
-          pulled: { collection: cdoc({ 'hextech ray': { q: 4, t: 900, p: {} } }), decks: {}, fullRead: false },
-          absentMeansDeleted: false,
-        });
-        expect(free.locks).toBeUndefined();
-        expect(free.notices).toEqual([]);
-      });
-
-      it('SYNC-073 / SPEC-008 AC 33: two devices locked one name for different decks: the earlier keeps it, the later drops with the notice', () => {
-        const D2 = '0b7c0000-0000-4000-8000-000000000002';
-        const control = deck(D2, 'Kennen Control', 1);
-        const log = emptySyncLog();
-        withCards(log, { 'hextech ray': [100, { quantity: 3, byPrinting: {} }] });
-        log.locks[`${D2}|hextech ray`] = { t: at10_05, unlocked: false, h: new Date(at10_05).toISOString() };
-        const r = merge({
-          local: local({ collection: coll({ 'hextech ray': { quantity: 3, byPrinting: {} } }), decks: [deck(D1, 'Kennen Tempo', 1), control], locks: locks([[D2, at10_05]]) }),
-          log,
-          pulled: { locks: ldoc({ [K1]: { lockedAt: at10, updatedAt: at10 } }), decks: {}, fullRead: false },
-          absentMeansDeleted: false,
-        });
-        expect(r.locks!.locks.map((l) => l.deckId)).toEqual([D1]);
-        expect(r.log.pending.locks).toEqual([`${D2}|hextech ray`]);
-        expect(r.notices).toEqual(["Locks removed after a change on another device. 'Kennen Control' is no longer locked: Hextech Ray unlocked."]);
-      });
+      expect(r.locks).toBeUndefined(); // still no lock: the pre-v0.18 key is never read as a v3 lock
+      expect(r.log.locks[D1]).toEqual({ t: 300, unlocked: true, h: '' });
+      expect(r.log.pending.locks).toEqual([]); // removed with the next lock write, not on its own
     });
 
-    it('SYNC-017 migration: an old per-deck cloud entry becomes a lock on every name (same lockedAt, pending), the old key a pending tombstone the push removes', () => {
+    it('SYNC-017 v0.22 a stale v0.18 key after the migration is ignored (a non-pending tombstone)', () => {
+      const log = emptySyncLog();
+      log.locks[K1] = { t: 600, unlocked: false, h: iso(600) };
+      const r = merge({
+        local: local({ decks: [deck(D1, 'K', 1)], locks: locks([[D1, 600]]), folders: migratedFolders() }),
+        log,
+        pulled: { locks: ldoc({ [K1]: { lockedAt: 600, updatedAt: 600 }, [`${D1}|gust`]: { lockedAt: 900, updatedAt: 900 } }), decks: {}, fullRead: false },
+        absentMeansDeleted: false,
+      });
+      expect(r.locks).toBeUndefined();
+      expect(r.log.locks[`${D1}|gust`]).toEqual({ t: 900, unlocked: true, h: '' });
+      expect(r.log.pending.locks).toEqual([]);
+    });
+
+    it('COPY-093 / SYNC-017 before the migration the record stays v2: v0.18 keys merge into it, a `d|` key is only remembered in the log', () => {
       const tempo = deck(D1, 'Kennen Tempo', 1, [
         { cardKey: 'hextech ray', name: 'Hextech Ray', qty: 3 },
         { cardKey: 'gust', name: 'Gust', qty: 2 },
       ]);
       const r = merge({
-        local: local({ collection: coll({ 'hextech ray': { quantity: 3, byPrinting: {} }, gust: { quantity: 2, byPrinting: {} } }), decks: [tempo] }),
-        pulled: { locks: ldoc({ [D1]: { lockedAt: 600, updatedAt: 600 } }), decks: {}, fullRead: false },
+        local: local({ decks: [tempo] }),
+        pulled: {
+          locks: ldoc({
+            [`${D1}|hextech ray`]: { lockedAt: 600, updatedAt: 600 },
+            [`${D1}|gust`]: { lockedAt: 610, updatedAt: 610 },
+            [`d|${D1}`]: { lockedAt: 700, updatedAt: 700 },
+          }),
+          decks: {},
+          fullRead: false,
+        },
         absentMeansDeleted: false,
       });
-      expect(r.locks!.locks).toEqual([
-        { deckId: D1, cardKey: 'hextech ray', lockedAt: new Date(600).toISOString() },
-        { deckId: D1, cardKey: 'gust', lockedAt: new Date(600).toISOString() },
+      expect(r.locks).toEqual({
+        schemaVersion: 2,
+        updatedAt: iso(NOW),
+        locks: [
+          { deckId: D1, cardKey: 'hextech ray', lockedAt: iso(600) },
+          { deckId: D1, cardKey: 'gust', lockedAt: iso(610) },
+        ],
+      });
+      expect(r.log.locks[K1]).toEqual({ t: 700, unlocked: false, h: iso(700) });
+      expect(r.log.pending.locks).toEqual([]);
+    });
+
+    it('COPY-093 before the migration a pre-v0.18 key with v0.18 keys becomes a name lock on every counted name of its deck', () => {
+      const D2 = '0b7c0000-0000-4000-8000-000000000002';
+      const r = merge({
+        local: local({ decks: [deck(D1, 'Kennen Tempo', 1), deck(D2, 'Other', 1, [{ cardKey: 'gust', name: 'Gust', qty: 1 }])] }),
+        pulled: {
+          locks: ldoc({ [D1]: { lockedAt: 300, updatedAt: 300 }, [`${D2}|gust`]: { lockedAt: 400, updatedAt: 400 } }),
+          decks: {},
+          fullRead: false,
+        },
+        absentMeansDeleted: false,
+      });
+      expect(r.locks!.schemaVersion).toBe(2);
+      expect((r.locks as { locks: unknown[] }).locks).toEqual([
+        { deckId: D1, cardKey: 'hextech ray', lockedAt: iso(300) },
+        { deckId: D2, cardKey: 'gust', lockedAt: iso(400) },
       ]);
-      expect(r.log.locks[D1]).toMatchObject({ unlocked: true });
-      expect([...r.log.pending.locks].sort()).toEqual([D1, `${D1}|gust`, K1].sort());
-      expect(r.notices).toEqual([]);
+    });
+
+    it('SPEC-010 AC 96 / COPY-090: a device whose v2 record is still stored pulls copiesMigratedAt: its record becomes the cloud v3 locks', () => {
+      const log = emptySyncLog();
+      log.locks[`${D1}|hextech ray`] = { t: 600, unlocked: false, h: iso(600) };
+      const r = merge({
+        local: local({
+          decks: [deck(D1, 'Kennen Tempo', 1)],
+          locks: { schemaVersion: 2, updatedAt: 'x', locks: [{ deckId: D1, cardKey: 'hextech ray', lockedAt: iso(600) }] },
+        }),
+        log,
+        pulled: {
+          folders: { schemaVersion: 1, updatedAt: 900, syncedAt: 900, folders: {}, placements: {}, copiesMigratedAt: 900 },
+          locks: ldoc({ [K1]: { lockedAt: 600, updatedAt: 900 } }),
+          decks: {},
+          fullRead: false,
+        },
+        absentMeansDeleted: false,
+      });
+      expect(r.folders!.copiesMigratedAt).toBe(iso(900));
+      expect(r.locks).toEqual({ schemaVersion: 3, updatedAt: iso(NOW), locks: [{ deckId: D1, lockedAt: iso(600) }] });
+      expect(r.log.locks[`${D1}|hextech ray`]).toEqual({ t: 600, unlocked: true, h: '' });
+      expect(r.log.pending.locks).toEqual([]);
+    });
+
+    it('SYNC-018 (d) / SYNC-060 v0.22 the deck change time is max(updatedAt, copiesUpdatedAt): a newer copies-only change wins over an older card edit', () => {
+      const mine = { ...deck(D1, 'Kennen Tempo', 1000), copies: { 'hextech ray': { u: 1 } }, copiesUpdatedAt: iso(2000) };
+      const log = emptySyncLog();
+      log.knownDecks[D1] = 2000;
+      const theirs = deckToDoc(deck(D1, 'Kennen Tempo', 1500, [{ cardKey: 'hextech ray', name: 'Hextech Ray', qty: 2 }]));
+      const r = merge({ local: local({ decks: [mine] }), log, pulled: { decks: { [D1]: theirs }, fullRead: false } });
+      expect(r.decksPut).toEqual([]);
+      expect(r.log.pending.decks).toEqual([D1]);
+      // A pulled copies-only change newer than the local card edit wins, with its copies.
+      const pulledCopies = deckToDoc({ ...deck(D1, 'Kennen Tempo', 1000), copies: { 'hextech ray': { 'OGN-001': 2 } }, copiesUpdatedAt: iso(2500) });
+      const r2 = merge({ local: local({ decks: [mine] }), log, pulled: { decks: { [D1]: pulledCopies }, fullRead: false } });
+      expect(r2.decksPut[0].copies).toEqual({ 'hextech ray': { 'OGN-001': 2 } });
+      expect(r2.decksPut[0].updatedAt).toBe(iso(1000));
+      expect(r2.log.knownDecks[D1]).toBe(2500);
+      expect(r2.notices).toEqual([]);
+    });
+
+    it('SYNC-018 (a) v0.22 copies and copiesUpdatedAt round-trip through the deck document; a tombstone carries none', () => {
+      const d = { ...deck(D1, 'K', 1000), copies: { gust: { u: 1, 'OGN-002': 2 } }, copiesUpdatedAt: iso(1500) };
+      const doc = deckToDoc(d);
+      expect(doc.copies).toEqual(d.copies);
+      expect(doc.copiesUpdatedAt).toBe(1500);
+      expect(deckFromDoc(D1, doc)).toEqual(d);
+      expect(validDeck(D1, doc)).toBe(true);
+      expect(validDeck(D1, { ...doc, copies: { gust: { u: 0 } } })).toBe(false);
+      expect(validDeck(D1, { ...doc, copiesUpdatedAt: 'x' })).toBe(false);
     });
 
     it('SYNC-044 a full read removes a local deck missing from the cloud unless it is pending', () => {
@@ -415,6 +441,102 @@ describe('mergePulled (SPEC-010 sections E and F)', () => {
       expect(r.decksPut[0].updatedAt).toBe(new Date(1206).toISOString());
       expect(r.log.pending).toMatchObject({ cards: [], decks: [], tags: [], assignments: [], locks: [] });
       expect(r.log.recordUpdatedAt.collection).toBe(r.collection!.updatedAt);
+    });
+  });
+
+  describe('folders (SYNC-020 v0.22)', () => {
+    const F1 = 'f_AAAAAA';
+    const F2 = 'f_BBBBBB';
+    const iso = (t: number) => new Date(t).toISOString();
+    const fdoc = (over: Partial<FoldersDoc> = {}): FoldersDoc => ({
+      schemaVersion: 1,
+      updatedAt: 1,
+      syncedAt: 1,
+      folders: {},
+      placements: {},
+      copiesMigratedAt: null,
+      ...over,
+    });
+    const liveFolder = (name: string, t: number) => ({ name, icon: 'binder' as const, useForDecks: true, createdAt: 100, updatedAt: t });
+    const localFolders = (over: Partial<StoredFolders> = {}): StoredFolders => ({
+      schemaVersion: 1,
+      updatedAt: 'x',
+      folders: [{ id: F1, name: 'Binder', icon: 'binder', useForDecks: true, createdAt: iso(100), updatedAt: iso(200) }],
+      placements: { [F1]: { 'ion arc': { 'OGN-012': 2 } } },
+      copiesMigratedAt: null,
+      ...over,
+    });
+
+    it('SYNC-020 / SYNC-060 a pulled folders document merges per folder and per placement; the newer wins', () => {
+      const log = emptySyncLog();
+      log.folders = { [F1]: { t: 200, deleted: false, h: 'h' } };
+      log.placements = { [`${F1}|ion arc`]: { t: 500, deleted: false, h: 'h' } };
+      const r = merge({
+        local: local({ folders: localFolders() }),
+        log,
+        pulled: {
+          folders: fdoc({
+            folders: { [F1]: liveFolder('Trade binder', 300), [F2]: liveFolder('Box', 300) },
+            placements: { [`${F1}|ion arc`]: { c: { 'OGN-012': 1 }, t: 400 }, [`${F2}|gust`]: { c: { u: 2 }, t: 400 } },
+          }),
+          decks: {},
+          fullRead: false,
+        },
+        absentMeansDeleted: false,
+      });
+      expect(r.folders!.folders.map((f) => f.name)).toEqual(['Trade binder', 'Box']);
+      expect(r.folders!.placements).toEqual({ [F1]: { 'ion arc': { 'OGN-012': 2 } }, [F2]: { gust: { u: 2 } } });
+      expect(r.log.pending.placements).toEqual([`${F1}|ion arc`]); // the local placement was newer (SYNC-042)
+      expect(r.log.pending.folders).toEqual([]);
+    });
+
+    it('SYNC-020 a pulled folder tombstone deletes the folder; its placements left on this device become pending tombstones', () => {
+      const r = merge({
+        local: local({ folders: localFolders() }),
+        pulled: { folders: fdoc({ folders: { [F1]: { deleted: true, updatedAt: 900 } } }), decks: {}, fullRead: false },
+        absentMeansDeleted: false,
+      });
+      expect(r.folders!.folders).toEqual([]);
+      expect(r.folders!.placements).toEqual({});
+      expect(r.log.placements![`${F1}|ion arc`]).toMatchObject({ deleted: true });
+      expect(r.log.pending.placements).toEqual([`${F1}|ion arc`]);
+    });
+
+    it('SYNC-047 an invalid folder or placement is skipped', () => {
+      const r = merge({
+        pulled: {
+          folders: fdoc({
+            folders: { bad: liveFolder('X', 1), [F1]: { ...liveFolder('', 1) } },
+            placements: { [`${F2}|gust`]: { c: { u: 0 }, t: 1 }, 'nope|gust': { c: { u: 1 }, t: 1 } },
+          }),
+          decks: {},
+          fullRead: false,
+        },
+      });
+      expect(r.invalid).toBe(true);
+      expect(r.folders).toEqual({ schemaVersion: 1, updatedAt: iso(NOW), folders: [], placements: {}, copiesMigratedAt: null });
+    });
+
+    it('SYNC-020 / COPY-090 copiesMigratedAt: once set anywhere it stays set, and the pull marks it synced', () => {
+      const r = merge({
+        local: local({ folders: localFolders() }),
+        pulled: { folders: fdoc({ copiesMigratedAt: 700 }), decks: {}, fullRead: false },
+        absentMeansDeleted: false,
+      });
+      expect(r.folders!.copiesMigratedAt).toBe(iso(700));
+      expect(r.log.copiesMigratedSynced).toBe(true);
+      const kept = merge({
+        local: local({ folders: localFolders({ copiesMigratedAt: iso(600) }) }),
+        pulled: { folders: fdoc({ copiesMigratedAt: null }), decks: {}, fullRead: false },
+        absentMeansDeleted: false,
+      });
+      expect(kept.folders?.copiesMigratedAt ?? iso(600)).toBe(iso(600));
+    });
+
+    it('SYNC-046 a newer folders document makes the area read-only; an unreadable local record is never merged', () => {
+      expect(merge({ pulled: { folders: fdoc({ schemaVersion: 2 }), decks: {}, fullRead: false } }).newerSchema).toEqual(['folders']);
+      const r = merge({ local: local({ folders: 'unreadable' }), pulled: { folders: fdoc(), decks: {}, fullRead: false } });
+      expect(r.folders).toBeUndefined();
     });
   });
 });

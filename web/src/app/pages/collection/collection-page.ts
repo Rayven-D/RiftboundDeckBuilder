@@ -28,7 +28,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
-import type { DeckOwnershipInput, NameLock, StoredTags } from '../../core/decks';
+import type { DeckOwnershipInput, AnyLock, StoredTags } from '../../core/decks';
 import { AppStores } from '../../core/storage/app-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
 import { KEY_PREFIX } from '../../core/storage/kv-backend';
@@ -98,6 +98,48 @@ import { GuestTestData } from '../../core/test-data/guest-test-data';
 import { loadTestData, removeTestData } from '../../core/test-data/test-data-ops';
 import { TestLoadDialog, TestLoadDialogData, TestLoadOutcome, confirmTestData } from './test-data-dialogs';
 import { DIALOG_MOTION } from '../../shared/motion';
+import { Title } from '@angular/platform-browser';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { computePlaces } from '../../core/copies/copies';
+import { NONE } from '../../core/copies/copies';
+import type { CopyMove, PlaceRef, PlacesView } from '../../core/copies/types';
+import { COPIES_UNREADABLE, Copies, PARTIAL_UNDO_NOTICE } from '../../core/copies/copies.service';
+import { deckLocksFrom } from '../../core/decks';
+import { FillNotices } from '../../shared/deck/fill-notices';
+import type { Folder, StoredFolders, UserDeck } from '../../shared/storage/records';
+import {
+  CARD_INBOX,
+  FOLDER_TEXT,
+  MASTER,
+  MAX_FOLDERS,
+  PlaceNames,
+  PlaceSel,
+  cardPlaceDetail,
+  copyKeyOf,
+  deckBandOf,
+  deleteFolderText,
+  deletedNotice,
+  folderTagLine,
+  moveDestinations,
+  moveSources,
+  movedManyNotice,
+  movedNotice,
+  parsePlace,
+  placeCountLine,
+  placeIcon,
+  placeName,
+  placeParam,
+  placeTiles,
+  railRows,
+  samePlaceSel,
+  shortNotice,
+  useForDecksNotice,
+  type DeckBand,
+} from '../../shared/collection/places-view';
+import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../shared/collection/place-rail';
+import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
+import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
+import { DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult } from '../../shared/collection/delete-copies-dialog';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -118,6 +160,12 @@ const MESSAGE_REMOVE_FAILED = "Couldn't remove test data. Reload the page and tr
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
+const EMPTY_FOLDERS: StoredFolders = { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null };
+/** COPY-015 / COPY-073: Undo lasts 10 s (H-087 notice rules, at the top). */
+const UNDO_MS = 10_000;
+/** Brief H-707 §11 (default, proposed). */
+export const FOLDERS_UNREADABLE_BANNER = "Your folders couldn't be read. Copies are shown in Master collection only.";
+export const NO_COPIES_HERE = 'No copies here.';
 
 /**
  * `q=…&sort=…` then the SPEC-014 filter keys (SEARCH-070), defaults left out (encodeURIComponent, so a space is `%20`;
@@ -158,6 +206,11 @@ function localToday(): string {
 interface Loaded {
   ownership: DeckOwnershipInput;
   view: CollectionView;
+  /** H-723 (SPEC-015): every place, computed once per load (the UI never computes held or free itself). */
+  places: PlacesView;
+  /** null = the folders record couldn't be read (COLL-119: Master only, no actions). */
+  folders: Folder[] | null;
+  decks: UserDeck[];
 }
 
 /**
@@ -189,6 +242,10 @@ interface Loaded {
     CardSearchBar,
     MatIconButton,
     MatButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    PlaceRail,
   ],
   templateUrl: './collection-page.html',
   styleUrl: './collection-page.scss',
@@ -206,6 +263,9 @@ export class CollectionPage {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   private readonly importer = inject(CollectionImport);
+  private readonly copies = inject(Copies);
+  private readonly fillNotices = inject(FillNotices);
+  private readonly title = inject(Title);
 
   protected readonly sorts = SORTS;
   protected readonly phase = signal<Phase>('loading');
@@ -243,6 +303,9 @@ export class CollectionPage {
   protected readonly locksDismissed = signal(false);
   protected readonly decksDismissed = signal(false);
   protected readonly decksUnreadable = DECKS_UNREADABLE;
+  protected readonly foldersBanner = FOLDERS_UNREADABLE_BANNER;
+  protected readonly noCopiesHere = NO_COPIES_HERE;
+  protected readonly master = MASTER;
 
   // ---- SPEC-013 test data (H-205)
   /** TEST-001 / TEST-040: the build flag; false hides Load and Change set, never the banner or Remove (TEST-041). */
@@ -280,12 +343,96 @@ export class CollectionPage {
     return input ? buildGroups(input) : [];
   });
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+
+  // ---- H-723 places (SPEC-015 COPY-075, SPEC-007 COLL-112…119; Brief H-707)
+  /** The `in` value as the URL has it; resolved against the folders once they are read. */
+  private readonly rawPlace = signal<string | null>(null);
+  protected readonly place = signal<PlaceSel>(MASTER);
+  /** SEARCH-038 "Excluded from decks" view (`excluded=1`). */
+  protected readonly excludedOnly = signal(false);
+  protected readonly folders = computed(() => this.loaded()?.folders ?? null);
+  protected readonly foldersUnreadable = computed(() => !!this.loaded() && this.loaded()!.folders === null);
+  /** The places shown in the rail and used for actions; null while the folders can't be read (COLL-119). */
+  protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
+  protected readonly railRows = computed(() => {
+    const v = this.view();
+    return v ? railRows(v.totals.copies, this.places(), this.folders()) : [];
+  });
+  protected readonly atFolderLimit = computed(() => (this.folders()?.length ?? 0) >= MAX_FOLDERS);
+  protected readonly placeTilesAll = computed(() => {
+    const v = this.view();
+    return v ? placeTiles(v, this.places(), this.place()) : [];
+  });
+  protected readonly placeName = computed(() => placeName(this.place(), this.folders()));
+  protected readonly placeIcon = computed(() => placeIcon(this.place(), this.folders()));
+  protected readonly currentFolder = computed(() => {
+    const p = this.place();
+    return p.kind === 'folder' ? (this.folders()?.find((f) => f.id === p.folderId) ?? null) : null;
+  });
+  protected readonly tagLine = computed(() => {
+    const f = this.currentFolder();
+    const places = this.places();
+    return f && places ? folderTagLine(places, f) : null;
+  });
+  /** COLL-115: the deck band per tile in Master and In decks (null = none); undefined elsewhere. */
+  protected readonly bands = computed((): ReadonlyMap<string, DeckBand | null> | null => {
+    const kind = this.place().kind;
+    const loaded = this.loaded();
+    if (!loaded || (kind !== 'master' && kind !== 'decks')) return null;
+    const names = new Map(loaded.decks.map((d) => [d.id, d.name] as const));
+    const out = new Map<string, DeckBand | null>();
+    for (const t of this.placeTilesAll()) {
+      const b = deckBandOf(loaded.places, names, t.cardKey, copyKeyOf(t.entryId));
+      out.set(t.entryId, b.copies > 0 ? b : null);
+    }
+    return out;
+  });
+  protected bandOf(entryId: string): DeckBand | null | undefined {
+    const b = this.bands();
+    return b ? (b.get(entryId) ?? null) : null;
+  }
+  /** The place block and the two sections need these names (folders, decks, locks, tags, printing labels). */
+  private readonly placeNames = computed((): PlaceNames | null => {
+    const loaded = this.loaded();
+    if (!loaded) return null;
+    const labels = new Map(loaded.view.tiles.map((t) => [t.entryId, t.printingLabel] as const));
+    const locked = new Set(Object.entries(loaded.places.byDeck).filter(([, d]) => d.locked).map(([id]) => id));
+    return {
+      folders: loaded.folders ?? [],
+      decks: loaded.decks,
+      locked,
+      tags: loaded.ownership.tags,
+      printingLabel: (cardKey, ck) => labels.get(ck === 'u' ? `u:${cardKey}` : `p:${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
+    };
+  });
+  /** Select mode (COLL-118): only in Card Inbox and folders, where the From place is clear. */
+  protected readonly selecting = signal(false);
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly canSelect = computed(() => {
+    const k = this.place().kind;
+    return (k === 'none' || k === 'folder') && !!this.places() && this.placeTilesAll().length > 0;
+  });
+  protected readonly selectionText = computed(() => {
+    const ids = this.selected();
+    const tiles = this.placeTilesAll().filter((t) => ids.has(t.entryId));
+    const copies = tiles.reduce((s, t) => s + t.count, 0);
+    return `${tiles.length} ${tiles.length === 1 ? 'card' : 'cards'} selected · ${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+  });
+  private placeChanges = 0;
+  /** Set by an in-app place pick: only then does focus move to the place heading (not on a direct load, H-723 critique). */
+  private focusPlace = false;
+  private readonly placeHeading = viewChild<ElementRef<HTMLElement>>('placeHeading');
+  private readonly pageHeading = viewChild<ElementRef<HTMLElement>>('pageHeading');
   protected readonly results = computed(() => {
     const v = this.view();
     const input = this.searchInput();
     if (!v || !input) return [];
     const ids = new Set(matchItems(input, this.groups(), { ...this.filters(), text: this.query() }));
-    return sortTiles(v.tiles.filter((t) => ids.has(t.entryId)), this.sort());
+    const excludedOnly = this.excludedOnly();
+    return sortTiles(
+      this.placeTilesAll().filter((t) => ids.has(t.entryId) && (!excludedOnly || this.excludedHere(t.cardKey, t.entryId))),
+      this.sort(),
+    );
   });
   /** COLL-015: the name search applies to unresolved cards; they have no card data, so no filter can match them. */
   protected readonly unresolved = computed(() => {
@@ -295,9 +442,9 @@ export class CollectionPage {
   protected readonly countText = computed(() => {
     const v = this.view();
     if (!v) return '';
-    return this.query().trim() || this.filtering()
-      ? showingLine(this.results().length, v.tiles.length)
-      : countLine(v.totals.copies, v.totals.cards);
+    const all = this.placeTilesAll();
+    if (this.query().trim() || this.filtering() || this.excludedOnly()) return showingLine(this.results().length, all.length);
+    return this.place().kind === 'master' ? countLine(v.totals.copies, v.totals.cards) : placeCountLine(all);
   });
   /** The phone sheet's live "Show n cards" (SEARCH-053): tiles a pending filter set would show with today's text. */
   protected readonly countMatches = (f: CardFilters): number => {
@@ -305,6 +452,23 @@ export class CollectionPage {
     return input ? matchItems(input, this.groups(), { ...f, text: this.query() }).length : 0;
   };
   private readonly indexOf = computed(() => new Map(this.results().map((t, i) => [t.entryId, i])));
+
+  /** SEARCH-038: the entry holds at least one excluded copy in the current place. */
+  private excludedHere(cardKey: string, entryId: string): boolean {
+    const places = this.loaded()?.places;
+    if (!places) return false;
+    const ck = copyKeyOf(entryId);
+    const sel = this.place();
+    return (places.byCard[cardKey]?.rows ?? []).some(
+      (r) =>
+        r.excluded &&
+        r.copyKey === ck &&
+        (sel.kind === 'master' ||
+          (sel.kind === 'none' && r.place.kind === 'none') ||
+          (sel.kind === 'decks' && r.place.kind === 'deck') ||
+          (sel.kind === 'folder' && r.place.kind === 'folder' && r.place.folderId === sel.folderId)),
+    );
+  }
 
   // ---- layout
   protected readonly isPhone = toSignal(
@@ -396,6 +560,43 @@ export class CollectionPage {
         if (this.restoreScroll === null) this.scrollListToTop();
       });
     });
+    // H-723 COPY-075: `in` → the place, once the folders are read; an unknown id (or any `in` while the folders can't be
+    // read) shows Master with the COLL-062 notice and leaves the address.
+    effect(() => {
+      const loaded = this.loaded();
+      const raw = this.rawPlace();
+      if (!loaded) return;
+      untracked(() => {
+        const r = parsePlace(raw, loaded.folders);
+        if (!samePlaceSel(r.place, this.place())) this.place.set(r.place);
+        if (r.ignored) {
+          this.showIgnored(r.ignored);
+          this.rawPlace.set(null);
+          this.mirrorUrl();
+        }
+      });
+    });
+    // COLL-113 title; a place change resets the scroll and moves focus to the place heading (Brief H-707 §2.3, §12).
+    effect(() => {
+      const p = this.place();
+      const name = this.placeName();
+      untracked(() => {
+        this.title.setTitle(p.kind === 'master' ? 'Collection · Rift Builder' : `${name} · Collection · Rift Builder`);
+        if (this.placeChanges++ === 0) return;
+        this.selecting.set(false);
+        this.selected.set(new Set());
+        this.activeIndex.set(0);
+        const focus = this.focusPlace;
+        this.focusPlace = false;
+        afterNextRender(
+          () => {
+            scrollTo({ top: 0 });
+            if (focus) (this.placeHeading() ?? this.pageHeading())?.nativeElement.focus({ preventScroll: true });
+          },
+          { injector: this.injector },
+        );
+      });
+    });
     // Keep the roving tab stop on a tile that exists.
     effect(() => {
       const n = this.results().length;
@@ -427,6 +628,8 @@ export class CollectionPage {
     addEventListener('storage', onStorage);
     // COLL-091: a commit or an Undo written in this tab (from any screen) refreshes the list in place.
     this.importer.written.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.scheduleReload());
+    // H-723: a move, a folder edit, a delete, an Undo, a migration or a repair changed places.
+    this.copies.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.scheduleReload());
     // H-679 TEST-070: the catalog source changed (a first sync or pull brought test data) or a guest Change set
     // wrote: read again, so a "Card data couldn't load" or an empty state shown before it never needs a reload.
     merge(this.cardData.sourceChanged, this.guestData.changed)
@@ -478,13 +681,18 @@ export class CollectionPage {
         this.phase.set('empty');
         return;
       }
-      const [tags, printingCodes, decks, locks] = await Promise.all([
+      const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
         this.stores.tags.load().catch(() => null),
         this.stores.printingCodes.load().catch(() => null),
-        this.stores.decks.list().catch(() => null), // flagged: Could fit in isn't shown
+        this.stores.decks.list().catch(() => null), // flagged
         this.stores.locks.load().then(
-          (l): readonly NameLock[] => l?.locks ?? [],
+          (l): readonly AnyLock[] => l?.locks ?? [],
           () => null, // SHARE-061: unreadable → locks ignored
+        ),
+        // COPY-104 / COLL-119: an unreadable folders record shows Master only.
+        this.stores.folders.load().then(
+          (f) => ({ ok: true as const, f }),
+          () => ({ ok: false as const, f: null }),
         ),
       ]);
       const result = await this.cardData.loadCatalog();
@@ -501,8 +709,17 @@ export class CollectionPage {
         printingCodes: printingCodes ?? EMPTY_CODES,
         catalog: result.catalog,
       };
-      const view = buildCollectionView({ ownership, decks, locks, banData, today: localToday() });
-      this.loaded.set({ ownership, view });
+      const folders = folderRead.f;
+      const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday() });
+      const places = computePlaces({
+        collection,
+        tags: ownership.tags,
+        folders: folders ?? EMPTY_FOLDERS,
+        decks: decks ?? [],
+        locks: locks === null ? null : { schemaVersion: 3, updatedAt: '', locks: deckLocksFrom(locks, decks ?? []) },
+        catalog: result.catalog,
+      });
+      this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
       this.phase.set('ready');
       // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
       // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
@@ -540,6 +757,8 @@ export class CollectionPage {
   // ---------------------------------------------------------------- query and URL
 
   private async applyUrl(p: ParamMap): Promise<void> {
+    this.rawPlace.set(p.get('in'));
+    this.excludedOnly.set(p.get('excluded') === '1');
     const q = p.get('q');
     const sort = p.get('sort');
     const keys = FILTER_PARAM_KEYS.filter((k) => p.has(k));
@@ -611,9 +830,12 @@ export class CollectionPage {
     const others = new URLSearchParams(search);
     others.delete('q');
     others.delete('sort');
+    others.delete('excluded');
+    // H-723: an `in` that named no folder was dropped (COLL-062); a valid one stays beside the search keys.
+    if (this.rawPlace() === null) others.delete('in');
     for (const k of FILTER_PARAM_KEYS) others.delete(k);
     if (this.addHandled && others.get(IMPORT_PARAMS.collection) === '1') others.delete(IMPORT_PARAMS.collection);
-    const query = [queryString(want, filters), others.toString()].filter(Boolean).join('&');
+    const query = [queryString(want, filters), this.excludedOnly() ? 'excluded=1' : '', others.toString()].filter(Boolean).join('&');
     if (this.location.path() === (query ? `${path}?${query}` : path)) return;
     this.location.replaceState(path, query);
   }
@@ -657,6 +879,14 @@ export class CollectionPage {
   /** SEARCH-052: the no-match state's Clear all (the typed name stays, SEARCH-050). */
   protected clearFilters(): void {
     this.search()?.clearAll();
+    this.setExcluded(false);
+  }
+
+  /** SEARCH-038: the "Excluded from decks" view (the folder tag line's Show, the chip's remove). */
+  protected setExcluded(on: boolean): void {
+    if (this.excludedOnly() === on) return;
+    this.excludedOnly.set(on);
+    this.mirrorUrl();
   }
 
   protected setFilters(f: CardFilters): void {
@@ -675,6 +905,11 @@ export class CollectionPage {
   }
 
   protected onDocumentKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && this.selecting() && this.dialog.openDialogs.length === 0) {
+      this.selecting.set(false);
+      this.selected.set(new Set());
+      return;
+    }
     if (e.key !== '/' || this.dialogOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
@@ -760,6 +995,10 @@ export class CollectionPage {
         return i === undefined ? null : (this.results()[i + step]?.entryId ?? null);
       },
       stepping: this.isDesktop(),
+      places: (id) => this.cardPlaces(id),
+      onMove: (id, from) => this.openMove(id, from),
+      onRemove: (id, n) => void this.removeFromFolder(id, n),
+      onDelete: (id) => this.openDelete(id),
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
@@ -777,6 +1016,7 @@ export class CollectionPage {
     ref.afterClosed().subscribe((result) => {
       this.dialogOpen = false;
       const id = result?.entryId ?? ref.componentInstance?.entryId() ?? entryId;
+      if (result?.navigated) return; // H-699: a deck link left the page
       if (result?.gone) {
         this.snackBar.open('This card is no longer in your collection.', undefined, {
           duration: 6000,
@@ -787,6 +1027,308 @@ export class CollectionPage {
         return;
       }
       this.focusTile(id);
+    });
+  }
+
+  // ---------------------------------------------------------------- places (H-723)
+
+  /** The address for a place, with the current search keys (`in` replaced). */
+  private placeUrl(sel: PlaceSel): string {
+    const [path, search = ''] = this.location.path().split('?');
+    const parts = search.split('&').filter((x) => x && !x.startsWith('in=') && !x.startsWith('excluded='));
+    const v = placeParam(sel);
+    if (v) parts.push(`in=${encodeURIComponent(v)}`);
+    return parts.length ? `${path}?${parts.join('&')}` : path;
+  }
+
+  /** COPY-075: shows a place (a history entry, so Back returns to the last place). */
+  protected selectPlace(sel: PlaceSel): void {
+    this.excludedOnly.set(false);
+    if (samePlaceSel(sel, this.place())) {
+      afterNextRender(() => (this.placeHeading() ?? this.pageHeading())?.nativeElement.focus(), { injector: this.injector });
+      return;
+    }
+    this.focusPlace = true;
+    void this.router.navigateByUrl(this.placeUrl(sel));
+  }
+
+  /** Brief H-707 §2.2: the location button: a menu on tablets (in the template), a "Show" sheet on phones. */
+  protected openPlaceSheet(): void {
+    const data: PlaceSheetData = {
+      rows: this.railRows(),
+      active: this.place(),
+      showFolders: !!this.places(),
+      atLimit: this.atFolderLimit(),
+    };
+    const config = cardDialogConfig(true, { width: '100vw', maxHeight: '85dvh' });
+    const ref = this.dialog.open<PlaceSheet, PlaceSheetData, PlaceSheetResult>(PlaceSheet, {
+      ...config,
+      data,
+      height: 'auto',
+      maxHeight: '85dvh',
+      ariaLabelledBy: 'place-sheet-title',
+    });
+    ref.afterClosed().subscribe((r) => {
+      if (!r) return;
+      if (r === 'new') this.openNewFolder();
+      else this.selectPlace(r);
+    });
+  }
+
+  private unavailable(): void {
+    this.snackBar.open(COPIES_UNREADABLE, undefined, noticeOptions('error'));
+  }
+
+  /** COPY-010: New folder; the app opens it (empty state) with "Folder created." (Brief H-707 §4, default, proposed). */
+  protected openNewFolder(): void {
+    if (this.atFolderLimit() || !this.places()) return;
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, {
+      ...DIALOG_MOTION,
+      data: { folders: this.folders() ?? [] },
+      width: '28rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'input',
+    });
+    ref.afterClosed().subscribe(async (r) => {
+      if (!r) return;
+      try {
+        const f = await this.copies.createFolder(r.name, r.icon, r.useForDecks);
+        if (!f) return;
+        await this.load(false);
+        this.selectPlace({ kind: 'folder', folderId: f.id });
+        this.snackBar.open(FOLDER_TEXT.created, undefined, noticeOptions('success'));
+      } catch {
+        this.unavailable();
+      }
+    });
+  }
+
+  /** COPY-013: Rename / Change icon (the same dialog, "Edit folder"). */
+  protected editFolder(): void {
+    const f = this.currentFolder();
+    if (!f) return;
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, {
+      ...DIALOG_MOTION,
+      data: { folder: f, folders: this.folders() ?? [] },
+      width: '28rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'input',
+    });
+    ref.afterClosed().subscribe(async (r) => {
+      if (!r) return;
+      try {
+        await this.copies.updateFolder(f.id, r);
+      } catch {
+        this.unavailable();
+      }
+    });
+  }
+
+  /** COPY-013: the Use for decks switch toggles at once (moves nothing) with its notice. */
+  protected async toggleUseForDecks(): Promise<void> {
+    const f = this.currentFolder();
+    if (!f) return;
+    try {
+      const next = await this.copies.updateFolder(f.id, { useForDecks: !f.useForDecks });
+      if (next) this.snackBar.open(useForDecksNotice(next.name, next.useForDecks), undefined, noticeOptions('success'));
+    } catch {
+      this.unavailable();
+    }
+  }
+
+  /** COPY-015: confirm with the copy count, delete, land on Card Inbox, "Folder deleted." with Undo for 10 s. */
+  protected async deleteFolder(): Promise<void> {
+    const f = this.currentFolder();
+    if (!f) return;
+    const n = this.places()?.folderCounts[f.id]?.copies ?? 0;
+    const ok = await confirmTestData(this.dialog, { text: deleteFolderText(f.name, n), confirm: 'Delete folder', danger: true });
+    if (!ok) return;
+    let snap;
+    try {
+      snap = await this.copies.deleteFolder(f.id);
+    } catch {
+      return this.unavailable();
+    }
+    if (!snap) return;
+    await this.load(false);
+    this.selectPlace({ kind: 'none' });
+    const ref = this.snackBar.open(FOLDER_TEXT.deleted, 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
+    ref.onAction().subscribe(async () => {
+      try {
+        const r = await this.copies.restoreFolder(snap);
+        if (r === 'unavailable') return this.unavailable();
+        if (r.partial) this.snackBar.open(PARTIAL_UNDO_NOTICE, undefined, noticeOptions('info'));
+      } catch {
+        this.unavailable();
+      }
+    });
+  }
+
+  /** COLL-116: the card dialog's place block and sections for an entry. */
+  private cardPlaces(entryId: string) {
+    const loaded = this.loaded();
+    const names = this.placeNames();
+    const v = this.view();
+    const tile = v?.tiles.find((t) => t.entryId === entryId);
+    if (!loaded || !names || !tile) return null;
+    const d = cardPlaceDetail(loaded.places, names, this.place(), tile.cardKey, copyKeyOf(entryId));
+    // COPY-026 / COLL-119: while the folders can't be read nothing moves.
+    return loaded.folders === null ? { ...d, unavailable: COPIES_UNREADABLE } : d;
+  }
+
+  /** COPY-021: the Move dialog for one card (from a row's place, the current folder / Card Inbox, or a select). */
+  protected openMove(entryId: string, from: PlaceRef | null): void {
+    const loaded = this.loaded();
+    const names = this.placeNames();
+    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    if (!loaded || !names || !tile || loaded.folders === null) return this.unavailable();
+    const sel = this.place();
+    const fixed = from ?? (sel.kind === 'none' ? NONE : sel.kind === 'folder' ? { kind: 'folder' as const, folderId: sel.folderId } : null);
+    const data: MoveDialogData = {
+      cardName: tile.name,
+      cardKey: tile.cardKey,
+      sources: moveSources(loaded.places, tile.cardKey, names),
+      from: fixed,
+      copyKey: copyKeyOf(entryId),
+      printingLabel: (ck) => names.printingLabel(tile.cardKey, ck),
+      destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
+    };
+    if (data.sources.length === 0) return;
+    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, {
+      ...DIALOG_MOTION,
+      data,
+      width: '30rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'first-tabbable',
+    });
+    ref.afterClosed().subscribe((moves) => {
+      if (moves?.length) void this.runMove(moves, tile.name);
+    });
+  }
+
+  /** COPY-020…023: writes the moves, then "Moved n copies of <card> to <place>." (+ short sentence) with Undo. */
+  private async runMove(moves: CopyMove[], cardName: string | null): Promise<void> {
+    let r;
+    try {
+      r = await this.copies.move(moves);
+    } catch {
+      r = 'unavailable' as const;
+    }
+    if (r === 'unavailable') return this.unavailable();
+    if (!r.moves.length) return;
+    const n = r.moves.reduce((s, m) => s + m.count, 0);
+    const to = r.moves[0].to;
+    const loaded = this.loaded();
+    const toName =
+      to.kind === 'none'
+        ? CARD_INBOX
+        : to.kind === 'folder'
+          ? (loaded?.folders?.find((f) => f.id === to.folderId)?.name ?? '')
+          : (loaded?.decks.find((d) => d.id === to.deckId)?.name ?? '');
+    let text = cardName ? movedNotice(n, cardName, toName) : movedManyNotice(n, toName);
+    for (const s of r.short) text += shortNotice(s.deckName, s.missing);
+    this.fillNotices.movedNotice(text, r.moves);
+  }
+
+  /** COPY-072: Remove from folder: n copies to Card Inbox; no confirmation; the copies stay owned. */
+  private async removeFromFolder(entryId: string, n: number): Promise<void> {
+    const sel = this.place();
+    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    if (sel.kind !== 'folder' || !tile) return;
+    await this.runMove([{ cardKey: tile.cardKey, copyKey: copyKeyOf(entryId), count: n, from: { kind: 'folder', folderId: sel.folderId }, to: NONE }], tile.name);
+  }
+
+  /** COPY-073: Delete from collection (From asked in Master; never a deck, COPY-066). */
+  protected openDelete(entryId: string): void {
+    const loaded = this.loaded();
+    const names = this.placeNames();
+    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    if (!loaded || !names || !tile || loaded.folders === null) return this.unavailable();
+    const ck = copyKeyOf(entryId);
+    const sel = this.place();
+    const sources = (loaded.places.byCard[tile.cardKey]?.rows ?? [])
+      .filter((r) => r.copyKey === ck && r.place.kind !== 'deck')
+      .filter((r) =>
+        sel.kind === 'none' ? r.place.kind === 'none' : sel.kind === 'folder' ? r.place.kind === 'folder' && r.place.folderId === sel.folderId : true,
+      )
+      .map((r) => ({
+        place: r.place,
+        name: r.place.kind === 'none' ? CARD_INBOX : (loaded.folders!.find((f) => f.id === (r.place as { folderId: string }).folderId)?.name ?? ''),
+        count: r.count,
+      }));
+    if (!sources.length) return;
+    const ref = this.dialog.open<DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult>(DeleteCopiesDialog, {
+      ...DIALOG_MOTION,
+      data: { cardName: tile.name, sources, fixed: sel.kind === 'none' || sel.kind === 'folder' },
+      width: '28rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      ariaLabelledBy: 'delete-copies-q',
+    });
+    ref.afterClosed().subscribe(async (r) => {
+      if (!r) return;
+      let done;
+      try {
+        done = await this.copies.deleteFromCollection(tile.cardKey, ck, r.count, r.from);
+      } catch {
+        done = 'unavailable' as const;
+      }
+      if (done === 'unavailable') return this.unavailable();
+      if (done.count < 1) return;
+      const count = done.count;
+      const notice = this.snackBar.open(deletedNotice(count, tile.name), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
+      notice.onAction().subscribe(() => {
+        void this.copies.undoDelete(tile.cardKey, ck, count, r.from).catch(() => this.unavailable());
+      });
+    });
+  }
+
+  // ---- Select and Move to… (COLL-118 SHOULD, COPY-024)
+
+  protected toggleSelecting(): void {
+    this.selecting.update((v) => !v);
+    this.selected.set(new Set());
+  }
+
+  protected onTile(entryId: string): void {
+    if (!this.selecting()) return this.openCard(entryId);
+    const next = new Set(this.selected());
+    if (next.has(entryId)) next.delete(entryId);
+    else next.add(entryId);
+    this.selected.set(next);
+  }
+
+  protected openMoveMany(): void {
+    const loaded = this.loaded();
+    const names = this.placeNames();
+    const sel = this.place();
+    const from = sel.kind === 'none' ? NONE : sel.kind === 'folder' ? ({ kind: 'folder', folderId: sel.folderId } as const) : null;
+    if (!loaded || !names || !from) return;
+    const ids = this.selected();
+    const items: MoveItem[] = this.placeTilesAll()
+      .filter((t) => ids.has(t.entryId))
+      .map((t) => ({ cardKey: t.cardKey, copyKey: copyKeyOf(t.entryId), label: `${t.name} · ${t.printingLabel}`, max: t.count }));
+    if (!items.length) return;
+    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, {
+      ...DIALOG_MOTION,
+      data: {
+        cardName: '',
+        cardKey: items[0].cardKey,
+        sources: [],
+        from,
+        copyKey: null,
+        items,
+        printingLabel: (ck) => ck,
+        destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
+      },
+      width: '30rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'first-tabbable',
+    });
+    ref.afterClosed().subscribe(async (moves) => {
+      if (!moves?.length) return;
+      await this.runMove(moves, items.length === 1 ? (this.view()?.cards.get(items[0].cardKey)?.name ?? null) : null);
+      this.selecting.set(false);
+      this.selected.set(new Set());
     });
   }
 

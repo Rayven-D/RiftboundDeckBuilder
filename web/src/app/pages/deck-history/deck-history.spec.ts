@@ -79,7 +79,7 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [stormTest()]) await stores.raw.decks.put(d);
-  if (s.locks) await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: s.locks });
+  if (s.locks) await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: s.locks });
   for (const [k, v] of Object.entries(s.raw ?? {})) backend.set(k, v);
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
