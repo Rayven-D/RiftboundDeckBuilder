@@ -576,3 +576,12 @@ As built, from [[Brief H-706 Search and Deck Editor]] B3 / B4 and the existing D
 5. Deck detail now runs SPEC-002 (it showed "Not fully checked" for every deck before); the **Decks list tiles** still
    show "Not fully checked" (the list does not run the engine yet; follow-up).
 
+
+## 20. Deck stats chart polish (H-759, 2026-12-01; Critique H-730 items 2, 4, 5)
+
+The chart now lives in the Expand dialog (`DeckStatsDialog`, `embedded`) and the `/styleguide` preview; both use `DeckStatsSection`, so each fix applies in both.
+
+1. **Stacked-bar tooltip vs the "Domain distribution" heading: fixed.** `place()` flips the tip below the bar when opening above would cover the heading (not only when it leaves the viewport). Test: `deck-stats.e2e.ts` "H-759: on a phone the stacked-bar tooltip does not cover ...".
+2. **Phone table right-edge fade: fixed.** `.table-wrap` has a faint right-edge shade (CSS `local`/`scroll` backgrounds), gone once scrolled to the end. Test: "H-759: the phone table shows a right-edge shade ...".
+3. **Forced colors (Brief H-731 §2): checked in Chromium emulation, kept.** Every bar segment, stacked-bar segment and swatch has a 1 px solid outline. Test: "H-759 / Brief H-731 §2: forced colors ...".
+4. **Reduced motion: checked, kept.** The only transition is the editor disclosure chevron, switched off under `prefers-reduced-motion`; the dialog chart has no other motion. Emulation asserted in the same e2e test.

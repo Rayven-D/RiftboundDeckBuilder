@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-015
-version: 0.2
+version: 0.2.1
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014]
 supersedes: "SPEC-008 [[Shared Cards and Lock-in]] (shared pool, card-name locks, lock storage)"
@@ -31,7 +31,7 @@ as_of: 2026-11-30
 - COPY-100…107: storage: `StoredFolders` (new), `UserDeck.copies` (new field, SPEC-006), `StoredDeckLocks` v3 (per deck); Firestore shape is SPEC-010's (H-714), applied in SPEC-010 SYNC-017, 018, 020.
 
 **Shared types:** `CopyKey`, `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders`, `DeckLock`, `StoredDeckLocks` (v3), `PlaceRef`, `CopyMove`, `PlacesInput`, `PlacesView`, `CardPlaces`, `DeckHolding`, `AutoFillResult`, `RemovalPlan`. Pure functions `computePlaces()`, `autoFill()`, `planRemoval()`, `repairPlacements()`, `migrateToCopies()`.
-**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.3, SPEC-005 v0.26, SPEC-006 v0.25, SPEC-007 v0.21.1, SPEC-010 v0.24, SPEC-014 v0.4.3 (pins brought up to date in 0.1.3, H-742).
+**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.3, SPEC-005 v0.27, SPEC-006 v0.25, SPEC-007 v0.21.1, SPEC-010 v0.24, SPEC-014 v0.4.3 (pins brought up to date in 0.1.3, H-742).
 **Open:** RJ answered Open questions 3 to 18 on 2026-11-30 (chat, H-725). Unconfirmed: the details marked *default, proposed* in COPY-009 and COPY-035, and other tags that no Open question covered. Nothing is BLOCKED on research: the rules facts this spec uses are `verified` ([[Physical Copies Across Decks]], as of 2026-11-23).
 
 ## Purpose
@@ -280,7 +280,7 @@ Example data unless an AC says otherwise: **Ion Arc** owned 4 = `byPrinting { OG
 1. **Master and places (COPY-001, 002, 070).** **Given** Card Inbox holds 1 OGN-012, Main binder 2 OGN-012, Showcase 1 OGN-012a, no deck holds any, **When** the user opens Ion Arc in Master, **Then** the badge counts are ×3 (OGN-012) and none on OGN-012a, and "Where your copies are" lists "Card Inbox 1", "Main binder 2", "Showcase · OGN-012a Showcase 1", each with Move.
 2. **Auto-fill on Save, take order (COPY-030, 031, 033, 035).** **Given** AC 1's places, **When** the user saves Jinx Aggro in the editor, **Then** it takes 1 OGN-012 from Card Inbox and 1 from Main binder, Showcase is untouched, and the notice reads "Deck saved. 2 copies moved in from Card Inbox and Main binder.", with **Undo**.
 3. **Two decks each needing 2 need 4 (COPY-002, 031, 079).** **Given** AC 2 done, **When** the user saves Kennen Tempo, **Then** it takes the last OGN-012 from Main binder (held 1 of 2), never a copy from Jinx Aggro, and its Ion Arc card details show "In this deck: 1 of 2", "1 more in Showcase (not used for decks)" and "2 more are in Jinx Aggro" with Move here on both; its tile is partly coloured (½).
-4. **Locked decks are never a source (COPY-051, 021).** **Given** AC 3 and Jinx Aggro locked, **When** the user opens the Move dialog for Ion Arc from Showcase, **Then** Kennen Tempo is listed "needs 1 more" and Jinx Aggro is not listed (it needs none); and from Jinx Aggro's "Where your copies are" row there is no Move, only "Locked".
+4. **Locked decks are never a source (COPY-051, 021).** **Given** AC 3 and Jinx Aggro locked, **When** the user opens the Move dialog for Ion Arc from Showcase, **Then** Kennen Tempo is listed "needs 1 more" and Jinx Aggro is listed too, **disabled**, reading "Locked, complete" and never "needs" (it holds the card, so COPY-021 lists it; a locked deck that doesn't hold the card is not listed); and from Jinx Aggro's "Where your copies are" row there is no Move, only "Locked".
 5. **Tag beats folder (COPY-040, 041, 042).** **Given** Showcase is switched to "used for decks" and OGN-012a carries the tag Collector (`excludeFromDecks: true`), **When** Kennen Tempo saves, **Then** it takes nothing from Showcase, its card details read "1 more is tagged Collector", the Showcase row in Collection reads "Not used for decks: tagged Collector", and the Move dialog shows every deck disabled with "Tagged Collector" for OGN-012a.
 6. **Fewer needed after an edit (COPY-032).** **Given** Jinx Aggro (unlocked) holds 2 OGN-012, **When** the user edits it to 1 Ion Arc and saves, **Then** 1 OGN-012 goes to Card Inbox and the notice ends "1 copy went back to Card Inbox." The notice has **Undo**; pressing it puts that copy back into Jinx Aggro (shown as 1 extra), and the saved deck still lists 1 Ion Arc.
 7. **Deck delete frees copies after the window (COPY-055).** **Given** Jinx Aggro holds 2, **When** the user deletes it, **Then** during the 10 s window the copies are not free (Kennen's free count is unchanged), Undo restores it holding 2; without Undo, at the end of the window both go to Card Inbox.
@@ -331,6 +331,7 @@ Nothing is BLOCKED on research. **Questions 3 to 18 are resolved: RJ 2026-11-30,
 **Still *default, proposed* (not asked of RJ; added while recording H-725):** the Card Inbox details of COPY-009 (a) to (e) and the Undo details of COPY-035 (a) to (f).
 
 ## Changelog
+- 0.2.1 (H-751, 2026-12-01; text only, no requirement changed; *default, proposed*): AC 4 now agrees with COPY-021 (H-742), [[Brief H-707 Collection Folders]] and [[Collection Components]]: with Jinx Aggro locked and holding the card, the Move dialog lists it disabled as "Locked, complete" (never "needs"); it was "not listed". H-723 built COPY-021, so no builder item. Source: [[Validation H-723]].
 - 0.2 (H-725, 2026-11-30; **behaviour change**; RJ 2026-11-30, chat, H-725): RJ answered Open questions 3 to 18. The place "Not in a folder" is renamed to the **system folder "Card Inbox"** (new COPY-009; details *default, proposed*; internal `none` / `in=none` unchanged); **the auto-fill notice gets Undo** (RJ; COPY-035 rewritten, COPY-007, COPY-080; which notices count, including Fill with free copies, and the other Undo details are *default, proposed*); every other asked default approved and retagged "RJ approved, H-725". ACs 2, 6, 17 extended; new ACs 21, 22. Earlier entries below use the old name.
 - 0.1.3 (H-742, 2026-11-30; text only, from [[Validation H-706 H-707 H-708 H-731]]; *default, proposed*): COPY-021 says a locked deck is listed in the Move dialog only when it holds the card, disabled as "Locked, complete" and never as "needs" (agrees with COPY-074); COPY-041 (b) **Show** points to the new SEARCH-038 "Excluded from decks" view in SPEC-014 0.4.2 (the filter it needed did not exist). Builder: the view with the folders item.
 - 0.1.2 (H-719 validation fixes, 2026-11-28; text only): Depends-on pins updated, Open questions 1 and 2 marked done, COPY-030 (b), (c) relabelled *default, proposed*, COPY-037 and COPY-079 sources corrected.

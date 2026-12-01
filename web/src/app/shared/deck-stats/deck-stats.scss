@@ -431,6 +431,10 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   margin-top: var(--space-2);
+  /* H-759: a faint right-edge shade while more columns are off screen; the `local` cover hides it at the end. */
+  background:
+    linear-gradient(to left, var(--chart-ink) 40%, transparent) right center / 2rem 100% no-repeat local,
+    linear-gradient(to left, rgb(0 0 0 / 0.28), transparent) right center / 1rem 100% no-repeat scroll;
 
   &:focus-visible {
     outline: 2px solid var(--color-focus);

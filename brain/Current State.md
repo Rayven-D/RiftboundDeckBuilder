@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Current State
 
@@ -83,6 +83,8 @@ Product name: **Rift Builder** (was "Riftbound Deck Builder", briefly "Rift Deck
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
+**`/board` operator run 2026-12-01 (`loop/board-2026-12-01-1420`, one PR):** H-754 (SPEC-013 0.3.4), H-760 (SPEC-005 0.27: Deck stats are a compact header card with an Expand dialog, RJ 2026-12-01, PR #154), H-751 (SPEC-015 0.2.1, SPEC-007 0.21.2), H-759 (stats polish), all PASS. **Next:** H-696, H-744, H-757, H-752, H-697, H-732; H-753 waits on RJ (H-745).
+
 **`/board 10` 2026-11-29/30 (one branch, one PR: `loop/board-2026-11-29-2159`, usage-saving mode):** 10 rounds, every item PASS (H-706, H-708, H-711, H-712, H-738, H-740 on attempt 2). **Built (code, waits for RJ's merge):** H-710 shared card search on Collection, H-711 deck editor + New deck, H-712 version history + "New deck from this version", H-713 owned-but-not-available, H-720 formats + 2v2 (engine, chips, Rule check per format), H-748 legality on Decks list tiles, H-737/H-738/H-743 motion P3 + tests, H-739 tests + pre-v0.22 local format fix. **Briefs:** H-706, H-707, H-708, H-731 final. **Specs:** H-735, H-690, H-740, H-741, H-742 (new SEARCH-038 "Excluded from decks", default, proposed), H-746, H-747 (SPEC-002 0.8.2, 005 0.25.1, 006 0.24, 007 0.21, 010 0.23.1, 011 0.2.3, 013 0.3.2, 014 0.4.2, 015 0.1.3, 016 0.1.2). **Next:** RJ's H-725 (unblocks H-721 copies core → H-722, H-723, H-724, H-726, H-727 → H-728, H-729), then H-730 stats (brief done, H-711 done), H-744 search loose ends, H-696, H-697, H-732. `next_id` 749.
 
 **NEXT ON DECK (RJ 2026-11-28): the deck-building build chain, all specs written and validated, nothing built yet.** [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]. Specs: SPEC-014 [[Card Search and Filters]] 0.4.1, SPEC-015 [[Physical Copies and Folders]] 0.1.2 (replaces the SPEC-008 shared pool; per-deck locks), SPEC-016 [[Wishlist]] 0.1.1, [[Deck Import]] 0.23.1 (editor, New deck, version history last 15 as deltas, fork), [[Your Decks Ownership View]] 0.24.1 (stats, held copies, formats, Add to wishlist), [[Deck Legality]] 0.8.1 (Standard + 2v2; teammate check, 2v2 sideboard warning and single-deck notice **shelved by RJ**), [[Accounts and Sync]] 0.23. **RJ first: H-725** (review the default, proposed items). **Build order (all P1):** H-710 search → H-711 editor → H-712 history + fork, H-713, H-720 formats; H-721 copies core → H-722 deck side, H-723 Collection places (after H-707 brief), H-724 import removal, H-726 test data; H-727 wishlist core → H-728 tab (after H-708, H-698), H-729; H-731 stats brief → H-730 stats. ui-engineer final briefs H-706, H-707, H-708, H-731 can start now. `next_id` 733.

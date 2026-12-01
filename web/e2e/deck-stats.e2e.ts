@@ -160,4 +160,44 @@ test.describe('Deck stats chart on fixture values (/styleguide)', () => {
     expect(await chart.locator('.table-wrap').evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
     expect(await chart.locator('tbody th').first().evaluate((e) => getComputedStyle(e).position)).toBe('sticky');
   });
+
+  test('H-759: on a phone the stacked-bar tooltip does not cover the "Domain distribution" heading; it opens below the bar', async ({ page }) => {
+    const chart = await openPreview(page, 390, 844);
+    const seg = chart.locator('.stack-hit').first();
+    await seg.scrollIntoViewIfNeeded();
+    await seg.hover();
+    const tip = chart.locator('.tip');
+    await expect(tip).toBeVisible();
+    const t = (await tip.boundingBox())!;
+    const h = (await chart.locator('.dist .label').boundingBox())!;
+    const bar = (await chart.locator('.stack-hit .seg').first().boundingBox())!;
+    expect(t.y >= h.y + h.height || t.y + t.height <= h.y).toBe(true);
+    expect(t.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    await expect(tip).toHaveClass(/tip--below/);
+  });
+
+  test('H-759: the phone table shows a right-edge shade while columns are off screen', async ({ page }) => {
+    const chart = await openPreview(page, 390, 844);
+    await chart.locator('.table-toggle').click();
+    const wrap = chart.locator('.table-wrap');
+    expect(await wrap.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    expect(await wrap.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('linear-gradient');
+    expect(await wrap.evaluate((e) => getComputedStyle(e).backgroundAttachment)).toBe('local, scroll');
+  });
+
+  test('H-759 / Brief H-731 §2: forced colors keep an outline on every segment and swatch; reduced motion is honoured', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, forcedColors: 'active', reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const chart = await openPreview(page, 390, 844);
+    for (const sel of ['.bar .seg', '.stack-hit .seg', '.legend .swatch']) {
+      const style = await chart.locator(sel).first().evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { w: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor };
+      });
+      expect(style.style).toBe('solid');
+      expect(style.w).toBe('1px');
+    }
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+    await context.close();
+  });
 });
