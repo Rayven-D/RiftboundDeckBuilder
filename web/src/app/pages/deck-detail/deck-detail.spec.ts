@@ -27,6 +27,7 @@ import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
 import { COPIES_UNREADABLE } from '../../core/copies/copies.service';
 import { Wishlist } from '../../core/wishlist/wishlist.service';
+import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 interface Setup {
@@ -211,7 +212,10 @@ describe('Deck detail (H-254)', () => {
       const h = await setup(URL_, { corruptCollection: true });
       expect(text(q(h, '.banner[role="alert"]'))).toBe('Ownership unavailable: your collection could not be read.');
       expect(text(q(h, '.copies'))).toBe('Ownership unavailable');
-      expect(root(h).textContent).not.toMatch(/%/);
+      // No completion percentage anywhere (the Deck stats' domain percentages, H-730, are not ownership figures).
+      const page = root(h).cloneNode(true) as HTMLElement;
+      page.querySelector('app-deck-stats')?.remove();
+      expect(page.textContent).not.toMatch(/%/);
       expect(qa(h, 'app-ownership-chip')).toHaveLength(0);
       expect(text(q(h, '#zone-main'))).toBe('Main Deck · 6 cards');
       expect(q(h, '.split-main')).toBeNull(); // OWN-116: Copy missing list hidden
@@ -1518,5 +1522,58 @@ describe('Deck detail (H-254)', () => {
       expect(button.closest('.missing-head')).toBeNull();
       expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
     });
+  });
+});
+
+describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58)', () => {
+  const STATS_URL = '/decks/deck-stats-fixture';
+  const statsSetup = (s: Setup = {}) => setup(STATS_URL, { decks: [statsFixtureDeck()], catalog: statsFixtureCatalog(), owned: {}, ...s });
+
+  for (const width of ['desktop', 'tablet', 'phone'] as const) {
+    it(`OWN-129 / AC 54 the Deck stats section is expanded with no control that collapses it (${width})`, async () => {
+      const h = await statsSetup({ width });
+      const stats = q(h, 'app-deck-stats')!;
+      expect(stats).not.toBeNull();
+      expect(text(stats.querySelector('h2'))).toBe('Deck stats');
+      expect(stats.querySelector('.disclosure')).toBeNull();
+      // The only expandable control is Show as table; the chart, average and list are all shown.
+      expect(Array.from(stats.querySelectorAll('[aria-expanded]')).map((b) => text(b))).toEqual(['Show as table']);
+      expect(stats.querySelectorAll('.chart .col').length).toBe(9);
+      expect(text(stats.querySelector('.might-value'))).toBe('2.2');
+      expect(text(stats.querySelector('.list-head'))).toBe('13 cards');
+    });
+  }
+
+  it('OWN-129 sits between the toolbar (section bar) and the Legend section', async () => {
+    const h = await statsSetup();
+    const stats = q(h, 'app-deck-stats')!;
+    const bar = q(h, '.deck-bar')!;
+    const legend = q(h, '#section-legend')!;
+    expect(bar.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stats.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Not on the Card tab or the Missing tab (OWN-129).
+    expect(q(h, '.panel app-deck-stats')).toBeNull();
+  });
+
+  it('OWN-129 / AC 58 the stats still show while ownership is unavailable', async () => {
+    const h = await statsSetup({ corruptCollection: true });
+    expect(text(q(h, 'app-deck-stats .might-value'))).toBe('2.2');
+  });
+
+  it('OWN-137 (b) card data not loaded: the stats say the card data is not loaded', async () => {
+    const h = await statsSetup({ catalogError: true });
+    expect(text(q(h, 'app-deck-stats .body'))).toBe("Stats need the card data, which isn't loaded.");
+  });
+
+  it('OWN-138 (b) recomputes on store changes', async () => {
+    const h = await statsSetup();
+    const d = statsFixtureDeck();
+    await stores.raw.decks.put({ ...d, main: d.main.filter((e) => e.cardKey !== 'st-g') });
+    dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_KEYS.deckPrefix}${d.id}` }));
+    await new Promise((r) => setTimeout(r, 50));
+    await settle(h);
+    // G (2 copies at energy 0) is gone: no 0 bar, 11 counted.
+    expect(qa(h, 'app-deck-stats .chart .col').length).toBe(8);
+    expect(text(q(h, 'app-deck-stats .list-head'))).toBe('11 cards');
   });
 });

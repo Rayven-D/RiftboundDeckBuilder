@@ -271,6 +271,9 @@
         </div>
       </div>
 
+      <!-- OWN-129 (H-730): Deck stats between the toolbar and the Legend; always open at every width (RJ 2026-11-30, H-725). -->
+      <app-deck-stats class="deck-stats" [stats]="deckStats()" />
+
       <div class="layout" [class.layout--panel]="isDesktop()">
         <div class="sections">
           @for (s of v.sections; track s.zone; let si = $index) {

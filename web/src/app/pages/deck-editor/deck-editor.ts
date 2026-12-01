@@ -1,3 +1,5 @@
+import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { computeDeckStats } from '../../core/decks/deck-stats';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -126,12 +128,12 @@ function localToday(): string {
  * tabs; phone: the deck is the page and Add cards opens the search sheet.
  *
  * Not in this item: SPEC-015 copy auto-fill on Save (H-722), version history and fork (H-712; the 2v2 rules and
- * zone targets came with H-720), the deck stats chart (H-730; its slot is reserved under
- * the legality block, Brief H-731 §5.2).
+ * zone targets came with H-720). The deck stats (DECK-145, H-730) sit under the legality block as a closed
+ * disclosure (Brief H-731 §5.2).
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [RouterLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption],
+  imports: [RouterLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption, DeckStatsSection],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -215,6 +217,15 @@ export class DeckEditor {
     return editorLegality(l.legality, l.catalog, d, d.format, this.today);
   });
   /** The verdict line's live text: verdict and format only, so a recount alone is not announced (DECK-117). */
+  /**
+   * DECK-145 / OWN-138 (b): the stats of the draft, from the same ~150 ms-behind draft the legality uses (no
+   * announcement; the chart's own text updates). null = card data not loaded.
+   */
+  protected readonly deckStats = computed(() => {
+    const d = this.checkedDraft() ?? this.draft();
+    const cat = this.loaded()?.catalog ?? null;
+    return cat ? computeDeckStats(d, cat.cards) : null;
+  });
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
     const l = this.legality();

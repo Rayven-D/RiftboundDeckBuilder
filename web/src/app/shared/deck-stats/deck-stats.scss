@@ -1,0 +1,638 @@
+/* SPEC-005 OWN-129…137, Brief H-731 (H-730). The chart sits on --color-surface (§1: not on --color-bg). */
+:host {
+  display: block;
+  container-type: inline-size;
+  --chart-ink: var(--color-surface);
+}
+
+.stats {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.plain-title {
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* §3.1: the editor's disclosure header. */
+.disclosure-h {
+  margin: 0;
+  font-size: inherit;
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .summary {
+    flex: 1;
+    min-width: 0;
+    text-align: end;
+    font-size: var(--font-size-sm);
+    font-weight: 400;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .title {
+    flex: none;
+  }
+
+  .chevron {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 20px;
+    color: var(--color-text-muted);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  &[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+  }
+}
+
+@container (max-width: 30rem) {
+  .disclosure .summary {
+    display: none;
+  }
+}
+
+.body {
+  position: relative;
+  padding: var(--space-4);
+}
+
+.stats--disclosure .body {
+  padding-top: 0;
+}
+
+.note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.domains-line {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* §3.2: one column below 48rem (might, energy, distribution); from 48rem might | distribution, energy below. */
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'might' 'energy' 'dist';
+}
+
+.part {
+  min-width: 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.might {
+  grid-area: might;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.energy {
+  grid-area: energy;
+}
+
+.dist {
+  grid-area: dist;
+}
+
+@container (min-width: 48rem) {
+  .parts {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    grid-template-areas: 'might dist' 'energy energy';
+    column-gap: var(--space-4);
+  }
+
+  .dist {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
+.label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+/* §3.3 */
+.might-value {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.might-none {
+  font-size: var(--font-size-sm);
+}
+
+/* §2: fills. --c1 / --c2 are the category colours; the ink is the surface underneath. */
+.fill {
+  background: var(--c1);
+}
+
+.fill--diag-f {
+  background: repeating-linear-gradient(135deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--diag-b {
+  background: repeating-linear-gradient(45deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--dots {
+  background:
+    radial-gradient(circle, var(--chart-ink) 0 1px, transparent 1.6px) 0 0 / 6px 6px,
+    var(--c1);
+}
+
+.fill--cross {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 6.5px, var(--chart-ink) 6.5px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 6.5px, var(--chart-ink) 6.5px 8px),
+    var(--c1);
+}
+
+.fill--hstripes {
+  background: repeating-linear-gradient(0deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--vstripes {
+  background: repeating-linear-gradient(90deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--checker {
+  background: conic-gradient(var(--chart-ink) 25%, var(--c1) 0 50%, var(--chart-ink) 0 75%, var(--c1) 0) 0 0 / 6px 6px;
+}
+
+.fill--bigdots {
+  background:
+    radial-gradient(circle, var(--chart-ink) 0 1.5px, transparent 2px) 0 0 / 10px 10px,
+    var(--c1);
+}
+
+.fill--bands {
+  background: repeating-linear-gradient(135deg, var(--c1) 0 4px, var(--c2) 4px 8px);
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.swatch--md {
+  width: 14px;
+  height: 14px;
+}
+
+/* A hard diagonal split for the two-domain swatch (OWN-136 (b)). */
+.swatch.fill--bands {
+  background: linear-gradient(135deg, var(--c1) 0 50%, var(--c2) 50% 100%);
+}
+
+/* §3.5: a 1 px ink divider on each segment (a 2 px visible gap between neighbours). */
+.seg {
+  box-shadow: inset 0 0 0 1px var(--chart-ink);
+}
+
+/* §3.4 Energy bars */
+.chart {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr));
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    background: var(--color-surface-raised);
+  }
+
+  &.is-active .level {
+    box-shadow: inset 0 -2px 0 var(--color-accent);
+  }
+}
+
+.count {
+  height: 18px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 128px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+@container (min-width: 48rem) {
+  .plot {
+    height: 160px;
+  }
+}
+
+.bar {
+  display: flex;
+  flex-direction: column-reverse; /* OWN-132 order, bottom up */
+  width: min(100% - 8px, 32px);
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.bar .seg {
+  flex: 1 1 0;
+  min-height: 3px;
+}
+
+.tick {
+  width: min(100% - 8px, 32px);
+  height: 2px;
+  background: var(--color-border-strong);
+}
+
+.level {
+  padding: 2px 0 4px;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.axis {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+}
+
+/* §3.6 Domain distribution */
+.stack {
+  display: flex;
+  height: 44px;
+  margin: -10px 0 0;
+}
+
+.stack-hit {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 3px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .seg {
+    display: block;
+    width: 100%;
+    height: 24px;
+  }
+
+  &:first-child .seg {
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  }
+
+  &:last-child .seg {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  &:only-child .seg {
+    border-radius: var(--radius-sm);
+  }
+
+  &.is-active .seg {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+@container (max-width: 30rem) {
+  .stack-hit .seg {
+    height: 20px;
+  }
+}
+
+.list-head {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dist-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    font-size: var(--font-size-sm);
+    color: var(--color-text);
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .outside {
+    display: block;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .pct {
+    min-width: 3.5ch;
+    color: var(--color-text-muted);
+  }
+}
+
+@media (pointer: coarse) {
+  .dist-list li {
+    min-height: 40px;
+  }
+}
+
+/* §3.7 Show as table */
+.table-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 18px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-top: var(--space-2);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+caption {
+  padding-bottom: var(--space-2);
+  text-align: start;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+thead th {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.th-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The Energy column stays put while the table scrolls. */
+tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+tr.all > * {
+  font-weight: 600;
+}
+
+/* §4 Tooltip */
+.tip {
+  --chart-ink: var(--color-surface-dialog);
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-dialog);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-dialog);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+  pointer-events: auto;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--arrow-x, 12px) - 6px);
+    top: 100%;
+    border: 6px solid transparent;
+    border-top-color: var(--color-border-dialog);
+  }
+
+  &.tip--below::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--color-border-dialog);
+  }
+}
+
+.tip-h {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.tip-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 2px 0 0;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* §2: forced colours. The pattern ink becomes CanvasText over Canvas, with an outline per segment. */
+@media (forced-colors: active) {
+  :host {
+    --chart-ink: CanvasText;
+  }
+
+  .fill {
+    --c1: Canvas !important;
+  }
+
+  .fill--bands {
+    --c2: CanvasText !important;
+  }
+
+  .seg,
+  .swatch {
+    box-shadow: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .col.is-active {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure .chevron {
+    transition: none;
+  }
+}

@@ -336,3 +336,8 @@
     text-align: left;
   }
 }
+
+// DECK-145 (H-730, Brief H-731 §5.2): the Deck stats disclosure under the legality block.
+.deck-stats {
+  margin: var(--space-3) 0;
+}

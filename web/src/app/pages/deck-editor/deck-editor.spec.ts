@@ -24,6 +24,8 @@ import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
 import { EDITOR_DEBOUNCE_MS } from './deck-editor';
+import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
+import type { CollectionCatalogView } from '../../core/decks';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 
@@ -66,6 +68,8 @@ interface Setup {
   owned?: Record<string, number>;
   locks?: NameLock[];
   width?: Width;
+  /** H-730: the catalog the editor loads (default CATALOG). */
+  catalog?: CollectionCatalogView;
 }
 
 let backend: MemoryBackend;
@@ -80,12 +84,13 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [kennen1()]) await stores.raw.decks.put(d);
-  await stores.raw.collection.save(makeInput(CATALOG, { owned: s.owned ?? {} }).collection);
+  const catalog = s.catalog ?? CATALOG;
+  await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? {} }).collection);
   if (s.locks) await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: s.locks });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
+    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => null,
     loadLegalityData: async () => ({ bans: banlistJson as unknown as BanListFile, formats: formatsJson as unknown as FormatsFile }),
   };
@@ -529,5 +534,59 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     await settle(h);
     expect(url()).toBe(`/decks/${copy.id}/edit`);
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush']);
+  });
+});
+
+describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
+  afterEach(() => closeOverlays());
+  const STATS_EDIT = '/decks/deck-stats-fixture/edit';
+  const statsSetup = (width: Width = 'desktop') => setup(STATS_EDIT, { decks: [statsFixtureDeck()], catalog: statsFixtureCatalog(), width });
+  const stats = (h: RouterTestingHarness) => q(h, 'app-deck-stats')!;
+  const open = async (h: RouterTestingHarness) => {
+    q(h, 'app-deck-stats .disclosure')!.click();
+    await settle(h);
+  };
+
+  it('DECK-145 desktop: a closed "Deck stats" disclosure at the top of the deck panel, under the legality block', async () => {
+    const h = await statsSetup();
+    const el = stats(h);
+    expect(el.closest('.deck-panel')).not.toBeNull();
+    const legality = q(h, '.deck-panel .legality-block')!;
+    expect(legality.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(q(h, 'app-deck-stats .disclosure')!.getAttribute('aria-expanded')).toBe('false');
+    expect(text(q(h, 'app-deck-stats .summary'))).toBe('13 cards · Average might 2.2');
+    expect(q(h, 'app-deck-stats .chart')).toBeNull();
+  });
+
+  it('DECK-145 tablet: in the Deck tab; phone: under the legality line, not in the Add cards sheet', async () => {
+    const t = await statsSetup('tablet');
+    expect(stats(t).closest('#panel-deck')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const p = await statsSetup('phone');
+    expect(stats(p).closest('.deck-panel')).not.toBeNull();
+    expect(qa(p, 'app-deck-stats')).toHaveLength(1);
+  });
+
+  it('SPEC-006 AC 60 adding one Gust updates the stats from the draft; the stored deck is unchanged', async () => {
+    const h = await statsSetup();
+    const before = await stored('deck-stats-fixture');
+    await open(h);
+    await add(h, 'st-gust');
+    const bar1 = q(h, 'app-deck-stats .col[data-key="1"]')!;
+    expect(bar1.getAttribute('aria-label')).toBe('Energy 1: 4 cards');
+    expect(text(root(h).querySelector('#' + bar1.getAttribute('aria-describedby')))).toBe('Fury: 4 of 4 (100%)');
+    expect(text(q(h, 'app-deck-stats .dist-list li'))).toContain('6 cards');
+    expect(text(q(h, 'app-deck-stats .might-value'))).toBe('2.0');
+    expect(await stored('deck-stats-fixture')).toEqual(before);
+    // No live-region announcement for the stats (DECK-145): nothing inside the section is a live region.
+    expect(stats(h).querySelector('[aria-live], [role="status"]')).toBeNull();
+  });
+
+  it('SPEC-006 AC 60 a New deck with no card: "No Main Deck cards yet."', async () => {
+    const h = await setup('/decks/new', { decks: [], catalog: statsFixtureCatalog() });
+    expect(text(q(h, 'app-deck-stats .summary'))).toBe('No Main Deck cards yet.');
+    await open(h);
+    expect(text(q(h, 'app-deck-stats .body'))).toBe('No Main Deck cards yet.');
+    expect(q(h, 'app-deck-stats .chart')).toBeNull();
   });
 });

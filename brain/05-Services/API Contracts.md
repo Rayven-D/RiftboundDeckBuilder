@@ -1080,6 +1080,12 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
 - **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), deck stats (H-730; an empty slot under the
   legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
 
+## Deck stats (SPEC-005 OWN-129…139, SPEC-006 DECK-145; H-730)
+Browser only, nothing stored or synced (OWN-138 (d)). `web/src/app/core/decks/deck-stats.ts`:
+- `computeDeckStats(zones: { legend, champion, main }, catalog: Record<CardKey, PlayableCard>): DeckStats`, pure; the shapes are the SPEC-005 data contract (`DeckStats`, `EnergyBar`, `StatsSegment`, `DomainSegmentKind`). Counted set = Champion + Main by `qty`; cards not in the catalog go to `notInCatalog`; energy reads `stats.energy` (whole, ≥ 0; `unverified`, OWN-139), might `stats.might`, domains `domains`. `averageMight` is half up to one decimal, null when N = 0 or no counted card has a might. With no known Legend the non-deck sets are kind `outside` with `outsideDeck: false`.
+- Text helpers (`barHeading`, `segmentLine`, `deckDomainsLine`, `statsSummary`, `STATS_TEXT`) hold the OWN-133 / OWN-137 strings.
+- View: `app-deck-stats` (`web/src/app/shared/deck-stats/`), inputs `stats: DeckStats | null` (null = card data not loaded) and `disclosure` (editor only). Deck detail passes the stored deck; the editor passes the ~150 ms-behind draft (`checkedDraft`, as DECK-117). Fixture values: `core/decks/deck-stats-fixtures.ts` (SPEC-005 AC 54's deck).
+
 ## Deck version history and fork (SPEC-006 DECK-130…144; SPEC-005 OWN-127, OWN-128; SPEC-010 SYNC-018; H-712)
 Not an endpoint. `/decks/:id/history` reads and writes through the **tracked** stores only.
 - **Stored shape (v1.45; `schemaVersion` stays 1):** `UserDeck` gains optional **`history?: DeckHistory`** and

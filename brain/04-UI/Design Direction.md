@@ -92,6 +92,23 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
 ## Footer notice (RJ, 2026-11-23)
 - Riot's Legal Jibber Jabber statement keeps Riot's wording (it is the required notice, [[Card Data & Images]] #6) but is set at the extra-small size with tight padding, so it takes one or two lines.
 
+## Deck stats chart colours (H-730, measured 2026-12-01)
+Tokens `--chart-*` in `web/src/styles.scss`, values from [[Brief H-731 Deck Stats Chart]] §1 (*default, proposed*, the ui-engineer's; RJ has not chosen them). SPEC-005 OWN-136 (b) asks for each domain fill at 3:1 or better against the surface it sits on (WCAG 1.4.11). Ratios per WCAG 2.1 relative luminance; the chart sits on `--color-surface`, the tooltip on `--color-surface-dialog`. Each category also has its own fill pattern (brief §2), so colour is never the only signal.
+
+| Token | Light | vs #ffffff | Dark | vs #242a31 | vs tooltip #2d343c |
+|---|---|---|---|---|---|
+| `--chart-fury` (solid) | `#b3261e` | 6.54 | `#e0554a` | 3.84 | 3.34 |
+| `--chart-mind` (stripes /) | `#2b6cb0` | 5.42 | `#4a8fe0` | 4.34 | 3.77 |
+| `--chart-body` (stripes \) | `#c26a00` | 3.92 | `#d3711c` | 4.24 | 3.69 |
+| `--chart-calm` (dots) | `#23995a` | 3.64 | `#2fa866` | 4.77 | 4.14 |
+| `--chart-chaos` (crosshatch) | `#7a3fb0` | 6.63 | `#a47be6` | 4.52 | 3.93 |
+| `--chart-order` (horizontal stripes) | `#8f7000` | 4.68 | `#ab8c18` | 4.48 | 3.89 |
+| `--chart-none` (vertical stripes) | `#6b7580` | 4.69 | `#9aa3ad` | 5.66 | 4.93 |
+| `--chart-unknown` (checker) | `#8a939d` | 3.12 | `#7b8692` | 3.91 | 3.40 |
+| `--chart-unmapped` (large dots) | `#6b7580` | 4.69 | `#9aa3ad` | 5.66 | 4.93 |
+
+Two-domain categories are diagonal bands of both colours. The pattern ink and the segment divider are the surface colour (`--chart-ink`). Neighbouring segments cannot reach 3:1 against each other (1.01 to 1.82), so they are told apart by pattern, the divider and the names (brief §1).
+
 ## Candidate directions (kept for history)
 
 ### A. Table Tool (calm utility)

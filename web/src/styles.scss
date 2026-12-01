@@ -229,6 +229,20 @@ html {
   --color-danger-contrast: #3b0a0a;
   --color-warning: #ef9f27;
 
+  /* Deck stats chart (H-730, Brief H-731 §1; SPEC-005 OWN-136 (b)). Each >= 3:1 on --color-surface (#242a31) and on
+     the tooltip (#2d343c): Fury 3.84 / 3.34, Mind 4.34 / 3.77, Body 4.24 / 3.69, Calm 4.77 / 4.14, Chaos 4.52 / 3.93,
+     Order 4.48 / 3.89, none 5.66 / 4.93, unknown 3.91 / 3.40. --chart-ink (the pattern ink and segment gap) is set
+     on the chart itself to the surface it sits on. */
+  --chart-fury: #e0554a;
+  --chart-mind: #4a8fe0;
+  --chart-body: #d3711c;
+  --chart-calm: #2fa866;
+  --chart-chaos: #a47be6;
+  --chart-order: #ab8c18;
+  --chart-none: #9aa3ad;
+  --chart-unknown: #7b8692;
+  --chart-unmapped: #9aa3ad;
+
   /* Spacing (4px scale) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -332,6 +346,17 @@ html {
   --color-danger: #a32d2d;
   --color-danger-contrast: #ffffff;
   --color-warning: #854f0b;
+  /* Deck stats chart (H-730, Brief H-731 §1): each >= 3:1 on #ffffff: Fury 6.54, Mind 5.42, Body 3.92, Calm 3.64,
+     Chaos 6.63, Order 4.68, none 4.69, unknown 3.12. */
+  --chart-fury: #b3261e;
+  --chart-mind: #2b6cb0;
+  --chart-body: #c26a00;
+  --chart-calm: #23995a;
+  --chart-chaos: #7a3fb0;
+  --chart-order: #8f7000;
+  --chart-none: #6b7580;
+  --chart-unknown: #8a939d;
+  --chart-unmapped: #6b7580;
   --shadow-rest: 0 1px 2px rgb(15 23 42 / 10%);
   --shadow-lift: 0 6px 18px rgb(15 23 42 / 14%);
 }

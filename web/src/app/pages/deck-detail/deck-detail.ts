@@ -115,6 +115,8 @@ import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormatChip, type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
+import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { computeDeckStats } from '../../core/decks/deck-stats';
 
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
@@ -220,6 +222,7 @@ function localToday(): string {
     MatMenuItem,
     MatMenuTrigger,
     MatDivider,
+    DeckStatsSection,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
@@ -268,6 +271,11 @@ export class DeckDetail {
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
+  /** OWN-129 / OWN-138 (b): the deck's stats from the stored deck and the card data; null = card data not loaded. */
+  protected readonly deckStats = computed(() => {
+    const l = this.loaded();
+    return l?.catalog ? computeDeckStats(l.deck, l.catalog.cards) : null;
+  });
   /** OWN-149: main format and chips; before the first load a not-computed Standard with no chips. */
   protected readonly formats = computed((): DeckFormats => this.loaded()?.formats ?? { main: formatLegality(null, null, EMPTY_ZONES, 'standard', this.today), chips: [] });
   /** A polite status line (OWN-111 (b), OWN-119 (b)). */
