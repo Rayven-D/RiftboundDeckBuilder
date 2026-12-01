@@ -38,6 +38,37 @@ left-out lines) and then asks how, so the choice comes with the numbers it affec
   line truncates ("3 of this card locked in Generated Locke…") in the 6-column layout at about 1040 px. Cosmetic; belongs to
   [[Collection]] polish, not H-158. Included in H-697 as an optional check.
 
+## Signed-in browser pass (H-697, 2026-12-01)
+**How I got signed in:** `ng serve` from the worktree (dev build, `useEmulators: true`) plus the Firebase **Auth + Firestore
+emulators** (`firebase emulators:start --only auth,firestore`, 9099 / 8080), no real project. Email-link sign-in on the
+emulator: send the link from the app's Sign in dialog, read the link from
+`http://127.0.0.1:9099/emulator/v1/projects/riftbound-deckbuilder/oobCodes`, open it in the page. Session restore works
+across reloads here (the earlier failure was a faked session against real Firebase). Card names: `services` `npm run dev`
+after `npm run ingest:fixture` (writes gitignored `data/cards.json`; the import is refused while test data is loaded, so
+the generated catalog could not be used). Everything stopped afterwards.
+
+**Seen in the browser:** review step at 1440 dark and light, 390 light and dark; Replace confirmation (both copies: "No card
+you have now is removed or changed." and "3 names removed (…), 1 changed (Cinder Recruit 3 → 1)."), Cancel from it (label
+restored, focus back on the primary), Replace then the 10 s Undo snack bar, Undo ("Import undone." + OK).
+
+| # | Result | Verdict |
+|---|---|---|
+| 1 | Radio rows: **40 px** tall at 1440 (one-line hint, 577 wide), **60 px** at 390 (wrapped hint), 8 px gap between rows; the Material radio target is 40 px. | Under 44 at 1440: H-762 |
+| 2 | Dialog buttons (Back, Cancel, Add cards / Replace collection) and the confirmation's Cancel / Replace: **40 px** tall at both widths. Snack bar Undo: **59 × 44 px**. | Under 44: H-762 |
+| 3 | Spoken radio names: label + hint joined, e.g. "Add to your collection Adds these copies to the cards you already have."; group "How to add them"; no `aria-label` or `aria-labelledby` on the inputs. Long, and repeats the dialog title. | H-763 |
+| 4 | "Saving…" appears on the primary (dimmed) behind the Replace confirmation before it is answered. | H-764 |
+| 5 | 1440 × 900, one left-out line: content scrolls by 4 px (233 vs 229), so a scrollbar shows for nothing. At 390 "Replace collection" wraps the primary onto its own row (Add cards fits beside Cancel); buttons jump when the radio changes. | H-765 |
+| 6 | Left-out and note lines wrap cleanly at 390 (long name, three lines), icon + "Line n:" text, warning vs error icons; Ready line reads right ("Ready: 7 copies of 4 cards."); no horizontal overflow (scrollWidth 375 at 390). | Pass |
+| 7 | Dark: ring, text, primary and snack bar all legible; unselected radio ring clear (border rgb 215,230,225 on the 45,52,60 surface). Light: as designed. | Pass |
+| 8 | Snack bar sits at the top, 344 × 48, `aria-live="polite"`; it expires at 10 s (my first Undo attempt, about 14 s after Replace, found it gone). At 390 it covers the page heading while shown. | Pass; note only |
+| 9 | Collection tiles at about 1040 (Small test set, 4 columns with the rail, tiles 174 px wide): the lock band "N in Generated Locked A" fits, no clipped text in the DOM. The card names and "×n" badge are drawn inside the sample art, so long-name clipping could not be judged; the 6-column case from the guest pass (rail hidden) was not reproduced. | Not conclusive; leave to [[Collection]] polish |
+
+**Not checked:** Tab order and focus ring through the review step (not run); reduced motion; `Saving…` itself (the write on
+the emulator finished before a screenshot could catch it, only the early dim behind the confirmation was caught); the
+Add-mode snack bar text; long-name clipping on real card art.
+
 ## Builder items
+- **H-762** (radio rows and dialog buttons 44 px), **H-763** (radio names), **H-764** ("Saving…" too early), **H-765**
+  (review step layout nits), all filed from the H-697 pass.
 - **H-697** (P3): signed-in browser pass of the review step, confirmations and snack bar at 1440 and 390, dark and light,
   with the 44 px radio measurement (finding 5).
