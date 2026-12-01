@@ -249,13 +249,15 @@ describe('CollectionPage (H-086)', () => {
     expect(el(h).querySelectorAll('.art--partial, .art--none')).toHaveLength(0);
   });
 
-  it('SHARE-033 S5 (A3): every printing tile of a locked card shows the card-level band', async () => {
-    const h = await setup('/collection');
-    const bands = [...el(h).querySelectorAll('app-collection-tile .band')].map((b) =>
-      b.textContent?.trim(),
-    );
+  it('COLL-115 / COPY-076 (replaces SHARE-033 S5): a printing a deck holds shows the deck band in Master', async () => {
+    const s = generateLargeSample(30);
+    const [cardKey, owned] = Object.entries(s.collection.cards)[0];
+    const printing = Object.keys(owned.byPrinting)[0];
+    const deck = { ...s.decks[0], name: 'Band Deck', copies: { [cardKey]: { [printing]: 1 } } };
+    const h = await setup('/collection', { sample: { ...s, decks: [deck], locks: [] } });
+    const bands = [...el(h).querySelectorAll('app-collection-tile .band')].map((b) => b.textContent?.trim());
     expect(bands.length).toBeGreaterThan(0);
-    expect(bands.every((b) => /^\d+ of this card locked in /.test(b ?? ''))).toBe(true);
+    expect(bands.every((b) => /^\d+ in /.test(b ?? ''))).toBe(true);
   });
 
   it('SHARE-061 S7 and COLL-008 S9: unreadable locks and missing ban data show their notices', async () => {
@@ -313,7 +315,8 @@ describe('CollectionPage (H-086)', () => {
     const dialog = document.querySelector('mat-dialog-container')!;
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe(name);
     expect(dialog.querySelector('.printing')?.textContent).toMatch(/· \d+ cop(y|ies)$/);
-    expect(dialog.textContent).toContain('Could fit in');
+    expect(dialog.textContent).toContain('Decks that need this card');
+    expect(dialog.textContent).not.toContain('Could fit in');
     dialog
       .querySelector('app-card-dialog')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -321,13 +324,13 @@ describe('CollectionPage (H-086)', () => {
     expect(document.querySelector('mat-dialog-container')).toBeNull();
   });
 
-  it('A6 H-095 fix 7: a card no deck uses reads "None of your decks use this card."', async () => {
+  it('COLL-117 / COPY-074 (replaces A6 H-095 fix 7): a card no deck needs reads "None of your decks need more of this card."', async () => {
     const s = generateLargeSample(3);
     const h = await setup('/collection', { sample: { ...s, decks: [], locks: [] } });
     el(h).querySelector<HTMLButtonElement>('app-collection-tile button')!.click();
     await settle(h);
     expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
-      'None of your decks use this card.',
+      'None of your decks need more of this card.',
     );
   });
 
@@ -452,17 +455,17 @@ describe('CollectionPage (H-086)', () => {
     expect(text(h, '#count-line')).toBe(before);
   });
 
-  it('H-086 review 3: unreadable decks show a notice, and the dialog says why Could fit in is missing', async () => {
+  it('H-086 review 3 / COLL-109 (c): unreadable decks show a notice, and the dialog says why Decks that need this card is empty', async () => {
     const h = await setup('/collection', { decksError: true });
     const notices = [...el(h).querySelectorAll('.notice')].map((n) => n.textContent ?? '');
     expect(
-      notices.some((n) => n.includes("Your decks couldn't be read, so Could fit in isn't shown.")),
+      notices.some((n) => n.includes("Your decks couldn't be read, so Decks that need this card isn't shown.")),
     ).toBe(true);
     el(h).querySelector<HTMLButtonElement>('app-collection-tile button')!.click();
     await settle(h);
     const dialog = document.querySelector('mat-dialog-container')!;
-    expect(dialog.textContent).toContain("Your decks couldn't be read, so Could fit in isn't shown.");
-    expect(dialog.textContent).not.toContain('use this card.');
+    expect(dialog.textContent).toContain("Your decks couldn't be read, so Decks that need this card isn't shown.");
+    expect(dialog.textContent).not.toContain('need more of this card.');
   });
 
   it('COLL-063 H-086 review 4: overlapping query saves land in order, so the last query is remembered', async () => {

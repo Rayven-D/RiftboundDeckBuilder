@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { Icon } from '../icon';
+import { Icon, IconName } from '../icon';
 import { lockBandText } from './collection-view';
 
 /**
@@ -13,8 +13,8 @@ import { lockBandText } from './collection-view';
   template: `
     @if (copies() > 0) {
       <div class="band" aria-hidden="true">
-        <app-icon name="lock" />
-        <span class="text">{{ text() }}</span>
+        <app-icon [name]="icon()" />
+        <span class="text">{{ shown() }}</span>
       </div>
     }
   `,
@@ -77,5 +77,8 @@ export class LockBand {
   readonly copies = input.required<number>();
   /** Locked deck names holding ≥ 1 copy, lock order. */
   readonly decks = input.required<readonly string[]>();
-  protected readonly text = computed(() => lockBandText(this.copies(), this.decks()));
+  /** H-723 (COLL-115): the deck band reuses this band with its own text and the deck icon. */
+  readonly text = input<string | null>(null);
+  readonly icon = input<IconName>('lock');
+  protected readonly shown = computed(() => this.text() ?? lockBandText(this.copies(), this.decks()));
 }

@@ -8,6 +8,8 @@ import {
 } from './collection-view';
 import { CountBadge } from './count-badge';
 import { LockBand } from './lock-band';
+import { Icon } from '../icon';
+import { type DeckBand, deckBandText } from './places-view';
 
 /**
  * One Collection tile = one entry (brief §4; Collection Components §5): image only, always full
@@ -16,7 +18,7 @@ import { LockBand } from './lock-band';
  */
 @Component({
   selector: 'app-collection-tile',
-  imports: [CardArt, CountBadge, LockBand],
+  imports: [CardArt, CountBadge, LockBand, Icon],
   host: {
     role: 'listitem',
     '[attr.aria-setsize]': 'setSize()',
@@ -27,6 +29,8 @@ import { LockBand } from './lock-band';
       type="button"
       class="tile lift"
       [class.tile--stand-in]="tile().standIn"
+      [class.tile--selected]="selecting() && selected()"
+      [attr.aria-pressed]="selecting() ? selected() : null"
       [attr.aria-label]="label()"
       [attr.data-entry]="tile().entryId"
       [tabIndex]="focusable() ? 0 : -1"
@@ -43,7 +47,22 @@ import { LockBand } from './lock-band';
           decorative
         />
         <app-count-badge [count]="tile().count" />
-        <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()" />
+        @if (selecting()) {
+          <!-- COLL-118 (Brief H-707 §10): 24 px check on a scrim circle; the whole tile toggles. -->
+          <span class="check" [class.check--on]="selected()" aria-hidden="true">
+            @if (selected()) {
+              <app-icon name="check" />
+            }
+          </span>
+        }
+        @if (band() !== undefined) {
+          <!-- COLL-115 / COPY-076: the deck band replaces the lock band (Master and In decks only). -->
+          @if (band(); as b) {
+            <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" />
+          }
+        } @else {
+          <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()" />
+        }
       </div>
     </button>
   `,
@@ -74,6 +93,30 @@ import { LockBand } from './lock-band';
       position: relative;
       border-radius: var(--radius-md);
     }
+    .tile--selected .frame {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .check {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: var(--lock-scrim);
+      color: #fff;
+      font-size: 18px;
+    }
+    .check--on {
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+      color: var(--color-accent-contrast);
+    }
     .tile--stand-in .frame {
       outline: 1px dashed var(--color-border-strong);
       outline-offset: 2px;
@@ -90,8 +133,17 @@ export class CollectionTile {
   /** First row: load the image eagerly (LCP, NG0913). */
   readonly eager = input(false);
   readonly open = output<void>();
+  /** H-723: the deck band of this printing (null = none here); undefined = the older lock band (styleguide). */
+  readonly band = input<DeckBand | null | undefined>(undefined);
+  /** COLL-118 Select mode: the tile toggles instead of opening, and shows its check. */
+  readonly selecting = input(false);
+  readonly selected = input(false);
 
-  protected readonly label = computed(() => tileAccessibleName(this.tile(), this.card()));
+  protected readonly label = computed(() => tileAccessibleName(this.tile(), this.card(), this.band()));
+  protected readonly bandText = computed(() => {
+    const b = this.band();
+    return b ? deckBandText(b) : null;
+  });
   protected readonly landscape = computed(() => landscapeFor(this.card()?.card.category));
   protected readonly deckNames = computed(() => this.card()?.locked.map((u) => u.deckName) ?? []);
 }

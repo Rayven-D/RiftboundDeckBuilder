@@ -434,9 +434,16 @@ export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | 
  * Tile button name (brief §4, components note §5): name, printing, copies, card-level lock text
  * with every deck name, ban.
  */
-export function tileAccessibleName(tile: CollectionTile, card: CardSummary | undefined): string {
+export function tileAccessibleName(
+  tile: CollectionTile,
+  card: CardSummary | undefined,
+  band?: { copies: number; decks: readonly string[] } | null,
+): string {
   const parts = [tile.name, tile.printingLabel, copiesText(tile.count)];
-  if (card && card.lockedCopies > 0) {
+  if (band !== undefined) {
+    // COLL-115: ", 2 in Jinx Aggro" with every deck name.
+    if (band && band.copies > 0) parts.push(`${n(band.copies)} in ${joinAnd(band.decks)}`);
+  } else if (card && card.lockedCopies > 0) {
     parts.push(
       `${n(card.lockedCopies)} of this card locked in ${joinAnd(card.locked.map((u) => u.deckName))}`,
     );
@@ -458,7 +465,8 @@ export function landscapeFor(category: CardCategory | undefined): boolean | null
 }
 
 /** Page notice and dialog line when the deck store couldn't be read. */
-export const DECKS_UNREADABLE = "Your decks couldn't be read, so Could fit in isn't shown.";
+/** COLL-109 (c), renamed with COLL-117 (H-723, *default, proposed*). */
+export const DECKS_UNREADABLE = "Your decks couldn't be read, so Decks that need this card isn't shown.";
 
 export interface PrintingRow {
   readonly entryId: string;

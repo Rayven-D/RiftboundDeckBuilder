@@ -90,6 +90,11 @@ export class FillNotices {
     this.show(movedHereNotice(r.taken, cardName, deckName), r.moves, pin);
   }
 
+  /** H-723 (COPY-023, COPY-072): a move's notice with the same 10 s Undo (puts the copies back as far as it can). */
+  movedNotice(text: string, moves: CopyMove[]): void {
+    this.show(text, moves, this.app.pin());
+  }
+
   private show(text: string, moves: CopyMove[], pin: ReturnType<AppStores['pin']>, action?: NoticeAction): void {
     if (moves.length === 0) {
       // COPY-035 (a): no copy moved → no Undo; the notice keeps its own action, if any.

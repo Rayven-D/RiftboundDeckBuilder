@@ -1,0 +1,381 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import type { CopyMove, PlaceRef } from '../../core/copies/types';
+import type { CardKey, CopyKey } from '../storage/records';
+import { Icon } from '../icon';
+import { copiesText } from './collection-view';
+import type { MoveDestination, MoveSource } from './places-view';
+
+/** One printing to move in Select mode (COPY-024): all its copies in the current place by default. */
+export interface MoveItem {
+  readonly cardKey: CardKey;
+  readonly copyKey: CopyKey;
+  /** "Ion Arc · OGN-012". */
+  readonly label: string;
+  readonly max: number;
+}
+
+export interface MoveDialogData {
+  /** Single mode: the card's name ("Move Ion Arc"). */
+  readonly cardName: string;
+  readonly cardKey: CardKey;
+  /** Places the copies can leave, with their counts per copy key (COPY-021 From). */
+  readonly sources: readonly MoveSource[];
+  /** Fixed From (opened from a row, or from a folder / Card Inbox view); null = a select (Master, In decks). */
+  readonly from: PlaceRef | null;
+  /** The printing opened, preselected when the From place holds it. */
+  readonly copyKey: CopyKey | null;
+  printingLabel(ck: CopyKey): string;
+  destinations(from: PlaceRef | null, picks: readonly { cardKey: CardKey; copyKey: CopyKey }[]): MoveDestination[];
+  /** Select mode (COPY-024): several printings from one place; `cardName` is then unused. */
+  readonly items?: readonly MoveItem[];
+}
+
+const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder' ? `f:${p.folderId}` : `d:${p.deckId}`);
+
+/**
+ * SPEC-015 COPY-021 / COPY-024 (Brief H-707 §8, §10): Move dialog. From (fixed text or a select), Printing (only when
+ * From holds several copy keys of the card), Copies stepper, and To as a radio group: Card Inbox, folders, then the
+ * decks that need the card ("needs m more"); disabled rows keep their reason as visible text. The stepper's maximum
+ * follows the From count and a chosen deck's missing count. Closes with the requested moves (the service caps them).
+ */
+@Component({
+  selector: 'app-move-dialog',
+  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatIconButton, Icon],
+  template: `
+    <h2 mat-dialog-title>{{ title() }}</h2>
+    <mat-dialog-content>
+      <div class="form">
+        @if (!multi) {
+          <div class="row">
+            <span class="label" id="move-from-label">From</span>
+            @if (data.from || data.sources.length <= 1) {
+              <span class="value">{{ source()?.name }} · {{ copies(fromCount()) }}</span>
+            } @else {
+              <select class="select" aria-labelledby="move-from-label" (change)="pickSource(+$any($event.target).value)">
+                @for (s of data.sources; track $index) {
+                  <option [value]="$index" [selected]="$index === sourceIndex()">{{ s.name }} · {{ copies(total(s)) }}</option>
+                }
+              </select>
+            }
+          </div>
+          @if (keys().length > 1) {
+            <div class="row">
+              <span class="label" id="move-printing-label">Printing</span>
+              <select class="select" aria-labelledby="move-printing-label" (change)="pickKey($any($event.target).value)">
+                @for (k of keys(); track k) {
+                  <option [value]="k" [selected]="k === key()">{{ data.printingLabel(k) }} · {{ copies(source()?.byKey?.get(k) ?? 0) }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="row">
+            <span class="label" id="move-count-label">Copies</span>
+            <div class="stepper" role="group" aria-labelledby="move-count-label">
+              <button matIconButton type="button" aria-label="Fewer copies" [disabled]="count() <= 1" (click)="setCount(count() - 1)">
+                <app-icon name="remove" />
+              </button>
+              <span class="num" aria-live="polite">{{ count() }}</span>
+              <button matIconButton type="button" aria-label="More copies" [disabled]="count() >= max()" (click)="setCount(count() + 1)">
+                <app-icon name="add" />
+              </button>
+              <span class="of">of {{ max() }}</span>
+            </div>
+          </div>
+        } @else {
+          <ul class="items">
+            @for (it of data.items; track it.copyKey + it.cardKey; let i = $index) {
+              <li>
+                <span class="item-label">{{ it.label }}</span>
+                <div class="stepper" role="group" [attr.aria-label]="'Copies of ' + it.label">
+                  <button matIconButton type="button" aria-label="Fewer copies" [disabled]="counts()[i] <= 0" (click)="setItem(i, counts()[i] - 1)">
+                    <app-icon name="remove" />
+                  </button>
+                  <span class="num">{{ counts()[i] }}</span>
+                  <button matIconButton type="button" aria-label="More copies" [disabled]="counts()[i] >= it.max" (click)="setItem(i, counts()[i] + 1)">
+                    <app-icon name="add" />
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        <span class="visually-hidden" role="status" aria-live="polite">{{ status() }}</span>
+
+        <fieldset class="to">
+          <legend class="label">To</legend>
+          <div role="radiogroup" aria-label="Move to" class="dests">
+            @for (d of dests(); track d.key) {
+              <label class="dest" [class.dest--off]="!!d.disabled">
+                <input
+                  type="radio"
+                  name="move-to"
+                  [value]="d.key"
+                  [checked]="d.key === to()"
+                  [attr.aria-disabled]="d.disabled ? 'true' : null"
+                  [attr.aria-describedby]="d.disabled || d.note ? 'dest-note-' + $index : null"
+                  (change)="pickTo(d, $any($event.target))"
+                />
+                <app-icon [name]="d.icon" class="dest-icon" />
+                <span class="dest-name">{{ d.name }}</span>
+                @if (d.disabled || d.note) {
+                  <span class="dest-note" [id]="'dest-note-' + $index">
+                    @if (d.disabled === 'Locked, complete') {
+                      <app-icon name="lock" class="small" />
+                    } @else if (d.note === 'not used for decks') {
+                      <app-icon name="block" class="small" />
+                    }
+                    {{ d.disabled ?? d.note }}
+                  </span>
+                }
+              </label>
+            }
+          </div>
+        </fieldset>
+      </div>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" (click)="ref.close()">Cancel</button>
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="!canMove()"
+        disabledInteractive
+        (click)="submit()"
+      >
+        {{ action() }}
+      </button>
+    </mat-dialog-actions>
+  `,
+  styles: `
+    .form {
+      display: grid;
+      gap: var(--space-3);
+      padding-top: var(--space-1);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .label {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+    }
+    .value {
+      overflow-wrap: anywhere;
+    }
+    .select {
+      min-height: 44px;
+      max-width: 100%;
+      padding: 0 var(--space-2);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-text);
+      font: inherit;
+    }
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .num {
+      min-width: 2ch;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .of {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+    .items {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: var(--space-1);
+    }
+    .items li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .item-label {
+      overflow-wrap: anywhere;
+    }
+    .to {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .to legend {
+      margin-bottom: var(--space-2);
+    }
+    .dests {
+      display: grid;
+    }
+    .dest {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 44px;
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      flex-wrap: wrap;
+    }
+    .dest:hover {
+      background: var(--color-surface-raised);
+    }
+    .dest input {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+    .dest--off {
+      cursor: default;
+      color: var(--color-text-muted);
+    }
+    .dest--off:hover {
+      background: none;
+    }
+    .dest-icon {
+      font-size: 20px;
+    }
+    .dest-name {
+      overflow-wrap: anywhere;
+    }
+    .dest-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+    .dest-note::before {
+      content: '·';
+      margin-right: var(--space-1);
+    }
+    .small {
+      font-size: 14px;
+    }
+  `,
+})
+export class MoveDialog {
+  protected readonly data = inject<MoveDialogData>(MAT_DIALOG_DATA);
+  protected readonly ref = inject<MatDialogRef<MoveDialog, CopyMove[]>>(MatDialogRef);
+  protected readonly multi = !!this.data.items?.length;
+  protected readonly copies = copiesText;
+
+  protected readonly sourceIndex = signal(this.initialSource());
+  protected readonly source = computed(() => this.data.sources[this.sourceIndex()] ?? null);
+  protected readonly keys = computed(() => [...(this.source()?.byKey.keys() ?? [])]);
+  protected readonly key = signal<CopyKey | null>(null);
+  protected readonly count = signal(1);
+  protected readonly counts = signal<number[]>(this.data.items?.map((i) => i.max) ?? []);
+  protected readonly to = signal<string | null>(null);
+  protected readonly status = signal('');
+
+  protected readonly fromCount = computed(() => {
+    const k = this.currentKey();
+    return k ? (this.source()?.byKey.get(k) ?? 0) : 0;
+  });
+  private readonly currentKey = computed(() => {
+    const k = this.key();
+    const keys = this.keys();
+    return k && keys.includes(k) ? k : (keys.includes(this.data.copyKey ?? '') ? this.data.copyKey : keys[0]) ?? null;
+  });
+  protected readonly dests = computed(() => {
+    const from = this.multi ? this.data.from : (this.source()?.place ?? null);
+    const picks = this.multi
+      ? (this.data.items ?? []).map((i) => ({ cardKey: i.cardKey, copyKey: i.copyKey }))
+      : this.currentKey()
+        ? [{ cardKey: this.data.cardKey, copyKey: this.currentKey()! }]
+        : [];
+    return this.data.destinations(from, picks);
+  });
+  private readonly dest = computed(() => this.dests().find((d) => d.key === this.to() && !d.disabled) ?? null);
+  protected readonly max = computed(() => {
+    const cap = this.dest()?.cap;
+    return Math.max(1, cap != null ? Math.min(cap, this.fromCount()) : this.fromCount());
+  });
+  private readonly total$ = computed(() => (this.multi ? this.counts().reduce((s, n) => s + n, 0) : this.count()));
+  protected readonly canMove = computed(() => !!this.dest() && this.total$() > 0);
+  protected readonly title = computed(() =>
+    this.multi ? `Move ${this.data.items!.length} ${this.data.items!.length === 1 ? 'card' : 'cards'}` : `Move ${this.data.cardName}`,
+  );
+  protected readonly action = computed(() => `Move ${copiesText(this.total$())}`);
+
+  private initialSource(): number {
+    const f = this.data.from;
+    if (!f) return 0;
+    const i = this.data.sources.findIndex((s) => refKey(s.place) === refKey(f));
+    return Math.max(0, i);
+  }
+
+  protected total(s: MoveSource): number {
+    return [...s.byKey.values()].reduce((t, n) => t + n, 0);
+  }
+
+  protected pickSource(i: number): void {
+    this.sourceIndex.set(i);
+    this.key.set(null);
+    this.to.set(null);
+    this.count.set(1);
+  }
+
+  protected pickKey(k: CopyKey): void {
+    this.key.set(k);
+    this.to.set(null);
+    this.count.set(1);
+  }
+
+  protected setCount(n: number): void {
+    this.count.set(Math.max(1, Math.min(n, this.max())));
+  }
+
+  protected setItem(i: number, n: number): void {
+    const max = this.data.items![i].max;
+    this.counts.update((c) => c.map((v, j) => (j === i ? Math.max(0, Math.min(n, max)) : v)));
+  }
+
+  protected pickTo(d: MoveDestination, input: HTMLInputElement): void {
+    if (d.disabled) {
+      input.checked = false;
+      const cur = this.to();
+      const prev = cur ? input.closest('[role="radiogroup"]')?.querySelector<HTMLInputElement>(`input[value="${CSS.escape(cur)}"]`) : null;
+      if (prev) prev.checked = true;
+      this.status.set(`${d.name}: ${d.disabled}`);
+      return;
+    }
+    this.to.set(d.key);
+    if (!this.multi && d.cap != null && this.count() > Math.min(d.cap, this.fromCount())) {
+      const n = Math.max(1, Math.min(d.cap, this.fromCount()));
+      this.count.set(n);
+      // Brief H-707 §8 (default, proposed).
+      this.status.set(`${d.name} needs ${d.cap}, so ${copiesText(n)} will move.`);
+    }
+  }
+
+  protected submit(): void {
+    const d = this.dest();
+    if (!d || !this.canMove()) return;
+    if (this.multi) {
+      const from = this.data.from!;
+      this.ref.close(
+        this.data.items!.map((it, i) => ({ cardKey: it.cardKey, copyKey: it.copyKey, count: this.counts()[i], from, to: d.place })).filter((m) => m.count > 0),
+      );
+      return;
+    }
+    const src = this.source();
+    const k = this.currentKey();
+    if (!src || !k) return;
+    this.ref.close([{ cardKey: this.data.cardKey, copyKey: k, count: Math.min(this.count(), this.max()), from: src.place, to: d.place }]);
+  }
+}
