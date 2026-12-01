@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-014
-version: 0.4.3
+version: 0.4.4
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-007, SPEC-008, SPEC-015]
 consumers: [SPEC-006, SPEC-007, SPEC-016]
@@ -99,7 +99,7 @@ Main row: Domain, Type, Rarity, Cost, Might, Set, Keywords (the attributes RJ na
 | ID | Level | Requirement | Source |
 |---|---|---|---|
 | SEARCH-040 | MUST | **OR within a group, AND across groups and with the name field** (as COLL-041). Keywords in Has all mode is the one exception (AND within the group). | [[My Collection]] COLL-041 |
-| SEARCH-041 | MUST | **Unknown option** (token `_unknown`) is listed last in a group, and only when at least one result in the base set has that field Unknown. **No domain** (`_none`) is distinct from Unknown. | [[My Collection]] COLL-035, COLL-041, COLL-042 |
+| SEARCH-041 | MUST | **Unknown option** (token `_unknown`) is listed last in a group, and only when at least one result in the base set has that field Unknown. **No domain** (`_none`) is distinct from Unknown. Unresolved records (COLL-015) are not in the base set, so they never make an Unknown option appear (*default, proposed*, H-767; not RJ's). | [[My Collection]] COLL-035, COLL-041, COLL-042 |
 | SEARCH-042 | SHOULD | Each option shows how many results in the base set have that value (the user's own counts; no meta data, ADR-0003). | [[My Collection]] COLL-041; [[ADR-0003 Tournament Results Only]] |
 | SEARCH-043 | MUST | Options list only values present in the base set; a value that disappears from the data (e.g. after an import) drops out of the query with the notice "1 filter value not found and was ignored" (COLL-062). | [[My Collection]] COLL-062 |
 
@@ -218,6 +218,7 @@ Card names are fixture or research names; **attribute values are invented test v
 4. **Resolved (RJ 2026-11-28, chat, H-715, "Yes to all"):** Clear all keeps the name text (SEARCH-050).
 
 ## Changelog
+- 0.4.4 (H-767, 2026-12-01; wording only, no behaviour change; *default, proposed*, not RJ's): SEARCH-041 says unresolved records (COLL-015) are not in the base set, so they never make an Unknown option appear; [[My Collection]] COLL-111 (b) agrees (SPEC-007 0.21.3).
 - 0.4.3 (H-725, 2026-11-30): text only; RJ 2026-11-30, chat, H-725: the place "Not in a folder" is renamed to the system folder "Card Inbox" (SPEC-015 COPY-009). Earlier entries use the old name.
 - 0.4.2 (2026-11-30, H-742, from the final briefs' findings in [[Validation H-706 H-707 H-708 H-731]] and [[Validation H-710]]; no RJ decision; choices *default, proposed* or as built): **SEARCH-060** More list no longer names Energy and Power (they are the Cost group's rows, SEARCH-026). **SEARCH-070** has no `cost` key: Cost writes `energy` and `power`, and `cost` is read as the Energy row for older links (as built in H-710); **AC 13** rewritten to the URL the build writes plus the older link. **New SEARCH-038** the "Excluded from decks" view that SPEC-015 COPY-041 (b) needs (Collection only, a chip, URL `excluded=1`); a builder follow-up. **SEARCH-051** names the Wishlist page's count line. Query model otherwise unchanged. Builder: `excluded` in the query and URL, with the folders item.
 - 0.4.1 (2026-11-28, H-719; [[Wishlist]] SPEC-016 0.1; text only, no change to the query model): SEARCH-062 now points to WISH-020 and WISH-021: page search is entry-level over the user's entries (Owned and Variant groups, ban status by Standard, URL keys as Collection), and add mode is card-level over the whole catalog (tokens included, SAMPLE never, full colour, Owned group, state not in the URL). The summary's "later the Wishlist (H-705)" and the Out of scope "Wishlist host (H-705)" lines follow; `consumers` now names SPEC-016. Builder: none beyond SPEC-016's own items.

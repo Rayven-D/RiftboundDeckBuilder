@@ -1084,6 +1084,7 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
 
 ## Deck stats (SPEC-005 OWN-129…139, SPEC-006 DECK-145; H-730)
+Pinned to SPEC-005 0.27: on Deck detail the stats are a compact header card with an Expand dialog (OWN-129; RJ 2026-12-01, H-760), not an always-open section. The data below is unchanged.
 Browser only, nothing stored or synced (OWN-138 (d)). `web/src/app/core/decks/deck-stats.ts`:
 - `computeDeckStats(zones: { legend, champion, main }, catalog: Record<CardKey, PlayableCard>): DeckStats`, pure; the shapes are the SPEC-005 data contract (`DeckStats`, `EnergyBar`, `StatsSegment`, `DomainSegmentKind`). Counted set = Champion + Main by `qty`; cards not in the catalog go to `notInCatalog`; energy reads `stats.energy` (whole, ≥ 0; `unverified`, OWN-139), might `stats.might`, domains `domains`. `averageMight` is half up to one decimal, null when N = 0 or no counted card has a might. With no known Legend the non-deck sets are kind `outside` with `outsideDeck: false`.
 - Text helpers (`barHeading`, `segmentLine`, `deckDomainsLine`, `statsSummary`, `STATS_TEXT`) hold the OWN-133 / OWN-137 strings.
