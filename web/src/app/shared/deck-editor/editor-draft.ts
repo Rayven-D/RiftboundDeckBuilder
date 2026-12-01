@@ -348,6 +348,11 @@ export function ownershipText(owned: number, inDeck: number, free: number): stri
  * in the pool, so all its owned-for-decks copies are free.
  */
 export function freeCopies(pool: SharedPool | null, deckId: string, cardKey: CardKey, ownedForDecks: number): number {
+  // SPEC-015 COPY-077 (H-722): after the copies migration F = availableTo(D, k) = held by this deck + free(k).
+  if (pool?.places) {
+    const held = pool.places.byDeck[deckId]?.cards[cardKey]?.held ?? 0;
+    return held + (pool.places.byCard[cardKey]?.free ?? 0);
+  }
   if (!pool || !pool.byCard[cardKey]) return ownedForDecks;
   return availability(pool, deckId, cardKey).available;
 }

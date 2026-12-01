@@ -41,9 +41,9 @@ const owned = (n: number) => ({
 describe('SPEC-008 lock texts (SHARE-021, SHARE-029, SHARE-061, SHARE-063)', () => {
   it('SHARE-021 / SHARE-029 confirmation and snack bar texts, word for word', () => {
     expect(lockInTitle('Kennen Tempo')).toBe("Lock in 'Kennen Tempo'?");
-    expect(LOCK_TEXT.confirmBody).toBe("Its cards won't count toward your other decks until you unlock or delete it.");
+    expect(LOCK_TEXT.confirmBody).toBe('Its cards and copies stay as they are until you unlock it.'); // COPY-053 (H-722)
     expect(lockedInNotice('Kennen Tempo')).toBe('Kennen Tempo is locked in.');
-    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053
     expect(LOCK_TEXT.lockingIn).toBe('Locking in…');
     expect(LOCK_TEXT.saveFailed).toBe("Couldn't save the lock. Try again.");
     expect(LOCK_TEXT.locksUnreadable).toBe('Locked decks could not be read; counts ignore locks.');

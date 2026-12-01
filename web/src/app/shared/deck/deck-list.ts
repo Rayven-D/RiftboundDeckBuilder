@@ -1,3 +1,4 @@
+import { fillableCopies } from '../deck-detail/copies-view';
 import type { StoredFolders } from '../storage/records';
 import {
   type BanListFile,
@@ -170,6 +171,8 @@ export interface DeckListEntry {
   readonly deck: UserDeck;
   readonly view: DeckOwnershipView;
   readonly summary: DeckTileSummary;
+  /** OWN-145 / COPY-081 (H-722): "2 free copies can fill this" on an unlocked, short deck; null otherwise. */
+  readonly freeHint?: string | null;
 }
 
 export interface DeckListModel {
@@ -214,6 +217,9 @@ export interface DeckListInput {
   readonly format: FormatName | null;
 }
 
+/** OWN-145 (*default, proposed*): "1 free copy can fill this" / "3 free copies can fill this". */
+export const freeHintText = (f: number): string => `${f} free ${f === 1 ? 'copy' : 'copies'} can fill this`;
+
 /**
  * Builds every tile from one `SharedPool` (SHARE-071, OWN-073). A new `DeckOwnershipInput` object is made on every
  * call, so `cachedDeckOwnership` never serves stale counts (API Contracts). Ownership unavailable (collection or tags
@@ -234,7 +240,8 @@ export function buildDeckList(input: DeckListInput): DeckListModel {
     const view = computeDeckOwnership(deck, ownership, input.catalog, input.banData, input.today);
     const tl = input.legalityData !== undefined ? tileLegality(input.legalityData, input.catalog, deck, input.today) : null;
     const summary = tl ? summarizeDeck(deck, view, tl.legality, tl.format) : summarizeDeck(deck, view, input.legality?.(deck) ?? null, input.format);
-    return { deck, view, summary };
+    const f = view.lock?.locked ? 0 : fillableCopies(pool?.places, deck.id);
+    return { deck, view, summary, freeHint: f > 0 ? freeHintText(f) : null };
   });
   return {
     entries,

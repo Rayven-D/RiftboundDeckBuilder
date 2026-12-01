@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.46
+version: 1.48
 ---
 # API Contracts
 
@@ -375,8 +375,9 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 - **`autoFillNotice(first, result, placeName, folderOrder)`**, `placesPhrase`, `copiesWord` (COPY-035 text).
 - **Deck views** (`core/decks/copies-pool.ts`): `computeDeckPool({ decks, locks, ownership, folders })` is what every page computes. After the migration (`folders.copiesMigratedAt` set) it is `computeCopiesPool` (a `SharedPool` with `places: PlacesView`; `availability()` then returns available = held, OWN-140; a deck is locked by its `DeckLock`); before it, the SPEC-008 pool with deck locks read as every name locked (*default, proposed*). `deckLocksFrom`, `nameLocksFrom` convert between lock shapes. `storedLockState` / `storedLockedNames` take deck locks (legacy name locks still read).
 - **`repairAfterPull(input, now?)`** (`copies.service.ts`, pure): the COPY-065 repair wired as the sync engine's `EngineDeps.repairAfterPull` by `SyncService`; returns the changed records and the COPY-065 notice, or null.
-- **`Copies` service** (`core/copies/copies.service.ts`, root; started by the app shell): `settle()` runs the one-time migration (signed in: only after the first pull) with the COPY-094 notice and a SYNC-126 major action, else the COPY-065 repair with its notice; `input()` (null = unreadable, COPY-026); `fill(deckId, { only?, major? })` → `FillOutcome { result, moves }` or `'unavailable'` (one write set, decks then folders, rolled back on failure); `undo(moves)` → `{ partial }`. Notice texts `MIGRATION_NOTICE`, `REPAIR_NOTICE`, `PARTIAL_UNDO_NOTICE`.
-- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the rest of the deck UI are H-722; Collection places UI H-723; import removal step H-724; test data shape H-726.
+- **`Copies` service** (`core/copies/copies.service.ts`, root; started by the app shell): `settle()` runs the one-time migration (signed in: only after the first pull) with the COPY-094 notice and a SYNC-126 major action, else the COPY-065 repair with its notice; `input()` (null = unreadable, COPY-026); `fill(deckId, { only?, major? })` → `FillOutcome { result, moves, text(first), places() }` or `'unavailable'` (one write set, decks then folders, rolled back on failure); `undo(moves)` → `{ partial }`; **H-722:** `moveHere(deckId, cardKey, from)` → `{ taken, moves }` or `'unavailable'` (COPY-079 Move here: up to the deck's missing count, take order, never an excluded copy, never out of or into a locked / read-only deck); `holdDeleted(deck)` / `releaseDeleted(deckId)` (COPY-055: a deleted deck's copies are not free while its Undo window is open; `input()` lists it as a read-only deck); `changed` emits after every write. Notice texts `MIGRATION_NOTICE`, `REPAIR_NOTICE`, `PARTIAL_UNDO_NOTICE`, `COPIES_UNREADABLE` (COPY-026), `fillMovedNotice(n, deck, places)` (COPY-080), `CARD_INBOX`; `fillSources(moves, placeName, folderOrder)` in `notices.ts`.
+- **Deck side (H-722, SPEC-005 OWN-142…147, SPEC-006 DECK-119 / 132 / 140 / 083, SPEC-015 COPY-035, 052, 053, 077…081):** `FillNotices` (`shared/deck/fill-notices.ts`, root): `afterWrite(deckId, first, action?)` runs auto-fill after a deck write (editor Save, Restore, Fork, Duplicate, Import deck) and shows the COPY-035 notice, with **Undo** (10 s, `FILL_UNDO_MS`) when copies moved and the caller's own action (Open, View deck) beside it; `fillFree(deckId, deckName, only?)` (COPY-080); `moveHere(...)` ("Moved 1 copy of Ion Arc to Kennen Tempo.", COPY-023 wording). Two-action notices: `openTwoActionNotice(snackBar, message, action, extra, config)` and `NoticeData.extra` in `notice-snack-bar.ts`. Pure view: `deckCardCopies({ places, deckId, card, folders, tags, canMove, foldersUnreadable })` → `{ heldLine, keyLines, excludedHeldLine, shortfall[{ text, fill?, move?, placeName? }], notAvailable }` and `fillableCopies(places, deckId)` (`shared/deck-detail/copies-view.ts`); `DeckListEntry.freeHint` and `freeHintText(f)` (OWN-145); `DeleteDialogData.copies` and `deleteCopiesLine(n)` (COPY-055); `freeCopies` = held + free after the migration (COPY-077); `LOCK_TEXT.confirmBody` and `unlockedNotice` are the COPY-053 texts.
+- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the deck UI are built in H-722 (above); Collection places UI H-723; import removal step H-724; test data shape H-726.
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
@@ -1045,8 +1046,8 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   `savedRecord(stored | null, draft, { id, now, catalogVersion, name })` (DECK-119: keeps name, notes, source,
   sourceFormat, createdAt and every other stored field; takes zones and format; `cardsEditedAt = now` only for a card
   change; New deck gets id / createdAt / updatedAt, no `cardsEditedAt`), `ownershipText(N, M, F)` (DECK-125),
-  `freeCopies(pool, deckId, cardKey, ownedForDecks)` (F before SPEC-015: SPEC-008 `availability().available`, or all
-  owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
+  `freeCopies(pool, deckId, cardKey, ownedForDecks)` (COPY-077, H-722: with SPEC-015 places F = held + free; before the
+  migration SPEC-008 `availability().available`, or all owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
   `editor-legality.ts`: `editorLegality(data, catalog, draft, format, asOf)` → `{ verdict, label, problems[{ text,
   cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef` is "Not
   fully checked"; 2v2 is evaluated since H-720), `otherFormatChips(...)` (H-720: the shared `DeckFormatChip` of
@@ -1412,6 +1413,10 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
   `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
   in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).
+- v1.48 (2026-11-30, H-722, SPEC-005 0.26, SPEC-006 0.25, SPEC-015 0.2): no endpoint change. "Physical copies
+  engine": `Copies.moveHere`, `holdDeleted` / `releaseDeleted`, `FillOutcome.text` / `places`, `fillSources`; new deck
+  side (`FillNotices`, `openTwoActionNotice`, `deckCardCopies`, `fillableCopies`, `freeHintText`, `deleteCopiesLine`);
+  `freeCopies` reads SPEC-015 places; COPY-053 lock texts.
 - v1.47 (2026-11-30, H-721 sync and rules part, SPEC-010 0.24 SYNC-017/018/020/127, SPEC-015 0.2): no endpoint
   change. New "Folders, deck copies and per-deck locks sync" section: `state/folders`, deck `copies` /
   `copiesUpdatedAt`, locks keyed `d|<deckId>`, `EngineDeps.repairAfterPull`, `TrackedFolderStore`,

@@ -4,6 +4,7 @@ import {
   MAT_SNACK_BAR_DATA,
   MatSnackBar,
   MatSnackBarAction,
+  MatSnackBarConfig,
   MatSnackBarActions,
   MatSnackBarLabel,
   MatSnackBarRef,
@@ -11,10 +12,21 @@ import {
   TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { tokenTransition } from '../motion';
+import { NOTICE_POSITION } from '../sync/notice';
 import { SwipeAxis, swipeAxis, swipeRelease } from './swipe';
 
 /** The plain notices' dismiss button (H-680). An action passed as "OK" is that same button. */
 export const NOTICE_OK = 'OK';
+
+/**
+ * What a notice shows. `extra` is a second action shown before the main one (H-722, COPY-035 (a): a notice that
+ * already had an action, View deck or Open, keeps it and adds Undo). Opened with `openTwoActionNotice`.
+ */
+export interface NoticeData {
+  message: string;
+  action: string;
+  extra?: { label: string; run: () => void };
+}
 
 /**
  * H-680 (RJ, 2026-11-26): the one notice component every `MatSnackBar.open()` renders (see `injectNotices`).
@@ -41,6 +53,9 @@ export const NOTICE_OK = 'OK';
   template: `
     <div matSnackBarLabel>{{ data.message }}</div>
     <div matSnackBarActions>
+      @if (data.extra; as x) {
+        <button matButton matSnackBarAction type="button" class="notice-button notice-extra" (click)="pressExtra()">{{ x.label }}</button>
+      }
       <button matButton matSnackBarAction type="button" class="notice-button" (click)="press()">{{ label }}</button>
     </div>
   `,
@@ -61,7 +76,7 @@ export const NOTICE_OK = 'OK';
 })
 export class NoticeSnackBar implements TextOnlySnackBar {
   readonly snackBarRef = inject<MatSnackBarRef<NoticeSnackBar>>(MatSnackBarRef);
-  readonly data = inject<{ message: string; action: string }>(MAT_SNACK_BAR_DATA);
+  readonly data = inject<NoticeData>(MAT_SNACK_BAR_DATA);
   /** A real action (not empty, not "OK"): shown alone, no OK. */
   readonly hasAction = !!this.data.action && this.data.action !== NOTICE_OK;
   protected readonly label = this.hasAction ? this.data.action : NOTICE_OK;
@@ -82,6 +97,12 @@ export class NoticeSnackBar implements TextOnlySnackBar {
   /** TextOnlySnackBar: the action button. */
   action(): void {
     this.snackBarRef.dismissWithAction();
+  }
+
+  /** COPY-035 (a): the notice's own action (View deck, Open) beside Undo; it closes the notice without the Undo. */
+  protected pressExtra(): void {
+    this.data.extra?.run();
+    this.close();
   }
 
   protected press(): void {
@@ -173,4 +194,19 @@ export function injectNotices(): MatSnackBar {
   const snackBar = inject(MatSnackBar);
   snackBar.simpleSnackBarComponent = NoticeSnackBar as unknown as typeof SimpleSnackBar;
   return snackBar;
+}
+
+/**
+ * H-722 (COPY-035 (a)): a notice with **two** actions: `extra` (e.g. Open) and `action` (Undo). `onAction()` of the
+ * returned ref fires for `action` only; `extra.run` is called for the other button.
+ */
+export function openTwoActionNotice(
+  snackBar: MatSnackBar,
+  message: string,
+  action: string,
+  extra: NoticeData['extra'],
+  config: MatSnackBarConfig = {},
+): MatSnackBarRef<NoticeSnackBar> {
+  // The caller's options carry the top position (noticeOptions() or NOTICE_POSITION, H-671); this default is the same.
+  return snackBar.openFromComponent(NoticeSnackBar, { ...NOTICE_POSITION, ...config, data: { message, action, extra } satisfies NoticeData });
 }

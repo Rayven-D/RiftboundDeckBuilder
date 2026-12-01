@@ -24,4 +24,4 @@ export { choiceComplete, planRemoval, removalMoves, repairPlacements, repairStor
 export type { RemovalChoice } from './removal';
 export { migrateToCopies } from './migrate';
 export type { MigrationInput, MigrationResult } from './migrate';
-export { autoFillNotice, copiesWord, placesPhrase } from './notices';
+export { autoFillNotice, copiesWord, fillSources, placesPhrase } from './notices';

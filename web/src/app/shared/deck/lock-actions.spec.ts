@@ -136,8 +136,9 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     button.click();
     await settle(fixture);
     expect(text(dialog()!.querySelector('h2'))).toBe("Lock in 'Kennen Tempo'?");
-    expect(text(dialog())).toContain("Its cards won't count toward your other decks until you unlock or delete it.");
-    expect(text(dialog())).toContain('1 other deck uses some of these cards: Kennen Control');
+    // SPEC-015 COPY-053 (H-722): the RJ-approved body; the SHARE-021 other-decks line is gone with the shared pool.
+    expect(text(dialog())).toContain('Its cards and copies stay as they are until you unlock it.');
+    expect(text(dialog())).not.toContain('other deck uses');
     expect(document.activeElement?.classList).toContain('confirm');
     let release!: () => void;
     const locks = TestBed.inject(DeckLocks);
@@ -169,7 +170,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     expect(el.querySelector('button.lock-in')).not.toBeNull();
   });
 
-  it('SPEC-008 AC 23 / SHARE-023 Unlock: at once, no confirmation, snack with "Its cards count toward your other decks again." and no Undo', async () => {
+  it('COPY-053 / SHARE-023 Unlock: at once, no confirmation, snack "You can change its cards and copies again." and no Undo', async () => {
     const { el, fixture } = await setup({ owned: 3, locks: lock(TEMPO_ID) });
     const unlock = el.querySelector<HTMLButtonElement>('button.unlock')!;
     expect(text(unlock)).toBe('Unlock');
@@ -179,7 +180,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       expect(el.querySelector('button.lock-in')).not.toBeNull();
     });
     expect(dialog()).toBeNull();
-    expect(snack()).toContain('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+    expect(snack()).toContain('Kennen Tempo is unlocked. You can change its cards and copies again.');
     expect(snack()).not.toContain('Undo');
     expect((JSON.parse(backend.get(STORAGE_KEYS.locks)!) as StoredDeckLocks).locks).toEqual([]);
   });

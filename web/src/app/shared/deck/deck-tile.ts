@@ -102,6 +102,10 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             <app-lock-badge [label]="s.lockBadge" />
             <span class="copies">{{ s.ownershipLine }}</span>
           </p>
+          @if (freeHint(); as hint) {
+            <!-- OWN-145 / COPY-081 (H-722): muted, under the copies line. -->
+            <p class="free-hint">{{ hint }}</p>
+          }
           @if (s.completionPercent !== null) {
             <!-- H-465 (2): the % in words, inside the link's description, after the copies line. -->
             <p class="visually-hidden percent-text">{{ percentText() }}</p>
@@ -261,6 +265,11 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       line-height: 1.4;
       white-space: nowrap;
     }
+    .free-hint {
+      margin: 0;
+      font-size: var(--font-size-xs);
+      color: var(--color-text-muted);
+    }
     .copies {
       min-width: 0;
       font-size: var(--font-size-sm);
@@ -318,6 +327,8 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
 })
 export class DeckTile {
   readonly summary = input.required<DeckTileSummary>();
+  /** OWN-145: the muted "<f> free copies can fill this" line; null = none. */
+  readonly freeHint = input<string | null | undefined>(null);
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

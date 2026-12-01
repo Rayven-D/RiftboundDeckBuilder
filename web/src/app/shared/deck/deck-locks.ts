@@ -30,7 +30,8 @@ export const LOCK_TEXT = {
   lockDeck: 'Lock deck',
   unlockDeck: 'Unlock deck',
   cancel: 'Cancel',
-  confirmBody: "Its cards won't count toward your other decks until you unlock or delete it.",
+  /** SPEC-015 COPY-053 (RJ approved, H-725): the Lock in confirmation's body. */
+  confirmBody: 'Its cards and copies stay as they are until you unlock it.',
   saveFailed: "Couldn't save the lock. Try again.",
   /** SHARE-061 banner. */
   locksUnreadable: 'Locked decks could not be read; counts ignore locks.',
@@ -43,9 +44,9 @@ export const LOCK_TEXT = {
 export const lockInTitle = (deckName: string): string => `Lock in '${deckName}'?`;
 /** SHARE-029 (a): "Kennen Tempo is locked in." (no quotes, no Undo); also after the automatic deck lock (SHARE-083). */
 export const lockedInNotice = (deckName: string): string => `${deckName} is locked in.`;
-/** SHARE-029 (b): "Kennen Tempo is unlocked. Its cards count toward your other decks again." (deck toggle only). */
+/** SPEC-015 COPY-053 (RJ approved, H-725): "Kennen Tempo is unlocked. You can change its cards and copies again." */
 export const unlockedNotice = (deckName: string): string =>
-  `${deckName} is unlocked. Its cards count toward your other decks again.`;
+  `${deckName} is unlocked. You can change its cards and copies again.`;
 /**
  * H-670 (RJ 2026-11-26, his words with the apostrophe and the house period): the notice when the deck toggle is pressed
  * on a deck that is missing cards: "Can't lock. Missing 3 cards." / "Can't lock. Missing 1 card." (n = the deck's

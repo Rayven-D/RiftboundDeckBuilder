@@ -5,10 +5,12 @@ import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions } from '../../shared/sync/notice';
 import { CardData } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
-import { applyMoves, autoFill, planUndo } from './copies';
+import { applyMoves, autoFill, deckPlace, excludingTags, folderOrder, lockedDecks, planUndo, pushMove, takeOrder } from './copies';
+import { autoFillNotice, copiesWord, fillSources } from './notices';
+import { deckNeeds } from '../decks/shared-pool';
 import { migrateToCopies } from './migrate';
 import { repairStored } from './removal';
-import type { AutoFillResult, CopyMove, PlacesInput } from './types';
+import type { AutoFillResult, CopyMove, PlaceRef, PlacesInput } from './types';
 import type { RepairInput, RepairOutput } from '../../shared/sync/sync-engine';
 
 /** COPY-094 (*Direction* §8 wording, proposal). */
@@ -20,6 +22,13 @@ export const REPAIR_NOTICE = 'Some copies were no longer in your collection, so 
 export const repairUnlockedLine = (deckName: string): string => `'${deckName}' is no longer locked.`;
 /** COPY-023 / COPY-035 (e). */
 export const PARTIAL_UNDO_NOTICE = 'Undid part of the move: some copies had moved again.';
+/** COPY-026 (RJ approved, H-725): moves and auto-fill while the data can't be read. */
+export const COPIES_UNREADABLE = 'Your folders couldn’t be read, so copies can’t be moved right now.';
+/** COPY-080 notice: "Moved 1 copy into Kennen Tempo from Card Inbox." */
+export const fillMovedNotice = (n: number, deckName: string, places: string): string =>
+  `Moved ${copiesWord(n)} into ${deckName} from ${places}.`;
+/** The system folder's name in every notice (COPY-009, RJ H-725). */
+export const CARD_INBOX = 'Card Inbox';
 
 /**
  * COPY-065 after a pull (SYNC-019 / SYNC-035, the sync engine's `repairAfterPull` hook): the load repair on the merged
@@ -43,6 +52,28 @@ const EMPTY_TAGS = { schemaVersion: 3 as const, updatedAt: '', tags: [], assignm
 export interface FillOutcome {
   result: AutoFillResult;
   moves: CopyMove[];
+  /** COPY-035 notice text: `first` ("Deck saved.", "Restored version 3.") followed by the copy sentences. */
+  text(first: string): string;
+  /** The source places of the copies taken, in take order (COPY-035 `<places>`): "Card Inbox and Main binder". */
+  places(): string;
+}
+
+/** Names places for notices: Card Inbox, a folder's name, a deck's name (COPY-023). */
+function placeNamer(input: PlacesInput): (p: PlaceRef) => string {
+  const folders = new Map(input.folders.folders.map((f) => [f.id, f.name] as const));
+  const decks = new Map(input.decks.map((d) => [d.id, d.name] as const));
+  return (p) => (p.kind === 'none' ? CARD_INBOX : p.kind === 'folder' ? (folders.get(p.folderId) ?? CARD_INBOX) : (decks.get(p.deckId) ?? ''));
+}
+
+function outcome(input: PlacesInput, result: AutoFillResult): FillOutcome {
+  const name = placeNamer(input);
+  const order = folderOrder(input.folders.folders).map((f) => f.id);
+  return {
+    result,
+    moves: result.moves,
+    text: (first) => autoFillNotice(first, result, name, order),
+    places: () => fillSources(result.moves, name, order),
+  };
 }
 
 /**
@@ -108,9 +139,10 @@ export class Copies {
         collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },
         tags: tags ?? EMPTY_TAGS,
         folders: folders ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null },
-        decks,
+        decks: [...decks, ...[...this.deletedHolds.values()].filter((h) => !decks.some((d) => d.id === h.id))],
         locks: locks ?? { schemaVersion: 3, updatedAt: '', locks: [] },
         catalog: result?.status === 'ok' ? result.catalog : null,
+        readOnlyDeckIds: this.deletedHolds.size ? new Set(this.deletedHolds.keys()) : undefined,
       };
     } catch {
       return null;
@@ -131,7 +163,73 @@ export class Copies {
       await this.write(input, result.moves);
       if (opts.major) this.app.majorAction();
     }
-    return { result, moves: result.moves };
+    return outcome(input, result);
+  }
+
+  /**
+   * SPEC-005 OWN-142 / SPEC-015 COPY-079 **Move here** (builder reading, *default, proposed*): moves up to the deck's
+   * missing count of card `cardKey` from one place into `deckId`, copy keys in take order (COPY-033 (b)), never an
+   * excluded copy (COPY-042), never out of a locked or read-only deck (COPY-022) and never into one (COPY-051). A
+   * copies-only change with the normal debounce (COPY-035 (f) reading). `taken` = 0 when nothing could move.
+   */
+  async moveHere(deckId: string, cardKey: CardKey, from: PlaceRef): Promise<{ taken: number; moves: CopyMove[] } | 'unavailable'> {
+    const input = await this.input();
+    if (!input) return 'unavailable';
+    const deck = input.decks.find((d) => d.id === deckId);
+    const locked = lockedDecks(input.locks, input.decks);
+    const blocked = (id: string) => locked.has(id) || !!input.readOnlyDeckIds?.has(id) || !input.decks.some((d) => d.id === id);
+    if (!deck || blocked(deckId) || (from.kind === 'deck' && (from.deckId === deckId || blocked(from.deckId)))) return { taken: 0, moves: [] };
+    const excluded = (ck: string) => excludingTags(input.tags, cardKey, ck).length > 0;
+    const held = Object.entries(deck.copies?.[cardKey] ?? {}).reduce((t, [ck, n]) => t + (excluded(ck) ? 0 : n), 0);
+    let missing = (deckNeeds(deck).get(cardKey) ?? 0) - held;
+    const counts = this.countsAt(input, cardKey, from);
+    const moves: CopyMove[] = [];
+    let taken = 0;
+    for (const ck of takeOrder(input.catalog, cardKey, Object.keys(counts))) {
+      if (missing <= 0) break;
+      if (excluded(ck)) continue;
+      const n = Math.min(missing, counts[ck] ?? 0);
+      if (n < 1) continue;
+      pushMove(moves, { cardKey, copyKey: ck, count: n, from, to: deckPlace(deckId) });
+      missing -= n;
+      taken += n;
+    }
+    if (moves.length) await this.write(input, moves);
+    return { taken, moves };
+  }
+
+  /** Copies of one card in one place, per copy key (Card Inbox is the remainder, COPY-003). */
+  private countsAt(input: PlacesInput, cardKey: CardKey, at: PlaceRef): Record<string, number> {
+    if (at.kind === 'folder') return { ...(input.folders.placements[at.folderId]?.[cardKey] ?? {}) };
+    if (at.kind === 'deck') return { ...(input.decks.find((d) => d.id === at.deckId)?.copies?.[cardKey] ?? {}) };
+    const owned = input.collection.cards[cardKey];
+    const out: Record<string, number> = {};
+    if (!owned) return out;
+    const by = owned.byPrinting ?? {};
+    let assigned = 0;
+    for (const [ck, n] of Object.entries(by)) {
+      out[ck] = n;
+      assigned += n;
+    }
+    if (owned.quantity > assigned) out['u'] = owned.quantity - assigned;
+    const minus = (rec: Record<string, number> | undefined) => {
+      for (const [ck, n] of Object.entries(rec ?? {})) out[ck] = (out[ck] ?? 0) - n;
+    };
+    for (const p of Object.values(input.folders.placements)) minus(p[cardKey]);
+    for (const d of input.decks) minus(d.copies?.[cardKey]);
+    for (const ck of Object.keys(out)) if (out[ck] < 1) delete out[ck];
+    return out;
+  }
+
+  // ---- COPY-055: a deleted deck keeps its copies until its 10 s Undo window ends.
+  private readonly deletedHolds = new Map<string, UserDeck>();
+  /** While a deleted deck's Undo window is open its copies are not free (auto-fill and Move here never take them). */
+  holdDeleted(deck: UserDeck): void {
+    this.deletedHolds.set(deck.id, deck);
+  }
+  /** The window ended (or Undo restored the deck): its copies are Card Inbox's (or the restored deck's) again. */
+  releaseDeleted(deckId: string): void {
+    if (this.deletedHolds.delete(deckId)) this.changed.next();
   }
 
   /**

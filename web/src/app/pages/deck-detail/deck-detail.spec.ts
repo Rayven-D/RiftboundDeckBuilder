@@ -777,12 +777,14 @@ describe('Deck detail (H-254)', () => {
       menuItem('Duplicate').click();
       await settle(h, 10);
       expect(TestBed.inject(Router).url).toBe(URL_);
-      expect(snack()).toBe('Deck duplicated.');
-      expect(text(snackAction())).toBe('Open');
+      // H-722 (COPY-038, OWN-146): the copy takes its own free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
+      expect(snack()).toMatch(/^Deck duplicated\. \d+ copies moved in from Card Inbox\.$/);
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button'));
+      expect(buttons.map((b) => text(b))).toEqual(['Open', 'Undo']);
       const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;
       expect(copy.duplicatedFrom).toBe(DETAIL_DECK_ID);
       expect([...new Set((await stores.locks.load())!.locks.map((l) => l.deckId))]).toEqual([DETAIL_DECK_ID]);
-      snackAction()!.click();
+      buttons[0].click();
       await settle(h);
       expect(TestBed.inject(Router).url).toBe(`/decks/${copy.id}`);
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo (copy)');
@@ -976,7 +978,7 @@ describe('Deck detail (H-254)', () => {
       await settle(h);
       expect(dialogEl()).toBeNull();
       expect((await stores.locks.load())!.locks).toEqual([]);
-      expect(snack()).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+      expect(snack()).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053 (H-722)
       expect(text(snackAction())).toBe('OK'); // H-680: no Undo, so only OK
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('false');
       expect(text(q(h, '.copies'))).toBe('23 of 23 copies available · 100%, 100 percent');
