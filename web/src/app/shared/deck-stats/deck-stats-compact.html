@@ -1,0 +1,32 @@
+<section class="mini" [attr.aria-labelledby]="uid + '-h'">
+  <div class="head">
+    <h2 class="title" [id]="uid + '-h'">Deck stats</h2>
+    <button type="button" class="expand" aria-haspopup="dialog" [attr.aria-describedby]="uid + '-h'" (click)="expand.emit()">
+      <app-icon name="open_in_full" />Expand
+    </button>
+  </div>
+  <p class="line">{{ summary() }}</p>
+
+  @if (ready(); as r) {
+    @if (hasEnergy()) {
+      <div class="energy">
+        <p class="visually-hidden">{{ energyText() }}</p>
+        <div class="bars" aria-hidden="true" [style.--cols]="bars().length">
+          @for (b of bars(); track b.label) {
+            <span class="col">
+              <span class="plot"><span class="bar" [class.bar--zero]="b.copies === 0" [style.height]="b.copies === 0 ? '1px' : 'max(2px, ' + b.height.toFixed(2) + '%)'"></span></span>
+              <span class="level">{{ b.label }}</span>
+            </span>
+          }
+        </div>
+      </div>
+    }
+    <p class="visually-hidden">{{ domainText() }}</p>
+    <div class="stack" aria-hidden="true">
+      @for (seg of r.distribution; track seg.label) {
+        @let f = fill(seg);
+        <span class="seg" [class]="'seg fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2" [style.flex-grow]="seg.copies" [attr.title]="seg.label"></span>
+      }
+    </div>
+  }
+</section>

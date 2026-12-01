@@ -64,6 +64,8 @@ export class DeckStatsSection implements OnDestroy {
   readonly stats = input.required<DeckStats | null>();
   /** The editor's closed-by-default disclosure (Brief H-731 §3.1, §5.2); Deck detail is always open (OWN-129). */
   readonly disclosure = input(false);
+  /** Inside the Deck stats dialog (RJ 2026-12-01): no heading or card frame, the dialog supplies both. */
+  readonly embedded = input(false);
 
   protected readonly text = STATS_TEXT;
   protected readonly outsideNote = OUTSIDE_NOTE;

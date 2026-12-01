@@ -1,4 +1,4 @@
-<section class="stats" [class.stats--disclosure]="disclosure()" [attr.aria-labelledby]="uid + '-h'">
+<section class="stats" [class.stats--disclosure]="disclosure()" [class.stats--embedded]="embedded()" [attr.aria-labelledby]="embedded() ? null : uid + '-h'">
   @if (disclosure()) {
     <!-- Brief H-731 §3.1: the editor's disclosure header, closed by default (DECK-145). -->
     <h2 class="disclosure-h" [id]="uid + '-h'">
@@ -10,8 +10,8 @@
         <app-icon name="expand_more" class="chevron" />
       </button>
     </h2>
-  } @else {
-    <!-- OWN-129 (RJ 2026-11-30, H-725): always open on Deck detail, no disclosure. -->
+  } @else if (!embedded()) {
+    <!-- OWN-129 (RJ 2026-11-30, H-725): always open, no disclosure. -->
     <h2 class="title plain-title" [id]="uid + '-h'">Deck stats</h2>
   }
 

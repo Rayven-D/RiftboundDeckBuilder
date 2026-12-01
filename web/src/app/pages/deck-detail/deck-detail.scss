@@ -71,7 +71,9 @@ p {
 
 .deck-header,
 .header-top,
-.header-main {
+.header-main,
+.header-body,
+.header-info {
   display: grid;
   gap: var(--space-2);
 }
@@ -95,6 +97,28 @@ p {
     flex: 1 1 20rem;
     min-width: 0;
   }
+
+  // RJ 2026-12-01: the compact Deck stats right of the deck info; it drops under it when both don't fit.
+  .header-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-3) var(--space-6);
+  }
+
+  .header-info {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+
+  .header-stats {
+    flex: 0 1 20rem;
+    min-width: 16rem;
+  }
+}
+
+.header-stats {
+  margin-top: var(--space-1);
 }
 
 // H-662 / H-668: the deck name, its lock toggle and More actions on one row that never wraps: the toggle and More keep

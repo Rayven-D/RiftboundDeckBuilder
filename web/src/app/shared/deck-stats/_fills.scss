@@ -1,0 +1,74 @@
+/* Brief H-731 §2: the category fills and swatches, shared by the Deck stats section and its compact header card. */
+/* The host sets --chart-ink (the surface underneath). */
+
+/* §2: fills. --c1 / --c2 are the category colours; the ink is the surface underneath. */
+.fill {
+  background: var(--c1);
+}
+
+.fill--diag-f {
+  background: repeating-linear-gradient(135deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--diag-b {
+  background: repeating-linear-gradient(45deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--dots {
+  background:
+    radial-gradient(circle, var(--chart-ink) 0 1px, transparent 1.6px) 0 0 / 6px 6px,
+    var(--c1);
+}
+
+.fill--cross {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 6.5px, var(--chart-ink) 6.5px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 6.5px, var(--chart-ink) 6.5px 8px),
+    var(--c1);
+}
+
+.fill--hstripes {
+  background: repeating-linear-gradient(0deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--vstripes {
+  background: repeating-linear-gradient(90deg, var(--c1) 0 4px, var(--chart-ink) 4px 6px);
+}
+
+.fill--checker {
+  background: conic-gradient(var(--chart-ink) 25%, var(--c1) 0 50%, var(--chart-ink) 0 75%, var(--c1) 0) 0 0 / 6px 6px;
+}
+
+.fill--bigdots {
+  background:
+    radial-gradient(circle, var(--chart-ink) 0 1.5px, transparent 2px) 0 0 / 10px 10px,
+    var(--c1);
+}
+
+.fill--bands {
+  background: repeating-linear-gradient(135deg, var(--c1) 0 4px, var(--c2) 4px 8px);
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.swatch--md {
+  width: 14px;
+  height: 14px;
+}
+
+/* A hard diagonal split for the two-domain swatch (OWN-136 (b)). */
+.swatch.fill--bands {
+  background: linear-gradient(135deg, var(--c1) 0 50%, var(--c2) 50% 100%);
+}
+
+/* §3.5: a 1 px ink divider on each segment (a 2 px visible gap between neighbours). */
+.seg {
+  box-shadow: inset 0 0 0 1px var(--chart-ink);
+}

@@ -26,6 +26,7 @@ import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { StyleguideDecks } from './decks-preview';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 
@@ -56,6 +57,7 @@ interface SampleCard {
     CollectionTile,
     StyleguideDecks,
     DeckStatsSection,
+    DeckStatsCompact,
   ],
   template: `
     <p class="page-eyebrow sample">Component preview · sample data, not real cards</p>
@@ -127,6 +129,14 @@ interface SampleCard {
     <!-- H-730: SPEC-005 OWN-129…137 on the AC 54 fixture deck (no real card data has energy, might or domains yet). -->
     <section class="stats-preview" aria-labelledby="sg-stats">
       <h2 id="sg-stats" class="zone">Deck stats (H-730, fixture values)</h2>
+      <h3 class="sub">Deck detail header card (RJ 2026-12-01; Expand opens the full stats in a dialog)</h3>
+      <div class="stats-compact-row">
+        <app-deck-stats-compact id="sg-stats-compact" [stats]="statsSample" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="statsLive" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="statsEmpty" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="null" (expand)="openStats()" />
+      </div>
+      <h3 class="sub">Full section (the dialog's content)</h3>
       <app-deck-stats id="sg-stats-open" [stats]="statsSample" />
       <h3 class="sub">Editor disclosure (DECK-145)</h3>
       <app-deck-stats id="sg-stats-editor" [stats]="statsSample" [disclosure]="true" />
@@ -260,6 +270,12 @@ interface SampleCard {
     .collection-preview {
       margin-top: var(--space-7);
     }
+    .stats-compact-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(16rem, 20rem));
+      gap: var(--space-4);
+      align-items: start;
+    }
     .stats-preview app-deck-stats {
       margin-bottom: var(--space-4);
     }
@@ -296,6 +312,9 @@ export class StyleguidePage {
       Object.values(statsFixtureCatalog().cards).map((c) => [c.cardKey, { ...c, domains: null, stats: { energy: null, might: null, cost: null, power: null } }]),
     ),
   );
+  protected openStats(): void {
+    openDeckStats(this.dialog, signal(this.statsSample));
+  }
   protected readonly statsEmpty = computeDeckStats({ ...statsFixtureDeck(), champion: null, main: [] }, statsFixtureCatalog().cards);
 
   protected readonly cards: readonly SampleCard[] = [

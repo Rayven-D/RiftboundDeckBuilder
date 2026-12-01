@@ -1,7 +1,7 @@
 /**
  * H-730: SPEC-005 OWN-129…136 (ACs 54, 55, 58) in a real browser. jsdom has no layout, so the unit tests can't see
- * that the section is open at each width, sits between the toolbar and the Legend, fits a phone without sideways
- * scroll, or that the tooltip stays on screen and off its bar.
+ * where the compact header card sits at each width (RJ 2026-12-01: the full section moved into a dialog), that it
+ * fits a phone without sideways scroll, or that the tooltip stays on screen and off its bar.
  *
  * Deck detail runs on the Large test set, whose generated cards have no energy, might or domains (like the live
  * payload, OWN-139). The chart with fixture values (AC 54's deck) is checked on the component preview `/styleguide`.
@@ -37,29 +37,40 @@ async function noSideScroll(page: Page): Promise<void> {
 }
 
 for (const { name, width, height } of WIDTHS) {
-  test(`OWN-129 / AC 54: Deck detail shows Deck stats expanded with no control that collapses it (${name})`, async ({ page }) => {
+  test(`RJ 2026-12-01: Deck detail shows a compact Deck stats card in the header; Expand opens the full stats (${name})`, async ({ page }) => {
     await blockFirebase(page.context());
     await page.setViewportSize({ width, height });
     await seedStorage(page, seed);
     await page.goto(`/decks/${OPEN_DECK_ID}`);
-    const stats = page.locator('app-deck-stats');
-    await expect(stats).toBeVisible();
-    await expect(stats.locator('h2')).toHaveText('Deck stats');
+    const card = page.locator('app-deck-stats-compact');
+    await expect(card).toBeVisible();
+    await expect(card.locator('h2')).toHaveText('Deck stats');
+    await expect(page.locator('main app-deck-stats')).toHaveCount(0);
+    // Right of the deck info from 40rem, under it on phones; always above the section bar.
+    const info = (await page.locator('.header-info').boundingBox())!;
+    const box = (await card.boundingBox())!;
+    const bar = (await page.locator('.deck-bar').boundingBox())!;
+    if (width >= 640) expect(box.x).toBeGreaterThanOrEqual(info.x + info.width - 1);
+    else expect(box.y).toBeGreaterThanOrEqual(info.y + info.height - 1);
+    expect(bar.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
+    expect(box.height).toBeLessThanOrEqual(160);
+    await noSideScroll(page);
+
+    await card.getByRole('button', { name: 'Expand' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    const stats = dialog.locator('app-deck-stats');
+    await expect(dialog.locator('h2')).toHaveText('Deck stats');
     await expect(stats.locator('.body')).toBeVisible();
     await expect(stats.locator('.disclosure')).toHaveCount(0);
-    // The only expandable control in the section is Show as table.
-    await expect(stats.locator('[aria-expanded]')).toHaveCount(1);
-    await expect(stats.locator('[aria-expanded]')).toHaveText('Show as table');
     // OWN-139: the test cards carry no energy, might or domains yet, so the section shows the OWN-137 messages.
     await expect(stats.locator('.energy .note')).toHaveText("Energy isn't in the card data yet.");
     await expect(stats.locator('.might-none')).toHaveText('Not in the card data yet.');
-    // Between the toolbar (section bar) and the Legend section.
-    const bar = (await page.locator('.deck-bar').boundingBox())!;
-    const box = (await stats.boundingBox())!;
-    const legend = (await page.locator('#section-legend').boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-    expect(legend.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
-    await noSideScroll(page);
+    const d = (await dialog.boundingBox())!;
+    expect(d.x).toBeGreaterThanOrEqual(0);
+    expect(d.x + d.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Expand' })).toBeFocused();
   });
 }
 
