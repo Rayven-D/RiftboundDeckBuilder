@@ -77,6 +77,7 @@ import { PageFab } from '../../shared/page-fab';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /** SPEC-005 OWN-008 (v0.7) empty state. */
 export const DECKS_EMPTY = {
@@ -682,14 +683,10 @@ export class DecksPage {
     if (this.guest()) return; // H-679: imports stay sign-in only
     const opener = dialogOpener(this.doc);
     const deckCommitter = this.deckImport;
-    const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(ImportDialog, {
-      ...DIALOG_MOTION,
-      data: file ? { kind: 'deck', file, deckCommitter } : { kind: 'deck', deckCommitter },
-      width: '40rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'textarea',
-      restoreFocus: false,
-    });
+    const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(
+      ImportDialog,
+      dialogConfig('large', { data: file ? { kind: 'deck', file, deckCommitter } : { kind: 'deck', deckCommitter }, autoFocus: 'textarea', restoreFocus: false }),
+    );
     ref.afterClosed().subscribe(() => {
       if (this.destroyed) return;
       afterNextRender(

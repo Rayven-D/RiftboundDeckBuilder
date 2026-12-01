@@ -97,7 +97,6 @@ import { TEST_DATA_ENABLED } from '../../core/test-data/test-data-flag';
 import { GuestTestData } from '../../core/test-data/guest-test-data';
 import { loadTestData, removeTestData } from '../../core/test-data/test-data-ops';
 import { TestLoadDialog, TestLoadDialogData, TestLoadOutcome, confirmTestData } from './test-data-dialogs';
-import { DIALOG_MOTION } from '../../shared/motion';
 import { Title } from '@angular/platform-browser';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { computePlaces } from '../../core/copies/copies';
@@ -140,6 +139,7 @@ import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../s
 import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
 import { DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult } from '../../shared/collection/delete-copies-dialog';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -1082,13 +1082,7 @@ export class CollectionPage {
   /** COPY-010: New folder; the app opens it (empty state) with "Folder created." (Brief H-707 §4, default, proposed). */
   protected openNewFolder(): void {
     if (this.atFolderLimit() || !this.places()) return;
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, {
-      ...DIALOG_MOTION,
-      data: { folders: this.folders() ?? [] },
-      width: '28rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'input',
-    });
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folders: this.folders() ?? [] }, autoFocus: 'input' }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
       try {
@@ -1107,13 +1101,7 @@ export class CollectionPage {
   protected editFolder(): void {
     const f = this.currentFolder();
     if (!f) return;
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, {
-      ...DIALOG_MOTION,
-      data: { folder: f, folders: this.folders() ?? [] },
-      width: '28rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'input',
-    });
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folder: f, folders: this.folders() ?? [] }, autoFocus: 'input' }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
       try {
@@ -1194,13 +1182,7 @@ export class CollectionPage {
       destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
     };
     if (data.sources.length === 0) return;
-    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, {
-      ...DIALOG_MOTION,
-      data,
-      width: '30rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'first-tabbable',
-    });
+    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, dialogConfig('medium', { data }));
     ref.afterClosed().subscribe((moves) => {
       if (moves?.length) void this.runMove(moves, tile.name);
     });
@@ -1257,13 +1239,10 @@ export class CollectionPage {
         count: r.count,
       }));
     if (!sources.length) return;
-    const ref = this.dialog.open<DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult>(DeleteCopiesDialog, {
-      ...DIALOG_MOTION,
+    const ref = this.dialog.open<DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult>(DeleteCopiesDialog, dialogConfig('small', {
       data: { cardName: tile.name, sources, fixed: sel.kind === 'none' || sel.kind === 'folder' },
-      width: '28rem',
-      maxWidth: 'calc(100vw - 2rem)',
       ariaLabelledBy: 'delete-copies-q',
-    });
+    }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
       let done;
@@ -1308,8 +1287,7 @@ export class CollectionPage {
       .filter((t) => ids.has(t.entryId))
       .map((t) => ({ cardKey: t.cardKey, copyKey: copyKeyOf(t.entryId), label: `${t.name} · ${t.printingLabel}`, max: t.count }));
     if (!items.length) return;
-    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, {
-      ...DIALOG_MOTION,
+    const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, dialogConfig('medium', {
       data: {
         cardName: '',
         cardKey: items[0].cardKey,
@@ -1320,10 +1298,7 @@ export class CollectionPage {
         printingLabel: (ck) => ck,
         destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
       },
-      width: '30rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'first-tabbable',
-    });
+    }));
     ref.afterClosed().subscribe(async (moves) => {
       if (!moves?.length) return;
       await this.runMove(moves, items.length === 1 ? (this.view()?.cards.get(items[0].cardKey)?.name ?? null) : null);
@@ -1356,14 +1331,10 @@ export class CollectionPage {
     }
     const opener = dialogOpener(document);
     const committer = this.importer;
-    const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(ImportDialog, {
-      ...DIALOG_MOTION,
-      data: file ? { kind: 'collection', file, committer } : { kind: 'collection', committer },
-      width: '40rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'textarea',
-      restoreFocus: false,
-    });
+    const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(
+      ImportDialog,
+      dialogConfig('large', { data: file ? { kind: 'collection', file, committer } : { kind: 'collection', committer }, autoFocus: 'textarea', restoreFocus: false }),
+    );
     ref.afterClosed().subscribe(async (result) => {
       if (this.destroyed) return;
       // IMP-072: a written commit stays here; the list (or, after the first import, the grid that replaced the empty
@@ -1394,14 +1365,7 @@ export class CollectionPage {
       replacing: this.testData(),
       load: (set) => this.runTestLoad(set),
     };
-    const ref = this.dialog.open<TestLoadDialog, TestLoadDialogData, boolean>(TestLoadDialog, {
-      ...DIALOG_MOTION,
-      data,
-      width: '32rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'first-tabbable',
-      restoreFocus: false,
-    });
+    const ref = this.dialog.open<TestLoadDialog, TestLoadDialogData, boolean>(TestLoadDialog, dialogConfig('medium', { data, restoreFocus: false }));
     this.dialogOpen = true;
     ref.afterClosed().subscribe((ok) => {
       this.dialogOpen = false;

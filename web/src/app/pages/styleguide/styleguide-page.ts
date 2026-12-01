@@ -25,6 +25,7 @@ import { CardTile } from '../../shared/deck/card-tile';
 import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { StyleguideDecks } from './decks-preview';
+import { StyleguideDialogs } from './dialog-samples';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
 import { computeDeckStats } from '../../core/decks/deck-stats';
@@ -58,6 +59,7 @@ interface SampleCard {
     StyleguideDecks,
     DeckStatsSection,
     DeckStatsCompact,
+    StyleguideDialogs,
   ],
   template: `
     <p class="page-eyebrow sample">Component preview · sample data, not real cards</p>
@@ -100,6 +102,12 @@ interface SampleCard {
         <button matButton type="button">Cancel</button>
         <button matButton="filled" type="button" class="danger">Delete account</button>
       </div>
+    </section>
+
+    <!-- RJ 2026-12-01: every plain dialog is built in the shared shell; yes / no questions use the confirm dialog. -->
+    <section class="dialogs-preview" aria-labelledby="sg-dialogs">
+      <h2 id="sg-dialogs" class="zone">Dialogs (shell, confirm, sizes)</h2>
+      <app-styleguide-dialogs />
     </section>
 
     <section aria-labelledby="zone-main">

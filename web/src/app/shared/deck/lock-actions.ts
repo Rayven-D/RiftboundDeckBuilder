@@ -27,8 +27,7 @@ import { Icon } from '../icon';
 import { noticeOptions } from '../sync/notice';
 import { LOCK_TEXT, cantLockDeckNotice, cantLockReasonNotice, deckLockCheck, lockedInNotice, unlockedNotice } from './deck-locks';
 import { DeckLocks } from './deck-locks.service';
-import { LockInDialog, LockInDialogData } from './lock-in-dialog';
-import { DIALOG_MOTION } from '../motion';
+import { openLockInDialog } from './lock-in-dialog';
 
 let nextId = 0;
 
@@ -298,13 +297,7 @@ export class LockActions {
   protected async lockIn(): Promise<void> {
     if (this.saving() || !this.check().ok) return;
     const deck = this.deck();
-    const ref = this.dialog.open<LockInDialog, LockInDialogData, boolean>(LockInDialog, {
-      ...DIALOG_MOTION,
-      data: { deckName: deck.name, others: null },
-      width: 'min(28rem, calc(100vw - 2 * var(--content-gutter)))',
-      maxWidth: '100vw',
-      autoFocus: '.confirm',
-    });
+    const ref = openLockInDialog(this.dialog, { deckName: deck.name, others: null });
     const ok = (await firstValueFrom(ref.afterClosed())) === true;
     if (!ok) return;
     await this.save(() => this.locks.lockDeck(deck), lockedInNotice(deck.name));

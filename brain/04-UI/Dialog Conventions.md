@@ -1,0 +1,53 @@
+---
+tags: [ui, dialogs, conventions]
+updated: 2026-12-01
+status: built, conventions *default, proposed*
+---
+# Dialog Conventions
+
+> **Summary.** RJ 2026-12-01 (chat): "yes let's centralize common components like dialogs, so stylings can be consistent".
+> Every plain dialog is built in one shared frame, `DialogShell`; every yes / no question is the shared
+> `ConfirmDialog`; widths come from four named sizes. Code: `web/src/app/shared/dialog/`. Previewed on `/styleguide`
+> ("Dialogs"). The conventions below were picked by the builder from what most dialogs already did: **all
+> *default, proposed*, for RJ to confirm.** Spec text: H-762.
+
+## The parts
+| Part | File | What it gives |
+|---|---|---|
+| `DialogShell` (`<app-dialog-shell>`) | `dialog-shell.ts` | Material's `mat-dialog-title`, `mat-dialog-content`, `mat-dialog-actions` (end-aligned) around projected content and a `[dialogActions]` slot. Inputs: `title`, `closeButton` (✕), `form` (+ `submitted`, `nativeValidation`), `stackActions`. Takes no box (`display: contents`). |
+| `ConfirmDialog`, `openConfirmDialog`, `confirmDialog` | `confirm-dialog.ts` | Title, optional body and muted note, way-out label (default Cancel), action label, `danger`, `focus` ('cancel' default / 'confirm'). `role="alertdialog"`, small size. Closes `true` (action), `false` (way out), nothing (Escape, Back, backdrop). |
+| `DIALOG_WIDTH`, `dialogConfig(size, config)` | `dialog-sizes.ts` | The dialog motion, the size's width, `maxWidth: calc(100vw - 2rem)`, `autoFocus: 'first-tabbable'` (overridable). |
+
+`AppDialog` (RJ 2026-12-01, PR #156) still gives every dialog Back-to-close and the phone bottom sheet; it finds the
+shell's Material title and content for its drag zones, so nothing changed there.
+
+## Conventions (*default, proposed*)
+1. **Sizes:** `small` 28rem (confirmations, one-field forms), `medium` 32rem (a few fields or short information),
+   `large` 40rem (pasted text: the import dialogs), `wide` 52rem (charts and tables: Deck stats). 30rem (Account
+   Information, Move) became medium; Sign in, Sign out and Delete account, which had no width, got medium / small /
+   medium.
+2. **Action order:** at the end, the way out first (Cancel / Close / Not now / Keep editing), other choices next, the
+   main action **last**.
+3. **Emphasis:** the way out is a **text** button; other choices **outlined**; the main action **filled**, with
+   `class="danger"` when it deletes or discards. The editor's Keep editing / Reload / Cancel were outlined: now text,
+   like every other way out.
+4. **A dialog with only Close:** kept as built (Rule check and Deck stats: filled Close; Account Information and Sign
+   in: text Close). *Open question for RJ:* one style for a lone Close (text is the proposal).
+5. **✕:** only on dialogs with no Cancel or Close in their actions. No plain dialog has one today, so none was added.
+6. **Confirmations** are `alertdialog`s. Focus starts on the way out, except where the spec says otherwise (Lock in:
+   the action, SHARE-029 d).
+7. **Forms** in a dialog use `form` on the shell: content and actions share one `<form novalidate>`; Rename keeps the
+   browser's own checks (`nativeValidation`, its Source link is `type="url"`).
+
+## What uses what
+- **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,
+  TEST-050, TEST-032), the editor's Discard changes, Overwrite or reload, Restore version (DECK-120, DECK-094, DECK-132).
+- **DialogShell:** Sign in, Finish signing in, Sign out (`stackActions` while the unsynced warning shows), Delete
+  account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, New / Edit folder, Move,
+  Delete copies (no title: named by its question), the import Replace / Undo confirmation with its removal step.
+- **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor
+  sheets, card filters, place rail: own layout and Back handling, per the brief); the phone Deck filters dialog
+  (full-screen with a sticky footer, own head); the import dialog (`ImportDialog`: full-screen on phones with pinned
+  actions and several content states styled by class; it uses the `large` size now).
+- Sign out and Delete copies were listed as confirm-style; they have states a yes / no question can't hold (Sync now,
+  the copies stepper), so they use the shell with the same button rules.

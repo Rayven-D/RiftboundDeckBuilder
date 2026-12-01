@@ -1,10 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { PlaceRef } from '../../core/copies/types';
 import { Icon } from '../icon';
 import { copiesText } from './collection-view';
 import { deleteCopiesQuestion } from './places-view';
+import { DialogShell } from '../dialog/dialog-shell';
 
 export interface DeleteCopiesData {
   readonly cardName: string;
@@ -25,9 +26,9 @@ export interface DeleteCopiesResult {
  */
 @Component({
   selector: 'app-delete-copies-dialog',
-  imports: [MatDialogContent, MatDialogActions, MatButton, MatIconButton, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, Icon],
   template: `
-    <mat-dialog-content>
+    <app-dialog-shell>
       <p class="question" id="delete-copies-q">{{ question() }}</p>
       @if (!data.fixed && data.sources.length > 1) {
         <div class="row">
@@ -56,11 +57,11 @@ export interface DeleteCopiesResult {
           </div>
         </div>
       }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" class="cancel" cdkFocusInitial (click)="ref.close()">Cancel</button>
-      <button matButton="filled" type="button" class="danger" (click)="confirm()">Delete</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" class="cancel" cdkFocusInitial (click)="ref.close()">Cancel</button>
+        <button matButton="filled" type="button" class="danger" (click)="confirm()">Delete</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .question {

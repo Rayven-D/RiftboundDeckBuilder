@@ -32,7 +32,7 @@ import {
 } from './sync-dialogs';
 import { AccountTab } from './account-tab';
 import { SyncService, refocusAfterDialog } from './sync.service';
-import { DIALOG_MOTION } from '../../shared/motion';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /** A gap larger than this is a real layout choice (a push to stay on screen), not the scrollbar-gutter mismatch. */
 const MAX_EDGE_CORRECTION = 32;
@@ -447,13 +447,7 @@ export class AccountMenu {
       editUsername: (opener) => this.editUsername(opener),
       deleteAccount: (opener) => this.openDelete(opener),
     };
-    const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, {
-      ...DIALOG_MOTION,
-      data,
-      autoFocus: 'first-tabbable',
-      restoreFocus: trigger ?? true,
-      width: '30rem',
-    });
+    const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     this.infoRef = ref;
     ref.afterClosed().subscribe(() => {
       if (this.infoRef === ref) this.infoRef = null;
@@ -471,13 +465,7 @@ export class AccountMenu {
       ready: this.sync.accountReady,
       save: (v) => this.sync.saveUsername(v),
     };
-    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, {
-      ...DIALOG_MOTION,
-      data,
-      autoFocus: false,
-      restoreFocus: opener,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, dialogConfig('small', { data, autoFocus: false, restoreFocus: opener }));
     await firstValueFrom(ref.afterClosed());
     refocusAfterDialog(opener);
   }
@@ -494,7 +482,7 @@ export class AccountMenu {
       online: this.sync.online,
       syncNow: () => this.sync.syncNow(),
     };
-    const ref = this.dialog.open(SignOutDialog, { ...DIALOG_MOTION, data, autoFocus: 'first-tabbable', restoreFocus: trigger ?? true });
+    const ref = this.dialog.open(SignOutDialog, dialogConfig('small', { data, restoreFocus: trigger ?? true }));
     const signOut = (await firstValueFrom(ref.afterClosed())) === true;
     refocusAfterDialog(trigger);
     if (!signOut) return;
@@ -516,7 +504,7 @@ export class AccountMenu {
     };
     const ref = this.dialog.open<DeleteAccountDialog, DeleteAccountDialogData, DeleteAccountDialogResult>(
       DeleteAccountDialog,
-      { ...DIALOG_MOTION, data, autoFocus: 'first-tabbable', restoreFocus: opener },
+      dialogConfig('medium', { data, restoreFocus: opener }),
     );
     const result = await firstValueFrom(ref.afterClosed());
     if (result === 'sign-out') {
