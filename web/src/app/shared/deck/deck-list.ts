@@ -1,8 +1,9 @@
+import type { StoredFolders } from '../storage/records';
 import {
   type BanListFile,
   type CollectionCatalogView,
   type CollectionOwnership,
-  type NameLock,
+  type AnyLock,
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
@@ -15,7 +16,7 @@ import {
   type StoredTags,
   type UserDeck,
   computeDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   summarizeDeck,
 } from '../../core/decks';
 import type { LegalityData } from '../../core/legality/types';
@@ -189,7 +190,9 @@ export interface DeckListInput {
   /** Every deck in the store: readable ones and newer-schema ones shown read-only (DECK-091, OWN-064). */
   readonly decks: readonly UserDeck[];
   /** null = lock store unreadable (SHARE-061). */
-  readonly locks: readonly NameLock[] | null;
+  readonly locks: readonly AnyLock[] | null;
+  /** SPEC-015 folders record (null / absent = none yet or unreadable); once migrated, available = held (OWN-140). */
+  readonly folders?: StoredFolders | null;
   /** null = the collection or the tags couldn't be read (OWN-062). A missing record is an empty one, not null. */
   readonly collection: {
     readonly collection: StoredCollection;
@@ -222,7 +225,7 @@ export function buildDeckList(input: DeckListInput): DeckListModel {
   let pool: SharedPool | null = null;
   if (input.collection && input.catalog) {
     const ownershipInput: DeckOwnershipInput = { ...input.collection, catalog: input.catalog };
-    pool = computeSharedPool({ decks: input.decks, locks: input.locks, ownership: ownershipInput });
+    pool = computeDeckPool({ decks: input.decks, locks: input.locks, folders: input.folders, ownership: ownershipInput });
     ownership = { status: 'ok', input: ownershipInput, shared: pool };
   } else {
     ownership = { status: 'unavailable', locks: input.locks };

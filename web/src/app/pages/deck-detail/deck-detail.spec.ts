@@ -16,7 +16,6 @@ import type { CollectionCatalogView, NameLock, TournamentDeckSource, UserDeck } 
 import type { LegalityData } from '../../core/legality/types';
 import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, deckOf, formatInput } from '../../shared/deck-detail/format-fixtures';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
-import { AppStores } from '../../core/storage/app-stores';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
@@ -78,7 +77,7 @@ async function setup(url: string, s: Setup = {}) {
   const catalog = s.catalog ?? DETAIL_CATALOG;
   if (s.owned !== null) await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? DETAIL_OWNED }).collection);
   if (s.locks || s.nameLocks)
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: [...(s.locks ?? []).flatMap((id) => lock(id)), ...(s.nameLocks ?? [])] });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: [...(s.locks ?? []).flatMap((id) => lock(id)), ...(s.nameLocks ?? [])] });
   if (s.corruptCollection) backend.set(STORAGE_KEYS.collection, '{not json');
   for (const [k, v] of Object.entries(s.raw ?? {})) backend.set(k, v);
   device = { ...(s.device ?? {}) };
@@ -746,7 +745,7 @@ describe('Deck detail (H-254)', () => {
       expect(stored).toMatchObject({ name: 'Kennen budget', notes: 'Budget list', schemaVersion: 1 });
       expect(JSON.stringify(stored.source)).toBe(JSON.stringify(TOURNAMENT));
       expect(stored.updatedAt > deck.updatedAt).toBe(true);
-      expect((await stores.locks.load())!.locks).toEqual(lock(DETAIL_DECK_ID));
+      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, lockedAt: '2026-11-23T10:00:00Z' }]);
       expect(text(q(h, 'h1'))).toBe('Kennen budget');
       expect(text(q(h, '.description-text'))).toBe('Budget list');
       expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in · 100%, 100 percent');
@@ -1059,7 +1058,7 @@ describe('Deck detail (H-254)', () => {
       desc.dispatchEvent(new Event('input'));
       Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Save')!.click();
       await settle(h, 10);
-      expect((await stores.locks.load())!.locks).toEqual(lock(DETAIL_DECK_ID));
+      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, lockedAt: '2026-11-23T10:00:00Z' }]);
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('true');
       expect(headerText(h)).not.toContain('Locked in on');
 
@@ -1319,174 +1318,8 @@ describe('Deck detail (H-254)', () => {
     });
   });
 
-  describe('H-665 card-name locks on Deck detail (SPEC-008 SHARE-080…094, ACs 25 to 35; SPEC-005 OWN-121, AC 41)', () => {
-    // Tempo needs Lightning Rush ×3 and Gust ×2, both fully owned (SPEC-005 AC 41's Hextech Ray / Gust example).
-    const tempo = () =>
-      makeDeck(DETAIL_DECK_ID, 'Kennen Tempo', {
-        main: [
-          ['Lightning Rush', 3],
-          ['The Empyrean', 2],
-        ],
-      });
-    const owned = { 'Lightning Rush': 3, 'The Empyrean': 2 };
-    const ray = (at = '2026-11-26T10:00:00Z') => ({ deckId: DETAIL_DECK_ID, cardKey: 'lightning rush', lockedAt: at });
-    const toggle = (h: RouterTestingHarness) => root(h).querySelector<HTMLButtonElement>('.title-row app-lock-actions button.lock-toggle')!;
-    const nameButton = () => document.querySelector<HTMLButtonElement>('mat-dialog-container app-name-lock-action button')
-      ?? document.querySelector<HTMLButtonElement>('app-name-lock-action button');
-    const open = async (h: RouterTestingHarness, id: string) => {
-      tile(h, id).click();
-      await settle(h);
-    };
-
-    it('SPEC-005 AC 41 / SPEC-008 AC 35 (SHARE-094, OWN-121): a locked name\'s tile and row show only a small lock icon and "3 of 3 locked in"; no Lock button on them; the accessible name adds "Locked in this deck"', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, nameLocks: [ray()], width: 'phone' });
-      const lr = tile(h, 'main:lightning rush');
-      expect(lr.querySelector('[data-name-lock]')).not.toBeNull();
-      expect(text(lr.querySelector('app-ownership-chip'))).toBe('3 of 3 locked in');
-      expect(lr.getAttribute('aria-label')).toBe('Lightning Rush, Main Deck, 3 of 3 locked in, Locked in this deck, ban status unknown');
-      expect(lr.querySelector('button, app-name-lock-action')).toBeNull();
-      expect(text(lr)).not.toMatch(/Locked in this deck|Lock these|Unlock these/);
-      const emp = tile(h, 'main:the empyrean');
-      expect(emp.querySelector('[data-name-lock]')).toBeNull();
-      expect(text(emp.querySelector('app-ownership-chip'))).toBe('2 of 2 available');
-      // The deck is not locked: the header toggle is open, no badge, never "cards short".
-      expect(toggle(h).getAttribute('aria-label')).toBe('Lock deck');
-      expect(q(h, 'app-lock-badge')).toBeNull();
-      expect(root(h).textContent).not.toContain('cards short');
-      expect(qa(h, 'app-name-lock-action')).toHaveLength(0); // the control is only in the dialog / panel
-      // List view: the same icon, no other lock text.
-      qa(h, '.view-toggle button')[1].click();
-      await settle(h);
-      expect(tile(h, 'main:lightning rush').querySelector('[data-name-lock]')).not.toBeNull();
-      expect(tile(h, 'main:the empyrean').querySelector('[data-name-lock]')).toBeNull();
-    });
-
-    it('SPEC-008 AC 25 / SHARE-082: "Lock these copies" in the card dialog stores one NameLock with no confirmation and no snack bar; the control then reads "Unlock these copies"', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, width: 'phone' });
-      const major = vi.spyOn(TestBed.inject(AppStores), 'majorAction');
-      await open(h, 'main:lightning rush');
-      expect(text(nameButton())).toBe('Lock these copies');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, cardKey: 'lightning rush', lockedAt: expect.any(String) }]);
-      expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1); // no confirmation on top
-      expect(snack()).toBeNull();
-      expect(text(nameButton())).toBe('Unlock these copies');
-      expect(major).toHaveBeenCalledTimes(1); // SYNC-126 (a) 6
-      expect(text(dialogEl())).toContain('Locked in by this deck: 3');
-    });
-
-    it('SPEC-008 AC 27 / SHARE-083 / SHARE-029 (a): locking the last open name locks the deck: closed toggle, "Kennen Tempo is locked in."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, nameLocks: [ray()], width: 'phone' });
-      await open(h, 'main:the empyrean');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is locked in.');
-      expect(toggle(h).getAttribute('aria-label')).toBe('Unlock deck');
-      expect(toggle(h).getAttribute('aria-pressed')).toBe('true');
-    });
-
-    it('SPEC-008 AC 29 / SHARE-085: unlocking one name of a locked deck: "Kennen Tempo is no longer fully locked.", the deck opens, the other name keeps its lock', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, locks: [DETAIL_DECK_ID], width: 'phone' });
-      expect(toggle(h).getAttribute('aria-label')).toBe('Unlock deck');
-      await open(h, 'main:the empyrean');
-      expect(text(nameButton())).toBe('Unlock these copies');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is no longer fully locked.');
-      expect((await stores.locks.load())!.locks.map((l) => l.cardKey)).toEqual(['lightning rush']);
-      expect(toggle(h).getAttribute('aria-label')).toBe('Lock deck');
-      expect(tile(h, 'main:lightning rush').querySelector('[data-name-lock]')).not.toBeNull();
-      expect(tile(h, 'main:the empyrean').querySelector('[data-name-lock]')).toBeNull();
-    });
-
-    it('SPEC-008 AC 28 / SHARE-084: the deck toggle on a locked deck removes only that deck\'s name locks; another deck keeps its own', async () => {
-      const other = makeDeck('0b7c0000-0000-4000-8000-0000000000a2', 'Kennen Aggro', { main: [['Lightning Rush', 2]] });
-      const h = await setup(URL_, {
-        decks: [tempo(), other],
-        owned: { ...owned, 'Lightning Rush': 5 },
-        locks: [DETAIL_DECK_ID],
-        nameLocks: [{ deckId: other.id, cardKey: 'lightning rush', lockedAt: '2026-11-26T09:00:00Z' }],
-        width: 'phone',
-      });
-      toggle(h).click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
-      expect((await stores.locks.load())!.locks).toEqual([{ deckId: other.id, cardKey: 'lightning rush', lockedAt: '2026-11-26T09:00:00Z' }]);
-    });
-
-    it('SPEC-008 AC 26 / SHARE-081 / H-670: a name that is not fully available is not locked: the reason is visible text tied to the control, and a press shows "Can\'t lock. Missing 1 copy."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned: { 'Lightning Rush': 2, 'The Empyrean': 2 }, width: 'phone' });
-      await open(h, 'main:lightning rush');
-      const b = nameButton()!;
-      expect(b.getAttribute('aria-disabled')).toBeNull(); // H-670: operable, the notice is the feedback
-      const reason = document.getElementById(b.getAttribute('aria-describedby')!);
-      expect(text(reason)).toBe('Lock needs every copy available: 2 of 3');
-      b.click();
-      await settle(h, 6);
-      expect(snack()).toBe("Can't lock. Missing 1 copy.");
-      expect((await stores.locks.load())?.locks ?? []).toEqual([]);
-      expect(text(nameButton())).toBe('Lock these copies');
-    });
-
-    it('H-670 plural: a name missing 3 copies reads "Can\'t lock. Missing 3 copies."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned: { 'The Empyrean': 2 }, width: 'phone' });
-      await open(h, 'main:lightning rush');
-      nameButton()!.click();
-      await settle(h, 6);
-      expect(snack()).toBe("Can't lock. Missing 3 copies.");
-      expect(await stores.locks.load()).toBeNull();
-    });
-
-    describe('H-675 AC 40 / AC 41: the card dialog Lock control answers a blocked reason with "Cannot lock. <reason>."', () => {
-      const press = async (h: RouterTestingHarness, expected: string) => {
-        await open(h, 'main:lightning rush');
-        const b = nameButton()!;
-        expect(b.getAttribute('aria-disabled')).toBe('true');
-        expect(text(document.getElementById(b.getAttribute('aria-describedby')!))).toBe(expected);
-        b.click();
-        await settle(h, 6);
-      };
-
-      it('H-675 read-only deck: notice "Can’t lock. This deck is read-only", nothing locked', async () => {
-        const raw = { [`${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`]: JSON.stringify({ ...tempo(), schemaVersion: 2 }) };
-        const h = await setup(URL_, { decks: [], raw, owned, width: 'phone' });
-        await press(h, 'This deck is read-only');
-        expect(snack()).toBe("Can't lock. This deck is read-only.");
-        expect(await stores.locks.load()).toBeNull();
-      });
-
-      it('H-675 AC 40 locks unreadable: notice "Can’t lock. Locked decks could not be read", the record is unchanged', async () => {
-        const raw = { [STORAGE_KEYS.locks]: JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }) };
-        const h = await setup(URL_, { decks: [tempo()], owned, raw, width: 'phone' });
-        await press(h, 'Locked decks could not be read');
-        expect(snack()).toBe("Can't lock. Locked decks could not be read.");
-        expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
-      });
-
-      it('H-675 AC 41 saving: the control is aria-disabled and a press shows no notice', async () => {
-        const h = await setup(URL_, { decks: [tempo()], owned, width: 'phone' });
-        await open(h, 'main:lightning rush');
-        let release!: () => void;
-        vi.spyOn(stores.locks, 'save').mockImplementation(() => new Promise<void>((r) => (release = r)));
-        nameButton()!.click();
-        await settle(h, 3);
-        expect(nameButton()!.getAttribute('aria-disabled')).toBe('true');
-        document.querySelectorAll('mat-snack-bar-container').forEach((n) => n.remove());
-        nameButton()!.click();
-        await settle(h, 3);
-        expect(snack()).toBeNull();
-        release();
-        await settle(h, 3);
-      });
-    });
-
-    it('SHARE-094 (a) desktop: the per-name control is in the Card tab of the panel too, and only there', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned });
-      expect(qa(h, '.tabpanel app-name-lock-action')).toHaveLength(1);
-      expect(qa(h, 'app-deck-card-tile app-name-lock-action, app-deck-card-row app-name-lock-action')).toHaveLength(0);
-    });
-  });
+  // H-721: the H-665 card-name lock tests (SPEC-008 SHARE-080…094, OWN-121) are gone with the per-name locks
+  // (SPEC-015 COPY-050, SPEC-005 OWN-144: locks are per deck only).
   describe('formats (H-720: SPEC-005 OWN-149…151, ACs 65 to 67; SPEC-002 LEGAL-F08)', () => {
     const at = (iso: string) => {
       vi.useFakeTimers({ toFake: ['Date'] });

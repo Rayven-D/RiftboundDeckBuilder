@@ -4,15 +4,14 @@ import {
   type DeckOwnershipView,
   type IsoDateTime,
   type LockCheck,
+  type DeckLock,
   type LockLoss,
-  type NameLock,
   type NameLockCheck,
   type SharedPool,
   type StoredDeckLocks,
   type UserDeck,
   canLock,
   canLockName,
-  deckNeeds,
 } from '../../core/decks';
 
 /**
@@ -119,11 +118,11 @@ export function nameLockCheck(args: {
 }
 
 /**
- * Reads the stored name locks (SHARE-060): the list, `[]` when none is stored, or **null when the record is
- * unreadable or newer** (SHARE-061: counts then ignore every lock, a banner shows, Lock / Unlock are disabled, and
- * the record is never overwritten).
+ * Reads the stored deck locks (COPY-057): the list, `[]` when none is stored, or **null when the record is unreadable
+ * or newer** (COPY-102: no deck counts as locked, a banner shows, Lock / Unlock are disabled, and the record is never
+ * overwritten).
  */
-export async function readLocks(store: Pick<DeckLockStore, 'load'>): Promise<readonly NameLock[] | null> {
+export async function readLocks(store: Pick<DeckLockStore, 'load'>): Promise<readonly DeckLock[] | null> {
   try {
     return (await store.load())?.locks ?? [];
   } catch {
@@ -131,39 +130,24 @@ export async function readLocks(store: Pick<DeckLockStore, 'load'>): Promise<rea
   }
 }
 
-const record = (locks: NameLock[], now: IsoDateTime): StoredDeckLocks => ({ schemaVersion: 2, updatedAt: now, locks });
+const record = (locks: DeckLock[], now: IsoDateTime): StoredDeckLocks => ({ schemaVersion: 3, updatedAt: now, locks });
 
-/**
- * The record after the deck toggle locks a deck (SHARE-021, SHARE-084): a `NameLock` for every counted name of the
- * deck not locked yet, all with `lockedAt = now`; names already locked keep theirs (SHARE-022). Other decks unchanged.
- */
+/** The record after the deck toggle locks a deck (COPY-052, COPY-057): one `DeckLock { deckId, lockedAt: now }`. */
 export function withDeckLocked(stored: StoredDeckLocks | null, deck: UserDeck, now: IsoDateTime): StoredDeckLocks {
   const locks = stored?.locks ?? [];
-  const have = new Set(locks.filter((l) => l.deckId === deck.id).map((l) => l.cardKey));
-  const added = [...deckNeeds(deck).keys()].filter((k) => !have.has(k)).map((cardKey) => ({ deckId: deck.id, cardKey, lockedAt: now }));
-  return record([...locks, ...added], now);
+  if (locks.some((l) => l.deckId === deck.id)) return record([...locks], now);
+  return record([...locks, { deckId: deck.id, lockedAt: now }], now);
 }
 
-/** The record after unlocking a deck (SHARE-023, SHARE-084): every name lock of that deck and none of another. */
+/** The record after unlocking a deck (COPY-053): that deck's lock removed, every other kept. */
 export function withDeckUnlocked(stored: StoredDeckLocks | null, deckId: string, now: IsoDateTime): StoredDeckLocks {
   return record((stored?.locks ?? []).filter((l) => l.deckId !== deckId), now);
 }
 
-/** The record after locking one name (SHARE-082): one `NameLock { deckId, cardKey, lockedAt: now }`. */
-export function withNameLocked(stored: StoredDeckLocks | null, deckId: string, cardKey: CardKey, now: IsoDateTime): StoredDeckLocks {
-  const rest = (stored?.locks ?? []).filter((l) => !(l.deckId === deckId && l.cardKey === cardKey));
-  return record([...rest, { deckId, cardKey, lockedAt: now }], now);
-}
-
-/** The record after unlocking one name (SHARE-082, SHARE-085): that one name lock removed. */
-export function withNameUnlocked(stored: StoredDeckLocks | null, deckId: string, cardKey: CardKey, now: IsoDateTime): StoredDeckLocks {
-  return record((stored?.locks ?? []).filter((l) => !(l.deckId === deckId && l.cardKey === cardKey)), now);
-}
-
-/** The record after a confirmed removal (SHARE-088): exactly the name locks in `losses` removed, every other kept. */
+/** The record after a confirmed removal took copies from locked decks (COPY-056): those decks unlocked. */
 export function withoutLosses(stored: StoredDeckLocks | null, losses: readonly LockLoss[], now: IsoDateTime): StoredDeckLocks {
-  const gone = new Set(losses.map((l) => `${l.deckId}|${l.cardKey}`));
-  return record((stored?.locks ?? []).filter((l) => !gone.has(`${l.deckId}|${l.cardKey}`)), now);
+  const gone = new Set(losses.filter((l) => l.deckUnlocks).map((l) => l.deckId));
+  return record((stored?.locks ?? []).filter((l) => !gone.has(l.deckId)), now);
 }
 
 /** Load (an unreadable record throws and is never overwritten, SHARE-061), change, save; a failed save throws (SHARE-063). */

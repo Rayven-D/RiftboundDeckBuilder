@@ -50,12 +50,14 @@ import type {
   AccountDoc,
   AuthProviderInfo,
   AuthService,
+  CloudFolder,
   CloudLock,
   CloudTag,
   CollectionDoc,
   DeckDoc,
   DeckDocLive,
   DeleteAllResult,
+  FoldersDoc,
   LocksDoc,
   Ms,
   PullResult,
@@ -66,7 +68,13 @@ import type {
   StoredSyncLog,
   TagsDoc,
 } from '../../../shared/sync/sync-types';
-import { PROVIDER_LABELS, RemoteError, enabledProviders, isTagTombstone } from '../../../shared/sync/sync-types';
+import {
+  PROVIDER_LABELS,
+  RemoteError,
+  enabledProviders,
+  isFolderTombstone,
+  isTagTombstone,
+} from '../../../shared/sync/sync-types';
 import { safeReturnPath } from '../../../shared/sync/return-path';
 
 export interface FirebaseWebConfig {
@@ -355,6 +363,23 @@ const writeLock = (l: CloudLock): DocumentData => ({
   updatedAt: toTs(l.updatedAt),
 });
 
+/** SYNC-020: a folder of `state/folders` (`createdAt` / `updatedAt` are timestamps; a tombstone is `{ deleted, updatedAt }`). */
+function readFolder(v: DocumentData): CloudFolder {
+  if (v['deleted'] === true) return { deleted: true, updatedAt: fromTs(v['updatedAt']) };
+  return {
+    name: v['name'],
+    icon: v['icon'],
+    useForDecks: v['useForDecks'],
+    createdAt: fromTs(v['createdAt']),
+    updatedAt: fromTs(v['updatedAt']),
+  };
+}
+
+function writeFolder(f: CloudFolder): DocumentData {
+  if (isFolderTombstone(f)) return { deleted: true, updatedAt: toTs(f.updatedAt) };
+  return { ...f, createdAt: toTs(f.createdAt), updatedAt: toTs(f.updatedAt) };
+}
+
 function readDeck(d: DocumentData): DeckDoc {
   const meta = readMeta(d);
   const createdAt = fromTs(d['createdAt']);
@@ -363,6 +388,8 @@ function readDeck(d: DocumentData): DeckDoc {
   }
   const live = { ...(d as DeckDoc), ...meta, createdAt, deletedAt: null } as DeckDocLive;
   if (d['cardsEditedAt'] !== undefined && d['cardsEditedAt'] !== null) live.cardsEditedAt = fromTs(d['cardsEditedAt']);
+  // SYNC-018 (a) v0.22: `copies` is a plain map; its change time is a timestamp.
+  if (d['copiesUpdatedAt'] !== undefined && d['copiesUpdatedAt'] !== null) live.copiesUpdatedAt = fromTs(d['copiesUpdatedAt']);
   return live;
 }
 
@@ -370,8 +397,12 @@ function writeDeck(d: DeckDoc): DocumentData {
   const out: DocumentData = { ...d, createdAt: toTs(d.createdAt), updatedAt: toTs(d.updatedAt), syncedAt: serverTimestamp() };
   out['deletedAt'] = d.deletedAt === null ? null : toTs(d.deletedAt);
   if (d.deletedAt === null && d.cardsEditedAt !== undefined) out['cardsEditedAt'] = toTs(d.cardsEditedAt); // SYNC-018 (a)
+  if (d.deletedAt === null && d.copiesUpdatedAt !== undefined) out['copiesUpdatedAt'] = toTs(d.copiesUpdatedAt); // SYNC-018 (a) v0.22
   return out;
 }
+
+/** SYNC-010: the state documents (v0.22: `folders`), in SYNC-096 deletion order after the account and the decks. */
+export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders'] as const;
 
 export class FirestoreRemoteStore implements RemoteStore {
   constructor(private readonly db: Firestore) {}
@@ -438,6 +469,17 @@ export class FirestoreRemoteStore implements RemoteStore {
           const locks: LocksDoc['locks'] = {};
           for (const [k, v] of Object.entries((d['locks'] ?? {}) as Record<string, DocumentData>)) locks[k] = readLock(v);
           result.locks = { ...meta, locks };
+        } else if (s.id === 'folders') {
+          // SYNC-020 (v0.22): placements `{ c, t }` are plain values (t in ms); folders carry timestamps.
+          const folders: FoldersDoc['folders'] = {};
+          for (const [k, v] of Object.entries((d['folders'] ?? {}) as Record<string, DocumentData>)) folders[k] = readFolder(v);
+          const migrated = d['copiesMigratedAt'];
+          result.folders = {
+            ...meta,
+            folders,
+            placements: d['placements'] ?? {},
+            copiesMigratedAt: migrated === null || migrated === undefined ? null : fromTs(migrated),
+          };
         }
       }
       for (const s of decks.docs) {
@@ -474,9 +516,9 @@ export class FirestoreRemoteStore implements RemoteStore {
       const decks = await getDocs(collection(this.db, 'users', uid, 'decks'));
       for (const d of decks.docs) paths.push(['users', uid, 'decks', d.id]);
     } catch {
-      return { remaining: 4, removedAny: false }; // the list is read before the first delete: nothing removed
+      return { remaining: STATE_DOCS.length + 1, removedAny: false }; // the list is read before the first delete: nothing removed
     }
-    for (const s of ['collection', 'tags', 'locks']) paths.push(['users', uid, 'state', s]);
+    for (const s of STATE_DOCS) paths.push(['users', uid, 'state', s]);
     return deleteInOrder(paths.length, (i) => {
       const [first, ...rest] = paths[i];
       return withTimeout(deleteDoc(doc(this.db, first, ...rest)));
@@ -550,6 +592,19 @@ export class FirestoreRemoteStore implements RemoteStore {
       const l = ch.locks;
       const locks = Object.fromEntries(Object.entries(l.locks).map(([k, v]) => [k, writeLock(v)]));
       mapWrite('locks', 'locks', l.replace, meta(l.updatedAt), [['locks', locks, l.purge]]);
+    }
+    if (ch.folders) {
+      // SYNC-020: one FieldPath per changed folder or placement; a folder delete is one update() with its placements.
+      const f = ch.folders;
+      const folders = Object.fromEntries(Object.entries(f.folders).map(([k, v]) => [k, writeFolder(v)]));
+      const top: DocumentData = meta(f.updatedAt);
+      // copiesMigratedAt is never unset (COPY-090): an update() leaves it alone unless set here; a set() writes null.
+      if (f.copiesMigratedAt !== undefined) top['copiesMigratedAt'] = toTs(f.copiesMigratedAt);
+      else if (f.replace) top['copiesMigratedAt'] = null;
+      mapWrite('folders', 'folders', f.replace, top, [
+        ['folders', folders, f.purgeFolders],
+        ['placements', f.placements as Record<string, DocumentData>, f.purgePlacements],
+      ]);
     }
     if (ch.account && !ch.account.create) {
       // SYNC-012: updated with update(), never set().

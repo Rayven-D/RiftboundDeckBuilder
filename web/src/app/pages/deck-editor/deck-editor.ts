@@ -25,14 +25,14 @@ import { CardData } from '../../core/cards/card-data';
 import {
   ZONE_ORDER,
   banStatus,
-  computeSharedPool,
+  computeDeckPool,
   ownedForDecksOf,
   storedLockState,
   zoneEntries,
   type CollectionCatalogView,
   type DeckOwnershipInput,
   type DeckZone,
-  type NameLock,
+  type AnyLock,
   type SharedPool,
   type StoredCollection,
   type UserDeck,
@@ -381,7 +381,7 @@ export class DeckEditor {
       const [decks, locks, collection, tags] = await Promise.all([
         s.decks.list().catch((): UserDeck[] => []),
         s.locks.load().then(
-          (l): readonly NameLock[] => l?.locks ?? [],
+          (l): readonly AnyLock[] => l?.locks ?? [],
           () => null,
         ),
         s.collection.load().catch(() => {
@@ -416,7 +416,7 @@ export class DeckEditor {
           printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
           catalog,
         };
-        pool = computeSharedPool({ decks, locks, ownership: input });
+        pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
       }
       this.loaded.set({
         stored,
@@ -650,7 +650,7 @@ export class DeckEditor {
         return;
       }
       // DECK-123: locked on another device while the draft was open → refused, the draft stays.
-      const locks = await this.stores.locks.load().then((x) => x?.locks ?? [], () => [] as NameLock[]);
+      const locks = await this.stores.locks.load().then((x) => x?.locks ?? [], () => [] as AnyLock[]);
       const latest = await this.stores.decks.get(stored.id);
       if (!latest) {
         this.snackBar.open(DETAIL_TEXT.deletedElsewhere, undefined, noticeOptions('error'));

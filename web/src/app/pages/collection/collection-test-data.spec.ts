@@ -57,7 +57,7 @@ async function setup(o: Opts = {}) {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no /api in this test'));
   if (o.ownDeck) {
     await stores.decks.create(OWN_DECK);
-    await stores.locks.save({ schemaVersion: 2, updatedAt: '', locks: [{ deckId: OWN_DECK.id, cardKey: 'gust', lockedAt: OWN_DECK.createdAt }] });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: [{ deckId: OWN_DECK.id, cardKey: 'gust', lockedAt: OWN_DECK.createdAt }] });
   }
   if (o.realCards)
     await stores.collection.save({

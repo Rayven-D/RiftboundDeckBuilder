@@ -26,7 +26,7 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { refocusAfterDialog } from '../sync/sync.service';
 import { CardData } from '../cards/card-data';
-import { CollectionCatalogView, LockLoss, computeSharedPool, lockLosses } from '../decks';
+import { CollectionCatalogView, LockLoss, computeDeckPool, lockLosses } from '../decks';
 import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { LOCK_REMOVAL_TEXT } from '../../shared/deck/deck-locks';
 import { StorageFullError } from '../storage/kv-backend';
@@ -271,7 +271,7 @@ export class CollectionImport implements ImportCommitter {
       if (!locks?.locks.length) return [];
       const decks = opts.withoutTestDecks ? allDecks.filter((d) => !isTestDeck(d)) : allDecks;
       const pool = (collection: StoredCollection) =>
-        computeSharedPool({
+        computeDeckPool({
           decks,
           locks: locks.locks,
           ownership: {

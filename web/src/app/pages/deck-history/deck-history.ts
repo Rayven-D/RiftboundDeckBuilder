@@ -7,7 +7,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
-import { storedLockState, type CollectionCatalogView, type NameLock, type UserDeck } from '../../core/decks';
+import { storedLockState, type CollectionCatalogView, type AnyLock, type UserDeck } from '../../core/decks';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
 import { DeckStoreError } from '../../core/storage/local-stores';
@@ -183,7 +183,7 @@ export class DeckHistory {
     if (!deck) return null;
     readOnly ||= isReadOnlyDeck(deck);
     const locks = await this.stores.locks.load().then(
-      (l): readonly NameLock[] => l?.locks ?? [],
+      (l): readonly AnyLock[] => l?.locks ?? [],
       () => null,
     );
     const catalogResult = await Promise.resolve()

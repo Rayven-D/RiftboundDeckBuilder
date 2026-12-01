@@ -33,6 +33,24 @@
     },
     {
       "collectionGroup": "state",
+      "fieldPath": "folders",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "placements",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "copiesMigratedAt",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
       "fieldPath": "updatedAt",
       "ttl": false,
       "indexes": []
@@ -100,6 +118,18 @@
     {
       "collectionGroup": "decks",
       "fieldPath": "history",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "copies",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "copiesUpdatedAt",
       "ttl": false,
       "indexes": []
     },

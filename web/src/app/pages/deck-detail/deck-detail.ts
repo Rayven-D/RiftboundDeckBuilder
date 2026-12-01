@@ -28,11 +28,11 @@ import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import {
   computeDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   summarizeDeck,
   type CollectionCatalogView,
   type CollectionOwnership,
-  type NameLock,
+  type AnyLock,
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
@@ -184,7 +184,7 @@ function localToday(): string {
  * Missing tabs, the first card selected on load. Below 64rem a press opens the card dialog and the missing list sits
  * under the header. Rename only (no card editor, DECK-080 deferred).
  *
- * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeSharedPool` run, as on
+ * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeDeckPool` run, as on
  * the list (OWN-073). Lock in / Unlock is H-060's shared `app-lock-actions`, since H-662 an icon-only toggle right after
  * the deck name (no lock badge or lock date in the header); a lock change re-reads the page through `DeckLocks.changed`.
  */
@@ -505,7 +505,7 @@ export class DeckDetail {
     const [decks, locks, collection, tags, printingCodes] = await Promise.all([
       s.decks.list().catch((): UserDeck[] => []),
       s.locks.load().then(
-        (l): readonly NameLock[] => l?.locks ?? [],
+        (l): readonly AnyLock[] => l?.locks ?? [],
         () => null, // SHARE-061: unreadable → locks ignored
       ),
       s.collection.load().catch(() => {
@@ -540,7 +540,7 @@ export class DeckDetail {
         printingCodes: printingCodes ?? EMPTY_CODES,
         catalog,
       };
-      ownership = { status: 'ok', input, shared: computeSharedPool({ decks: all, locks, ownership: input }) };
+      ownership = { status: 'ok', input, shared: computeDeckPool({ decks: all, locks, folders: await s.folders.load().catch(() => null), ownership: input }) };
     }
     const view = computeDeckOwnership(deck, ownership, catalog, banData, this.today);
     const pool = ownership.status === 'ok' ? ownership.shared : null;

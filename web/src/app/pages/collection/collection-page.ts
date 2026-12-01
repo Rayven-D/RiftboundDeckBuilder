@@ -28,7 +28,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
-import type { DeckOwnershipInput, NameLock, StoredTags } from '../../core/decks';
+import type { DeckOwnershipInput, AnyLock, StoredTags } from '../../core/decks';
 import { AppStores } from '../../core/storage/app-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
 import { KEY_PREFIX } from '../../core/storage/kv-backend';
@@ -483,7 +483,7 @@ export class CollectionPage {
         this.stores.printingCodes.load().catch(() => null),
         this.stores.decks.list().catch(() => null), // flagged: Could fit in isn't shown
         this.stores.locks.load().then(
-          (l): readonly NameLock[] => l?.locks ?? [],
+          (l): readonly AnyLock[] => l?.locks ?? [],
           () => null, // SHARE-061: unreadable → locks ignored
         ),
       ]);
@@ -501,7 +501,8 @@ export class CollectionPage {
         printingCodes: printingCodes ?? EMPTY_CODES,
         catalog: result.catalog,
       };
-      const view = buildCollectionView({ ownership, decks, locks, banData, today: localToday() });
+      const folders = await this.stores.folders.load().catch(() => null);
+      const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday() });
       this.loaded.set({ ownership, view });
       this.phase.set('ready');
       // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it

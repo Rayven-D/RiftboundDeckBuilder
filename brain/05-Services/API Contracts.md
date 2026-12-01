@@ -255,6 +255,8 @@ Notes for the UI:
   `schemaVersion` are unchanged; the description is the deck's existing `notes`.
 
 ## Card-name locks and major-action sync (SPEC-008 0.6.1, SPEC-010 0.18.1; H-665, H-667)
+- **Superseded for locks by v0.22 (H-721):** the lock record and `state/locks` keys are per deck now; see "Folders,
+  deck copies and per-deck locks sync". The major-action and guest-mode notes below still apply.
 - **Stored record** `StoredDeckLocks` `{ schemaVersion: 2, updatedAt, locks: NameLock[] }`, `NameLock { deckId, cardKey,
   lockedAt }`, at most one per (deck, name). `LocalDeckLockStore(backend, deckCards, migrate)` reads schema 1 and 2,
   never overwrites a newer or corrupt record, and on save drops name locks whose deck or name is missing (SHARE-062).
@@ -296,6 +298,85 @@ Notes for the UI:
   between open and not open, from `SignInGate.set`). Deck detail's Delete Undo and the collection import's Undo write
   through `pin.stores` only while `valid()`, and close their notice on `ended`, so a guest record never reaches the
   account cache (and an account record never reaches guest stores or a signed-out cache).
+
+## Folders, deck copies and per-deck locks sync (SPEC-010 0.24 v0.22, SPEC-015 0.2; H-721)
+- **`users/{uid}/state/folders`** (SYNC-020): `{ schemaVersion: 1, updatedAt, syncedAt, folders, placements,
+  copiesMigratedAt }`. `folders`: `FolderId` → `{ name, icon, useForDecks, createdAt, updatedAt }` (timestamps) or the
+  tombstone `{ deleted: true, updatedAt }`. `placements`: `<folderId>|<cardKey>` (`placementKey` / `parsePlacementKey`
+  in `sync-types.ts`; the folder id is the first 8 characters) → `{ c: { <CopyKey>: int >= 1 }, t: ms }`; `{ c: {}, t }`
+  is the tombstone. `copiesMigratedAt`: timestamp or `null`. Engine types `FoldersDoc`, `CloudFolder`,
+  `CloudPlacement`; `PullResult.folders?`; `PushChanges.folders?` `{ replace, updatedAt, folders, placements,
+  purgeFolders, purgePlacements, copiesMigratedAt? }` (an `update()` by `FieldPath` per changed folder / placement,
+  `deleteField()` for purged tombstones; a `set()` only for the first write; `copiesMigratedAt` is sent only when set
+  locally and never unset; a `set()` without it writes `null`).
+- **Sync log** (all optional, filled by `cloneLog` for a log written before v0.22): `folders` and `placements`
+  (`ItemStamp` per key), `pending.folders`, `pending.placements`, `pending.copiesMigrated`, `copiesMigratedSynced`,
+  `recordUpdatedAt.folders`. `stampFolders` / `reconcileFolders` stamp each folder (hash without `updatedAt`) and each
+  placement; a folder delete stamps the folder and its placements as tombstones in one save, so one push sends one
+  `update()`. `pendingCount` counts them.
+- **Merge** (`mergePulled`, `LocalSnapshot.folders?`, `MergeResult.folders?`): per folder by `updatedAt`, per
+  placement by `t`, newer wins as a whole; SYNC-044 absence and SYNC-047 validation (`validFolder`,
+  `validPlacement`, `validFolderId`); a placement whose folder is gone after the merge becomes a pending tombstone
+  (*default, proposed*); `copiesMigratedAt` = local if set, else the cloud's; a pulled non-null value sets
+  `copiesMigratedSynced`. Newer cloud schema → read-only area `'folders'`.
+- **Push** (`planPush`): `MAP_CAPS.folders` 200 (live + tombstones), `MAP_CAPS.placements` 6000, `LIVE_FOLDER_CAP` 100;
+  oldest tombstones are dropped early to fit (SYNC-119); live entries over a cap → the whole document is not sent,
+  `tooLarge: ['folders']`, status "This data is too large to sync." (SYNC-124).
+- **Deck documents** (SYNC-018 (a), (d)): `DeckDocLive.copies?` (map `cardKey` → `CopyKey` → int >= 1, empty = absent)
+  and `copiesUpdatedAt?` (timestamp in Firestore, ms in the engine); `deckToDoc` / `deckFromDoc` round-trip them;
+  `validDeck` checks them. Change time for latest wins = `max(updatedAt, copiesUpdatedAt)` (`deckChangeTime` for a
+  `UserDeck`, `docChangeTime` for a document); `knownDecks` and the planned push stamp hold it. **Copies-only save:**
+  `TrackedDeckStore.update()` with only `copies` / `copiesUpdatedAt` different from the stored deck
+  (`isCopiesOnlyChange`) sets `copiesUpdatedAt = max(now, previous change time + 1 ms)` and keeps the stored
+  `updatedAt`; it is pending and pushed like any deck change. A deck tombstone carries no copies.
+- **Locks v3** (SYNC-017 v0.22): cloud key `d|<deckId>` (`deckLockKey`, `parseLockKey` in `records.ts`) →
+  `{ lockedAt, updatedAt }`; unlock = `{ lockedAt: null, updatedAt }`. `stampLocks` takes a v3 `StoredDeckLocks`; a
+  live log entry of an older shape becomes a pending tombstone, and `planPush` purges every old-shape tombstone with
+  `deleteField()` in the same lock `update()` (the COPY-093 migration write; a stale key is removed at the next lock
+  write). A v1 / v2 local record is **migration input only**: never reconciled, stamped or pushed; the merge keeps
+  the local record v1 / v2 (old-shape cloud keys merge into it, `d|` keys are only remembered in the log) until the
+  record is v3 or the merged folders record has `copiesMigratedAt`; then it writes v3 (a stored v2 record is replaced
+  by the v3 locks the log knows) and old-shape cloud keys are ignored. With no record and no live old key in the
+  cloud the merge works in v3. A pre-v0.18 key is never read as a v3 lock. SYNC-071 deletion still drops a lock;
+  SYNC-072 keeps the lock and shows the notice; the v0.18 shortfall drops and `lockDropNotice` are withdrawn
+  (SYNC-068: the repair does that).
+- **Stores:** `BrowserStores.folders` (`TrackedFolderStore` over `LocalFolderStore`, read-only area `'folders'`);
+  `LocalAdapters.folders`; `LocalAdapters.locks` is a `RawDeckLockStore` (`load` v3 view, `loadRaw`, `save`, `putRaw`);
+  the engine reads `loadRaw()` and writes merges with `putRaw()`. `TrackedDeckLockStore.loadRaw()` gives the copies
+  migration the stored record (no stamping); `save()` always writes and stamps v3. `browser-stores.ts` no longer
+  converts v1 on load. `AppStores.stores.folders` is on the facade.
+- **Repair hook** (SYNC-068 / SYNC-074, COPY-065): `EngineDeps.repairAfterPull?: (input: RepairInput) =>
+  RepairOutput | null | Promise<...>`, `RepairInput { collection, folders, decks, locks }` (merged records, locks v3),
+  `RepairOutput { folders?, decks?, locks?, notice? }`. Called by the engine after every merge of a pull (first
+  sign-in included), inside the same stores-queue job, only when every area is readable, none is read-only and the
+  lock record is v3 or absent. The hook must be pure (it must not call the tracked stores). Changed records are saved
+  raw and stamped as user changes (decks through `stampDeckSave`, so a copies-only repair moves `copiesUpdatedAt`), so
+  the same pass pushes them (no extra pull); `notice` joins the merge notices (info).
+- **Account deletion:** `deleteAll` removes `state/folders` after the other state documents (`STATE_DOCS`); a failed
+  deck-list read reports `remaining: 5`. Sign-out and every SYNC-142 clear remove `rift.folders` (`clearLocalData`).
+- **Rules / indexes:** `state/folders` is a known path (get, delete, create, update for the owner); keys
+  `schemaVersion`, `updatedAt`, `syncedAt`, `folders` (map <= 200), `placements` (map <= 6000), optional
+  `copiesMigratedAt` (timestamp or null); live deck documents allow `copies` (map) and `copiesUpdatedAt`
+  (timestamp); `state/locks` stays <= 6000. `firestore.indexes.json` exempts `state.folders`, `state.placements`,
+  `state.copiesMigratedAt`, `decks.copies`, `decks.copiesUpdatedAt` (`history`, `cardsEditedAt`, `forkedFrom` already).
+- **Measured (H-721, `locks-size.spec.ts`):** see the test output; 100 locked decks under 15 KB; 2,400 placements
+  with 2 copy keys under 700 KB; the 6,000-placement cap with 2 keys under 1 MiB.
+
+## Physical copies engine (SPEC-015 0.2 COPY-001…107; SPEC-005 OWN-140, OWN-141; H-721)
+Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, storage or clock.
+- **Stored shapes** (`shared/storage/records.ts`): `CopyKey` (`printingId` or `u`), `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders` (`schemaVersion: 1`, key `rift-builder.folders`), `UserDeck.copies?` / `copiesUpdatedAt?` (COPY-101), `DeckLock`, `StoredDeckLocks` **v3** (COPY-102). The SPEC-008 v2 record is now `StoredNameLocks` (migration input only). `LIMITS.maxFolders` 100, `maxFolderName` 40.
+- **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
+- **`computePlaces(input: PlacesInput): PlacesView`** (COPY-003, 040, 070…081, 103, 107): Card Inbox (`none`) = owned − placements; rows Card Inbox → folders (folder order) → decks (Decks list order); `byDeck[D].cards[k]` = `DeckHolding` (need, held, heldExcluded, missing, extra, heldByCopyKey, availableTo, otherDecks). Builder additions to the spec shape: `PlacesInput.catalog` may be null (take order then by `printingId`), `readOnlyDeckIds`, `locks` null = unreadable; `PlacesView.locksIgnored`; `DeckPlaces.lockedAt`.
+- **`autoFill(input, deckId, only?): AutoFillResult`** (COPY-030…036): release (excluded copies, then extras in reverse take order) to Card Inbox, then take free copies Card Inbox → deck-allowed folders; within a place `u` → base → other printings → missing printings. Nothing for a locked or read-only deck.
+- **`applyMoves(state, moves, now)`** → `{ folders | null, decks[] }` (only changed records; decks get `copiesUpdatedAt = now`, `updatedAt` unchanged). **`planUndo(input, moves)`** → `{ moves, partial }` (COPY-035 (d), (e), COPY-023).
+- **`planRemoval(input, after)`** (COPY-061…063) → `{ fromNone, lines, reKeyed }`; `suggestedChoice`, `choiceComplete`, `removalMoves(input, plan, choice)` → `{ moves, unlockedDeckIds }`. Builder reading (*default, proposed*): on a printing change, decks holding the removed copy key re-key to the new one before the step (locked decks first), so they keep their count and lock (AC 11).
+- **`repairPlacements(input)`** / **`repairStored({ collection, folders, decks, locks, now })`** (COPY-065): folders newest first → unlocked decks least recently updated first → locked decks newest lock first; a locked deck that loses copies is unlocked. `repairStored` returns null or the changed records.
+- **`migrateToCopies({ collection, tags, decks, catalog, locksV2, now })`** (COPY-090…093) → `{ decks (changed only), locks v3, folders (copiesMigratedAt), unlockedDeckIds }`.
+- **`autoFillNotice(first, result, placeName, folderOrder)`**, `placesPhrase`, `copiesWord` (COPY-035 text).
+- **Deck views** (`core/decks/copies-pool.ts`): `computeDeckPool({ decks, locks, ownership, folders })` is what every page computes. After the migration (`folders.copiesMigratedAt` set) it is `computeCopiesPool` (a `SharedPool` with `places: PlacesView`; `availability()` then returns available = held, OWN-140; a deck is locked by its `DeckLock`); before it, the SPEC-008 pool with deck locks read as every name locked (*default, proposed*). `deckLocksFrom`, `nameLocksFrom` convert between lock shapes. `storedLockState` / `storedLockedNames` take deck locks (legacy name locks still read).
+- **`repairAfterPull(input, now?)`** (`copies.service.ts`, pure): the COPY-065 repair wired as the sync engine's `EngineDeps.repairAfterPull` by `SyncService`; returns the changed records and the COPY-065 notice, or null.
+- **`Copies` service** (`core/copies/copies.service.ts`, root; started by the app shell): `settle()` runs the one-time migration (signed in: only after the first pull) with the COPY-094 notice and a SYNC-126 major action, else the COPY-065 repair with its notice; `input()` (null = unreadable, COPY-026); `fill(deckId, { only?, major? })` → `FillOutcome { result, moves }` or `'unavailable'` (one write set, decks then folders, rolled back on failure); `undo(moves)` → `{ partial }`. Notice texts `MIGRATION_NOTICE`, `REPAIR_NOTICE`, `PARTIAL_UNDO_NOTICE`.
+- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the rest of the deck UI are H-722; Collection places UI H-723; import removal step H-724; test data shape H-726.
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
@@ -1331,3 +1412,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
   `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
   in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).
+- v1.47 (2026-11-30, H-721 sync and rules part, SPEC-010 0.24 SYNC-017/018/020/127, SPEC-015 0.2): no endpoint
+  change. New "Folders, deck copies and per-deck locks sync" section: `state/folders`, deck `copies` /
+  `copiesUpdatedAt`, locks keyed `d|<deckId>`, `EngineDeps.repairAfterPull`, `TrackedFolderStore`,
+  `RawDeckLockStore`; rules and indexes for the new fields; `lockDropNotice` removed.
+  H-721 engine part: new "Physical copies engine" section (`core/copies/`: places, auto-fill, Undo, removal plan,
+  repair, migration, `Copies` service, `repairAfterPull`; `computeDeckPool`); per-name lock control withdrawn.

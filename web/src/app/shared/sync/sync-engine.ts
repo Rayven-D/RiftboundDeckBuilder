@@ -1,12 +1,30 @@
-import type { StoredCollection, StoredDeckLocks, StoredTags, TagStore, UserDeck } from '../storage/records';
+import type {
+  FolderStore,
+  StoredCollection,
+  StoredDeckLocks,
+  StoredFolders,
+  StoredTags,
+  TagStore,
+  UserDeck,
+} from '../storage/records';
 import { GateState, gateState } from './gate';
 import { LocalSnapshot, MergeResult, mergePulled } from './merge';
 import type { NoticeKind } from './notice';
 import { COLLECTION_WARN_BYTES, PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
-import { reconcileCollection, reconcileDecks, reconcileLocks, reconcileTags } from './stamp';
+import {
+  reconcileCollection,
+  reconcileDecks,
+  reconcileFolders,
+  reconcileLocks,
+  reconcileTags,
+  stampDeckSave,
+  stampFolders,
+  stampLocks,
+} from './stamp';
 import { DAY_MS, cloneLog, emptySyncLog, itemRef, pendingCount } from './sync-log';
 import {
   AccountDoc,
+  AnyStoredLocks,
   AuthService,
   Ms,
   PullResult,
@@ -19,7 +37,7 @@ import {
   SyncLogStore,
   SyncStatus,
 } from './sync-types';
-import { RawCollectionStore, RawDeckStore, SerialQueue } from './tracked-stores';
+import { RawCollectionStore, RawDeckLockStore, RawDeckStore, SerialQueue } from './tracked-stores';
 
 /**
  * SPEC-010 sync engine: pull / merge / push, first sign-in, sign-out, account deletion and the
@@ -84,13 +102,39 @@ export const CLOCK_WARN_MS = 5 * 60_000;
 export interface LocalAdapters {
   collection: RawCollectionStore;
   tags: TagStore;
-  locks: { load(): Promise<StoredDeckLocks | null>; save(l: StoredDeckLocks): Promise<void> };
+  /** v0.22: the engine reads and writes the record as stored (`loadRaw` / `putRaw`): v3, or v1 / v2 before COPY-090. */
+  locks: RawDeckLockStore;
+  /** SYNC-020 (v0.22): the folders record (`state/folders`). */
+  folders: FolderStore;
   decks: RawDeckStore;
   /**
    * Clears this device (SYNC-048 step 1, SYNC-091, SYNC-096 step 4, SYNC-097): every local store, including
    * printing codes, view state, the import Undo snapshot and the sync log.
    */
   clearAll(): Promise<void>;
+}
+
+/**
+ * SYNC-068 / SYNC-074 / SPEC-015 COPY-065 (v0.22): the merged local state after a pull, handed to the repair. Only
+ * called when every area is readable and the lock record is v3 (or absent), i.e. after the copies migration.
+ */
+export interface RepairInput {
+  collection: StoredCollection | null;
+  folders: StoredFolders | null;
+  decks: readonly UserDeck[];
+  locks: StoredDeckLocks | null;
+}
+
+/**
+ * What the repair changed: each record given is saved and stamped as a user change (SYNC-041 exceptions), so the same
+ * pass pushes it; a deck whose only change is `copies` is stamped with `copiesUpdatedAt` (SYNC-018 (d)). `notice`
+ * is shown once as an info notice (COPY-065 text, built by the repair).
+ */
+export interface RepairOutput {
+  folders?: StoredFolders | null;
+  decks?: readonly UserDeck[];
+  locks?: StoredDeckLocks | null;
+  notice?: string | null;
 }
 
 export interface EngineDeps {
@@ -123,6 +167,12 @@ export interface EngineDeps {
   clearTimer?: (h: unknown) => void;
   /** SYNC-123: a developer warning for RJ (default `console.warn`); never shown to the user, no account data. */
   warn?: (message: string) => void;
+  /**
+   * SYNC-068 / SYNC-074 / COPY-065 (v0.22): runs after every merge of a pull (first sign-in included), inside the same
+   * pass and the stores' queue, on the merged records. Must be pure over its input (it must not call the tracked
+   * stores: they wait for the same queue). Return null when nothing was over-counted (no write, no notice).
+   */
+  repairAfterPull?: (input: RepairInput) => RepairOutput | null | Promise<RepairOutput | null>;
 }
 
 type Problem = 'start' | 'unreadable' | 'invalid' | 'write' | 'too-large' | 'rejected' | 'read-denied';
@@ -581,7 +631,13 @@ export class SyncEngine {
     if (this.stale(gen)) return; // signed out (or cleared) meanwhile: write nothing
     if (!pulled) return this.failFirstSync();
     const account = pulled.account ?? null;
-    const hasCloudDocs = !!(pulled.collection || pulled.tags || pulled.locks || Object.keys(pulled.decks).length);
+    const hasCloudDocs = !!(
+      pulled.collection ||
+      pulled.tags ||
+      pulled.locks ||
+      pulled.folders ||
+      Object.keys(pulled.decks).length
+    );
     if (!account && hasCloudDocs) return this.halfDeleted(); // (f)
     // SYNC-156: the header shows the name as soon as the account document has been read (SYNC-150 e).
     await this.updateLog((l) => {
@@ -608,6 +664,7 @@ export class SyncEngine {
         now,
       });
       await this.applyMerge(result);
+      await this.repairMerged(result, now);
       return { result, snap };
     });
     if (!merged) return;
@@ -708,6 +765,7 @@ export class SyncEngine {
       result.log.lastSyncAt = now;
       if (full) result.log.lastFullSyncAt = now;
       await this.applyMerge(result);
+      await this.repairMerged(result, now);
       return { result, snap };
     });
     if (!merged) return false;
@@ -991,7 +1049,8 @@ export class SyncEngine {
     };
     const collection = await read<StoredCollection>(() => this.deps.local.collection.load());
     const tags = await read<StoredTags>(() => this.deps.local.tags.load());
-    const locks = await read<StoredDeckLocks>(() => this.deps.local.locks.load());
+    const locks = await read<AnyStoredLocks>(() => this.deps.local.locks.loadRaw());
+    const folders = await read<StoredFolders>(() => this.deps.local.folders.load());
     const decks: UserDeck[] = await this.deps.local.decks.list();
     const unreadableDecks = await this.deps.local.decks.unreadableIds();
     let log = await this.loadLog();
@@ -999,12 +1058,18 @@ export class SyncEngine {
     if (collection !== 'unreadable') log = reconcileCollection(log, collection);
     if (tags !== 'unreadable') log = reconcileTags(log, tags);
     if (locks !== 'unreadable') log = reconcileLocks(log, locks);
+    if (folders !== 'unreadable') log = reconcileFolders(log, folders);
     log = reconcileDecks(log, decks, unreadableDecks, this.deps.now());
     if (log !== before) await this.saveLog(log);
-    const anyUnreadable = collection === 'unreadable' || tags === 'unreadable' || locks === 'unreadable' || unreadableDecks.length > 0;
+    const anyUnreadable =
+      collection === 'unreadable' ||
+      tags === 'unreadable' ||
+      locks === 'unreadable' ||
+      folders === 'unreadable' ||
+      unreadableDecks.length > 0;
     if (anyUnreadable) this.setProblem('unreadable', MESSAGES.unreadable);
     else if (this.problem?.kind === 'unreadable') this.problem = null;
-    return { local: { collection, tags, locks, decks, unreadableDecks }, log };
+    return { local: { collection, tags, locks, folders, decks, unreadableDecks }, log };
   }
 
   /** Writes the merge result locally (exempt from stamping, SYNC-041) and its log. Call inside the queue. */
@@ -1013,8 +1078,56 @@ export class SyncEngine {
     for (const id of r.decksDelete) await this.deps.local.decks.delete(id);
     if (r.collection) await this.deps.local.collection.save(r.collection);
     if (r.tags) await this.deps.local.tags.save(r.tags);
-    if (r.locks) await this.deps.local.locks.save(r.locks);
+    if (r.folders) await this.deps.local.folders.save(r.folders);
+    // v0.22: the merged record as it is (v3, or the v1 / v2 migration input), without the user-save orphan filter.
+    if (r.locks) await this.deps.local.locks.putRaw(r.locks);
     await this.saveLog(r.log);
+  }
+
+  /**
+   * SYNC-068 / SYNC-074 / COPY-065 (v0.22): after the merge, in the same queue job and pass, the repair runs on the
+   * merged records; what it changed is saved and stamped as a user change (pending), so this pass's push carries it
+   * (no extra pull, SYNC-127), and its notice joins the merge notices. Skipped before the copies migration (a v1 / v2
+   * lock record), when an area is unreadable (SYNC-033, COPY-104) or shown read-only (SYNC-046).
+   */
+  private async repairMerged(r: MergeResult, now: Ms): Promise<void> {
+    const hook = this.deps.repairAfterPull;
+    if (!hook) return;
+    const readOnly = new Set([...this.readOnlyAreas, ...r.newerSchema]);
+    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return;
+    let input: RepairInput;
+    try {
+      const locks = await this.deps.local.locks.loadRaw();
+      if (locks && locks.schemaVersion !== 3) return;
+      if ((await this.deps.local.decks.unreadableIds()).length) return;
+      input = {
+        collection: await this.deps.local.collection.load(),
+        folders: await this.deps.local.folders.load(),
+        decks: await this.deps.local.decks.list(),
+        locks: (locks as StoredDeckLocks | null) ?? null,
+      };
+    } catch {
+      return;
+    }
+    const out = await hook(input);
+    if (!out) return;
+    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return;
+    let log = await this.loadLog();
+    if (out.folders) {
+      log = stampFolders(log, out.folders, now);
+      await this.deps.local.folders.save(out.folders);
+    }
+    for (const d of out.decks ?? []) {
+      const s = stampDeckSave(log, d, input.decks.find((x) => x.id === d.id) ?? null, now);
+      log = s.log;
+      await this.deps.local.decks.put(s.deck);
+    }
+    if (out.locks) {
+      log = stampLocks(log, out.locks, now);
+      await this.deps.local.locks.putRaw(out.locks);
+    }
+    await this.saveLog(log);
+    if (out.notice) r.notices.push(out.notice);
   }
 
   private afterMerge(r: MergeResult): void {
@@ -1032,6 +1145,7 @@ export class SyncEngine {
       ['collection', p.collection],
       ['tags', p.tags],
       ['locks', p.locks],
+      ['folders', p.folders],
       ...Object.entries(p.decks).map(([id, d]) => [`deck:${id}`, d] as [string, { syncedAt: Ms }]),
     ];
     // H-084: every document this device wrote is checked and forgotten; one warning at most per pull.
@@ -1190,6 +1304,9 @@ function pushableNow(log: StoredSyncLog, now: Ms): boolean {
     p.tags.length > 0 ||
     p.assignments.length > 0 ||
     p.locks.length > 0 ||
+    (p.folders?.length ?? 0) > 0 ||
+    (p.placements?.length ?? 0) > 0 ||
+    !!p.copiesMigrated ||
     p.decks.some((id) => !waiting(id))
   );
 }

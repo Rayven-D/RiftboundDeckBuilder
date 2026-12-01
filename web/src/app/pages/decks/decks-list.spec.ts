@@ -82,7 +82,7 @@ async function setup(s: Setup = {}) {
     STORAGE_KEYS.collection,
     JSON.stringify({ schemaVersion: s.collection === 'newer' ? 9 : 1, updatedAt: '2026-11-23T00:00:00Z', catalogVersion: '0.3+test', cards }),
   );
-  if (s.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+  if (s.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
   else if (s.locks) backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', locks: s.locks }));
   let failing = s.catalog === 'error';
   const result = (): CatalogResult => (failing ? { status: 'error' } : { status: 'ok', catalog: s.catalogView ?? CATALOG });
@@ -574,7 +574,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(text(tileOf(el, 'Ray Deck').querySelector('.copies'))).toBe('3 of 3 copies available');
     expect(tiles().some((t) => text(t.querySelector('app-lock-badge')) !== '')).toBe(false);
     expect(el.querySelector('.lock-select')!.getAttribute('aria-disabled')).toBe('true');
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
   });
 
   it('L7 / OWN-063 card data not loaded: "Card data not loaded" with Try again; tiles "Ownership unavailable", deck mark', async () => {

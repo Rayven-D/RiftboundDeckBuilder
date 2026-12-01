@@ -1,4 +1,4 @@
-import type { CollectionCard, Tag, TagId } from '../storage/records';
+import type { CollectionCard, CopyKey, Folder, Tag, TagId } from '../storage/records';
 import type { StoredSyncLog } from './sync-types';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ export function emptySyncLog(): StoredSyncLog {
     schemaVersion: 1,
     uid: null,
     sessionExpected: false,
-    recordUpdatedAt: { collection: null, tags: null, locks: null },
+    recordUpdatedAt: { collection: null, tags: null, locks: null, folders: null },
     knownDecks: {},
     rejected: [],
     cursors: { state: null, decks: null },
@@ -23,8 +23,11 @@ export function emptySyncLog(): StoredSyncLog {
     tags: {},
     assignments: {},
     locks: {},
+    folders: {},
+    placements: {},
+    copiesMigratedSynced: false,
     deckTombstones: {},
-    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [] },
+    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [], folders: [], placements: [] },
     cloudDocs: [],
     deckCreated: {},
     lastBuild: null,
@@ -34,9 +37,22 @@ export function emptySyncLog(): StoredSyncLog {
   };
 }
 
-/** Deep copy (the log is plain JSON). Pure functions never mutate their input log. */
-export function cloneLog(log: StoredSyncLog): StoredSyncLog {
-  return structuredClone(log);
+/** A sync log with the v0.22 folder fields filled in (a log written before v0.22 has none; SYNC-020). */
+export type FullSyncLog = StoredSyncLog & {
+  folders: NonNullable<StoredSyncLog['folders']>;
+  placements: NonNullable<StoredSyncLog['placements']>;
+  pending: StoredSyncLog['pending'] & { folders: string[]; placements: string[] };
+};
+
+/** Deep copy (the log is plain JSON). Pure functions never mutate their input log. Fills fields added since v0.22. */
+export function cloneLog(log: StoredSyncLog): FullSyncLog {
+  const next = structuredClone(log);
+  next.folders ??= {};
+  next.placements ??= {};
+  next.pending.folders ??= [];
+  next.pending.placements ??= [];
+  next.recordUpdatedAt.folders ??= null;
+  return next as FullSyncLog;
 }
 
 /** JSON with object keys sorted, so equal values hash equally (SYNC-032). */
@@ -70,16 +86,24 @@ export const hashTag = (t: Tag): string =>
     canonicalJson({ label: t.label, key: t.key, colour: t.colour, x: t.excludeFromDecks, c: Date.parse(t.createdAt) }),
   );
 export const hashAssignment = (ids: readonly TagId[]): string => fnv1a(canonicalJson(ids));
+/** SYNC-020: a folder's value without its `updatedAt` (the change time is the stamp). */
+export const hashFolder = (f: Folder): string =>
+  fnv1a(canonicalJson({ n: f.name, i: f.icon, u: f.useForDecks, c: Date.parse(f.createdAt) }));
+export const hashPlacement = (c: Readonly<Record<CopyKey, number>>): string => fnv1a(canonicalJson(c));
 
-export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks';
+export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' | 'folders' | 'placements';
+
+const pendingArray = (log: StoredSyncLog, list: PendingList): string[] => (log.pending[list] ??= []);
 
 export function addPending(log: StoredSyncLog, list: PendingList, key: string): void {
-  if (!log.pending[list].includes(key)) log.pending[list].push(key);
+  const a = pendingArray(log, list);
+  if (!a.includes(key)) a.push(key);
 }
 
 export function removePending(log: StoredSyncLog, list: PendingList, key: string): void {
-  const i = log.pending[list].indexOf(key);
-  if (i >= 0) log.pending[list].splice(i, 1);
+  const a = pendingArray(log, list);
+  const i = a.indexOf(key);
+  if (i >= 0) a.splice(i, 1);
 }
 
 /** Item ref used by `rejected` (SYNC-118). */
@@ -98,7 +122,16 @@ export function rememberCreated(log: StoredSyncLog, id: string, createdAt: numbe
 /** Number of pending changes shown in the status (SYNC-084). */
 export function pendingCount(log: StoredSyncLog): number {
   const p = log.pending;
-  return p.cards.length + p.tags.length + p.assignments.length + p.locks.length + p.decks.length;
+  return (
+    p.cards.length +
+    p.tags.length +
+    p.assignments.length +
+    p.locks.length +
+    p.decks.length +
+    (p.folders?.length ?? 0) +
+    (p.placements?.length ?? 0) +
+    (p.copiesMigrated ? 1 : 0)
+  );
 }
 
 export const msToIso = (ms: number): string => new Date(ms).toISOString();

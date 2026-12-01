@@ -56,7 +56,7 @@ async function setup(opts: { owned: number; locks?: NameLock[] | 'newer'; collec
   const other = makeDeck(OTHER_ID, 'Kennen Control', { main: [['Hextech Ray', 3]] });
   await stores.raw.decks.put(tempo);
   await stores.raw.decks.put(other);
-  if (opts.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+  if (opts.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
   else if (opts.locks) backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', locks: opts.locks }));
   TestBed.configureTestingModule({
     imports: [Host],
@@ -215,7 +215,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     const button = el.querySelector<HTMLButtonElement>('button.lock-in')!;
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(text(el.querySelector('.reason'))).toBe('Locked decks could not be read');
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
   });
 
   it('SPEC-008 AC 15 / SHARE-020 an empty deck: "Lock in needs at least one card"; read-only: "This deck is read-only"', async () => {
@@ -258,7 +258,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       await press(fixture, el);
       expect(snack()).toBe("Can't lock. Locked decks could not be read.");
       expect(dialog()).toBeNull();
-      expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+      expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
     });
 
     it('H-675 AC 40 no cards: notice "Cannot lock. Lock in needs at least one card", nothing locked', async () => {

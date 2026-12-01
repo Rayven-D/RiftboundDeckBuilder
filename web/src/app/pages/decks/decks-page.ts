@@ -371,11 +371,12 @@ export class DecksPage {
         return;
       }
       const ok = <T>(p: Promise<T>) => p.then((v) => ({ ok: true as const, v }), () => ({ ok: false as const }));
-      const [collection, tags, printingCodes, locks] = await Promise.all([
+      const [collection, tags, printingCodes, locks, folders] = await Promise.all([
         ok(this.stores.collection.load()),
         ok(this.stores.tags.load()),
         this.stores.printingCodes.load().catch(() => null),
         this.locks.load(),
+        this.stores.folders.load().catch(() => null), // COPY-104: unreadable → held still shows from the decks
       ]);
       const catalog = await this.cardData.loadCatalog();
       const banData = await this.cardData.loadBans();
@@ -389,6 +390,7 @@ export class DecksPage {
       const model = buildDeckList({
         decks,
         locks,
+        folders,
         collection: readable
           ? {
               collection: collection.v ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },

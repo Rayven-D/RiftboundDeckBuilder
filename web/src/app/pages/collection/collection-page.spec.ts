@@ -44,7 +44,7 @@ async function setup(url: string, s: Setup = {}) {
   if (sample?.collection) await stores.raw.collection.save(sample.collection);
   for (const d of sample?.decks ?? []) await stores.raw.decks.put(d);
   if (sample?.locks)
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: sample.locks });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: sample.locks });
   if (s.corruptCollection) backend.set(STORAGE_KEYS.collection, '{not json');
   if (s.corruptLocks)
     backend.set(

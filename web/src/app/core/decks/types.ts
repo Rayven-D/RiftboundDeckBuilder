@@ -14,6 +14,7 @@ import type {
   FormatId,
   IsoDate,
   IsoDateTime,
+  DeckLock,
   NameLock,
   PrintingCode,
   PrintingId,
@@ -24,12 +25,14 @@ import type {
   TagTarget,
   UserDeck,
 } from '../../shared/storage/records';
+import type { PlacesView } from '../copies/types';
 import type { OwnershipState } from './tile-ownership';
 
 export type {
   CardKey,
   CollectionCard,
   DeckCard,
+  DeckLock,
   DeckLockStore,
   DeckLockV1,
   DeckSource,
@@ -43,6 +46,8 @@ export type {
   StoredCollection,
   StoredDeckLocks,
   StoredDeckLocksV1,
+  StoredFolders,
+  StoredNameLocks,
   StoredPrintingCodes,
   StoredTags,
   Tag,
@@ -239,6 +244,12 @@ export interface DeckLockState {
 }
 export interface SharedPool {
   locksIgnored: boolean;
+  /**
+   * SPEC-015 / SPEC-005 OWN-140, OWN-141: set when the pool was built from the physical-copies `PlacesView`
+   * (`computeCopiesPool`): then `available(D, k)` = held(D, k), the copies D holds, and a deck is locked by its
+   * `DeckLock` (COPY-050). Absent = the SPEC-008 shared pool (kept for its own tests only).
+   */
+  places?: PlacesView;
   byCard: Record<CardKey, CardPool>;
   byDeck: Record<string, DeckLockState>;
 }
@@ -294,10 +305,10 @@ export type CollectionOwnership =
   | {
       status: 'unavailable';
       /**
-       * The stored locks (SHARE-053, OWN-065): a deck with a lock here keeps its lock state while
-       * ownership is unavailable. null = lock store unreadable (SHARE-061); omitted = no lock known.
+       * The stored deck locks (OWN-065, COPY-050): a deck with a lock here keeps its lock state while
+       * ownership is unavailable. null = lock store unreadable (COPY-102); omitted = no lock known.
        */
-      locks?: readonly NameLock[] | null;
+      locks?: readonly (DeckLock | NameLock)[] | null;
     };
 
 export type CardBan = BanStatus | { status: 'unknown' };

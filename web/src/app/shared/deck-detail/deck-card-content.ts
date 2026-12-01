@@ -4,7 +4,7 @@ import type { OwnershipCard } from '../../core/decks';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { StatusLabel, StatusVariant } from '../status-label';
-import { NameLockAction, NameLockContext } from './name-lock-action';
+import type { NameLockContext } from './name-lock-action';
 import {
   DETAIL_TEXT,
   ZONE_LABEL,
@@ -29,7 +29,7 @@ import {
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, RouterLink, NameLockAction],
+  imports: [CardArt, StatusLabel, Icon, RouterLink],
   template: `
     @let c = card();
     @if (headingLevel() === 2) {
@@ -68,10 +68,7 @@ import {
                   <li>{{ line }}</li>
                 }
               </ul>
-              @if (lockContext(); as ctx) {
-                <!-- H-665 (SHARE-094 (a)): the per-name Lock / Unlock control lives here only. -->
-                <app-name-lock-action [card]="c" [context]="ctx" />
-              }
+              <!-- SPEC-015 COPY-050 / OWN-144: per-name locks are withdrawn; the deck lock is the only lock (H-721). -->
             </section>
             <section class="section">
               <h3>Your printings</h3>

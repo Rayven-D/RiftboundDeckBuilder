@@ -1,3 +1,4 @@
+import { deckLocksFrom } from '../../core/decks/copies-pool';
 /**
  * SPEC-013 Test Data (H-205): the marker rules and the pure Load / Remove plans. No Angular, no storage and no
  * generator import here (the generator is loaded on demand by the caller, TEST-024), so this file is cheap to
@@ -107,7 +108,9 @@ export function planTestLoad(
   return {
     collection: { ...sample.collection, updatedAt: nowIso, catalogVersion: marker },
     decks: sample.decks.map((d) => ({ ...d, catalogVersion: marker, createdAt: nowIso, updatedAt: nowIso })),
-    locks: { schemaVersion: 2, updatedAt: nowIso, locks: [...own, ...sample.locks.map((l) => ({ ...l }))] },
+    // H-721 (COPY-057): one `DeckLock` per locked test deck (the generator's name locks read as deck locks); the full
+    // SPEC-015 test-data shape (copies, folders) is H-726.
+    locks: { schemaVersion: 3, updatedAt: nowIso, locks: [...own, ...deckLocksFrom(sample.locks, sample.decks)] },
   };
 }
 

@@ -1,11 +1,14 @@
-import { nameLockKey } from '../storage/records';
-import type { StoredCollection, StoredDeckLocks, StoredTags, UserDeck } from '../storage/records';
+import { deckLockKey } from '../storage/records';
+import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, UserDeck } from '../storage/records';
 import {
   PendingList,
   addPending,
+  canonicalJson,
   cloneLog,
   hashAssignment,
   hashCard,
+  hashFolder,
+  hashPlacement,
   hashTag,
   isoToMs,
   msToIso,
@@ -14,7 +17,8 @@ import {
   unreject,
   DECK_UNDO_MS,
 } from './sync-log';
-import type { ItemStamp, LockStamp, Ms, StoredSyncLog } from './sync-types';
+import { placementKey } from './sync-types';
+import type { AnyStoredLocks, ItemStamp, LockStamp, Ms, StoredSyncLog } from './sync-types';
 
 /**
  * SYNC-031 / SYNC-032 / SYNC-062: change stamps. Pure: every function returns a new log.
@@ -33,7 +37,7 @@ function stampItems(
   current: Record<string, string>,
   base: Ms,
 ): void {
-  const entries = log[list] as Record<string, ItemStamp>;
+  const entries = (log[list] ??= {}) as Record<string, ItemStamp>;
   for (const [key, h] of Object.entries(current)) {
     const e = entries[key];
     if (e && !e.deleted && e.h === h) continue;
@@ -77,28 +81,54 @@ export function stampTags(log: StoredSyncLog, record: StoredTags, now: Ms): Stor
 }
 
 /**
- * SYNC-031: a name lock changes when it is added, removed, or its `lockedAt` differs. Entries are keyed
- * `<deckId>|<cardKey>` (SYNC-017 v0.18); an entry of the old per-deck shape (key without `|`) is never current, so
- * it becomes a pending tombstone that the push removes from the cloud map (the SYNC-017 migration).
+ * SYNC-031 / SYNC-017 v0.22: a deck lock changes when it is added, removed, or its `lockedAt` differs. Entries are
+ * keyed `d|<deckId>` (v3). An entry of an older shape still live in the log (`<deckId>|<cardKey>` or `<deckId>`, the
+ * migration input) is never current, so it becomes a pending tombstone that the push removes from the cloud map with
+ * `deleteField()` (the COPY-093 conversion write, in the same `update()`).
  */
 export function stampLocks(log: StoredSyncLog, record: StoredDeckLocks, now: Ms): StoredSyncLog {
   const next = cloneLog(log);
-  const current = Object.fromEntries(record.locks.map((l) => [nameLockKey(l.deckId, l.cardKey), l.lockedAt]));
+  const current = Object.fromEntries(record.locks.map((l) => [deckLockKey(l.deckId), l.lockedAt]));
   const entries: Record<string, LockStamp> = next.locks;
-  for (const [deckId, lockedAt] of Object.entries(current)) {
-    const e = entries[deckId];
+  for (const [key, lockedAt] of Object.entries(current)) {
+    const e = entries[key];
     if (e && !e.unlocked && e.h === lockedAt) continue;
-    entries[deckId] = { t: nextStamp(now, e?.t), unlocked: false, h: lockedAt };
-    addPending(next, 'locks', deckId);
-    unreject(next, 'locks', deckId);
+    entries[key] = { t: nextStamp(now, e?.t), unlocked: false, h: lockedAt };
+    addPending(next, 'locks', key);
+    unreject(next, 'locks', key);
   }
-  for (const [deckId, e] of Object.entries(entries)) {
-    if (e.unlocked || deckId in current) continue;
-    entries[deckId] = { t: nextStamp(now, e.t), unlocked: true, h: '' };
-    addPending(next, 'locks', deckId);
-    unreject(next, 'locks', deckId);
+  for (const [key, e] of Object.entries(entries)) {
+    if (e.unlocked || key in current) continue;
+    entries[key] = { t: nextStamp(now, e.t), unlocked: true, h: '' };
+    addPending(next, 'locks', key);
+    unreject(next, 'locks', key);
   }
   next.recordUpdatedAt.locks = record.updatedAt;
+  return next;
+}
+
+const folderHashes = (f: StoredFolders) => Object.fromEntries(f.folders.map((x) => [x.id, hashFolder(x)]));
+const placementHashes = (f: StoredFolders) => {
+  const out: Record<string, string> = {};
+  for (const [folderId, cards] of Object.entries(f.placements)) {
+    for (const [cardKey, counts] of Object.entries(cards)) {
+      if (Object.keys(counts).length) out[placementKey(folderId, cardKey)] = hashPlacement(counts);
+    }
+  }
+  return out;
+};
+
+/**
+ * SYNC-031 / SYNC-020: a user save of the folders record. Each folder and each placement (`<folderId>|<cardKey>`) is
+ * stamped on its own, as tags and assignments are; a deleted folder and its placements become tombstones in the same
+ * save, so one push carries them in one `update()`. A local `copiesMigratedAt` the cloud does not have yet is pending.
+ */
+export function stampFolders(log: StoredSyncLog, record: StoredFolders, now: Ms): StoredSyncLog {
+  const next = cloneLog(log);
+  stampItems(next, 'folders', folderHashes(record), now);
+  stampItems(next, 'placements', placementHashes(record), now);
+  if (record.copiesMigratedAt !== null && !next.copiesMigratedSynced) next.pending.copiesMigrated = true;
+  next.recordUpdatedAt.folders = record.updatedAt;
   return next;
 }
 
@@ -115,15 +145,42 @@ export function reconcileTags(log: StoredSyncLog, record: StoredTags | null): St
   if (!record || record.updatedAt === log.recordUpdatedAt.tags) return log;
   return stampTags(log, record, baseTime(record.updatedAt));
 }
-export function reconcileLocks(log: StoredSyncLog, record: StoredDeckLocks | null): StoredSyncLog {
-  if (!record || record.updatedAt === log.recordUpdatedAt.locks) return log;
+/** Only a v3 record is the user's lock state; a v1 / v2 record is migration input and never stamped (COPY-093). */
+export function reconcileLocks(log: StoredSyncLog, record: AnyStoredLocks | null): StoredSyncLog {
+  if (!record || record.schemaVersion !== 3 || record.updatedAt === log.recordUpdatedAt.locks) return log;
   return stampLocks(log, record, baseTime(record.updatedAt));
+}
+export function reconcileFolders(log: StoredSyncLog, record: StoredFolders | null): StoredSyncLog {
+  if (!record || record.updatedAt === (log.recordUpdatedAt.folders ?? null)) return log;
+  return stampFolders(log, record, baseTime(record.updatedAt));
 }
 
 const baseTime = (iso: string): Ms => {
   const ms = isoToMs(iso);
   return Number.isFinite(ms) ? ms : 0;
 };
+
+/** SYNC-018 (d) / SYNC-060: a deck's change time for latest wins, `max(updatedAt, copiesUpdatedAt)`. */
+export function deckChangeTime(d: UserDeck): Ms {
+  const u = isoToMs(d.updatedAt);
+  const c = d.copiesUpdatedAt === undefined ? NaN : isoToMs(d.copiesUpdatedAt);
+  return Number.isFinite(c) ? Math.max(u, c) : u;
+}
+
+const withoutCopies = (d: UserDeck) => ({ ...d, updatedAt: undefined, copies: undefined, copiesUpdatedAt: undefined });
+
+/**
+ * SYNC-018 (d) / COPY-101: a save that changes only `copies` (and `copiesUpdatedAt`) of a stored deck: every other
+ * field, `updatedAt` aside, is as before.
+ */
+export function isCopiesOnlyChange(deck: UserDeck, previous: UserDeck | null): boolean {
+  if (!previous) return false;
+  if (canonicalJson(withoutCopies(deck)) !== canonicalJson(withoutCopies(previous))) return false;
+  return (
+    canonicalJson(deck.copies ?? {}) !== canonicalJson(previous.copies ?? {}) ||
+    deck.copiesUpdatedAt !== previous.copiesUpdatedAt
+  );
+}
 
 /**
  * SYNC-032 for decks: a deck whose `updatedAt` differs from `knownDecks` is pending; a known deck
@@ -138,7 +195,7 @@ export function reconcileDecks(
   const next = cloneLog(log);
   const present = new Set(decks.map((d) => d.id));
   for (const d of decks) {
-    const ms = isoToMs(d.updatedAt);
+    const ms = deckChangeTime(d);
     if (next.deckCreated?.[d.id] === undefined) rememberCreated(next, d.id, isoToMs(d.createdAt));
     if (next.knownDecks[d.id] === ms) continue;
     next.knownDecks[d.id] = ms;
@@ -162,9 +219,11 @@ const changedDecks = (a: StoredSyncLog, b: StoredSyncLog) =>
   JSON.stringify([b.knownDecks, b.deckTombstones, b.pending.decks, b.deckCreated]);
 
 /**
- * SYNC-031 deck save: `updatedAt = max(now, previous + 1 ms)`, previous being the version this device
- * last held (the stored record or `knownDecks`, local or pulled). Also covers re-creating a deck
- * whose tombstone was already pushed.
+ * SYNC-031 deck save: `updatedAt = max(now, previous + 1 ms)`, previous being the change time of the version this
+ * device last held (the stored record or `knownDecks`, local or pulled). Also covers re-creating a deck whose
+ * tombstone was already pushed. SYNC-018 (d) v0.22: a copies-only change (`isCopiesOnlyChange`) sets
+ * `copiesUpdatedAt` that way instead and keeps the stored `updatedAt`, so the Decks list order and the version
+ * history do not move; it is pending and pushed like any deck change.
  */
 export function stampDeckSave(
   log: StoredSyncLog,
@@ -173,13 +232,15 @@ export function stampDeckSave(
   now: Ms,
 ): { deck: UserDeck; log: StoredSyncLog } {
   const next = cloneLog(log);
-  const candidates = [next.knownDecks[deck.id], previous ? isoToMs(previous.updatedAt) : undefined].filter(
+  const candidates = [next.knownDecks[deck.id], previous ? deckChangeTime(previous) : undefined].filter(
     (x): x is number => x !== undefined && Number.isFinite(x),
   );
   const prev = candidates.length ? Math.max(...candidates) : undefined;
-  const updatedAt = nextStamp(now, prev);
-  const stamped: UserDeck = { ...deck, updatedAt: msToIso(updatedAt) };
-  next.knownDecks[deck.id] = updatedAt;
+  const t = nextStamp(now, prev);
+  const stamped: UserDeck = isCopiesOnlyChange(deck, previous)
+    ? { ...deck, updatedAt: (previous as UserDeck).updatedAt, copiesUpdatedAt: msToIso(t) }
+    : { ...deck, updatedAt: msToIso(t) };
+  next.knownDecks[deck.id] = t;
   rememberCreated(next, deck.id, isoToMs(deck.createdAt));
   delete next.deckTombstones[deck.id];
   addPending(next, 'decks', deck.id);
@@ -190,7 +251,7 @@ export function stampDeckSave(
 /** SYNC-031 / SYNC-035: deck delete → tombstone `deletedAt = max(now, updatedAt + 1)`, pushed after the Undo window. */
 export function stampDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): StoredSyncLog {
   const next = cloneLog(log);
-  const prev = Math.max(isoToMs(deck.updatedAt), next.knownDecks[deck.id] ?? -Infinity);
+  const prev = Math.max(deckChangeTime(deck), next.knownDecks[deck.id] ?? -Infinity);
   const deletedAt = nextStamp(now, prev);
   next.deckTombstones[deck.id] = {
     deletedAt,
@@ -213,7 +274,7 @@ export function cancelDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): S
   if (!tomb || tomb.pushAfter === 0 || now >= tomb.pushAfter || !log.pending.decks.includes(deck.id)) return null;
   const next = cloneLog(log);
   delete next.deckTombstones[deck.id];
-  next.knownDecks[deck.id] = isoToMs(deck.updatedAt);
+  next.knownDecks[deck.id] = deckChangeTime(deck);
   if (!tomb.wasPending) removePending(next, 'decks', deck.id);
   return next;
 }

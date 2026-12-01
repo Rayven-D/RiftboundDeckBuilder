@@ -152,3 +152,8 @@ Older entries: [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[
 ## 2026-11-30: H-725 recorded (spec-writer, run `loop/board-2026-11-30-1930`)
 - RJ answered H-725 in chat: system folder **Card Inbox**; **Undo** on the auto-fill notice; deck stats **always open** on Deck detail; the Delete account dialog names folders and the wishlist; every other asked default approved.
 - SPEC-015 0.2, 005 0.26, 006 0.25, 010 0.24, 016 0.1.3, 003 0.19.3, 007 0.21.1, 013 0.3.3, 014 0.4.3; Privacy Notice Draft 0.5. Filed H-749 (dialog + notice text). H-721…H-730 no longer depend on H-725.
+
+## 2026-11-30: H-721 physical copies core (builder, run `loop/board-2026-11-30-1930`)
+- Built `core/copies/` (places, auto-fill and Undo, removal plan, COPY-065 repair, v2 → copies migration, `Copies` service loaded after the first frame), `computeDeckPool` bridge, locks v3 `d|<deckId>`, `state/folders` sync, rules and indexes, `repairAfterPull` hook; per-name lock control withdrawn (COPY-050).
+- Lint, build (initial 474 kB), 1888 unit tests, 104 rules tests green; validator PASS on retry 1 ([[Validation H-721]]).
+- *Default, proposed:* legacy pool before the migration; COPY-063 re-key before the removal step; read-only decks skipped by repair and migration; signed-in migration waits for the first pull.

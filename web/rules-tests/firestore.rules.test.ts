@@ -52,11 +52,22 @@ const tagsDoc = () => ({
 });
 const locksDoc = () => ({
   ...meta(),
-  // SYNC-017 v0.18: one entry per deck and card name, key `<deckId>|<cardKey>`.
+  // SYNC-017 v0.22: one entry per deck, key `d|<deckId>`; a v0.18 key may remain until the migration removes it.
   locks: {
-    [`${DECK}|hextech ray`]: { lockedAt: T, updatedAt: T },
-    '0b7c0000-0000-4000-8000-000000000002|gust': { lockedAt: null, updatedAt: T },
+    [`d|${DECK}`]: { lockedAt: T, updatedAt: T },
+    'd|0b7c0000-0000-4000-8000-000000000002': { lockedAt: null, updatedAt: T },
+    '0b7c0000-0000-4000-8000-000000000003|gust': { lockedAt: T, updatedAt: T },
   },
+});
+// SYNC-020 (v0.22): folders (live or tombstone) and placements `<folderId>|<cardKey>` → { c, t }.
+const foldersDoc = () => ({
+  ...meta(),
+  folders: {
+    f_Bnd001: { name: 'Binder', icon: 'binder', useForDecks: true, createdAt: T, updatedAt: T },
+    f_Old001: { deleted: true, updatedAt: T },
+  },
+  placements: { "f_Bnd001|kai'sa, survivor": { c: { 'OGN-012': 2, u: 1 }, t: 1 }, 'f_Old001|gust': { c: {}, t: 2 } },
+  copiesMigratedAt: T,
 });
 const card = (n: number) => ({ cardKey: `card ${n}`, name: `Card ${n}`, qty: 1 });
 const liveDeck = (over: Record<string, unknown> = {}) => ({
@@ -79,12 +90,20 @@ const liveDeck = (over: Record<string, unknown> = {}) => ({
 });
 const deckTombstone = () => ({ schemaVersion: 1, createdAt: T, updatedAt: T, deletedAt: T, syncedAt: serverTimestamp() });
 
-const PATHS = ['users/uA', 'users/uA/state/collection', 'users/uA/state/tags', 'users/uA/state/locks', `users/uA/decks/${DECK}`];
+const PATHS = [
+  'users/uA',
+  'users/uA/state/collection',
+  'users/uA/state/tags',
+  'users/uA/state/locks',
+  'users/uA/state/folders',
+  `users/uA/decks/${DECK}`,
+];
 const VALID: Record<string, () => Record<string, unknown>> = {
   'users/uA': account,
   'users/uA/state/collection': collectionDoc,
   'users/uA/state/tags': tagsDoc,
   'users/uA/state/locks': locksDoc,
+  'users/uA/state/folders': foldersDoc,
   [`users/uA/decks/${DECK}`]: liveDeck,
 };
 
@@ -277,7 +296,7 @@ describe('SYNC-112 field validation', () => {
     await assertFails(updateDoc(ref(a, 'users/uA'), { lastClientVersion: 'x'.repeat(41), updatedAt: T, syncedAt: serverTimestamp() }));
   });
 
-  it('SYNC-112 v0.18 (H-665) locks map cap: 6000 name-lock entries pass, 6001 fail', async () => {
+  it('SYNC-112 locks map cap (kept at 6000 in v0.22 while old keys may exist): 6000 entries pass, 6001 fail', async () => {
     const a = db('uA');
     const locks = (n: number) =>
       Object.fromEntries(
@@ -308,6 +327,90 @@ describe('SYNC-112 field validation', () => {
         serverTimestamp(),
       ),
     );
+  });
+
+  it('SPEC-010 AC 96 / SYNC-017 v0.22 the migration write: one update() with `d|<deckId>` and deleteField() of both v0.18 keys is allowed', async () => {
+    const a = db('uA');
+    await assertSucceeds(
+      setDoc(ref(a, 'users/uA/state/locks'), {
+        ...locksDoc(),
+        locks: { [`${DECK}|hextech ray`]: { lockedAt: T, updatedAt: T }, [`${DECK}|gust`]: { lockedAt: T, updatedAt: T } },
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(
+        ref(a, 'users/uA/state/locks'),
+        new FieldPath('locks', `d|${DECK}`),
+        { lockedAt: T, updatedAt: T },
+        new FieldPath('locks', `${DECK}|hextech ray`),
+        deleteField(),
+        new FieldPath('locks', `${DECK}|gust`),
+        deleteField(),
+        new FieldPath('updatedAt'),
+        T,
+        new FieldPath('syncedAt'),
+        serverTimestamp(),
+      ),
+    );
+    let keys: string[] = [];
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      keys = Object.keys((await getDoc(doc(ctx.firestore() as unknown as Firestore, 'users/uA/state/locks'))).data()!['locks']);
+    });
+    expect(keys).toEqual([`d|${DECK}`]);
+  });
+
+  it('SPEC-010 AC 97 / SYNC-112 folders caps: 200 folders pass, 201 fail; 6000 placements pass, 6001 fail', async () => {
+    const a = db('uA');
+    const folders = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`f_${String(i).padStart(6, '0')}`, { deleted: true, updatedAt: T }]));
+    const placements = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`f_Bnd001|card ${i}`, { c: { u: 1 }, t: i }]));
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), folders: folders(200) }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), folders: folders(201) }));
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), placements: placements(6000) }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), placements: placements(6001) }));
+  });
+
+  it('SYNC-020 / SYNC-112 folders: copiesMigratedAt a timestamp, null or absent; anything else, a missing map or an extra key is denied', async () => {
+    const a = db('uA');
+    const { copiesMigratedAt: _drop, ...noMigrated } = foldersDoc();
+    void _drop;
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), copiesMigratedAt: null }));
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), noMigrated));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), copiesMigratedAt: '2026-11-30' }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), placements: [] }));
+    const { placements: _p, ...noPlacements } = foldersDoc();
+    void _p;
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), noPlacements));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), cardInbox: {} }));
+    await assertFails(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), schemaVersion: 2 }));
+  });
+
+  it('SPEC-010 AC 97 / SYNC-020 a folder delete: one update() tombstoning the folder and its placements by FieldPath', async () => {
+    const a = db('uA');
+    await assertSucceeds(
+      updateDoc(
+        ref(a, 'users/uA/state/folders'),
+        new FieldPath('folders', 'f_Bnd001'),
+        { deleted: true, updatedAt: T },
+        new FieldPath('placements', "f_Bnd001|kai'sa, survivor"),
+        { c: {}, t: 9 },
+        new FieldPath('updatedAt'),
+        T,
+        new FieldPath('syncedAt'),
+        serverTimestamp(),
+      ),
+    );
+  });
+
+  it('SYNC-018 (a) v0.22 a deck with copies (map) and copiesUpdatedAt (timestamp) is allowed; other types are denied', async () => {
+    const a = db('uA');
+    const copies = { 'hextech ray': { 'OGN-001a': 2, u: 1 } };
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copiesUpdatedAt: T })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies: [] })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copiesUpdatedAt: 5 })));
+    // A tombstone carries no copies (SYNC-018).
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), copies }));
   });
 
   it('SYNC-014 / SYNC-034 a FieldPath update with deleteField() is allowed', async () => {
@@ -500,6 +603,7 @@ describe('SYNC-113 creates need the account document', () => {
     batch.set(ref(a, 'users/uA/state/collection'), collectionDoc());
     batch.set(ref(a, 'users/uA/state/tags'), tagsDoc());
     batch.set(ref(a, 'users/uA/state/locks'), locksDoc());
+    batch.set(ref(a, 'users/uA/state/folders'), foldersDoc());
     batch.set(ref(a, `users/uA/decks/${DECK}`), liveDeck());
     await assertSucceeds(batch.commit());
   });

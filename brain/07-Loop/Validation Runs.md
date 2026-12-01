@@ -124,3 +124,4 @@ Heart"` → one line `1 Kennen, Heart`; (4) 2 MB `.txt` rejected before reading 
 2026-11-26 · H-679 + H-681 · PASS (re-check of 12b1ecc) · lint, unit 100 files / 1591, pin()/endMode() path audit, H-681 tests read and run · no failures · [[Validation H-679 H-680]]
 
 2026-11-28 · H-698 H-699 H-733 H-734 (bulk, card sheet + motion, branch loop/H-698-card-dialog-mobile) · FAIL (partial) · lint, build, npm test (1677/1678), e2e (49/49) · failures: preview-deploy.spec (known, on dev); H-734 brief checks 9, 10, 11, 14, 15, 16, 17 have no build or test (S9, S12-S15 not built); H-699 checks 5-8, 18, 19 have no named test (not browser-verified here)
+2026-11-30 · H-721 · PASS (retry 1; first run failed on NG0205 unhandled rejections at app.ts:40, fixed) · lint, unit 1888 exit 0, test:rules 104, build 473.99 kB no warning, SPEC-015 ACs 2/3/6/7/11/12/13/18, SPEC-010 ACs 94-97 · no failures · [[Validation H-721]]
