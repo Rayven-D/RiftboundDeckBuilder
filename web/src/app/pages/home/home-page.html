@@ -164,14 +164,6 @@
       <a matButton="outlined" routerLink="/tournaments">See winning decks</a>
     </div>
   </div>
-  <figure class="panel">
-    <figcaption class="panel-bar">
-      <span class="panel-caption">Rift Builder / Tournaments · example</span><span class="visually-hidden"
-        >. Example: an event's Top 8 with placings, players and Legends.</span
-      >
-    </figcaption>
-    <div class="panel-body panel-body--top8" inert>
-      <app-top-eight-panel />
-    </div>
-  </figure>
+  <!-- CAT-080: the same wrapper as Tournaments (caption, text alternative, inert body). -->
+  <figure app-top-eight-example></figure>
 </section>

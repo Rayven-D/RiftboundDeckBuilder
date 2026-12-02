@@ -1,8 +1,9 @@
 /**
- * `/decks` "Import deck" (SPEC-005 OWN-008, OWN-094; SPEC-006 DECK-001; SPEC-010 SYNC-159; H-176). Gate open; the
- * gate itself is covered in pages/gated-pages.spec.ts.
+ * `/decks` "Import deck" (SPEC-005 OWN-008, OWN-094, OWN-157; SPEC-006 DECK-001; SPEC-010 SYNC-159; H-176, H-789).
+ * Gate open; the gate itself is covered in pages/gated-pages.spec.ts.
  */
-import { Subject } from 'rxjs';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Subject, of } from 'rxjs';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -21,7 +22,8 @@ const CATALOG = makeCatalog(['Gust']);
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const dialogTitle = () => text(document.querySelector('mat-dialog-container h2')) || null;
 
-async function setup(url: string, decks = 0) {
+/** `phone`: the BreakpointObserver reports the 40rem phone query as matching (OWN-157 (b)). */
+async function setup(url: string, decks = 0, phone = false) {
   const backend = new MemoryBackend();
   const stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (let i = 0; i < decks; i++) {
@@ -40,6 +42,17 @@ async function setup(url: string, decks = 0) {
       provideOpenGate(),
       provideTestStores(stores),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ...(phone
+        ? [
+            {
+              provide: BreakpointObserver,
+              useValue: {
+                observe: (q: string) => of({ matches: q.includes('max-width'), breakpoints: {} }),
+                isMatched: (q: string) => q.includes('max-width'),
+              },
+            },
+          ]
+        : []),
     ],
   });
   const harness = await RouterTestingHarness.create(url);
@@ -78,17 +91,64 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     expect(dialogTitle()).toBe('Import deck');
   });
 
-  it('OWN-094 with decks: the floating Import deck button (upload icon, has popup dialog) right after the header; it opens the dialog and the page stays on /decks', async () => {
+  it('OWN-157 (a) / AC 81 / DECK-001 (a) / SPEC-006 AC 64 at desktop width: one filled "Add deck" button, no New deck button and no floating button; its menu lists New deck then Import deck', async () => {
     const { el, harness } = await setup('/decks', 2);
+    const add = el.querySelector<HTMLButtonElement>('header .page-title-row button.add-deck')!;
+    expect(text(add)).toBe('Add deck');
+    expect(add.getAttribute('aria-haspopup')).toBe('menu');
+    expect(el.querySelector('app-page-fab')).toBeNull();
+    expect(Array.from(el.querySelectorAll('header a, header button')).filter((b) => text(b) === 'New deck')).toHaveLength(0);
+    add.click();
+    await settle(harness);
+    const items = Array.from(document.querySelectorAll<HTMLElement>('.add-deck-menu [mat-menu-item]'));
+    expect(items.map(text)).toEqual(['New deck', 'Import deck']);
+    expect(items[0].getAttribute('href')).toBe('/decks/new');
+    items[1].click();
+    await settle(harness);
+    expect(dialogTitle()).toBe('Import deck');
+    expect(TestBed.inject(Router).url).toBe('/decks');
+    // OWN-157 (d): focus returns to the Add deck button when the dialog closes.
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(async () => {
+      await settle(harness);
+      expect(document.activeElement).toBe(add);
+    });
+  });
+
+  it('OWN-157 (b) / AC 81 at phone width: one floating "Add deck" button (add icon, has popup dialog) right after the header and no title-row button; it opens the "Add deck" sheet with New deck first, then Import deck', async () => {
+    const { el, harness } = await setup('/decks', 2, true);
+    expect(el.querySelector('button.add-deck')).toBeNull();
     const fab = el.querySelector<HTMLButtonElement>('app-page-fab button')!;
-    expect(text(fab)).toBe('Import deck');
+    expect(text(fab)).toBe('Add deck');
     expect(fab.getAttribute('aria-haspopup')).toBe('dialog');
     expect(el.querySelector('header.page-header')!.compareDocumentPosition(fab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(el.querySelector('app-empty-state')).toBeNull();
     fab.click();
     await settle(harness);
-    expect(dialogTitle()).toBe('Import deck');
+    expect(dialogTitle()).toBe('Add deck');
+    const rows = Array.from(document.querySelectorAll<HTMLButtonElement>('app-add-deck-sheet button.option'));
+    expect(rows.map((r) => text(r.querySelector('.option-label')))).toEqual(['New deck', 'Import deck']);
+    expect(text(rows[0].querySelector('.option-hint'))).toBe('Build it card by card');
+    expect(text(rows[1].querySelector('.option-hint'))).toBe('Paste or upload a deck list');
+    rows[1].click();
+    await vi.waitFor(async () => {
+      await settle(harness);
+      expect(dialogTitle()).toBe('Import deck');
+    });
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
     expect(TestBed.inject(Router).url).toBe('/decks');
+  });
+
+  it('OWN-157 (b) at phone width: New deck in the Add deck sheet closes it and opens /decks/new', async () => {
+    const { el, harness } = await setup('/decks', 2, true);
+    el.querySelector<HTMLButtonElement>('app-page-fab button')!.click();
+    await settle(harness);
+    document.querySelector<HTMLButtonElement>('app-add-deck-sheet button.option[data-choice="new"]')!.click();
+    await vi.waitFor(async () => {
+      await settle(harness);
+      expect(TestBed.inject(Router).url).toBe('/decks/new');
+    });
+    expect(document.querySelector('app-add-deck-sheet')).toBeNull();
   });
 
   it('SYNC-159 (c) / AC 80 /decks?import=1 opens Import deck once and the address becomes /decks', async () => {
@@ -101,8 +161,8 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
   });
 
-  it('SYNC-159 (c) / AC 80 / H-189 /decks?import=1 then close: focus returns to the floating Import deck, not <body>', async () => {
-    const { harness, el } = await setup('/decks?import=1', 2);
+  it('SYNC-159 (c) / AC 80 / H-189 / OWN-157 (d) /decks?import=1 on a phone then close: focus returns to the floating Add deck, not <body>', async () => {
+    const { harness, el } = await setup('/decks?import=1', 2, true);
     await vi.waitFor(async () => {
       await settle(harness);
       expect(dialogTitle()).toBe('Import deck');

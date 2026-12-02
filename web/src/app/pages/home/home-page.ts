@@ -21,7 +21,7 @@ import {
   EXAMPLE_WISHLIST,
 } from './home-examples';
 import { OwnershipFan } from './ownership-fan';
-import { TopEightPanel } from './top-eight-panel';
+import { TopEightExample } from './top-eight-example';
 
 export interface FanCard {
   readonly name: string;
@@ -54,7 +54,7 @@ interface StepTile {
     MatButton,
     Icon,
     OwnershipFan,
-    TopEightPanel,
+    TopEightExample,
     DeckTile,
     DeckStatsCompact,
     PlaceRail,

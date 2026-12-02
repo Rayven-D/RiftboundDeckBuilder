@@ -573,6 +573,20 @@ export function columnsFor(width: number, tileMin: number, gap: number): number 
   return Math.max(width >= 288 ? 2 : 1, cols);
 }
 
+/**
+ * SPEC-007 COLL-123 / SPEC-005 OWN-158 (e) (R-03, RJ 2026-12-01 "3-across compact grid", "Yes, everywhere"): at 40rem
+ * and below the grid is three tiles across with an 8 px gap (Brief H-786 §3.1: 109 px tiles at 375 px), whatever the
+ * width; above 40rem the column minimum decides (`columnsFor`).
+ */
+export const PHONE_GRID = { columns: 3, gap: 8 } as const;
+
+/** The Collection grid's columns and gap: the phone rule, else `columnsFor` with the tablet / desktop gap. */
+export function gridLayout(width: number, tileMin: number, size: 'phone' | 'tablet' | 'desktop'): { cols: number; gap: number } {
+  if (size === 'phone') return { cols: PHONE_GRID.columns, gap: PHONE_GRID.gap };
+  const gap = size === 'desktop' ? 16 : 12;
+  return { cols: columnsFor(width, tileMin, gap), gap };
+}
+
 /** Row height of the virtual scroll: tile width × 88/63 plus the row gap. */
 export function rowHeightFor(width: number, cols: number, gap: number): number {
   const tile = (width - gap * (cols - 1)) / cols;

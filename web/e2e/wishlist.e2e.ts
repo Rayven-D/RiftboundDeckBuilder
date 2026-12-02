@@ -37,7 +37,8 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; E
     const bar = page.locator('nav.tab-bar');
     const items = bar.locator('li');
     await expect(items).toHaveCount(5);
-    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Events']);
+    // SYNC-150 v0.25 (H-789): the signed-in account tab has a label too, "Account" with no username.
+    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Events', 'Account']);
     // Five equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
     const boxes = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
     for (const w of boxes) expect(Math.abs(w - boxes[0])).toBeLessThan(1);

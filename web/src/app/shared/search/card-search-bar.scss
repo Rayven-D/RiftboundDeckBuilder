@@ -21,6 +21,12 @@
   &.toolbar--stuck {
     border-bottom-color: var(--color-border);
   }
+
+  // SPEC-007 COLL-121 (c) (Brief H-786 §3.2): on phones the pinned search row always has its 1px edge (no
+  // scroll-driven change).
+  @media (max-width: 40rem) {
+    border-bottom-color: var(--color-border);
+  }
 }
 
 .row {

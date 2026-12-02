@@ -1,11 +1,21 @@
 // Decks list (brain/04-UI/Decks.md §3–§5, §10; Decks Components.md §1, §4). Banners, notices, the toolbar rule and
 // the search field follow Collection's (collection-page.scss) so both pages look and behave the same.
-// H-788 (R-05): the shared page-header pattern (.page-header, .page-title-row in styles.scss). OWN-123 (H-711): New deck
-// at the right end of the title row, phones included.
+// H-788 (R-05): the shared page-header pattern (.page-header, .page-title-row in styles.scss). OWN-157 (H-789): one Add
+// deck entry, a button with a menu at the right end of the title row above 40rem, the floating button below.
 
-.new-deck {
-  gap: var(--space-1);
+// OWN-157 (a) (Brief H-786 §3.3): the Add deck button (filled, 44 px) with a trailing 18 px chevron.
+.add-deck {
   min-height: 44px;
+  // The icons sit in Material's icon slots (matButtonIcon); the global rule gives them 18 px and a gap after.
+  .add-deck-chevron {
+    margin-inline: var(--space-1) 0;
+  }
+}
+// The menu's items are declared in this template, so they carry this view's styles in the overlay too.
+.add-deck-icon {
+  vertical-align: middle;
+  margin-inline-end: var(--space-3);
+  font-size: 20px;
 }
 
 .count-line {

@@ -28,10 +28,14 @@ async function shot(page: Page, name: string, fullPage = false): Promise<void> {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/h788-${name}.png`, fullPage });
 }
 
-/** The h1's top, from the viewport and from the top of <main> (the header is 64 px plus its 1 px rule). */
+/**
+ * The h1's top, from the viewport and from the top of <main> (the header is 64 px plus its 1 px rule). H-789 (SPEC-007
+ * COLL-121): Collection's phone h1 is visually hidden and its location switcher is the heading row, so there the title
+ * row's top is measured.
+ */
 const h1Top = (page: Page) =>
   page.evaluate(() => {
-    const top = document.querySelector('main h1:not(.visually-hidden)')!.getBoundingClientRect().top;
+    const top = (document.querySelector('main h1:not(.visually-hidden)') ?? document.querySelector('main .page-title-row'))!.getBoundingClientRect().top;
     return { top: Math.round(top), inMain: Math.round(top - document.querySelector('main.site-main')!.getBoundingClientRect().top) };
   });
 
@@ -80,7 +84,7 @@ test('R-05 (H-788): the h1 top is the same on every page header (24 px into <mai
   for (const size of [DESKTOP, PHONE]) {
     for (const path of pages) {
       await open(page, path, size);
-      await expect(page.locator('main h1:not(.visually-hidden)')).toBeVisible();
+      await expect(page.locator(size === PHONE && path === '/collection' ? 'main .place-switcher' : 'main h1:not(.visually-hidden)')).toBeVisible();
       const top = await h1Top(page);
       console.log(`R-05 h1 top ${size.width} ${path}`, JSON.stringify(top));
       expect(top.inMain).toBe(24);
@@ -195,7 +199,9 @@ test('OWN-159 / SPEC-005 AC 83: dialog titles compute to Archivo 800 at 20 px; M
   await shot(page, 'dialog-move-1440-dark');
   await page.goto('/decks');
   await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Import deck' }).last().click();
+  // H-789 (OWN-157): Import deck is in the Add deck menu at desktop width.
+  await page.getByRole('button', { name: 'Add deck' }).click();
+  await page.getByRole('menuitem', { name: 'Import deck' }).click();
   await expect(page.locator('mat-dialog-container textarea')).toBeVisible();
   seen['Import deck'] = await titleFont();
   const fill = (lines: number) =>

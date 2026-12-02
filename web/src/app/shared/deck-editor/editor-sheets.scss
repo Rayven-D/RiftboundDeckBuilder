@@ -148,9 +148,11 @@
     margin: 0 auto;
   }
 
+  // DECK-147 (H-789): the sheet body already has the 16 px gutter, so the results span it (109 px tiles at 375; the
+  // search bar's own negative gutter makes it full-bleed in the sheet).
   app-editor-search {
     display: block;
-    padding: 0 var(--space-4) var(--space-4);
+    padding: 0 0 var(--space-4);
   }
 }
 

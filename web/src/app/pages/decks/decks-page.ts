@@ -18,7 +18,7 @@ import {
   PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -76,6 +76,7 @@ import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { PageFab } from '../../shared/page-fab';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
+import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
@@ -150,6 +151,7 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
     FileDrop,
     DeckTile,
     Icon,
+    MatButton,
     MatIconButton,
     MatMenu,
     MatMenuItem,
@@ -179,6 +181,8 @@ export class DecksPage {
   private readonly collectionImport = inject(CollectionImport);
   private readonly fab = viewChild(PageFab);
   private readonly emptyImport = viewChild<ElementRef<HTMLButtonElement>>('emptyImport');
+  /** OWN-157 (a): the desktop Add deck button (focus returns to it after Import deck). */
+  private readonly addDeck = viewChild<string, ElementRef<HTMLButtonElement>>('addDeck', { read: ElementRef });
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
   private readonly gridHost = viewChild<ElementRef<HTMLElement>>('grid');
@@ -680,8 +684,25 @@ export class DecksPage {
   }
 
   /**
-   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating button, else the opener, else the
-   * empty state's Import deck, else #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
+   * OWN-157 (b): the phone Add deck sheet. New deck navigates, Import deck opens the dialog (focus then returns to the
+   * floating button); a dismissed sheet hands focus back to the floating button itself (restoreFocus).
+   */
+  protected openAddSheet(): void {
+    const ref = this.dialog.open<AddDeckSheet, AddDeckSheetData, AddDeckChoice>(
+      AddDeckSheet,
+      dialogConfig('small', { data: { canImport: !this.guest() } }),
+    );
+    ref.afterClosed().subscribe((choice) => {
+      if (this.destroyed || !choice) return;
+      if (choice === 'new') void this.router.navigateByUrl('/decks/new');
+      else this.openImport();
+    });
+  }
+
+  /**
+   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating Add deck (phones), else the opener,
+   * else the empty state's Import deck, else the Add deck menu button (OWN-157 (d): its menu item is gone by then), else
+   * #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
    */
   protected openImport(file?: File): void {
     if (this.guest()) return; // H-679: imports stay sign-in only
@@ -696,7 +717,8 @@ export class DecksPage {
       afterNextRender(
         () =>
           refocusAfterDialog(
-            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }),
+            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }) ??
+              this.addDeck()?.nativeElement,
             this.doc,
           ),
         { injector: this.injector },

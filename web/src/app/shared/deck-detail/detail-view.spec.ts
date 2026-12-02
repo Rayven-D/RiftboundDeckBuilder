@@ -22,6 +22,8 @@ import {
   headerSummary,
   ownershipMeter,
   labelParts,
+  shortBanText,
+  shortCount,
   mergedMissingText,
   missingCopies,
   missingGroups,
@@ -425,5 +427,21 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(parseViewMode('list')).toBe('list');
       expect(parseViewMode('grid')).toBe('card');
     });
+  });
+});
+
+describe('OWN-158 compact phone tile text (R-03, H-789)', () => {
+  it('OWN-158 (b) / SPEC-005 AC 82: the short count is the label without its last words; the full label stays for the name', () => {
+    expect(shortCount('2 of 3 available')).toBe('2 of 3');
+    expect(shortCount('1 of 1 locked in · 2 of 3 in this deck')).toBe('1 of 1');
+    expect(shortCount('1,200 of 1,500 available')).toBe('1,200 of 1,500');
+    expect(shortCount('Ownership unavailable')).toBe('Ownership unavailable');
+  });
+
+  it('OWN-158 (b) / OWN-015: the compact ban label is one short word; not banned and unknown show none', () => {
+    expect(shortBanText({ status: 'banned', bannedSince: '2026-11-23' } as never)).toBe('Banned');
+    expect(shortBanText({ status: 'upcoming', effective: '2026-12-20' } as never)).toBe('Ban soon');
+    expect(shortBanText({ status: 'unknown' } as never)).toBeNull();
+    expect(shortBanText({ status: 'not-banned' })).toBeNull();
   });
 });

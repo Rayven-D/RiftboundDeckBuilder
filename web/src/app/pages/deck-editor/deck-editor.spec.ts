@@ -363,11 +363,12 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(chips[0].closest('app-deck-tile')!.querySelector('.name-text'))).toBe('Kennen Tempo');
   });
 
-  it('SPEC-006 AC 49 (DECK-124) / SPEC-005 AC 49 (OWN-123): New deck from the title row, name follows the Legend until typed, Save creates a manual deck', async () => {
+  it('SPEC-006 AC 49 (DECK-124) / SPEC-005 AC 81 (OWN-157): New deck from the Add deck menu, name follows the Legend until typed, Save creates a manual deck', async () => {
     const h = await setup('/decks');
-    const button = q(h, '.head .new-deck')!;
-    expect(text(button)).toBe('New deck');
-    button.click();
+    q(h, '.head button.add-deck')!.click();
+    await settle(h);
+    const item = Array.from(document.querySelectorAll<HTMLElement>('.add-deck-menu [mat-menu-item]')).find((i) => text(i) === 'New deck')!;
+    item.click();
     await settle(h);
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');

@@ -276,15 +276,15 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(tab.hasAttribute('aria-current')).toBe(false);
     });
 
-    it('AC 81 signed in as RJ Smith: only the letter avatar (40px class), no visible label, named "Account: RJ Smith"; it opens the same menu, aria-expanded and the open look while open, never aria-current', async () => {
+    it('SYNC-150 (g) v0.25 / AC 100 / AC 81 signed in as RJ Smith: the letter avatar in the icon slot and the username as the tab label, named "Account: RJ Smith"; it opens the same menu, aria-expanded and the open look while open, never aria-current', async () => {
       const { fixture } = setupShell(synced({ username: 'RJ Smith' }), 'RJ Smith');
       await show(fixture);
       const tab = tabOf(fixture)!;
       expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith');
-      expect(tab.querySelector('.tab-label')).toBeNull();
-      const avatar = tab.querySelector('.avatar.avatar--tab')!;
+      expect(text(tab.querySelector('.tab-label'))).toBe('RJ Smith');
+      const avatar = tab.querySelector('.tab-icon > .avatar.avatar--tab')!;
       expect(text(avatar)).toBe('R');
-      expect(avatar.getAttribute('aria-hidden')).toBe('true');
+      expect(avatar.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(tab.getAttribute('aria-haspopup')).toBe('menu');
       tab.click();
       await show(fixture);
@@ -296,12 +296,13 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(document.querySelectorAll('.mat-mdc-menu-content mat-divider')).toHaveLength(3);
     });
 
-    it('AC 81 no username: the circle shows the person icon and the name is "Account"', async () => {
+    it('SYNC-150 (g) v0.25 / AC 100 / AC 81 no username: the circle shows the person icon, the label and the name are "Account"', async () => {
       const { fixture } = setupShell(synced());
       await show(fixture);
       const tab = tabOf(fixture)!;
       expect(tab.getAttribute('aria-label')).toBe('Account');
       expect(tab.querySelector('.avatar--tab app-icon')).not.toBeNull();
+      expect(text(tab.querySelector('.tab-label'))).toBe('Account');
     });
 
     it('SYNC-150 (g) one account component for both triggers: SyncService.start() runs once and one menu exists', async () => {

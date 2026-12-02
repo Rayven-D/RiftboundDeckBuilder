@@ -225,6 +225,25 @@ export function labelParts(label: string): { count: string; total: string | null
   return i < 0 ? { count: label, total: null } : { count: label.slice(0, i), total: label.slice(i + 3) };
 }
 
+/**
+ * OWN-158 (b) (R-03; Brief H-786 §3.1): the compact phone tile's short count, the label's count without its last word
+ * ("2 of 3 available" → "2 of 3", "1 of 1 locked in" → "1 of 1"); the full label stays in the accessible name.
+ */
+export function shortCount(label: string): string {
+  const m = /^\d[\d,]* of \d[\d,]*/.exec(labelParts(label).count);
+  return m ? m[0] : labelParts(label).count;
+}
+
+/**
+ * OWN-158 (b) / OWN-015: the compact phone tile's ban label, one short word that fits a 90 px tile ("Banned",
+ * "Ban soon"; *default, proposed*, builder H-789). The dated text stays in the accessible name and the card sheet.
+ */
+export function shortBanText(ban: CardBan): string | null {
+  if (ban.status === 'banned') return 'Banned';
+  if (ban.status === 'upcoming') return 'Ban soon';
+  return null;
+}
+
 /** OWN-015: the ban label text; null for not banned. Unknown reads "Ban status unknown" (dialog and names only). */
 export function banText(ban: CardBan): string | null {
   switch (ban.status) {

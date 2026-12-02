@@ -414,6 +414,19 @@ describe('Deck detail (H-254)', () => {
       expect(text(lr)).not.toContain('other deck');
     });
 
+    it('OWN-158 (a), (b) / SPEC-005 AC 82 (R-03): every tile has the compact overlays (shown at 40rem and below): the state chip with the short count, hidden from assistive technology; the full face and the accessible name are unchanged', async () => {
+      const h = await setup(URL_, { width: 'phone' });
+      const lr = tile(h, 'main:lightning rush');
+      const chip = lr.querySelector('app-ownership-chip.compact-chip')!;
+      expect(text(chip)).toBe('1 of 3');
+      expect(chip.classList).toContain('chip--partial');
+      expect(chip.getAttribute('aria-hidden')).toBe('true');
+      expect(text(lr.querySelector('.labels app-ownership-chip'))).toBe('1 of 3 available');
+      expect(lr.querySelector('.name')!.classList).toContain('full');
+      expect(lr.getAttribute('aria-label')).toMatch(/^Lightning Rush, Main Deck, 1 of 3 available/);
+      expect(lr.querySelector('.compact-ban')).toBeNull();
+    });
+
     it('H-663: with other decks (one locked) using the cards, no tile or row shows other-deck information in Card or List view, nor in its name; the dialog still does', async () => {
       const deck2Id = '0b7c0000-0000-4000-8000-0000000000a2';
       const h = await setup(URL_, { decks: [detailDeck(), detailDeck(deck2Id, 'Jinx Aggro')], owned: { ...DETAIL_OWNED, 'Lightning Rush': 3 }, locks: [deck2Id], width: 'phone' });
@@ -1361,6 +1374,15 @@ describe('Deck detail (H-254)', () => {
       return setup(`/decks/${deck.id}`, { decks: [deck], catalog: FORMAT_CATALOG, legality: FORMAT_DATA, owned: {} });
     };
     const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
+
+    it('OWN-158 (b) / SPEC-005 AC 82: the compact phone tile carries the short ban label ("Banned") and the short count over the art; the name keeps the dated ban text', async () => {
+      at('2026-11-28');
+      const h = await open(FORMAT_DECK);
+      const t = tile(h, 'main:fight or flight');
+      expect(text(t.querySelector('.compact-ban'))).toBe('Banned');
+      expect(t.querySelector('.compact-ban')!.getAttribute('aria-hidden')).toBe('true');
+      expect(t.getAttribute('aria-label')).toContain('banned since Mar 31, 2026');
+    });
 
     it('SPEC-005 AC 76 (OWN-155 (a), (c)): a Standard deck shows label "Standard", the Standard verdict, Rule check, Standard Banned chip and no 2v2 text or chip', async () => {
       at('2026-11-28');

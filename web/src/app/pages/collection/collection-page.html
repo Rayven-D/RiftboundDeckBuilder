@@ -1,12 +1,32 @@
-<header class="page-header head">
+<header class="page-header head" [class.head--switcher]="phoneSwitcher()">
   <div class="page-title-row">
-    <h1 #pageHeading tabindex="-1">Collection</h1>
+    <!-- COLL-121 (a): on phones the location switcher is the heading row; the one h1 stays for the outline, hidden. -->
+    <h1 #pageHeading tabindex="-1" [class.visually-hidden]="phoneSwitcher()">Collection</h1>
+    @if (phoneSwitcher()) {
+      <button
+        #placeSwitcher
+        type="button"
+        class="place-switcher"
+        aria-haspopup="dialog"
+        [attr.aria-label]="'Location: ' + placeName()"
+        (click)="openPlaceSheet()"
+      >
+        <app-icon [name]="placeIcon()" class="place-switcher-icon" /><span class="place-switcher-name">{{
+          placeName()
+        }}</span><app-icon name="expand_more" class="place-switcher-chevron" />
+      </button>
+    }
     @if (phase() === 'ready') {
       @if (isPhone()) {
-        <!-- COLL-094 (j): with COLL-074 withdrawn the phone More menu held only Export CSV; one icon button now. -->
-        <button matIconButton type="button" class="more" aria-label="Export CSV" (click)="exportCsv()">
-          <app-icon name="download" />
-        </button>
+        <span class="phone-tools">
+          @if (place().kind !== 'master') {
+            <ng-container [ngTemplateOutlet]="placeTools" />
+          }
+          <!-- COLL-094 (j): with COLL-074 withdrawn the phone More menu held only Export CSV; one icon button now. -->
+          <button matIconButton type="button" class="more" aria-label="Export CSV" (click)="exportCsv()">
+            <app-icon name="download" />
+          </button>
+        </span>
       } @else {
         <button
           type="button"
@@ -26,31 +46,28 @@
     @case ('ready') {
       @if (place().kind === 'master') {
         <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+      } @else if (isPhone()) {
+        <!-- COLL-121 (b): a place's count line (COLL-113 status) right under the switcher. -->
+        <ng-container [ngTemplateOutlet]="placeStatus" />
       }
-      @if (!isDesktop() && places()) {
-        <!-- Brief H-707 §2.2: the location button (a menu on tablets, the "Show" sheet on phones). -->
-        @if (isPhone()) {
-          <button type="button" class="place-button" aria-haspopup="dialog" [attr.aria-label]="'Place: ' + placeName()" (click)="openPlaceSheet()">
-            <app-icon [name]="placeIcon()" /><span class="place-button-name">{{ placeName() }}</span><app-icon name="expand_more" />
-          </button>
-        } @else {
-          <button type="button" class="place-button" [matMenuTriggerFor]="placeMenu" [attr.aria-label]="'Place: ' + placeName()">
-            <app-icon [name]="placeIcon()" /><span class="place-button-name">{{ placeName() }}</span><app-icon name="expand_more" />
-          </button>
-          <mat-menu #placeMenu="matMenu" class="place-menu">
-            @for (row of railRows(); track $index) {
-              @if (row.folder && $index > 0 && !railRows()[$index - 1].folder) {
-                <p class="menu-eyebrow" aria-hidden="true">Folders</p>
-              }
-              <button mat-menu-item type="button" [attr.aria-label]="row.label" [attr.aria-current]="row.sel.kind === place().kind && (row.sel.kind !== 'folder' || $any(row.sel).folderId === $any(place()).folderId) ? 'page' : null" (click)="selectPlace(row.sel)">
-                <span class="menu-row"><app-icon [name]="row.icon" class="menu-icon" /><span class="menu-name">{{ row.name }}</span>@if (row.notForDecks) {<app-icon name="block" class="menu-block" />}<span class="menu-count">{{ row.count.toLocaleString('en-US') }}</span></span>
-              </button>
+      @if (!isDesktop() && !isPhone() && places()) {
+        <!-- Brief H-707 §2.2: the location button on tablets (a menu); phones use the switcher above (COLL-121). -->
+        <button type="button" class="place-button" [matMenuTriggerFor]="placeMenu" [attr.aria-label]="'Place: ' + placeName()">
+          <app-icon [name]="placeIcon()" /><span class="place-button-name">{{ placeName() }}</span><app-icon name="expand_more" />
+        </button>
+        <mat-menu #placeMenu="matMenu" class="place-menu">
+          @for (row of railRows(); track $index) {
+            @if (row.folder && $index > 0 && !railRows()[$index - 1].folder) {
+              <p class="menu-eyebrow" aria-hidden="true">Folders</p>
             }
-            <button mat-menu-item type="button" [disabled]="atFolderLimit()" (click)="openNewFolder()">
-              <span class="menu-row"><app-icon name="add" class="menu-icon" />New folder</span>
+            <button mat-menu-item type="button" [attr.aria-label]="row.label" [attr.aria-current]="row.sel.kind === place().kind && (row.sel.kind !== 'folder' || $any(row.sel).folderId === $any(place()).folderId) ? 'page' : null" (click)="selectPlace(row.sel)">
+              <span class="menu-row"><app-icon [name]="row.icon" class="menu-icon" /><span class="menu-name">{{ row.name }}</span>@if (row.notForDecks) {<app-icon name="block" class="menu-block" />}<span class="menu-count">{{ row.count.toLocaleString('en-US') }}</span></span>
             </button>
-          </mat-menu>
-        }
+          }
+          <button mat-menu-item type="button" [disabled]="atFolderLimit()" (click)="openNewFolder()">
+            <span class="menu-row"><app-icon name="add" class="menu-icon" />New folder</span>
+          </button>
+        </mat-menu>
       }
     }
     @case ('loading') {
@@ -60,6 +77,48 @@
     }
   }
 </header>
+
+<!-- COLL-113 / COLL-118: a place's tools (Select, the folder's ⋮) and its status lines; the place header shows them
+     from 40rem, the phone heading row and count line below 40rem (COLL-121). -->
+<ng-template #placeTools>
+  @if (canSelect()) {
+    <button matButton type="button" class="select-button" [attr.aria-pressed]="selecting()" [attr.aria-label]="isPhone() ? 'Select cards' : null" (click)="toggleSelecting()">
+      <app-icon name="checklist" />@if (!isPhone()) {Select}
+    </button>
+  }
+  @if (currentFolder(); as f) {
+    <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
+      <app-icon name="more_vert" />
+    </button>
+    <mat-menu #folderMenu="matMenu">
+      <button mat-menu-item type="button" (click)="editFolder()">Rename</button>
+      <button mat-menu-item type="button" (click)="editFolder()">Change icon</button>
+      <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="f.useForDecks" (click)="toggleUseForDecks()">
+        <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
+      </button>
+      <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>
+    </mat-menu>
+  }
+</ng-template>
+<ng-template #placeStatus>
+  <p id="count-line" class="count-line" role="status" aria-live="polite">
+    {{ countText() }}
+    @if (currentFolder(); as f) {
+      ·
+      @if (f.useForDecks) {
+        <span class="deck-status"><app-icon name="check_circle" />Used for decks</span>
+      } @else {
+        <span class="deck-status"><app-icon name="block" />Not used for decks</span>
+      }
+    }
+  </p>
+  @if (tagLine(); as line) {
+    <p class="tag-line">
+      <app-icon name="info" /><span>{{ line }}</span>
+      <button matButton type="button" (click)="setExcluded(true)">Show</button>
+    </p>
+  }
+</ng-template>
 
 <!-- COLL-094 (a), (b), (f): only with the list shown (not loading, empty or on a banner); right after the header, so
      Tab reaches it before the toolbar. -->
@@ -154,51 +213,18 @@
       <p>{{ foldersBanner }}</p>
     </div>
   }
-  @if (phase() === 'ready' && place().kind !== 'master') {
-    <!-- COLL-113 place header (Brief H-707 §3). -->
+  @if (phase() === 'ready' && place().kind !== 'master' && !isPhone()) {
+    <!-- COLL-113 place header (Brief H-707 §3); on phones its parts are in the page header (COLL-121). -->
     <div class="place-head">
       <div class="place-title-row">
         <h2 #placeHeading id="place-heading" class="place-title" tabindex="-1">
           <app-icon [name]="placeIcon()" class="place-icon" />{{ placeName() }}
         </h2>
         <div class="place-tools">
-          @if (canSelect()) {
-            <button matButton type="button" class="select-button" [attr.aria-pressed]="selecting()" [attr.aria-label]="isPhone() ? 'Select cards' : null" (click)="toggleSelecting()">
-              <app-icon name="checklist" />@if (!isPhone()) {Select}
-            </button>
-          }
-          @if (currentFolder(); as f) {
-            <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
-              <app-icon name="more_vert" />
-            </button>
-            <mat-menu #folderMenu="matMenu">
-              <button mat-menu-item type="button" (click)="editFolder()">Rename</button>
-              <button mat-menu-item type="button" (click)="editFolder()">Change icon</button>
-              <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="f.useForDecks" (click)="toggleUseForDecks()">
-                <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
-              </button>
-              <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>
-            </mat-menu>
-          }
+          <ng-container [ngTemplateOutlet]="placeTools" />
         </div>
       </div>
-      <p id="count-line" class="count-line" role="status" aria-live="polite">
-        {{ countText() }}
-        @if (currentFolder(); as f) {
-          ·
-          @if (f.useForDecks) {
-            <span class="deck-status"><app-icon name="check_circle" />Used for decks</span>
-          } @else {
-            <span class="deck-status"><app-icon name="block" />Not used for decks</span>
-          }
-        }
-      </p>
-      @if (tagLine(); as line) {
-        <p class="tag-line">
-          <app-icon name="info" /><span>{{ line }}</span>
-          <button matButton type="button" (click)="setExcluded(true)">Show</button>
-        </p>
-      }
+      <ng-container [ngTemplateOutlet]="placeStatus" />
     </div>
   }
   @if (view(); as v) {
@@ -335,7 +361,7 @@
       #gridHost
       class="grid-host skeleton-replaced"
       [style.--cols]="cols()"
-      [style.--gap.px]="isDesktop() ? 16 : 12"
+      [style.--gap.px]="gap()"
     >
       @if (results().length > 0) {
         <cdk-virtual-scroll-viewport

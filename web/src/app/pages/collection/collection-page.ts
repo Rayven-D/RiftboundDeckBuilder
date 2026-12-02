@@ -1,7 +1,7 @@
 import { playEnter } from '../../shared/motion';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   CdkFixedSizeVirtualScroll,
   CdkVirtualForOf,
@@ -54,7 +54,7 @@ import {
   buildCollectionView,
   cardDetail,
   chunkRows,
-  columnsFor,
+  gridLayout,
   countLine,
   gridMove,
   ignoredNotice,
@@ -245,6 +245,7 @@ interface Loaded {
     MatMenuItem,
     MatMenuTrigger,
     PlaceRail,
+    NgTemplateOutlet,
   ],
   templateUrl: './collection-page.html',
   styleUrl: './collection-page.scss',
@@ -424,6 +425,13 @@ export class CollectionPage {
   private focusPlace = false;
   private readonly placeHeading = viewChild<ElementRef<HTMLElement>>('placeHeading');
   private readonly pageHeading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private readonly placeSwitcher = viewChild<ElementRef<HTMLElement>>('placeSwitcher');
+  /** COLL-121 (a): on phones, with places readable, the location switcher is the heading row (the h1 is hidden). */
+  protected readonly phoneSwitcher = computed(() => this.isPhone() && this.phase() === 'ready' && !!this.places());
+  /** Where focus goes after an in-app place pick: the place heading, else (phones) the switcher, else the h1. */
+  private placeFocusTarget(): HTMLElement | undefined {
+    return (this.placeHeading() ?? this.placeSwitcher() ?? this.pageHeading())?.nativeElement;
+  }
   protected readonly results = computed(() => {
     const v = this.view();
     const input = this.searchInput();
@@ -485,8 +493,12 @@ export class CollectionPage {
     },
   );
   private readonly gridWidth = signal(0);
-  private readonly gap = computed(() => (this.isDesktop() ? 16 : 12));
-  protected readonly cols = computed(() => columnsFor(this.width(), this.tileMin(), this.gap()));
+  /** COLL-123: three across with an 8 px gap on phones; the column minimum decides above 40rem. */
+  private readonly layout = computed(() =>
+    gridLayout(this.width(), this.tileMin(), this.isPhone() ? 'phone' : this.isDesktop() ? 'desktop' : 'tablet'),
+  );
+  protected readonly gap = computed(() => this.layout().gap);
+  protected readonly cols = computed(() => this.layout().cols);
   protected readonly rowHeight = computed(() =>
     rowHeightFor(this.width(), this.cols(), this.gap()),
   );
@@ -592,7 +604,7 @@ export class CollectionPage {
         afterNextRender(
           () => {
             scrollTo({ top: 0 });
-            if (focus) (this.placeHeading() ?? this.pageHeading())?.nativeElement.focus({ preventScroll: true });
+            if (focus) this.placeFocusTarget()?.focus({ preventScroll: true });
           },
           { injector: this.injector },
         );
@@ -1043,7 +1055,7 @@ export class CollectionPage {
   protected selectPlace(sel: PlaceSel): void {
     this.excludedOnly.set(false);
     if (samePlaceSel(sel, this.place())) {
-      afterNextRender(() => (this.placeHeading() ?? this.pageHeading())?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(() => this.placeFocusTarget()?.focus(), { injector: this.injector });
       return;
     }
     this.focusPlace = true;

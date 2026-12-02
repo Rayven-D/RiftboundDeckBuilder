@@ -17,6 +17,7 @@ import {
   cardDetail,
   chunkRows,
   columnsFor,
+  gridLayout,
   copiesText,
   countLine,
   gridMove,
@@ -589,6 +590,18 @@ describe('Collection view: locks, dialog and ban (SPEC-008)', () => {
 // ---------------------------------------------------------------- grid layout and keyboard
 
 describe('Collection grid layout and keyboard', () => {
+  it('COLL-123 / SPEC-007 AC 53 (R-03): three tiles across with an 8 px gap on phones (109 px at 375, about 91 px at 320); the column minimum above 40rem', () => {
+    // 375 and 320 px windows less the 16 px gutters.
+    for (const [width, tile] of [[343, 109], [288, 90.7]] as const) {
+      const { cols, gap } = gridLayout(width, 144, 'phone');
+      expect({ cols, gap }).toEqual({ cols: 3, gap: 8 });
+      expect((width - gap * (cols - 1)) / cols).toBeCloseTo(tile, 0);
+      expect(rowHeightFor(width, cols, gap)).toBe(Math.round(((width - 16) / 3) * (88 / 63) + 8));
+    }
+    expect(gridLayout(1152, 144, 'desktop')).toEqual({ cols: 7, gap: 16 });
+    expect(gridLayout(736, 144, 'tablet')).toEqual({ cols: 4, gap: 12 });
+  });
+
   it('Components §5: 7 / 6 / 4 / 2 columns at 1440 / 1024 / 768 / 390, 2 down to 18rem and 1 below', () => {
     expect(columnsFor(1152, 144, 16)).toBe(7);
     expect(columnsFor(992, 144, 16)).toBe(6);

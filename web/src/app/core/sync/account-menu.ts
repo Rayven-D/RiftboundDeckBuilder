@@ -113,7 +113,8 @@ let accountMenuSeq = 0;
           <span class="tab-label">Sign in</span>
         </button>
       } @else {
-        <!-- RJ 2026-11-25: signed in, only the enlarged letter avatar, no visible label; the name is the label. -->
+        <!-- SYNC-150 v0.25 (R-32, RJ 2026-12-01 "keep it to the username"): the 28 px avatar in the icon slot and the
+             username under it as the tab label ("Account" with no username); the accessible name is unchanged. -->
         <button
           type="button"
           class="account-tab signed-in"
@@ -124,13 +125,16 @@ let accountMenuSeq = 0;
           (menuOpened)="menuOpened(tabButton, true)"
           [attr.aria-label]="accessibleName()"
         >
-          <span class="avatar avatar--tab" aria-hidden="true">
-            @if (initial(); as i) {
-              {{ i }}
-            } @else {
-              <app-icon name="person" />
-            }
+          <span class="tab-icon" aria-hidden="true">
+            <span class="avatar avatar--tab">
+              @if (initial(); as i) {
+                {{ i }}
+              } @else {
+                <app-icon name="person" />
+              }
+            </span>
           </span>
+          <span class="tab-label" aria-hidden="true">{{ sync.username() ?? 'Account' }}</span>
         </button>
       }
     </ng-template>
@@ -307,8 +311,7 @@ let accountMenuSeq = 0;
       font-size: 22px;
       transition: transform 90ms var(--ease-out);
     }
-    .account-tab:active .tab-icon,
-    .account-tab:active .avatar--tab { transform: scale(0.94); }
+    .account-tab:active .tab-icon { transform: scale(0.94); }
     .account-tab .tab-label {
       max-width: 100%;
       overflow: hidden;
@@ -318,15 +321,11 @@ let accountMenuSeq = 0;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* RJ 2026-11-25: signed in, the letter avatar alone, 40px (was 28) in the 64px tab, 12px clear above and below;
-       the letter and the person glyph scale with it. */
-    .avatar--tab {
-      width: 40px;
-      height: 40px;
-      font-size: var(--font-size-lg);
-      transition: transform 90ms var(--ease-out);
-    }
-    .avatar--tab app-icon { font-size: 28px; }
+    /* SYNC-150 v0.25 (Brief H-786 §3.7): signed in, the avatar is back to 28 px in the 28 px icon slot (as the other
+       tabs' icons), with the username label under it; the label ellipsizes within its column. */
+    .account-tab .tab-label { display: block; width: 100%; text-align: center; }
+    .avatar--tab { font-size: var(--font-size-xs); }
+    .avatar--tab app-icon { font-size: 20px; }
   `,
 })
 export class AccountMenu {

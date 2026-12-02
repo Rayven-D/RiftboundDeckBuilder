@@ -56,9 +56,9 @@ import { type DeckBand, deckBandText } from './places-view';
           </span>
         }
         @if (band() !== undefined) {
-          <!-- COLL-115 / COPY-076: the deck band replaces the lock band (Master and In decks only). -->
+          <!-- COLL-115 / COPY-076: the deck band replaces the lock band (Master and In decks only); COLL-122: one line. -->
           @if (band(); as b) {
-            <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" />
+            <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" [oneLine]="true" />
           }
         } @else {
           <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()" />
