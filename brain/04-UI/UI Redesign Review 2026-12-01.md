@@ -12,7 +12,7 @@ Direction law: [[Design Direction]] (Direction A, teal). Related: [[UI Index]], 
 
 > **Everything below is *default, proposed*** by the ui-engineer. Nothing here is RJ-decided except his quoted words. Nothing gets built until RJ picks items by ID (R-01, R-02, ...); each pick becomes its own `builder` item.
 
-> **RJ's picks (2026-12-01, chat, multiple choice):** build the **whole top 10** (R-01, R-02, R-06, R-03, R-05, R-40, R-20, R-11, R-08, R-21) with the home rework. R-42: "Same showcase for all" (signed-in users see the same Home). R-03: "3-across compact grid" on phones by default. R-11: "Yes, one Add deck" (one entry offering New deck or Import deck). Everything else in this note stays *default, proposed*; the other questions in §5 are still open. Builds: H-787 (Home, R-40), H-788 (R-01, R-05, R-06, R-02, R-08), H-789 (R-03, R-20, R-11, R-21).
+> **RJ's picks (2026-12-01, chat, multiple choice):** build the **whole top 10** (R-01, R-02, R-06, R-03, R-05, R-40, R-20, R-11, R-08, R-21) with the home rework. R-42: "Same showcase for all" (signed-in users see the same Home). R-03: "3-across compact grid" on phones by default. R-11: "Yes, one Add deck" (one entry offering New deck or Import deck). Everything else in this note stays *default, proposed*; the other questions in §5 are still open. **RJ, later the same day:** R-53 "full color with Indeck ribbon or badge"; R-27 "yes" (example Top 8 on Tournaments until real data); R-32 "yes - keep it to the username" (phone account tab label is the username); R-08 "headline font" (all dialog titles in Archivo). Builds: H-787 (Home, R-40), H-788 (R-01, R-05, R-06, R-02, R-08), H-789 (R-03, R-20, R-11, R-21, R-53, R-27, R-32).
 
 ## Summary
 
