@@ -3,7 +3,7 @@
 <p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
 
 <header class="page-header head">
-  <div class="title-row">
+  <div class="page-title-row">
     <h1 tabindex="-1">{{ text.title }}</h1>
     @if (phase() !== 'empty' && phase() !== 'loading') {
       <!-- WISH-004 (a): outlined Add cards in the title row (icon-only on phones); no floating button. -->
@@ -33,14 +33,13 @@
 
 @switch (phase()) {
   @case ('loading') {
-    @if (showSkeleton()) {
-      <div class="skeleton" aria-busy="true">
-        <span class="visually-hidden">Loading your wishlist…</span>
-        @for (i of skeleton; track i) {
-          <div class="skeleton-tile"></div>
-        }
-      </div>
-    }
+    <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts). -->
+    <div class="skeleton skeleton-delayed" aria-busy="true">
+      <span class="visually-hidden">Loading your wishlist…</span>
+      @for (i of skeleton; track i) {
+        <div class="skeleton-tile skeleton-block"></div>
+      }
+    </div>
   }
   @case ('unreadable') {
     <!-- WISH-083: never overwritten; no tiles, Add cards unavailable. -->
@@ -97,7 +96,7 @@
             <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
           </app-empty-state>
         } @else {
-          <ul class="grid" aria-label="Wishlist cards" aria-describedby="wish-count">
+          <ul class="grid skeleton-replaced" aria-label="Wishlist cards" aria-describedby="wish-count">
             @for (v of shown(); track v.entry.id) {
               <li animate.leave="tile-leave">
                 <app-wishlist-tile

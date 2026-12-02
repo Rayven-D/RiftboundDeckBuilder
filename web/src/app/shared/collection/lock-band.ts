@@ -12,7 +12,7 @@ import { lockBandText } from './collection-view';
   imports: [Icon],
   template: `
     @if (copies() > 0) {
-      <div class="band" aria-hidden="true">
+      <div class="band" [class.band--one-line]="oneLine()" aria-hidden="true">
         <app-icon [name]="icon()" />
         <span class="text">{{ shown() }}</span>
       </div>
@@ -63,6 +63,27 @@ import { lockBandText } from './collection-view';
       line-clamp: 2;
       overflow-wrap: anywhere;
     }
+    /* SPEC-007 COLL-122 (R-21; Brief H-786 §3.4): the deck band is one line, cut with an ellipsis, never wrapped; the
+       14 px deck icon never shrinks. 20 px tall at 12 px text. */
+    .band--one-line {
+      align-items: center;
+      height: 20px;
+      padding-block: 2px;
+      line-height: 16px;
+    }
+    .band--one-line app-icon {
+      flex: none;
+      margin-top: 0;
+      font-size: 14px;
+    }
+    .band--one-line .text {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
     @media (forced-colors: active) {
       .band {
         border-top: 1px solid CanvasText;
@@ -80,5 +101,7 @@ export class LockBand {
   /** H-723 (COLL-115): the deck band reuses this band with its own text and the deck icon. */
   readonly text = input<string | null>(null);
   readonly icon = input<IconName>('lock');
+  /** COLL-122: one line with an ellipsis (the deck band) instead of up to two lines (the older lock band). */
+  readonly oneLine = input(false);
   protected readonly shown = computed(() => this.text() ?? lockBandText(this.copies(), this.decks()));
 }

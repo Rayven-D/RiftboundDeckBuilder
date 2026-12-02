@@ -38,6 +38,7 @@ shell's Material title and content for its drag zones, so nothing changed there.
    the action, SHARE-029 d).
 7. **Forms** in a dialog use `form` on the shell: content and actions share one `<form novalidate>`; Rename keeps the
    browser's own checks (`nativeValidation`, its Source link is `type="url"`).
+8. **Titles** (RJ 2026-12-01, "headline font"): every dialog title is set in Archivo 800 (`--font-display`) at 20 px, line-height 1.25; card dialogs keep their 28 px title. Dialogs grow with their content up to `calc(100svh - 4rem)` and only then scroll inside, with title and actions fixed. Selects in dialogs are Material selects (*default, proposed*). Built in H-788: `mat.dialog-overrides` subhead tokens plus a `.mat-mdc-dialog-title` font-stretch rule and the growth rule in `styles.scss`; the Move dialog's From and Printing are `mat-select`.
 
 ## What uses what
 - **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,

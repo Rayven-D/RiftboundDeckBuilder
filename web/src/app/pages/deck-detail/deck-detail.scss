@@ -4,6 +4,8 @@
   display: block;
   --deck-aside: 20rem;
   --deck-bar: 3.25rem;
+  // OWN-158 (d) (H-788, R-01): Card view columns at least 8rem above 40rem (9rem elsewhere), with the wider canvas.
+  --tile-min: 8rem;
 }
 
 .visually-hidden {
@@ -44,81 +46,35 @@ p {
   }
 }
 
-// ---- header (OWN-010)
-// H-464: in the header's grid the link is only as wide as its icon and text (it was a full-row hit strip).
-.back {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 32px;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  app-icon {
-    font-size: 18px;
-  }
-
-  @media (max-width: 39.99rem) {
-    min-height: 44px;
-  }
+// ---- header (OWN-010; OWN-156 compact arrangement, H-788 / Brief H-786 §2.4)
+// The back link is the shared app-back-link (styles.scss .back-link, the R-05 page-header pattern).
+// R-05: the back link sits right above the title row (no gap), as on the editor and Version history.
+.deck-header {
+  display: grid;
+  margin-bottom: var(--space-5);
 }
 
-.deck-header,
-.header-top,
-.header-main,
 .header-body,
 .header-info {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
 }
 
-.deck-header {
-  margin-bottom: var(--space-4);
-}
-
-// H-475 (RJ 2026-11-25): from 40rem the actions sit top-right, level with the title. A wrapping flex row, not a
-// two-column grid: the title side shrinks (min-width 0) down to 20rem, the actions keep their content width, and
-// when both can't fit (a narrow tablet) the actions drop under the status lines instead of overlapping.
+// OWN-156: from 40rem the deck info at the left and the compact Deck stats card at the right, top-aligned; one column
+// (info, then stats) on phones (OWN-129 (a)).
 @media (min-width: 40rem) {
-  .header-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-3) var(--space-6);
-  }
-
-  .header-main {
-    flex: 1 1 20rem;
-    min-width: 0;
-  }
-
-  // RJ 2026-12-01: the compact Deck stats right of the deck info; it drops under it when both don't fit.
   .header-body {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-3) var(--space-6);
-  }
-
-  .header-info {
-    flex: 1 1 20rem;
-    min-width: 0;
-  }
-
-  .header-stats {
-    flex: 0 1 20rem;
-    min-width: 16rem;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    align-items: start;
+    gap: var(--space-5);
   }
 }
 
-.header-stats {
-  margin-top: var(--space-1);
+@media (max-width: 39.99rem) {
+  .header-stats {
+    margin-top: var(--space-2);
+  }
 }
 
 // H-662 / H-668: the deck name, its lock toggle and More actions on one row that never wraps: the toggle and More keep
@@ -169,9 +125,10 @@ p {
   line-height: 1.15;
   overflow-wrap: anywhere;
 
+  // H-788 (R-05): 24 px on phones, as every page h1.
   @media (max-width: 39.99rem) {
     padding-block: 8px;
-    font-size: var(--font-size-lg);
+    font-size: var(--font-size-h1-phone);
   }
 }
 
@@ -211,10 +168,28 @@ p {
   }
 }
 
-.source {
-  font-size: var(--font-size-xs);
+// OWN-156 (b): one muted line: source · legality · Rule check, wrapping as a whole only when needed.
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.source {
   overflow-wrap: anywhere;
+}
+
+.sep {
+  color: var(--color-text-muted);
+}
+
+// Rule check: a 44 px hit area around a 20 px line (Brief H-786 §2.4).
+.meta-line .text-button {
+  min-height: 44px;
+  margin-block: -12px;
 }
 
 .source-link {
@@ -227,13 +202,6 @@ p {
   }
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--font-size-sm);
-}
 
 
 
@@ -241,6 +209,7 @@ p {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  color: var(--color-text);
   font-weight: 600;
 
   app-icon {
@@ -293,9 +262,41 @@ p {
   }
 }
 
+// OWN-156 (d): the ownership row: meter, the copies and cards lines inline (they wrap together), Edit cards at the right
+// from 40rem; on phones Edit cards is a full-width button under the row.
+.ownership-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+
+// 8rem x 6 px, track raised with a hairline, fill accent from the left (accent on raised: 5.06:1 dark, 4.65:1 light).
+.meter {
+  flex: none;
+  position: relative;
+  width: 8rem;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-accent);
+}
+
 .summary {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
 }
 
 .copies {
@@ -305,6 +306,7 @@ p {
 }
 
 .cards {
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -403,18 +405,13 @@ p {
   background: var(--color-surface);
 }
 
-// OWN-122 / Brief H-706 B1 (H-711): Edit cards before More on the title row from 40rem; full width under the summary on
-// phones. It takes the auto margin, so the right-hand group (Edit cards, More) never wraps.
-.title-row > .edit-cards {
+// OWN-156 (d) / OWN-122 (H-788): Edit cards at the right end of the ownership row from 40rem; full width on phones.
+.edit-cards {
   flex: none;
   margin-inline-start: auto;
   min-height: 44px;
   gap: var(--space-1);
   white-space: nowrap;
-
-  + .more {
-    margin-inline-start: 0;
-  }
 }
 
 .edit-cards[aria-disabled='true'] {
@@ -424,11 +421,10 @@ p {
 
 .edit-cards--wide {
   display: flex;
+  flex: 1 1 100%;
   justify-content: center;
-  gap: var(--space-1);
   width: 100%;
-  min-height: 44px;
-  margin-top: var(--space-3);
+  margin-inline-start: 0;
 }
 
 .edit-reason {
@@ -442,7 +438,6 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-inline-start: var(--space-2);
   padding: 0 var(--space-1);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);

@@ -249,7 +249,7 @@ describe('CollectionPage (H-086)', () => {
     expect(el(h).querySelectorAll('.art--partial, .art--none')).toHaveLength(0);
   });
 
-  it('COLL-115 / COPY-076 (replaces SHARE-033 S5): a printing a deck holds shows the deck band in Master', async () => {
+  it('COLL-115 / COPY-076 (replaces SHARE-033 S5) / COLL-122: a printing a deck holds shows the one-line deck band in Master', async () => {
     const s = generateLargeSample(30);
     const [cardKey, owned] = Object.entries(s.collection.cards)[0];
     const printing = Object.keys(owned.byPrinting)[0];
@@ -258,6 +258,12 @@ describe('CollectionPage (H-086)', () => {
     const bands = [...el(h).querySelectorAll('app-collection-tile .band')].map((b) => b.textContent?.trim());
     expect(bands.length).toBeGreaterThan(0);
     expect(bands.every((b) => /^\d+ in /.test(b ?? ''))).toBe(true);
+    // COLL-122 / SPEC-007 AC 52 (R-21): the deck band is the one-line kind (ellipsis, never two lines; CSS); its text
+    // stays whole in the tile's accessible name.
+    const band = el(h).querySelector('app-collection-tile .band')!;
+    expect(band.classList).toContain('band--one-line');
+    const tile = band.closest('app-collection-tile')!.querySelector('button')!;
+    expect(tile.getAttribute('aria-label')).toContain(band.textContent!.trim());
   });
 
   it('SHARE-061 S7 and COLL-008 S9: unreadable locks and missing ban data show their notices', async () => {
@@ -499,9 +505,44 @@ describe('CollectionPage (H-086)', () => {
     it('AC 31 / COLL-094 (j) phone: one Export CSV icon button replaces the More menu, and no delete action', async () => {
       const h = await setup('/collection', { phone: true });
       expect(el(h).querySelector('button[aria-label="More"]')).toBeNull();
-      const exportButton = el(h).querySelector<HTMLButtonElement>('.title-row button[aria-label="Export CSV"]');
+      const exportButton = el(h).querySelector<HTMLButtonElement>('.page-title-row button[aria-label="Export CSV"]');
       expect(exportButton).not.toBeNull();
       expect(el(h).textContent).not.toMatch(/Delete all local|local collection data/i);
+    });
+
+    it('COLL-121 (a), (b) / SPEC-007 AC 52 phone, Master: the heading row is the location switcher ("Location: Master collection", opens the Show sheet) with the Export CSV icon; the one h1 is visually hidden; the count line is right under it', async () => {
+      const h = await setup('/collection', { phone: true });
+      const row = el(h).querySelector('header.page-header .page-title-row')!;
+      const h1 = row.querySelector('h1')!;
+      expect(h1.textContent!.trim()).toBe('Collection');
+      expect(h1.classList).toContain('visually-hidden');
+      expect(el(h).querySelectorAll('h1')).toHaveLength(1);
+      const switcher = row.querySelector<HTMLButtonElement>('button.place-switcher')!;
+      expect(switcher.getAttribute('aria-label')).toBe('Location: Master collection');
+      expect(switcher.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(switcher.querySelector('.place-switcher-name')!.textContent!.trim()).toBe('Master collection');
+      expect(row.querySelector('button[aria-label="Export CSV"]')).not.toBeNull();
+      expect(row.lastElementChild!.contains(row.querySelector('button[aria-label="Export CSV"]'))).toBe(true);
+      expect(row.nextElementSibling!.id).toBe('count-line');
+      expect(el(h).querySelector('.place-button')).toBeNull();
+      switcher.click();
+      await settle(h);
+      expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe('Show');
+    });
+
+    it('COLL-121 phone, Card Inbox: no separate place header; the switcher names the place and the count line sits in the page header', async () => {
+      const h = await setup('/collection?in=none', { phone: true });
+      expect(el(h).querySelector('.place-head')).toBeNull();
+      expect(el(h).querySelector('button.place-switcher')!.getAttribute('aria-label')).toBe('Location: Card Inbox');
+      expect(el(h).querySelector('header.page-header #count-line')).not.toBeNull();
+      expect(el(h).querySelectorAll('#count-line')).toHaveLength(1);
+    });
+
+    it('COLL-121 above 40rem: the visible h1 and the place header are as before (no switcher)', async () => {
+      const h = await setup('/collection?in=none');
+      expect(el(h).querySelector('h1')!.classList).not.toContain('visually-hidden');
+      expect(el(h).querySelector('button.place-switcher')).toBeNull();
+      expect(el(h).querySelector('.place-head #place-heading')).not.toBeNull();
     });
 
     it('AC 31 empty collection: no More menu and no delete action', async () => {

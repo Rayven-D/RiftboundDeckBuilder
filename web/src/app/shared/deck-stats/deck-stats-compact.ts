@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, type Signal } from '@angular/core';
+import { Component, booleanAttribute, computed, inject, input, output, type Signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogClose } from '@angular/material/dialog';
 import { barLevelLabel, segmentLine, statsSummary, STATS_TEXT, type DeckStats } from '../../core/decks/deck-stats';
@@ -23,6 +23,8 @@ let nextId = 0;
 export class DeckStatsCompact {
   /** The figures; null = the card data isn't loaded. */
   readonly stats = input.required<DeckStats | null>();
+  /** Show "Expand" (default). Home passes false: its example card is a picture, not a control (Brief H-786 §1.4). */
+  readonly expandable = input(true, { transform: booleanAttribute });
   /** "Expand": the page opens the Deck stats dialog. */
   readonly expand = output<void>();
 

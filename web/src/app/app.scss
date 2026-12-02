@@ -38,13 +38,14 @@
   }
 }
 
-/* Same width and side padding as <main>: the wordmark lines up with the page's left edge and
+/* H-788 (R-01): --content-max-width is the content's width; the side gutters come on top of it.
+   Same width and side padding as <main>: the wordmark lines up with the page's left edge and
    the account control with its right edge at every width (SYNC-150 f). */
 .header-row {
   display: flex;
   align-items: center;
   gap: var(--space-3) var(--space-5);
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
   min-height: var(--header-height);
   margin: 0 auto;
   padding: 0 var(--content-gutter);
@@ -147,7 +148,7 @@
 .site-main {
   flex: 1;
   width: 100%;
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
   margin: 0 auto;
   padding: var(--space-5) var(--content-gutter);
   view-transition-name: main;
@@ -183,7 +184,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-5);
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
   margin: 0 auto;
   padding-inline: var(--content-gutter);
 }

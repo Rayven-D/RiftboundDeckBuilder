@@ -3,16 +3,7 @@
   display: block;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-
-  h1 {
-    margin: 0;
-  }
-}
+// H-788 (R-05): the title row is the shared .page-title-row (styles.scss).
 
 .add-cards {
   flex: none;

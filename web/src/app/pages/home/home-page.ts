@@ -1,11 +1,27 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { CardTile } from '../../shared/deck/card-tile';
-import { sampleCardArt } from '../../shared/deck/sample-art';
+import { SignInGate } from '../../core/sync/sign-in-gate';
+import { CollectionTile } from '../../shared/collection/collection-tile';
+import { PlaceRail } from '../../shared/collection/place-rail';
+import { DeckVersionRow } from '../../shared/deck-history/version-row';
+import { DeckStatsCompact } from '../../shared/deck-stats/deck-stats-compact';
+import { DeckTile } from '../../shared/deck/deck-tile';
+import { LockBadge } from '../../shared/deck/lock-badge';
 import { Icon, IconName } from '../../shared/icon';
+import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
+import {
+  EXAMPLE_ACTIVE_PLACE,
+  EXAMPLE_COLLECTION_TILE,
+  EXAMPLE_DECK_BAND,
+  EXAMPLE_DECK_STATS,
+  EXAMPLE_DECK_TILE,
+  EXAMPLE_RAIL,
+  EXAMPLE_VERSIONS,
+  EXAMPLE_WISHLIST,
+} from './home-examples';
 import { OwnershipFan } from './ownership-fan';
-import { TopEightPanel } from './top-eight-panel';
+import { TopEightExample } from './top-eight-example';
 
 export interface FanCard {
   readonly name: string;
@@ -14,7 +30,7 @@ export interface FanCard {
   readonly color: string;
 }
 
-/** The hero entrance plays once per page load: on the first home visit, not on every return. */
+/** HOME-070: the entrance plays at most once per page load (the first Home render), never on a return. */
 let heroEntrancePlayed = false;
 
 interface StepTile {
@@ -26,27 +42,45 @@ interface StepTile {
 }
 
 /**
- * Home page (RJ, 2026-11-23, after the Rift Atlas reference and ui-builder's proposal): what Rift
- * Decks does, the ownership fan, three steps, and two feature sections. All card visuals are
- * abstract placeholders until card art comes from the Riot API. No meta statistics.
+ * SPEC-017 Home (H-787; Brief H-786 §1): compact hero, How it works, four showcase bands (Deck building + stats,
+ * Collection folders, Wishlist, Locks + version history) and Winning decks last. The same page signed in or out
+ * (HOME-003): Home reads no user data; its panels are the real shared components fed with static example data
+ * (`home-examples.ts`), inert and captioned "example" (HOME-040, HOME-041). No meta statistics (HOME-044).
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, MatButton, Icon, CardTile, OwnershipFan, TopEightPanel],
+  imports: [
+    RouterLink,
+    MatButton,
+    Icon,
+    OwnershipFan,
+    TopEightExample,
+    DeckTile,
+    DeckStatsCompact,
+    PlaceRail,
+    CollectionTile,
+    WishlistTile,
+    LockBadge,
+    DeckVersionRow,
+  ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
 })
 export class HomePage {
-  /** First visit this page load: play the hero entrance (text rise, deal-in, ownership fill). */
-  protected readonly enter = !heroEntrancePlayed;
+  /**
+   * HOME-070: the hero entrance plays only for a signed-out first Home visit in this page load. The sign-in state is
+   * read once from the sync log (synchronous, SYNC-009); Home never waits for it. Reduced motion is handled in CSS.
+   */
+  protected readonly enter = !heroEntrancePlayed && inject(SignInGate).state() === 'signed-out';
 
-  /** H-126 / SPEC-010 v0.12 (account-only, AC 63): the hero note is "Free account" in every build. */
+  /** HOME-003 / SYNC-007 text: the hero note is "Free account" for everyone. */
   protected readonly heroNote = 'Free account';
 
   constructor() {
     heroEntrancePlayed = true;
   }
 
+  /** HOME-011: the three steps, each one link (SYNC-159 (d) one-shot parameters). */
   protected readonly steps: readonly StepTile[] = [
     {
       icon: 'stacks',
@@ -70,15 +104,19 @@ export class HomePage {
     },
   ];
 
-  /** Example deck panel, in ascending ownership: 0, 1, 2, then 3 copies owned. */
-  protected readonly showcase: readonly FanCard[] = [
-    { name: 'Void Gate', owned: 0, required: 2, color: '#6c4fa3' },
-    { name: 'Rally Banner', owned: 1, required: 3, color: '#b8563a' },
-    { name: 'Storm Caller', owned: 2, required: 3, color: '#2f8f6b' },
-    { name: 'Hextech Ray', owned: 3, required: 3, color: '#3f6fb8' },
-  ];
+  protected readonly ex = {
+    deckTile: EXAMPLE_DECK_TILE,
+    deckStats: EXAMPLE_DECK_STATS,
+    rail: EXAMPLE_RAIL,
+    activePlace: EXAMPLE_ACTIVE_PLACE,
+    collectionTile: EXAMPLE_COLLECTION_TILE,
+    deckBand: EXAMPLE_DECK_BAND,
+    wishlist: EXAMPLE_WISHLIST,
+    versions: EXAMPLE_VERSIONS,
+  };
+}
 
-  protected art(card: FanCard, i: number): string {
-    return sampleCardArt(card.color, i);
-  }
+/** For tests: forget that the entrance played (a new page load). */
+export function resetHeroEntranceForTests(): void {
+  heroEntrancePlayed = false;
 }

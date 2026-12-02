@@ -15,9 +15,10 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -75,9 +76,11 @@ import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { PageFab } from '../../shared/page-fab';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
+import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { afterPaint } from '../../shared/skeleton';
 
 /** SPEC-005 OWN-008 (v0.7) empty state. */
 export const DECKS_EMPTY = {
@@ -109,7 +112,6 @@ const PHONE = '(max-width: 40rem)';
 const SEARCH_DEBOUNCE_MS = 150;
 /** Brief H-733 §6.3: at most this many deck tiles carry a view-transition name in one list transition. */
 const MAX_NAMED_TILES = 24;
-const SKELETON_DELAY_MS = 200;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
 
@@ -149,6 +151,7 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
     FileDrop,
     DeckTile,
     Icon,
+    MatButton,
     MatIconButton,
     MatMenu,
     MatMenuItem,
@@ -161,6 +164,8 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
   host: { '(document:keydown)': 'onDocumentKey($event)' },
 })
 export class DecksPage {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   protected readonly gate = inject(SignInGate);
   private readonly stores = inject(AppStores).stores;
   /** H-679: signed-out guest test data (memory only): the banner shows and imports stay sign-in only. */
@@ -176,6 +181,8 @@ export class DecksPage {
   private readonly collectionImport = inject(CollectionImport);
   private readonly fab = viewChild(PageFab);
   private readonly emptyImport = viewChild<ElementRef<HTMLButtonElement>>('emptyImport');
+  /** OWN-157 (a): the desktop Add deck button (focus returns to it after Import deck). */
+  private readonly addDeck = viewChild<string, ElementRef<HTMLButtonElement>>('addDeck', { read: ElementRef });
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
   private readonly gridHost = viewChild<ElementRef<HTMLElement>>('grid');
@@ -200,7 +207,6 @@ export class DecksPage {
   protected readonly skeleton = Array.from({ length: 6 }, (_, i) => i);
 
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
   /** The page can import: the gate is open and the decks are read. */
   protected readonly ready = signal(false);
   protected readonly model = signal<DeckListModel | null>(null);
@@ -356,8 +362,12 @@ export class DecksPage {
   private async load(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq && !this.destroyed;
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
     try {
+      // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+      if (first || this.phase() === 'loading') {
+        await afterPaint(this.pendingTasks);
+        if (!current()) return;
+      }
       let decks: UserDeck[];
       try {
         // DECK-091 / OWN-064: newer-schema decks are listed too, read-only, with ownership.
@@ -415,8 +425,6 @@ export class DecksPage {
         afterNextRender(() => restoreListScroll(y, DECK_TILES, this.doc), { injector: this.injector });
       }
     } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
       // H-462: Deck detail's Delete / Undo asked for focus on a tile (or the empty state's Import deck).
       if (current() && this.phase() !== 'loading') afterNextRender(() => this.listFocus.apply(this.doc), { injector: this.injector });
     }
@@ -676,8 +684,25 @@ export class DecksPage {
   }
 
   /**
-   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating button, else the opener, else the
-   * empty state's Import deck, else #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
+   * OWN-157 (b): the phone Add deck sheet. New deck navigates, Import deck opens the dialog (focus then returns to the
+   * floating button); a dismissed sheet hands focus back to the floating button itself (restoreFocus).
+   */
+  protected openAddSheet(): void {
+    const ref = this.dialog.open<AddDeckSheet, AddDeckSheetData, AddDeckChoice>(
+      AddDeckSheet,
+      dialogConfig('small', { data: { canImport: !this.guest() } }),
+    );
+    ref.afterClosed().subscribe((choice) => {
+      if (this.destroyed || !choice) return;
+      if (choice === 'new') void this.router.navigateByUrl('/decks/new');
+      else this.openImport();
+    });
+  }
+
+  /**
+   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating Add deck (phones), else the opener,
+   * else the empty state's Import deck, else the Add deck menu button (OWN-157 (d): its menu item is gone by then), else
+   * #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
    */
   protected openImport(file?: File): void {
     if (this.guest()) return; // H-679: imports stay sign-in only
@@ -692,7 +717,8 @@ export class DecksPage {
       afterNextRender(
         () =>
           refocusAfterDialog(
-            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }),
+            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }) ??
+              this.addDeck()?.nativeElement,
             this.doc,
           ),
         { injector: this.injector },

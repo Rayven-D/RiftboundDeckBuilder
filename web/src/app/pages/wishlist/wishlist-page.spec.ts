@@ -28,6 +28,8 @@ interface Setup {
   unreadable?: boolean;
   /** 'phone' (< 40rem), 'tablet' (40–64rem) or 'desktop' (≥ 64rem, the default). */
   width?: 'phone' | 'tablet' | 'desktop';
+  /** R-06 (H-788): the catalog read waits for this promise (the page stays loading until it settles). */
+  hold?: Promise<void>;
 }
 
 let stores: BrowserStores;
@@ -48,7 +50,10 @@ async function setup(s: Setup = {}): Promise<RouterTestingHarness> {
   if (s.unreadable) backend.set(STORAGE_KEYS.wishlist, JSON.stringify({ schemaVersion: 2, updatedAt: '', entries: [] }));
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog: sample.catalog }),
+    loadCatalog: async (): Promise<CatalogResult> => {
+      if (s.hold) await s.hold;
+      return s.catalogError ? { status: 'error' } : { status: 'ok', catalog: sample.catalog };
+    },
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
     loadBans: async () => null,
   };
@@ -82,6 +87,21 @@ const txt = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\
 
 describe('WishlistPage (H-728)', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  it('R-06 (H-788): while loading, 8 skeleton tiles with the 200 ms CSS reveal and aria-busy; then the tiles fade in (skeleton-replaced)', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const h = await setup({ entries: 3, hold });
+    const skeleton = el(h).querySelector('.skeleton.skeleton-delayed[aria-busy="true"]')!;
+    expect(skeleton).not.toBeNull();
+    expect(skeleton.querySelectorAll('.skeleton-tile.skeleton-block')).toHaveLength(8);
+    expect(txt(skeleton.querySelector('.visually-hidden'))).toBe('Loading your wishlist…');
+    release();
+    await settle(h);
+    expect(el(h).querySelector('.skeleton')).toBeNull();
+    expect(el(h).querySelector('ul.grid.skeleton-replaced')).not.toBeNull();
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3);
+  });
 
   it('WISH-080 / AC 19: no entries → "Your wishlist is empty" with Add cards; no count line, no search bar, no sidebar', async () => {
     const h = await setup();

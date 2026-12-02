@@ -45,7 +45,7 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .page-fab {
       position: fixed;
       z-index: 15; /* above page content, below the header and tab bar (20) and every overlay (1000) */
-      right: max(var(--content-gutter), calc((100% - var(--content-max-width)) / 2 + var(--content-gutter)));
+      right: max(var(--content-gutter), calc((100% - var(--content-max-width)) / 2)); /* the content's right edge (H-788) */
       bottom: var(--space-5);
       display: inline-flex;
       align-items: center;

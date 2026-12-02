@@ -201,7 +201,10 @@ for (const vp of VIEWPORTS) {
       const end = await scrollSettled(page);
       const scrolls = await page.evaluate(() => (window as unknown as Rec).__scrolls);
       const last = scrolls[scrolls.length - 1];
-      expect(Math.abs(end - last.top), 'it lands on the target').toBeLessThanOrEqual(2);
+      // H-789: with the compact grids the last section can sit less than a screen above the page end, so the browser
+      // clamps the scroll there.
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(Math.abs(end - Math.min(last.top, maxScroll)), 'it lands on the target').toBeLessThanOrEqual(2);
       if (m.reduce) {
         expect(scrolls.map((s) => s.behavior), 'one scroll, no animation').toEqual(['auto']);
       } else {

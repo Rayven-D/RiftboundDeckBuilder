@@ -1,0 +1,76 @@
+import { Component } from '@angular/core';
+import { TopEightPanel } from './top-eight-panel';
+
+/** HOME-040 / CAT-080: the panel's caption and the visually hidden sentence that stands in for its inert content. */
+export const TOP_EIGHT_EXAMPLE_TEXT = {
+  caption: 'Rift Builder / Tournaments · example',
+  alt: ". Example: an event's Top 8 with placings, players and Legends.",
+} as const;
+
+/**
+ * The example Top 8 as a labelled picture: Home's band 7 (SPEC-017 HOME-024, HOME-040, HOME-041) and Tournaments until
+ * real events load (SPEC-004 CAT-080; Brief H-786 §3.6). One wrapper for both so they can't drift: the frame, the
+ * caption ending "example", a visually hidden sentence (outside the inert part), and `app-top-eight-panel` inside an
+ * `inert` body (no tab stop, no pointer, not in the accessibility tree; nothing in it can be added).
+ *
+ * Use it on a `figure`: `<figure app-top-eight-example></figure>`. The class names are Home's panel names (`panel`,
+ * `panel-bar`, `panel-caption`, `panel-body`), so Home's other panels and this one read the same.
+ */
+@Component({
+  // An attribute on a <figure>, so the panel keeps native figure / figcaption semantics (Home's other panels are figures).
+  // eslint-disable-next-line @angular-eslint/component-selector
+  selector: 'figure[app-top-eight-example]',
+  imports: [TopEightPanel],
+  host: { class: 'panel' },
+  template: `
+    <figcaption class="panel-bar">
+      <span class="panel-caption">{{ text.caption }}</span><span class="visually-hidden">{{ text.alt }}</span>
+    </figcaption>
+    <div class="panel-body" inert>
+      <app-top-eight-panel />
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+      container-type: inline-size;
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-lift);
+    }
+    .panel-bar {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-xs);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--color-accent-text);
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .panel-body {
+      padding: var(--space-4);
+      pointer-events: none;
+      user-select: none;
+    }
+    @media (max-width: 40rem) {
+      .panel-body {
+        padding: var(--space-3);
+      }
+    }
+  `,
+})
+export class TopEightExample {
+  protected readonly text = TOP_EIGHT_EXAMPLE_TEXT;
+}

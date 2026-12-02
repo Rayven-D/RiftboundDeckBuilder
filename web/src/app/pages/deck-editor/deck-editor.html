@@ -3,24 +3,36 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <div class="loading" [attr.aria-busy]="showSkeleton() ? 'true' : null">
-      <h1 class="visually-hidden">{{ isNew() ? 'New deck' : 'Edit cards' }}</h1>
-      @if (showSkeleton()) {
+    <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts): the title bar, the results as 8
+         tiles and the deck list as 6 rows, in the editor's layout. -->
+    <div class="loading" aria-busy="true">
+      <header class="editor-header">
+        <app-back-link [to]="backLink()" [label]="backLabel()" />
+        <h1 class="visually-hidden">{{ isNew() ? 'New deck' : 'Edit cards' }}</h1>
+      </header>
+      <div class="skeleton-delayed">
         <span class="visually-hidden">Loading the deck editor…</span>
-        <div class="skeleton-title" aria-hidden="true"></div>
-        <div class="skeleton-tiles" aria-hidden="true">
-          @for (t of [0, 1, 2, 3]; track t) {
-            <div class="skeleton-tile"></div>
-          }
+        <div class="skeleton-title skeleton-block" aria-hidden="true"></div>
+        <div class="skeleton-layout" aria-hidden="true">
+          <div class="skeleton-tiles">
+            @for (t of skeletonTiles; track t) {
+              <div class="skeleton-tile skeleton-block"></div>
+            }
+          </div>
+          <div class="skeleton-rows">
+            @for (r of skeletonRows; track r) {
+              <div class="skeleton-row"><span class="skeleton-thumb skeleton-block"></span><span class="skeleton-bar skeleton-block"></span></div>
+            }
+          </div>
         </div>
-      }
+      </div>
     </div>
   }
 
   @case ('not-found') {
     <!-- DECK-110: OWN-119 (b) not-found page. -->
     <header class="editor-header">
-      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+      <app-back-link to="/decks" label="Decks" />
     </header>
     <app-empty-state [heading]="notFound.heading" [headingLevel]="1" [message]="notFound.message">
       <a class="button" routerLink="/decks">Back to Decks</a>
@@ -31,10 +43,13 @@
     @if (guest()) {
       <app-guest-banner />
     }
-    <!-- Brief H-706 B2: back link · Unsaved changes · Discard · Save, then the title. -->
+    <!-- H-788 (R-05): the page-header pattern: the back link (the destination's name), then the title row with the name
+         at the left and Unsaved changes · Discard · Save at the right (Brief H-706 B2's controls, same order). -->
     <header class="editor-header">
-      <div class="bar">
-        <a class="back" [routerLink]="backLink()"><app-icon name="arrow_back" />{{ isPhone() ? 'Back' : backText() }}</a>
+      <app-back-link [to]="backLink()" [label]="backLabel()" />
+      <!-- Actions first in the DOM (the focus order of Brief H-706 B2 is unchanged: back, Discard, Save, then the name);
+           the grid shows the name at the left and the actions at the right. -->
+      <div class="title-row">
         <div class="actions">
           @if (changed()) {
             <span class="unsaved">{{ isPhone() ? 'Unsaved' : text.unsaved }}</span>
@@ -53,11 +68,7 @@
             Save
           </button>
         </div>
-      </div>
-      @if (needsCard()) {
-        <p id="save-help" class="save-help">{{ text.needOneCard }}</p>
-      }
-      <div class="title-row">
+        <div class="title-main">
         @if (renaming()) {
           <label class="visually-hidden" for="deck-name-field">Deck name</label>
           <input
@@ -76,7 +87,11 @@
             <button type="button" class="icon-button" aria-label="Rename deck" (click)="startRename()"><app-icon name="edit" /></button>
           }
         }
+        </div>
       </div>
+      @if (needsCard()) {
+        <p id="save-help" class="save-help">{{ text.needOneCard }}</p>
+      }
     </header>
 
     @if (isDesktop()) {

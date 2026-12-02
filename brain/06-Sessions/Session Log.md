@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-02: H-787 home rework (`loop/H-787-home-rework`)
+
+- Initial bundle budget: the prod build warned at 533.38 kB (main 498.23 kB + styles 35.15 kB) against the 500 kB `maximumWarning`; nothing cheap to lazy-load, so RJ (chat) had `maximumWarning` for `initial` raised to 600kB in both configurations in `web/angular.json` (`maximumError` stays 1MB).
+
 ## 2026-12-01: Dialogs share one shell, one confirm and four sizes (RJ, chat)
 - RJ: "yes let's centralize common components like dialogs, so stylings can be consistent". Started from `origin/dev` @ `73b1fcc` (the worktree was first cut from `main`; reset on the starting session's request).
 - Built on `claude/dialog-shell-3294df`: `web/src/app/shared/dialog/` with `DialogShell` (Material title, content, end-aligned actions slot; optional ✕, `form`, `stackActions`; `display: contents`, so `AppDialog`'s phone sheet and drag zones are unchanged), `ConfirmDialog` + `openConfirmDialog` / `confirmDialog` (`alertdialog`, true / false / nothing) and `dialogConfig(size)` with small 28 / medium 32 / large 40 / wide 52 rem.
@@ -28,3 +32,5 @@ Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-3
 ## 2026-12-01: Release to production (`/release`)
 - `check` READY after prep (lint clean, 2,117 unit tests, build OK; rules and indexes already live). Prep [PR #162](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/162): changelog 0.0.3 "Build and edit your decks" dated 2026-12-01 (RJ chose "Add feature bullets"). Release [PR #163](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/163) merged by RJ, `main` @ `8b46226`.
 - `after`: `origin/dev` kept (`0283097`); Actions deploy success, live `web-prod-8b46226`; `/changelog` shows 0.0.3 December 1, 2026; `/api/health` 404. riot.txt was removed by the deploy and restored with RJ’s OK by a local `firebase deploy --only hosting` from `main` @ `8b46226` (served text/plain, 36 bytes). H-138 done.
+## 2026-12-01: H-788 redesign batch 1 (builder)
+- R-01 widths (88rem content, 44rem reading column, Deck detail tile 8rem), R-05 one page header (`app-back-link`, `.page-title-row`), R-06 skeletons (root cause: one long main-thread block from cache-resolved awaits plus a reload that superseded the first load with no timer; fix: CSS compositor reveal + `afterPaint`; Wishlist and Version history skeletons added), R-02 compact Deck detail header (OWN-156), R-08 dialog titles in Archivo, Move dialog Material selects, dialog growth (OWN-159). Design Direction and Dialog Conventions 8 written. Lint clean, build OK (initial budget warning 533 kB, known), 143 files / 2140 tests pass, e2e `redesign-h788` 11 pass. Not committed; awaiting validation.

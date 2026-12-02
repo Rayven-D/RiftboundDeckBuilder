@@ -5,7 +5,7 @@ import { CardArt } from '../deck/card-art';
 import { OwnershipChip } from '../deck/ownership-chip';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
-import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts } from './detail-view';
+import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanText, shortCount } from './detail-view';
 
 /**
  * One card of a deck section in Card view (SPEC-005 OWN-115; Decks Components §9 `app-deck-card-tile`): art with the
@@ -43,28 +43,37 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts } from './
         />
         <app-count-badge [count]="card().required" />
       </div>
-      <span class="name" [attr.title]="card().name">{{ card().name }}</span>
+      <span class="name full" [attr.title]="card().name">{{ card().name }}</span>
       @if (unknown()) {
-        <span class="type type--unknown">{{ text.unknownCard }}</span>
+        <span class="type type--unknown full">{{ text.unknownCard }}</span>
       } @else if (card().card?.type; as type) {
-        <span class="type">{{ type }}</span>
+        <span class="type full">{{ type }}</span>
       }
       @if (parts(); as p) {
-        <span class="labels"
+        <span class="labels full"
           ><app-ownership-chip [state]="card().state" [label]="p.count" />@if (card().nameLocked) {
             <!-- H-665 (SHARE-094 (b), OWN-121 (a)): a locked name shows only a small lock icon; its name is in the tile's. -->
             <app-icon name="lock" class="name-lock" data-name-lock />
           }</span
         >
         @if (p.total) {
-          <span class="split">{{ p.total }}</span>
+          <span class="split full">{{ p.total }}</span>
         }
       }
       @if (ban(); as b) {
-        <app-status-label [variant]="b.variant" [text]="b.text" />
+        <app-status-label class="full" [variant]="b.variant" [text]="b.text" />
       }
       @if (preview()) {
-        <span class="flag">Preview</span>
+        <span class="flag full">Preview</span>
+      }
+      <!-- OWN-158 (b) (R-03): the compact phone tile's overlays on the art (the tile is only its art there), shown at
+           40rem and below only (CSS); hidden from assistive technology, the tile's accessible name has the full text. -->
+      @if (ban(); as b) {
+        <span [class]="'compact compact-ban compact-ban--' + b.variant" aria-hidden="true"
+          ><app-status-label [variant]="b.variant" [text]="b.short" /></span>
+      }
+      @if (parts(); as p) {
+        <app-ownership-chip class="compact compact-chip" [state]="card().state" [label]="p.short" aria-hidden="true" />
       }
     </button>
   `,
@@ -150,6 +159,61 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts } from './
       border-radius: var(--radius-sm);
       font-size: var(--font-size-xs);
     }
+    /* OWN-158 (R-03; Brief H-786 §3.1): at 40rem and below the tile is compact: the art with ×N (top right), the ban
+       label (top left) and the short ownership chip (bottom left), each 20 px at 12 px text, 4 px in from the art's
+       edge; no name, type or deck-total line (all in the accessible name and the card sheet). */
+    .compact {
+      display: none;
+    }
+    @media (max-width: 40rem) {
+      .full {
+        display: none;
+      }
+      .tile {
+        position: relative;
+        padding: 0;
+      }
+      .frame {
+        margin-bottom: 0;
+      }
+      .compact {
+        position: absolute;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        max-width: calc(100% - 8px);
+        height: 20px;
+        overflow: hidden;
+      }
+      .compact-chip {
+        bottom: 4px;
+        left: 4px;
+        padding: 0 6px 0 4px;
+        gap: 2px;
+        line-height: 1;
+      }
+      .compact-ban {
+        top: 4px;
+        left: 4px;
+        max-width: calc(100% - 44px); /* clear of the ×N badge at the top right */
+        padding: 0 6px 0 4px;
+        border: 1px solid currentColor;
+        border-radius: var(--radius-sm);
+        background: var(--color-surface-raised);
+      }
+      .compact-ban--banned {
+        color: var(--color-danger);
+      }
+      .compact-ban--upcoming {
+        color: var(--color-warning);
+      }
+      .compact-ban app-status-label {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+    }
     @media (forced-colors: active) {
       .tile--selected .frame {
         outline-color: Highlight;
@@ -175,11 +239,14 @@ export class DeckCardTile {
   protected readonly preview = computed(() => this.card().flags.includes('preview'));
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));
   /** OWN-115: no chip or split line while ownership is unavailable (label ''). */
-  protected readonly parts = computed(() => (this.card().label ? labelParts(this.card().label) : null));
+  protected readonly parts = computed(() => {
+    const label = this.card().label;
+    return label ? { ...labelParts(label), short: shortCount(label) } : null;
+  });
   /** OWN-015 (v0.9): unknown ban status has no label on the face; the page notice covers it. */
   protected readonly ban = computed(() => {
     const b = this.card().banStatus;
     if (b.status !== 'banned' && b.status !== 'upcoming') return null;
-    return { variant: b.status, text: banText(b)! };
+    return { variant: b.status, text: banText(b)!, short: shortBanText(b)! };
   });
 }

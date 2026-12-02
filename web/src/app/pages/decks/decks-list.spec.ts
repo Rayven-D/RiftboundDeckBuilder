@@ -647,37 +647,26 @@ describe('DecksPage loading and in-place recompute ([[Decks]] §10 L2, L11; SPEC
 
   const nameOf = (t: Element) => text(t.querySelector('.name-text'));
 
-  it('L2 loading under 200ms shows no skeleton; past 200ms: count placeholder, toolbar disabled, 6 skeleton tiles, aria-busy, "Loading your decks…"', async () => {
+  it('L2 / R-06 (H-788): while loading the skeleton is rendered with the 200 ms CSS reveal: count placeholder, toolbar disabled, 6 skeleton tiles, aria-busy, "Loading your decks…"', async () => {
     let release!: () => void;
     const hold = new Promise<void>((r) => (release = r));
-    // The 200ms skeleton delay is held here and fired by hand, so the test doesn't depend on machine speed.
-    const delayed: (() => void)[] = [];
-    const realSetTimeout = globalThis.setTimeout;
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...args: unknown[]) => {
-      if (ms === 200) {
-        delayed.push(fn);
-        return 0;
-      }
-      return realSetTimeout(fn, ms, ...args);
-    }) as typeof setTimeout);
     const { harness, el, tiles } = await setup({ hold });
-    // Before the 200ms delay nothing flashes.
-    expect(el.querySelector('.skeleton')).toBeNull();
-    expect(el.querySelector('.count-placeholder')).toBeNull();
-    expect(delayed.length).toBe(1);
-    delayed[0]();
-    harness.fixture.detectChanges();
+    // R-06: no timer decides it any more: the blocks are there at once and `skeleton-delayed` (styles.scss: opacity 0,
+    // revealed by a compositor-run step at 200 ms) keeps them invisible for the first 200 ms, so nothing flashes.
     const grid = el.querySelector('.deck-grid.skeleton')!;
     expect(grid).not.toBeNull();
+    expect(grid.classList).toContain('skeleton-delayed');
     expect(grid.getAttribute('aria-busy')).toBe('true');
     expect(grid.querySelectorAll('.skeleton-tile').length).toBe(6);
     for (const t of Array.from(grid.querySelectorAll('.skeleton-tile'))) {
-      expect(t.querySelector('.skeleton-art')).not.toBeNull();
+      expect(t.querySelector('.skeleton-art.skeleton-block')).not.toBeNull();
       expect(t.querySelectorAll('.skeleton-lines span').length).toBe(3);
     }
     expect(text(grid.querySelector('.visually-hidden'))).toBe(DECKS_TEXT.loading);
     expect(DECKS_TEXT.loading).toBe('Loading your decks…');
-    expect(el.querySelector('.count-line .count-placeholder')!.getAttribute('aria-hidden')).toBe('true');
+    const placeholder = el.querySelector('.count-line .count-placeholder')!;
+    expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+    expect(placeholder.classList).toContain('skeleton-delayed');
     expect(el.querySelector('#count-line')).toBeNull();
     expect(el.querySelector<HTMLInputElement>('.deck-toolbar input[type="search"]')!.disabled).toBe(true);
     const controls = Array.from(el.querySelectorAll<HTMLElement>('.deck-toolbar button, .deck-toolbar mat-select'));
@@ -699,6 +688,26 @@ describe('DecksPage loading and in-place recompute ([[Decks]] §10 L2, L11; SPEC
     expect(el.querySelector('.count-placeholder')).toBeNull();
     expect(text(el.querySelector('#count-line'))).toBe('1 deck');
     expect(el.querySelector<HTMLInputElement>('.deck-toolbar input[type="search"]')!.disabled).toBe(false);
+    // The list that replaces the skeleton fades in on --dur-fast (styles.scss .skeleton-replaced).
+    expect(el.querySelector('ul.deck-grid')!.classList).toContain('skeleton-replaced');
+  });
+
+  it('R-06 (H-788) root cause: a reload that starts during the first load (another tab wrote) keeps the skeleton until the list is there', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const { harness, el, tiles } = await setup({ hold });
+    // Before H-788 the skeleton timer belonged to the first load only; a superseding reload had none, so no skeleton.
+    dispatchEvent(new StorageEvent('storage', { key: null }));
+    await new Promise((r) => setTimeout(r, 50));
+    harness.fixture.detectChanges();
+    expect(el.querySelector('.deck-grid.skeleton.skeleton-delayed')).not.toBeNull();
+    expect(tiles().length).toBe(0);
+    release();
+    await vi.waitFor(async () => {
+      await settle(harness);
+      expect(tiles().length).toBe(1);
+    });
+    expect(el.querySelector('.skeleton')).toBeNull();
   });
 
   it('L11 / OWN-071 another tab changes the collection: tiles recompute in place, same DOM nodes, focus and scroll kept, no loading state', async () => {

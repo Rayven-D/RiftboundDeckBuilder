@@ -73,8 +73,17 @@ function button(label: string): HTMLButtonElement {
 }
 
 async function openAndContinue(harness: RouterTestingHarness, el: HTMLElement, list: string): Promise<void> {
-  const opener = el.querySelector<HTMLButtonElement>('app-page-fab button') ?? el.querySelector<HTMLButtonElement>('app-empty-state button')!;
-  opener.click();
+  // The empty state's Import deck, else (OWN-157 (a), desktop width) the Add deck menu's Import deck.
+  const empty = el.querySelector<HTMLButtonElement>('app-empty-state button');
+  if (empty) {
+    empty.click();
+  } else {
+    el.querySelector<HTMLButtonElement>('button.add-deck')!.click();
+    await settle(harness);
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.add-deck-menu button[mat-menu-item]'))
+      .find((b) => text(b) === 'Import deck')!
+      .click();
+  }
   await settle(harness);
   const box = dialog()!.querySelector('textarea')!;
   box.value = list;

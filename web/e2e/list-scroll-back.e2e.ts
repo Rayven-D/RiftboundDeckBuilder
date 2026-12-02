@@ -55,9 +55,17 @@ for (const vp of VIEWPORTS) {
     const before = await scrollHalfway(page);
     expect(before).toBeGreaterThan(0);
 
-    // The tile under the middle of the viewport, so the click itself scrolls nothing.
+    // A tile at the middle of the viewport, so the click itself scrolls nothing. (H-789: the point is the centre of the
+    // tile nearest the middle; the bare middle can fall in the gap between two rows, e.g. without the desktop FAB's
+    // reserved room since OWN-157.)
     const seen = await topItem(page, 'a.deck-tile', 'href');
-    await page.mouse.click(vp.width / 2, vp.height / 2);
+    const point = await page.evaluate(() => {
+      const mid = innerHeight / 2;
+      const tiles = Array.from(document.querySelectorAll('a.deck-tile')).map((e) => e.getBoundingClientRect());
+      const r = tiles.filter((t) => t.top >= 0 && t.bottom <= innerHeight).sort((a, b) => Math.abs((a.top + a.bottom) / 2 - mid) - Math.abs((b.top + b.bottom) / 2 - mid))[0];
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.click(point.x, point.y);
     await page.waitForURL(/\/decks\/[^/?]+$/);
     await expect(page.locator('app-deck-tile')).toHaveCount(0);
 

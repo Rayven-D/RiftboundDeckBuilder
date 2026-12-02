@@ -2,12 +2,28 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <h1 class="visually-hidden">{{ text.title }}</h1>
+    <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts): the header bars and 3 version
+         rows (bordered, 88 px, 2 line bars). -->
+    <div class="loading" aria-busy="true">
+      <h1 class="visually-hidden">{{ text.title }}</h1>
+      <div class="skeleton-delayed">
+        <span class="visually-hidden">{{ loadingText }}</span>
+        <div class="history-header skeleton-header" aria-hidden="true">
+          <span class="skeleton-back skeleton-block"></span>
+          <span class="skeleton-title skeleton-block"></span>
+        </div>
+        <ul class="versions skeleton-versions" aria-hidden="true">
+          @for (r of skeletonRows; track r) {
+            <li class="skeleton-version"><span class="skeleton-bar skeleton-block"></span><span class="skeleton-bar skeleton-bar--short skeleton-block"></span></li>
+          }
+        </ul>
+      </div>
+    </div>
   }
 
   @case ('not-found') {
     <header class="history-header">
-      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+      <app-back-link to="/decks" label="Decks" />
     </header>
     <app-empty-state [heading]="notFound.heading" [headingLevel]="1" [message]="notFound.message">
       <a class="button" routerLink="/decks">Back to Decks</a>
@@ -20,55 +36,50 @@
       <app-guest-banner />
     }
     <header class="history-header">
-      <a class="back" [routerLink]="['/decks', d.deck.id]"><app-icon name="arrow_back" />Back to {{ d.deck.name }}</a>
-      <h1 class="title">{{ text.title }}</h1>
-      <p class="lede">{{ d.deck.name }}</p>
+      <!-- H-788 (R-05): the page-header pattern: back link (the deck's name), title row, lede. -->
+      <app-back-link [to]="['/decks', d.deck.id]" [label]="d.deck.name" />
+      <div class="page-title-row">
+        <h1 class="title">{{ text.title }}</h1>
+      </div>
+      <p class="page-lede lede">{{ d.deck.name }}</p>
     </header>
 
     <div class="layout" [class.layout--desktop]="isDesktop()">
       <ol class="versions" aria-label="Versions, newest first">
         @for (r of rows(); track r.n) {
           @let s = shown(r);
-          <li class="version" [class.version--open]="isDesktop() && openRow()?.n === r.n">
-            <div class="version-head">
-              <h2 class="version-title">{{ text.version(r.n) }}</h2>
-              @if (r.current) {
-                <span class="chip">{{ text.current }}</span>
+          <li class="version">
+            <!-- Brief H-786 §1.4: the row is the shared app-version-row (Home shows it too); controls are projected. -->
+            <app-version-row
+              [n]="r.n"
+              [current]="r.current"
+              [oldestKept]="r.oldestKept"
+              [when]="when(r)"
+              [label]="r.label"
+              [lines]="s.lines"
+              [linesId]="'lines-' + r.n"
+              [open]="isDesktop() && openRow()?.n === r.n"
+            >
+              @if (s.more > 0 || isExpanded(r)) {
+                <button type="button" class="text-button more" [attr.aria-expanded]="isExpanded(r)" [attr.aria-controls]="'lines-' + r.n" (click)="toggleMore(r)">
+                  {{ isExpanded(r) ? 'Show less' : text.more(s.more) }}
+                </button>
               }
-              @if (r.oldestKept) {
-                <span class="chip chip--muted">{{ text.oldestKept }}</span>
-              }
-            </div>
-            <p class="when">{{ when(r) }}</p>
-            @if (r.label) {
-              <p class="label">{{ r.label }}</p>
-            }
-            @if (s.lines.length > 0) {
-              <ul class="lines" [id]="'lines-' + r.n">
-                @for (line of s.lines; track $index) {
-                  <li>{{ line }}</li>
-                }
-              </ul>
-            }
-            @if (s.more > 0 || isExpanded(r)) {
-              <button type="button" class="text-button more" [attr.aria-expanded]="isExpanded(r)" [attr.aria-controls]="'lines-' + r.n" (click)="toggleMore(r)">
-                {{ isExpanded(r) ? 'Show less' : text.more(s.more) }}
-              </button>
-            }
-            <div class="row-actions">
-              <button
-                matButton
-                type="button"
-                [attr.aria-label]="text.view + ' ' + text.version(r.n)"
-                [attr.aria-pressed]="isDesktop() ? openRow()?.n === r.n : null"
-                (click)="view(r)"
-              >
-                {{ text.view }}
-              </button>
-              <button matButton type="button" class="fork" [attr.aria-label]="text.forkLabel(r.n)" [disabled]="busy()" (click)="fork(r)">
-                <app-icon name="call_split" />{{ text.fork }}
-              </button>
-            </div>
+              <div class="row-actions">
+                <button
+                  matButton
+                  type="button"
+                  [attr.aria-label]="text.view + ' ' + text.version(r.n)"
+                  [attr.aria-pressed]="isDesktop() ? openRow()?.n === r.n : null"
+                  (click)="view(r)"
+                >
+                  {{ text.view }}
+                </button>
+                <button matButton type="button" class="fork" [attr.aria-label]="text.forkLabel(r.n)" [disabled]="busy()" (click)="fork(r)">
+                  <app-icon name="call_split" />{{ text.fork }}
+                </button>
+              </div>
+            </app-version-row>
           </li>
         }
       </ol>

@@ -188,13 +188,11 @@
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
   gap: var(--space-4);
 
-  @media (max-width: 39.99rem) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-
-  @media (max-width: 18rem) {
-    grid-template-columns: minmax(0, 1fr);
+  // OWN-158 (a) (R-03, RJ "3-across compact grid"; Brief H-786 §3.1): three compact tiles across at 40rem and below,
+  // 8 px apart (109 px wide at 375, 90 px at 320).
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
   }
 
   > li {
@@ -272,7 +270,8 @@
 }
 
 // ---- loading (OWN-119 (a)): no shimmer
-.loading {
+.loading,
+.loading > .skeleton-delayed {
   display: grid;
   gap: var(--space-3);
 }

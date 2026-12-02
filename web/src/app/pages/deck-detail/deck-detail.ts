@@ -16,6 +16,7 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
@@ -88,6 +89,7 @@ import {
   firstCardId,
   fullArtUrl,
   headerSummary,
+  ownershipMeter,
   isReadOnlyDeck,
   mergedMissingText,
   navLabel,
@@ -117,6 +119,8 @@ import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
 import { computeDeckStats } from '../../core/decks/deck-stats';
+import { afterPaint } from '../../shared/skeleton';
+import { BackLink } from '../../shared/back-link';
 
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
@@ -176,7 +180,6 @@ interface Loaded {
 
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
-const SKELETON_DELAY_MS = 200;
 /** OWN-110: gap between the sticky bars and a section heading after a jump; the current-section test uses the same line. */
 const LAND_GAP = 12;
 /** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`). */
@@ -208,6 +211,7 @@ function localToday(): string {
 @Component({
   selector: 'app-deck-detail',
   imports: [
+    BackLink,
     RouterLink,
     GuestBanner,
     EmptyState,
@@ -234,6 +238,8 @@ function localToday(): string {
   },
 })
 export class DeckDetail {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   /** The deck id from the route. Another deck's link (an "Other decks" row) changes it in place. */
   readonly deckId = input.required<string>();
 
@@ -267,7 +273,6 @@ export class DeckDetail {
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
@@ -290,6 +295,11 @@ export class DeckDetail {
   protected readonly header = computed(() => {
     const v = this.view();
     return v ? headerSummary(v) : null;
+  });
+  /** OWN-156 (d) (H-788): the ownership meter's fill (0…1); null = no meter. */
+  protected readonly meter = computed(() => {
+    const v = this.view();
+    return v ? ownershipMeter(v) : null;
   });
   protected readonly source = computed(() => {
     const d = this.loaded();
@@ -470,26 +480,25 @@ export class DeckDetail {
       this.phase.set('loading');
       this.loaded.set(null);
     }
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
-    try {
-      const result = await this.read(id);
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
       if (!current()) return;
-      if (result === null) {
-        // OWN-119 (b): also when the open deck is deleted elsewhere, with a polite status.
-        if (this.loadedId === id) this.status.set(DETAIL_TEXT.deletedElsewhere);
-        this.loadedId = null;
-        this.loaded.set(null);
-        this.phase.set('not-found');
-        return;
-      }
-      this.loadedId = id;
-      this.loaded.set(result);
-      this.phase.set('ready');
-      if (first) this.afterBack(id);
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
     }
+    const result = await this.read(id);
+    if (!current()) return;
+    if (result === null) {
+      // OWN-119 (b): also when the open deck is deleted elsewhere, with a polite status.
+      if (this.loadedId === id) this.status.set(DETAIL_TEXT.deletedElsewhere);
+      this.loadedId = null;
+      this.loaded.set(null);
+      this.phase.set('not-found');
+      return;
+    }
+    this.loadedId = id;
+    this.loaded.set(result);
+    this.phase.set('ready');
+    if (first) this.afterBack(id);
   }
 
   /**

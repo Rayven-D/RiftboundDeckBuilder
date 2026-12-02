@@ -34,19 +34,20 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-001 [[Card Data Model]] | 0.4.2 `review` | a leading "a" / "the" is optional in search and matching (RJ 2026-11-25); confirm the built result |
 | SPEC-002 [[Deck Legality]] | 0.8.2 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.19.3 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
-| SPEC-004 [[Tournament Deck Catalog]] | 0.7 draft | Top 8, Add to your decks |
-| SPEC-005 [[Your Decks Ownership View]] | 0.28.2 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist |
-| SPEC-006 [[Deck Import]] | 0.25.3 `review` | community decks, editor, version history; Import deck dialog full screen on phones |
-| SPEC-007 [[My Collection]] | 0.21.5 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones |
+| SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.30.1 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
+| SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
+| SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.24.1 `review` | email-link sign-in, Firestore sync, account menu, privacy notice, dialog frame and sizes |
+| SPEC-010 [[Accounts and Sync]] | 0.25 `review` | email-link sign-in, Firestore sync, account menu (phone tab shows the username), privacy notice, dialog frame and sizes |
 | SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.6 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.4.4 draft | shared card search for Decks and Collection |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.3 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.4 draft | Wishlist tab and Add to wishlist |
+| SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands (deck building + stats, collection folders, wishlist, locks + history), Top 8 last, example data, same page signed in or out (H-785; build H-787) |
 
 ## Waiting on RJ
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
@@ -61,7 +62,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**`/board` operator run 4 2026-12-01 (`loop/board-2026-12-01-1840`, one PR):** RJ answered the open questions; H-687 and H-138 preview checks done; built H-753, H-778, H-780 (2v2 status hidden, RJ), H-774; specs H-775, H-779, H-782; notes H-776, H-781, H-783. Nothing actionable is left: next work needs H-020 (Riot API key) or new requests.
+**Home rework + UI redesign 2026-12-02 (`loop/H-787-home-rework`, one PR into `dev`):** RJ asked for a reworked Home and a full UI redesign. Review [[UI Redesign Review 2026-12-01]] (H-784), RJ picked the top 10 plus R-53, R-27, R-32; SPEC-017 [[Home Page]] and spec updates (H-785); [[Brief H-786 Home and Redesign]]; built H-787 (Home), H-788 (wider canvas, page header, skeletons, compact Deck detail header, dialogs), H-789 (3-across phone tiles, Add deck menu, Collection phone header, In deck badge, Tournaments example, phone username tab); validated (H-792, H-793 traceability fixes). Follow-ups: H-790 (phone Legend below the fold, spec), H-791 (section bar on short pages).
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and

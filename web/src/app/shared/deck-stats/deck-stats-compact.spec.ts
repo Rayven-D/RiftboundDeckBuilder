@@ -54,6 +54,20 @@ describe('DeckStatsCompact (RJ 2026-12-01)', () => {
     expect(f.componentInstance.expanded).toBe(1);
   });
 
+  it('HOME-041 / Brief H-786 §1.4: expandable false renders no Expand control (Home example); the charts stay', async () => {
+    TestBed.configureTestingModule({});
+    const f = TestBed.createComponent(DeckStatsCompact);
+    f.componentRef.setInput('stats', sample());
+    f.componentRef.setInput('expandable', false);
+    f.detectChanges();
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.expand')).toBeNull();
+    expect(el.querySelector('button')).toBeNull();
+    expect(text(el.querySelector('.line'))).toBe('13 cards · Average might 2.2');
+    expect(el.querySelectorAll('.bars .col').length).toBe(9);
+  });
+
   it('card data not loaded / no Main Deck cards: one line, no charts', async () => {
     for (const [stats, line] of [
       [null, "Stats need the card data, which isn't loaded."],

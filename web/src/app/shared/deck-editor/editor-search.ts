@@ -109,9 +109,11 @@ export interface EditorSearchContext {
       padding: 0;
       list-style: none;
     }
+    /* DECK-147 (R-03; Brief H-786 §3.1): three compact tiles across at 40rem and below, 8 px apart. */
     @media (max-width: 40rem) {
       .results {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-2);
       }
     }
     .skip {

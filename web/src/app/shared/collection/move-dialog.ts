@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatOption, MatSelect } from '@angular/material/select';
 import type { CopyMove, PlaceRef } from '../../core/copies/types';
 import type { CardKey, CopyKey } from '../storage/records';
 import { Icon } from '../icon';
@@ -43,7 +44,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
  */
 @Component({
   selector: 'app-move-dialog',
-  imports: [DialogShell, MatButton, MatIconButton, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, MatSelect, MatOption, Icon],
   template: `
     <app-dialog-shell [title]="title()">
       <div class="form">
@@ -53,21 +54,22 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
             @if (data.from || data.sources.length <= 1) {
               <span class="value">{{ source()?.name }} · {{ copies(fromCount()) }}</span>
             } @else {
-              <select class="select" aria-labelledby="move-from-label" (change)="pickSource(+$any($event.target).value)">
+              <!-- H-788 (OWN-159, Dialog Conventions 8): a Material select like the page's Sort, not a native select. -->
+              <mat-select class="select" aria-labelledby="move-from-label" [value]="sourceIndex()" (valueChange)="pickSource($event)">
                 @for (s of data.sources; track $index) {
-                  <option [value]="$index" [selected]="$index === sourceIndex()">{{ s.name }} · {{ copies(total(s)) }}</option>
+                  <mat-option [value]="$index">{{ s.name }} · {{ copies(total(s)) }}</mat-option>
                 }
-              </select>
+              </mat-select>
             }
           </div>
           @if (keys().length > 1) {
             <div class="row">
               <span class="label" id="move-printing-label">Printing</span>
-              <select class="select" aria-labelledby="move-printing-label" (change)="pickKey($any($event.target).value)">
+              <mat-select class="select" aria-labelledby="move-printing-label" [value]="key()" (valueChange)="pickKey($event)">
                 @for (k of keys(); track k) {
-                  <option [value]="k" [selected]="k === key()">{{ data.printingLabel(k) }} · {{ copies(source()?.byKey?.get(k) ?? 0) }}</option>
+                  <mat-option [value]="k">{{ data.printingLabel(k) }} · {{ copies(source()?.byKey?.get(k) ?? 0) }}</mat-option>
                 }
-              </select>
+              </mat-select>
             </div>
           }
           <div class="row">
@@ -167,15 +169,18 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
     .value {
       overflow-wrap: anywhere;
     }
+    /* The page's Sort control (card-search-bar.scss .sort-select) at 44 px. */
     .select {
-      min-height: 44px;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-width: 0;
       max-width: 100%;
-      padding: 0 var(--space-2);
+      height: 44px;
+      padding: 0 var(--space-3);
       border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-md);
+      border-radius: var(--radius-sm);
       background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
     }
     .stepper {
       display: inline-flex;

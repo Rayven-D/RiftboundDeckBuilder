@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-004
-version: 0.7
+version: 0.8
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-006]
 research: ["[[Tournament Results]]", "[[Ban List]]", "[[Formats]]", "[[Riot Developer Rules]]", "[[Collection Import Formats]]", "[[Deck Construction Rules]]"]
@@ -14,6 +14,8 @@ as_of: 2026-11-24
 > Read this first. Full detail below only if needed.
 
 **Purpose:** store and show published tournament results (events and their full Top 8, placings as published) on the Tournaments screen. Legality is computed by [[Deck Legality]]; no metagame statistics (ADR-0003).
+
+**v0.8 (H-785, RJ 2026-12-01, chat, R-27 "27 - yes"):** new CAT-080: until real events are loaded, Tournaments shows Home's example Top 8 panel labelled "example" (inert, no deck controls) with the line "Winning decks will appear here.", and the real list replaces it as soon as one event exists. Builder item to follow (Handoff Board).
 
 **Key requirements**
 - CAT-001/010: event and decklist models; placing label and pilot copied verbatim (CAT-011/012).
@@ -164,6 +166,11 @@ The IDs are retired and not reused.
 | CAT-077 | MUST NOT | **Account-only storage (v0.6).** The action saves the copy as one of **the signed-in user's decks, in their account** ([[Accounts and Sync]] SPEC-010 SYNC-018); the browser holds only a cache of it (SYNC-140…SYNC-145), cleared on sign-out, account deletion and when a different account signs in. There is no browser-only copy ([[ADR-0005 MVP Product Defaults]] decision 1 is superseded). It MUST NOT send, count or display how many times a deck was added (no popularity data); the account copy is the user's own deck, not a count (SYNC-102). | [[ADR-0003 Tournament Results Only]]; V-010; [[Accounts and Sync]] SYNC-018, SYNC-102; [[ADR-0007 Firebase Accounts and Firestore]] amendment 2026-11-24 (2) |
 | CAT-078 | MUST | **Sign-in gate (SYNC-009, always on).** Tournaments itself stays public. While the gate is not open (signed out, session lost, or first sync running), Tournaments shows **no** "Add to your decks" (CAT-070), "In your decks" or "Add another copy" (CAT-074) control, and the CAT-074 "already added" check reads nothing from the browser cache. Everything else on Tournaments shows as usual. When the gate opens the controls appear without a reload, with the CAT-074 state computed from the account's decks. There is no mode without this gate. | [[Accounts and Sync]] SYNC-009 (RJ decision 13 h; amendment 2) |
 | CAT-079 | MUST | **Smooth scrolling, no pagination (v0.6, RJ 2026-11-24).** The Tournaments event list (CAT-030) and each event's decklist rows (CAT-031) scroll as one continuous list: they have **no page numbers, no Previous / Next page controls and no "Page n of m" text**, and no control that must be pressed to reveal more events or decklists. Events further down load or render as the user scrolls (the same rule as [[My Collection]] COLL-093, which defines the load-as-you-scroll behaviour, the placeholder rule and the performance target; it applies here unchanged). Order stays CAT-030 / CAT-031 and never changes while scrolling. A decklist's card sections (CAT-034, at most about 60 entries) are shown whole inside the deck detail and need no scrolling rule of their own. | RJ 2026-11-24 ("No physical pagination, more like an infinite scroll"); [[My Collection]] COLL-093 |
+
+### Tournaments before real data (v0.8, H-785)
+| ID | Level | Requirement | Source |
+|---|---|---|---|
+| CAT-080 | MUST | **Example Top 8 until real data arrives.** While the catalog holds no event to list (no `data/events/*.json` loaded, CAT-020), the Tournaments page shows, instead of an empty box, the **example Top 8 panel** that Home shows ([[Home Page]] HOME-024: `app-top-eight-panel`, invented events and decks, placings and player names only) inside a panel captioned "Rift Builder / Tournaments · example", with one line above it: "Winning decks will appear here." (wording *default, proposed*). The panel is **labelled "example" and is inert** (no "Add to your decks", no link, no tab stop; nothing in it is a catalog decklist and none can be added). It is public like the rest of Tournaments (SYNC-009); signed in or out, no deck controls show on it (CAT-078 unchanged). **As soon as at least one event is loaded** the CAT-030 list replaces the panel and the line; the example never shows beside real events. It carries no statistics (CAT-060 to CAT-064). | *RJ* 2026-12-01, chat, [[UI Redesign Review 2026-12-01]] R-27: "27 - yes"; wording, "inert" and replacement rule: *default, proposed* |
 
 ### ADR-0003 prohibitions
 | ID | Level | Requirement | Source |
@@ -473,4 +480,5 @@ Data below is the RC Europe Top 8 from [[Tournament Results]] and the 8 notes in
   Confirm, or use the full Legend name.
 
 ## Changelog
+- 0.8 (H-785, 2026-12-01; RJ 2026-12-01, chat, R-27): new CAT-080 (example Top 8 panel on Tournaments until real data, labelled "example", inert, replaced by the CAT-030 list). No data, model or other requirement changed.
 Note (2026-11-25, H-291, no version bump, no requirement change): RJ closed the two 0.7 open questions with the 0.7 defaults (official name everywhere; no event structure in the header); see Open questions. Current: 0.7 (2026-11-25, H-167, from [[Tournament Results]] facts 7 to 9: RC Europe `name` is `Riftbound Regional Championship: Europe` (CAT-001, examples, ACs 1, 2, 16, 17, `TournamentDeckSource.eventName`); new CAT-006 no bracket or match model; CAT-002 no official player total and derived counts are not data; CAT-011 source note; ACs 25, 26; three BLOCKED items resolved; pins SPEC-006 examples only). Previous: 0.6 (2026-11-24, H-171, ADR-0007 amendment 2, account-only: CAT-077 and CAT-078 without modes; new CAT-079 smooth scrolling, no pagination; ACs 23, 24). Earlier: 0.5.1 (2026-11-25, H-160). Earlier: 0.5 (2026-11-23). Full history: [[Tournament Deck Catalog changelog]] (archived). New entries go in the archive note.
