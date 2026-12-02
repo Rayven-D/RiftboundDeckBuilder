@@ -55,23 +55,27 @@ Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**
 | SPEC-016 [[Wishlist]] | 0.1.4 draft | Wishlist tab and Add to wishlist |
 
 ## Waiting on RJ
-- **Firestore rules for copies, folders and wishlist:** deploy them on a preview (run PRs #152, #153 are merged). Privacy notice changelog 0.0.3 is undated: date it at release (H-749).
-- **Gate H-745:** look at the new screens (Collection search and places, deck editor, version history, Wishlist page, deck stats) and the builder departures in [[Collection Components]] and [[Decks Components]] §17–19, on preview channel **`deck-building`** (https://riftbound-deckbuilder--deck-building-b72ij1a4.web.app, `web-preview-f9ea1bd`, expires 2026-12-07). Guest mode shows no New deck button; signed-in save not tried yet.
+- ~~**Firestore rules for copies, folders and wishlist:** deploy them on a preview (run PRs #152, #153 are merged). Privacy notice changelog 0.0.3 is undated: date it at release (H-749).~~ resolved 2026-12-01: production rules equal `dev` (operator check, run #4).
+- **Privacy notice changelog 0.0.3** is undated: date it at release (H-749).
+- ~~**Gate H-745:** look at the new screens (Collection search and places, deck editor, version history, Wishlist page, deck stats) and the builder departures in [[Collection Components]] and [[Decks Components]] §17–19, on preview channel **`deck-building`** (https://riftbound-deckbuilder--deck-building-b72ij1a4.web.app, `web-preview-f9ea1bd`, expires 2026-12-07). Guest mode shows no New deck button; signed-in save not tried yet.~~ resolved 2026-12-01: RJ approved every departure (H-745, H-776).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
-- **Gate H-687:** check the H-064 `/api` regex on a preview channel before the next release.
-- **H-685** (optional): ui-engineer look at H-188.
+- ~~**Gate H-687:** check the H-064 `/api` regex on a preview channel before the next release.~~ resolved 2026-12-01: preview check PASS (H-687, H-064 done).
+- ~~**H-685** (optional): ui-engineer look at H-188.~~ done 2026-12-01 (run #4).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
 - **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
-- **H-138:** first real preview deploy (`cd web; npm run deploy:preview -- sync-test`) to check AC 35 by hand. An empty preview channel `sync-test` already exists (created by mistake in H-078 validation, nothing uploaded, expires 2026-12-01): reuse or delete it.
-- **H-056:** angular.json analytics id; `riot.txt` is still uncommitted (RJ unsure whether it should be in the repo). The 2026-11-24 deploy of `main` removed it again; run `firebase deploy --only hosting` locally to restore it. **Every GitHub Actions deploy of `main` removes it** until it is committed or the workflow adds it.
+- ~~**H-138:** first real preview deploy (`cd web; npm run deploy:preview -- sync-test`) to check AC 35 by hand. An empty preview channel `sync-test` already exists (created by mistake in H-078 validation, nothing uploaded, expires 2026-12-01): reuse or delete it.~~ preview part PASS 2026-12-01.
+- **H-138:** at the next `main` deploy, check the Actions log prints `build: prod appVersion web-prod-<7 hex>` and the live site shows no Sign in (`/release after`).
+- ~~**H-056:** angular.json analytics id; `riot.txt` is still uncommitted (RJ unsure whether it should be in the repo). The 2026-11-24 deploy of `main` removed it again; run `firebase deploy --only hosting` locally to restore it. **Every GitHub Actions deploy of `main` removes it** until it is committed or the workflow adds it.~~ decided 2026-12-01 (RJ): riot.txt stays out of git; analytics off (H-774).
+- **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
 - **H-020:** fetch the live Riot payload (or `cd services; npm install; npm run ingest:cards`). This unblocks most open card questions.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
+**`/board` operator run 4 2026-12-01 (`loop/board-2026-12-01-1840`, one PR):** RJ answered every open question (H-745, H-056, H-653, H-777); preview checks H-687 / H-138 done; built H-753 (rail slide + skeleton), H-778, H-780 (2v2 status hidden on decks, RJ), H-774; specs H-775, H-779, H-782; notes H-776, H-781, H-783. The board has nothing actionable left: next work needs H-020 (Riot API key) or new requests.
 **`/board` operator run 2 2026-12-01 (`loop/board-2026-12-01-1516`, one PR):** H-696 (Collection scroll, CLS 0), H-697 (import review pass), H-732 (Firestore Data Shape refresh), H-744 (search loose ends), H-752, H-757, H-762-H-765 (import dialog 44 px targets, radio names, Saving after confirm, stable layout), H-761, H-766, H-767, H-768 (spec wording), all PASS. **Next:** H-753 waits on RJ (H-745); spec-writer H-769 (dialog conventions) and H-770 (Back/Escape, phone sheets) from RJ's dialog work are next. `next_id` 771.
 
 ## Biggest unknowns
