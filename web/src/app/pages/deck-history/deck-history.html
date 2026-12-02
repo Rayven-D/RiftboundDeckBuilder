@@ -2,12 +2,28 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <h1 class="visually-hidden">{{ text.title }}</h1>
+    <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts): the header bars and 3 version
+         rows (bordered, 88 px, 2 line bars). -->
+    <div class="loading" aria-busy="true">
+      <h1 class="visually-hidden">{{ text.title }}</h1>
+      <div class="skeleton-delayed">
+        <span class="visually-hidden">{{ loadingText }}</span>
+        <div class="history-header skeleton-header" aria-hidden="true">
+          <span class="skeleton-back skeleton-block"></span>
+          <span class="skeleton-title skeleton-block"></span>
+        </div>
+        <ul class="versions skeleton-versions" aria-hidden="true">
+          @for (r of skeletonRows; track r) {
+            <li class="skeleton-version"><span class="skeleton-bar skeleton-block"></span><span class="skeleton-bar skeleton-bar--short skeleton-block"></span></li>
+          }
+        </ul>
+      </div>
+    </div>
   }
 
   @case ('not-found') {
     <header class="history-header">
-      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+      <app-back-link to="/decks" label="Decks" />
     </header>
     <app-empty-state [heading]="notFound.heading" [headingLevel]="1" [message]="notFound.message">
       <a class="button" routerLink="/decks">Back to Decks</a>
@@ -20,9 +36,12 @@
       <app-guest-banner />
     }
     <header class="history-header">
-      <a class="back" [routerLink]="['/decks', d.deck.id]"><app-icon name="arrow_back" />Back to {{ d.deck.name }}</a>
-      <h1 class="title">{{ text.title }}</h1>
-      <p class="lede">{{ d.deck.name }}</p>
+      <!-- H-788 (R-05): the page-header pattern: back link (the deck's name), title row, lede. -->
+      <app-back-link [to]="['/decks', d.deck.id]" [label]="d.deck.name" />
+      <div class="page-title-row">
+        <h1 class="title">{{ text.title }}</h1>
+      </div>
+      <p class="page-lede lede">{{ d.deck.name }}</p>
     </header>
 
     <div class="layout" [class.layout--desktop]="isDesktop()">

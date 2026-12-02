@@ -1,6 +1,6 @@
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, PendingTasks } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -29,6 +29,8 @@ import { openVersionDialog } from '../../shared/deck-history/version-dialog';
 import { localDateText } from '../../shared/deck/local-date';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { BackLink } from '../../shared/back-link';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
@@ -65,11 +67,13 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [RouterLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
+  imports: [RouterLink, BackLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })
 export class DeckHistory {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   readonly deckId = input.required<string>();
 
   private readonly app = inject(AppStores);
@@ -89,6 +93,9 @@ export class DeckHistory {
   protected readonly readOnlyReason = DETAIL_TEXT.readOnly;
   protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
   protected readonly phase = signal<Phase>('loading');
+  /** R-06 (H-788, Brief H-786 §2.3): the skeleton's 3 version rows and its screen-reader line. */
+  protected readonly skeletonRows = skeletonSlots(3);
+  protected readonly loadingText = 'Loading version history…';
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly busy = signal(false);
   /** A polite status line for the opened version on desktop. */
@@ -162,6 +169,11 @@ export class DeckHistory {
   private async load(id: string): Promise<void> {
     const seq = ++this.loadSeq;
     const current = () => seq === this.loadSeq && !this.destroyed;
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
+      if (!current()) return;
+    }
     const result = await this.read(id);
     if (!current()) return;
     if (!result) {

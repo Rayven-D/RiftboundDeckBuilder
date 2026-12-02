@@ -41,10 +41,10 @@ import { formatReleaseDate, showableEntries } from '../../shared/changelog/chang
     }
   `,
   styles: `
+    /* H-788 (R-01): a reading page: the text column is --reading-max-width (44rem), left-aligned to the content edge. */
     :host {
       display: block;
-      max-width: 65ch;
-      margin: 0 auto;
+      max-width: var(--reading-max-width);
     }
     .entries {
       margin: 0;

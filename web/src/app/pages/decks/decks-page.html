@@ -1,5 +1,5 @@
 <header class="page-header head">
-  <div class="title-row">
+  <div class="page-title-row">
     <h1>Decks</h1>
     @if (gate.open()) {
       <!-- OWN-123 (RJ, H-706 Q4): New deck in the title row at every width; Import deck stays the floating button. -->
@@ -23,9 +23,7 @@
       }
       @case ('loading') {
         <p class="count-line">
-          @if (showSkeleton()) {
-            <span class="count-placeholder" aria-hidden="true"></span>
-          }
+          <span class="count-placeholder skeleton-delayed" aria-hidden="true"></span>
         </p>
       }
     }
@@ -327,18 +325,16 @@
     </div>
 
     @if (phase() === 'loading') {
-      @if (showSkeleton()) {
-        <!-- L2 -->
-        <div class="deck-grid skeleton" aria-busy="true">
-          <span class="visually-hidden">{{ text.loading }}</span>
-          @for (i of skeleton; track i) {
-            <div class="skeleton-tile">
-              <div class="skeleton-art"></div>
-              <div class="skeleton-lines"><span></span><span></span><span></span></div>
-            </div>
-          }
-        </div>
-      }
+      <!-- L2; R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts). -->
+      <div class="deck-grid skeleton skeleton-delayed" aria-busy="true">
+        <span class="visually-hidden">{{ text.loading }}</span>
+        @for (i of skeleton; track i) {
+          <div class="skeleton-tile">
+            <div class="skeleton-art skeleton-block"></div>
+            <div class="skeleton-lines"><span></span><span></span><span></span></div>
+          </div>
+        }
+      </div>
     } @else if (results().length === 0) {
       <!-- L5 -->
       <app-empty-state [heading]="text.noMatch">
@@ -350,7 +346,7 @@
       </app-empty-state>
     } @else {
       <!-- OWN-002 / OWN-084: every tile at once, off-screen ones skipped with a reserved height. -->
-      <ul #grid class="deck-grid" role="list" aria-label="Your decks" aria-describedby="count-line">
+      <ul #grid class="deck-grid skeleton-replaced" role="list" aria-label="Your decks" aria-describedby="count-line">
         @for (e of results(); track e.deck.id; let i = $index) {
           <li [attr.data-deck]="e.deck.id"><app-deck-tile [summary]="e.summary" [freeHint]="e.freeHint" [eager]="i < 3" /></li>
         }

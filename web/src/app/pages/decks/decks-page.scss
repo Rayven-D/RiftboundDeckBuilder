@@ -1,21 +1,7 @@
 // Decks list (brain/04-UI/Decks.md §3–§5, §10; Decks Components.md §1, §4). Banners, notices, the toolbar rule and
 // the search field follow Collection's (collection-page.scss) so both pages look and behave the same.
-.head {
-  margin-bottom: var(--space-3);
-
-  h1 {
-    margin: 0 0 var(--space-1);
-  }
-}
-
-// OWN-123 (H-711): New deck at the right end of the title row, phones included.
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
+// H-788 (R-05): the shared page-header pattern (.page-header, .page-title-row in styles.scss). OWN-123 (H-711): New deck
+// at the right end of the title row, phones included.
 
 .new-deck {
   gap: var(--space-1);
@@ -24,7 +10,7 @@
 
 .count-line {
   min-height: 1.5em;
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
@@ -561,23 +547,24 @@
   align-content: start;
   gap: var(--space-2);
 
+  // H-788 (Brief H-786 §2.3): three 12 px bars at 60 %, 40 % and 70 %.
   span {
-    height: 0.9rem;
+    height: 12px;
     border-radius: var(--radius-sm);
     background: var(--color-surface-raised);
+    box-shadow: inset 0 0 0 1px var(--skeleton-edge);
   }
 
   span:first-child {
-    width: 70%;
-    height: 1.1rem;
+    width: 60%;
   }
 
   span:nth-child(2) {
-    width: 90%;
+    width: 40%;
   }
 
   span:nth-child(3) {
-    width: 50%;
+    width: 70%;
   }
 }
 

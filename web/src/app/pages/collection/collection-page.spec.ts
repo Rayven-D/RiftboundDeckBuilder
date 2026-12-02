@@ -499,7 +499,7 @@ describe('CollectionPage (H-086)', () => {
     it('AC 31 / COLL-094 (j) phone: one Export CSV icon button replaces the More menu, and no delete action', async () => {
       const h = await setup('/collection', { phone: true });
       expect(el(h).querySelector('button[aria-label="More"]')).toBeNull();
-      const exportButton = el(h).querySelector<HTMLButtonElement>('.title-row button[aria-label="Export CSV"]');
+      const exportButton = el(h).querySelector<HTMLButtonElement>('.page-title-row button[aria-label="Export CSV"]');
       expect(exportButton).not.toBeNull();
       expect(el(h).textContent).not.toMatch(/Delete all local|local collection data/i);
     });

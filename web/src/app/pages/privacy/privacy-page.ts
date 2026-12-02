@@ -78,16 +78,20 @@ export class NoticeInlines {
     </article>
   `,
   styles: `
+    /* H-788 (R-01): a reading page: the text column is --reading-max-width (44rem), left-aligned to the content edge. */
     :host {
       display: block;
-      max-width: 65ch;
-      margin: 0 auto;
+      max-width: var(--reading-max-width);
     }
     .notice {
       overflow-wrap: anywhere;
     }
+    /* H-788 (R-05): the page h1 box as on every page (44 px tall, so its top matches). */
     h1 {
-      margin: 0 0 var(--space-2);
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      margin: 0 0 var(--space-1);
     }
     .dates {
       margin: 0 0 var(--space-5);

@@ -81,6 +81,13 @@ html {
       container-elevation-shadow: var(--shadow-lift),
       subhead-color: var(--color-text),
       supporting-text-color: var(--color-text),
+      /* H-788 (OWN-159, RJ 2026-12-01 "headline font"): every dialog title in Archivo 800 at 20 px; font-stretch has no
+         token, see .mat-mdc-dialog-title below. The card dialogs use their own 28 px heading, not mat-dialog-title. */
+      subhead-font: var(--font-display),
+      subhead-size: var(--font-size-lg),
+      subhead-weight: var(--display-weight),
+      subhead-line-height: 1.25,
+      subhead-tracking: -0.015em,
     )
   );
 
@@ -269,10 +276,15 @@ html {
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
+  /* H-788 (R-05): the page h1 on phones (28 px from 40rem). */
+  --font-size-h1-phone: 1.5rem;
 
-  /* Layout */
-  --content-max-width: 72rem;
-  /* Side padding shared by the header row and <main>, so both start and end on the same edges. */
+  /* Layout. H-788 (R-01): the app canvas is 88rem (was 72rem); reading pages (What's new, Privacy) keep their text to
+     --reading-max-width, left-aligned to the content edge. */
+  --content-max-width: 88rem;
+  --reading-max-width: 44rem;
+  /* Side padding shared by the header row, <main> and the footer, so all start and end on the same edges; 2rem from
+     64rem (H-788). */
   --content-gutter: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
   --header-height: 4rem;
   /* Phone bottom tab bar (below 40rem), without the safe-area inset. */
@@ -301,6 +313,8 @@ html {
   /* Collection grid column minimum (144px) and the lock band behind white text (>= 9:1 over any art). */
   --tile-min: 9rem;
   --lock-scrim: rgb(0 0 0 / 72%);
+  /* H-788 (R-06): skeleton blocks get a hairline edge in light mode only (raised on bg is 1.09:1 there). */
+  --skeleton-edge: transparent;
   /* Decks (Decks Components §0, H-060): list grid minimum (3 / 2 / 1 columns) and a fill change while a view is open
    * (OWN-035 caps it at 200ms). */
   --deck-tile-min: 22rem;
@@ -313,6 +327,13 @@ html {
   --mat-sys-outline-variant: var(--color-border);
 }
 
+/* H-788 (R-01): a 2rem side gutter from 64rem (header, main and footer share it). */
+@media (min-width: 64rem) {
+  :root {
+    --content-gutter: max(var(--space-6), env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+}
+
 /*
  * Light tokens (SYNC-157, Brief H-175 T2). One mixin used twice: for the device's light setting unless this device
  * chose Dark, and for an explicit Light choice on any system. `data-theme` is set before the first paint by the inline
@@ -322,6 +343,7 @@ html {
   --color-bg: #f4f6f8;
   --color-surface: #ffffff;
   --color-surface-raised: #e9edf1;
+  --skeleton-edge: #d3d9e0;
   /* H-088: white name text on the placeholder 6.40. */
   --color-art-placeholder: #56606b;
   --color-border: #d3d9e0;
@@ -569,6 +591,75 @@ h1 {
 
 .page-header {
   margin-bottom: var(--space-5);
+
+  h1 {
+    margin: 0;
+  }
+}
+
+/* H-788 (R-05): the page h1 is 24 px on phones (28 px from 40rem). Home's hero sets its own size. */
+@media (max-width: 39.99rem) {
+  h1 {
+    font-size: var(--font-size-h1-phone);
+  }
+}
+
+/* H-788 (R-05): one page header on every page with an h1 except Home, top to bottom: optional .back-link, the title
+ * row (h1 and its actions at the right), optional .page-lede and .page-count, then --space-5. */
+.page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+
+/* The h1 box is the title row's 44 px tall, so its top is the same on every page (88 px from the viewport top from
+ * 40rem, 80 px on phones, with no back link). */
+.page-title-row > h1,
+.page-header > h1 {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Back link: accent text, arrow, the destination's name, a 44 px hit area that adds only 24 px above the title. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 44px;
+  margin-block: -10px 0;
+  color: var(--color-accent-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  app-icon {
+    flex: none;
+    font-size: 18px;
+  }
+
+  .back-link-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .page-eyebrow {
@@ -577,9 +668,58 @@ h1 {
 }
 
 .page-lede {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   max-width: 65ch;
   color: var(--color-text-muted);
+}
+
+.page-count {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* H-788: a global screen-reader-only utility (pages defined their own; Wishlist's status line had none, so its empty
+ * paragraph pushed the page header down 16 px). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* H-788 (R-01): reading pages (What's new, Privacy) keep their text to 44rem, left-aligned to the content edge. */
+.reading-column {
+  max-width: var(--reading-max-width);
+}
+
+/* H-788 (R-06, Brief H-786 §2.3; root cause in shared/skeleton.ts): a skeleton is rendered as soon as its list starts
+ * loading and shown after 200 ms by an opacity step the compositor runs, so it appears on time even while the main
+ * thread builds the list. Surface-raised blocks with a hairline edge in light mode; no shimmer or pulse. The step is
+ * not motion, so reduced motion keeps the delay (the global block below would zero it). */
+.skeleton-delayed {
+  opacity: 0;
+  animation: skeleton-reveal 1ms linear 200ms forwards;
+}
+
+@keyframes skeleton-reveal {
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton-block {
+  border: 1px solid var(--skeleton-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+/* Content that replaces a skeleton fades in on --dur-fast (none under reduced motion: the global block). */
+.skeleton-replaced {
+  animation: fade-in var(--dur-fast) var(--ease-out);
 }
 
 .button {
@@ -920,6 +1060,11 @@ html.vt-theme::view-transition-new(*) {
     scroll-behavior: auto !important;
   }
 
+  /* H-788 (R-06): the skeleton's 200 ms reveal is a step, not motion; keep its delay. */
+  .skeleton-delayed.skeleton-delayed {
+    animation-delay: 200ms !important;
+  }
+
   .button,
   .mat-mdc-button-base,
   .lift,
@@ -1044,6 +1189,27 @@ html.vt-theme::view-transition-new(*) {
  * fading and settling back to 98%. Material times its classes with the durations in shared/motion.ts DIALOG_MOTION.
  * The surface's transform and the inner container's opacity are Material's own transition targets: only their values,
  * durations and curves change here. Reduced motion: the global block makes both instant. */
+/* H-788 (OWN-159, Dialog Conventions 8): the headline font's width (no Material token for font-stretch). */
+.mat-mdc-dialog-title {
+  font-stretch: var(--display-stretch);
+}
+
+/* H-788 (OWN-159, Dialog Conventions 8): from 40rem a plain dialog grows with its content up to calc(100svh - 4rem);
+ * only then its content scrolls, with the title and actions fixed (Material capped the content at 65vh). Phones use
+ * the sheet and full-screen rules. The card dialogs size themselves. */
+@media (min-width: 40.0625rem) {
+  .mat-mdc-dialog-panel:not(.card-dialog-panel) {
+    .mat-mdc-dialog-surface {
+      max-height: calc(100svh - 4rem);
+    }
+
+    .mat-mdc-dialog-content {
+      max-height: none;
+      min-height: 0;
+    }
+  }
+}
+
 .mat-mdc-dialog-container:not(._mat-animation-noopable) {
   .mat-mdc-dialog-inner-container {
     transition: opacity var(--dur-med) var(--ease-enter);

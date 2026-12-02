@@ -1,18 +1,5 @@
 // Collection page (brain/04-UI/Collection Components.md §1, §2, §5, §8).
-.head {
-  margin-bottom: var(--space-3);
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-
-  h1 {
-    margin: 0;
-  }
-}
+// H-788 (R-05): the shared page-header pattern (.page-header, .page-title-row in styles.scss).
 
 .more {
   width: 44px;

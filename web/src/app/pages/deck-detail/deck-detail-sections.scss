@@ -272,7 +272,8 @@
 }
 
 // ---- loading (OWN-119 (a)): no shimmer
-.loading {
+.loading,
+.loading > .skeleton-delayed {
   display: grid;
   gap: var(--space-3);
 }

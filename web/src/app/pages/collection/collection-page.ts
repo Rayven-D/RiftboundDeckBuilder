@@ -20,6 +20,7 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -141,6 +142,7 @@ import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
 import { DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult } from '../../shared/collection/delete-copies-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -154,7 +156,6 @@ export const COLLECTION_EMPTY = {
 const COLLECTION_TILES: ListItems = { selector: '[data-entry]', key: (el) => el.getAttribute('data-entry') };
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
-const SKELETON_DELAY_MS = 200;
 
 /** Not in SPEC-013: a local store write failed during Remove (storage full or a newer-schema area). */
 const MESSAGE_REMOVE_FAILED = "Couldn't remove test data. Reload the page and try again.";
@@ -250,6 +251,8 @@ interface Loaded {
   host: { '(document:keydown)': 'onDocumentKey($event)' },
 })
 export class CollectionPage {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   private readonly stores = inject(AppStores).stores;
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
@@ -269,8 +272,8 @@ export class CollectionPage {
   protected readonly phase = signal<Phase>('loading');
   /** COLL-093 (e): a Back navigation to this page restores the list's scroll position once the rows are shown. */
   private restoreScroll = keepListScroll('/collection', () => this.phase() === 'ready', COLLECTION_TILES);
-  protected readonly showSkeleton = signal(false);
-  protected readonly skeleton = Array.from({ length: 12 }, (_, i) => i);
+  /** R-06 (H-788): rendered whenever the phase is `loading`, shown after 200 ms by CSS (shared/skeleton.ts). */
+  protected readonly skeleton = skeletonSlots(12);
   private readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
 
@@ -661,84 +664,81 @@ export class CollectionPage {
   private async load(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq;
-    const timer = first
-      ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS)
-      : undefined;
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (first || this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
+      if (!current()) return;
+    }
+    let collection;
     try {
-      let collection;
-      try {
-        collection = await this.stores.collection.load();
-      } catch {
-        if (current()) this.phase.set('unreadable'); // COLL-071, SYNC-033: never overwritten
-        return;
-      }
-      if (current()) this.testData.set(isTestCollection(collection));
-      if (!collection || Object.keys(collection.cards).length === 0) {
-        if (!current()) return;
-        this.loaded.set(null);
-        this.phase.set('empty');
-        return;
-      }
-      const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
-        this.stores.tags.load().catch(() => null),
-        this.stores.printingCodes.load().catch(() => null),
-        this.stores.decks.list().catch(() => null), // flagged
-        this.stores.locks.load().then(
-          (l): readonly AnyLock[] => l?.locks ?? [],
-          () => null, // SHARE-061: unreadable → locks ignored
-        ),
-        // COPY-104 / COLL-119: an unreadable folders record shows Master only.
-        this.stores.folders.load().then(
-          (f) => ({ ok: true as const, f }),
-          () => ({ ok: false as const, f: null }),
-        ),
-      ]);
-      const result = await this.cardData.loadCatalog();
+      collection = await this.stores.collection.load();
+    } catch {
+      if (current()) this.phase.set('unreadable'); // COLL-071, SYNC-033: never overwritten
+      return;
+    }
+    if (current()) this.testData.set(isTestCollection(collection));
+    if (!collection || Object.keys(collection.cards).length === 0) {
       if (!current()) return;
-      if (result.status === 'error') {
-        this.phase.set('catalog-error');
-        return;
-      }
-      const banData = await this.cardData.loadBans();
-      if (!current()) return;
-      const ownership: DeckOwnershipInput = {
-        collection,
-        tags: tags ?? EMPTY_TAGS,
-        printingCodes: printingCodes ?? EMPTY_CODES,
-        catalog: result.catalog,
-      };
-      const folders = folderRead.f;
-      const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday() });
-      const places = computePlaces({
-        collection,
-        tags: ownership.tags,
-        folders: folders ?? EMPTY_FOLDERS,
-        decks: decks ?? [],
-        locks: locks === null ? null : { schemaVersion: 3, updatedAt: '', locks: deckLocksFrom(locks, decks ?? []) },
-        catalog: result.catalog,
-      });
-      this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
-      this.phase.set('ready');
-      // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
-      // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
-      const pos = this.restoreScroll;
-      this.restoreScroll = null;
-      const reopen = takeDialogReopen(this.router, CARD_DIALOG_KIND);
-      if (pos !== null || reopen) {
-        afterNextRender(
-          () => {
-            void (pos ? restoreListScroll(pos, COLLECTION_TILES) : Promise.resolve()).then(() => {
-              const v = this.view();
-              if (reopen && v && cardDetail(v, reopen.id))
-                void routeTransitionDone().then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
-            });
-          },
-          { injector: this.injector },
-        );
-      }
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
+      this.loaded.set(null);
+      this.phase.set('empty');
+      return;
+    }
+    const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
+      this.stores.tags.load().catch(() => null),
+      this.stores.printingCodes.load().catch(() => null),
+      this.stores.decks.list().catch(() => null), // flagged
+      this.stores.locks.load().then(
+        (l): readonly AnyLock[] => l?.locks ?? [],
+        () => null, // SHARE-061: unreadable → locks ignored
+      ),
+      // COPY-104 / COLL-119: an unreadable folders record shows Master only.
+      this.stores.folders.load().then(
+        (f) => ({ ok: true as const, f }),
+        () => ({ ok: false as const, f: null }),
+      ),
+    ]);
+    const result = await this.cardData.loadCatalog();
+    if (!current()) return;
+    if (result.status === 'error') {
+      this.phase.set('catalog-error');
+      return;
+    }
+    const banData = await this.cardData.loadBans();
+    if (!current()) return;
+    const ownership: DeckOwnershipInput = {
+      collection,
+      tags: tags ?? EMPTY_TAGS,
+      printingCodes: printingCodes ?? EMPTY_CODES,
+      catalog: result.catalog,
+    };
+    const folders = folderRead.f;
+    const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday() });
+    const places = computePlaces({
+      collection,
+      tags: ownership.tags,
+      folders: folders ?? EMPTY_FOLDERS,
+      decks: decks ?? [],
+      locks: locks === null ? null : { schemaVersion: 3, updatedAt: '', locks: deckLocksFrom(locks, decks ?? []) },
+      catalog: result.catalog,
+    });
+    this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
+    this.phase.set('ready');
+    // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
+    // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
+    const pos = this.restoreScroll;
+    this.restoreScroll = null;
+    const reopen = takeDialogReopen(this.router, CARD_DIALOG_KIND);
+    if (pos !== null || reopen) {
+      afterNextRender(
+        () => {
+          void (pos ? restoreListScroll(pos, COLLECTION_TILES) : Promise.resolve()).then(() => {
+            const v = this.view();
+            if (reopen && v && cardDetail(v, reopen.id))
+              void routeTransitionDone().then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
+          });
+        },
+        { injector: this.injector },
+      );
     }
   }
 

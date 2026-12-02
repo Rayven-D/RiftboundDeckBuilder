@@ -20,6 +20,7 @@ import {
   findCard,
   firstCardId,
   headerSummary,
+  ownershipMeter,
   labelParts,
   mergedMissingText,
   missingCopies,
@@ -89,6 +90,19 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     it('OWN-101 (c) / OWN-065 / AC 33: ownership unavailable → "Ownership unavailable" and no percentage', () => {
       const v = computeDeckOwnership(deck, { status: 'unavailable', locks: [] }, DETAIL_CATALOG, null, '2026-11-25');
       expect(headerSummary(v)).toEqual({ copies: 'Ownership unavailable', percent: null, cards: null });
+    });
+
+    it('OWN-156 (d) / SPEC-005 AC 80: the ownership meter fills A / R from the left (34 of 66 → about 51 %; 0 → empty; full → 1)', () => {
+      expect(ownershipMeter(withSummary(view, 34, 66, 51))).toBeCloseTo(34 / 66, 5);
+      expect(ownershipMeter(withSummary(view, 0, 66, 0))).toBe(0);
+      expect(ownershipMeter(withSummary(view, 66, 66, 100))).toBe(1);
+      expect(ownershipMeter(view)).toBeCloseTo(12 / 23, 5);
+    });
+
+    it('OWN-156 (d) / OWN-062 / SPEC-005 AC 80: no meter while ownership is unavailable or R = 0 (text only)', () => {
+      const unavailable = computeDeckOwnership(deck, { status: 'unavailable', locks: [] }, DETAIL_CATALOG, null, '2026-11-25');
+      expect(ownershipMeter(unavailable)).toBeNull();
+      expect(ownershipMeter(detailView(makeDeck('e', 'Empty', {})))).toBeNull();
     });
 
     it('H-466 (1) / OWN-050: "1 of 1 card fully available" (singular when the total is 1); plural otherwise', () => {

@@ -120,6 +120,16 @@ export function headerSummary(view: DeckOwnershipView): HeaderSummary {
   };
 }
 
+/**
+ * OWN-156 (d) (H-788): the header's ownership meter, filled left to right by A / R (0…1, clamped), like OWN-100 (b).
+ * null = no meter (text only): ownership unavailable (OWN-062) or R = 0. Never the only carrier of the state (OWN-037).
+ */
+export function ownershipMeter(view: DeckOwnershipView): number | null {
+  const s = view.summary;
+  if (!view.ownershipAvailable || s.copiesRequired <= 0) return null;
+  return Math.min(1, Math.max(0, s.copiesAvailable / s.copiesRequired));
+}
+
 /** OWN-050: "F of C cards fully available"; singular when C is 1 ("1 of 1 card fully available", H-466). */
 export function cardsLine(view: DeckOwnershipView): string {
   const s = view.summary;

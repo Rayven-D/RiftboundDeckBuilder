@@ -65,6 +65,8 @@ interface Setup {
   locks?: NameLock[];
   width?: Width;
   raw?: Record<string, string>;
+  /** R-06 (H-788): the catalog read waits for this promise (the page stays loading until it settles). */
+  hold?: Promise<void>;
 }
 
 let backend: MemoryBackend;
@@ -83,7 +85,10 @@ async function setup(url: string, s: Setup = {}) {
   for (const [k, v] of Object.entries(s.raw ?? {})) backend.set(k, v);
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
+    loadCatalog: async (): Promise<CatalogResult> => {
+      if (s.hold) await s.hold;
+      return { status: 'ok', catalog: CATALOG };
+    },
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
     loadBans: async () => null,
   };
@@ -131,6 +136,34 @@ const byLabel = (el: ParentNode, label: string) => el.querySelector<HTMLButtonEl
 const panel = (h: RouterTestingHarness) => q(h, 'aside.panel')!;
 
 describe('Version history page (H-712)', () => {
+  it('R-06 (H-788): while loading, a skeleton of 3 bordered version rows (2 line bars each) with the 200 ms CSS reveal, aria-busy and "Loading version history…"; then the versions', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const h = await setup(URL_, { hold });
+    const loading = root(h).querySelector('.loading[aria-busy="true"]')!;
+    expect(loading).not.toBeNull();
+    const skeleton = loading.querySelector('.skeleton-delayed')!;
+    expect(skeleton).not.toBeNull();
+    expect(text(skeleton.querySelector('.visually-hidden'))).toBe('Loading version history…');
+    const rows = skeleton.querySelectorAll('.skeleton-version');
+    expect(rows).toHaveLength(3);
+    for (const r of Array.from(rows)) expect(r.querySelectorAll('.skeleton-bar.skeleton-block')).toHaveLength(2);
+    expect(root(h).querySelector('h1')!.textContent).toBe('Version history');
+    release();
+    await settle(h);
+    expect(root(h).querySelector('.loading')).toBeNull();
+    expect(root(h).querySelectorAll('ol.versions > li').length).toBeGreaterThan(0);
+  });
+
+  it('R-05 (H-788): the page header: back link with the deck name ("Back to <deck>"), the h1 in the title row, the deck name as lede', async () => {
+    const h = await setup(URL_);
+    const header = root(h).querySelector('header.history-header')!;
+    const back = header.querySelector<HTMLAnchorElement>(':scope > app-back-link > a.back-link')!;
+    expect(back.getAttribute('aria-label')).toBe(`Back to ${text(header.querySelector('.lede'))}`);
+    expect(text(back)).toBe(text(header.querySelector('.lede')));
+    expect(header.querySelector(':scope > .page-title-row > h1')).not.toBeNull();
+  });
+
   it('SPEC-005 AC 53 / DECK-131: versions 4 to 1 newest first, 4 marked Current, each with New deck from this version; ≤ 3 lines then "and n more"', async () => {
     const h = await setup(URL_);
     expect(text(q(h, 'h1'))).toBe('Version history');

@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
   viewChildren,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
@@ -71,9 +72,9 @@ import {
   wishlistSearchItems,
 } from '../../shared/wishlist/wishlist-page-view';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 
 const UNDO_MS = 10_000;
-const SKELETON_DELAY_MS = 200;
 const DESKTOP = '(min-width: 64rem)';
 
 type Phase = 'loading' | 'ready' | 'empty' | 'unreadable' | 'catalog-error';
@@ -109,6 +110,8 @@ function localToday(): string {
   host: { '(keydown)': 'onKeydown($event)' },
 })
 export class WishlistPage {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   private readonly app = inject(AppStores);
   private readonly cardData = inject(CardData);
   private readonly copies = inject(Copies);
@@ -128,8 +131,7 @@ export class WishlistPage {
   protected readonly cardDataReason = CARD_DATA_REASON;
 
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
-  protected readonly skeleton = Array.from({ length: 8 }, (_, i) => i);
+  protected readonly skeleton = skeletonSlots(8);
   private readonly loaded = signal<Loaded | null>(null);
 
   protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
@@ -304,50 +306,49 @@ export class WishlistPage {
   private async load(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq && !this.destroyed;
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
-    try {
-      const w = await this.wishlist.load();
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (first || this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
       if (!current()) return;
-      if (w === 'unreadable') {
-        this.loaded.set(null);
-        this.phase.set('unreadable'); // WISH-083: never overwritten
-        return;
-      }
-      const result = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
-      if (!current()) return;
-      this.catalogMissing.set(result.status === 'error');
-      if (w.entries.length === 0) {
-        // WISH-080: the empty state, also without card data (then its Add cards gives the COLL-090 reason, WISH-022).
-        this.loaded.set(
-          result.status === 'ok'
-            ? { wishlist: w, catalog: result.catalog, bans: null, places: emptyPlaces(), collection: null, decks: [], folders: [] }
-            : null,
-        );
-        this.phase.set('empty');
-        return;
-      }
-      if (result.status === 'error') {
-        this.loaded.set(null);
-        this.phase.set('catalog-error'); // WISH-082 (a)
-        return;
-      }
-      const [bans, input] = await Promise.all([this.cardData.loadBans().catch(() => null), this.copies.input()]);
-      if (!current()) return;
-      const places = input ? computePlaces({ ...input, catalog: result.catalog }) : emptyPlaces();
-      this.loaded.set({
-        wishlist: w,
-        catalog: result.catalog,
-        bans,
-        places,
-        collection: input?.collection ?? null,
-        decks: input ? input.decks.filter((d) => !input.readOnlyDeckIds?.has(d.id)) : [],
-        folders: input?.folders.folders ?? [],
-      });
-      this.phase.set('ready');
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
     }
+    const w = await this.wishlist.load();
+    if (!current()) return;
+    if (w === 'unreadable') {
+      this.loaded.set(null);
+      this.phase.set('unreadable'); // WISH-083: never overwritten
+      return;
+    }
+    const result = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
+    if (!current()) return;
+    this.catalogMissing.set(result.status === 'error');
+    if (w.entries.length === 0) {
+      // WISH-080: the empty state, also without card data (then its Add cards gives the COLL-090 reason, WISH-022).
+      this.loaded.set(
+        result.status === 'ok'
+          ? { wishlist: w, catalog: result.catalog, bans: null, places: emptyPlaces(), collection: null, decks: [], folders: [] }
+          : null,
+      );
+      this.phase.set('empty');
+      return;
+    }
+    if (result.status === 'error') {
+      this.loaded.set(null);
+      this.phase.set('catalog-error'); // WISH-082 (a)
+      return;
+    }
+    const [bans, input] = await Promise.all([this.cardData.loadBans().catch(() => null), this.copies.input()]);
+    if (!current()) return;
+    const places = input ? computePlaces({ ...input, catalog: result.catalog }) : emptyPlaces();
+    this.loaded.set({
+      wishlist: w,
+      catalog: result.catalog,
+      bans,
+      places,
+      collection: input?.collection ?? null,
+      decks: input ? input.decks.filter((d) => !input.readOnlyDeckIds?.has(d.id)) : [],
+      folders: input?.folders.folders ?? [],
+    });
+    this.phase.set('ready');
   }
 
   protected async retryCatalog(): Promise<void> {

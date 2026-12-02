@@ -3,22 +3,23 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections, no shimmer. -->
-    <div class="loading" [attr.aria-busy]="showSkeleton() ? 'true' : null">
-      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections, no shimmer. R-06 (H-788): rendered
+         while loading and revealed by CSS after 200 ms (shared/skeleton.ts). -->
+    <div class="loading" aria-busy="true">
+      <app-back-link to="/decks" label="Decks" />
       <h1 class="visually-hidden">Deck detail</h1>
-      @if (showSkeleton()) {
+      <div class="skeleton-delayed">
         <span class="visually-hidden">Loading this deck…</span>
-        <div class="skeleton-title" aria-hidden="true"></div>
+        <div class="skeleton-title skeleton-block" aria-hidden="true"></div>
         @for (s of [0, 1]; track s) {
-          <div class="skeleton-heading" aria-hidden="true"></div>
+          <div class="skeleton-heading skeleton-block" aria-hidden="true"></div>
           <div class="grid" aria-hidden="true">
             @for (t of skeletonTiles; track t) {
-              <div class="skeleton-tile"></div>
+              <div class="skeleton-tile skeleton-block"></div>
             }
           </div>
         }
-      }
+      </div>
     </div>
   }
 
@@ -26,7 +27,7 @@
     <!-- OWN-119 (b) / D3, D17. H-467: the same back link and spacing as the populated header. H-482 (OWN-119 (b) v0.11,
          AC 35): no "Deck detail" heading; the empty state's heading is the page's only H1. -->
     <header class="deck-header">
-      <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
+      <app-back-link to="/decks" label="Decks" />
     </header>
     <app-empty-state [heading]="text.notFoundHeading" [headingLevel]="1" [message]="text.notFoundMessage">
       <a class="button" routerLink="/decks">Back to Decks</a>
@@ -41,24 +42,17 @@
     @if (loaded(); as d) {
       @let v = d.view;
       @let h = header()!;
-      <!-- OWN-010: the deck view header, top to bottom (a) … (h). -->
+      <!-- OWN-010: the deck view header. OWN-156 (H-788, R-02): the same content, arranged compactly: (a) the title row,
+           (b) one muted meta line, (c) the description, (d) the ownership row; the compact Deck stats at the right from
+           40rem (under the deck info on phones). -->
       <header class="deck-header">
-        <a class="back" routerLink="/decks"><app-icon name="arrow_back" />Decks</a>
-        <!-- H-475: two columns from 40rem (title and status left, actions top-right); one column on phones. The
-             actions stay after the title and status in the DOM, so the focus order is unchanged. -->
-        <div class="header-top">
-          <div class="header-main">
-            <!-- H-662 (RJ 2026-11-26): the lock state is an icon-only toggle right after the name (closed lock = locked,
-                 open lock = not). OWN-116 / SHARE-020…023, SHARE-029: the same Lock in / Unlock logic, confirmation,
-                 snack bars and disabled states; the SHARE-020 reason line wraps under the title row. It saves through
-                 DeckLocks; the page re-reads on DeckLocks.changed and passes the new view back in. -->
-            <!-- H-668 (RJ 2026-11-26): name, lock toggle and More actions on one row at every width; the toggle and More
-                 keep their place and 44 px size, the name takes the rest, wraps and is clamped to two lines (full name
-                 in the title attribute and in the heading text). A clamped name is a button inside the heading: a tap,
-                 Enter or Space shows the full name; blur or Escape clamps it again. Focus order: name, lock, More. -->
+        <app-back-link to="/decks" label="Decks" />
+        <div class="header-body">
+          <div class="header-info">
+            <!-- H-662 / H-668 (RJ 2026-11-26): name, lock toggle and More on one row at every width; the toggle and More
+                 keep their place and 44 px size, the name takes the rest, wraps and is clamped to two lines. OWN-156:
+                 ⋮ stays on the name row (RJ 2026-12-01, "Keep ⋮ on the name row"). Focus order: name, lock, More. -->
             <div class="title-row">
-              <!-- OWN-149 (a) (H-720): the main format as plain muted text after the name; it wraps with the name, and
-                   the lock toggle and More stay at the right. Outside the h1 so the heading is the name alone. -->
               <div class="deck-title">
               <h1 class="deck-name" [attr.title]="d.deck.name">
                 <span
@@ -85,19 +79,6 @@
                 [locksUnreadable]="d.locksUnreadable"
                 (changed)="lockChanged()"
               />
-              @if (!isPhone()) {
-                <!-- OWN-122 / Brief H-706 B1: Edit cards in the right-hand group, before More (the lock stays after the name). -->
-                <button
-                  type="button"
-                  class="button button--outlined edit-cards"
-                  [attr.aria-disabled]="d.readOnly ? 'true' : null"
-                  [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
-                  [attr.title]="d.readOnly ? text.readOnly : null"
-                  (click)="editCards()"
-                >
-                  <app-icon name="edit" />Edit cards
-                </button>
-              }
               <button #moreButton matIconButton type="button" class="more" aria-label="More actions" [matMenuTriggerFor]="moreMenu">
                 <app-icon name="more_vert" />
               </button>
@@ -114,9 +95,35 @@
                 </button>
               </mat-menu>
             </div>
-            <!-- RJ 2026-12-01: the deck info on the left, the compact Deck stats on the right from 40rem (under it on phones). -->
-            <div class="header-body">
-            <div class="header-info">
+            <!-- OWN-156 (b): source line (OWN-003, player, Source link), the Edited chip (OWN-124), the legality label
+                 (OWN-004) and Rule check on one muted line, wrapping only when they do not fit. -->
+            <p class="meta-line">
+              <span class="source">{{ d.tile.sourceLine
+              }}@if (source().pilot; as pilot) {
+                · {{ pilot }}
+              }@if (source().sourceUrl; as url) {
+                ·
+                <a class="source-link" [href]="url" target="_blank" rel="noopener noreferrer nofollow"
+                  >Source<app-icon name="open_in_new" /><span class="visually-hidden"> (opens in a new tab)</span></a
+                >
+              }</span
+              >@if (d.tile.edited) {
+                <!-- OWN-124: right after the source line. -->
+                <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
+              }
+              <!-- H-662: no lock badge here; the title-row icon shows the lock state. OWN-155 (H-780): a 2v2 deck shows
+                   no verdict and no Rule check for now. -->
+              @if (d.tile.legalityShown) {
+                <span class="sep" aria-hidden="true">·</span>
+                <span class="legality" [class]="'legality legality--' + d.tile.legalityVerdict">
+                  <app-icon [name]="d.tile.legalityVerdict === 'legal' ? 'check_circle' : d.tile.legalityVerdict === 'illegal' ? 'block' : 'help'" />{{
+                    d.tile.legalityLabel
+                  }}
+                </span>
+                <span class="sep" aria-hidden="true">·</span>
+                <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
+              }
+            </p>
             @if (d.deck.notes) {
               <div class="description">
                 <p #desc id="deck-description" class="description-text" [class.clamped]="!descExpanded()">{{ d.deck.notes }}</p>
@@ -133,67 +140,41 @@
                 }
               </div>
             }
-            <p class="source">
-              {{ d.tile.sourceLine
-              }}@if (source().pilot; as pilot) {
-                · {{ pilot }}
-              }@if (source().sourceUrl; as url) {
-                ·
-                <a class="source-link" [href]="url" target="_blank" rel="noopener noreferrer nofollow"
-                  >Source<app-icon name="open_in_new" /><span class="visually-hidden"> (opens in a new tab)</span></a
-                >
-              }@if (d.tile.edited) {
-                <!-- OWN-124: right after the source line. -->
-                <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
+            <!-- OWN-156 (d): the ownership row: the meter (aria-hidden; the text carries the state, OWN-037; absent when
+                 ownership is unavailable or R = 0, OWN-062), the OWN-050 copies line with its percentage and the cards
+                 line, then Edit cards (OWN-122) at the right from 40rem and full width under the row on phones. -->
+            <div class="ownership-row">
+              @if (meter(); as m) {
+                <span class="meter" aria-hidden="true"><span class="meter-fill" [style.width.%]="m * 100"></span></span>
+              } @else if (meter() === 0) {
+                <span class="meter" aria-hidden="true"></span>
               }
-            </p>
-            <div class="meta">
-              <!-- H-662: no lock badge or "Locked in on <date>" here any more; the title-row icon shows the lock state. -->
-              <!-- OWN-155 (H-780): a 2v2 deck shows no verdict, no Rule check and (for any deck) no format chip for now. -->
-              @if (d.tile.legalityShown) {
-                <span class="legality" [class]="'legality legality--' + d.tile.legalityVerdict">
-                  <app-icon [name]="d.tile.legalityVerdict === 'legal' ? 'check_circle' : d.tile.legalityVerdict === 'illegal' ? 'block' : 'help'" />{{
-                    d.tile.legalityLabel
-                  }}
-                </span>
-                <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
-              }
-            </div>
-            <!-- OWN-010 (f): the summary at the top on every screen size; the copies line ends with the completion
-                 percentage, view.summary.completionPercent as it is (OWN-101 (d)); nothing at all when it is null. -->
-            <div class="summary">
-              <p class="copies">
-                {{ h.copies
+              <p class="summary">
+                <span class="copies">{{ h.copies
                 }}@if (h.percent !== null) {
                   <span aria-hidden="true"> · {{ h.percent }}%</span><span class="visually-hidden">, {{ h.percent }} percent</span>
+                }</span>
+                @if (h.cards) {
+                  <span class="cards">{{ h.cards }}</span>
                 }
               </p>
-              @if (h.cards) {
-                <p class="cards">{{ h.cards }}</p>
-              }
-            </div>
-            @if (isPhone()) {
-              <!-- OWN-122 / Brief H-706 B1: phones get a full-width Edit cards under the summary lines. -->
               <button
                 type="button"
-                class="button button--outlined edit-cards edit-cards--wide"
+                class="button button--outlined edit-cards"
+                [class.edit-cards--wide]="isPhone()"
                 [attr.aria-disabled]="d.readOnly ? 'true' : null"
                 [attr.aria-describedby]="d.readOnly ? 'edit-cards-reason' : null"
+                [attr.title]="d.readOnly && !isPhone() ? text.readOnly : null"
                 (click)="editCards()"
               >
                 <app-icon name="edit" />Edit cards
               </button>
-            }
+            </div>
             @if (d.readOnly) {
               <p id="edit-cards-reason" [class.visually-hidden]="!isPhone()" class="edit-reason">{{ text.readOnly }}</p>
             }
-            </div>
-            <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
-            </div>
           </div>
-          <!-- H-668: More actions is on the title row. H-669 (RJ 2026-11-26): Copy missing list moved into the Missing
-               area at every width (the desktop panel's Missing heading row; under the list below 64rem), so the header
-               has no actions row any more. -->
+          <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
         </div>
       </header>
 
