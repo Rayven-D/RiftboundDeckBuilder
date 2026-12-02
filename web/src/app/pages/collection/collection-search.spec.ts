@@ -225,6 +225,50 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     });
   });
 
+  it('H-744 SEARCH-070: a keyword with a comma in the URL is one value, shows as one chip and is written back unchanged', async () => {
+    const card = fixtureCard('Comma Card', { keywords: ['Fury, Fire', 'Shield'] });
+    const plain = fixtureCard('Plain Card', { keywords: ['Shield'] });
+    const h = await setup('/collection?kw=Fury%252C%2520Fire', {
+      catalog: catalogOf([card, plain]),
+      collection: ownAll([
+        { card, copies: [1] },
+        { card: plain, copies: [1] },
+      ]),
+    });
+    expect(chips(h)).toEqual(['Remove filter: Fury, Fire']);
+    expect(countLine(h)).toBe('Showing 1 of 2');
+    expect(notices(h).some((n) => n.includes('not found'))).toBe(false);
+    expect(path()).toBe('/collection?kw=Fury%252C%2520Fire');
+  });
+
+  it('H-744 COLL-015 / COLL-111 (b): unresolved cards show with no filter and are hidden while a filter is on (kept; they have no card data, so even Unknown cannot match them)', async () => {
+    const card = fixtureCard('Known Card', { domains: ['Fury'] });
+    const collection = ownAll([{ card, copies: [1] }]);
+    collection.cards['not in the catalog'] = { quantity: 1, byPrinting: {} };
+    const h = await setup('/collection', { catalog: catalogOf([card]), collection });
+    expect(el(h).textContent).toContain('Unresolved cards');
+    await pick(h, 'domain', 'Fury');
+    expect(el(h).textContent).not.toContain('Unresolved cards');
+  });
+
+  it('H-744 SEARCH-028: the Keywords menu opens on its "Filter keywords" field; ArrowDown goes to the first rowand typing filters it', async () => {
+    const card = fixtureCard('Comma Card', { keywords: ['Fury, Fire', 'Shield'] });
+    const h = await setup('/collection', { catalog: catalogOf([card]), collection: ownAll([{ card, copies: [1] }]) });
+    groupButton(h, 'kw')!.click();
+    await settle(h, 20);
+    const field = document.querySelector<HTMLInputElement>('.mat-mdc-menu-panel input[aria-label="Filter keywords"]')!;
+    expect(document.activeElement).toBe(field);
+    field.value = 'shi';
+    field.dispatchEvent(new Event('input'));
+    await settle(h);
+    expect([...document.querySelectorAll('.mat-mdc-menu-panel [role="menuitemcheckbox"]')].map((b) => b.textContent?.trim())).toEqual([
+      expect.stringContaining('Shield'),
+    ]);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await settle(h);
+    expect(document.activeElement?.getAttribute('role') ?? '').toMatch(/^menuitem/);
+  });
+
   it('SPEC-014 AC 12 / SEARCH-050, SEARCH-052: no match with filters, chips above, remove one, Clear all keeps "rush"', async () => {
     const fury = fixtureCard('Fury Bolt', { domains: ['Fury'], stats: { energy: 2 } });
     const rushCard = fixtureCard('Lightning Rush', { domains: ['Calm'], stats: { energy: 3 } });

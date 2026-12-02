@@ -658,6 +658,26 @@ export function activeCount(f: CardFilters, ids: readonly FilterGroupId[]): numb
 
 // ---------------------------------------------------------------- URL keys (SEARCH-070, SEARCH-063, SEARCH-043)
 
+/**
+ * A value token as `get` returns it: each token is encodeURIComponent'd (a comma inside a value is `%2C`) and tokens are
+ * joined by a bare comma, so a value that contains a comma survives the URL and the remembered view state (H-744).
+ */
+function decodeToken(t: string): string {
+  try {
+    return decodeURIComponent(t);
+  } catch {
+    return t; // a stray "%" in a hand-written link is kept as typed
+  }
+}
+
+/**
+ * The query-string text of a filter value from `filterParams`: one more round of encoding (so `%2C` reaches `get` intact)
+ * with the separating commas kept readable (`domain=Fury,Calm`, SEARCH-070).
+ */
+export function urlValue(v: string): string {
+  return encodeURIComponent(v).replace(/%2C/gi, ',');
+}
+
 /** SEARCH-070 key order (defaults omitted; multi-values comma-separated). */
 const MULTI_KEYS: readonly MultiGroupId[] = [
   'domain', 'cat', 'type', 'rarity', 'might', 'energy', 'power', 'set', 'kw',
@@ -705,7 +725,7 @@ export function parseFilterParams(get: (key: string) => string | null, groups: r
   let f = emptyFilters();
   let dropped = 0;
   const byId = new Map(groups.map((g) => [g.id, g]));
-  const split = (raw: string | null) => (raw === null || raw === '' ? [] : raw.split(','));
+  const split = (raw: string | null) => (raw === null || raw === '' ? [] : raw.split(',').map(decodeToken));
 
   // Modes first: Fits changes which domain options exist.
   const domainMode = get('domainMode');
@@ -748,9 +768,9 @@ export function parseFilterParams(get: (key: string) => string | null, groups: r
   return { filters: f, dropped };
 }
 
-/** The filter keys with decoded values (comma-joined), as kept in the remembered view state (SEARCH-071). */
+/** The filter keys as `get` would return them (tokens encoded, comma-joined), as kept in the view state (SEARCH-071). */
 export function filterRecord(f: CardFilters): Record<string, string> {
-  return Object.fromEntries(filterParams(f).map(([k, v]) => [k, v.split(',').map(decodeURIComponent).join(',')]));
+  return Object.fromEntries(filterParams(f));
 }
 
 /** Re-checks a query against new groups (after an import, SEARCH-043): what is no longer offered is dropped. */

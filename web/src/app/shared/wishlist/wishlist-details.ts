@@ -38,7 +38,7 @@ import {
           <app-icon name="remove" />
         </button>
       }
-      <span class="value" aria-live="polite">Want {{ want() }}</span>
+      <span class="value" [attr.aria-live]="announce() ? 'polite' : null">Want {{ want() }}</span>
       <button
         type="button"
         class="step"
@@ -101,6 +101,8 @@ import {
 export class WishlistStepper {
   readonly want = input.required<number>();
   readonly cardName = input.required<string>();
+  /** False in the desktop sidebar, where the page's count line already speaks the changed total (H-757). */
+  readonly announce = input(true);
   readonly set = output<number>();
   readonly remove = output<void>();
   protected readonly atMax = computed(() => this.want() >= WISH_MAX_WANT);
@@ -133,7 +135,7 @@ export class WishlistStepper {
     @if (v.cardName !== null) {
       <section class="section">
         <h3 [id]="ids + '-want'">Want</h3>
-        <app-wishlist-stepper [want]="v.entry.want" [cardName]="name()" (set)="want.emit($event)" (remove)="remove.emit()" />
+        <app-wishlist-stepper [want]="v.entry.want" [cardName]="name()" [announce]="announceWant()" (set)="want.emit($event)" (remove)="remove.emit()" />
       </section>
 
       <section class="section">
@@ -347,6 +349,8 @@ export class WishlistDetails {
   readonly decks = input<readonly UserDeck[]>([]);
   /** A unique prefix for the ids inside (two containers can exist at once in tests). */
   readonly ids = input('wish');
+  /** Whether the Want value is its own live region (true in the dialog and sheet; false beside the page's count line). */
+  readonly announceWant = input(true);
   readonly want = output<number>();
   readonly printing = output<string>();
   readonly remove = output<void>();

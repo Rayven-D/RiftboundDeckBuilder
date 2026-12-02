@@ -136,3 +136,17 @@ test('H-723 phone 390: the location button opens the "Show" sheet; picking a pla
   await expect(page.getByRole('button', { name: 'Place: In decks' })).toBeVisible();
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
+
+test('H-752 phone 390: "Where your copies are" row actions are 44 px targets', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedStorage(page, seed);
+  await page.goto('/collection');
+  await page.locator('app-collection-tile button').first().click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.getByRole('heading', { name: 'Where your copies are' })).toBeVisible();
+  const actions = dlg.locator('.where-row').locator('button.row-move, .locked');
+  expect(await actions.count()).toBeGreaterThan(0);
+  // Poll: the bottom sheet scales in, so a first read can be a fraction short.
+  await expect.poll(async () => Math.min(...(await actions.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))))).toBeGreaterThanOrEqual(44);
+});

@@ -81,6 +81,7 @@ import {
   matchItems,
   parseFilterParams,
   pruneFilters,
+  urlValue,
 } from '../../shared/search/card-search';
 import { exportCollectionCsv } from '../../shared/collection/export-csv';
 import { EmptyState } from '../../shared/empty-state';
@@ -176,16 +177,13 @@ function queryString(params: { q: string | null; sort: string | null }, filters:
     ...Object.entries(params)
       .filter((e): e is [string, string] => e[1] !== null)
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`),
-    ...filters.map(([k, v]) => `${k}=${v}`),
+    ...filters.map(([k, v]) => `${k}=${urlValue(v)}`),
   ].join('&');
 }
 
-/** Raw filter params as pairs in SEARCH-070 order, values encoded per item (for params not applied yet). */
+/** Raw filter params as pairs in SEARCH-070 order, values as `filterParams` gives them (for params not applied yet). */
 function rawPairs(record: Readonly<Record<string, string>>): [string, string][] {
-  return FILTER_PARAM_KEYS.filter((k) => k in record).map((k) => [
-    k,
-    record[k].split(',').map(encodeURIComponent).join(','),
-  ]);
+  return FILTER_PARAM_KEYS.filter((k) => k in record).map((k) => [k, record[k]]);
 }
 
 /** The remembered filter keys (SEARCH-071), or null when the record holds none or something unreadable. */

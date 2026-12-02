@@ -46,6 +46,10 @@ export interface PreparedOk {
 }
 export type PreparedImport = PreparedOk | { status: 'error'; message: string };
 
+export interface CommitHooks {
+  readonly confirmed?: () => void;
+}
+
 export type CommitOutcome = { status: 'written' } | { status: 'cancelled' } | { status: 'error'; message: string };
 
 /**
@@ -56,7 +60,8 @@ export type CommitOutcome = { status: 'written' } | { status: 'cancelled' } | { 
  */
 export interface ImportCommitter<P extends { readonly status: 'ok' } = PreparedOk, C = CommitMode> {
   prepare(result: ParseResult, text: string): Promise<P | { status: 'error'; message: string }>;
-  commit(prepared: P, choice: C): Promise<CommitOutcome>;
+  /** H-764: `hooks.confirmed` is called once a confirmation the commit asks for (Replace) is answered yes. */
+  commit(prepared: P, choice: C, hooks?: CommitHooks): Promise<CommitOutcome>;
 }
 
 export type PrintingLookup =

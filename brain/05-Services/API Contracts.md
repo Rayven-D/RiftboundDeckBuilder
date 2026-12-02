@@ -792,11 +792,14 @@ mode (H-728) reuse it unchanged.
   `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
   hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
   notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
-  H-742). A value containing a comma can't round-trip (values are split on `,` after decoding). `pruneFilters`
+  H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d
+  (`Fury%2C%20Fire,Shield`), `get` hands that text back and `parseFilterParams` decodes each token after splitting on `,`;
+  `urlValue(v)` is the one more encoding the Collection address bar gets, with the separating commas kept readable
+  (`kw=Fury%252C%2520Fire,Shield`). `pruneFilters`
   re-checks the query whenever the data changes (SEARCH-043). Collection applies URL / remembered filter params only
   once the card data (so the groups) is in, and keeps them in the URL meanwhile.
 - **Stored view state:** `StoredViewState` stays **schemaVersion 2**; the filters ride in `query.filters` as
-  `Record<SEARCH-070 key, decoded comma-joined value>`. An older record has none (= no filters), so no migration;
+  `Record<SEARCH-070 key, the `filterParams` value>` (tokens encoded, comma-joined; H-744, an older record with plain values reads the same). An older record has none (= no filters), so no migration;
   unknown keys or non-string values are ignored on load. (COLL-111 (g) left a bump to 3 to the builder; not needed.)
 - **Component** `app-card-search`: inputs `label`, `groups`, `sorts`, `disabled`, `phone`, `stuck`,
   `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count
@@ -1081,6 +1084,7 @@ Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the *
   legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
 
 ## Deck stats (SPEC-005 OWN-129…139, SPEC-006 DECK-145; H-730)
+Pinned to SPEC-005 0.27: on Deck detail the stats are a compact header card with an Expand dialog (OWN-129; RJ 2026-12-01, H-760), not an always-open section. The data below is unchanged.
 Browser only, nothing stored or synced (OWN-138 (d)). `web/src/app/core/decks/deck-stats.ts`:
 - `computeDeckStats(zones: { legend, champion, main }, catalog: Record<CardKey, PlayableCard>): DeckStats`, pure; the shapes are the SPEC-005 data contract (`DeckStats`, `EnergyBar`, `StatsSegment`, `DomainSegmentKind`). Counted set = Champion + Main by `qty`; cards not in the catalog go to `notInCatalog`; energy reads `stats.energy` (whole, ≥ 0; `unverified`, OWN-139), might `stats.might`, domains `domains`. `averageMight` is half up to one decimal, null when N = 0 or no counted card has a might. With no known Legend the non-deck sets are kind `outside` with `outsideDeck: false`.
 - Text helpers (`barHeading`, `segmentLine`, `deckDomainsLine`, `statsSummary`, `STATS_TEXT`) hold the OWN-133 / OWN-137 strings.
