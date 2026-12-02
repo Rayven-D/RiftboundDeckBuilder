@@ -328,6 +328,8 @@ function cardBan(
   format: FormatId,
   today: IsoDate,
 ): CardBan {
+  // OWN-155 (H-780): a 2v2 deck shows no ban status for now; `banStatus(.., '2v2', ..)` itself is unchanged (data).
+  if (format === '2v2') return { status: 'not-banned' };
   return data ? banStatus(data, cardKey, format, 'global', today) : { status: 'unknown' };
 }
 
@@ -408,6 +410,7 @@ export function summarizeDeck(
     sourceLine: sourceLine(deck),
     legalityVerdict: verdict,
     legalityLabel,
+    legalityShown: deck.format !== '2v2',
     ownershipLine,
     ownershipFilter,
     lockBadge,

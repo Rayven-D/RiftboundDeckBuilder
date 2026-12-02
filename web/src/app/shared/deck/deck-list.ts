@@ -269,7 +269,8 @@ export function matchesDeck(e: DeckListEntry, q: DeckListQuery, except?: DeckFil
   // SHARE-051: one group per deck; `locked` and `unavailable` match none of the three options.
   if (except !== 'own' && q.own && e.summary.ownershipFilter !== q.own) return false;
   if (except !== 'lock' && q.lock && locked(e) !== (q.lock === 'locked')) return false;
-  if (except !== 'legality' && q.legality && e.summary.legalityVerdict !== q.legality) return false;
+  // OWN-155 (d): a 2v2 deck has no shown verdict, so it matches none of the legality options.
+  if (except !== 'legality' && q.legality && (!e.summary.legalityShown || e.summary.legalityVerdict !== q.legality)) return false;
   if (except !== 'source' && q.source && e.deck.source.kind !== q.source) return false;
   return true;
 }

@@ -458,23 +458,18 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(tile.querySelector('app-card-art .art')!.className).toContain('art--none');
   });
 
-  it('SPEC-006 AC 51 (DECK-118): the format selector switches to 2v2, the chip reads "Standard: …", Save stores 2v2 with no cardsEditedAt', async () => {
+  it('SPEC-006 AC 51 / SPEC-005 AC 78 (DECK-118, OWN-155 (e)): the format selector switches to 2v2 with no verdict, chip or Rule check, Save stores 2v2 with no cardsEditedAt; Standard brings the verdict back', async () => {
     const h = await setup(EDIT);
     expect(text(q(h, '.format-select'))).toBe('Standard');
-    expect(qa(h, '.format-chip').map(text)).toEqual([expect.stringMatching(/^2v2: (legal|not legal|not checked)$/)]);
+    expect(qa(h, '.format-chip')).toHaveLength(0);
+    expect(q(h, '.verdict')).not.toBeNull();
     q(h, '.format-select .mat-mdc-select-trigger')!.click();
     await settle(h);
     Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find((o) => text(o) === '2v2')!.click();
     await settle(h);
-    expect(qa(h, '.format-chip').map(text)).toEqual([expect.stringMatching(/^Standard: /)]);
-    // H-720: the deck is short of 40 in Standard too, so the chip is a button that opens "Rule check: Standard".
-    const chip = q(h, 'button.format-chip')!;
-    expect(chip.getAttribute('aria-label')).toBe('Standard: not legal. Open rule check for Standard');
-    chip.click();
-    await settle(h);
-    expect(text(document.querySelector('mat-dialog-container h2'))).toBe('Rule check: Standard');
-    (document.querySelector('mat-dialog-container button[mat-dialog-close]') as HTMLElement).click();
-    await settle(h);
+    expect(qa(h, '.format-chip')).toHaveLength(0);
+    expect(q(h, '.verdict')).toBeNull();
+    expect(q(h, '.format-select')).not.toBeNull();
     expect(text(q(h, '.unsaved'))).toBe('Unsaved changes');
     q(h, 'button.save')!.click();
     await settle(h);

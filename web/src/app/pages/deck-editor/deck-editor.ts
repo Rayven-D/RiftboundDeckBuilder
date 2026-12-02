@@ -70,9 +70,8 @@ import {
   zoneCount,
   zonesOf,
 } from '../../shared/deck-editor/editor-draft';
-import { editorLegality, otherFormatChips, verdictLine, type FormatChip } from '../../shared/deck-editor/editor-legality';
+import { editorLegality, verdictLine } from '../../shared/deck-editor/editor-legality';
 import { deckRulesOf, zoneTarget } from '../../shared/deck-detail/format-legality';
-import { openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
 import type { EditorResultView } from '../../shared/deck-editor/editor-result';
 import { EditorRow, RowMove } from '../../shared/deck-editor/editor-row';
 import { EditorSearch, EditorSearchContext } from '../../shared/deck-editor/editor-search';
@@ -231,11 +230,6 @@ export class DeckEditor {
     const l = this.legality();
     return l ? verdictLine(l) : '';
   });
-  protected readonly chips = computed(() => {
-    const d = this.checkedDraft();
-    const l = this.loaded();
-    return d && l ? otherFormatChips(l.legality, l.catalog, d, d.format, this.today) : [];
-  });
 
   protected readonly zoneRows = computed(() => {
     const d = this.draft();
@@ -262,7 +256,8 @@ export class DeckEditor {
     const l = this.loaded();
     if (!l?.catalog) return null;
     const format = this.draft().format;
-    const bans = l.legality?.bans ?? null;
+    // OWN-155 (H-780): no ban status while the draft is 2v2.
+    const bans = format === '2v2' ? null : (l.legality?.bans ?? null);
     return {
       host: 'deck-editor',
       items: catalogItems(l.catalog, 'deck-editor'),
@@ -294,7 +289,7 @@ export class DeckEditor {
     const l = this.loaded();
     const d = this.draft();
     if (!l?.catalog) return [];
-    const bans = l.legality?.bans ?? null;
+    const bans = d.format === '2v2' ? null : (l.legality?.bans ?? null);
     return this.matched().map(({ card }) => {
       const inDeck = copiesInDeck(d, card.cardKey);
       const owned = l.collection?.cards[card.cardKey]?.quantity ?? 0;
@@ -494,11 +489,6 @@ export class DeckEditor {
       const e = entryOf(r.deck, 'legend', cardKey);
       if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
     }
-  }
-
-  /** Brief H-706 B4 / OWN-149 (c) reading: a failing other-format chip opens that format's Rule check. */
-  protected openChip(c: FormatChip): void {
-    if (c.ruleCheck) openRuleCheck(this.dialog, c.ruleCheck);
   }
 
   protected setFormat(format: FormatId): void {

@@ -135,10 +135,11 @@
 }
 
 @if (phase() === 'ready' || phase() === 'loading') {
-  <div class="places-layout" [class.places-layout--rail]="isDesktop() && phase() === 'ready'">
-  @if (isDesktop() && phase() === 'ready') {
+  <div class="places-layout" [class.places-layout--rail]="isDesktop()">
+  @if (isDesktop()) {
     <app-place-rail
       class="rail"
+      [loading]="phase() === 'loading'"
       [rows]="railRows()"
       [active]="place()"
       [showFolders]="!!places()"

@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild, Injector } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardSheet } from '../card-sheet/card-sheet';
@@ -52,6 +52,11 @@ export class PlaceRow {
   readonly row = input.required<RailRow>();
 }
 
+/** The bar sits 8 px in from the top and bottom of the active row (the old ::before offsets). */
+export function barTarget(rowTop: number, rowHeight: number): { top: number; height: number } {
+  return { top: rowTop + 8, height: Math.max(0, rowHeight - 16) };
+}
+
 /** Shared row styles for the rail and the phone sheet. */
 const ROW_STYLES = `
   .place-link {
@@ -102,6 +107,8 @@ const ROW_STYLES = `
     justify-content: flex-start;
     min-height: 44px;
     margin-top: var(--space-1);
+    /* H-778: the button is already 44px tall; Material's 48px touch-target span stuck out 2px below it and gave the rail a scrollbar. */
+    --mat-button-text-touch-target-display: none;
   }
   .limit {
     margin: 0;
@@ -125,7 +132,17 @@ const ROW_STYLES = `
   selector: 'app-place-rail',
   imports: [PlaceRow, MatButton, Icon],
   template: `
-    <nav aria-label="Collection places" class="rail">
+    <nav #nav aria-label="Collection places" class="rail" [attr.aria-busy]="loading() ? 'true' : null">
+      @if (loading()) {
+        <!-- H-753: skeleton rows while the folders load (no shimmer; the grid skeleton does the same). -->
+        <ul class="skeleton-list" aria-hidden="true">
+          @for (n of skeletonRows; track n) {
+            <li class="skeleton-row"></li>
+          }
+        </ul>
+        <span class="visually-hidden">Loading your places…</span>
+      } @else {
+      <span class="bar" aria-hidden="true" [class.bar--on]="bar() !== null" [class.bar--anim]="animate()" [style.transform]="bar() ? 'translateY(' + bar()!.top + 'px)' : null" [style.height.px]="bar()?.height ?? null"></span>
       <ul>
         @for (row of fixed(); track $index) {
           <li>
@@ -174,16 +191,86 @@ const ROW_STYLES = `
           <p class="limit" id="folder-limit">{{ text.limit }}</p>
         }
       }
+      }
     </nav>
   `,
   styles: `
     :host {
       display: block;
     }
+    .rail {
+      position: relative;
+    }
+    /* H-753 (Brief H-707 section 13): the active bar is one element that slides between rows. Reduced motion: the
+       global block removes the transition, so it jumps. */
+    .rail .place-link[aria-current='page']::before {
+      display: none;
+    }
+    .bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--color-accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .bar--on {
+      opacity: 1;
+    }
+    .bar--anim {
+      transition: transform var(--dur-med) var(--ease-out), height var(--dur-med) var(--ease-out);
+    }
+    .skeleton-list {
+      display: block;
+    }
+    .skeleton-row {
+      height: 20px;
+      margin: 12px var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     ${ROW_STYLES}
   `,
 })
 export class PlaceRail {
+  /** H-753: skeleton rows while the folders load. */
+  readonly loading = input(false);
+  protected readonly skeletonRows = [0, 1, 2, 3, 4, 5];
+  private readonly nav = viewChild<ElementRef<HTMLElement>>('nav');
+  private readonly injector = inject(Injector);
+  protected readonly bar = signal<{ top: number; height: number } | null>(null);
+  /** False for the first placement, so the bar appears in place instead of sliding in. */
+  protected readonly animate = signal(false);
+  constructor() {
+    effect(() => {
+      this.rows();
+      this.active();
+      this.loading();
+      afterNextRender(() => this.place(), { injector: this.injector });
+    });
+  }
+  private place(): void {
+    const el = this.nav()?.nativeElement.querySelector<HTMLElement>('.place-link[aria-current="page"]');
+    if (!el) {
+      this.bar.set(null);
+      return;
+    }
+    const t = barTarget(el.offsetTop, el.offsetHeight);
+    this.bar.set(t);
+    // Slide only once a first position is set.
+    if (!this.animate()) setTimeout(() => this.animate.set(true));
+  }
+
   readonly rows = input.required<readonly RailRow[]>();
   readonly active = input.required<PlaceSel>();
   /** False while the folders can't be read (Master only, no New folder, COLL-119). */

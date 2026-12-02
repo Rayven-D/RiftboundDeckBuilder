@@ -504,7 +504,7 @@ As built: `app-deck-editor` (`web/src/app/pages/deck-editor/`), `app-editor-row`
 (`shared/deck-editor/`). Entry points: **New deck** in the Decks title row and empty state (only while the gate is open,
 so not in guest test data, like Import deck); **Edit cards** on Deck detail before ⋮ from 40rem, full width under the
 summary on phones; outlined **Edited** chip after the source line on the tile and the Deck detail header.
-**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+**Departures from the brief (builder; approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):**
 1. **1024 px is desktop (two columns).** B2 defines desktop as ≥ 64rem (= 1024 px, the app's `min-width: 64rem`
    breakpoint), but B14 #3 lists 1024 with the tablets. Built to B2; tabs below 64rem (768 checked).
 2. **Problems on phones** open the same inline disclosure as desktop / tablet (max 12rem, own scroll), not the Rule
@@ -533,7 +533,7 @@ outlined **Current** chip (or a muted **Oldest kept version** chip), the date an
 and **View** / **New deck from this version** (`call_split` icon, accessible name "New deck from version n").
 Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore this version**
 (outlined) and New deck from this version; the opened row gets the accent border.
-**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+**Departures from the brief (builder; approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):**
 1. **New icons** `history` (menu item) and `call_split` added to `app-icon`; the brief listed only `call_split`.
 2. **Restore confirm** is the editor's two-action dialog with a body line (Cancel first and focused, Restore filled),
    opened with `closeOnNavigation: false` so it is not closed by the sheet's Back-history clean-up.
@@ -548,6 +548,7 @@ Desktop: the opened version (the current one by default) in a sticky 24rem panel
    panel and refuses fork and restore ("Can't restore this version." is the builder's wording).
 
 ## 19. Deck formats: Standard and 2v2 (H-720, built 2026-11-30; SPEC-002 0.8.2 LEGAL-F08, SPEC-005 OWN-149…151, SPEC-006 DECK-117/118)
+> **Hidden for now (H-781; built by H-780).** RJ 2026-12-01, H-777 answer: **"(b) Hide 2v2 status"** ([[Your Decks Ownership View]] OWN-155, [[Deck Import]] DECK-118). The **2v2 format chip**, the **Rule check for 2v2** and the **2v2 ban chips** described below are not shown; the text is kept for the day RJ turns them back on. The main format label ("2v2") stays. *Default, proposed* (beyond RJ's words, from OWN-155 (c) to (e)): a 2v2 deck shows no legality label, no Rule check control and no ban chips or ban flag; the Decks list legality filter (OWN-155 (d), *default, proposed*) matches none of "Legal in Standard", "Not legal in Standard today" and "Not fully checked" for a 2v2 deck; a Standard deck loses only its "2v2: ..." chip; the editor's format selector stays.
 As built, from [[Brief H-706 Search and Deck Editor]] B3 / B4 and the existing Decks patterns (no new brief):
 - **Deck detail title row:** `.deck-title` wraps the `h1` (the name only) and `.deck-format`, the main format's
   `FormatDef.name` ("Standard" / "2v2") as plain muted `--font-size-sm` text after the name, baseline-aligned, wrapping
