@@ -52,3 +52,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-02 | H-787 | builder | sonnet | FAIL | try 1 | traceability | — |
 | 2026-12-02 | H-788 | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-02 | H-789 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-02 | H-787 | builder | opus | FAIL | try 2 | traceability | L-007 |
+| 2026-12-02 | H-792 | builder | opus | PASS | try 1 | — | L-007 |
