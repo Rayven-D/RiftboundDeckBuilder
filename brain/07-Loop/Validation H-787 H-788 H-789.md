@@ -1,0 +1,5 @@
+# Validation H-787 H-788 H-789
+
+2026-12-02 · H-787 H-788 H-789 · FAIL · lint pass; build pass (initial bundle 533 kB vs 500 kB budget, warning only, not compared with dev); unit 145 files / 2154 tests pass, no NG0 or unhandled errors (L-002); e2e 112 run: 105 pass, 6 fail, 1 skipped; Home browser check 1440 and 375, light and dark (1 h1, 8 h2 in order, hero bottom 370 px, copy column 525-576 px, 0 Firestore requests, no console errors); spec pins and Spec Index versions match (L-001, L-004) · failures: traceability (no test names HOME-060/061/062/063/071/072 or Home ACs 4, 6, 9, 10, 12; row H-792)
+
+E2E failures: card-sheet:116, deck-detail section-bar 1440 and 375 (H-791), motion check 1 @1440, wishlist AC 14/15/12 @1440 are reported pre-existing by the builders. Not confirmed on origin/dev: the dev copy could not start (junctioned node_modules breaks font resolution). deck-editor H-711 desktop failed once in the full run (view-transition "Viewport size changed" console error), then passed 2 of 3 reruns, so it is flaky; motion-p3 S15 passed this time (flaky).
