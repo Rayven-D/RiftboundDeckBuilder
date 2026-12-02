@@ -62,7 +62,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**`/board` operator run 4 2026-12-01 (`loop/board-2026-12-01-1840`, one PR):** RJ answered the open questions; H-687 and H-138 preview checks done; built H-753, H-778, H-780 (2v2 status hidden, RJ), H-774; specs H-775, H-779, H-782; notes H-776, H-781, H-783. Nothing actionable is left: next work needs H-020 (Riot API key) or new requests.
+**Home rework + UI redesign 2026-12-02 (`loop/H-787-home-rework`, one PR into `dev`):** RJ asked for a reworked Home and a full UI redesign. Review [[UI Redesign Review 2026-12-01]] (H-784), RJ picked the top 10 plus R-53, R-27, R-32; SPEC-017 [[Home Page]] and spec updates (H-785); [[Brief H-786 Home and Redesign]]; built H-787 (Home), H-788 (wider canvas, page header, skeletons, compact Deck detail header, dialogs), H-789 (3-across phone tiles, Add deck menu, Collection phone header, In deck badge, Tournaments example, phone username tab); validated (H-792, H-793 traceability fixes). Follow-ups: H-790 (phone Legend below the fold, spec), H-791 (section bar on short pages).
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
