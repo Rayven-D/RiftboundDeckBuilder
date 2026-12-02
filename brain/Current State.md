@@ -22,7 +22,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | Area | State |
 |---|---|
 | `web/` | Direction A ([[Design Direction]]): teal `#14B8A6`, Archivo headlines, Angular Material, phone bottom tab bar, Home at `/`, sign-in and Firestore sync (account-required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt` (H-056). |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, released 2026-12-01 as `web-prod-8b46226` ([PR #163](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/163), changelog 0.0.3). Every Actions deploy of `main` removes `riot.txt` (H-056). |
 | Firebase | Project `riftbound-deckbuilder`, Spark (free). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed 2026-11-30 from `f9ea1bd`; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): card ingest pipeline from the Riot API, `/api/health`, `/api/sets`, `/api/cards`. Tested on the fixture only. Not hosted: proposed to ship card data as a static snapshot built in CI instead of a server (ADR-0004 still open). |
@@ -49,14 +49,12 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-016 [[Wishlist]] | 0.1.4 draft | Wishlist tab and Add to wishlist |
 
 ## Waiting on RJ
-- **Privacy notice changelog 0.0.3** is undated: date it at release (H-749).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
 - **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
-- **H-138:** at the next `main` deploy, check the Actions log prints `build: prod appVersion web-prod-<7 hex>` and the live site shows no Sign in (`/release after`).
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
 - **H-020:** fetch the live Riot payload (or `cd services; npm install; npm run ingest:cards`). This unblocks most open card questions.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
