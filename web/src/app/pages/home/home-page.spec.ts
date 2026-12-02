@@ -92,7 +92,7 @@ describe('HomePage (SPEC-017)', () => {
     }
   });
 
-  it('HOME-010 / HOME-011 / HOME-004 / AC 3: hero, step and band actions are plain links to real routes; one action per band', async () => {
+  it('HOME-010 / HOME-011 / HOME-004 / HOME-051 / AC 3: hero, step and band actions are plain links to real routes with verb labels; one action per band', async () => {
     const el = await render();
     const links = (sel: string) => Array.from(el.querySelectorAll(sel)).map((a) => [text(a), a.getAttribute('href')]);
     expect(links('.hero-actions a')).toEqual([
@@ -112,8 +112,17 @@ describe('HomePage (SPEC-017)', () => {
     expect(hrefs.filter((h) => h.startsWith('/import') || h.startsWith('/styleguide'))).toEqual([]);
   });
 
-  it('HOME-040 / AC 5: band 3 holds the real deck tile and the compact Deck stats card (no Expand) with the example deck', async () => {
+  it('HOME-020 / HOME-040 / AC 5: band 3 (Deck building + stats) has its eyebrow, h2, copy and one action Build a deck → /decks/new, and holds the real deck tile and compact Deck stats card (no Expand)', async () => {
     const el = await render();
+    const band = el.querySelector('#deck-building')!;
+    expect(text(band.querySelector('.eyebrow'))).toBe('Deck building');
+    expect(text(band.querySelector('h2'))).toBe('Build a deck and see how it plays out.');
+    expect(text(band.querySelector('.feature-text'))).toBe(
+      'Add cards from the whole catalog, with your own copies shown in full color. Energy and domain stats update as you build.',
+    );
+    const actions = Array.from(band.querySelectorAll('a[href]')).filter((a) => !a.closest('[inert]'));
+    expect(actions.map((a) => [text(a), a.getAttribute('href')])).toEqual([['Build a deck', '/decks/new']]);
+    expect(text(band.querySelector('.panel-caption'))).toBe('Rift Builder / Decks · example');
     const panel = el.querySelector('#deck-building .panel')!;
     const tile = panel.querySelector('app-deck-tile')!;
     expect(text(tile.querySelector('.name'))).toBe('Storm Control (example)');

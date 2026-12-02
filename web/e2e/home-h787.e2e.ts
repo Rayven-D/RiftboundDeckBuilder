@@ -30,7 +30,7 @@ async function shot(page: Page, name: string, fullPage = false): Promise<void> {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/h787-${name}.png`, fullPage });
 }
 
-test('HOME-060 / HOME-061 / AC 9: at 1440 x 900 no element is viewport tall, the hero ends <= 540 px into main and band 3 h2 is above the fold', async ({ page }) => {
+test('HOME-060 / HOME-061 / HOME-043 / AC 9: in light and dark at 1440 x 900 no element is viewport tall, the hero ends <= 540 px into main and band 3 h2 is above the fold', async ({ page }) => {
   for (const scheme of ['dark', 'light'] as const) {
     await openSignedOut(page, DESKTOP, scheme);
     const m = await page.evaluate(() => {
@@ -267,4 +267,21 @@ test('HOME-040 / AC 6: signed in with a large collection, Home adds no Firestore
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('app-home-page > section')).toHaveCount(7);
   await page.context().setOffline(false);
+});
+
+test('HOME-070 / AC 11: with reduced motion, a signed-out first visit shows the final state at once (no running animation, everything opaque)', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize(DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(STATIC_PAGE);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await page.waitForSelector('app-ownership-fan .fan-chip');
+  const m = await page.evaluate(() => ({
+    running: document.getAnimations().filter((a) => a.playState === 'running' && (a.effect as KeyframeEffect | null)?.target?.closest?.('app-home-page')).length,
+    opacities: [...document.querySelectorAll('.hero-title .line, .hero-lede, .hero-actions, .fan, .fan-chip, .fan-art')].map((e) => getComputedStyle(e).opacity),
+  }));
+  console.log('HOME-070 reduced motion', JSON.stringify(m));
+  expect(m.running).toBe(0);
+  expect(new Set(m.opacities)).toEqual(new Set(['1']));
 });
