@@ -35,9 +35,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-002 [[Deck Legality]] | 0.8.2 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.19.3 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.30 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
-| SPEC-006 [[Deck Import]] | 0.26 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
-| SPEC-007 [[My Collection]] | 0.23 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.30.1 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
+| SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
+| SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.25 `review` | email-link sign-in, Firestore sync, account menu (phone tab shows the username), privacy notice, dialog frame and sizes |

@@ -4,7 +4,7 @@ id: SPEC-017
 version: 0.1
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
-pins: "SPEC-004 0.8, SPEC-005 0.30, SPEC-006 0.26, SPEC-007 0.23, SPEC-010 0.25, SPEC-015 0.2.3, SPEC-016 0.1.4"
+pins: "SPEC-004 0.8, SPEC-005 0.30.1, SPEC-006 0.26.1, SPEC-007 0.23.1, SPEC-010 0.25, SPEC-015 0.2.3, SPEC-016 0.1.4"
 research: []
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]"]
@@ -124,7 +124,7 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 - [[Accounts and Sync]] SYNC-009 lists the gated routes as `/decks`, `/decks/:id`, `/collection`, `/wishlist`. It does not name `/decks/new` or `/decks/:id/edit`. HOME-020 links to `/decks/new`; Open question 1.
 
 ## Open questions / BLOCKED
-1. **For RJ and the builder: is `/decks/new` gated?** SYNC-009 names deck detail `/decks/:id`; `/decks/new` is under `/decks` and is read here as gated like Decks (*default, proposed*). If a signed-out visit would show a blank editor, use `/decks` for "Build a deck" (the Add deck entry there offers New deck). The builder reports the built behaviour.
+1. **For RJ and the builder: is `/decks/new` gated?** SYNC-009 names deck detail `/decks/:id`; `/decks/new` is under `/decks` and is read here as gated like Decks (*default, proposed*). If a signed-out visit would show a blank editor, use `/decks` for "Build a deck" (the Add deck entry there offers New deck). The builder reports the built behaviour. Note (coordinator, 2026-12-01): `app.routes.ts` has no guard on this route, so what the editor does signed out (blank, or an empty editor that cannot save) is for the builder to confirm and report; still open.
 2. **Winning decks wording while Tournaments is still a placeholder** ([[Current State]], Built). RJ answered R-27 "yes" (2026-12-01): Tournaments shows the same example Top 8 panel until real data arrives (CAT-080), so Home and Tournaments agree. HOME-024 keeps the panel labelled "example" and promises no date; its text is *default, proposed* and should change when the catalog is connected.
 3. **For RJ: entrance only for signed-out first visits** (HOME-070) is the review's proposal; RJ's words only say "same showcase for all". Keep, or play it for everyone once per page load as today?
 4. **For RJ: alternating panel sides on desktop** (HOME-025) is the review's proposal (*default, proposed*).
