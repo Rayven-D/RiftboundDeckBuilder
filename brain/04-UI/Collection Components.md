@@ -80,7 +80,7 @@ same trick as the header.
 **As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
 [[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
 plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
-with Clear all. Where the build departs from the brief (for RJ / ui-engineer to confirm):
+with Clear all. Where the build departs from the brief (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):
 - The **count line stays in the page header** (§1, COLL-010), not under the chips; it is still the only live region.
 - The Filters button uses the existing `filter_list` icon (no `tune` glyph added).
 - In the phone sheet every option (Set and Keywords too) is a wrap-around toggle chip, not checkbox rows.
@@ -273,10 +273,10 @@ Built from [[Brief H-707 Collection Folders]], [[My Collection]] COLL-112…119 
 - **Rail** (desktop ≥ 1024): `nav "Collection places"`, plain links with `aria-current="page"`; a click keeps the search keys (the page navigates). Phone: the location button "Place: <name>" opens the sheet "Show"; tablet: a menu.
 - **Place header:** H2 (focused on a place change, title "<place> · Collection · Rift Builder"), Select (Card Inbox and folders), folder ⋮ menu (Rename, Change icon, Use for decks as a menu checkbox, Delete folder), count line, tag line with Show (`excluded=1`).
 - **Tiles:** deck band ("1 in Jinx Aggro", "3 in 2 decks") in Master and In decks only; Select mode adds a check and `aria-pressed`.
-- **Card dialog:** the place block (Move…, Remove from folder with "Remove how many?", Delete from collection), "Where your copies are", "Decks that need this card"; Could fit in and Locked in are gone. Decks unreadable: "Your decks couldn't be read, so Decks that need this card isn't shown." (COLL-109 (c) renamed, *default, proposed*).
+- **Card dialog:** the place block (Move…, Remove from folder with "Remove how many?", Delete from collection), "Where your copies are", "Decks that need this card"; Could fit in and Locked in are gone. Decks unreadable: "Your decks couldn't be read, so Decks that need this card isn't shown." (COLL-109 (c) renamed, approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")).
 - **Disabled buttons** (Create folder, Move, New folder at 100) use `disabledInteractive` so they stay focusable and say why.
 
-**Builder departures from the brief** (*default, proposed*, for RJ in H-745): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Not built: the rail's active-bar slide (brief §13) and rail skeleton rows.
+**Builder departures from the brief** (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Not built: the rail's active-bar slide (brief §13) and rail skeleton rows.
 
 ## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
 

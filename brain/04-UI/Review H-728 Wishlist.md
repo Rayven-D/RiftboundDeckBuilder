@@ -33,6 +33,8 @@ No other mismatches found: tile text and order, "Want 1" at 1, chip absent with 
 
 ## Builder's departures
 
+All approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes").
+
 1. Native `<select>` Printing at every width: **keep**. It is 44 px, matches the Sort control look in the shots, and avoids a second select implementation. Update brief §4.2 to say so.
 2. Bookmark icon on the desktop Wishlist tab only, other tabs bare: **change (should-fix)**. The shot shows the one icon making Wishlist look different from its neighbours, and it is not a state signal on the inactive tab. Either keep the spec (WISH-002) and accept the inconsistency until all tabs get icons, or, better, ask spec-writer to drop the desktop icon. Recommendation: remove the desktop icon (RJ to confirm, because WISH-002 says both bars). Until then it is spec-compliant, so low risk.
 3. All tiles in the tab order: **keep**. Seven to a few hundred tiles is long to Tab through, but the skip link and `[` / `]` cover it; revisit with a roving stop only if RJ finds it tiresome. Nice.

@@ -504,7 +504,7 @@ As built: `app-deck-editor` (`web/src/app/pages/deck-editor/`), `app-editor-row`
 (`shared/deck-editor/`). Entry points: **New deck** in the Decks title row and empty state (only while the gate is open,
 so not in guest test data, like Import deck); **Edit cards** on Deck detail before ⋮ from 40rem, full width under the
 summary on phones; outlined **Edited** chip after the source line on the tile and the Deck detail header.
-**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+**Departures from the brief (builder; approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):**
 1. **1024 px is desktop (two columns).** B2 defines desktop as ≥ 64rem (= 1024 px, the app's `min-width: 64rem`
    breakpoint), but B14 #3 lists 1024 with the tablets. Built to B2; tabs below 64rem (768 checked).
 2. **Problems on phones** open the same inline disclosure as desktop / tablet (max 12rem, own scroll), not the Rule
@@ -533,7 +533,7 @@ outlined **Current** chip (or a muted **Oldest kept version** chip), the date an
 and **View** / **New deck from this version** (`call_split` icon, accessible name "New deck from version n").
 Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore this version**
 (outlined) and New deck from this version; the opened row gets the accent border.
-**Departures from the brief (builder, for RJ / ui-engineer to confirm):**
+**Departures from the brief (builder; approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):**
 1. **New icons** `history` (menu item) and `call_split` added to `app-icon`; the brief listed only `call_split`.
 2. **Restore confirm** is the editor's two-action dialog with a body line (Cancel first and focused, Restore filled),
    opened with `closeOnNavigation: false` so it is not closed by the sheet's Back-history clean-up.

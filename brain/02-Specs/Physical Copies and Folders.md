@@ -33,7 +33,7 @@ as_of: 2026-12-01
 - COPY-100…107: storage: `StoredFolders` (new), `UserDeck.copies` (new field, SPEC-006), `StoredDeckLocks` v3 (per deck); Firestore shape is SPEC-010's (H-714), applied in SPEC-010 SYNC-017, 018, 020.
 
 **Shared types:** `CopyKey`, `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders`, `DeckLock`, `StoredDeckLocks` (v3), `PlaceRef`, `CopyMove`, `PlacesInput`, `PlacesView`, `CardPlaces`, `DeckHolding`, `AutoFillResult`, `RemovalPlan`. Pure functions `computePlaces()`, `autoFill()`, `planRemoval()`, `repairPlacements()`, `migrateToCopies()`.
-**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.3, SPEC-005 v0.28.2, SPEC-006 v0.25.3, SPEC-007 v0.21.5, SPEC-010 v0.24.1, SPEC-014 v0.4.4 (pins brought up to date 2026-12-01, H-772, 0.2.3; earlier in 0.1.3, H-742).
+**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.4, SPEC-005 v0.28.2, SPEC-006 v0.25.3, SPEC-007 v0.22, SPEC-010 v0.24.1, SPEC-014 v0.4.4 (pins brought up to date 2026-12-01, H-772, 0.2.3; SPEC-003 and SPEC-007 pins moved by H-775, pin-only, no version bump; earlier in 0.1.3, H-742).
 **Open:** RJ answered Open questions 3 to 18 on 2026-11-30 (chat, H-725). Unconfirmed: the details marked *default, proposed* in COPY-009 and COPY-035, and other tags that no Open question covered. Nothing is BLOCKED on research: the rules facts this spec uses are `verified` ([[Physical Copies Across Decks]], as of 2026-11-23).
 
 ## Purpose
