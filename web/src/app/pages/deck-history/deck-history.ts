@@ -24,6 +24,7 @@ import {
   type VersionRow,
 } from '../../shared/deck-history/deck-history';
 import { VersionCards } from '../../shared/deck-history/version-cards';
+import { DeckVersionRow } from '../../shared/deck-history/version-row';
 import { openVersionDialog } from '../../shared/deck-history/version-dialog';
 import { localDateText } from '../../shared/deck/local-date';
 import { EmptyState } from '../../shared/empty-state';
@@ -64,7 +65,7 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [RouterLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards],
+  imports: [RouterLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })

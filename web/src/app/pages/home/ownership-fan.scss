@@ -2,12 +2,11 @@
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 26rem;
 }
 
 .hero-mark {
   position: absolute;
-  width: min(85%, 26rem);
+  width: min(85%, 20rem);
   opacity: 0.7;
 }
 
@@ -15,15 +14,16 @@
  * Each card is placed with margins (no transform), so it doesn't create its own stacking
  * context: the tilt is on the art only, and every chip can sit above all three cards.
  * --deal-x / --deal-y move a card back onto the pile (the middle card's spot) for the deal-in.
+ * Card width per Brief H-786 §1.2: 9rem from 64rem (visual height <= 260px), 8rem from 40rem, 7rem on phones.
  */
 .fan {
-  --card-w: 11rem;
+  --card-w: 9rem;
   --card-h: calc(var(--card-w) * 88 / 63);
 
   position: relative;
   width: 100%;
-  max-width: 31rem;
-  height: 24rem;
+  max-width: calc(var(--card-w) * 2.9);
+  height: calc(var(--card-h) * 1.25);
 }
 
 .fan-card {
@@ -95,45 +95,33 @@
 }
 
 /*
- * One-time deal-in (≈1.5s): the pile rises in, the front card is dealt right, the back card left,
- * then the colors fill (card-art --fill-*), then the chips appear. Transform, opacity and
- * clip-path only, so nothing around the fan moves.
+ * One-time deal-in (HOME-070, Brief H-786 §1.5, under 800ms): from 120ms the pile rises in and the front card is
+ * dealt right and the back card left (300ms), the colors fill from 420ms (240ms, card-art --fill-*), and the chips
+ * appear at 660ms (done by 780ms). Transform, opacity and clip-path only, so nothing around the fan moves.
  */
 @media (prefers-reduced-motion: no-preference) {
   :host(.fan--deal) {
     .hero-mark {
-      animation: mark-in 700ms var(--ease-enter) 100ms backwards;
+      animation: mark-in 300ms var(--ease-enter) 120ms backwards;
     }
 
     .fan {
-      animation: pile-in 400ms var(--ease-enter) 100ms backwards;
+      animation: pile-in 300ms var(--ease-enter) 120ms backwards;
     }
 
     .fan-card--0 .fan-art,
     .fan-card--2 .fan-art {
-      animation: deal 450ms var(--ease-enter) backwards;
+      animation: deal 300ms var(--ease-enter) 120ms backwards;
     }
 
+    .fan-card--1 .fan-art,
     .fan-card--2 .fan-art {
-      animation-delay: 450ms;
-    }
-
-    .fan-card--0 .fan-art {
-      animation-delay: 540ms;
-    }
-
-    .fan-card--1 .fan-art {
-      --fill-delay: 900ms;
-      --fill-duration: 500ms;
-    }
-
-    .fan-card--2 .fan-art {
-      --fill-delay: 960ms;
-      --fill-duration: 440ms;
+      --fill-delay: 420ms;
+      --fill-duration: 240ms;
     }
 
     .fan-chip {
-      animation: chip-in var(--dur-med) var(--ease-out) 1250ms backwards;
+      animation: chip-in var(--dur-fast) var(--ease-out) 660ms backwards;
     }
   }
 }
@@ -165,15 +153,9 @@
   }
 }
 
-@media (max-width: 52rem) {
-  :host {
-    min-height: 18rem;
-  }
-
+@media (max-width: 64rem) {
   .fan {
-    --card-w: 7.25rem;
-
-    height: 17rem;
+    --card-w: 8rem;
   }
 
   .fan-chip {
@@ -184,5 +166,15 @@
   .fan-card--1 .fan-chip {
     top: calc(-1 * var(--space-3));
     bottom: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  :host {
+    margin-top: var(--space-2);
+  }
+
+  .fan {
+    --card-w: 7rem;
   }
 }
