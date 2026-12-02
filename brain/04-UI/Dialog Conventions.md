@@ -9,7 +9,7 @@ status: built, conventions *default, proposed*
 > Every plain dialog is built in one shared frame, `DialogShell`; every yes / no question is the shared
 > `ConfirmDialog`; widths come from four named sizes. Code: `web/src/app/shared/dialog/`. Previewed on `/styleguide`
 > ("Dialogs"). The conventions below were picked by the builder from what most dialogs already did: **all
-> *default, proposed*, for RJ to confirm.** Spec text: H-769.
+> *default, proposed*, for RJ to confirm.** Spec text (H-769, H-770): [[Your Decks Ownership View]] OWN-153 (Back, Escape, phone sheet) and OWN-154 (frame, sizes, which dialog uses which), with each other spec's Summary naming its own dialogs; Open question 28 there is the lone-Close question.
 
 ## The parts
 | Part | File | What it gives |
