@@ -10,6 +10,8 @@ import {
 import { routes } from './app.routes';
 import { dialogReopenPending } from './shared/dialog-history';
 import { trackRouteTransition } from './shared/route-transition';
+import { MatDialog } from '@angular/material/dialog';
+import { AppDialog } from './shared/app-dialog';
 
 /** The matched path of a route snapshot tree (query params left out), e.g. `collection`. */
 function routePath(root: ActivatedRouteSnapshot): string {
@@ -41,7 +43,8 @@ function currentRouter(): Router | null {
 export function routeViewTransition({ transition, from, to }: ViewTransitionInfo): void {
   trackRouteTransition(transition.finished);
   const router = currentRouter();
-  const instant = routePath(from) === routePath(to) || (router !== null && dialogReopenPending(router));
+  const instant =
+    routePath(from) === routePath(to) || (router !== null && dialogReopenPending(router));
   if (!instant) return;
   const root = globalThis.document?.documentElement;
   if (!root) return;
@@ -52,6 +55,8 @@ export function routeViewTransition({ transition, from, to }: ViewTransitionInfo
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // RJ 2026-12-01: every dialog closes on Back; phones get the bottom sheet (shared/app-dialog.ts).
+    { provide: MatDialog, useClass: AppDialog },
     provideRouter(
       routes,
       withComponentInputBinding(),

@@ -1,11 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { CopyMove, PlaceRef } from '../../core/copies/types';
 import type { CardKey, CopyKey } from '../storage/records';
 import { Icon } from '../icon';
 import { copiesText } from './collection-view';
 import type { MoveDestination, MoveSource } from './places-view';
+import { DialogShell } from '../dialog/dialog-shell';
 
 /** One printing to move in Select mode (COPY-024): all its copies in the current place by default. */
 export interface MoveItem {
@@ -42,10 +43,9 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
  */
 @Component({
   selector: 'app-move-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatIconButton, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, Icon],
   template: `
-    <h2 mat-dialog-title>{{ title() }}</h2>
-    <mat-dialog-content>
+    <app-dialog-shell [title]="title()">
       <div class="form">
         @if (!multi) {
           <div class="row">
@@ -134,19 +134,19 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
           </div>
         </fieldset>
       </div>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" (click)="ref.close()">Cancel</button>
-      <button
-        matButton="filled"
-        type="button"
-        [disabled]="!canMove()"
-        disabledInteractive
-        (click)="submit()"
-      >
-        {{ action() }}
-      </button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" (click)="ref.close()">Cancel</button>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="!canMove()"
+          disabledInteractive
+          (click)="submit()"
+        >
+          {{ action() }}
+        </button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .form {

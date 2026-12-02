@@ -981,6 +981,47 @@ html.vt-theme::view-transition-new(*) {
   animation: card-sheet-fade-in var(--dur-med) var(--ease-enter);
 }
 
+/* RJ 2026-12-01: on phones every plain dialog is a bottom sheet like the card dialog (shared/app-dialog.ts
+ * `DialogSheet`): full width at the bottom, as tall as its content up to the card sheet's height, top corners rounded,
+ * a handle on top. The handle strip and the title are the drag zone; the content drags the sheet once at its top. */
+.dialog-sheet-panel {
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3)) !important;
+  animation: card-sheet-in var(--dur-med) var(--ease-enter);
+  will-change: transform;
+
+  .mat-mdc-dialog-surface {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .dialog-sheet-handle {
+    flex: none;
+    padding: var(--space-2) 0 var(--space-1);
+    touch-action: none;
+    cursor: grab;
+
+    &::before {
+      content: '';
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 0 auto;
+      border-radius: 2px;
+      background: var(--color-border-strong);
+    }
+  }
+
+  .mat-mdc-dialog-title {
+    padding-top: var(--space-1);
+    touch-action: none;
+    user-select: none;
+  }
+
+  .mat-mdc-dialog-content {
+    overscroll-behavior: contain;
+  }
+}
+
 /* Brief H-733 S2: a sheet reopened by Back is not a new open: it fades in place (no slide), the backdrop with it. */
 .card-sheet-panel.card-dialog-restored {
   animation: card-sheet-fade-in var(--dur-med) var(--ease-enter);

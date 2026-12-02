@@ -83,7 +83,7 @@ Product name: **Rift Builder** (was "Riftbound Deck Builder", briefly "Rift Deck
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**`/board` operator run 2 2026-12-01 (`loop/board-2026-12-01-1516`, one PR):** H-696 (Collection scroll, CLS 0), H-697 (import review pass), H-732 (Firestore Data Shape refresh), H-744 (search loose ends), H-752, H-757, H-762-H-765 (import dialog 44 px targets, radio names, Saving after confirm, stable layout), H-761, H-766, H-767, H-768 (spec wording), all PASS. **Next:** H-753 waits on RJ (H-745); nothing else actionable for agents. `next_id` 769.
+**`/board` operator run 2 2026-12-01 (`loop/board-2026-12-01-1516`, one PR):** H-696 (Collection scroll, CLS 0), H-697 (import review pass), H-732 (Firestore Data Shape refresh), H-744 (search loose ends), H-752, H-757, H-762-H-765 (import dialog 44 px targets, radio names, Saving after confirm, stable layout), H-761, H-766, H-767, H-768 (spec wording), all PASS. **Next:** H-753 waits on RJ (H-745); spec-writer H-769 (dialog conventions) and H-770 (Back/Escape, phone sheets) from RJ's dialog work are next. `next_id` 771.
 
 **`/board` operator run 2026-12-01 (`loop/board-2026-12-01-1420`, one PR):** H-754 (SPEC-013 0.3.4), H-760 (SPEC-005 0.27: Deck stats are a compact header card with an Expand dialog, RJ 2026-12-01, PR #154), H-751 (SPEC-015 0.2.1, SPEC-007 0.21.2, now 0.21.3 after H-767), H-759 (stats polish), all PASS. **Next:** H-696, H-744, H-757, H-752, H-697, H-732; H-753 waits on RJ (H-745).
 

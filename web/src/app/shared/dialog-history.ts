@@ -69,7 +69,8 @@ function reopenRecord(router: Router): DialogReopen | null {
   if (nav?.trigger !== 'popstate') return null;
   const state = currentState();
   const r = state?.[REOPEN] as Partial<DialogReopen> | undefined;
-  if (!r || typeof r.kind !== 'string' || typeof r.id !== 'string' || typeof r.token !== 'string') return null;
+  if (!r || typeof r.kind !== 'string' || typeof r.id !== 'string' || typeof r.token !== 'string')
+    return null;
   if (state?.[MARKER] !== r.token) return null;
   return { kind: r.kind, id: r.id, token: r.token };
 }
@@ -100,7 +101,10 @@ function onPopState(): void {
     return;
   }
   const top = stack.at(-1);
-  if (top && (globalThis.history?.state as Record<string, unknown> | null)?.[MARKER] !== top.token) {
+  if (
+    top &&
+    (globalThis.history?.state as Record<string, unknown> | null)?.[MARKER] !== top.token
+  ) {
     stack.pop();
     // Back to this page (same URL) or a move to another page (Forward from a reopened dialog: the router follows).
     top.onBack(globalThis.location?.href !== top.href);
@@ -134,15 +138,39 @@ export interface CloseOnBackOptions {
   adopt?: string | null;
 }
 
+/** Dialogs whose Back is already handled (by `closeOnBack` or `trackDialogBack`): the app dialog service skips them. */
+const handled = new WeakSet<MatDialogRef<unknown, unknown>>();
+
+export function hasDialogBack(ref: MatDialogRef<unknown, unknown>): boolean {
+  return handled.has(ref);
+}
+
+/** `trackDialogBack` from a dialog component's constructor (injection context): also released when it is destroyed. */
 export function closeOnBack(
   ref: MatDialogRef<unknown, unknown>,
   onBack: (leaving: boolean) => void,
   opts: CloseOnBackOptions = {},
 ): DialogHistory {
-  const router = inject(Router);
+  const t = trackDialogBack(ref, inject(Router), onBack, opts);
+  inject(DestroyRef).onDestroy(() => setTimeout(t.release, 0));
+  return t;
+}
+
+/**
+ * The history entry behind `closeOnBack`, usable outside an injection context (RJ 2026-12-01: the app dialog service
+ * gives every dialog Back-to-close). `release` takes the entry off again; it also runs after the dialog closes.
+ */
+export function trackDialogBack(
+  ref: MatDialogRef<unknown, unknown>,
+  router: Router,
+  onBack: (leaving: boolean) => void,
+  opts: CloseOnBackOptions = {},
+): DialogHistory & { release: () => void } {
+  handled.add(ref);
   const history = globalThis.history;
   const pushed = signal(false);
-  if (!history || typeof history.pushState !== 'function') return { pushed };
+  if (!history || typeof history.pushState !== 'function')
+    return { pushed, release: () => undefined };
   listen();
   // Reopened from its entry: use that entry (it is current) instead of pushing a second one.
   const adopt = opts.adopt && currentState()?.[MARKER] === opts.adopt ? opts.adopt : null;
@@ -183,7 +211,12 @@ export function closeOnBack(
       const state = currentState();
       if (!opts.reopen || !pushed() || state?.[MARKER] !== token) return;
       const info = opts.reopen();
-      if (info) history.replaceState({ ...state, [REOPEN]: { kind: info.kind, id: info.id, token } }, '', globalThis.location?.href);
+      if (info)
+        history.replaceState(
+          { ...state, [REOPEN]: { kind: info.kind, id: info.id, token } },
+          '',
+          globalThis.location?.href,
+        );
     });
 
   const release = () => {
@@ -204,6 +237,5 @@ export function closeOnBack(
   };
   // After the click that closed it: a routerLink's NavigationStart in the same task is seen first.
   ref.afterClosed().subscribe(() => setTimeout(release, 0));
-  inject(DestroyRef).onDestroy(() => setTimeout(release, 0));
-  return { pushed };
+  return { pushed, release };
 }
