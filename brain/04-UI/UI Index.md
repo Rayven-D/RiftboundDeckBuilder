@@ -65,3 +65,4 @@ checks, shortfalls, `computeDeckOwnership()` and `summarizeDeck()`. Types and no
 
 - [[Collection Import Review H-270]]: review of the owned-cards import review step, confirmations and Undo (code-level; visual pass H-697).
 - [[Scrolling Guidance H-173]]: scrolling rules, targets and acceptance points for every card and deck list (measurements H-696).
+- [[Critique H-685]]: quick look at the H-188 Collection changes and H-753 rail motion (1440 and 390).
