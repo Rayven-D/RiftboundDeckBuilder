@@ -1,0 +1,270 @@
+/**
+ * H-787 / H-792 (SPEC-017 Home; Brief H-786 §1.7) in a real browser: jsdom has no layout, so the compact hero, widths,
+ * phone layout, layout shift, scroll behaviour, the gate on Home's links and the network log are checked here.
+ * Signed out = empty localStorage; signed in = the Large test set (fixtures.ts, SPEC-013). Firebase is blocked in both.
+ * Measured values are logged. Set H787_SHOTS=<dir> to also save screenshots (prefix h787-).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { STATIC_PAGE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+
+const SHOTS = process.env['H787_SHOTS'];
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 375, height: 812 };
+
+let seed: Seed;
+test.beforeAll(async () => {
+  seed = await buildSeed();
+});
+
+async function openSignedOut(page: Page, size = DESKTOP, scheme: 'light' | 'dark' = 'dark'): Promise<void> {
+  await blockFirebase(page.context());
+  await page.setViewportSize(size);
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.goto(STATIC_PAGE);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await expect(page.locator('#winning-decks')).toBeVisible();
+}
+
+async function shot(page: Page, name: string, fullPage = false): Promise<void> {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/h787-${name}.png`, fullPage });
+}
+
+test('HOME-060 / HOME-061 / AC 9: at 1440 x 900 no element is viewport tall, the hero ends <= 540 px into main and band 3 h2 is above the fold', async ({ page }) => {
+  for (const scheme of ['dark', 'light'] as const) {
+    await openSignedOut(page, DESKTOP, scheme);
+    const m = await page.evaluate(() => {
+      const vh = innerHeight;
+      const tied = [...document.querySelectorAll('app-home-page, app-home-page *')].filter((e) => {
+        const cs = getComputedStyle(e);
+        return Math.round(parseFloat(cs.minHeight)) === vh || Math.round(e.getBoundingClientRect().height) === vh;
+      }).length;
+      const mainTop = document.querySelector('main.site-main')!.getBoundingClientRect().top;
+      return {
+        tied,
+        heroBottom: Math.round(document.querySelector('app-home-page .hero')!.getBoundingClientRect().bottom - mainTop),
+        band3H2Top: Math.round(document.querySelector('#deck-building-title')!.getBoundingClientRect().top),
+      };
+    });
+    console.log(`HOME-061 1440 ${scheme}`, JSON.stringify(m));
+    expect(m.tied).toBe(0);
+    expect(m.heroBottom).toBeLessThanOrEqual(540);
+    expect(m.band3H2Top).toBeLessThan(900);
+    await expect(page.locator('#deck-building-title')).toBeInViewport();
+    await shot(page, `1440-${scheme}`);
+  }
+});
+
+test('HOME-061 / AC 9: at 375 x 812 both hero buttons are visible without scrolling', async ({ page }) => {
+  for (const scheme of ['dark', 'light'] as const) {
+    await openSignedOut(page, PHONE, scheme);
+    const bottoms = await page.$$eval('.hero-actions a', (as) => as.map((a) => Math.round(a.getBoundingClientRect().bottom)));
+    console.log(`HOME-061 375 ${scheme} hero button bottoms`, JSON.stringify(bottoms));
+    expect(bottoms.length).toBe(2);
+    for (const b of bottoms) expect(b).toBeLessThan(812);
+    await shot(page, `375-${scheme}`);
+  }
+});
+
+test('HOME-062 / HOME-025 / AC 10: at 1440 the content is at most the app canvas (88rem), copy columns <= 36rem, panels alternate R/L/R/L/R, no tall empty blocks', async ({ page }) => {
+  await openSignedOut(page);
+  const m = await page.evaluate(() => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const host = document.querySelector('app-home-page')!.getBoundingClientRect();
+    const canvas = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--content-max-width')) * rem;
+    const bandSpace = parseFloat(getComputedStyle(document.querySelector('app-home-page')!).getPropertyValue('--band-space')) || 0;
+    const bands = [...document.querySelectorAll<HTMLElement>('app-home-page section.feature')].map((s) => {
+      const c = s.querySelector('.feature-copy')!.getBoundingClientRect();
+      const p = s.querySelector(':scope > figure')!.getBoundingClientRect();
+      const box = s.getBoundingClientRect();
+      const cs = getComputedStyle(s);
+      const inner = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const content = Math.max(c.height, p.height);
+      return { side: p.left > c.left ? 'right' : 'left', copyW: Math.round(c.width), slack: Math.round(inner - content) };
+    });
+    return { width: Math.round(host.width), canvas: Math.round(canvas), rem, bands, bandSpace };
+  });
+  console.log('HOME-062 1440', JSON.stringify(m));
+  expect(m.width).toBeLessThanOrEqual(m.canvas);
+  expect(m.bands.map((b) => b.side)).toEqual(['right', 'left', 'right', 'left', 'right']);
+  for (const b of m.bands) {
+    expect(b.copyW).toBeLessThanOrEqual(36 * m.rem);
+    // Content-driven height: the band is as tall as its taller column, no empty block above or below it.
+    expect(b.slack).toBeLessThanOrEqual(2);
+  }
+});
+
+test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its action, no horizontal scroll, 44 px actions, readable tiles, no one-word h1 line', async ({ page }) => {
+  await openSignedOut(page, PHONE);
+  const m = await page.evaluate(() => {
+    const bands = [...document.querySelectorAll<HTMLElement>('app-home-page section.feature')].map((s) => {
+      const action = s.querySelector('.feature-actions a')!.getBoundingClientRect();
+      const p = s.querySelector(':scope > figure')!.getBoundingClientRect();
+      return { panelBelow: p.top >= action.bottom - 1, actionH: Math.round(action.height), panelW: Math.round(p.width) };
+    });
+    const lastWords = [...document.querySelectorAll('h1 .line')].map((l) => {
+      const range = document.createRange();
+      const words: { top: number; w: string }[] = [];
+      const text = l.firstChild as Text;
+      let i = 0;
+      for (const w of (text.textContent ?? '').split(' ')) {
+        range.setStart(text, i);
+        range.setEnd(text, i + w.length);
+        words.push({ top: Math.round(range.getBoundingClientRect().top), w });
+        i += w.length + 1;
+      }
+      const lastTop = words.at(-1)!.top;
+      return words.filter((x) => x.top === lastTop).length;
+    });
+    return {
+      hScroll: document.documentElement.scrollWidth > innerWidth,
+      bands,
+      gutterW: Math.round(document.querySelector('app-home-page')!.getBoundingClientRect().width),
+      deckTile: Math.round(document.querySelector('app-home-page app-deck-tile')!.getBoundingClientRect().width),
+      cardTile: Math.round(document.querySelector('app-home-page app-collection-tile')!.getBoundingClientRect().width),
+      heroButtons: [...document.querySelectorAll('.hero-actions a')].map((a) => Math.round(a.getBoundingClientRect().height)),
+      lastWords,
+    };
+  });
+  console.log('HOME-063 375', JSON.stringify(m));
+  expect(m.hScroll).toBe(false);
+  for (const b of m.bands) {
+    expect(b.panelBelow).toBe(true);
+    expect(b.actionH).toBeGreaterThanOrEqual(44);
+    expect(b.panelW).toBe(m.gutterW);
+  }
+  for (const h of m.heroButtons) expect(h).toBeGreaterThanOrEqual(44);
+  expect(m.deckTile).toBeGreaterThanOrEqual(280);
+  expect(m.cardTile).toBeGreaterThanOrEqual(96);
+  for (const n of m.lastWords) expect(n).toBeGreaterThan(1);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
+
+test('HOME-072 / AC 12: with slow scripts the panels keep their size from the first frame and nothing below them moves (CLS 0 on Home)', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize(DESKTOP);
+  await page.goto(STATIC_PAGE);
+  await page.evaluate(() => localStorage.clear());
+  // A slow connection for every script and image after the document (the app shell and lazy chunks).
+  await page.route(/\.(js|svg|png|webp|woff2)(\?|$)/, async (route) => {
+    await new Promise((r) => setTimeout(r, 150));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    (window as unknown as { __shifts: number[] }).__shifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+        if (!e.hadRecentInput) (window as unknown as { __shifts: number[] }).__shifts.push(e.value);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto('/');
+  await expect(page.locator('#deck-building figure')).toBeVisible();
+  const boxes = () =>
+    page.$$eval('app-home-page section', (ss) => ss.map((s) => { const r = s.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
+  const first = await boxes();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1500);
+  const later = await boxes();
+  const shifts = await page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts);
+  const cls = shifts.reduce((a, b) => a + b, 0);
+  console.log('HOME-072', JSON.stringify({ first, later, cls }));
+  expect(later).toEqual(first);
+  expect(cls).toBeLessThan(0.01);
+});
+
+test('HOME-071 / AC 11: scrolling the page changes nothing on Home (no animation, opacity or transform change)', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize(DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(STATIC_PAGE);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await expect(page.locator('#winning-decks')).toBeVisible();
+  await page.waitForTimeout(1200); // past the one-time entrance (< 800 ms)
+  const state = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('app-home-page section, app-home-page section > *, app-home-page figure *')].map((e) => {
+        const cs = getComputedStyle(e);
+        return `${cs.opacity}|${cs.transform}|${cs.visibility}|${Math.round(e.offsetTop)}`;
+      }),
+    );
+  const before = await state();
+  for (const y of [600, 1400, 2200, 99999, 0]) {
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+    await page.waitForTimeout(250);
+    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    expect(running).toBe(0);
+  }
+  expect(await state()).toEqual(before);
+});
+
+test('HOME-004 / AC 4: signed out, Open Wishlist lands on /wishlist with its header and the sign-in panel; See winning decks opens Tournaments with no panel', async ({ page }) => {
+  await openSignedOut(page);
+  await page.getByRole('link', { name: 'Open Wishlist', exact: true }).click();
+  await expect(page).toHaveURL(/\/wishlist$/);
+  await expect(page.locator('main h1')).toHaveText('Wishlist');
+  await expect(page.locator('app-sign-in-panel')).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'See winning decks', exact: true }).click();
+  await expect(page).toHaveURL(/\/tournaments$/);
+  await expect(page.locator('main h1')).toHaveText('Tournaments');
+  await expect(page.locator('app-sign-in-panel')).toHaveCount(0);
+});
+
+test('HOME-004 / AC 4: signed in (gate open), Open Collection opens Collection at once with no sign-in panel', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize(DESKTOP);
+  await seedStorage(page, seed);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open Collection', exact: true }).click();
+  await expect(page).toHaveURL(/\/collection$/);
+  await expect(page.locator('app-collection-tile').first()).toBeVisible();
+  await expect(page.locator('app-sign-in-panel')).toHaveCount(0);
+});
+
+test('HOME-040 / AC 6: signed in with a large collection, Home adds no Firestore request and no collection, deck or wishlist read to what the app shell does on a public page; offline it still renders', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize(DESKTOP);
+  await seedStorage(page, seed);
+  await page.addInitScript(() => {
+    const reads: string[] = [];
+    (window as unknown as { __reads: string[] }).__reads = reads;
+    const orig = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k: string) {
+      reads.push(k);
+      return orig.call(this, k);
+    };
+  });
+  /** One fresh page load of `path`: the localStorage keys read and the Firestore / Google requests made. */
+  const visit = async (path: string, ready: string) => {
+    const requests: string[] = [];
+    const onRequest = (r: { url(): string }) => {
+      if (/firestore|firebaseio|googleapis/i.test(r.url())) requests.push(r.url());
+    };
+    page.on('request', onRequest);
+    await page.goto(path);
+    await expect(page.locator(ready).first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    page.off('request', onRequest);
+    const reads = await page.evaluate(() => [...new Set((window as unknown as { __reads: string[] }).__reads)]);
+    return { reads, requests };
+  };
+  // Baseline: the same signed-in shell on a page that reads no user data (Privacy, SYNC-104 (a)).
+  const shell = await visit('/privacy', 'main h1');
+  const home = await visit('/', '#winning-decks');
+  const extraReads = home.reads.filter((k) => !shell.reads.includes(k));
+  console.log('HOME-040', JSON.stringify({ shellReads: shell.reads, homeReads: home.reads, extraReads, shellRequests: shell.requests.length, homeRequests: home.requests.length }));
+  expect(extraReads.filter((k) => /collection|deck|wishlist|folder|lock|tag/i.test(k))).toEqual([]);
+  expect(home.requests.length).toBeLessThanOrEqual(shell.requests.length);
+  // Offline: leave Home (online, so the other page's code loads), go offline, come back: Home renders every band
+  // with no network (its code is already in the page; it fetches nothing).
+  await page.getByRole('link', { name: 'Privacy notice' }).first().click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await page.context().setOffline(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('app-home-page > section')).toHaveCount(7);
+  await page.context().setOffline(false);
+});

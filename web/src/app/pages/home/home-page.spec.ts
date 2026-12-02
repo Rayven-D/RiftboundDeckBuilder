@@ -273,6 +273,54 @@ describe('HomePage (SPEC-017)', () => {
     expect(chips).toEqual(['0 of 2 available', '1 of 3 available', '3 of 3 available']);
   });
 
+  it('HOME-040 / AC 6: Home reads no collection, deck or wishlist store and makes no network request; only the sync log is read (the gate)', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const el = await render();
+      expect(el.querySelectorAll('figure.panel').length).toBe(5);
+      const read = new Set(getItem.mock.calls.map(([k]) => k));
+      for (const k of read) expect(k).not.toMatch(/collection|deck|wishlist|folder|lock|tag|catalog|cards/i);
+      expect(setItem.mock.calls.map(([k]) => k).filter((k) => /collection|deck|wishlist|folder/i.test(k))).toEqual([]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('HOME-060 / AC 9: no Home rule ties a height to the viewport (no 100svh / 100vh / 80svh in the stylesheets)', async () => {
+    const el = await render();
+    // The Home stylesheet and the fan's: the only viewport unit left is the band rhythm's 4vh gap, not a height.
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((s) => s.textContent ?? '')
+      .filter((t) => t.includes('hero-lede') || t.includes('fan-card'))
+      .join('\n');
+    expect(css).toContain('hero-lede');
+    expect(css).toContain('fan-card');
+    expect(css.replace(/--band-space:[^;]*;/g, '')).not.toMatch(/\d+(s|d|l)?v(h|min|max)\b/);
+    expect(el.querySelector('.hero')).not.toBeNull();
+  });
+
+  it('HOME-071 / AC 11: nothing on Home listens to scroll, and no element animates on scroll', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const docAdd = vi.spyOn(document, 'addEventListener');
+    try {
+      await render();
+      expect(add.mock.calls.filter(([t]) => t === 'scroll')).toEqual([]);
+      expect(docAdd.mock.calls.filter(([t]) => t === 'scroll')).toEqual([]);
+      const css = Array.from(document.querySelectorAll('style'))
+        .map((s) => s.textContent ?? '')
+        .join('\n');
+      expect(css).not.toMatch(/animation-timeline|scroll-timeline|view-timeline/);
+    } finally {
+      add.mockRestore();
+      docAdd.mockRestore();
+    }
+  });
+
   it('SPEC-010 AC 35 / AC 63: no environment has a sign-in flag; production and development differ only in build settings', () => {
     // SPEC-013 TEST-001 (H-205): `testDataEnabled` is a feature flag for the test-data tool, not a sign-in flag.
     const keys = ['apiBaseUrl', 'appVersion', 'authProviders', 'firebase', 'production', 'testDataEnabled'];
