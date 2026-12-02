@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDialog, DIALOG_SHEET_PANEL } from './app-dialog';
 import { CARD_DIALOG_PANEL, PHONE } from './card-sheet/card-sheet';
 import { resetDialogHistory } from './dialog-history';
+import { ImportDialog } from './import/import-dialog';
 
 /**
  * RJ 2026-12-01: every dialog closes on Back (and Escape), on every screen size; on phones a plain dialog is the card
@@ -129,6 +130,16 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     expect(document.querySelector('.cdk-overlay-backdrop')!.classList).toContain(
       'card-sheet-backdrop',
     );
+  });
+
+  it('H-773 / COLL-094 / OWN-153: the collection import at 390px opens full screen, with no handle and no sheet', () => {
+    useWidth(true);
+    dialog.open(ImportDialog, { data: { kind: 'collection' }, width: '40rem' });
+    TestBed.tick();
+    const p = pane()!;
+    expect(p.classList).toContain('import-deck-panel');
+    expect(p.classList).not.toContain(DIALOG_SHEET_PANEL);
+    expect(document.querySelector('.dialog-sheet-handle')).toBeNull();
   });
 
   it('larger screens: the centred dialog, no sheet, no handle', () => {

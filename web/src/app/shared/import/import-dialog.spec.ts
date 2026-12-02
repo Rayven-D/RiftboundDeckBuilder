@@ -13,7 +13,7 @@ function setup(): Fixture {
     imports: [ImportDialog],
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection' } },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
     ],
   });
   const fixture = TestBed.createComponent(ImportDialog);
@@ -98,7 +98,7 @@ describe('ImportDialog dropped files', () => {
           provide: MAT_DIALOG_DATA,
           useValue: { kind: 'collection', file: new File(['3 Gust'], 'list.txt') },
         },
-        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -184,7 +184,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -326,7 +326,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare, commit: vi.fn() } } },
-        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -466,7 +466,7 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(el(f).classList).toContain('deck-dialog');
   });
 
-  it('H-453: Add to your collection keeps its own size and panel', () => {
+  it('H-453 / H-773 COLL-094: Add to your collection gets the full-screen phone panel but keeps its own width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -477,7 +477,7 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     });
     const f = TestBed.createComponent(ImportDialog);
     f.detectChanges();
-    expect(ref.addPanelClass).not.toHaveBeenCalled();
+    expect(ref.addPanelClass).toHaveBeenCalledWith('import-deck-panel');
     expect(ref.updateSize).not.toHaveBeenCalled();
     expect(el(f).classList).not.toContain('deck-dialog');
   });
@@ -494,7 +494,7 @@ describe('ImportDialog Owned Cards review focus (H-469, Validation H-450)', () =
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
