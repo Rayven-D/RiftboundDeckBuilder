@@ -28,13 +28,19 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-050 / LOG-052 / AC 6 the file ships with the undated next release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-050 / LOG-052 / AC 6 the file ships with the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
       {
         version: '0.0.3',
-        date: null,
-        title: 'Privacy notice update',
-        bullets: ['The privacy notice and the Delete account box now say that folders and your wishlist are deleted with your account.'],
+        date: '2026-12-01',
+        title: 'Build and edit your decks',
+        bullets: [
+          'Build decks with New deck and the editor, see deck stats, and open any saved version or start a New deck from this version.',
+          'Search and filter your Collection, and keep copies in the Card Inbox or folders. Move them and see which decks your copies are in.',
+          "Keep a Wishlist of cards you want, and add a deck's missing cards to it with Add to wishlist.",
+          'Dialogs close with Back or Escape, and open as bottom sheets on phones.',
+          'The privacy notice and the Delete account box now say that folders and your wishlist are deleted with your account.',
+        ],
       },
       {
         version: '0.0.2',
