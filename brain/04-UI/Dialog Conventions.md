@@ -23,7 +23,7 @@ shell's Material title and content for its drag zones, so nothing changed there.
 
 ## Conventions (*default, proposed*)
 1. **Sizes:** `small` 28rem (confirmations, one-field forms), `medium` 32rem (a few fields or short information),
-   `large` 40rem (pasted text: the import dialogs), `wide` 52rem (charts and tables: Deck stats). 30rem (Account
+   `large` 40rem (pasted text: the import dialogs; the Import deck dialog opens `large` and `import-dialog.ts` resizes it to 45rem on desktop, H-453; the Collection import stays 40rem), `wide` 52rem (charts and tables: Deck stats). 30rem (Account
    Information, Move) became medium; Sign in, Sign out and Delete account, which had no width, got medium / small /
    medium.
 2. **Action order:** at the end, the way out first (Cancel / Close / Not now / Keep editing), other choices next, the
@@ -48,6 +48,6 @@ shell's Material title and content for its drag zones, so nothing changed there.
 - **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor
   sheets, card filters, place rail: own layout and Back handling, per the brief); the phone Deck filters dialog
   (full-screen with a sticky footer, own head); the import dialog (`ImportDialog`: full-screen on phones with pinned
-  actions and several content states styled by class; it uses the `large` size now).
+  actions and several content states styled by class; it opens at the `large` size; the deck kind is then resized to 45rem on desktop).
 - Sign out and Delete copies were listed as confirm-style; they have states a yes / no question can't hold (Sync now,
   the copies stepper), so they use the shell with the same button rules.
