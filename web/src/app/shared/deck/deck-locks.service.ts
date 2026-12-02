@@ -1,14 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject } from 'rxjs';
-import type { CardKey, DeckLockStore, LockLoss, NameLock, StoredDeckLocks, UserDeck } from '../../core/decks';
+import type { DeckLock, DeckLockStore, LockLoss, StoredDeckLocks, UserDeck } from '../../core/decks';
 import { AppStores } from '../../core/storage/app-stores';
 import {
   readLocks,
   saveLocks,
   withDeckLocked,
   withDeckUnlocked,
-  withNameLocked,
-  withNameUnlocked,
   withoutLosses,
 } from './deck-locks';
 
@@ -33,32 +31,22 @@ export class DeckLocks {
 
   readonly changed = new Subject<void>();
 
-  /** The stored name locks; `[]` when none; null when the record is unreadable or newer (SHARE-061). */
-  load(): Promise<readonly NameLock[] | null> {
+  /** The stored deck locks; `[]` when none; null when the record is unreadable or newer (COPY-102). */
+  load(): Promise<readonly DeckLock[] | null> {
     return readLocks(this.store);
   }
 
-  /** The deck toggle on an unlocked deck (SHARE-021, SHARE-084): every name not locked yet, one `lockedAt`. */
+  /** The deck toggle on an unlocked deck (COPY-052, COPY-057): one `DeckLock`. */
   lockDeck(deck: UserDeck): Promise<void> {
     return this.write((s, now) => withDeckLocked(s, deck, now));
   }
 
   /**
-   * The deck toggle on a locked deck (SHARE-023, SHARE-084): every name lock of that deck, none of another. Also used
+   * The deck toggle on a locked deck (COPY-053): that deck's lock, none of another. Also used
    * by Delete (SHARE-024) with `{ sync: false }`: the deletion itself syncs when its Undo window ends (SYNC-126 (a) 4).
    */
   unlockDeck(deckId: string, opts: { sync?: boolean } = {}): Promise<void> {
     return this.write((s, now) => withDeckUnlocked(s, deckId, now), opts.sync ?? true);
-  }
-
-  /** "Lock these copies" in the card dialog (SHARE-082). */
-  lockName(deckId: string, cardKey: CardKey): Promise<void> {
-    return this.write((s, now) => withNameLocked(s, deckId, cardKey, now));
-  }
-
-  /** "Unlock these copies" in the card dialog (SHARE-082, SHARE-085). */
-  unlockName(deckId: string, cardKey: CardKey): Promise<void> {
-    return this.write((s, now) => withNameUnlocked(s, deckId, cardKey, now));
   }
 
   /** SHARE-088 Confirm: drops exactly the listed name locks (a collection removal that took locked copies). */

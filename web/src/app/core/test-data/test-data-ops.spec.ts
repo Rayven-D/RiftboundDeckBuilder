@@ -8,7 +8,7 @@ import { Device, T0, card, deckId } from '../../shared/sync/testing/device';
 import { documentSize } from '../../shared/sync/testing/firestore-size';
 import { PUSH_DEBOUNCE_MS } from '../../shared/sync/sync-engine';
 import { DECK_UNDO_MS } from '../../shared/sync/sync-log';
-import { TEST_DECK_IDS, isTestCollection } from '../../shared/collection/test-data';
+import { TEST_DECK_IDS, TEST_FOLDER_IDS, isTestCollection } from '../../shared/collection/test-data';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import { loadTestData, removeTestData, removeTestDecks } from './test-data-ops';
 
@@ -16,6 +16,7 @@ import { loadTestData, removeTestData, removeTestDecks } from './test-data-ops';
 const UID = 'Q3x9LmP0aZ7tR2vK8sN4bW6yJ1cD';
 const COLLECTION = `users/${UID}/state/collection`;
 const LOCKS = `users/${UID}/state/locks`;
+const FOLDERS = `users/${UID}/state/folders`;
 const deckPath = (id: string) => `users/${UID}/decks/${id}`;
 
 async function signedIn(db: FakeFirestore, d = new Device(db)): Promise<Device> {
@@ -36,7 +37,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     db.serverTime = T0;
   });
 
-  it('TEST-020 / AC 4 Large: one set() of state/collection with test-data-5000 and 1,667 cards, 3 decks and the locks: 5 writes, 0 reads; the document is ≤ 262,144 bytes', async () => {
+  it('TEST-020 / AC 4 Large: one set() of state/collection with test-data-5000 and 1,667 cards, 3 decks, the locks and the folders: 6 writes, 0 reads; the document is ≤ 262,144 bytes', async () => {
     const laptop = await signedIn(db);
     db.resetCounts();
     expect(await load(laptop, 'large')).toBe('ok');
@@ -46,6 +47,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
       [
         `set ${COLLECTION}`,
         `set ${LOCKS}`,
+        `set ${FOLDERS}`,
         ...TEST_DECK_IDS.map((id) => `set ${deckPath(id)}`),
       ].sort(),
     );
@@ -88,7 +90,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     expect(total).toBeLessThan(20_000);
   });
 
-  it('TEST-020 / AC 4 after a build change the account update() goes out with the start-up sync, so a Load is still 5 writes (6 only if it shares that push)', async () => {
+  it('TEST-020 / AC 4 after a build change the account update() goes out with the start-up sync, so a Load is still 6 writes (7 only if it shares that push)', async () => {
     const first = await signedIn(db);
     const laptop = first.reload({ appVersion: 'test-2' });
     db.resetCounts();
@@ -98,9 +100,9 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     db.resetCounts();
     expect(await load(laptop, 'small')).toBe('ok');
     await laptop.advance(PUSH_DEBOUNCE_MS);
-    // The account update may already have gone out with the start-up sync; either way Load costs 5 or 6.
+    // The account update may already have gone out with the start-up sync; either way Load costs 6 or 7.
     const loadWrites = db.writeLog.length;
-    expect(loadWrites === 5 || loadWrites === 6).toBe(true);
+    expect(loadWrites === 6 || loadWrites === 7).toBe(true);
     expect(writes(db)).toContain(`set ${COLLECTION}`);
     console.log(`H-205 measured: Load after a build change = ${loadWrites} writes, ${db.reads} reads`);
   });
@@ -162,7 +164,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     expect((await laptop.stores.collection.load())?.catalogVersion).not.toMatch(/^test-data-/);
   });
 
-  it('TEST-050 / TEST-051 / AC 9 / AC 10 / AC 10a Remove: collection and locks at once, the 3 deck tombstones after the 10 s Undo window: 5 writes, and (SYNC-126 (a) 4, H-667) the one pull when the window ends, 2 reads; own deck and lock kept', async () => {
+  it('TEST-050 / TEST-051 / AC 9 / AC 10 / AC 10a Remove: collection, locks and folders at once, the 3 deck tombstones after the 10 s Undo window: 6 writes, and (SYNC-126 (a) 4, H-667) the one pull when the window ends (8 reads); own deck and lock kept', async () => {
     const laptop = await signedIn(db);
     const own = await laptop.createDeck('My Deck', [card('ashen warden 1', 1)], deckId(79));
     await laptop.lock(own.id);
@@ -173,14 +175,14 @@ describe('SPEC-013 test data through sync (H-205)', () => {
 
     await remove(laptop);
     await laptop.advance(PUSH_DEBOUNCE_MS);
-    expect(writes(db).sort()).toEqual([`update ${COLLECTION}`, `update ${LOCKS}`].sort());
+    expect(writes(db).sort()).toEqual([`update ${COLLECTION}`, `update ${FOLDERS}`, `update ${LOCKS}`].sort());
     await laptop.advance(DECK_UNDO_MS);
-    expect(writes(db).slice(2).sort()).toEqual(TEST_DECK_IDS.map((id) => `set ${deckPath(id)}`).sort());
-    expect(db.writeLog.length).toBe(5);
+    expect(writes(db).slice(3).sort()).toEqual(TEST_DECK_IDS.map((id) => `set ${deckPath(id)}`).sort());
+    expect(db.writeLog.length).toBe(6);
     // SYNC-126 (a) 4 (H-667): the one pull when the Undo window ends (its 2 queries, plus this device's own writes
     // since its cursor that they return); it was 0 before the immediate pull.
-    expect(db.reads).toBe(7);
-    console.log(`H-205 measured: Remove writes = ${db.writeLog.length} (2 at once, 3 after the Undo window), reads = ${db.reads}`);
+    expect(db.reads).toBe(8); // 7 before H-726; the folders document is now one more own write the pull returns
+    console.log(`H-205 measured: Remove writes = ${db.writeLog.length} (3 at once, 3 after the Undo window), reads = ${db.reads}`);
 
     // AC 10a: catalogVersion "" and no live cards, locally and in the cloud
     const local = await laptop.stores.collection.load();
@@ -196,7 +198,7 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     // own data kept
     expect(await laptop.deckNames()).toEqual(['My Deck']);
     expect(await laptop.lockedIds()).toEqual([own.id]);
-    expect(db.get(LOCKS).locks[`${own.id}|ashen warden 1`].lockedAt).not.toBeNull();
+    expect(db.get(LOCKS).locks[`d|${own.id}`].lockedAt).not.toBeNull();
     expect((await laptop.tags()).tags.map((t) => t.id)).toEqual(['t_keep01']);
   });
 
@@ -246,6 +248,49 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     expect(await laptop.deckNames()).toEqual(['My Deck']);
     expect(await laptop.lockedIds()).toEqual([own.id]);
     expect(Object.keys((await laptop.stores.collection.load())!.cards)).toEqual(['hextech ray']);
+  });
+
+  it('TEST-020 (4) / TEST-026 a second device gets the deck copies, the two test folders with their placements and copiesMigratedAt; own folders are kept through Load and Remove', async () => {
+    const laptop = await signedIn(db);
+    await laptop.addFolder('f_mine01', 'Mine');
+    await laptop.advance(PUSH_DEBOUNCE_MS);
+    expect(await load(laptop, 'small')).toBe('ok');
+    await laptop.advance(PUSH_DEBOUNCE_MS);
+
+    const phone = await signedIn(db, new Device(db, { now: laptop.now }));
+    const folders = (await phone.stores.folders.load())!;
+    expect(folders.folders.map((f) => f.id).sort()).toEqual(['f_mine01', ...TEST_FOLDER_IDS]);
+    for (const id of TEST_FOLDER_IDS) expect(Object.keys(folders.placements[id]).length).toBeGreaterThan(0);
+    expect(folders.copiesMigratedAt).not.toBeNull();
+    for (const id of TEST_DECK_IDS) {
+      expect((await phone.stores.decks.get(id))?.copies).toEqual((await laptop.stores.decks.get(id))?.copies);
+      expect(Object.keys((await phone.stores.decks.get(id))!.copies!).length).toBeGreaterThan(0);
+    }
+
+    await remove(laptop);
+    await laptop.advance(PUSH_DEBOUNCE_MS + DECK_UNDO_MS);
+    phone.now = laptop.now;
+    await phone.engine.syncNow();
+    await phone.settle();
+    const after = (await phone.stores.folders.load())!;
+    expect(after.folders.map((f) => f.id)).toEqual(['f_mine01']);
+    for (const id of TEST_FOLDER_IDS) expect(after.placements[id]).toBeUndefined();
+    expect((await laptop.stores.folders.load())!.folders.map((f) => f.id)).toEqual(['f_mine01']);
+  });
+
+  it('TEST-027 Load, Change set, the Replace-import part and Remove write no wishlist, locally or in the account', async () => {
+    const laptop = await signedIn(db);
+    db.resetCounts();
+    await load(laptop, 'small');
+    await laptop.advance(PUSH_DEBOUNCE_MS);
+    await load(laptop, 'large');
+    await laptop.advance(PUSH_DEBOUNCE_MS);
+    await removeTestDecks(laptop.stores, () => laptop.now);
+    await laptop.advance(PUSH_DEBOUNCE_MS + DECK_UNDO_MS);
+    await remove(laptop);
+    await laptop.advance(PUSH_DEBOUNCE_MS + DECK_UNDO_MS);
+    expect(writes(db).filter((w) => /wish/i.test(w))).toEqual([]);
+    expect(laptop.backend.keys().filter((k) => /wish/i.test(k))).toEqual([]);
   });
 
   it('TEST-053 sign-out clears the test data from the device like any account data', async () => {

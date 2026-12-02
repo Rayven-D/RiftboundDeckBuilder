@@ -9,13 +9,19 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
+import type { PlaceRef } from '../../core/copies/types';
+import { type CardPlaceDetail, NO_DECKS_NEED } from './places-view';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardArt } from '../deck/card-art';
-import { OwnershipChip } from '../deck/ownership-chip';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
+import { cardKeywords } from '../../core/cards/keywords';
 import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
+import { KEYWORD_INDEX, KeywordList } from './keyword-list';
+import { CardSheet } from '../card-sheet/card-sheet';
+import { playEnter } from '../motion';
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -25,32 +31,50 @@ export interface CardDialogData {
   neighbour(entryId: string, step: -1 | 1): string | null;
   /** Desktop only: Previous / Next buttons and the `[` / `]` keys (brief §5.6). */
   readonly stepping: boolean;
+  /** Reopened from its history entry (Back from a page a link led to): that entry's token (dialog-history). */
+  readonly historyToken?: string | null;
+  /** H-723 (COLL-116, COLL-117): the place block, "Where your copies are" and "Decks that need this card". */
+  places?(entryId: string): CardPlaceDetail | null;
+  /** Move… (from = a row's place, or null for the dialog's own button). */
+  onMove?(entryId: string, from: PlaceRef | null): void;
+  /** Remove from folder (COPY-072), n copies of the opened printing. */
+  onRemove?(entryId: string, count: number): void;
+  /** Delete from collection (COPY-073). */
+  onDelete?(entryId: string): void;
 }
 
 /** Closed result: the tile to return focus to, and whether the card left the collection. */
 export interface CardDialogResult {
   readonly entryId: string;
   readonly gone: boolean;
+  /** A deck link in the dialog left the page (H-699: no focus return, the history entry stays). */
+  readonly navigated?: boolean;
 }
 
 /** The dialog's title id; the page passes it as `ariaLabelledBy` (one card dialog at a time). */
 export const CARD_DIALOG_TITLE_ID = 'card-dialog-title';
 
+/** The dialog's kind in a history entry's reopen record (dialog-history). */
+export const CARD_DIALOG_KIND = 'collection-card';
+
 /**
  * Read-only card dialog for one entry (brief §5; Collection Components §6): the clicked printing's
- * art and count, the card's other printings, Locked in, Could fit in, the ban label. The Keywords
- * section waits on H-089 / H-090 and is not rendered.
+ * art and count, the card's other printings, Locked in, Could fit in, the ban label, Keywords (SPEC-011:
+ * only keywords with a verified glossary entry, so hidden everywhere while the glossary is empty, KW-056).
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, OwnershipChip, StatusLabel, Icon, MatIconButton],
-  host: {
-    '(keydown)': 'onKey($event)',
-  },
+  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink],
   template: `
     @if (detail(); as d) {
-      <div class="head">
-        <h2 class="title" [id]="titleId">{{ d.card.name }}</h2>
+      <div
+        class="head"
+        [class.head--scrolled]="sheet.scrolled()"
+        (pointerdown)="sheet.onPointerDown($event)"
+      >
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="head-row">
+        <h2 #title class="title" [id]="titleId">{{ d.card.name }}</h2>
         <div class="head-actions">
           @if (data.stepping) {
             <button
@@ -77,13 +101,15 @@ export const CARD_DIALOG_TITLE_ID = 'card-dialog-title';
             type="button"
             class="close-button"
             aria-label="Close"
-            (click)="close()"
+            (click)="closeClicked()"
           >
             <app-icon name="close" />
           </button>
         </div>
+        </div>
       </div>
-      <div class="body">
+      <div #sheetBody class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
+      <div #content class="body">
         <div class="art-col">
           <div class="art-frame" [class.art-frame--stand-in]="d.tile.standIn">
             <app-card-art
@@ -101,10 +127,56 @@ export const CARD_DIALOG_TITLE_ID = 'card-dialog-title';
         <div class="info">
           <div class="section">
             <p #printingLine class="printing" tabindex="-1">{{ d.printingLine }}</p>
-            @if (d.excludedLine) {
-              <p class="muted">{{ d.excludedLine }}</p>
+            @if (d.details) {
+              <p class="muted">{{ d.details }}</p>
             }
           </div>
+          @if (placeDetail(); as p) {
+            <!-- COLL-116 / COPY-071 (Brief H-707 §7.3): the place block. -->
+            <div class="section place-block">
+              @if (p.lead) {
+                <p class="lead">{{ p.lead }}</p>
+              }
+              @if (p.unavailable) {
+                <p class="muted note"><app-icon name="info" class="inline-icon" />{{ p.unavailable }}</p>
+              } @else if (p.canMove || p.remove || p.deleteLabel) {
+                <div class="place-actions">
+                  @if (p.canMove) {
+                    <button matButton="outlined" type="button" (click)="move(null)">Move…</button>
+                  }
+                  @if (p.remove) {
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      [attr.aria-expanded]="p.remove > 1 ? removing() : null"
+                      (click)="startRemove(p.remove)"
+                    >
+                      Remove from folder
+                    </button>
+                  }
+                  @if (p.deleteLabel) {
+                    <button matButton type="button" class="danger" (click)="deleteCopies()">{{ p.deleteLabel }}</button>
+                  }
+                </div>
+                @if (removing() && p.remove && p.remove > 1) {
+                  <div class="remove-panel" role="group" aria-labelledby="remove-how-many">
+                    <span id="remove-how-many">Remove how many?</span>
+                    <span class="stepper">
+                      <button matIconButton type="button" aria-label="Fewer copies" [disabled]="removeCount() <= 1" (click)="removeCount.set(removeCount() - 1)">
+                        <app-icon name="remove" />
+                      </button>
+                      <span class="num">{{ removeCount() }}</span>
+                      <button matIconButton type="button" aria-label="More copies" [disabled]="removeCount() >= p.remove" (click)="removeCount.set(removeCount() + 1)">
+                        <app-icon name="add" />
+                      </button>
+                      <span class="muted">of {{ p.remove }}</span>
+                    </span>
+                    <button matButton="filled" type="button" (click)="remove(removeCount())">Remove</button>
+                  </div>
+                }
+              }
+            </div>
+          }
           @if (d.ownedHeading) {
             <section class="section">
               <h3>{{ d.ownedHeading }}</h3>
@@ -128,41 +200,79 @@ export const CARD_DIALOG_TITLE_ID = 'card-dialog-title';
               </ul>
             </section>
           }
-          @if (d.lockedIn.length > 0) {
+          @if (d.excludedLine) {
+            <p class="muted">{{ d.excludedLine }}</p>
+          }
+          @if (placeDetail(); as p) {
+            @if (p.where.length > 0) {
+              <section class="section">
+                <h3>Where your copies are</h3>
+                <ul class="plain where">
+                  @for (row of p.where; track row.key) {
+                    <li>
+                      <div class="where-row">
+                        <app-icon [name]="row.icon" class="place-icon" />
+                        <span class="where-name">
+                          @if (row.deckId) {
+                            <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.name }}<app-icon name="chevron_right" class="inline-icon" /></a>
+                          } @else {
+                            {{ row.name }}
+                          }
+                          @if (row.printing) {
+                            <span class="muted"> · {{ row.printing }}</span>
+                          }
+                        </span>
+                        <span class="where-count">{{ row.count }}</span>
+                        @if (row.locked) {
+                          <span class="locked"><app-icon name="lock" class="inline-icon" />Locked</span>
+                        } @else if (row.readOnly) {
+                          <span class="locked">Read-only</span>
+                        } @else if (!p.unavailable) {
+                          <button
+                            matButton
+                            type="button"
+                            class="row-move"
+                            [attr.aria-label]="'Move copies from ' + row.name"
+                            (click)="move(row.place)"
+                          >
+                            Move
+                          </button>
+                        }
+                      </div>
+                      @if (row.excludedLine) {
+                        <p class="excluded"><app-icon name="info" class="inline-icon" />{{ row.excludedLine }}</p>
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
             <section class="section">
-              <h3>Locked in</h3>
-              <p class="help">Locked decks count copies by card name, any printing.</p>
-              <ul class="plain rows">
-                @for (row of d.lockedIn; track row.deckId) {
-                  <li>
-                    <span class="deck"
-                      ><app-icon name="lock" class="lock" />{{ row.deckName }}</span
-                    >
-                    <span class="end">{{ row.copies }}</span>
-                  </li>
-                }
-              </ul>
+              <h3>Decks that need this card</h3>
+              @if (d.decksUnreadable) {
+                <p class="muted">{{ decksUnreadableText }}</p>
+              } @else if (p.needs.length > 0) {
+                <ul class="plain rows">
+                  @for (row of p.needs; track row.deckId) {
+                    <li>
+                      <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.deckName }}</a>
+                      <span class="end">needs {{ row.missing }} more</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="muted">{{ noDecksNeed }}</p>
+              }
             </section>
           }
-          <section class="section">
-            <h3>Could fit in</h3>
-            @if (d.decksUnreadable) {
-              <p class="muted">{{ decksUnreadable }}</p>
-            } @else if (d.couldFit.length > 0) {
-              <ul class="plain rows">
-                @for (row of d.couldFit; track row.deckId) {
-                  <li>
-                    <span class="deck">{{ row.deckName }}</span>
-                    <app-ownership-chip [state]="row.state" [label]="row.label" />
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="muted">{{ d.couldFitEmpty }}</p>
-            }
-          </section>
-          <!-- Keywords (brief §5.5): hidden until the glossary exists (H-089 research, H-090 spec). -->
+          @if (keywordRows().length > 0) {
+            <section class="section">
+              <h3>Keywords</h3>
+              <app-keyword-list [rows]="keywordRows()" />
+            </section>
+          }
         </div>
+      </div>
       </div>
     }
   `,
@@ -173,12 +283,30 @@ export class CardDialog {
   private readonly ref = inject<MatDialogRef<CardDialog, CardDialogResult>>(MatDialogRef);
   private readonly injector = inject(Injector);
   private readonly printingLine = viewChild<ElementRef<HTMLElement>>('printingLine');
+  private readonly sheetBody = viewChild<ElementRef<HTMLElement>>('sheetBody');
+  private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  /** H-699 (Brief H-698): the phone bottom sheet (animated close, swipe down, head divider) and Back closing it. */
+  protected readonly sheet = new CardSheet(this.ref, () => this.report(), {
+    reopen: () => ({ kind: CARD_DIALOG_KIND, id: this.entryId() }),
+    adopt: this.data.historyToken,
+  });
 
   protected readonly titleId = CARD_DIALOG_TITLE_ID;
-  protected readonly decksUnreadable = DECKS_UNREADABLE;
+  protected readonly noDecksNeed = NO_DECKS_NEED;
+  protected readonly decksUnreadableText = DECKS_UNREADABLE;
   readonly entryId = signal(this.data.entryId);
   protected readonly detail = computed(() => this.data.detail(this.entryId()));
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));
+  /** SPEC-011 KW-030…053: rows from `PlayableCard.keywords` only; none hides the section and its heading. */
+  private readonly keywordIndex = inject(KEYWORD_INDEX);
+  protected readonly keywordRows = computed(() =>
+    cardKeywords(this.detail()?.card.card.keywords, this.keywordIndex),
+  );
+  /** H-723: the place block and sections, read from the page (so they refresh after a move). */
+  protected readonly placeDetail = computed(() => this.data.places?.(this.entryId()) ?? null);
+  protected readonly removing = signal(false);
+  protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
   protected readonly next = computed(() => this.data.neighbour(this.entryId(), 1));
 
@@ -206,20 +334,67 @@ export class CardDialog {
     });
     this.ref.disableClose = true; // Escape and backdrop go through close() to report the tile
     this.ref.backdropClick().subscribe(() => this.close());
+    // Keys from anywhere in the dialog, the container included (phones focus the container on open, Brief H-698).
+    this.ref.keydownEvents().subscribe((e) => this.onKey(e));
   }
 
+  /** Close, Escape, backdrop, swipe and Back: on phones the sheet slides away first (Brief H-698 Motion). */
   protected close(): void {
+    this.sheet.dismiss();
+  }
+
+  protected closeClicked(): void {
+    if (!this.sheet.swallowClick()) this.close();
+  }
+
+  private report(): void {
     this.ref.close({ entryId: this.entryId(), gone: false });
+  }
+
+  protected move(from: PlaceRef | null): void {
+    this.data.onMove?.(this.entryId(), from);
+  }
+
+  /** COPY-072: one copy at once; with several here, "Remove how many?" first (Brief H-707 §9, default, proposed). */
+  protected startRemove(max: number): void {
+    if (max <= 1) return this.remove(1);
+    this.removeCount.set(1);
+    this.removing.update((v) => !v);
+  }
+
+  protected remove(n: number): void {
+    this.removing.set(false);
+    this.data.onRemove?.(this.entryId(), n);
+  }
+
+  protected deleteCopies(): void {
+    this.data.onDelete?.(this.entryId());
+  }
+
+  /** H-699: a deck link closes the dialog; its history entry stays so Back reopens it. */
+  protected leave(): void {
+    this.ref.close({ entryId: this.entryId(), gone: false, navigated: true });
   }
 
   protected show(entryId: string): void {
     this.entryId.set(entryId);
+    this.removing.set(false);
     afterNextRender(() => this.printingLine()?.nativeElement.focus(), { injector: this.injector });
   }
 
+  /** Brief H-733 S6: the content enters from the side you moved to (12 px, --dur-med), the title fades; body to top. */
   protected step(dir: -1 | 1): void {
     const id = dir === -1 ? this.prev() : this.next();
-    if (id) this.entryId.set(id);
+    if (!id) return;
+    this.entryId.set(id);
+    this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
+    afterNextRender(
+      () => {
+        playEnter(this.content()?.nativeElement, { axis: 'x', shift: '--move-shift', sign: dir });
+        playEnter(this.title()?.nativeElement, { dur: '--dur-fast' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected onKey(e: KeyboardEvent): void {

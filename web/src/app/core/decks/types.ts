@@ -14,6 +14,7 @@ import type {
   FormatId,
   IsoDate,
   IsoDateTime,
+  DeckLock,
   NameLock,
   PrintingCode,
   PrintingId,
@@ -24,12 +25,14 @@ import type {
   TagTarget,
   UserDeck,
 } from '../../shared/storage/records';
+import type { PlacesView } from '../copies/types';
 import type { OwnershipState } from './tile-ownership';
 
 export type {
   CardKey,
   CollectionCard,
   DeckCard,
+  DeckLock,
   DeckLockStore,
   DeckLockV1,
   DeckSource,
@@ -43,6 +46,8 @@ export type {
   StoredCollection,
   StoredDeckLocks,
   StoredDeckLocksV1,
+  StoredFolders,
+  StoredNameLocks,
   StoredPrintingCodes,
   StoredTags,
   Tag,
@@ -100,7 +105,7 @@ export interface Printing {
   art: { thumbnailUrl: string | null; fullUrl: string | null; artist: string | null };
 }
 
-// ---- SPEC-002 v0.5 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----
+// ---- SPEC-002 v0.8 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----
 export type RegionId = string;
 export type BanKind = 'card' | 'battlefield' | 'legend';
 export interface BanEntry {
@@ -117,13 +122,20 @@ export interface BanWave {
   add: BanEntry[];
   remove: BanEntry[];
   notes?: string;
+  /**
+   * SPEC-002 v0.8 LEGAL-B11 (d), LEGAL-F05: `announced` / `effective` are placeholders (the 2v2 snapshot wave). They
+   * still order the waves, but are never shown: `banStatus` gives `waveName: null, bannedSince: null` for its names.
+   */
+  datesArePlaceholder?: boolean;
 }
 export interface BanList {
-  /** `'2v2'` is stored as data only (LEGAL-B11, SPEC-002 v0.5), never offered or evaluated. */
+  /** `'standard'` or `'2v2'` (SPEC-002 v0.8 LEGAL-F01, LEGAL-B11). */
   format: FormatId | (string & {});
   region: RegionId;
-  /** `unverified`: the 2v2 list, of which only the totals are sourced (LEGAL-B11). */
+  /** `unverified`: the 2v2 list, of which only the full list is a Rules Hub reading (LEGAL-B11). */
   status: 'verified' | 'conflict' | 'unverified';
+  /** SPEC-002 v0.8 LEGAL-F05: an `asOf` before this date is `unknown` (not evaluated); absent = covers every date. */
+  coveredFrom?: IsoDate;
   waves: BanWave[];
 }
 export interface BanListFile {
@@ -132,10 +144,15 @@ export interface BanListFile {
   lastVerified: IsoDate;
   lists: BanList[];
 }
+/**
+ * SPEC-002 LEGAL-B10. v0.8 (LEGAL-F05): `banned` by a wave with `datesArePlaceholder` has `waveName: null` and
+ * `bannedSince: null` (show "Banned" with no date); `unknown` = the list does not cover `asOf` (2v2 before 2026-11-23).
+ */
 export type BanStatus =
-  | { status: 'banned'; waveId: string; waveName: string; bannedSince: IsoDate }
+  | { status: 'banned'; waveId: string; waveName: string | null; bannedSince: IsoDate | null }
   | { status: 'upcoming'; waveId: string; waveName: string; announced: IsoDate; effective: IsoDate }
-  | { status: 'not-banned' };
+  | { status: 'not-banned' }
+  | { status: 'unknown' };
 /** The `LegalityResult` fields `summarizeDeck` reads; a full SPEC-002 `LegalityResult` fits. */
 export interface LegalityVerdict {
   verdict: 'legal' | 'illegal' | 'incomplete';
@@ -227,6 +244,12 @@ export interface DeckLockState {
 }
 export interface SharedPool {
   locksIgnored: boolean;
+  /**
+   * SPEC-015 / SPEC-005 OWN-140, OWN-141: set when the pool was built from the physical-copies `PlacesView`
+   * (`computeCopiesPool`): then `available(D, k)` = held(D, k), the copies D holds, and a deck is locked by its
+   * `DeckLock` (COPY-050). Absent = the SPEC-008 shared pool (kept for its own tests only).
+   */
+  places?: PlacesView;
   byCard: Record<CardKey, CardPool>;
   byDeck: Record<string, DeckLockState>;
 }
@@ -282,10 +305,10 @@ export type CollectionOwnership =
   | {
       status: 'unavailable';
       /**
-       * The stored locks (SHARE-053, OWN-065): a deck with a lock here keeps its lock state while
-       * ownership is unavailable. null = lock store unreadable (SHARE-061); omitted = no lock known.
+       * The stored deck locks (OWN-065, COPY-050): a deck with a lock here keeps its lock state while
+       * ownership is unavailable. null = lock store unreadable (COPY-102); omitted = no lock known.
        */
-      locks?: readonly NameLock[] | null;
+      locks?: readonly (DeckLock | NameLock)[] | null;
     };
 
 export type CardBan = BanStatus | { status: 'unknown' };
@@ -386,6 +409,8 @@ export interface DeckTileSummary {
   sourceLine: string;
   legalityVerdict: 'legal' | 'illegal' | 'incomplete';
   legalityLabel: string;
+  /** OWN-155 (H-780): false for a 2v2 deck, whose verdict and Rule check are hidden for now (no tile line, matches no legality filter). */
+  legalityShown: boolean;
   ownershipLine: string;
   ownershipFilter: OwnershipFilter;
   lockBadge: string | null;
@@ -403,6 +428,8 @@ export interface DeckTileSummary {
   pilot: string | null;
   /** DECK-091: the record has a newer `schemaVersion` than this app knows (OWN-002 "Read-only" tag). */
   readOnly: boolean;
+  /** OWN-124 (H-711): a tournament copy saved with a card change (`cardsEditedAt` set) shows the "Edited" chip. */
+  edited?: boolean;
 }
 
 /** OWN-103 ban flag counts on a deck tile. */

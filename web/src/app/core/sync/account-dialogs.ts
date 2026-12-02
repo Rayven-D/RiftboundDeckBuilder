@@ -12,11 +12,8 @@ import {
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialogActions,
   MatDialogClose,
-  MatDialogContent,
   MatDialogRef,
-  MatDialogTitle,
 } from '@angular/material/dialog';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
@@ -31,6 +28,7 @@ import {
 } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { DialogShell } from '../../shared/dialog/dialog-shell';
 
 /**
  * SPEC-010 v0.14 / v0.15 account dialogs: the username dialog (SYNC-154 prompt, SYNC-155 change / add) and Account
@@ -72,9 +70,7 @@ let usernameDialogSeq = 0;
 @Component({
   selector: 'app-username-dialog',
   imports: [
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
+    DialogShell,
     MatDialogClose,
     MatButton,
     MatFormField,
@@ -83,9 +79,7 @@ let usernameDialogSeq = 0;
     Icon,
   ],
   template: `
-    <h2 mat-dialog-title>{{ title }}</h2>
-    <form novalidate (submit)="submit($event)">
-      <mat-dialog-content>
+    <app-dialog-shell [title]="title" [form]="true" (submitted)="submit()">
         <p>{{ line }}</p>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
           <mat-label>Username</mat-label>
@@ -116,8 +110,7 @@ let usernameDialogSeq = 0;
         @if (blocker(); as b) {
           <p class="note" role="status" [id]="blockerId">{{ b }}</p>
         }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
+      <ng-container dialogActions>
         <button matButton type="button" mat-dialog-close>{{ data.mode === 'choose' ? 'Not now' : 'Cancel' }}</button>
         <button
           matButton="filled"
@@ -128,8 +121,8 @@ let usernameDialogSeq = 0;
         >
           Save
         </button>
-      </mat-dialog-actions>
-    </form>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .field { width: 100%; }
@@ -216,8 +209,7 @@ export class UsernameDialog {
     this.setError(null);
   }
 
-  protected async submit(e: Event): Promise<void> {
-    e.preventDefault();
+  protected async submit(): Promise<void> {
     if (this.blocker() || this.saving()) return; // disabledInteractive still sends the press
     // SYNC-155: saving the unchanged value just closes. Checked before the rules, so a name saved under older rules
     // (v0.14: an emoji, over 20) is never re-checked or rewritten unless the user changes it (SPEC-010 v0.15 build).
@@ -283,10 +275,9 @@ let accountInfoSeq = 0;
  */
 @Component({
   selector: 'app-account-info-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, Icon],
+  imports: [DialogShell, MatDialogClose, MatButton, Icon],
   template: `
-    <h2 mat-dialog-title>{{ text.title }}</h2>
-    <mat-dialog-content>
+    <app-dialog-shell [title]="text.title">
       <section class="row" [attr.aria-labelledby]="usernameHeadingId">
         <h3 class="label" [id]="usernameHeadingId">Username</h3>
         <div class="username-line">
@@ -331,10 +322,10 @@ let accountInfoSeq = 0;
           <p class="hint" role="status" [id]="offlineId">{{ offline }}</p>
         }
       </section>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Close</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" mat-dialog-close>Close</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }

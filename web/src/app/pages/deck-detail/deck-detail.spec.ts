@@ -12,17 +12,22 @@ import { Subject, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { CardData, CatalogResult } from '../../core/cards/card-data';
 import { lock, makeDeck, makeInput } from '../../core/decks/engine-fixtures';
-import type { NameLock, TournamentDeckSource, UserDeck } from '../../core/decks';
+import type { CollectionCatalogView, NameLock, TournamentDeckSource, UserDeck } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
+import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, deckOf, formatInput } from '../../shared/deck-detail/format-fixtures';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
-import { AppStores } from '../../core/storage/app-stores';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
+import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
 import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
+import { COPIES_UNREADABLE } from '../../core/copies/copies.service';
+import { Wishlist } from '../../core/wishlist/wishlist.service';
+import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 interface Setup {
@@ -36,6 +41,10 @@ interface Setup {
   catalogError?: boolean;
   device?: Record<string, string>;
   raw?: Record<string, string>;
+  /** H-720: the catalog the page loads (default DETAIL_CATALOG). */
+  catalog?: CollectionCatalogView;
+  /** H-720: SPEC-002 data (ban list and formats); default: not loaded. */
+  legality?: LegalityData;
 }
 
 const TOURNAMENT: TournamentDeckSource = {
@@ -68,9 +77,10 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [detailDeck()]) await stores.raw.decks.put(d);
-  if (s.owned !== null) await stores.raw.collection.save(makeInput(DETAIL_CATALOG, { owned: s.owned ?? DETAIL_OWNED }).collection);
+  const catalog = s.catalog ?? DETAIL_CATALOG;
+  if (s.owned !== null) await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? DETAIL_OWNED }).collection);
   if (s.locks || s.nameLocks)
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: [...(s.locks ?? []).flatMap((id) => lock(id)), ...(s.nameLocks ?? [])] });
+    await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: [...(s.locks ?? []).flatMap((id) => lock(id)), ...(s.nameLocks ?? [])] });
   if (s.corruptCollection) backend.set(STORAGE_KEYS.collection, '{not json');
   for (const [k, v] of Object.entries(s.raw ?? {})) backend.set(k, v);
   device = { ...(s.device ?? {}) };
@@ -81,9 +91,10 @@ async function setup(url: string, s: Setup = {}) {
   });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
-    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog: DETAIL_CATALOG }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: DETAIL_CATALOG }),
-    loadBans: async () => null,
+    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
+    loadBans: async () => s.legality?.bans ?? null,
+    loadLegalityData: async () => s.legality ?? null,
   };
   let n = 0;
   TestBed.configureTestingModule({
@@ -141,7 +152,7 @@ describe('Deck detail (H-254)', () => {
   });
 
   describe('header (OWN-010, OWN-101)', () => {
-    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list and More (no Edit cards)', async () => {
+    it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list, Edit cards (H-711, OWN-122) and More', async () => {
       const deck = { ...detailDeck(), notes: 'Budget list, swap the sideboard later.' };
       const h = await setup(URL_, { decks: [deck] });
       expect(q(h, 'a.back')!.getAttribute('href')).toBe('/decks');
@@ -156,8 +167,8 @@ describe('Deck detail (H-254)', () => {
       await openMissing(h);
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
-      expect(root(h).textContent).not.toMatch(/Edit cards/);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
+      expect(text(q(h, '.title-row button.edit-cards'))).toBe('Edit cards'); // DECK-080 active again (v0.19)
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
     });
 
@@ -201,7 +212,10 @@ describe('Deck detail (H-254)', () => {
       const h = await setup(URL_, { corruptCollection: true });
       expect(text(q(h, '.banner[role="alert"]'))).toBe('Ownership unavailable: your collection could not be read.');
       expect(text(q(h, '.copies'))).toBe('Ownership unavailable');
-      expect(root(h).textContent).not.toMatch(/%/);
+      // No completion percentage anywhere (the Deck stats' domain percentages, H-730, are not ownership figures).
+      const page = root(h).cloneNode(true) as HTMLElement;
+      page.querySelector('app-deck-stats-compact')?.remove();
+      expect(page.textContent).not.toMatch(/%/);
       expect(qa(h, 'app-ownership-chip')).toHaveLength(0);
       expect(text(q(h, '#zone-main'))).toBe('Main Deck · 6 cards');
       expect(q(h, '.split-main')).toBeNull(); // OWN-116: Copy missing list hidden
@@ -500,13 +514,16 @@ describe('Deck detail (H-254)', () => {
       expect(header.querySelector('.header-top > .actions')).toBeNull(); // H-669: Copy missing list moved to the Missing panel
       expect(main.nextElementSibling).toBeNull();
       for (const sel of ['.deck-name', '.meta', '.summary']) expect(main.querySelector(sel)).not.toBeNull();
-      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → More (H-668) → status.
+      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → Edit cards (H-711, OWN-122,
+      // before More) → More (H-668) → status → the Deck stats card's Expand (RJ 2026-12-01).
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Decks', 'Lock deck', 'More actions', 'Rule check']);
+      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check', 'Expand']);
       // H-662: the toggle sits in the title row right after the name; H-668: More is the row's last item.
       const titleRow = main.querySelector('.title-row')!;
-      expect(titleRow.firstElementChild!.matches('h1.deck-name')).toBe(true);
-      expect(titleRow.querySelector('h1 + app-lock-actions.variant-icon + button.more')).not.toBeNull();
+      // H-720 (OWN-149 (a)): the name and the main-format label share the title side, the label after the h1.
+      expect(titleRow.firstElementChild!.matches('.deck-title')).toBe(true);
+      expect(titleRow.querySelector('.deck-title > h1.deck-name + .deck-format')).not.toBeNull();
+      expect(titleRow.querySelector('.deck-title + app-lock-actions.variant-icon + button.edit-cards + button.more')).not.toBeNull();
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 
@@ -537,7 +554,7 @@ describe('Deck detail (H-254)', () => {
       const size = cssRules((s) => s.trim() === '.more');
       expect(size.map((r) => [r.media, r.style.getPropertyValue('width'), r.style.getPropertyValue('height')])).toEqual([[null, '44px', '44px']]);
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
     });
 
     describe('H-668 long names: two lines, then an ellipsis; a clamped name can be expanded', () => {
@@ -632,23 +649,20 @@ describe('Deck detail (H-254)', () => {
       });
     });
 
-    it('H-461 (A13): both halves of Copy missing list are 44px tall on phones / touch (header split and the Missing copy), 40px on desktop', async () => {
+    it('H-461 (A13): both halves of Copy missing list are 44px tall on phones / touch (and, since H-729, at every width beside Add to wishlist)', async () => {
       const phone = await setup(URL_, { width: 'phone' });
       expect(q(phone, '.split-main')).toBeNull(); // the phone shows the copy button under the Missing list
       expect(q(phone, 'app-deck-missing .copy-main')).not.toBeNull();
-      const PHONE_OR_TOUCH = (m: string | null) => !!m && m.includes('pointer: coarse') && m.includes('max-width: 39.99rem');
-      // H-669: the header split button is gone; one copy control (app-deck-missing) at every width.
-      for (const [main, more] of [['copy-main', 'copy-more']]) {
-        const height = (cls: string, prop: string) =>
-          cssRules((s) => targets(s, cls))
-            .filter((r) => PHONE_OR_TOUCH(r.media))
-            .map((r) => r.style.getPropertyValue(prop).trim())
-            .find((v) => v !== '');
-        expect(height(main, '--mat-button-outlined-container-height')).toBe('44px');
-        expect(height(more, 'height')).toBe('44px');
-        // Desktop / fine pointer: no top-level height override on the main half (Material's 40px).
-        expect(cssRules((s) => targets(s, main)).filter((r) => r.media === null && r.style.getPropertyValue('--mat-button-outlined-container-height'))).toHaveLength(0);
-      }
+      // H-669: one copy control (app-deck-missing) at every width. H-729 (OWN-152, Brief H-708 §5): it is the same size
+      // as Add to wishlist, 44px high, with no media condition.
+      const height = (cls: string, prop: string) =>
+        cssRules((s) => targets(s, cls))
+          .filter((r) => r.media === null)
+          .map((r) => r.style.getPropertyValue(prop).trim())
+          .find((v) => v !== '');
+      expect(height('copy-main', '--mat-button-outlined-container-height')).toBe('44px');
+      expect(height('wishlist-add', '--mat-button-outlined-container-height')).toBe('44px');
+      expect(height('copy-more', 'height')).toBe('44px');
     });
 
     it('OWN-113: the dialog follows the deck and closes with "This card is no longer in this deck." when its card leaves', async () => {
@@ -734,7 +748,7 @@ describe('Deck detail (H-254)', () => {
       expect(stored).toMatchObject({ name: 'Kennen budget', notes: 'Budget list', schemaVersion: 1 });
       expect(JSON.stringify(stored.source)).toBe(JSON.stringify(TOURNAMENT));
       expect(stored.updatedAt > deck.updatedAt).toBe(true);
-      expect((await stores.locks.load())!.locks).toEqual(lock(DETAIL_DECK_ID));
+      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, lockedAt: '2026-11-23T10:00:00Z' }]);
       expect(text(q(h, 'h1'))).toBe('Kennen budget');
       expect(text(q(h, '.description-text'))).toBe('Budget list');
       expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in · 100%, 100 percent');
@@ -753,6 +767,7 @@ describe('Deck detail (H-254)', () => {
         ['Download .txt', false],
         ['Duplicate', true],
         ['Rename', true],
+        ['Version history', undefined], // OWN-127 / DECK-139: a link, open on a read-only deck too
         ['Delete', true],
       ]);
       await openMissing(h);
@@ -765,12 +780,14 @@ describe('Deck detail (H-254)', () => {
       menuItem('Duplicate').click();
       await settle(h, 10);
       expect(TestBed.inject(Router).url).toBe(URL_);
-      expect(snack()).toBe('Deck duplicated.');
-      expect(text(snackAction())).toBe('Open');
+      // H-722 (COPY-038, OWN-146): the copy takes its own free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
+      expect(snack()).toMatch(/^Deck duplicated\. \d+ copies moved in from Card Inbox\.$/);
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button'));
+      expect(buttons.map((b) => text(b))).toEqual(['Open', 'Undo']);
       const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;
       expect(copy.duplicatedFrom).toBe(DETAIL_DECK_ID);
       expect([...new Set((await stores.locks.load())!.locks.map((l) => l.deckId))]).toEqual([DETAIL_DECK_ID]);
-      snackAction()!.click();
+      buttons[0].click();
       await settle(h);
       expect(TestBed.inject(Router).url).toBe(`/decks/${copy.id}`);
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo (copy)');
@@ -831,12 +848,45 @@ describe('Deck detail (H-254)', () => {
       expect((await stores.locks.load())!.locks).toEqual(before);
     });
 
-    it('OWN-117: Rule check opens a dialog listing what was not checked', async () => {
+    it('SPEC-005 OWN-127 AC 52 (H-712): More lists Version history on a locked deck too, and it opens /decks/:id/history', async () => {
+      const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
+      await openMore(h);
+      const item = menuItem('Version history');
+      expect(item).toBeTruthy();
+      expect(item.getAttribute('aria-disabled')).not.toBe('true');
+      item.click();
+      await settle(h, 10);
+      expect(TestBed.inject(Router).url).toBe(`/decks/${DETAIL_DECK_ID}/history`);
+      expect(text(q(h, 'h1'))).toBe('Version history');
+    });
+
+    it('SPEC-006 DECK-138 AC 56 (H-712): a deck with 4 versions is deleted and Undo brings its 4 versions back', async () => {
+      let deck: UserDeck = { ...detailDeck(), history: initialHistory('imported', '2026-11-22T10:00:00.000Z') };
+      for (let i = 1; i <= 3; i++) {
+        const next = { ...deck, main: deck.main.slice(0, deck.main.length - 1) };
+        deck = { ...next, history: withNewVersion(deck, next, { savedAt: `2026-11-22T1${i}:00:00.000Z`, kind: 'edit' }) };
+      }
+      expect(keptVersions(deck)).toEqual([4, 3, 2, 1]);
+      const h = await setup(URL_, { decks: [deck] });
+      await openMore(h);
+      menuItem('Delete').click();
+      await settle(h);
+      Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+      await settle(h, 10);
+      expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull(); // the history left with the deck
+      snackAction()!.click();
+      await settle(h, 10);
+      const back = (await stores.decks.get(DETAIL_DECK_ID))!;
+      expect(keptVersions(back)).toEqual([4, 3, 2, 1]);
+      expect(back.history).toEqual(deck.history);
+    });
+
+    it('OWN-117 / OWN-151: Rule check opens "Rule check: Standard" listing what was not checked (no rules data loaded)', async () => {
       const h = await setup(URL_);
       q(h, '.meta button')!.click();
       await settle(h);
-      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check');
-      expect(text(dialogEl())).toContain("The deck rules aren't checked in this version of Rift Builder yet.");
+      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
+      expect(text(dialogEl())).toContain("The ban list couldn't load, so banned cards can't be checked.");
     });
   });
 
@@ -931,7 +981,7 @@ describe('Deck detail (H-254)', () => {
       await settle(h);
       expect(dialogEl()).toBeNull();
       expect((await stores.locks.load())!.locks).toEqual([]);
-      expect(snack()).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+      expect(snack()).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053 (H-722)
       expect(text(snackAction())).toBe('OK'); // H-680: no Undo, so only OK
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('false');
       expect(text(q(h, '.copies'))).toBe('23 of 23 copies available · 100%, 100 percent');
@@ -1013,7 +1063,7 @@ describe('Deck detail (H-254)', () => {
       desc.dispatchEvent(new Event('input'));
       Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Save')!.click();
       await settle(h, 10);
-      expect((await stores.locks.load())!.locks).toEqual(lock(DETAIL_DECK_ID));
+      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, lockedAt: '2026-11-23T10:00:00Z' }]);
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('true');
       expect(headerText(h)).not.toContain('Locked in on');
 
@@ -1252,8 +1302,8 @@ describe('Deck detail (H-254)', () => {
       const head = q(h, '.tabpanel app-deck-missing .missing-head')!;
       expect(text(head.querySelector('h2'))).toBe('Missing · 11 copies');
       const order = Array.from(head.children).map((c) => c.tagName.toLowerCase() + '.' + c.className.split(' ')[0]);
-      expect(order).toEqual(['h2.missing-title', 'div.copy']);
-      expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options']);
+      expect(order).toEqual(['h2.missing-title', 'div.actions']);
+      expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options', 'Add missing cards to wishlist']);
       const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title'))[0].style;
       expect([st.getPropertyValue('display'), st.getPropertyValue('justify-content')]).toEqual(['flex', 'space-between']);
       expect(qa(h, '.tabpanel .copy-main')).toHaveLength(1);
@@ -1273,172 +1323,250 @@ describe('Deck detail (H-254)', () => {
     });
   });
 
-  describe('H-665 card-name locks on Deck detail (SPEC-008 SHARE-080…094, ACs 25 to 35; SPEC-005 OWN-121, AC 41)', () => {
-    // Tempo needs Lightning Rush ×3 and Gust ×2, both fully owned (SPEC-005 AC 41's Hextech Ray / Gust example).
-    const tempo = () =>
-      makeDeck(DETAIL_DECK_ID, 'Kennen Tempo', {
-        main: [
-          ['Lightning Rush', 3],
-          ['The Empyrean', 2],
-        ],
-      });
-    const owned = { 'Lightning Rush': 3, 'The Empyrean': 2 };
-    const ray = (at = '2026-11-26T10:00:00Z') => ({ deckId: DETAIL_DECK_ID, cardKey: 'lightning rush', lockedAt: at });
-    const toggle = (h: RouterTestingHarness) => root(h).querySelector<HTMLButtonElement>('.title-row app-lock-actions button.lock-toggle')!;
-    const nameButton = () => document.querySelector<HTMLButtonElement>('mat-dialog-container app-name-lock-action button')
-      ?? document.querySelector<HTMLButtonElement>('app-name-lock-action button');
-    const open = async (h: RouterTestingHarness, id: string) => {
-      tile(h, id).click();
+  // H-721: the H-665 card-name lock tests (SPEC-008 SHARE-080…094, OWN-121) are gone with the per-name locks
+  // (SPEC-015 COPY-050, SPEC-005 OWN-144: locks are per deck only).
+  describe('formats (H-720: SPEC-005 OWN-149…151, ACs 65 to 67; SPEC-002 LEGAL-F08)', () => {
+    const at = (iso: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${iso}T12:00:00`));
+    };
+    afterEach(() => vi.useRealTimers());
+    /** A fresh page on `deck` (a second call in one test starts a new test module: the "after" state of AC 65, 67). */
+    const open = (deck: UserDeck) => {
+      TestBed.resetTestingModule();
+      return setup(`/decks/${deck.id}`, { decks: [deck], catalog: FORMAT_CATALOG, legality: FORMAT_DATA, owned: {} });
+    };
+    const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
+
+    it('SPEC-005 AC 76 (OWN-155 (a), (c)): a Standard deck shows label "Standard", the Standard verdict, Rule check, Standard Banned chip and no 2v2 text or chip', async () => {
+      at('2026-11-28');
+      const h = await open(FORMAT_DECK);
+      expect(text(q(h, '.deck-format'))).toBe('Format: Standard');
+      expect(text(q(h, '.legality'))).toBe('Not legal in Standard today');
+      expect(qa(h, '.meta .format-chip')).toHaveLength(0);
+      expect(text(root(h))).not.toContain('2v2');
+      expect(Array.from(qa(h, '.meta button')).map(text)).toEqual(['Rule check']);
+      expect(banOn(h, 'fight or flight')).toBe('Banned since Mar 31, 2026');
+    });
+
+    it('SPEC-005 AC 77 (OWN-155 (a), (c)): a 2v2 deck shows label "2v2" and no verdict, Rule check, chip or ban chip, at any date', async () => {
+      const deck = deckOf(formatInput([{ name: 'Stealthy Pursuer', qty: 3 }]), { format: '2v2' });
+      for (const day of ['2026-11-28', '2026-11-20']) {
+        at(day);
+        const h = await open(deck);
+        expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
+        expect(q(h, '.legality')).toBeNull();
+        expect(qa(h, '.meta button')).toHaveLength(0);
+        expect(qa(h, '.format-chip')).toHaveLength(0);
+        expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
+        expect(banOn(h, 'stealthy pursuer')).toBeNull();
+        expect(text(root(h))).not.toContain("The ban list couldn't load");
+      }
+      at('2026-11-28');
+      const h = await open({ ...FORMAT_DECK, format: '2v2' });
+      expect(banOn(h, 'fight or flight')).toBeNull();
+    });
+  });
+
+  describe('Add to wishlist (H-729, OWN-152, WISH-050…056)', () => {
+    const JINX_ID = '0b7c0000-0000-4000-8000-0000000000c1';
+    const twoRush = (id: string, name: string) => makeDeck(id, name, { main: [['Lightning Rush', 2]] });
+    const addButton = (h: RouterTestingHarness) => q(h, '[data-test="add-to-wishlist"]');
+    const wishes = async () => ((await stores.wishlist.load())?.entries ?? []).map((e) => [e.cardKey, e.want, e.anyPrinting]);
+    const press = async (h: RouterTestingHarness) => {
+      addButton(h)!.click();
       await settle(h);
     };
 
-    it('SPEC-005 AC 41 / SPEC-008 AC 35 (SHARE-094, OWN-121): a locked name\'s tile and row show only a small lock icon and "3 of 3 locked in"; no Lock button on them; the accessible name adds "Locked in this deck"', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, nameLocks: [ray()], width: 'phone' });
-      const lr = tile(h, 'main:lightning rush');
-      expect(lr.querySelector('[data-name-lock]')).not.toBeNull();
-      expect(text(lr.querySelector('app-ownership-chip'))).toBe('3 of 3 locked in');
-      expect(lr.getAttribute('aria-label')).toBe('Lightning Rush, Main Deck, 3 of 3 locked in, Locked in this deck, ban status unknown');
-      expect(lr.querySelector('button, app-name-lock-action')).toBeNull();
-      expect(text(lr)).not.toMatch(/Locked in this deck|Lock these|Unlock these/);
-      const emp = tile(h, 'main:the empyrean');
-      expect(emp.querySelector('[data-name-lock]')).toBeNull();
-      expect(text(emp.querySelector('app-ownership-chip'))).toBe('2 of 2 available');
-      // The deck is not locked: the header toggle is open, no badge, never "cards short".
-      expect(toggle(h).getAttribute('aria-label')).toBe('Lock deck');
-      expect(q(h, 'app-lock-badge')).toBeNull();
-      expect(root(h).textContent).not.toContain('cards short');
-      expect(qa(h, 'app-name-lock-action')).toHaveLength(0); // the control is only in the dialog / panel
-      // List view: the same icon, no other lock text.
-      qa(h, '.view-toggle button')[1].click();
+    it('SPEC-005 AC 68 / OWN-152 (b), (c), (e) / WISH-050…054: one press adds, a second adds nothing, a second deck sums to Want 4; the deck is unchanged', async () => {
+      const decks = [twoRush(JINX_ID, 'Jinx Aggro'), twoRush(DETAIL_DECK_ID, 'Kennen Tempo')];
+      const h = await setup(`/decks/${JINX_ID}`, { decks, owned: {} });
+      await openMissing(h);
+      const deckBefore = backend.get(`${STORAGE_KEYS.deckPrefix}${JINX_ID}`);
+      const foldersBefore = backend.get(STORAGE_KEYS.folders);
+      const button = addButton(h)!;
+      expect(text(button)).toBe('Add to wishlist');
+      expect(button.getAttribute('aria-label')).toBe('Add missing cards to wishlist');
+      expect(button.getAttribute('aria-disabled')).not.toBe('true');
+      // OWN-152 (a): on the Missing heading row, after Copy missing list.
+      expect(button.closest('.missing-head')).not.toBeNull();
+      expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
+      await press(h);
+      expect(dialogEl()).toBeNull(); // WISH-050: no dialog
+      expect(snack()).toBe('Added 2 copies of 1 card to your wishlist.');
+      expect(text(snackAction())).toBe('Undo');
+      expect(await wishes()).toEqual([['lightning rush', 2, true]]);
+      await press(h);
+      expect(snack()).toBe('Your wishlist already has every missing card from Jinx Aggro.');
+      expect(await wishes()).toEqual([['lightning rush', 2, true]]);
+      expect(backend.get(`${STORAGE_KEYS.deckPrefix}${JINX_ID}`)).toBe(deckBefore);
+      expect(backend.get(STORAGE_KEYS.folders)).toBe(foldersBefore);
+      await h.navigateByUrl(URL_);
       await settle(h);
-      expect(tile(h, 'main:lightning rush').querySelector('[data-name-lock]')).not.toBeNull();
-      expect(tile(h, 'main:the empyrean').querySelector('[data-name-lock]')).toBeNull();
+      await openMissing(h);
+      await press(h);
+      expect(await wishes()).toEqual([['lightning rush', 4, true]]);
     });
 
-    it('SPEC-008 AC 25 / SHARE-082: "Lock these copies" in the card dialog stores one NameLock with no confirmation and no snack bar; the control then reads "Unlock these copies"', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, width: 'phone' });
-      const major = vi.spyOn(TestBed.inject(AppStores), 'majorAction');
-      await open(h, 'main:lightning rush');
-      expect(text(nameButton())).toBe('Lock these copies');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, cardKey: 'lightning rush', lockedAt: expect.any(String) }]);
-      expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1); // no confirmation on top
-      expect(snack()).toBeNull();
-      expect(text(nameButton())).toBe('Unlock these copies');
-      expect(major).toHaveBeenCalledTimes(1); // SYNC-126 (a) 6
-      expect(text(dialogEl())).toContain('Locked in by this deck: 3');
+    it('SPEC-016 AC 6 / WISH-051 / WISH-054 (a), (c): a free copy is left out and said so; Undo takes back what the press added', async () => {
+      const h = await setup(URL_, { decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')], owned: { 'Lightning Rush': 1 } });
+      await openMissing(h);
+      await press(h);
+      expect(snack()).toBe(
+        "Added 1 copy of 1 card to your wishlist. 1 missing copy wasn't added because you already have it free.",
+      );
+      expect(await wishes()).toEqual([['lightning rush', 1, true]]);
+      snackAction()!.click();
+      await settle(h);
+      expect(await wishes()).toEqual([]);
     });
 
-    it('SPEC-008 AC 27 / SHARE-083 / SHARE-029 (a): locking the last open name locks the deck: closed toggle, "Kennen Tempo is locked in."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, nameLocks: [ray()], width: 'phone' });
-      await open(h, 'main:the empyrean');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is locked in.');
-      expect(toggle(h).getAttribute('aria-label')).toBe('Unlock deck');
-      expect(toggle(h).getAttribute('aria-pressed')).toBe('true');
+    it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a complete deck has no button', async () => {
+      const h = await setup(URL_, { owned: DETAIL_ALL_OWNED });
+      await openMissing(h);
+      expect(addButton(h)).toBeNull();
     });
 
-    it('SPEC-008 AC 29 / SHARE-085: unlocking one name of a locked deck: "Kennen Tempo is no longer fully locked.", the deck opens, the other name keeps its lock', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned, locks: [DETAIL_DECK_ID], width: 'phone' });
-      expect(toggle(h).getAttribute('aria-label')).toBe('Unlock deck');
-      await open(h, 'main:the empyrean');
-      expect(text(nameButton())).toBe('Unlock these copies');
-      nameButton()!.click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is no longer fully locked.');
-      expect((await stores.locks.load())!.locks.map((l) => l.cardKey)).toEqual(['lightning rush']);
-      expect(toggle(h).getAttribute('aria-label')).toBe('Lock deck');
-      expect(tile(h, 'main:lightning rush').querySelector('[data-name-lock]')).not.toBeNull();
-      expect(tile(h, 'main:the empyrean').querySelector('[data-name-lock]')).toBeNull();
+    it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a read-only deck missing 1 card shows the button and it works', async () => {
+      const newer = { ...makeDeck(DETAIL_DECK_ID, 'Kennen Tempo', { main: [['Lightning Rush', 1]] }), schemaVersion: 2 };
+      const key = `${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`;
+      const record = JSON.stringify(newer);
+      const h = await setup(URL_, { decks: [], owned: {}, raw: { [key]: record } });
+      expect(q(h, '#edit-cards-reason')).not.toBeNull(); // read-only
+      await openMissing(h);
+      await press(h);
+      expect(snack()).toBe('Added 1 copy of 1 card to your wishlist.');
+      expect(await wishes()).toEqual([['lightning rush', 1, true]]);
+      expect(backend.get(key)).toBe(record);
     });
 
-    it('SPEC-008 AC 28 / SHARE-084: the deck toggle on a locked deck removes only that deck\'s name locks; another deck keeps its own', async () => {
-      const other = makeDeck('0b7c0000-0000-4000-8000-0000000000a2', 'Kennen Aggro', { main: [['Lightning Rush', 2]] });
-      const h = await setup(URL_, {
-        decks: [tempo(), other],
-        owned: { ...owned, 'Lightning Rush': 5 },
-        locks: [DETAIL_DECK_ID],
-        nameLocks: [{ deckId: other.id, cardKey: 'lightning rush', lockedAt: '2026-11-26T09:00:00Z' }],
-        width: 'phone',
+    it('H-758 / WISH-052 / WISH-043: a read-only deck keeps what it added through another deck, the stepper, a Printing change and an import', async () => {
+      const RO_ID = '0b7c0000-0000-4000-8000-0000000000c2';
+      const newer = { ...makeDeck(RO_ID, 'Newer Deck', { main: [['Lightning Rush', 1]] }), schemaVersion: 2 };
+      const h = await setup(`/decks/${RO_ID}`, {
+        decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')],
+        owned: {},
+        raw: { [`${STORAGE_KEYS.deckPrefix}${RO_ID}`]: JSON.stringify(newer) },
       });
-      toggle(h).click();
-      await settle(h, 10);
-      expect(snack()).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
-      expect((await stores.locks.load())!.locks).toEqual([{ deckId: other.id, cardKey: 'lightning rush', lockedAt: '2026-11-26T09:00:00Z' }]);
-    });
-
-    it('SPEC-008 AC 26 / SHARE-081 / H-670: a name that is not fully available is not locked: the reason is visible text tied to the control, and a press shows "Can\'t lock. Missing 1 copy."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned: { 'Lightning Rush': 2, 'The Empyrean': 2 }, width: 'phone' });
-      await open(h, 'main:lightning rush');
-      const b = nameButton()!;
-      expect(b.getAttribute('aria-disabled')).toBeNull(); // H-670: operable, the notice is the feedback
-      const reason = document.getElementById(b.getAttribute('aria-describedby')!);
-      expect(text(reason)).toBe('Lock needs every copy available: 2 of 3');
-      b.click();
-      await settle(h, 6);
-      expect(snack()).toBe("Can't lock. Missing 1 copy.");
-      expect((await stores.locks.load())?.locks ?? []).toEqual([]);
-      expect(text(nameButton())).toBe('Lock these copies');
-    });
-
-    it('H-670 plural: a name missing 3 copies reads "Can\'t lock. Missing 3 copies."', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned: { 'The Empyrean': 2 }, width: 'phone' });
-      await open(h, 'main:lightning rush');
-      nameButton()!.click();
-      await settle(h, 6);
-      expect(snack()).toBe("Can't lock. Missing 3 copies.");
-      expect(await stores.locks.load()).toBeNull();
-    });
-
-    describe('H-675 AC 40 / AC 41: the card dialog Lock control answers a blocked reason with "Cannot lock. <reason>."', () => {
-      const press = async (h: RouterTestingHarness, expected: string) => {
-        await open(h, 'main:lightning rush');
-        const b = nameButton()!;
-        expect(b.getAttribute('aria-disabled')).toBe('true');
-        expect(text(document.getElementById(b.getAttribute('aria-describedby')!))).toBe(expected);
-        b.click();
-        await settle(h, 6);
+      const visit = async (url: string) => {
+        await h.navigateByUrl(url);
+        await settle(h);
+        await openMissing(h);
+        await press(h);
       };
+      await openMissing(h);
+      await press(h);
+      await visit(URL_);
+      expect(await wishes()).toEqual([['lightning rush', 3, true]]);
+      await visit(`/decks/${RO_ID}`);
+      expect(snack()).toBe('Your wishlist already has every missing card from Newer Deck.');
+      expect(await wishes()).toEqual([['lightning rush', 3, true]]);
 
-      it('H-675 read-only deck: notice "Can’t lock. This deck is read-only", nothing locked', async () => {
-        const raw = { [`${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`]: JSON.stringify({ ...tempo(), schemaVersion: 2 }) };
-        const h = await setup(URL_, { decks: [], raw, owned, width: 'phone' });
-        await press(h, 'This deck is read-only');
-        expect(snack()).toBe("Can't lock. This deck is read-only.");
-        expect(await stores.locks.load()).toBeNull();
-      });
-
-      it('H-675 AC 40 locks unreadable: notice "Can’t lock. Locked decks could not be read", the record is unchanged', async () => {
-        const raw = { [STORAGE_KEYS.locks]: JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }) };
-        const h = await setup(URL_, { decks: [tempo()], owned, raw, width: 'phone' });
-        await press(h, 'Locked decks could not be read');
-        expect(snack()).toBe("Can't lock. Locked decks could not be read.");
-        expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
-      });
-
-      it('H-675 AC 41 saving: the control is aria-disabled and a press shows no notice', async () => {
-        const h = await setup(URL_, { decks: [tempo()], owned, width: 'phone' });
-        await open(h, 'main:lightning rush');
-        let release!: () => void;
-        vi.spyOn(stores.locks, 'save').mockImplementation(() => new Promise<void>((r) => (release = r)));
-        nameButton()!.click();
-        await settle(h, 3);
-        expect(nameButton()!.getAttribute('aria-disabled')).toBe('true');
-        document.querySelectorAll('mat-snack-bar-container').forEach((n) => n.remove());
-        nameButton()!.click();
-        await settle(h, 3);
-        expect(snack()).toBeNull();
-        release();
-        await settle(h, 3);
-      });
+      const wishlist = TestBed.inject(Wishlist);
+      const entry = async () => (await stores.wishlist.load())!.entries[0];
+      const { id } = await entry();
+      await wishlist.setWant(id, 4);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
+      const printingId = DETAIL_CATALOG.cards['lightning rush'].defaultPrintingId;
+      await wishlist.setPrinting(id, printingId);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
+      await wishlist.setPrinting(id, 'any');
+      const before = await stores.collection.load();
+      const after = makeInput(DETAIL_CATALOG, { owned: { 'Lightning Rush': 1 } }).collection;
+      await wishlist.applyImport(stores, before, after, null, await stores.decks.list(), DETAIL_CATALOG);
+      expect((await entry()).want).toBe(3);
+      expect((await entry()).fromDecks[RO_ID]).toBe(1);
     });
 
-    it('SHARE-094 (a) desktop: the per-name control is in the Card tab of the panel too, and only there', async () => {
-      const h = await setup(URL_, { decks: [tempo()], owned });
-      expect(qa(h, '.tabpanel app-name-lock-action')).toHaveLength(1);
-      expect(qa(h, 'app-deck-card-tile app-name-lock-action, app-deck-card-row app-name-lock-action')).toHaveLength(0);
+    it('SPEC-005 AC 69 / WISH-055 / WISH-083: an unreadable wishlist keeps the button focusable; a press says why and writes nothing', async () => {
+      const record = JSON.stringify({ schemaVersion: 2, updatedAt: '', entries: [] });
+      const h = await setup(URL_, { raw: { [STORAGE_KEYS.wishlist]: record } });
+      await openMissing(h);
+      expect(addButton(h)!.getAttribute('aria-disabled')).toBe('true');
+      expect(addButton(h)!.hasAttribute('disabled')).toBe(false);
+      await press(h);
+      expect(snack()).toBe("Your wishlist couldn't be read, so cards can't be added right now.");
+      expect(backend.get(STORAGE_KEYS.wishlist)).toBe(record);
     });
+
+    it('WISH-055: unreadable folders give the COPY-026 reason and write nothing', async () => {
+      const h = await setup(URL_, { raw: { [STORAGE_KEYS.folders]: '{not json' } });
+      await openMissing(h);
+      expect(addButton(h)!.getAttribute('aria-disabled')).toBe('true');
+      await press(h);
+      expect(snack()).toBe(COPIES_UNREADABLE);
+      expect(backend.get(STORAGE_KEYS.wishlist) ?? null).toBeNull();
+    });
+
+    it('OWN-152 (a): below 64rem the button sits under the missing list, after Copy missing list', async () => {
+      const h = await setup(URL_, { width: 'phone' });
+      const button = q(h, '.missing-flow [data-test="add-to-wishlist"]')!;
+      expect(button.closest('.missing-head')).toBeNull();
+      expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
+    });
+  });
+});
+
+describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; header card RJ 2026-12-01)', () => {
+  const STATS_URL = '/decks/deck-stats-fixture';
+  const statsSetup = (s: Setup = {}) => setup(STATS_URL, { decks: [statsFixtureDeck()], catalog: statsFixtureCatalog(), owned: {}, ...s });
+  const card = (h: RouterTestingHarness) => q(h, 'app-deck-stats-compact')!;
+  const expand = async (h: RouterTestingHarness) => {
+    card(h).querySelector<HTMLButtonElement>('.expand')!.click();
+    await settle(h);
+    return dialogEl()!.querySelector<HTMLElement>('app-deck-stats')!;
+  };
+
+  for (const width of ['desktop', 'tablet', 'phone'] as const) {
+    it(`RJ 2026-12-01: a compact Deck stats card in the header; Expand opens the full stats in a dialog (${width})`, async () => {
+      const h = await statsSetup({ width });
+      expect(q(h, '.header-body app-deck-stats-compact')).not.toBeNull();
+      expect(q(h, 'app-deck-stats')).toBeNull(); // no full section on the page any more
+      expect(text(card(h).querySelector('h2'))).toBe('Deck stats');
+      expect(text(card(h).querySelector('.line'))).toBe('13 cards · Average might 2.2');
+      expect(card(h).querySelectorAll('.bars .col').length).toBe(9);
+      const full = await expand(h);
+      expect(text(dialogEl()!.querySelector('h2'))).toBe('Deck stats');
+      expect(full.querySelectorAll('.chart .col').length).toBe(9);
+      expect(text(full.querySelector('.might-value'))).toBe('2.2');
+      expect(text(full.querySelector('.list-head'))).toBe('13 cards');
+      expect(full.querySelector('.disclosure')).toBeNull();
+    });
+  }
+
+  it('the card sits in the header, after the deck info and before the section bar', async () => {
+    const h = await statsSetup();
+    const info = q(h, '.header-info')!;
+    const bar = q(h, '.deck-bar')!;
+    expect(info.compareDocumentPosition(card(h)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card(h).compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(q(h, '.panel app-deck-stats-compact')).toBeNull();
+  });
+
+  it('OWN-129 / AC 58 the stats still show while ownership is unavailable', async () => {
+    const h = await statsSetup({ corruptCollection: true });
+    expect(text(card(h).querySelector('.line'))).toBe('13 cards · Average might 2.2');
+  });
+
+  it('OWN-137 (b) card data not loaded: the stats say the card data is not loaded', async () => {
+    const h = await statsSetup({ catalogError: true });
+    expect(text(card(h).querySelector('.line'))).toBe("Stats need the card data, which isn't loaded.");
+    const full = await expand(h);
+    expect(text(full.querySelector('.body'))).toBe("Stats need the card data, which isn't loaded.");
+  });
+
+  it('OWN-138 (b) recomputes on store changes', async () => {
+    const h = await statsSetup();
+    const d = statsFixtureDeck();
+    await stores.raw.decks.put({ ...d, main: d.main.filter((e) => e.cardKey !== 'st-g') });
+    dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_KEYS.deckPrefix}${d.id}` }));
+    await new Promise((r) => setTimeout(r, 50));
+    await settle(h);
+    // G (2 copies at energy 0) is gone: no 0 bar, 11 counted.
+    expect(card(h).querySelectorAll('.bars .col').length).toBe(8);
+    expect(text(card(h).querySelector('.line'))).toMatch(/^11 cards · Average might \d\.\d$/);
+    const full = await expand(h);
+    expect(full.querySelectorAll('.chart .col').length).toBe(8);
+    expect(text(full.querySelector('.list-head'))).toBe('11 cards');
   });
 });

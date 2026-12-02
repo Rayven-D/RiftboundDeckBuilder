@@ -1,0 +1,150 @@
+<!-- WISH-032 (g) / WISH-021: polite status for "That card left your wishlist." (the count line is the page's search
+     live region, WISH-004 (b)). -->
+<p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
+
+<header class="page-header head">
+  <div class="title-row">
+    <h1 tabindex="-1">{{ text.title }}</h1>
+    @if (phase() !== 'empty' && phase() !== 'loading') {
+      <!-- WISH-004 (a): outlined Add cards in the title row (icon-only on phones); no floating button. -->
+      <button
+        #addButton
+        type="button"
+        class="button button--outlined add-cards"
+        [class.icon-only]="isPhone()"
+        [attr.aria-label]="isPhone() ? text.addCards : null"
+        [attr.aria-disabled]="addBlocked() ? 'true' : null"
+        [attr.title]="addBlocked()"
+        aria-haspopup="dialog"
+        (click)="openAdd()"
+      >
+        <app-icon name="add" />
+        @if (!isPhone()) {
+          {{ text.addCards }}
+        }
+      </button>
+    }
+  </div>
+  @if (phase() === 'ready') {
+    <!-- WISH-004 (b) / SEARCH-051, SEARCH-055: the matching entries; the page's one polite live region. -->
+    <p id="wish-count" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+  }
+</header>
+
+@switch (phase()) {
+  @case ('loading') {
+    @if (showSkeleton()) {
+      <div class="skeleton" aria-busy="true">
+        <span class="visually-hidden">Loading your wishlist…</span>
+        @for (i of skeleton; track i) {
+          <div class="skeleton-tile"></div>
+        }
+      </div>
+    }
+  }
+  @case ('unreadable') {
+    <!-- WISH-083: never overwritten; no tiles, Add cards unavailable. -->
+    <div class="banner banner--danger" role="alert">
+      <app-icon name="error" />
+      <p>{{ unreadableText }}</p>
+      <button type="button" class="button button--outlined" (click)="reloadPage()">Reload</button>
+    </div>
+  }
+  @case ('catalog-error') {
+    <!-- WISH-082 (a) / COLL-090: card data unavailable. -->
+    <div class="banner banner--warning" role="alert">
+      <app-icon name="warning" />
+      <p>Card data couldn't load. Your wishlist is safe. Names and images will show once it loads.</p>
+      <button type="button" class="button button--outlined" (click)="retryCatalog()">Try again</button>
+    </div>
+  }
+  @case ('empty') {
+    <!-- WISH-080: no count line, no search bar, no sidebar. -->
+    <app-empty-state [heading]="text.emptyHeading" [message]="text.emptyMessage">
+      <button
+        #emptyAdd
+        type="button"
+        class="button"
+        aria-haspopup="dialog"
+        [attr.aria-disabled]="addBlocked() ? 'true' : null"
+        [attr.title]="addBlocked()"
+        (click)="openAdd()"
+      >
+        <app-icon name="add" />{{ text.addCards }}
+      </button>
+    </app-empty-state>
+  }
+  @case ('ready') {
+    <div class="layout" [class.layout--sidebar]="isDesktop()">
+      <div class="main-col">
+        <app-card-search
+          [label]="text.searchLabel"
+          [text]="query()"
+          (textChange)="setQuery($event)"
+          [filters]="filters()"
+          (filtersChange)="setFilters($event)"
+          [groups]="groups()"
+          [sorts]="sorts"
+          [sort]="sort()"
+          (sortChange)="setSort($event)"
+          [phone]="isPhone()"
+          [countMatches]="countMatches()"
+          countId="wish-count"
+        />
+        @if (shown().length === 0) {
+          <!-- WISH-081: no match. Clear all keeps the typed text (SEARCH-050). -->
+          <app-empty-state [heading]="text.noMatch">
+            <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
+          </app-empty-state>
+        } @else {
+          <ul class="grid" aria-label="Wishlist cards" aria-describedby="wish-count">
+            @for (v of shown(); track v.entry.id) {
+              <li animate.leave="tile-leave">
+                <app-wishlist-tile
+                  [view]="v"
+                  [selected]="isDesktop() && selectedId() === v.entry.id"
+                  (pressed)="pressTile(v, $event.keyboard)"
+                />
+              </li>
+            }
+          </ul>
+          @if (isDesktop() && selected()) {
+            <!-- WISH-032 (f): after the grid, while a card is selected. -->
+            <button type="button" class="skip" (click)="skipToDetails()">{{ text.skip }}</button>
+          }
+        }
+      </div>
+
+      @if (isDesktop()) {
+        <!-- WISH-030, WISH-032: the sticky sidebar; not a dialog (no trap, no backdrop). -->
+        <aside class="sidebar" aria-label="Card details">
+          @if (selected(); as v) {
+            <div class="sidebar-head">
+              <h2 #sidebarHeading class="sidebar-title" tabindex="-1">{{ v.cardName ?? text.gone }}</h2>
+              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection()">
+                <app-icon name="close" />
+              </button>
+            </div>
+            <div #sidebarBody class="sidebar-body">
+              @if (catalog(); as cat) {
+                <app-wishlist-details
+                  ids="wish-side"
+                  [announceWant]="false"
+                  [view]="v"
+                  [catalog]="cat"
+                  [folders]="folders()"
+                  [decks]="decks()"
+                  (want)="setWant(v.entry.id, $event)"
+                  (printing)="setPrinting(v.entry.id, $event)"
+                  (remove)="remove(v.entry.id)"
+                />
+              }
+            </div>
+          } @else {
+            <p class="hint">{{ text.hint }}</p>
+          }
+        </aside>
+      }
+    </div>
+  }
+}

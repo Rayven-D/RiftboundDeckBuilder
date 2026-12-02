@@ -1,6 +1,7 @@
-import type { StoredCollection, StoredTags, UserDeck } from '../storage/records';
+import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../storage/records';
 import type { LocalSnapshot } from './merge';
-import { MAP_CAPS, applyPushSuccess, planAccountPush, planPush } from './push-plan';
+import { LIVE_FOLDER_CAP, MAP_CAPS, applyPushSuccess, planAccountPush, planPush } from './push-plan';
+import { stampFolders } from './stamp';
 import { DAY_MS, emptySyncLog, hashCard } from './sync-log';
 
 const NOW = Date.UTC(2026, 11, 2);
@@ -106,11 +107,11 @@ describe('planPush (SPEC-010 SYNC-043)', () => {
 
   it('SYNC-119 / SYNC-124 live items above the cap are not sent', () => {
     const log = emptySyncLog();
-    expect(MAP_CAPS.locks).toBe(6000); // SYNC-112 v0.18
-    for (let i = 0; i <= MAP_CAPS.locks; i++) log.locks[`d0|card ${i}`] = { t: 1, unlocked: false, h: 'x' };
-    log.pending.locks = ['d0|card 0'];
+    expect(MAP_CAPS.locks).toBe(6000); // SYNC-112, kept in v0.22 (SYNC-017)
+    for (let i = 0; i <= MAP_CAPS.locks; i++) log.locks[`d|d${i}`] = { t: 1, unlocked: false, h: 'x' };
+    log.pending.locks = ['d|d0'];
     log.cloudDocs = ['locks', 'deck:d0'];
-    const plan = planPush(snap({ locks: { schemaVersion: 2, updatedAt: 'x', locks: [{ deckId: 'd0', cardKey: 'card 0', lockedAt: 'x' }] } }), log, {
+    const plan = planPush(snap({ locks: { schemaVersion: 3, updatedAt: 'x', locks: [{ deckId: 'd0', lockedAt: 'x' }] } }), log, {
       now: NOW,
       readOnly: [],
     });
@@ -129,11 +130,11 @@ describe('planPush (SPEC-010 SYNC-043)', () => {
 
   it('SYNC-076 a lock is pushed only with or after its deck', () => {
     const log = emptySyncLog();
-    const K1 = `${D1}|hextech ray`;
+    const K1 = `d|${D1}`;
     log.cloudDocs = ['locks'];
     log.locks[K1] = { t: 5, unlocked: false, h: new Date(5).toISOString() };
     log.pending.locks = [K1];
-    const locks = { schemaVersion: 2 as const, updatedAt: 'x', locks: [{ deckId: D1, cardKey: 'hextech ray', lockedAt: new Date(5).toISOString() }] };
+    const locks = { schemaVersion: 3 as const, updatedAt: 'x', locks: [{ deckId: D1, lockedAt: new Date(5).toISOString() }] };
     expect(planPush(snap({ locks, decks: [deck(D1)] }), log, { now: NOW, readOnly: [] }).changes.locks).toBeUndefined();
     log.pending.decks = [D1];
     log.knownDecks[D1] = 2000;
@@ -142,17 +143,154 @@ describe('planPush (SPEC-010 SYNC-043)', () => {
     expect(plan.changes.locks!.locks[K1]).toEqual({ lockedAt: 5, updatedAt: 5 });
   });
 
-  it('SYNC-017 v0.18 migration: an old per-deck key is removed with deleteField (purge), the name locks go in the same update()', () => {
+  it('SPEC-010 AC 96 / SYNC-017 v0.22 / COPY-093 the migration write: one update() with `d|<deckId>` and deleteField() for both old keys', () => {
     const log = emptySyncLog();
-    const K1 = `${D1}|hextech ray`;
+    const K1 = `d|${D1}`;
     log.cloudDocs = ['locks', `deck:${D1}`];
-    log.locks[D1] = { t: 6, unlocked: true, h: '' };
+    log.locks[`${D1}|hextech ray`] = { t: 6, unlocked: true, h: '' };
+    log.locks[`${D1}|gust`] = { t: 6, unlocked: true, h: '' };
     log.locks[K1] = { t: 6, unlocked: false, h: new Date(5).toISOString() };
-    log.pending.locks = [D1, K1];
-    const locks = { schemaVersion: 2 as const, updatedAt: 'x', locks: [{ deckId: D1, cardKey: 'hextech ray', lockedAt: new Date(5).toISOString() }] };
+    log.pending.locks = [`${D1}|hextech ray`, `${D1}|gust`, K1];
+    const locks = { schemaVersion: 3 as const, updatedAt: 'x', locks: [{ deckId: D1, lockedAt: new Date(5).toISOString() }] };
     const plan = planPush(snap({ locks, decks: [deck(D1)] }), log, { now: NOW, readOnly: [] });
-    expect(plan.changes.locks).toMatchObject({ replace: false, purge: [D1], locks: { [K1]: { lockedAt: 5, updatedAt: 6 } } });
-    expect(plan.changes.locks!.locks[D1]).toBeUndefined();
+    expect(plan.changes.locks).toMatchObject({ replace: false, locks: { [K1]: { lockedAt: 5, updatedAt: 6 } } });
+    expect(plan.changes.locks!.purge.sort()).toEqual([`${D1}|gust`, `${D1}|hextech ray`]);
+    expect(Object.keys(plan.changes.locks!.locks)).toEqual([K1]);
+    const after = applyPushSuccess(log, plan, { locks: 'ok' });
+    expect(Object.keys(after.locks)).toEqual([K1]);
+    expect(after.pending.locks).toEqual([]);
+  });
+
+  it('SYNC-017 v0.22 a stale old-shape tombstone (not pending) is removed at the next lock write only', () => {
+    const log = emptySyncLog();
+    const K1 = `d|${D1}`;
+    log.cloudDocs = ['locks', `deck:${D1}`];
+    log.locks[D1] = { t: 3, unlocked: true, h: '' };
+    const locks = { schemaVersion: 3 as const, updatedAt: 'x', locks: [{ deckId: D1, lockedAt: new Date(5).toISOString() }] };
+    expect(planPush(snap({ locks, decks: [deck(D1)] }), log, { now: NOW, readOnly: [] }).changes.locks).toBeUndefined();
+    log.locks[K1] = { t: 6, unlocked: false, h: new Date(5).toISOString() };
+    log.pending.locks = [K1];
+    expect(planPush(snap({ locks, decks: [deck(D1)] }), log, { now: NOW, readOnly: [] }).changes.locks!.purge).toEqual([D1]);
+  });
+
+  it('COPY-093 a v1 / v2 lock record (migration input) is never pushed', () => {
+    const log = emptySyncLog();
+    log.cloudDocs = ['locks', `deck:${D1}`];
+    log.locks[`${D1}|gust`] = { t: 6, unlocked: false, h: 'x' };
+    log.pending.locks = [`${D1}|gust`];
+    const v2 = { schemaVersion: 2 as const, updatedAt: 'x', locks: [{ deckId: D1, cardKey: 'gust', lockedAt: 'x' }] };
+    expect(planPush(snap({ locks: v2, decks: [deck(D1)] }), log, { now: NOW, readOnly: [] }).changes.locks).toBeUndefined();
+  });
+
+  describe('state/folders (SYNC-020 v0.22)', () => {
+    const iso = new Date(NOW).toISOString();
+    const F1 = 'f_AAAAAA';
+    const F2 = 'f_BBBBBB';
+    const rec = (over: Partial<StoredFolders> = {}): StoredFolders => ({
+      schemaVersion: 1,
+      updatedAt: iso,
+      folders: [
+        { id: F1, name: 'Binder', icon: 'binder', useForDecks: true, createdAt: iso, updatedAt: iso },
+        { id: F2, name: 'Box', icon: 'box', useForDecks: false, createdAt: iso, updatedAt: iso },
+      ],
+      placements: { [F1]: { 'ion arc': { 'OGN-012': 1 } }, [F2]: { 'ion arc': { 'OGN-012': 1 } } },
+      copiesMigratedAt: null,
+      ...over,
+    });
+    const synced = (r: StoredFolders) => {
+      const log = stampFolders(emptySyncLog(), r, NOW - 1000);
+      log.cloudDocs = ['folders'];
+      log.pending.folders = [];
+      log.pending.placements = [];
+      return log;
+    };
+
+    it('SPEC-010 AC 97 folder -> folder: one update() with the two placement FieldPaths (and updatedAt)', () => {
+      const before = rec();
+      const after = rec({ placements: { [F2]: { 'ion arc': { 'OGN-012': 2 } } } });
+      const log = stampFolders(synced(before), after, NOW);
+      const plan = planPush(snap({ folders: after }), log, { now: NOW, readOnly: [] });
+      expect(Object.keys(plan.changes)).toEqual(['folders']);
+      expect(plan.changes.folders).toMatchObject({
+        replace: false,
+        folders: {},
+        placements: { [`${F1}|ion arc`]: { c: {}, t: NOW }, [`${F2}|ion arc`]: { c: { 'OGN-012': 2 }, t: NOW } },
+        purgeFolders: [],
+        purgePlacements: [],
+        updatedAt: NOW,
+      });
+      expect(plan.changes.folders!.copiesMigratedAt).toBeUndefined();
+    });
+
+    it('SPEC-010 AC 97 / COPY-017 a folder delete: one update() tombstoning the folder and its placements', () => {
+      const before = rec();
+      const after = rec({ folders: rec().folders.slice(1), placements: { [F2]: { 'ion arc': { 'OGN-012': 1 } } } });
+      const plan = planPush(snap({ folders: after }), stampFolders(synced(before), after, NOW), { now: NOW, readOnly: [] });
+      expect(plan.changes.folders!.folders).toEqual({ [F1]: { deleted: true, updatedAt: NOW } });
+      expect(plan.changes.folders!.placements).toEqual({ [`${F1}|ion arc`]: { c: {}, t: NOW } });
+    });
+
+    it('SYNC-020 / COPY-090 a pending copiesMigratedAt is sent even with no folder change; never unset', () => {
+      const r = rec({ folders: [], placements: {}, copiesMigratedAt: iso });
+      const log = stampFolders(emptySyncLog(), r, NOW);
+      const plan = planPush(snap({ folders: r }), log, { now: NOW, readOnly: [] });
+      expect(plan.changes.folders).toMatchObject({ replace: true, copiesMigratedAt: NOW });
+      const after = applyPushSuccess(log, plan, { folders: 'ok' });
+      expect(after.copiesMigratedSynced).toBe(true);
+      expect(after.pending.copiesMigrated).toBeUndefined();
+      expect(after.cloudDocs).toContain('folders');
+    });
+
+    it('SPEC-010 AC 97 / SYNC-119 6,001 live placements, or 101 live folders: the write is not sent (too large)', () => {
+      const placements: StoredFolders['placements'] = { [F1]: {} };
+      for (let i = 0; i <= MAP_CAPS.placements; i++) placements[F1][`card ${i}`] = { u: 1 };
+      const big = rec({ folders: rec().folders.slice(0, 1), placements });
+      const plan = planPush(snap({ folders: big }), stampFolders(emptySyncLog(), big, NOW), { now: NOW, readOnly: [] });
+      expect(plan.tooLarge).toEqual(['folders']);
+      expect(plan.changes.folders).toBeUndefined();
+      expect(plan.items['folders']).toBeUndefined();
+
+      const many = rec({
+        folders: Array.from({ length: LIVE_FOLDER_CAP + 1 }, (_, i) => ({
+          id: `f_${String(i).padStart(6, '0')}`,
+          name: `F${i}`,
+          icon: 'binder' as const,
+          useForDecks: true,
+          createdAt: iso,
+          updatedAt: iso,
+        })),
+        placements: {},
+      });
+      const plan2 = planPush(snap({ folders: many }), stampFolders(emptySyncLog(), many, NOW), { now: NOW, readOnly: [] });
+      expect(plan2.tooLarge).toEqual(['folders']);
+      expect(MAP_CAPS.folders).toBe(200);
+    });
+
+    it('SYNC-119 the folders map drops the oldest tombstones early to stay within 200 entries', () => {
+      const log = synced(rec());
+      for (let i = 0; i < MAP_CAPS.folders; i++) log.folders![`f_T${String(i).padStart(5, '0')}`] = { t: NOW - 100_000 + i, deleted: true, h: '' };
+      const after = rec({ folders: [...rec().folders, { id: 'f_NEW001', name: 'New', icon: 'box', useForDecks: true, createdAt: iso, updatedAt: iso }] });
+      const plan = planPush(snap({ folders: after }), stampFolders(log, after, NOW), { now: NOW, readOnly: [] });
+      expect(plan.changes.folders!.purgeFolders).toEqual(['f_T00000', 'f_T00001', 'f_T00002']);
+    });
+
+    it('SYNC-033 / SYNC-046 an unreadable or read-only folders record is not pushed', () => {
+      const r = rec();
+      const log = stampFolders(emptySyncLog(), r, NOW);
+      expect(planPush(snap({ folders: 'unreadable' }), log, { now: NOW, readOnly: [] }).changes.folders).toBeUndefined();
+      expect(planPush(snap({ folders: r }), log, { now: NOW, readOnly: ['folders'] }).changes.folders).toBeUndefined();
+    });
+  });
+
+  it('SYNC-018 (a) / (d) v0.22 a deck carries copies and copiesUpdatedAt; the planned stamp is the change time', () => {
+    const log = emptySyncLog();
+    const d = { ...deck(D1), copies: { gust: { u: 2 } }, copiesUpdatedAt: new Date(3000).toISOString() };
+    log.pending.decks = [D1];
+    log.knownDecks[D1] = 3000;
+    const plan = planPush(snap({ decks: [d] }), log, { now: NOW, readOnly: [] });
+    expect(plan.changes.decks![D1]).toMatchObject({ updatedAt: 2000, copies: { gust: { u: 2 } }, copiesUpdatedAt: 3000 });
+    expect(plan.items[`deck:${D1}`]).toEqual([{ list: 'decks', key: D1, t: 3000 }]);
+    expect(applyPushSuccess(log, plan, { [`deck:${D1}`]: 'ok' }).pending.decks).toEqual([]);
   });
 
   it('SYNC-118 / SYNC-033 / SYNC-046 rejected items, unreadable and read-only areas are not pushed', () => {

@@ -1,0 +1,217 @@
+<section class="stats" [class.stats--disclosure]="disclosure()" [class.stats--embedded]="embedded()" [attr.aria-labelledby]="embedded() ? null : uid + '-h'">
+  @if (disclosure()) {
+    <!-- Brief H-731 §3.1: the editor's disclosure header, closed by default (DECK-145). -->
+    <h2 class="disclosure-h" [id]="uid + '-h'">
+      <button type="button" class="disclosure" [attr.aria-expanded]="expanded()" [attr.aria-controls]="uid + '-body'" (click)="toggle()">
+        <span class="title">Deck stats</span>
+        @if (!expanded()) {
+          <span class="summary">{{ summary() }}</span>
+        }
+        <app-icon name="expand_more" class="chevron" />
+      </button>
+    </h2>
+  } @else if (!embedded()) {
+    <!-- OWN-129 (RJ 2026-11-30, H-725): always open, no disclosure. -->
+    <h2 class="title plain-title" [id]="uid + '-h'">Deck stats</h2>
+  }
+
+  @if (isOpen()) {
+    <div class="body" [id]="uid + '-body'" [attr.role]="disclosure() ? 'region' : null" [attr.aria-labelledby]="disclosure() ? uid + '-h' : null">
+      @if (stats(); as s) {
+        @if (ready(); as r) {
+          <p class="note domains-line">{{ domainsLine() }}</p>
+          <div class="parts">
+            <!-- OWN-134 Average might -->
+            <div class="part might">
+              <h3 class="label">Average might</h3>
+              <p class="visually-hidden">{{ averageLabel() }}</p>
+              @if (r.averageMight !== null) {
+                <p class="might-value" aria-hidden="true">{{ r.averageMight.toFixed(1) }}</p>
+                <p class="note" aria-hidden="true">{{ text.mightNote(r.counted) }}</p>
+              } @else {
+                <p class="note might-none" aria-hidden="true">{{ text.noMight }}</p>
+              }
+              @if (r.notInCatalog > 0) {
+                <p class="note">{{ text.notInCatalog(r.notInCatalog) }}</p>
+              }
+            </div>
+
+            <!-- OWN-131…133 Energy distribution -->
+            <div class="part energy">
+              <h3 class="label">Energy distribution</h3>
+              @if (allNoEnergy()) {
+                <p class="note">{{ text.noEnergyAll }}</p>
+              } @else {
+                <div class="chart" role="group" aria-label="Energy distribution" [style.--cols]="r.bars.length" (focusout)="onFocusOut($event)">
+                  @for (bar of r.bars; track bar.level; let i = $index) {
+                    <button
+                      type="button"
+                      class="col"
+                      data-group="energy"
+                      [attr.data-key]="barLevelLabel(bar)"
+                      [attr.tabindex]="i === (energyIndex() < r.bars.length ? energyIndex() : 0) ? 0 : -1"
+                      [attr.aria-label]="barHeading(bar)"
+                      [attr.aria-describedby]="uid + '-d' + i"
+                      [class.is-active]="isTip('energy', barLevelLabel(bar))"
+                      (pointerdown)="onPointerDown($event)"
+                      (pointerenter)="onPointerEnter('energy', i, $event)"
+                      (pointerleave)="onPointerLeave($event)"
+                      (click)="onClick('energy', i)"
+                      (focus)="onFocus('energy', i)"
+                      (keydown)="onKey('energy', i, $event)"
+                    >
+                      <span class="count" aria-hidden="true">{{ bar.copies }}</span>
+                      <span class="plot" aria-hidden="true">
+                        @if (bar.copies === 0) {
+                          <span class="tick"></span>
+                        } @else {
+                          <span class="bar" [style.height]="barHeight(i)">
+                            @for (seg of bar.segments; track seg.label) {
+                              @let f = fill(seg);
+                              <span class="seg" [class]="'seg fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2" [style.flex-grow]="seg.copies"></span>
+                            }
+                          </span>
+                        }
+                      </span>
+                      <span class="level" aria-hidden="true">{{ barLevelLabel(bar) }}</span>
+                    </button>
+                  }
+                </div>
+                <div class="visually-hidden">
+                  @for (bar of r.bars; track bar.level; let i = $index) {
+                    <span [id]="uid + '-d' + i">{{ barDescription(i) }}</span>
+                  }
+                </div>
+                <p class="axis" aria-hidden="true">Energy</p>
+                <ul class="legend" aria-label="Legend">
+                  @for (seg of legend(); track seg.label) {
+                    @let f = fill(seg);
+                    <li>
+                      <span class="swatch" [class]="'swatch fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2" aria-hidden="true"></span>{{ seg.label }}
+                    </li>
+                  }
+                </ul>
+                @if (r.noEnergy > 0) {
+                  <p class="note">{{ text.noEnergy(r.noEnergy) }}</p>
+                }
+              }
+            </div>
+            <!-- OWN-135 Domain distribution: one stacked bar plus the list -->
+            <div class="part dist">
+              <h3 class="label">Domain distribution</h3>
+              <div class="stack" role="group" aria-label="Domain distribution" (focusout)="onFocusOut($event)">
+                @for (seg of r.distribution; track seg.label; let i = $index) {
+                  @let f = fill(seg);
+                  <button
+                    type="button"
+                    class="stack-hit"
+                    data-group="dist"
+                    [attr.data-key]="seg.label"
+                    [style.flex-grow]="seg.copies"
+                    [attr.tabindex]="i === (distIndex() < r.distribution.length ? distIndex() : 0) ? 0 : -1"
+                    [attr.aria-label]="distLabel(seg)"
+                    [class.is-active]="isTip('dist', seg.label) && tip()?.via !== 'focus'"
+                    (pointerdown)="onPointerDown($event)"
+                    (pointerenter)="onPointerEnter('dist', i, $event)"
+                    (pointerleave)="onPointerLeave($event)"
+                    (click)="onClick('dist', i)"
+                    (focus)="onFocus('dist', i)"
+                    (keydown)="onKey('dist', i, $event)"
+                  >
+                    <span class="fill seg" [class]="'fill seg fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2"></span>
+                  </button>
+                }
+              </div>
+              <div class="list-head">{{ cardsText(r.counted) }}</div>
+              <ul class="dist-list">
+                @for (seg of r.distribution; track seg.label) {
+                  @let f = fill(seg);
+                  <li>
+                    <span class="swatch swatch--md" [class]="'swatch swatch--md fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2" aria-hidden="true"></span>
+                    <span class="name">
+                      {{ seg.label }}
+                      @if (seg.outsideDeck) {
+                        <span class="outside">{{ outsideNote }}</span>
+                      }
+                    </span>
+                    <span class="num">{{ cardsText(seg.copies) }}</span>
+                    <span class="num pct">{{ pct(seg.copies) }}%</span>
+                  </li>
+                }
+              </ul>
+              @if (allUnknown()) {
+                <p class="note">{{ text.noDomains }}</p>
+              }
+            </div>
+
+          </div>
+
+          <!-- OWN-136 (d) Show as table -->
+          <button type="button" class="table-toggle" [attr.aria-expanded]="tableOpen()" [attr.aria-controls]="uid + '-table'" (click)="toggleTable()">
+            <app-icon name="table_chart" />{{ tableOpen() ? 'Hide table' : 'Show as table' }}
+          </button>
+          @if (tableOpen() && table(); as t) {
+            <div class="table-wrap" [id]="uid + '-table'" role="region" aria-label="Energy distribution table" tabindex="0">
+              <table>
+                <caption>Energy distribution by domain</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Energy</th>
+                    <th scope="col" class="num">Total</th>
+                    @for (c of t.columns; track c.label) {
+                      @let f = fill(c);
+                      <th scope="col" class="num">
+                        <span class="th-cat"><span class="swatch swatch--md" [class]="'swatch swatch--md fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2" aria-hidden="true"></span>{{ c.label }}</span>
+                      </th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of t.rows; track row.energy) {
+                    <tr [class.all]="row.energy === 'All'">
+                      <th scope="row">{{ row.energy }}</th>
+                      <td class="num">{{ row.total }}</td>
+                      @for (n of row.cells; track $index) {
+                        <td class="num">{{ n }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (tipContent(); as tc) {
+            <!-- OWN-133: the visible tooltip; its text is also each control's name and description, so it is hidden from AT. -->
+            <div
+              class="tip"
+              aria-hidden="true"
+              [class.tip--below]="tipPos()?.below"
+              [style.visibility]="tipPos() ? 'visible' : 'hidden'"
+              [style.left.px]="tipPos()?.left ?? 0"
+              [style.top.px]="tipPos()?.top ?? 0"
+              [style.--arrow-x]="(tipPos()?.arrow ?? 12) + 'px'"
+              (pointerenter)="onTipEnter()"
+              (pointerleave)="onTipLeave()"
+            >
+              @if (tc.heading) {
+                <p class="tip-h">{{ tc.heading }}</p>
+              }
+              @for (l of tc.lines; track l.seg.label) {
+                @let f = fill(l.seg);
+                <p class="tip-line"><span class="swatch" [class]="'swatch fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2"></span>{{ l.text }}</p>
+              }
+            </div>
+          }
+        } @else {
+          <p class="note">{{ text.empty }}</p>
+          @if (s.notInCatalog > 0) {
+            <p class="note">{{ text.notInCatalog(s.notInCatalog) }}</p>
+          }
+        }
+      } @else {
+        <p class="note">{{ text.noCatalog }}</p>
+      }
+    </div>
+  }
+</section>

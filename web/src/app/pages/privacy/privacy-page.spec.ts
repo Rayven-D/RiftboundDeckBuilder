@@ -6,8 +6,8 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** The date line as the sign-in release step left it (2026-11-25). */
-const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-11-25';
+/** Effective since the sign-in release (2026-11-25); last updated with the H-749 delete line (2026-12-01). */
+const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-01';
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -41,10 +41,11 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it("SYNC-101 / AC 66 the release step replaced the marker with the day's date: the shipped page shows 2026-11-25 twice and no marker", async () => {
+  it("SYNC-101 / AC 66 the release step replaced the marker with the day's date: the shipped page shows effective 2026-11-25, last updated 2026-12-01 and no marker", async () => {
     const el = await render();
     expect(text(el.querySelector('p.dates'))).toBe(RELEASED_LINE);
-    expect(text(el).split('2026-11-25')).toHaveLength(3); // exactly twice
+    expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
+    expect(text(el).split('2026-12-01')).toHaveLength(2); // last updated (H-749)
     expect(text(el)).not.toContain('[set on release');
   });
 
@@ -70,6 +71,12 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     ]) {
       expect(all, s).toContain(s);
     }
+  });
+
+  it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
+    expect(text(await render())).toContain(
+      'This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.',
+    );
   });
 
   it('SYNC-103 items 5, 6, 9, 10, 12 / AC 66 (v0.17.2) the page names no city, region or Firebase product and no "system" theme', async () => {

@@ -4,6 +4,7 @@
  * comes from a second page of the same browser context, so the browser itself fires the `storage` event.
  */
 import { expect, test } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { COLLECTION_KEY, OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, scrollSettled, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
@@ -36,18 +37,23 @@ test('OWN-071 L11: a scrolled /decks list keeps its scroll position after a coll
   // Mark the tile node: a recompute in place keeps it, a re-render from scratch would replace it.
   await page.locator(openTile).evaluate((el) => ((el as HTMLElement & { e2eMark?: boolean }).e2eMark = true));
 
-  // Second tab, same origin: remove the Open deck's Legend from the collection.
+  // Second tab, same origin: remove the Open deck's Legend from the collection, and (as that tab's copy repair would,
+  // COPY-065: the tile counts the copies the deck holds) from the deck that holds it.
   const legendKey = seed.decks.find((d) => d.id === OPEN_DECK_ID)!.legend!.cardKey;
   const other = await context.newPage();
   await other.goto(STATIC_PAGE);
   await other.evaluate(
-    ({ key, legendKey }) => {
+    ({ key, deckKey, legendKey }) => {
       const c = JSON.parse(localStorage.getItem(key)!);
       delete c.cards[legendKey];
       c.updatedAt = new Date().toISOString();
       localStorage.setItem(key, JSON.stringify(c));
+      const d = JSON.parse(localStorage.getItem(deckKey)!);
+      delete d.copies[legendKey];
+      d.copiesUpdatedAt = c.updatedAt;
+      localStorage.setItem(deckKey, JSON.stringify(d));
     },
-    { key: COLLECTION_KEY, legendKey },
+    { key: COLLECTION_KEY, deckKey: `${STORAGE_KEYS.deckPrefix}${OPEN_DECK_ID}`, legendKey },
   );
   await other.close();
 

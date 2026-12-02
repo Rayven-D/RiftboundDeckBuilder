@@ -9,7 +9,7 @@ import {
 } from '../../shared/collection/test-data';
 
 /** The tracked (stamping) stores only: test data syncs like any user save (TEST-020), never `stores.raw`. */
-export type TestDataStores = Pick<BrowserStores, 'collection' | 'decks' | 'locks'>;
+export type TestDataStores = Pick<BrowserStores, 'collection' | 'decks' | 'locks' | 'folders'>;
 
 /** Loads the generator on demand, so it stays out of the main bundle (TEST-024). */
 export async function generateTestSet(entries: number): Promise<SampleData> {
@@ -20,10 +20,11 @@ export async function generateTestSet(entries: number): Promise<SampleData> {
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
- * SPEC-013 TEST-020…023, TEST-012: writes the test set through the tracked stores. Returns 'real-cards' and writes
+ * SPEC-013 TEST-020…027, TEST-012: writes the test set through the tracked stores. Returns 'real-cards' and writes
  * nothing when the collection holds real cards at write time. Order: the three test decks (by id, own decks kept),
  * then the collection as one replacement (`replace`: one `set()`, SYNC-014), then the locks (own locks kept, the two
- * test locks added). Throws if a store write fails (the caller shows TEST-023's error).
+ * test locks added), then the folders (own folders kept, the two test folders added, TEST-026): 6 writes. Nothing
+ * else is written, the Wishlist included (TEST-027). Throws if a store write fails (the caller shows TEST-023's error).
  */
 export async function loadTestData(
   stores: TestDataStores,
@@ -34,7 +35,8 @@ export async function loadTestData(
   if (!canLoadTestData(await stores.collection.load())) return 'real-cards';
   const entries = TEST_SETS[set];
   const sample = await generate(entries);
-  const plan = planTestLoad(sample, entries, await stores.locks.load(), iso(now()));
+  const [locks, folders, decks] = await Promise.all([stores.locks.load(), stores.folders.load(), stores.decks.list()]);
+  const plan = planTestLoad(sample, entries, locks, iso(now()), { folders, decks });
   // Re-check after the (async) generator: another device's import may have been pulled meanwhile (TEST-012).
   if (!canLoadTestData(await stores.collection.load())) return 'real-cards';
 
@@ -52,13 +54,15 @@ export async function loadTestData(
   }
   await stores.collection.save(plan.collection, { replace: true });
   await stores.locks.save(plan.locks);
+  await stores.folders.save(plan.folders);
   return 'ok';
 }
 
 /**
  * SPEC-013 TEST-050 / TEST-051: removes only the test cards (one collection write with `catalogVersion ""` and a
- * tombstone per card), the test decks (soft-deleted, pushed after the Undo window) and their locks. Own decks, own
- * locks and tags are not touched. Locks go first so no lock ever points at a deleted deck (SHARE-062).
+ * tombstone per card), the test decks (soft-deleted, pushed after the Undo window), their locks and the two test
+ * folders with their placements (one folders write, TEST-026 (e)). Own decks, own locks, own folders and placements
+ * and tags are not touched. Locks go first so no lock ever points at a deleted deck (SHARE-062).
  */
 export async function removeTestData(stores: TestDataStores, now: () => number): Promise<void> {
   await removeTest(stores, now, true);
@@ -66,7 +70,7 @@ export async function removeTestData(stores: TestDataStores, now: () => number):
 
 /**
  * SPEC-013 TEST-033 / TEST-034: the part of a Replace import that ends the test state. The import writes the new
- * collection itself; this removes the test decks and their locks. The import commit (not built yet: imports can't
+ * collection itself; this removes the test decks, their locks and the two test folders. The import commit (not built yet: imports can't
  * save, SPEC-003) must call it in the same commit as its Replace.
  */
 export async function removeTestDecks(stores: TestDataStores, now: () => number): Promise<void> {
@@ -74,13 +78,15 @@ export async function removeTestDecks(stores: TestDataStores, now: () => number)
 }
 
 async function removeTest(stores: TestDataStores, now: () => number, removeCollection: boolean): Promise<void> {
-  const [collection, decks, locks] = await Promise.all([
+  const [collection, decks, locks, folders] = await Promise.all([
     removeCollection ? stores.collection.load() : Promise.resolve(null),
     stores.decks.list(),
     stores.locks.load(),
+    stores.folders.load(),
   ]);
-  const plan = planTestRemove(collection, decks, locks, iso(now()), { removeCollection });
+  const plan = planTestRemove(collection, decks, locks, iso(now()), { removeCollection, folders });
   if (plan.locks) await stores.locks.save(plan.locks);
   for (const id of plan.deckIds) await stores.decks.delete(id);
+  if (plan.folders) await stores.folders.save(plan.folders);
   if (plan.collection) await stores.collection.save(plan.collection);
 }

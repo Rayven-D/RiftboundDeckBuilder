@@ -1,0 +1,192 @@
+import { Component, ElementRef, computed, inject, input, output } from '@angular/core';
+import type { WishlistEntryView } from '../../core/wishlist/types';
+import { CardArt } from '../deck/card-art';
+import { Icon } from '../icon';
+import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
+
+/**
+ * `app-needed-for-chip` (WISH-060; Brief H-708 §3.3): text plus a deck icon, outlined, not interactive. The full deck
+ * name is in the tooltip (the tile's accessible name carries it for screen readers).
+ */
+@Component({
+  selector: 'app-needed-for-chip',
+  imports: [Icon],
+  template: `<app-icon name="playing_cards" /><span class="text">{{ text() }}</span>`,
+  host: { '[attr.title]': 'title()', 'aria-hidden': 'true' },
+  styles: `
+    :host {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      max-width: 100%;
+      min-height: 24px;
+      padding: 0 var(--space-2);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface);
+      color: var(--color-text);
+      font-size: var(--font-size-xs);
+      font-weight: 500;
+      line-height: 1.2;
+    }
+    app-icon {
+      font-size: 14px;
+    }
+    .text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    @media (forced-colors: active) {
+      :host {
+        border-color: CanvasText;
+      }
+    }
+  `,
+})
+export class NeededForChip {
+  readonly text = input.required<string>();
+  /** The full text, deck name untruncated (WISH-060 tooltip). */
+  readonly title = input<string | null>(null);
+}
+
+/**
+ * `app-wishlist-tile` (WISH-005; Brief H-708 §3.2): full-colour art (never the ownership fill), the name, "Want n"
+ * (with the printing label for a specific entry) and the "Needed for" chip. The whole tile is one button.
+ */
+@Component({
+  selector: 'app-wishlist-tile',
+  imports: [CardArt, NeededForChip],
+  template: `
+    @let v = view();
+    <button
+      type="button"
+      class="tile"
+      [attr.aria-label]="label()"
+      [attr.aria-current]="selected() ? 'true' : null"
+      [class.selected]="selected()"
+      [attr.tabindex]="tabStop() ? 0 : -1"
+      (click)="pressed.emit({ keyboard: $event.detail === 0 })"
+    >
+      <span class="art">
+        @if (v.cardName === null) {
+          <span class="gone"><span>{{ name() }}</span><span class="key">{{ v.entry.cardKey }}</span></span>
+        } @else {
+          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" decorative />
+        }
+      </span>
+      <span class="name">{{ name() }}</span>
+      <span class="want">{{ want() }}</span>
+      @if (v.chipText; as chip) {
+        <app-needed-for-chip [text]="chip" [title]="chip" />
+      }
+    </button>
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+      width: 100%;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .art {
+      display: block;
+      width: 100%;
+      border-radius: var(--radius-md);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+    .tile.selected .art {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .tile:focus-visible {
+      outline: none;
+    }
+    .tile:focus-visible .art {
+      box-shadow: 0 0 0 6px var(--color-focus);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .tile:hover .art {
+        transform: translateY(-2px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .art {
+        transition: none;
+      }
+      .tile:hover .art {
+        transform: none;
+      }
+    }
+    @media (forced-colors: active) {
+      .tile.selected .art {
+        outline-color: Highlight;
+      }
+    }
+    .gone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      aspect-ratio: 63 / 88;
+      padding: var(--space-2);
+      border-radius: var(--radius-md);
+      background: var(--color-art-placeholder);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-xs);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .key {
+      font-family: var(--font-mono, monospace);
+    }
+    .name {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .want {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-xs);
+      font-variant-numeric: tabular-nums;
+    }
+  `,
+})
+export class WishlistTile {
+  readonly view = input.required<WishlistEntryView>();
+  /** Desktop only: the sidebar shows this entry (ring and `aria-current`, WISH-032 (c)). */
+  readonly selected = input(false);
+  /** Roving tab stop: only one tile in the grid is in the tab order. */
+  readonly tabStop = input(true);
+  /** `keyboard`: Enter or Space (a click event with no pointer detail), WISH-032 (c). */
+  readonly pressed = output<{ keyboard: boolean }>();
+  readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  protected readonly name = computed(() => entryName(this.view()));
+  protected readonly want = computed(() => wantLine(this.view()));
+  protected readonly label = computed(() => tileAccessibleName(this.view()));
+
+  focus(): void {
+    this.host.querySelector<HTMLElement>('.tile')?.focus();
+  }
+}

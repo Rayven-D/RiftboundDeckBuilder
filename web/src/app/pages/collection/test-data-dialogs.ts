@@ -3,15 +3,13 @@ import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogActions,
   MatDialogClose,
-  MatDialogContent,
   MatDialogRef,
-  MatDialogTitle,
 } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
 import { Icon } from '../../shared/icon';
 import { TEST_TEXT, TestSetId } from '../../shared/collection/test-data';
+import { confirmDialog } from '../../shared/dialog/confirm-dialog';
+import { DialogShell } from '../../shared/dialog/dialog-shell';
 
 /**
  * SPEC-013 dialogs (H-205): Load test data (TEST-003, TEST-004, TEST-022, TEST-023) and one small confirmation
@@ -38,39 +36,12 @@ export interface TestConfirmDialogData {
 
 let testDialogSeq = 0;
 
-/** TEST-022 / TEST-050 / TEST-032: Cancel first, the action last (filled; danger for Remove). Closes with true. */
-@Component({
-  selector: 'app-test-confirm-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton],
-  template: `
-    @if (data.title) {
-      <h2 mat-dialog-title>{{ data.title }}</h2>
-    }
-    <mat-dialog-content>
-      <p>{{ data.text }}</p>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="button" [class.danger]="!!data.danger" [mat-dialog-close]="true">
-        {{ data.confirm }}
-      </button>
-    </mat-dialog-actions>
-  `,
-})
-export class TestConfirmDialog {
-  protected readonly data = inject<TestConfirmDialogData>(MAT_DIALOG_DATA);
-}
-
-/** Opens the confirmation; resolves true only for the action button. */
+/**
+ * TEST-022 / TEST-050 / TEST-032: the shared confirm dialog (shared/dialog), Cancel first, the action last (filled;
+ * danger for Remove). Without a title it is named by its text. Resolves true only for the action button.
+ */
 export async function confirmTestData(dialog: MatDialog, data: TestConfirmDialogData): Promise<boolean> {
-  const ref = dialog.open<TestConfirmDialog, TestConfirmDialogData, boolean>(TestConfirmDialog, {
-    data,
-    width: '28rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    autoFocus: 'first-tabbable',
-    ...(data.title ? {} : { ariaLabel: data.text }),
-  });
-  return (await firstValueFrom(ref.afterClosed())) === true;
+  return confirmDialog(dialog, { title: data.title, body: data.text, confirm: data.confirm, danger: data.danger });
 }
 
 /**
@@ -81,10 +52,9 @@ export async function confirmTestData(dialog: MatDialog, data: TestConfirmDialog
  */
 @Component({
   selector: 'app-test-load-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, Icon],
+  imports: [DialogShell, MatDialogClose, MatButton, Icon],
   template: `
-    <h2 mat-dialog-title>{{ text.dialogTitle }}</h2>
-    <mat-dialog-content>
+    <app-dialog-shell [title]="text.dialogTitle">
       <p>{{ data.guest ? text.guestDialogText : text.dialogText }}</p>
       <fieldset class="sets" [disabled]="busy()">
         <legend class="visually-hidden">Test set</legend>
@@ -109,20 +79,20 @@ export async function confirmTestData(dialog: MatDialog, data: TestConfirmDialog
           <p class="error"><app-icon name="error" />{{ err }}</p>
         }
       </div>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
-      <button
-        matButton="filled"
-        type="button"
-        class="load"
-        [disabled]="!canLoad()"
-        disabledInteractive
-        (click)="submit()"
-      >
-        {{ busy() ? text.loading : 'Load' }}
-      </button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
+        <button
+          matButton="filled"
+          type="button"
+          class="load"
+          [disabled]="!canLoad()"
+          disabledInteractive
+          (click)="submit()"
+        >
+          {{ busy() ? text.loading : 'Load' }}
+        </button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .sets { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; border: 0; }

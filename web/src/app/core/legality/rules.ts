@@ -34,8 +34,10 @@ export interface RuleContext {
   readonly region: RegionId;
   readonly asOf: IsoDate;
   readonly catalog: LegalityCatalog;
-  /** LEGAL-B02 banned set as of `asOf`, by `cardKey`. */
+  /** LEGAL-B02 banned set as of `asOf`, by `cardKey`. Empty when the list does not cover `asOf` (LEGAL-F05). */
   readonly banned: ReadonlyMap<string, BannedName>;
+  /** LEGAL-F05 (a): the list's `coveredFrom` when `asOf` is before it (LEGAL-016 not evaluated); null = covered. */
+  readonly banCoveredFrom: IsoDate | null;
 }
 
 export type Rule = (ctx: RuleContext) => RuleResult;
@@ -77,6 +79,8 @@ export const NOT_EVALUATED_TEXT = {
   sets: (names: string[]) => listed('Set status unknown for', names),
   variant: (names: string[]) => listed('Printing type unknown for', names),
   unknownCards: (names: string[]) => listed('Unknown cards not checked', names),
+  /** LEGAL-F05 (a): "The 2v2 ban list before Nov 23, 2026 isn't known." */
+  banCoverage: (format: string, coveredFrom: IsoDate) => `The ${format} ban list before ${formatIsoDate(coveredFrom)} isn't known.`,
 } as const;
 
 function unique(names: string[]): string[] {
@@ -502,28 +506,33 @@ export const legal015: Rule = (ctx) => {
   return result('LEGAL-015', 'Main deck holds no Legends, runes or battlefields', DCR, 'The main deck holds no Legends, runes or battlefields.', violations, notChecked);
 };
 
-/** LEGAL-016: one violation per banned card (its first zone in zone order), naming the wave and its effective date. */
+/**
+ * LEGAL-016: one violation per banned card (its first zone in zone order), naming the wave and its effective date.
+ * v0.8 LEGAL-F05: (a) a list that does not cover `asOf` makes the rule not evaluated; (b) a name from a wave with
+ * `datesArePlaceholder` is banned with no wave and no date in the message (and no `effectiveDate`).
+ */
 export const legal016: Rule = (ctx) => {
   const violations: Violation[] = [];
   for (const { entry, card } of distinctCards(ctx)) {
     const hit = ctx.banned.get(card.cardKey);
     if (!hit) continue;
+    const head = `${card.name} is banned in ${ctx.format.name} as of ${date(ctx.asOf)}`;
     violations.push(
-      error(
-        `${card.name} is banned in ${ctx.format.name} as of ${date(ctx.asOf)} (${hit.wave.name}, effective ${date(hit.wave.effective)}).`,
-        { ...onCard(entry, card), banWaveId: hit.wave.id, effectiveDate: hit.wave.effective },
-      ),
+      hit.wave.datesArePlaceholder
+        ? error(`${head}.`, { ...onCard(entry, card), banWaveId: hit.wave.id })
+        : error(`${head} (${hit.wave.name}, effective ${date(hit.wave.effective)}).`, {
+            ...onCard(entry, card),
+            banWaveId: hit.wave.id,
+            effectiveDate: hit.wave.effective,
+          }),
     );
   }
   const unknown = unknownNames(ctx.entries);
-  return result(
-    'LEGAL-016',
-    'No banned cards',
-    'Ban List',
-    'No card in the deck is banned.',
-    violations,
-    unknown.length ? [NOT_EVALUATED_TEXT.unknownCards(unknown)] : [],
-  );
+  const notChecked = [
+    ...(ctx.banCoveredFrom ? [NOT_EVALUATED_TEXT.banCoverage(ctx.format.name, ctx.banCoveredFrom)] : []),
+    ...(unknown.length ? [NOT_EVALUATED_TEXT.unknownCards(unknown)] : []),
+  ];
+  return result('LEGAL-016', 'No banned cards', 'Ban List', 'No card in the deck is banned.', violations, notChecked);
 };
 
 /**

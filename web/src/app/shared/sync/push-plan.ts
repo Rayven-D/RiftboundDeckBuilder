@@ -1,13 +1,18 @@
-import { parseNameLockKey } from '../storage/records';
-import type { StoredCollection, StoredDeckLocks, StoredTags } from '../storage/records';
+import { parseLockKey } from '../storage/records';
+import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, StoredWishlist } from '../storage/records';
 import type { LocalSnapshot } from './merge';
 import { deckToDoc } from './merge';
+import { deckChangeTime } from './stamp';
 import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, removePending } from './sync-log';
+import { parsePlacementKey } from './sync-types';
 import type {
   CloudAssignment,
   CloudCard,
+  CloudFolder,
   CloudLock,
+  CloudPlacement,
   CloudTag,
+  CloudWishlistEntry,
   DeckDoc,
   ItemStamp,
   Ms,
@@ -16,11 +21,27 @@ import type {
   StoredSyncLog,
 } from './sync-types';
 
-/** SYNC-112 map caps (design decision 7; v0.18: `locks` holds one entry per deck and card name, 6000). */
-export const MAP_CAPS = { cards: 6000, tags: 400, assignments: 6000, locks: 6000 } as const;
+/**
+ * SYNC-112 map caps (design decision 7; `locks` stays 6000 while old keys may exist, SYNC-017 v0.22; v0.22 SYNC-020:
+ * `folders` 200 entries with tombstones, `placements` 6000).
+ */
+export const MAP_CAPS = {
+  cards: 6000,
+  tags: 400,
+  assignments: 6000,
+  locks: 6000,
+  folders: 200,
+  placements: 6000,
+  /** SYNC-021 / SYNC-112 (v0.23): the `entries` map, tombstones included; live entries never pass it (WISH-015). */
+  wishlist: 2000,
+} as const;
+/** COPY-016 / SYNC-020: live folders; more is never sent (SYNC-119 -> SYNC-124). */
+export const LIVE_FOLDER_CAP = 100;
 
-/** SYNC-017 v0.18: a `state/locks` key of the old per-deck shape (`<deckId>`, no `|`). */
-const legacyLockKey = (key: string) => parseNameLockKey(key).cardKey === null;
+/** SYNC-017 v0.22: a `state/locks` key of an older shape (v0.18 `<deckId>|<cardKey>` or pre-v0.18 `<deckId>`). */
+const oldLockKey = (key: string) => parseLockKey(key).shape !== 'v3';
+
+type MapDoc = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
 
 export interface PlannedItem {
   list: PendingList;
@@ -31,13 +52,20 @@ export interface PlannedItem {
 
 export interface PushPlan {
   changes: PushChanges;
-  /** Items carried by each document write ('collection' | 'tags' | 'locks' | 'deck:<id>'). */
+  /** Items carried by each document write ('collection' | 'tags' | 'locks' | 'folders' | 'deck:<id>'). */
   items: Record<string, PlannedItem[]>;
   /** Tombstones removed with `deleteField()` per document (SYNC-034, SYNC-119). */
-  purged: Record<'collection' | 'tags' | 'locks', PlannedItem[]>;
+  purged: Record<MapDoc, PlannedItem[]>;
+  /** SYNC-020: the folders write carries the pending `copiesMigratedAt`. */
+  copiesMigrated?: boolean;
   /** Documents not sent because their live items alone exceed the cap (SYNC-119 → SYNC-124). */
   tooLarge: string[];
   empty: boolean;
+  /**
+   * SYNC-123: estimated size in bytes of the whole `state/collection` document after this push (every card
+   * the log tracks, tombstones included). Set only when the push writes the collection.
+   */
+  collectionBytes?: number;
 }
 
 export interface PlanOptions {
@@ -60,12 +88,12 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
   const plan: PushPlan = {
     changes: {},
     items: {},
-    purged: { collection: [], tags: [], locks: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
     tooLarge: [],
     empty: true,
   };
   const rejected = new Set(log.rejected);
-  const pendingOf = (list: PendingList) => log.pending[list].filter((k) => !rejected.has(itemRef(list, k)));
+  const pendingOf = (list: PendingList) => (log.pending[list] ?? []).filter((k) => !rejected.has(itemRef(list, k)));
   const expired = (t: Ms) => t < now - TOMBSTONE_TTL_MS;
   const ro = new Set(opts.readOnly);
 
@@ -93,7 +121,8 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
       plan.items[`deck:${id}`] = [{ list: 'decks', key: id, t: tomb.deletedAt }];
     } else if (deck) {
       deckDocs[id] = deckToDoc(deck);
-      plan.items[`deck:${id}`] = [{ list: 'decks', key: id, t: isoToMs(deck.updatedAt) }];
+      // SYNC-018 (d): the change time, max(updatedAt, copiesUpdatedAt), is what `knownDecks` holds.
+      plan.items[`deck:${id}`] = [{ list: 'decks', key: id, t: deckChangeTime(deck) }];
     }
   }
   const hardDelete = Object.entries(log.deckTombstones)
@@ -118,6 +147,7 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
         cardValue(collection, k, e),
       );
       if (area) {
+        plan.collectionBytes = collectionDocBytes(collection, log);
         plan.changes.collection = {
           replace,
           updatedAt: area.updatedAt,
@@ -164,19 +194,20 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
     }
   }
 
-  // ---- Locks (SYNC-017) ----
+  // ---- Locks (SYNC-017 v0.22: per deck, `d|<deckId>`) ----
+  // A v1 / v2 record is the copies-migration input (COPY-093): nothing is pushed for it until the migration wrote v3.
   const locksRec = rec(local.locks);
-  if (local.locks !== 'unreadable' && !ro.has('locks')) {
+  if (local.locks !== 'unreadable' && !ro.has('locks') && (!locksRec || locksRec.schemaVersion === 3)) {
     const deckInCloud = (id: string) => log.cloudDocs.includes(`deck:${id}`) || (id in deckDocs && deckDocs[id].deletedAt === null);
     const replace = !log.cloudDocs.includes('locks');
     const keys = (replace ? Object.keys(log.locks) : pendingOf('locks')).filter(
-      (key) => log.locks[key]?.unlocked || deckInCloud(parseNameLockKey(key).deckId),
+      (key) => log.locks[key]?.unlocked || deckInCloud(parseLockKey(key).deckId),
     );
     if (keys.length && (!replace || pendingOf('locks').length > 0)) {
       const lockEntries = Object.fromEntries(
         Object.entries(log.locks).map(([k, e]) => [k, { t: e.t, deleted: e.unlocked, h: e.h }]),
       );
-      // SYNC-017 migration: an old per-deck key is removed (`deleteField`), never written as a tombstone.
+      // SYNC-017: an old-shape key is removed (`deleteField`) in the same update(), never written as a tombstone.
       const area = planMap(
         'locks',
         'locks',
@@ -185,11 +216,89 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
         MAP_CAPS.locks,
         now,
         plan,
-        (k, e) => lockValue(locksRec, k, e),
-        (k, e) => e.deleted && legacyLockKey(k),
+        (k, e) => lockValue(locksRec as StoredDeckLocks | null, k, e),
+        (k, e) => e.deleted && oldLockKey(k),
       );
       if (area) {
         plan.changes.locks = { replace, updatedAt: area.updatedAt, locks: area.values as Record<string, CloudLock>, purge: area.purge };
+        plan.empty = false;
+      }
+    }
+  }
+
+  // ---- Folders and placements (SYNC-020, v0.22) ----
+  const foldersArea = local.folders ?? null;
+  const foldersRec = rec(foldersArea);
+  if (foldersArea !== 'unreadable' && !ro.has('folders')) {
+    const folderKeys = pendingOf('folders');
+    const placementKeys = pendingOf('placements');
+    const migratedAt = foldersRec?.copiesMigratedAt ? isoToMs(foldersRec.copiesMigratedAt) : undefined;
+    const migratedPending = !!log.pending.copiesMigrated && migratedAt !== undefined;
+    if (folderKeys.length || placementKeys.length || migratedPending) {
+      const replace = !log.cloudDocs.includes('folders');
+      const folderLog = log.folders ?? {};
+      const placementLog = log.placements ?? {};
+      const f = planMap(
+        'folders',
+        'folders',
+        folderLog,
+        replace ? Object.keys(folderLog) : folderKeys,
+        MAP_CAPS.folders,
+        now,
+        plan,
+        (k, e) => folderValue(foldersRec, k, e),
+        undefined,
+        LIVE_FOLDER_CAP,
+      );
+      const p = planMap(
+        'folders',
+        'placements',
+        placementLog,
+        replace ? Object.keys(placementLog) : placementKeys,
+        MAP_CAPS.placements,
+        now,
+        plan,
+        (k, e) => placementValue(foldersRec, k, e),
+      );
+      if (plan.tooLarge.includes('folders')) {
+        // SYNC-119 -> SYNC-124: the whole document waits; nothing of it is sent.
+        delete plan.items['folders'];
+        plan.purged.folders = [];
+      } else if (f || p || migratedPending) {
+        plan.changes.folders = {
+          replace,
+          updatedAt: Math.max(f?.updatedAt ?? 0, p?.updatedAt ?? 0) || now,
+          folders: (f?.values ?? {}) as Record<string, CloudFolder>,
+          placements: (p?.values ?? {}) as Record<string, CloudPlacement>,
+          purgeFolders: f?.purge ?? [],
+          purgePlacements: p?.purge ?? [],
+          ...(migratedAt !== undefined ? { copiesMigratedAt: migratedAt } : {}),
+        };
+        plan.items['folders'] ??= [];
+        if (migratedPending) plan.copiesMigrated = true;
+        plan.empty = false;
+      }
+    }
+  }
+
+  // ---- Wishlist (SYNC-021, v0.23): one FieldPath per changed entry ----
+  const wishlistArea = local.wishlist ?? null;
+  const wishlistRec = rec(wishlistArea);
+  if (wishlistArea !== 'unreadable' && !ro.has('wishlist')) {
+    const keys = pendingOf('wishlist');
+    if (keys.length) {
+      const replace = !log.cloudDocs.includes('wishlist');
+      const entryLog = log.wishlist ?? {};
+      const w = planMap('wishlist', 'wishlist', entryLog, replace ? Object.keys(entryLog) : keys, MAP_CAPS.wishlist, now, plan, (k, e) =>
+        wishlistValue(wishlistRec, k, e),
+      );
+      if (w) {
+        plan.changes.wishlist = {
+          replace,
+          updatedAt: w.updatedAt,
+          entries: w.values as Record<string, CloudWishlistEntry>,
+          purge: w.purge,
+        };
         plan.empty = false;
       }
     }
@@ -207,7 +316,7 @@ export function planAccountPush(account: NonNullable<PushChanges['account']>): P
   return {
     changes: { account },
     items: {},
-    purged: { collection: [], tags: [], locks: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
     tooLarge: [],
     empty: false,
   };
@@ -218,7 +327,7 @@ export function planAccountPush(account: NonNullable<PushChanges['account']>): P
  * tombstones dropped early when the map would pass its cap (SYNC-119). Null when nothing is sent.
  */
 function planMap(
-  doc: 'collection' | 'tags' | 'locks',
+  doc: MapDoc,
   list: PendingList,
   entries: Record<string, ItemStamp>,
   keys: string[],
@@ -227,13 +336,14 @@ function planMap(
   plan: PushPlan,
   value: (key: string, e: ItemStamp) => unknown,
   forcePurge: (key: string, e: ItemStamp) => boolean = () => false,
+  liveCap = cap,
 ): { values: Record<string, unknown>; purge: string[]; updatedAt: Ms } | null {
   const all = Object.entries(entries);
   const tombs = all.filter(([, e]) => e.deleted).sort((a, b) => a[1].t - b[1].t);
   const purge = new Set(tombs.filter(([k, e]) => e.t < now - TOMBSTONE_TTL_MS || forcePurge(k, e)).map(([k]) => k));
   const live = all.length - tombs.length;
-  if (live > cap) {
-    plan.tooLarge.push(doc);
+  if (live > Math.min(cap, liveCap)) {
+    if (!plan.tooLarge.includes(doc)) plan.tooLarge.push(doc);
     return null;
   }
   for (const [k] of tombs) {
@@ -260,6 +370,42 @@ function planMap(
   }
   if (!Object.keys(values).length && !purge.size) return null;
   return { values, purge: [...purge], updatedAt: updatedAt || now };
+}
+
+/** SYNC-123 (SHOULD): above this the app logs a warning for RJ (the 8-bucket split is the migration path). */
+export const COLLECTION_WARN_BYTES = 700 * 1024;
+
+const utf8Bytes = (s: string) => new TextEncoder().encode(s).length;
+
+/**
+ * Firestore's storage size of a value (its documented rules: a string is its UTF-8 bytes + 1, a number 8,
+ * a boolean or null 1, a map the sum of its keys (UTF-8 + 1) and values, an array the sum of its values).
+ */
+export function firestoreValueBytes(v: unknown): number {
+  if (typeof v === 'string') return utf8Bytes(v) + 1;
+  if (typeof v === 'number') return 8;
+  if (typeof v === 'boolean' || v === null || v === undefined) return 1;
+  if (Array.isArray(v)) return v.reduce((n: number, x) => n + firestoreValueBytes(x), 0);
+  if (typeof v === 'object') {
+    let n = 0;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) n += utf8Bytes(k) + 1 + firestoreValueBytes(x);
+    return n;
+  }
+  return 0;
+}
+
+/**
+ * SYNC-123: estimated size of `users/{uid}/state/collection`: the document name (`users`, a 28-character uid,
+ * `state`, `collection`, + 16), the 32-byte document overhead, and its fields as this device would leave them.
+ */
+export function collectionDocBytes(c: StoredCollection | null, log: StoredSyncLog): number {
+  const cards: Record<string, CloudCard> = {};
+  for (const [k, e] of Object.entries(log.cards)) {
+    const v = cardValue(c, k, e);
+    if (v) cards[k] = v;
+  }
+  const name = 6 + 29 + 6 + 11 + 16;
+  return name + 32 + firestoreValueBytes({ schemaVersion: 1, updatedAt: 0, catalogVersion: c?.catalogVersion ?? '', cards });
 }
 
 function cardValue(c: StoredCollection | null, k: string, e: ItemStamp): CloudCard | undefined {
@@ -291,16 +437,48 @@ function assignmentValue(tags: StoredTags | null, target: string, e: ItemStamp):
 
 function lockValue(locks: StoredDeckLocks | null, key: string, e: ItemStamp): CloudLock | undefined {
   if (e.deleted) return { lockedAt: null, updatedAt: e.t };
-  const { deckId, cardKey } = parseNameLockKey(key);
-  const l = locks?.locks.find((x) => x.deckId === deckId && x.cardKey === cardKey);
+  const k = parseLockKey(key);
+  if (k.shape !== 'v3') return undefined; // never written again (SYNC-017 v0.22)
+  const l = locks?.locks.find((x) => x.deckId === k.deckId);
   return l ? { lockedAt: isoToMs(l.lockedAt), updatedAt: e.t } : undefined;
+}
+
+function folderValue(rec: StoredFolders | null, id: string, e: ItemStamp): CloudFolder | undefined {
+  if (e.deleted) return { deleted: true, updatedAt: e.t };
+  const f = rec?.folders.find((x) => x.id === id);
+  return f
+    ? { name: f.name, icon: f.icon, useForDecks: f.useForDecks, createdAt: isoToMs(f.createdAt), updatedAt: e.t }
+    : undefined;
+}
+
+function placementValue(rec: StoredFolders | null, key: string, e: ItemStamp): CloudPlacement | undefined {
+  if (e.deleted) return { c: {}, t: e.t };
+  const { folderId, cardKey } = parsePlacementKey(key);
+  const c = rec?.placements[folderId]?.[cardKey];
+  return c && Object.keys(c).length ? { c: { ...c }, t: e.t } : undefined;
+}
+
+function wishlistValue(rec: StoredWishlist | null, id: string, e: ItemStamp): CloudWishlistEntry | undefined {
+  if (e.deleted) return { deleted: true, updatedAt: e.t };
+  const w = rec?.entries.find((x) => x.id === id);
+  return w
+    ? {
+        cardKey: w.cardKey,
+        printingId: w.printingId,
+        anyPrinting: w.anyPrinting,
+        want: w.want,
+        fromDecks: { ...w.fromDecks },
+        createdAt: isoToMs(w.createdAt),
+        updatedAt: e.t,
+      }
+    : undefined;
 }
 
 /** Current stamp of an item in the log (decks: knownDecks). */
 function currentStamp(log: StoredSyncLog, item: PlannedItem): Ms | undefined {
   if (item.list === 'decks') return log.deckTombstones[item.key]?.deletedAt ?? log.knownDecks[item.key];
   if (item.list === 'locks') return log.locks[item.key]?.t;
-  return (log[item.list] as Record<string, ItemStamp>)[item.key]?.t;
+  return (log[item.list] as Record<string, ItemStamp> | undefined)?.[item.key]?.t;
 }
 
 /**
@@ -317,7 +495,7 @@ export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: Pu
     for (const item of items) if (currentStamp(next, item) === item.t) removePending(next, item.list, item.key);
     if (ref === 'collection') delete next.pending.collectionReplace;
   }
-  for (const doc of ['collection', 'tags', 'locks'] as const) {
+  for (const doc of ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const) {
     if (!ok(doc)) continue;
     for (const item of plan.purged[doc]) {
       if (currentStamp(next, item) !== item.t) continue;
@@ -325,6 +503,10 @@ export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: Pu
       else if (item.list !== 'decks') delete (next[item.list] as Record<string, ItemStamp>)[item.key];
       removePending(next, item.list, item.key);
     }
+  }
+  if (plan.changes.folders?.copiesMigratedAt !== undefined && ok('folders')) {
+    next.copiesMigratedSynced = true;
+    delete next.pending.copiesMigrated;
   }
   for (const id of plan.changes.hardDelete ?? []) {
     if (!ok(`delete:${id}`)) continue;

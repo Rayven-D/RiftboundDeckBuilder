@@ -2,7 +2,9 @@
  * Stored record shapes of the browser stores, copied from the specs' data contracts:
  * SPEC-003 `StoredCollection` / `CollectionStore`, SPEC-006 `UserDeck` / `DeckStore`,
  * SPEC-007 `StoredTags` / `TagStore` (with SPEC-010 SYNC-016: `schemaVersion: 3`, short tag ids),
- * SPEC-007 `StoredPrintingCodes`, `StoredViewState`, and SPEC-008 v0.6 `StoredDeckLocks` (v2, `NameLock`) / `DeckLockStore`.
+ * SPEC-007 `StoredPrintingCodes`, `StoredViewState`, SPEC-015 `StoredFolders` / `FolderStore` and `StoredDeckLocks` v3
+ * (`DeckLock`, one per locked deck) / `DeckLockStore`; SPEC-008 v0.6 `StoredNameLocks` (v2, `NameLock`) is read only as
+ * migration input (COPY-093).
  *
  * Pure types and small guards only: no Angular, no storage access.
  */
@@ -113,8 +115,9 @@ export interface CollectionViewStateStore {
 }
 
 // ---- SPEC-006 ----
-export type FormatId = 'standard';
-export const FORMAT_IDS: readonly FormatId[] = ['standard'];
+/** SPEC-006 v0.22 DECK-075: a deck stores one deck format, Standard or 2v2 (SPEC-002 LEGAL-F01; H-711 stores it, H-720 checks 2v2). */
+export type FormatId = 'standard' | '2v2';
+export const FORMAT_IDS: readonly FormatId[] = ['standard', '2v2'];
 export type DeckSourceFormat =
   | 'riot-text'
   | 'plain-text'
@@ -174,13 +177,61 @@ export interface UserDeck {
   updatedAt: IsoDateTime;
   catalogVersion: string;
   duplicatedFrom?: string;
+  /** SPEC-006 v0.19 DECK-122: the last Save with a card change in the deck editor; absent = never edited. */
+  cardsEditedAt?: IsoDateTime;
+  /** SPEC-006 v0.20 DECK-143: set once by "New deck from this version"; at most one of this and `duplicatedFrom`. */
+  forkedFrom?: DeckForkedFrom;
+  /** SPEC-006 v0.19 DECK-137: the version history (reverse deltas); absent until the first version is recorded. */
+  history?: DeckHistory;
   importRemovedLines?: string[];
+  /** SPEC-015 COPY-101: the physical copies this deck holds, per card and copy key; absent = holds nothing. */
+  copies?: CopyCounts;
+  /** SPEC-015 COPY-101: the last copies-only change (a move, an auto-fill release); never moves `updatedAt`. */
+  copiesUpdatedAt?: IsoDateTime;
   legend: DeckCard | null;
   champion: DeckCard | null;
   main: DeckCard[];
   sideboard: DeckCard[];
   runes: DeckCard[];
   battlefields: DeckCard[];
+}
+
+// ---- SPEC-006 section Q (v0.19 / v0.20): deck version history and fork (DECK-130…144) ----
+/** The six deck zones (as `DeckZone` in core/decks). */
+export type DeckZoneId = 'legend' | 'champion' | 'main' | 'sideboard' | 'runes' | 'battlefields';
+
+/** DECK-137 (b): one (zone, cardKey) whose qty differs between version n (old) and n + 1 (new); 0 = absent. */
+export interface DeckDeltaEntry {
+  cardKey: CardKey;
+  zone: DeckZoneId;
+  oldQty: number;
+  newQty: number;
+  /** Canonical name, the display fallback (DECK-095). */
+  name: string;
+}
+
+export type DeckVersionKind = 'imported' | 'added' | 'created' | 'duplicated' | 'forked' | 'baseline' | 'edit' | 'restore';
+
+export interface DeckVersionMeta {
+  /** 1, 2, 3 … per deck; keeps counting past the window (DECK-130, DECK-137 (a)). */
+  n: number;
+  savedAt: IsoDateTime;
+  kind: DeckVersionKind;
+  /** kind 'restore' (DECK-133). */
+  restoredFrom?: number;
+  /** kind 'forked' (DECK-143) and, as built, 'duplicated' (DECK-136): the original's name at that moment, ≤ 80. */
+  fromName?: string;
+}
+
+/** DECK-137: the current version is the deck's own zones; `older` is newest first, at most 14 (window of 15). */
+export interface DeckHistory {
+  current: DeckVersionMeta;
+  older: { meta: DeckVersionMeta; toNext: DeckDeltaEntry[] }[];
+}
+
+export interface DeckForkedFrom {
+  deckId: string;
+  version: number;
 }
 
 /** Zones that hold card lists, in SPEC-006 field order. */
@@ -194,8 +245,110 @@ export interface DeckStore {
   delete(id: string): Promise<UserDeck | null>;
 }
 
-// ---- SPEC-008 v0.6 (card-name locks, SHARE-080…092) ----
-/** One card name locked in one deck (SHARE-080). Replaces the v1 `DeckLock { deckId, lockedAt }`. */
+// ---- SPEC-015 (physical copies and folders, COPY-100…107) ----
+/** A printing of the card, or `u` for its unassigned copies (COPY-002, SPEC-007 COLL-002). */
+export type CopyKey = PrintingId | 'u';
+/** cardKey → copy key → copies (integers ≥ 1; absent = 0, COPY-004). */
+export type CopyCounts = Record<CardKey, Record<CopyKey, number>>;
+/** `f_` + 6 characters [0-9A-Za-z] (COPY-100, like `TagId`). */
+export type FolderId = string;
+export type FolderIcon = 'binder' | 'box' | 'topLoader';
+export const FOLDER_ICONS: readonly FolderIcon[] = ['binder', 'box', 'topLoader'];
+export const FOLDER_ID_PATTERN = /^f_[0-9A-Za-z]{6}$/;
+
+export interface Folder {
+  id: FolderId;
+  /** Trimmed, 1..40 characters (COPY-010); duplicates allowed (COPY-011). */
+  name: string;
+  icon: FolderIcon;
+  /** "Use cards in this folder for decks", default true (COPY-010). */
+  useForDecks: boolean;
+  /** Folder order (COPY-014). */
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+}
+
+/** COPY-100. Card Inbox is never stored: it is the remainder (COPY-003). */
+export interface StoredFolders {
+  schemaVersion: 1;
+  updatedAt: IsoDateTime;
+  /** At most 100 (COPY-016). */
+  folders: Folder[];
+  placements: Record<FolderId, CopyCounts>;
+  /** COPY-090: set once by the copies migration; a device that sees it set never migrates. */
+  copiesMigratedAt: IsoDateTime | null;
+}
+
+export interface FolderStore {
+  load(): Promise<StoredFolders | null>;
+  save(f: StoredFolders): Promise<void>;
+}
+
+// ---- SPEC-016 (Wishlist, WISH-010…016, WISH-090) ----
+/** `w_` + 6 characters [0-9A-Za-z], unique per account (like `TagId`, `FolderId`). */
+export type WishlistEntryId = string;
+export const WISHLIST_ENTRY_ID_PATTERN = /^w_[0-9A-Za-z]{6}$/;
+
+/** WISH-010: one wanted card printing with a count. */
+export interface WishlistEntry {
+  id: WishlistEntryId;
+  cardKey: CardKey;
+  /** The default printing for an Any entry (WISH-011, WISH-012). */
+  printingId: PrintingId;
+  /** true = any printing counts; false = only `printingId` (WISH-012, WISH-013). */
+  anyPrinting: boolean;
+  /** Integer 1..99 (WISH-015). */
+  want: number;
+  /** deckId → copies added by Add missing; Σ ≤ want (WISH-016, WISH-043). Never shown. */
+  fromDecks: Record<string, number>;
+  /** Recently added sort; merge winner (WISH-014, WISH-091). */
+  createdAt: IsoDateTime;
+  /** Per-entry merge (WISH-090). */
+  updatedAt: IsoDateTime;
+}
+
+/** WISH-090: the wishlist record (cloud `state/wishlist`, SYNC-021). At most 2,000 entries (WISH-015). */
+export interface StoredWishlist {
+  schemaVersion: 1;
+  updatedAt: IsoDateTime;
+  entries: WishlistEntry[];
+}
+
+/** WISH-090: the store interface (as SYNC-130). A newer or damaged record throws on load and is never overwritten. */
+export interface WishlistStore {
+  load(): Promise<StoredWishlist | null>;
+  save(w: StoredWishlist): Promise<void>;
+}
+
+/** COPY-057: one lock per locked deck. */
+export interface DeckLock {
+  deckId: string;
+  /** Lock order in the migration (COPY-091) and the repair (COPY-065) only; never shown. */
+  lockedAt: IsoDateTime;
+}
+
+/** COPY-102 lock store v3: at most one `DeckLock` per deck. */
+export interface StoredDeckLocks {
+  schemaVersion: 3;
+  updatedAt: IsoDateTime;
+  locks: DeckLock[];
+}
+
+/** SPEC-010 SYNC-017 v0.22: the `state/locks` map key of a v3 deck lock, `d|<deckId>`. */
+export const deckLockKey = (deckId: string): string => `d|${deckId}`;
+
+/**
+ * SYNC-017: sorts a `state/locks` key by shape. `d|<deckId>` is v3 (starts with `d|`); a v0.18 key has its pipe at
+ * index 36 (`<deckId>|<cardKey>`); a pre-v0.18 key has no pipe (`<deckId>`).
+ */
+export function parseLockKey(key: string): { shape: 'v3'; deckId: string } | { shape: 'v2'; deckId: string; cardKey: CardKey } | { shape: 'v1'; deckId: string } {
+  if (key.startsWith('d|')) return { shape: 'v3', deckId: key.slice(2) };
+  const i = key.indexOf('|');
+  return i < 0 ? { shape: 'v1', deckId: key } : { shape: 'v2', deckId: key.slice(0, i), cardKey: key.slice(i + 1) };
+}
+
+// ---- SPEC-008 v0.6 (card-name locks; migration input only since SPEC-015, COPY-093) ----
+/** One card name locked in one deck (SHARE-080). Read only by the copies migration (COPY-091, COPY-093). */
 export interface NameLock {
   deckId: string;
   cardKey: CardKey;
@@ -203,14 +356,14 @@ export interface NameLock {
   lockedAt: IsoDateTime;
 }
 
-export interface StoredDeckLocks {
+/** The v2 record (SPEC-008 v0.6): one lock per deck and card name. Never written since SPEC-015 (COPY-102). */
+export interface StoredNameLocks {
   schemaVersion: 2;
   updatedAt: IsoDateTime;
-  /** At most one per (deckId, cardKey) (SHARE-022); orphans dropped on save (SHARE-062). */
   locks: NameLock[];
 }
 
-/** The v1 record (SPEC-008 v0.5): one lock per deck. Read only to migrate it (SHARE-092); never written. */
+/** The v1 record (SPEC-008 v0.5): one lock per deck. Read only as migration input (COPY-093: every name locked). */
 export interface DeckLockV1 {
   deckId: string;
   lockedAt: IsoDateTime;
@@ -221,7 +374,7 @@ export interface StoredDeckLocksV1 {
   locks: DeckLockV1[];
 }
 
-/** SPEC-010 SYNC-017: the `state/locks` map key of a name lock, `<deckId>|<cardKey>`. */
+/** SPEC-010 SYNC-017 v0.18: the `state/locks` map key of a name lock, `<deckId>|<cardKey>` (migration input only). */
 export const nameLockKey = (deckId: string, cardKey: CardKey): string => `${deckId}|${cardKey}`;
 
 /**
@@ -253,6 +406,9 @@ export const LIMITS = {
   maxDeckQty: 999,
   /** SYNC-013 */
   maxCardQuantity: 9999,
+  /** COPY-016, COPY-010 */
+  maxFolders: 100,
+  maxFolderName: 40,
 } as const;
 
 /** Lowercase UUID, as SYNC-111 requires for a deck document id. */

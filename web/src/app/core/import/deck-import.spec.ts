@@ -1,3 +1,4 @@
+import { FillNotices } from '../../shared/deck/fill-notices';
 /**
  * SPEC-006 Deck Import save (H-253): `DeckImport`, the `ImportCommitter` of "Import deck" (H-158 seam, H-273).
  * Real tracked browser stores over a memory backend, so the sync log stamps are the ones the app writes.
@@ -125,6 +126,14 @@ describe('SPEC-006 Deck Import save (DeckImport, H-253)', () => {
     expect(log?.pending.decks).toEqual([d.id]);
   });
 
+  it('DECK-136 (H-712): an imported deck starts its history at version 1 "Imported"', async () => {
+    const importer = setup();
+    await save(importer);
+    const d = (await stores.decks.list())[0];
+    expect(d.history).toEqual({ current: { n: 1, savedAt: d.createdAt, kind: 'imported' }, older: [] });
+    expect('forkedFrom' in d).toBe(false);
+  });
+
   it('DECK-070 / AC 26: two imports of the same list are two decks with the same name, no suffix', async () => {
     const importer = setup();
     await save(importer);
@@ -162,7 +171,8 @@ describe('SPEC-006 Deck Import save (DeckImport, H-253)', () => {
 
   it('DECK-098: "Deck saved." clears itself (success notice timing)', async () => {
     const importer = setup();
-    const open = vi.spyOn((importer as unknown as { snackBar: { open: (...a: unknown[]) => unknown } }).snackBar, 'open');
+    // H-722: the notice comes from FillNotices after auto-fill (COPY-035); no copy moved → the plain success notice.
+    const open = vi.spyOn((TestBed.inject(FillNotices) as unknown as { snackBar: { open: (...a: unknown[]) => unknown } }).snackBar, 'open');
     await save(importer);
     expect(open).toHaveBeenCalledWith('Deck saved.', 'View deck', { duration: SUCCESS_NOTICE_MS, politeness: 'polite', verticalPosition: 'top', horizontalPosition: 'center' });
   });

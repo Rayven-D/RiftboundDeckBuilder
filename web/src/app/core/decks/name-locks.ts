@@ -6,7 +6,7 @@ import type {
   IsoDateTime,
   NameLock,
   StoredCollection,
-  StoredDeckLocks,
+  StoredNameLocks,
   StoredTags,
   UserDeck,
 } from './types';
@@ -59,7 +59,7 @@ export function migrateLocksV1(
   decks: readonly UserDeck[],
   ownership: OwnershipRecords | null,
   now: IsoDateTime,
-): StoredDeckLocks {
+): StoredNameLocks {
   const byId = new Map(decks.map((d) => [d.id, d]));
   const owned = ownership ? ownedForDecksOf(ownership) : null;
   const held = new Map<CardKey, number>();

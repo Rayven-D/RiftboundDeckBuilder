@@ -242,44 +242,6 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     expect(snackText()).toBe('Import undone.');
   });
 
-  it('AC 45 / IMP-050a (b) / SPEC-008 AC 31: an Undo that would take locked copies asks first ("Unlock cards in your decks?"), then drops the lock; the notice is just "Import undone."', async () => {
-    const importer = setup();
-    await store({ 'lightning rush': 2 });
-    await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
-    await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
-    expect(await quantities()).toEqual({ 'lightning rush': 3 });
-    await stores.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') }); // locked after the import
-
-    snackAction()!.click();
-    await flush();
-    const text = dialog()?.textContent ?? '';
-    expect(text).toContain('Unlock cards in your decks?');
-    expect(text).toContain('Some of the cards you are removing are locked in your decks. Going on unlocks them:');
-    expect(text).toContain("'Kennen Tempo': 3 Lightning Rush");
-    expect(text).toContain("'Kennen Tempo' will no longer be locked.");
-    dialogButton('Unlock and continue').click();
-    await flush();
-    await flush();
-    expect(await quantities()).toEqual({ 'lightning rush': 2 });
-    expect((await stores.locks.load())!.locks).toEqual([]);
-    expect(snackText()).toBe('Import undone.');
-  });
-
-  it('SPEC-008 AC 30 (SHARE-087): an Undo that only takes free copies runs at once, with no dialog, and the lock stays', async () => {
-    const importer = setup();
-    await store({ 'lightning rush': 3 });
-    await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
-    await stores.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
-    await commitWith(importer, await prepared(importer, '2 Lightning Rush'), 'add');
-    snackAction()!.click();
-    await flush();
-    await flush();
-    expect(dialog()).toBeNull();
-    expect(await quantities()).toEqual({ 'lightning rush': 3 });
-    expect((await stores.locks.load())!.locks).toHaveLength(1);
-    expect(snackText()).toBe('Import undone.');
-  });
-
   it('SYNC-126 (a) 2 and 3: an import commit and its Undo each start one immediate sync (a major action)', async () => {
     const importer = setup();
     const major = vi.spyOn(TestBed.inject(AppStores), 'majorAction');
@@ -319,7 +281,23 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
       expect(deckIds.filter((id) => TEST_DECK_IDS.includes(id))).toEqual([]);
       expect(deckIds).toContain('00000000-0000-4000-8000-0000000000aa');
       expect((await stores.locks.load())!.locks.map((l) => l.deckId)).toEqual(['00000000-0000-4000-8000-0000000000aa']);
+      // TEST-026 (e): the two test folders and their placements go too.
+      expect((await stores.folders.load())!.folders).toEqual([]);
+      expect((await stores.folders.load())!.placements).toEqual({});
       expect(snackText()).toBe('Collection replaced: 2 cards.');
+    });
+
+    it('TEST-033 / TEST-026 (e) a Replace over test data that fails to write leaves the test folders as they were', async () => {
+      const importer = setup();
+      await withTestData();
+      const before = await stores.folders.load();
+      expect(before!.folders).toHaveLength(2);
+      const p = await prepared(importer, '2 Gust');
+      vi.spyOn(stores.collection, 'save').mockRejectedValue(new Error('quota'));
+      const out = await commitWith(importer, p, 'replace', 'Replace');
+      expect(out.status).toBe('error');
+      expect((await stores.folders.load())!.folders).toEqual(before!.folders);
+      expect((await stores.folders.load())!.placements).toEqual(before!.placements);
     });
 
     it('TEST-033 the Replace confirmation does not warn about test decks, which go in the same commit', async () => {
@@ -342,45 +320,6 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
       await commitWith(importer, await prepared(importer, '1 Gust'), 'add');
       expect((await stores.decks.list()).map((d) => d.id)).toEqual(['00000000-0000-4000-8000-0000000000aa']);
     });
-  });
-
-  it('IMP-050a (a) / SPEC-008 AC 31: the Replace confirmation lists the name lock it unlocks; Cancel changes nothing; Replace drops exactly that lock', async () => {
-    const importer = setup();
-    await store({ 'lightning rush': 3, gust: 2 });
-    await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3], ['Gust', 2]] }));
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
-    const out = importer.commit(await prepared(importer, '2 Lightning Rush\n2 Gust'), 'replace');
-    await flush();
-    const text = dialog()?.textContent ?? '';
-    expect(text).toContain('1 changed (Lightning Rush 3 → 2).');
-    expect(text).toContain('Some of the cards you are removing are locked in your decks. Going on unlocks them:');
-    expect(text).toContain("'Kennen Tempo': 3 Lightning Rush");
-    expect(text).toContain("'Kennen Tempo' will no longer be locked.");
-    expect(text).not.toContain('Gust');
-    dialogButton('Cancel').click();
-    expect(await out).toEqual({ status: 'cancelled' });
-    expect(await quantities()).toEqual({ 'lightning rush': 3, gust: 2 });
-    expect((await stores.locks.load())!.locks).toHaveLength(2);
-
-    const out2 = importer.commit(await prepared(importer, '2 Lightning Rush\n2 Gust'), 'replace');
-    await flush();
-    dialogButton('Replace').click();
-    expect(await out2).toEqual({ status: 'written' });
-    expect(await quantities()).toEqual({ 'lightning rush': 2, gust: 2 });
-    expect((await stores.locks.load())!.locks.map((l) => l.cardKey)).toEqual(['gust']);
-  });
-
-  it('SPEC-008 AC 30 / IMP-050a: a Replace that free copies cover shows no lock lines and keeps the lock', async () => {
-    const importer = setup();
-    await store({ 'lightning rush': 5 });
-    await stores.raw.decks.put(makeDeck('d1', 'Kennen Tempo', { main: [['Lightning Rush', 3]] }));
-    await stores.raw.locks.save({ schemaVersion: 2, updatedAt: '', locks: lock('d1') });
-    const out = importer.commit(await prepared(importer, '3 Lightning Rush'), 'replace');
-    await flush();
-    expect(dialog()?.textContent).not.toContain('Going on unlocks them');
-    dialogButton('Replace').click();
-    expect(await out).toEqual({ status: 'written' });
-    expect((await stores.locks.load())!.locks).toHaveLength(1);
   });
 
   it('IMP-075 (b): a failed snapshot clear after a written restore still reports "Import undone." and spends the Undo', async () => {
@@ -451,5 +390,70 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
     await flush();
     expect(snackText()).toBe('Nothing to undo.');
     expect(await quantities()).toEqual({ gust: 1 });
+  });
+});
+
+describe('SPEC-016 WISH-070…076 / SPEC-003 IMP-052, IMP-073, IMP-075 v0.19.1: the wishlist update on an import commit (H-727)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  const RUSH = 'lightning rush';
+  const GUST = 'gust';
+  async function wishFor(entries: Record<string, number>): Promise<void> {
+    await stores.wishlist.save({
+      schemaVersion: 1,
+      updatedAt: '2026-11-24T00:00:00.000Z',
+      entries: Object.entries(entries).map(([cardKey, want], i) => ({
+        id: `w_test0${i}`,
+        cardKey,
+        printingId: CATALOG.cards[cardKey].defaultPrintingId,
+        anyPrinting: true,
+        want,
+        fromDecks: {},
+        createdAt: `2026-11-24T00:00:0${i}.000Z`,
+        updatedAt: `2026-11-24T00:00:0${i}.000Z`,
+      })),
+    });
+  }
+  const wants = async () => Object.fromEntries(((await stores.wishlist.load())?.entries ?? []).map((e) => [e.cardKey, e.want]));
+
+  it('WISH-070 / WISH-074 an Add import counts entries down in the same save; entries that reach 0 leave and the commit notice says so', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 3, [GUST]: 5 });
+    const out = await commitWith(importer, await prepared(importer, '3 Lightning Rush\n2 Gust'), 'add');
+    expect(out).toEqual({ status: 'written' });
+    expect(await wants()).toEqual({ [GUST]: 3 });
+    expect(snackText()).toBe('Added 5 copies of 2 cards. 1 card left your wishlist: you have it now.');
+  });
+
+  it('WISH-074 entries that only count down are not announced', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 4 });
+    await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
+    expect(await wants()).toEqual({ [RUSH]: 3 });
+    expect(snackText()).toBe('Added 1 copy of 1 card.');
+  });
+
+  it('WISH-076 / IMP-075 the import Undo restores the entries the commit counted down or removed', async () => {
+    const importer = setup();
+    await wishFor({ [RUSH]: 3, [GUST]: 5 });
+    await commitWith(importer, await prepared(importer, '3 Lightning Rush\n2 Gust'), 'add');
+    snackAction()!.click();
+    await flush();
+    await flush();
+    expect(snackText()).toBe('Import undone.');
+    expect(await wants()).toEqual({ [RUSH]: 3, [GUST]: 5 });
+    expect(((await stores.wishlist.load())?.entries ?? []).map((e) => e.id).sort()).toEqual(['w_test00', 'w_test01']);
+  });
+
+  it('WISH-083 an unreadable wishlist is skipped and never written; the import still stands', async () => {
+    const importer = setup();
+    backend.set(STORAGE_KEYS.wishlist, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', entries: [] }));
+    const out = await commitWith(importer, await prepared(importer, '1 Lightning Rush'), 'add');
+    expect(out).toEqual({ status: 'written' });
+    expect(snackText()).toBe('Added 1 copy of 1 card.');
+    expect(JSON.parse(backend.get(STORAGE_KEYS.wishlist)!).schemaVersion).toBe(2);
   });
 });

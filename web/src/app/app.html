@@ -7,9 +7,10 @@
       <ul>
         @for (item of nav; track item.path) {
           <li>
-            <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-              item.label
-            }}</a>
+            <!-- Brief H-733 S10: the active underline is a real element, so a route change can move it to the new tab. -->
+            <a [routerLink]="item.path" routerLinkActive="active" #navActive="routerLinkActive" ariaCurrentWhenActive="page"
+              >@if (item.icon) {<app-icon class="nav-icon" [name]="navActive.isActive && item.activeIcon ? item.activeIcon : item.icon" />}{{ item.label }}<span class="nav-indicator" aria-hidden="true"></span
+            ></a>
           </li>
         }
       </ul>
@@ -28,7 +29,14 @@
   </div>
 </header>
 
-<main #main id="main" class="site-main" tabindex="-1">
+<main
+  #main
+  id="main"
+  class="site-main"
+  [class.cold]="cold()"
+  tabindex="-1"
+  (animationend)="cold.set(false)"
+>
   <router-outlet />
 </main>
 
@@ -55,20 +63,22 @@
   </div>
 </footer>
 
-<!-- Phones only (40rem and below): the three tabs and the account as a fixed bottom bar (SYNC-150 g: no Import tab).
+<!-- Phones only (40rem and below): the four tabs and the account as a fixed bottom bar (SYNC-150 g, h; WISH-001).
      Hidden (display: none) on wider screens, so only one "Main" navigation and one account trigger are exposed. -->
 <nav class="tab-bar" aria-label="Main">
   <ul>
     @for (item of tabs; track item.path) {
       <li>
-        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <span class="tab-icon"><app-icon [name]="item.icon" /></span>
+        <a [routerLink]="item.path" routerLinkActive="active" #tabActive="routerLinkActive" ariaCurrentWhenActive="page"
+          [attr.title]="item.path === '/tournaments' ? 'Tournaments' : null">
+          <span class="tab-indicator" aria-hidden="true"></span>
+          <span class="tab-icon"><app-icon [name]="tabActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /></span>
           <span class="tab-label">{{ item.label }}</span>
         </a>
       </li>
     }
     <!-- SYNC-150 (g): the account tab (Sign in, or the letter avatar), owned by the deferred account menu. Until it
-         has loaded the column is reserved but empty and not focusable, so the three tabs don't move. -->
+         has loaded the column is reserved but empty and not focusable, so the four tabs don't move. -->
     <li class="tab-account">
       @if (accountTab.template(); as t) {
         <ng-container [ngTemplateOutlet]="t" />

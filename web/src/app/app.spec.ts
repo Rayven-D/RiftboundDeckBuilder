@@ -62,13 +62,22 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render the text wordmark and main navigation', async () => {
+  it('should render the text wordmark and main navigation (WISH-001: Decks, Collection, Wishlist, Tournaments)', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.wordmark')?.textContent).toContain('Rift Builder');
     const links = Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/decks', '/collection', '/tournaments']);
+    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+    expect(Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.textContent?.trim())).toEqual([
+      'Decks',
+      'Collection',
+      'Wishlist',
+      'Tournaments',
+    ]);
+    // WISH-002: the bookmark icon before the Wishlist label on the desktop tabs (only there).
+    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(1);
+    expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
   });
 
   it('SYNC-150 / AC 71 the header has no Import button: the account control (deferred) is the only item after the tabs', async () => {
@@ -206,7 +215,7 @@ describe('App phone tab bar', () => {
     }).compileComponents();
   });
 
-  it('SYNC-150 / AC 71 / AC 81 the links are exactly Decks, Collection and Tournaments (no Import tab), each with an icon and a label, then the account column', async () => {
+  it('SYNC-150 (h) / AC 71 / AC 81 / WISH-001 AC 1 the links are exactly Decks, Collection, Wishlist and Events (no Import tab), each with an icon and a label, then the account column', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
@@ -215,24 +224,28 @@ describe('App phone tab bar', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/decks',
       '/collection',
+      '/wishlist',
       '/tournaments',
     ]);
+    // "Events" is Tournaments' phone label only (WISH-001); its title still reads "Tournaments".
     expect(links.map((a) => a.querySelector('.tab-label')?.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
-      'Tournaments',
+      'Wishlist',
+      'Events',
     ]);
+    expect(links[3].getAttribute('title')).toBe('Tournaments');
     for (const a of links) expect(a.querySelector('app-icon')).not.toBeNull();
-    // SYNC-150 (g): the fourth column, after Tournaments, is the account (filled by the deferred account menu)
+    // SYNC-150 (g, h): the fifth column, after Events, is the account (filled by the deferred account menu)
     const items = Array.from(bar.querySelectorAll(':scope > ul > li'));
-    expect(items).toHaveLength(4);
-    expect(items[3].classList).toContain('tab-account');
-    expect(items[3].querySelector('a')).toBeNull();
+    expect(items).toHaveLength(5);
+    expect(items[4].classList).toContain('tab-account');
+    expect(items[4].querySelector('a')).toBeNull();
   });
 
-  it('SYNC-150 (g) / AC 81 four equal columns at phone width; the column is reserved before the account code loads', () => {
+  it('SYNC-150 (g, h) / AC 81 / WISH-001 five equal columns at phone width; the column is reserved before the account code loads', () => {
     const scss = readFileSync(resolve(process.cwd(), 'src/app/app.scss'), 'utf8');
-    expect(scss).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));');
+    expect(scss).toContain('grid-template-columns: repeat(5, minmax(0, 1fr));');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [App],

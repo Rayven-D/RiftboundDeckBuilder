@@ -1,3 +1,4 @@
+import type { StoredFolders } from '../storage/records';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
  * brain/04-UI/Collection.md rev 3; SPEC-008 holds and availability). Pure functions of the stored
@@ -8,12 +9,11 @@
  * - Locks are per card name (SHARE-002): the lock summary belongs to the card and is shown on every
  *   printing tile of it, never allocated to a printing (brief §4).
  */
-import { nameKey } from '../../core/cards/name-key';
 import {
   availability,
   banStatus,
   cachedDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   formatIsoDate,
   tileOwnership,
 } from '../../core/decks';
@@ -22,7 +22,7 @@ import type {
   CardBan,
   CardCategory,
   CardKey,
-  NameLock,
+  AnyLock,
   DeckOwnershipInput,
   EntryKind,
   IsoDate,
@@ -35,6 +35,8 @@ import type {
   VariantKind,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { nameMatcher as searchNameMatcher } from '../search/card-search';
+import type { SearchItem } from '../search/card-search';
 
 // ---------------------------------------------------------------- shapes
 
@@ -47,6 +49,8 @@ export interface CollectionTile {
   readonly printingId: PrintingId | null;
   /** "OGN-007a Showcase" · "Printing not specified" · "Printing no longer found: OGN-005". */
   readonly printingLabel: string;
+  /** COLL-103 (c): "Origins (OGN) · #007a · Rare" for a printing entry; null for unassigned and missing. */
+  readonly details: string | null;
   /** Copies of this entry, locked copies included (COLL-086). */
   readonly count: number;
   /** The entry carries an exclude-from-decks tag (COLL-083, display only). */
@@ -92,7 +96,7 @@ export interface CollectionView {
   readonly cards: ReadonlyMap<CardKey, CardSummary>;
   /** COLL-015, in `cardKey` order. */
   readonly unresolved: UnresolvedCard[];
-  /** Copies and distinct cards of the whole collection (unresolved records included). */
+  /** Copies and distinct cards shown as tiles (COLL-010: the Unresolved section is not counted). */
   readonly totals: { copies: number; cards: number };
   readonly locksIgnored: boolean;
   /** The deck store couldn't be read: Could fit in isn't shown (no deck counts as "none use it"). */
@@ -106,7 +110,9 @@ export interface CollectionViewInput {
   /** null = the deck store couldn't be read; treated as no decks, and flagged. */
   readonly decks: readonly UserDeck[] | null;
   /** null = the lock store couldn't be read (SHARE-061). */
-  readonly locks: readonly NameLock[] | null;
+  readonly locks: readonly AnyLock[] | null;
+  /** SPEC-015 folders record (null / absent = none yet or unreadable). */
+  readonly folders?: StoredFolders | null;
   /** null = ban data couldn't be loaded (COLL-008). */
   readonly banData: BanListFile | null;
   readonly today: IsoDate;
@@ -139,7 +145,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
   const own = input.ownership;
   const catalog = own.catalog;
   const ranks = printingRanks(catalog.sets, catalog.printings);
-  const pool = computeSharedPool({ decks: input.decks ?? [], locks: input.locks, ownership: own });
+  const pool = computeDeckPool({ decks: input.decks ?? [], locks: input.locks, folders: input.folders, ownership: own });
 
   interface Ranked {
     tile: Omit<CollectionTile, 'order'>;
@@ -163,8 +169,6 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       const quantity = Math.max(Math.max(0, Math.trunc(record.quantity)), assigned);
       if (quantity > 0) {
         unresolved.push({ cardKey, quantity });
-        copies += quantity;
-        cards++;
       }
       continue;
     }
@@ -188,6 +192,20 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           ? `Printing no longer found: ${e.printingCode}`
           : `Printing no longer found (id ${e.printingId})`;
       }
+      const setName = printing
+        ? (catalog.sets.find((x) => x.code === printing.setCode)?.name ?? null)
+        : null;
+      const details = printing
+        ? [
+            setName && setName !== printing.setCode
+              ? `${setName} (${printing.setCode})`
+              : printing.setCode,
+            `#${printing.collectorNumber}`,
+            printing.rarity,
+          ]
+            .filter((x): x is string => !!x)
+            .join(' · ')
+        : null;
       ranked.push({
         rank: ranks.get(shown?.printingId ?? '') ?? Number.MAX_SAFE_INTEGER,
         kind: KIND_ORDER[e.kind],
@@ -198,6 +216,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           name: card.name,
           printingId: e.printingId,
           printingLabel: label,
+          details,
           count: e.count,
           excluded: e.excluded,
           thumbnailUrl: shown?.art.thumbnailUrl ?? null,
@@ -264,12 +283,11 @@ export const SORTS: readonly { value: CollectionSort; label: string }[] = [
   { value: 'copies', label: 'Copies' },
 ];
 
-/** COLL-040: every space-separated token of `nameKey(query)` is a substring of the cardKey. */
-export function nameMatcher(query: string): ((cardKey: CardKey) => boolean) | null {
-  const tokens = nameKey(query).split(' ').filter(Boolean);
-  if (tokens.length === 0) return null;
-  return (cardKey) => tokens.every((t) => cardKey.includes(t));
-}
+/**
+ * COLL-040 / SPEC-001 CARD-038: every token of `nameKey(query)` (or of `looseKey(query)`, a leading "a" / "the"
+ * dropped) is a substring of the cardKey. The one matcher of SPEC-014 SEARCH-010.
+ */
+export const nameMatcher = searchNameMatcher;
 
 /** COLL-034 name comparison: locale `en`, base sensitivity, numeric segments. */
 const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
@@ -284,10 +302,31 @@ export function queryTiles(
   sort: CollectionSort,
 ): CollectionTile[] {
   const match = nameMatcher(query);
-  const out = match ? tiles.filter((t) => match(t.cardKey)) : [...tiles];
+  return sortTiles(match ? tiles.filter((t) => match(t.cardKey)) : tiles, sort);
+}
+
+/** One of the three sorts (COLL-108 (b)) over already filtered tiles; ties keep the default order. */
+export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort): CollectionTile[] {
+  const out = [...tiles];
   if (sort === 'name')
     out.sort((a, b) => nameCollator.compare(a.name, b.name) || a.order - b.order);
   else if (sort === 'copies') out.sort((a, b) => b.count - a.count || a.order - b.order);
+  return out;
+}
+
+/**
+ * SPEC-014 Collection host base set (SEARCH-061, COLL-111 (b)): one item per tile, matched per entry. A printing entry
+ * carries its own printing; unassigned and missing-printing entries carry none, so their printing-level fields are
+ * Unknown (SEARCH-002, COLL-012).
+ */
+export function searchItems(view: CollectionView, printings: Readonly<Record<PrintingId, Printing>>): SearchItem[] {
+  const out: SearchItem[] = [];
+  for (const t of view.tiles) {
+    const card = view.cards.get(t.cardKey)?.card;
+    if (!card) continue;
+    const p = t.kind === 'printing' && t.printingId ? printings[t.printingId] : undefined;
+    out.push({ id: t.entryId, card, printings: p ? [p] : [] });
+  }
   return out;
 }
 
@@ -310,7 +349,7 @@ export interface UrlQuery {
 export function parseUrlQuery(params: { q?: string | null; sort?: string | null }): UrlQuery {
   const text = params.q ?? '';
   const raw = params.sort ?? null;
-  if (raw === null || raw === '') return { text, sort: 'set', ignored: 0 };
+  if (raw === null || raw === '' || raw === 'set') return { text, sort: 'set', ignored: 0 };
   if (raw === 'name' || raw === 'copies') return { text, sort: raw, ignored: 0 };
   return { text, sort: 'set', ignored: 1 };
 }
@@ -380,7 +419,8 @@ export type BanVariant = 'banned' | 'upcoming' | 'unknown';
 export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | null {
   switch (ban.status) {
     case 'banned':
-      return { variant: 'banned', text: `Banned since ${formatIsoDate(ban.bannedSince)}` };
+      // SPEC-005 OWN-150 / SPEC-002 LEGAL-F05 (b): a placeholder-dated 2v2 ban has no date to show.
+      return { variant: 'banned', text: ban.bannedSince ? `Banned since ${formatIsoDate(ban.bannedSince)}` : 'Banned' };
     case 'upcoming':
       return { variant: 'upcoming', text: `Banned from ${formatIsoDate(ban.effective)}` };
     case 'unknown':
@@ -394,17 +434,22 @@ export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | 
  * Tile button name (brief §4, components note §5): name, printing, copies, card-level lock text
  * with every deck name, ban.
  */
-export function tileAccessibleName(tile: CollectionTile, card: CardSummary | undefined): string {
+export function tileAccessibleName(
+  tile: CollectionTile,
+  card: CardSummary | undefined,
+  band?: { copies: number; decks: readonly string[] } | null,
+): string {
   const parts = [tile.name, tile.printingLabel, copiesText(tile.count)];
-  if (card && card.lockedCopies > 0) {
+  if (band !== undefined) {
+    // COLL-115: ", 2 in Jinx Aggro" with every deck name.
+    if (band && band.copies > 0) parts.push(`${n(band.copies)} in ${joinAnd(band.decks)}`);
+  } else if (card && card.lockedCopies > 0) {
     parts.push(
       `${n(card.lockedCopies)} of this card locked in ${joinAnd(card.locked.map((u) => u.deckName))}`,
     );
   }
   const ban = card?.ban;
   if (ban?.status === 'banned') parts.push('banned');
-  else if (ban?.status === 'upcoming') parts.push(`banned from ${formatIsoDate(ban.effective)}`);
-  else if (ban?.status === 'unknown') parts.push('ban status unknown');
   return parts.join(', ');
 }
 
@@ -420,7 +465,8 @@ export function landscapeFor(category: CardCategory | undefined): boolean | null
 }
 
 /** Page notice and dialog line when the deck store couldn't be read. */
-export const DECKS_UNREADABLE = "Your decks couldn't be read, so Could fit in isn't shown.";
+/** COLL-109 (c), renamed with COLL-117 (H-723, *default, proposed*). */
+export const DECKS_UNREADABLE = "Your decks couldn't be read, so Decks that need this card isn't shown.";
 
 export interface PrintingRow {
   readonly entryId: string;
@@ -446,6 +492,8 @@ export interface CardDetail {
   readonly printingLine: string;
   /** "1 not counted in your decks" when this entry is excluded (COLL-083). */
   readonly excludedLine: string | null;
+  /** COLL-103 (c) muted details line (printing entries only). */
+  readonly details: string | null;
   /** "You own 6 across all printings", or null with only one entry. */
   readonly ownedHeading: string | null;
   readonly printings: PrintingRow[];
@@ -488,6 +536,7 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
     tile,
     card,
     printingLine: `${tile.printingLabel} · ${copiesText(tile.count)}`,
+    details: tile.details,
     excludedLine: tile.excluded ? `${n(tile.count)} not counted in your decks` : null,
     ownedHeading: many ? `You own ${n(card.owned)} across all printings` : null,
     printings: many

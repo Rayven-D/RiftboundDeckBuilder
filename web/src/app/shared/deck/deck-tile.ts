@@ -86,7 +86,13 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
           }
         </h3>
         <div class="details" [id]="detailsId">
-          <p class="source" [title]="s.sourceLine">{{ s.sourceLine }}</p>
+          <p class="source" [title]="s.sourceLine">
+            <span class="source-text">{{ s.sourceLine }}</span>
+            @if (s.edited) {
+              <!-- OWN-124 (H-711): right after the source line. -->
+              <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
+            }
+          </p>
           @if (s.pilot) {
             <p class="pilot">{{ s.pilot }}</p>
           }
@@ -96,18 +102,24 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             <app-lock-badge [label]="s.lockBadge" />
             <span class="copies">{{ s.ownershipLine }}</span>
           </p>
+          @if (freeHint(); as hint) {
+            <!-- OWN-145 / COPY-081 (H-722): muted, under the copies line. -->
+            <p class="free-hint">{{ hint }}</p>
+          }
           @if (s.completionPercent !== null) {
             <!-- H-465 (2): the % in words, inside the link's description, after the copies line. -->
             <p class="visually-hidden percent-text">{{ percentText() }}</p>
           }
-          <p class="legality" [class]="'legality legality--' + s.legalityVerdict">
-            @if (s.legalityVerdict === 'illegal') {
-              <app-icon name="block" />
-            } @else if (s.legalityVerdict === 'incomplete') {
-              <app-icon name="help" />
-            }
-            <span>{{ s.legalityLabel }}</span>
-          </p>
+          @if (s.legalityShown) {
+            <p class="legality" [class]="'legality legality--' + s.legalityVerdict">
+              @if (s.legalityVerdict === 'illegal') {
+                <app-icon name="block" />
+              } @else if (s.legalityVerdict === 'incomplete') {
+                <app-icon name="help" />
+              }
+              <span>{{ s.legalityLabel }}</span>
+            </p>
+          }
           @for (b of bans(); track b.kind) {
             <p class="ban" [class]="'ban ban--' + b.kind">
               <app-icon [name]="b.kind === 'banned' ? 'block' : 'schedule'" /><span>{{ b.text }}</span>
@@ -217,9 +229,30 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       color: var(--color-text-muted);
     }
     .source {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+    .source-text {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .edited-chip {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 2px;
+      padding: 0 var(--space-1);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--color-text);
+      font-size: var(--font-size-xs);
+      line-height: 1.5;
+    }
+    .edited-chip app-icon {
+      font-size: 12px;
     }
     .ownership {
       display: flex;
@@ -233,6 +266,11 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       --lock-badge-icon-size: 14px;
       line-height: 1.4;
       white-space: nowrap;
+    }
+    .free-hint {
+      margin: 0;
+      font-size: var(--font-size-xs);
+      color: var(--color-text-muted);
     }
     .copies {
       min-width: 0;
@@ -291,6 +329,8 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
 })
 export class DeckTile {
   readonly summary = input.required<DeckTileSummary>();
+  /** OWN-145: the muted "<f> free copies can fill this" line; null = none. */
+  readonly freeHint = input<string | null | undefined>(null);
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

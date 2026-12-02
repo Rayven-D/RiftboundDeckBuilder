@@ -9,6 +9,8 @@ import type { BanEntry, BanList, BanListFile, BanStatus, BanWave, CardKey, Forma
  * names the wave that last added the card. `upcoming` (LEGAL-B08): not banned as of D and a wave
  * with `announced <= D < effective` adds it. Dates are zone-less calendar dates compared as
  * `YYYY-MM-DD` strings, with no time or zone conversion (LEGAL-B12).
+ * SPEC-002 v0.8 LEGAL-F05: `unknown` when the list does not cover D (`asOf < coveredFrom`); a name added by a wave
+ * with `datesArePlaceholder` is `banned` with `waveName: null` and `bannedSince: null` (its dates are never shown).
  */
 export function banStatus(
   data: BanListFile,
@@ -17,8 +19,14 @@ export function banStatus(
   region: RegionId,
   asOf: IsoDate,
 ): BanStatus {
+  if (!listCovers(banListFor(data, format, region), asOf)) return { status: 'unknown' };
   const hit = banLookup(data, format, region, asOf).get(cardKey);
   return hit ? { ...hit } : { status: 'not-banned' };
+}
+
+/** SPEC-002 v0.8 LEGAL-F05: does the list cover D? No list (no bans for the format) and no `coveredFrom` cover every date. */
+export function listCovers(list: BanList | null, asOf: IsoDate): boolean {
+  return !list?.coveredFrom || asOf >= list.coveredFrom;
 }
 
 /** LEGAL-B03: the list for (format, region), else (format, 'global'); null when the format has none. */
@@ -99,11 +107,14 @@ function buildLookup(
   const list = banListFor(data, format, region);
   if (!list) return out;
   for (const [k, { wave: w }] of bannedSet(data, format, region, asOf)) {
-    out.set(k, { status: 'banned', waveId: w.id, waveName: w.name, bannedSince: w.effective });
+    // LEGAL-F05 (b): a placeholder-dated wave names no wave and no date.
+    out.set(k, w.datesArePlaceholder
+      ? { status: 'banned', waveId: w.id, waveName: null, bannedSince: null }
+      : { status: 'banned', waveId: w.id, waveName: w.name, bannedSince: w.effective });
   }
   // LEGAL-B08: not banned as of D, and the first (in wave order) announced-not-effective wave adds it.
   for (const w of orderedWaves(list)) {
-    if (!(w.announced <= asOf && asOf < w.effective)) continue;
+    if (w.datesArePlaceholder || !(w.announced <= asOf && asOf < w.effective)) continue;
     for (const e of w.add) {
       const k = nameKey(e.name);
       if (out.has(k)) continue;

@@ -301,12 +301,12 @@ describe('SyncEngine (SPEC-010)', () => {
       expect(await laptop.deckNames()).toEqual([]);
       expect(await laptop.lockedIds()).toEqual([]);
       const locks = (db.get('users/uA/state/locks') as { locks: Record<string, { lockedAt: unknown }> }).locks;
-      expect(locks[`${deck.id}|hextech ray`].lockedAt).toBeNull();
+      expect(locks[`d|${deck.id}`].lockedAt).toBeNull();
       await phone.engine.syncNow();
       expect(await phone.lockedIds()).toEqual([]);
     });
 
-    it('SYNC-072 / SHARE-093 / H-116 / SPEC-010 AC 12 (v0.18) a deck edited elsewhere while locked: the name whose need changed is unlocked, the notice (info) shows', async () => {
+    it('SYNC-072 v0.22 / H-116 / SPEC-010 AC 12 a deck edited elsewhere while locked keeps its lock (per deck); the notice (info) shows', async () => {
       const { laptop, phone, deck } = await twoDevicesWithDeck();
       laptop.now = at('10:00');
       await laptop.lock(deck.id);
@@ -318,7 +318,7 @@ describe('SyncEngine (SPEC-010)', () => {
       await phone.engine.syncNow();
       laptop.now = at('10:20');
       await laptop.engine.syncNow();
-      expect(await laptop.lockedIds()).toEqual([]);
+      expect(await laptop.lockedIds()).toEqual([deck.id]);
       expect((await laptop.stores.decks.get(deck.id))!.main).toEqual([card('hextech ray', 4)]);
       expect(laptop.notices.join(' ')).not.toContain('cards short');
       expect(laptop.notices).toContain("'Kennen Tempo' changed on another device while it was locked.");
@@ -355,7 +355,7 @@ describe('SyncEngine (SPEC-010)', () => {
       laptop.now = at('11:10');
       await laptop.engine.syncNow();
       for (const d of [laptop, phone]) {
-        expect((await d.stores.locks.load())!.locks).toEqual([{ deckId: deck.id, cardKey: 'hextech ray', lockedAt: new Date(at('11:05')).toISOString() }]);
+        expect((await d.stores.locks.load())!.locks).toEqual([{ deckId: deck.id, lockedAt: new Date(at('11:05')).toISOString() }]);
       }
     });
   });
@@ -519,7 +519,7 @@ describe('SyncEngine (SPEC-010)', () => {
       const deletes = db.writeLog.filter(([, k]) => k === 'delete').map(([p]) => p);
       expect(deletes[0]).toBe('users/uA');
       expect(deletes.filter((p) => p.includes('/decks/'))).toHaveLength(12);
-      expect(deletes.slice(-3)).toEqual(['users/uA/state/collection', 'users/uA/state/tags', 'users/uA/state/locks']);
+      expect(deletes.slice(-3)).toEqual(['users/uA/state/collection', 'users/uA/state/tags', 'users/uA/state/locks']); // no folders yet
       expect(laptop.auth.deletedUser).toBe(true);
       expect([...db.docs.keys()].filter((k) => k.startsWith('users/uA'))).toEqual([]);
       expect(laptop.backend.keys().filter((k) => k.startsWith('rift.'))).toEqual([]);
@@ -708,10 +708,10 @@ describe('SyncEngine (SPEC-010)', () => {
       db.resetCounts();
       await laptop.engine.flush();
       const locks = db.get('users/uA/state/locks') as { locks: Record<string, object> };
-      expect(Object.keys(locks.locks[`${deck.id}|hextech ray`]).sort()).toEqual(['lockedAt', 'updatedAt']);
-      expect((await laptop.stores.locks.load())!.locks).toEqual([{ deckId: deck.id, cardKey: 'hextech ray', lockedAt: expect.any(String) }]);
+      expect(Object.keys(locks.locks[`d|${deck.id}`]).sort()).toEqual(['lockedAt', 'updatedAt']);
+      expect((await laptop.stores.locks.load())!.locks).toEqual([{ deckId: deck.id, lockedAt: expect.any(String) }]);
       const paths = [...db.docs.keys()];
-      expect(paths.every((p) => /^users\/uA(\/state\/(collection|tags|locks)|\/decks\/[0-9a-f-]{36})?$/.test(p))).toBe(true);
+      expect(paths.every((p) => /^users\/uA(\/state\/(collection|tags|locks|folders)|\/decks\/[0-9a-f-]{36})?$/.test(p))).toBe(true);
       expect(JSON.stringify([...db.docs.values()])).not.toMatch(/short|savedViews|printingCodes|ready|partial/);
     });
   });

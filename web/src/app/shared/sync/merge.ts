@@ -1,52 +1,81 @@
 import {
   CollectionCard,
-  DeckLockV1,
+  CopyKey,
+  Folder,
   NameLock,
   StoredCollection,
   StoredDeckLocks,
+  StoredFolders,
   StoredTags,
+  StoredWishlist,
   Tag,
   TagId,
   UserDeck,
+  WishlistEntry,
+  deckCards,
+  deckLockKey,
   nameLockKey,
-  parseNameLockKey,
+  parseLockKey,
 } from '../storage/records';
-import { deckNeeds, migrateLocksV1, ownedForDecksOf, settleLocks } from '../../core/decks';
 import {
+  FullSyncLog,
   addPending,
   canonicalJson,
   cloneLog,
   hashAssignment,
   hashCard,
+  hashFolder,
+  hashPlacement,
   hashTag,
+  hashWishlistEntry,
   isoToMs,
   msToIso,
   rememberCreated,
   removePending,
   unreject,
 } from './sync-log';
-import { nextStamp } from './stamp';
+import { deckChangeTime, nextStamp } from './stamp';
 import {
+  AnyStoredLocks,
   CollectionDoc,
   DeckDoc,
   DeckDocLive,
+  FoldersDoc,
   KNOWN_DOC_SCHEMA,
   LocksDoc,
   Ms,
   StoredSyncLog,
   TagsDoc,
+  WishlistDoc,
+  docChangeTime,
   isDeckTombstone,
+  isFolderTombstone,
   isTagTombstone,
+  isWishlistTombstone,
+  parsePlacementKey,
+  placementKey,
 } from './sync-types';
-import { validAssignment, validCard, validDeck, validLock, validTag } from './validate';
+import {
+  validAssignment,
+  validCard,
+  validDeck,
+  validFolder,
+  validFolderId,
+  validLock,
+  validPlacement,
+  validTag,
+  validWishlistEntry,
+  validWishlistEntryId,
+} from './validate';
+import { combineDuplicates } from '../storage/wishlist-entries';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
  * (local records, sync log, pulled documents, now) (SYNC-131).
  *
  * Merge writes are not user changes (SYNC-041): items taken from the cloud keep the pulled change
- * time and leave the pending set. Only rewritten tag lists, SYNC-065/071 tombstones and items the
- * local version won are (or stay) pending.
+ * time and leave the pending set. Only rewritten tag lists, SYNC-065/071 tombstones, placements of a deleted folder
+ * and items the local version won are (or stay) pending.
  */
 
 /** A local area: the record, null when there is none yet, or 'unreadable' (SYNC-033). */
@@ -55,7 +84,12 @@ export type Area<T> = T | null | 'unreadable';
 export interface LocalSnapshot {
   collection: Area<StoredCollection>;
   tags: Area<StoredTags>;
-  locks: Area<StoredDeckLocks>;
+  /** The lock record as stored: v3, or a v1 / v2 record kept as copies-migration input (COPY-093). */
+  locks: Area<AnyStoredLocks>;
+  /** SYNC-020 (v0.22). Optional for callers written before it: absent = no record. */
+  folders?: Area<StoredFolders>;
+  /** SYNC-021 (v0.23). Optional for callers written before it: absent = no record. */
+  wishlist?: Area<StoredWishlist>;
   decks: UserDeck[];
   /** Deck ids whose stored record is newer or corrupt (DECK-091): never merged or pushed. */
   unreadableDecks: string[];
@@ -65,6 +99,8 @@ export interface PulledDocs {
   collection?: CollectionDoc;
   tags?: TagsDoc;
   locks?: LocksDoc;
+  folders?: FoldersDoc;
+  wishlist?: WishlistDoc;
   decks: Record<string, DeckDoc>;
   /** Every `decks` document was read (SYNC-045), so a missing one was purged (SYNC-044). */
   fullRead: boolean;
@@ -83,14 +119,17 @@ export interface MergeResult {
   /** Records to write locally (only areas that changed). */
   collection?: StoredCollection;
   tags?: StoredTags;
-  locks?: StoredDeckLocks;
+  /** v3 once the copies migration ran (here or on another device); before it, the v1 / v2 migration input. */
+  locks?: AnyStoredLocks;
+  folders?: StoredFolders;
+  wishlist?: StoredWishlist;
   decksPut: UserDeck[];
   decksDelete: string[];
   log: StoredSyncLog;
   notices: string[];
   /** SYNC-047: at least one pulled item was invalid and skipped. */
   invalid: boolean;
-  /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'deck:<id>'). */
+  /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>'). */
   newerSchema: string[];
 }
 
@@ -114,7 +153,12 @@ export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
     battlefields: d.battlefields,
   };
   if (d.duplicatedFrom !== undefined) deck.duplicatedFrom = d.duplicatedFrom;
+  if (d.cardsEditedAt !== undefined) deck.cardsEditedAt = msToIso(d.cardsEditedAt);
+  if (d.forkedFrom !== undefined) deck.forkedFrom = { deckId: d.forkedFrom.deckId, version: d.forkedFrom.version };
+  if (d.history !== undefined) deck.history = d.history;
   if (d.importRemovedLines !== undefined) deck.importRemovedLines = d.importRemovedLines;
+  if (d.copies !== undefined) deck.copies = structuredClone(d.copies);
+  if (d.copiesUpdatedAt !== undefined) deck.copiesUpdatedAt = msToIso(d.copiesUpdatedAt);
   return deck;
 };
 
@@ -139,7 +183,13 @@ export const deckToDoc = (d: UserDeck): DeckDocLive => {
     battlefields: d.battlefields,
   };
   if (d.duplicatedFrom !== undefined) doc.duplicatedFrom = d.duplicatedFrom;
+  if (d.cardsEditedAt !== undefined) doc.cardsEditedAt = isoToMs(d.cardsEditedAt);
+  if (d.forkedFrom !== undefined) doc.forkedFrom = { deckId: d.forkedFrom.deckId, version: d.forkedFrom.version };
+  if (d.history !== undefined) doc.history = d.history;
   if (d.importRemovedLines !== undefined) doc.importRemovedLines = d.importRemovedLines;
+  // SYNC-018 (a) v0.22: an empty `copies` is the same as none (COPY-101: absent = holds nothing).
+  if (d.copies !== undefined && Object.keys(d.copies).length) doc.copies = structuredClone(d.copies);
+  if (d.copiesUpdatedAt !== undefined) doc.copiesUpdatedAt = isoToMs(d.copiesUpdatedAt);
   return doc;
 };
 
@@ -147,6 +197,11 @@ const sameCards = (a: UserDeck, b: UserDeck) => canonicalJson(cardsOf(a)) === ca
 const cardsOf = (d: UserDeck) => ({ l: d.legend, c: d.champion, m: d.main, s: d.sideboard, r: d.runes, b: d.battlefields });
 const addCloudDoc = (log: StoredSyncLog, ref: string) => {
   if (!log.cloudDocs.includes(ref)) log.cloudDocs.push(ref);
+};
+/** An empty `copies` and a missing one are the same deck (COPY-101). */
+const sameDeck = (a: UserDeck, b: UserDeck) => {
+  const norm = (d: UserDeck) => (d.copies && !Object.keys(d.copies).length ? { ...d, copies: undefined } : d);
+  return canonicalJson(norm(a)) === canonicalJson(norm(b));
 };
 
 export function mergePulled(input: MergeInput): MergeResult {
@@ -173,8 +228,10 @@ export function mergePulled(input: MergeInput): MergeResult {
     rememberCreated(log, id, doc.createdAt);
     const mine = localDecks.get(id);
     const tomb = log.deckTombstones[id];
-    const localT = mine ? isoToMs(mine.updatedAt) : tomb ? tomb.deletedAt : -Infinity;
-    if (doc.updatedAt < localT) {
+    // SYNC-018 (d) / SYNC-060 v0.22: the change time is max(updatedAt, copiesUpdatedAt).
+    const localT = mine ? deckChangeTime(mine) : tomb ? tomb.deletedAt : -Infinity;
+    const docT = docChangeTime(doc);
+    if (docT < localT) {
       addPending(log, 'decks', id); // local won (SYNC-042)
       continue;
     }
@@ -190,13 +247,13 @@ export function mergePulled(input: MergeInput): MergeResult {
       log.knownDecks[id] = doc.deletedAt;
     } else {
       const deck = deckFromDoc(id, doc);
-      if (!mine || canonicalJson(mine) !== canonicalJson(deck)) {
+      if (!mine || !sameDeck(mine, deck)) {
         result.decksPut.push(deck);
         if (mine && !sameCards(mine, deck)) cloudWonDecks.push({ before: mine, after: deck });
         localDecks.set(id, deck);
       }
       delete log.deckTombstones[id];
-      log.knownDecks[id] = doc.updatedAt;
+      log.knownDecks[id] = docT;
     }
   }
   if (pulled.fullRead && absentMeansDeleted) {
@@ -279,158 +336,50 @@ export function mergePulled(input: MergeInput): MergeResult {
     }
   }
 
-  // ---- Locks (SYNC-017, SYNC-070…077; v0.18: one entry per deck and card name, key `<deckId>|<cardKey>`) ----
+  // ---- Folders and placements (SYNC-020, v0.22) ----
+  const localFolders = local.folders ?? null;
+  if (localFolders !== 'unreadable' && pulled.folders) {
+    const doc = pulled.folders;
+    if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('folders');
+    else {
+      const merged = mergeFolders(localFolders, doc, log, absentMeansDeleted, now, result);
+      if (merged) {
+        result.folders = { ...merged, updatedAt: iso };
+        log.recordUpdatedAt.folders = iso;
+      }
+    }
+  }
+
+  // ---- Wishlist (SYNC-021, v0.23): per entry, newer wins, then the WISH-091 duplicate rule ----
+  const localWishlist = local.wishlist ?? null;
+  if (localWishlist !== 'unreadable' && pulled.wishlist) {
+    const doc = pulled.wishlist;
+    if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('wishlist');
+    else {
+      const merged = mergeWishlistDoc(localWishlist, doc, log, absentMeansDeleted, now, result);
+      if (merged) {
+        result.wishlist = { ...merged, updatedAt: iso };
+        log.recordUpdatedAt.wishlist = iso;
+      }
+    }
+  }
+
+  // ---- Locks (SYNC-017 v0.22: one entry per deck, key `d|<deckId>`; SYNC-070…077) ----
   if (local.locks !== 'unreadable' && !(pulled.locks && pulled.locks.schemaVersion > KNOWN_DOC_SCHEMA)) {
-    const locks = new Map((local.locks?.locks ?? []).map((l) => [nameLockKey(l.deckId, l.cardKey), l.lockedAt]));
-    let changed = false;
-    /** A name lock this merge removes: stamped as a user change and pending, so it syncs (SYNC-041 exceptions). */
-    const dropLock = (key: string) => {
-      locks.delete(key);
-      changed = true;
-      log.locks[key] = { t: nextStamp(now, log.locks[key]?.t), unlocked: true, h: '' };
-      addPending(log, 'locks', key);
-    };
-    const legacy: DeckLockV1[] = [];
-    const doc = pulled.locks;
-    if (doc) {
-      addCloudDoc(log, 'locks');
-      for (const [key, cl] of Object.entries(doc.locks ?? {})) {
-        if (!validLock(cl)) {
-          result.invalid = true;
-          continue;
-        }
-        if (parseNameLockKey(key).cardKey === null) {
-          // SYNC-017 migration: an entry of the old per-deck shape. A live one is converted below (SHARE-092); the
-          // old key becomes a pending tombstone that the next push removes from the cloud map (deleteField).
-          if (cl.lockedAt !== null) legacy.push({ deckId: key, lockedAt: msToIso(cl.lockedAt) });
-          log.locks[key] = { t: Math.max(cl.updatedAt, log.locks[key]?.t ?? -Infinity), unlocked: true, h: '' };
-          addPending(log, 'locks', key);
-          continue;
-        }
-        const e = log.locks[key];
-        if (cl.updatedAt < (e?.t ?? -Infinity)) {
-          addPending(log, 'locks', key);
-          continue;
-        }
-        const value = cl.lockedAt === null ? undefined : msToIso(cl.lockedAt);
-        if (locks.get(key) !== value) {
-          if (value) locks.set(key, value);
-          else locks.delete(key);
-          changed = true;
-        }
-        log.locks[key] = { t: cl.updatedAt, unlocked: !value, h: value ?? '' };
-        removePending(log, 'locks', key);
-        unreject(log, 'locks', key);
-      }
-      if (absentMeansDeleted) {
-        for (const key of Object.keys(log.locks)) {
-          if (key in (doc.locks ?? {}) || log.pending.locks.includes(key)) continue;
-          if (locks.delete(key)) changed = true;
-          delete log.locks[key];
-        }
-      }
-    }
-
-    // The merged collection and tags, for the conversion and the lock drops below (null = not readable here).
-    const collectionNow = result.collection ?? (local.collection === 'unreadable' ? undefined : local.collection);
-    const tagsNow = result.tags ?? (local.tags === 'unreadable' ? undefined : local.tags);
-    // No collection record at all (none yet on this device) or an unreadable one: nothing is known, no drop.
-    const ownershipNow = !collectionNow || tagsNow === undefined ? null : { collection: collectionNow, tags: tagsNow };
-    const mergedDecks = [...localDecks.values()];
-
-    // SYNC-017 / SHARE-092: an old per-deck lock pulled from the cloud becomes a lock on every counted name the old
-    // rule held in full, with the deck's lockedAt, stamped now so it syncs. A name already in the log is left alone.
-    if (legacy.length) {
-      for (const l of migrateLocksV1(legacy, mergedDecks, ownershipNow, iso).locks) {
-        const key = nameLockKey(l.deckId, l.cardKey);
-        if (log.locks[key]) continue;
-        locks.set(key, l.lockedAt);
-        changed = true;
-        log.locks[key] = { t: now, unlocked: false, h: l.lockedAt };
-        addPending(log, 'locks', key);
-      }
-    }
-
-    // SYNC-071: deletion wins over a lock; the drop is written as a pending unlock tombstone. A deck this device deleted
-    // whose 10 s Undo window is still open keeps its name locks untouched (SYNC-035, AC 87): they go out with the deck
-    // tombstone once the window ends (this merge, run by that window-end sync, drops them), and an Undo keeps them.
-    for (const key of [...locks.keys()]) {
-      const deckId = parseNameLockKey(key).deckId;
-      if (localDecks.has(deckId) || !(deletedNow.has(deckId) || log.deckTombstones[deckId])) continue;
-      if ((log.deckTombstones[deckId]?.pushAfter ?? 0) > now) continue;
-      dropLock(key);
-    }
-
-    // SYNC-072 / SHARE-093: a deck whose cards changed elsewhere keeps the name locks that still fit; a locked name
-    // whose need changed, or that left the deck, is unlocked (so the deck is no longer locked); a name added to it is
-    // open. The SYNC-072 notice stays.
-    for (const { before, after } of cloudWonDecks) {
-      const keys = [...locks.keys()].filter((k) => parseNameLockKey(k).deckId === after.id);
-      // The notice also when this pull's own unlock tombstone already removed the lock (another device dropped it).
-      const hadLock = keys.length > 0 || (local.locks?.locks ?? []).some((l) => l.deckId === after.id);
-      if (!hadLock) continue;
-      const was = deckNeeds(before);
-      const is = deckNeeds(after);
-      for (const key of keys) {
-        const k = parseNameLockKey(key).cardKey as string;
-        if (was.get(k) !== is.get(k)) dropLock(key);
-      }
-      result.notices.push(`'${after.name}' changed on another device while it was locked.`);
-    }
-
-    // SYNC-068 / SYNC-074 / SHARE-090, SHARE-091: a pulled change that leaves a name lock short drops it whole, latest
-    // first (the earliest locks keep their copies, also when two devices locked one name for different decks,
-    // SYNC-073), and the deck's locked status with it; no dialog, one combined notice.
-    if (ownershipNow) {
-      const needs = new Map(mergedDecks.map((d) => [d.id, deckNeeds(d)]));
-      const valid: NameLock[] = [];
-      for (const [key, lockedAt] of locks) {
-        const { deckId, cardKey } = parseNameLockKey(key);
-        if (cardKey !== null && (needs.get(deckId)?.get(cardKey) ?? 0) > 0) valid.push({ deckId, cardKey, lockedAt });
-      }
-      const kept = new Set(
-        settleLocks(valid, ownedForDecksOf(ownershipNow), mergedDecks).map((l) => nameLockKey(l.deckId, l.cardKey)),
-      );
-      // Only what the pull caused: a lock that fitted before this merge (or arrived with it) and no longer does. A lock
-      // this device's own change already left short is not "a change on another device"; the pool ignores it anyway.
-      const keptBefore = new Set(
-        local.collection && local.collection !== 'unreadable' && local.tags !== 'unreadable'
-          ? settleLocks(
-              local.locks?.locks ?? [],
-              ownedForDecksOf({ collection: local.collection, tags: local.tags }),
-              local.decks,
-            ).map((l) => nameLockKey(l.deckId, l.cardKey))
-          : [],
-      );
-      const localKeys = new Set((local.locks?.locks ?? []).map((l) => nameLockKey(l.deckId, l.cardKey)));
-      const dropped = valid.filter((l) => {
-        const key = nameLockKey(l.deckId, l.cardKey);
-        return !kept.has(key) && (keptBefore.has(key) || !localKeys.has(key));
-      });
-      if (dropped.length) {
-        const fullyLocked = (deckId: string) =>
-          [...(needs.get(deckId)?.keys() ?? [])].every((k) => locks.has(nameLockKey(deckId, k)));
-        const lines = new Map<string, { deck: UserDeck; wasLocked: boolean; names: string[] }>();
-        for (const l of dropped) {
-          const deck = localDecks.get(l.deckId) as UserDeck;
-          const line = lines.get(l.deckId) ?? { deck, wasLocked: fullyLocked(l.deckId), names: [] };
-          line.names.push(cardNameIn(deck, l.cardKey));
-          lines.set(l.deckId, line);
-        }
-        for (const l of dropped) dropLock(nameLockKey(l.deckId, l.cardKey));
-        result.notices.push(lockDropNotice([...lines.values()]));
-      }
-    }
-
-    if (changed) {
-      result.locks = {
-        schemaVersion: 2,
-        updatedAt: iso,
-        locks: [...locks].flatMap(([key, lockedAt]) => {
-          const { deckId, cardKey } = parseNameLockKey(key);
-          return cardKey === null ? [] : [{ deckId, cardKey, lockedAt }];
-        }),
-      };
+    const merged = mergeLocks({
+      rec: local.locks,
+      doc: pulled.locks,
+      migrated: !!(result.folders ?? (localFolders === 'unreadable' ? null : localFolders))?.copiesMigratedAt,
+      log,
+      localDecks,
+      deletedNow,
+      cloudWonDecks,
+      absentMeansDeleted,
+      now,
+      result,
+    });
+    if (merged) {
+      result.locks = { ...merged, updatedAt: iso };
       log.recordUpdatedAt.locks = iso;
     }
   } else if (pulled.locks) {
@@ -440,27 +389,357 @@ export function mergePulled(input: MergeInput): MergeResult {
   return result;
 }
 
-/** The name a deck stores for a card (its first counted entry of that `cardKey`). */
-function cardNameIn(deck: UserDeck, cardKey: string): string {
-  const all = [deck.legend, deck.champion, ...deck.main, ...deck.battlefields, ...deck.runes, ...deck.sideboard];
-  return all.find((c) => c?.cardKey === cardKey)?.name ?? cardKey;
+/**
+ * SYNC-017 / SYNC-070…077 (v0.22). The local lock record is **v3** once the copies migration ran on this device
+ * (the stored record is v3) or on another one (the merged folders record has `copiesMigratedAt`), and whenever there
+ * is no old-shape input at all (no record here and no live old key in the cloud). Then only `d|<deckId>`
+ * keys are locks; an older key in the cloud (a stale device) is ignored and kept in the log as a non-pending tombstone,
+ * which the next lock write removes with `deleteField()`; a v1 / v2 record still stored here is replaced by the v3
+ * locks. Before the migration the record stays v1 / v2 (the COPY-093 input, read by the migration through
+ * `loadRaw()`) and only old-shape keys are merged into it; a `d|` key is kept in the log only, never as a lock of the
+ * old record (and a pre-v0.18 `<deckId>` key is never read as a v3 lock). No lock is dropped for a shortfall any more
+ * (SYNC-068: the COPY-065 repair does that after the merge). Returns the new record, or null when nothing changed.
+ */
+function mergeLocks(a: {
+  rec: AnyStoredLocks | null;
+  doc: LocksDoc | undefined;
+  migrated: boolean;
+  log: FullSyncLog;
+  localDecks: Map<string, UserDeck>;
+  deletedNow: Set<string>;
+  cloudWonDecks: { before: UserDeck; after: UserDeck }[];
+  absentMeansDeleted: boolean;
+  now: Ms;
+  result: MergeResult;
+}): AnyStoredLocks | null {
+  const { rec, doc, log, localDecks, now, result } = a;
+  // Old-shape material to keep as migration input: a v1 / v2 record, or (no record yet) a live old key in the cloud.
+  const oldInput = rec
+    ? rec.schemaVersion !== 3
+    : Object.entries(doc?.locks ?? {}).some(([key, cl]) => parseLockKey(key).shape !== 'v3' && cl?.lockedAt != null);
+  const v3 = a.migrated || !oldInput;
+  const isV3Key = (key: string) => parseLockKey(key).shape === 'v3';
+  /** key → lockedAt (ISO) of the live locks, in the record's own key shape. */
+  const locks = new Map<string, string>();
+  let changed = false;
+  if (rec && rec.schemaVersion === 3) {
+    for (const l of rec.locks) locks.set(deckLockKey(l.deckId), l.lockedAt);
+  } else if (rec && !v3) {
+    for (const l of rec.locks) locks.set(rec.schemaVersion === 2 ? nameLockKey(l.deckId, (l as NameLock).cardKey) : l.deckId, l.lockedAt);
+  } else if (rec) {
+    // Migrated on another device: the old record is replaced by the v3 locks this device knows from the cloud.
+    changed = true;
+    for (const [key, e] of Object.entries(log.locks)) if (isV3Key(key) && !e.unlocked) locks.set(key, e.h);
+  }
+  if (v3) {
+    // Old-shape entries left in the log are no lock any more: removed at the next lock write (SYNC-017).
+    for (const [key, e] of Object.entries(log.locks)) {
+      if (!isV3Key(key) && !e.unlocked) log.locks[key] = { t: e.t, unlocked: true, h: '' };
+    }
+  }
+
+  /** A lock this merge removes: stamped as a user change and pending, so it syncs (SYNC-041 exceptions). */
+  const dropLock = (key: string) => {
+    locks.delete(key);
+    changed = true;
+    log.locks[key] = { t: nextStamp(now, log.locks[key]?.t), unlocked: true, h: '' };
+    addPending(log, 'locks', key);
+  };
+
+  if (doc) {
+    addCloudDoc(log, 'locks');
+    for (const [key, cl] of Object.entries(doc.locks ?? {})) {
+      if (!validLock(cl)) {
+        result.invalid = true;
+        continue;
+      }
+      const e = log.locks[key];
+      if (isV3Key(key) !== v3) {
+        if (v3) {
+          // SYNC-017: an old-shape key after the migration (a stale device) is never a lock here.
+          if (!log.pending.locks.includes(key)) {
+            log.locks[key] = { t: Math.max(cl.updatedAt, e?.t ?? -Infinity), unlocked: true, h: '' };
+          }
+        } else if (cl.updatedAt >= (e?.t ?? -Infinity)) {
+          // A v3 key before this device migrated: remembered in the log only (used once the migration shows up).
+          log.locks[key] = { t: cl.updatedAt, unlocked: cl.lockedAt === null, h: cl.lockedAt === null ? '' : msToIso(cl.lockedAt) };
+          removePending(log, 'locks', key);
+        }
+        continue;
+      }
+      if (cl.updatedAt < (e?.t ?? -Infinity)) {
+        addPending(log, 'locks', key);
+        continue;
+      }
+      const value = cl.lockedAt === null ? undefined : msToIso(cl.lockedAt);
+      if (locks.get(key) !== value) {
+        if (value) locks.set(key, value);
+        else locks.delete(key);
+        changed = true;
+      }
+      log.locks[key] = { t: cl.updatedAt, unlocked: !value, h: value ?? '' };
+      removePending(log, 'locks', key);
+      unreject(log, 'locks', key);
+    }
+    if (a.absentMeansDeleted) {
+      for (const key of Object.keys(log.locks)) {
+        if (key in (doc.locks ?? {}) || log.pending.locks.includes(key)) continue;
+        if (locks.delete(key)) changed = true;
+        delete log.locks[key];
+      }
+    }
+  }
+
+  // SYNC-071: deletion wins over a lock; the drop is written as a pending unlock tombstone. A deck this device deleted
+  // whose 10 s Undo window is still open keeps its lock untouched (SYNC-035, COPY-055): it goes out with the deck
+  // tombstone once the window ends (this merge, run by that window-end sync, drops it), and an Undo keeps it.
+  for (const key of [...locks.keys()]) {
+    const deckId = parseLockKey(key).deckId;
+    if (localDecks.has(deckId) || !(a.deletedNow.has(deckId) || log.deckTombstones[deckId])) continue;
+    if ((log.deckTombstones[deckId]?.pushAfter ?? 0) > now) continue;
+    dropLock(key);
+  }
+
+  // SYNC-072 v0.22: a locked deck whose cards changed elsewhere keeps its lock (with the winning cards and copies);
+  // the notice stays.
+  const lockedBefore = new Set((rec?.locks ?? []).map((l) => l.deckId));
+  for (const { after } of a.cloudWonDecks) {
+    const locked = [...locks.keys()].some((k) => parseLockKey(k).deckId === after.id) || lockedBefore.has(after.id);
+    if (locked) result.notices.push(`'${after.name}' changed on another device while it was locked.`);
+  }
+
+  if (!changed) return null;
+  const updatedAt = msToIso(now);
+  if (v3) {
+    return {
+      schemaVersion: 3,
+      updatedAt,
+      locks: [...locks].map(([key, lockedAt]) => ({ deckId: parseLockKey(key).deckId, lockedAt })),
+    } satisfies StoredDeckLocks;
+  }
+  // Before the migration: the record keeps its old shape. A pre-v0.18 key held with v0.18 ones becomes a name lock on
+  // every counted name of its deck (COPY-093 reads a v1 lock as "every name locked").
+  const keys = [...locks];
+  if (keys.every(([key]) => parseLockKey(key).shape === 'v1') && rec?.schemaVersion !== 2) {
+    return { schemaVersion: 1, updatedAt, locks: keys.map(([deckId, lockedAt]) => ({ deckId, lockedAt })) };
+  }
+  const nameLocks: NameLock[] = [];
+  for (const [key, lockedAt] of keys) {
+    const k = parseLockKey(key);
+    if (k.shape === 'v2') nameLocks.push({ deckId: k.deckId, cardKey: k.cardKey, lockedAt });
+    else {
+      const deck = localDecks.get(k.deckId);
+      const names = new Set(deck ? deckCards(deck).map((c) => c.cardKey) : []);
+      for (const cardKey of names) {
+        if (!locks.has(nameLockKey(k.deckId, cardKey))) nameLocks.push({ deckId: k.deckId, cardKey, lockedAt });
+      }
+    }
+  }
+  return { schemaVersion: 2, updatedAt, locks: nameLocks };
 }
 
 /**
- * SHARE-091 / SYNC-074 (proposed wording, not RJ's): ONE notice for every lock a sync dropped, in H-148's single
- * notice form (one text, sentences joined by a space; Material shows one snack bar at a time): "Locks removed after a
- * change on another device." then one sentence per deck, "'Kennen Tempo' is no longer locked: Hextech Ray unlocked."
- * for a deck that was locked, "'Kennen Tempo': Hextech Ray unlocked." for a partly locked one.
+ * SYNC-020 / SYNC-060 (v0.22): `state/folders` merges per folder (by `updatedAt`) and per placement (by `t`), the
+ * newer wins as a whole, as tags and assignments do. A placement left in a folder that is deleted after the merge is
+ * taken out (a pending tombstone, like SYNC-066; *default, proposed*). `copiesMigratedAt` once set stays set (COPY-090).
+ * Returns the merged record, or null when nothing changed locally. Mutates `log` and `result`.
  */
-export function lockDropNotice(
-  lines: readonly { deck: { name: string }; wasLocked: boolean; names: readonly string[] }[],
-): string {
-  const parts = lines.map((l) =>
-    l.wasLocked
-      ? `'${l.deck.name}' is no longer locked: ${l.names.join(', ')} unlocked.`
-      : `'${l.deck.name}': ${l.names.join(', ')} unlocked.`,
-  );
-  return ['Locks removed after a change on another device.', ...parts].join(' ');
+function mergeFolders(
+  local: StoredFolders | null,
+  doc: FoldersDoc,
+  log: FullSyncLog,
+  absentMeansDeleted: boolean,
+  now: Ms,
+  result: MergeResult,
+): StoredFolders | null {
+  const folders = new Map<string, Folder>((local?.folders ?? []).map((f) => [f.id, f]));
+  const places = new Map<string, Record<CopyKey, number>>();
+  for (const [folderId, cards] of Object.entries(local?.placements ?? {})) {
+    for (const [cardKey, c] of Object.entries(cards)) if (Object.keys(c).length) places.set(placementKey(folderId, cardKey), c);
+  }
+  let changed = false;
+  addCloudDoc(log, 'folders');
+
+  for (const [id, cf] of Object.entries(doc.folders ?? {})) {
+    if (!validFolderId(id) || !validFolder(cf)) {
+      result.invalid = true;
+      continue;
+    }
+    const e = log.folders[id];
+    if (cf.updatedAt < (e?.t ?? -Infinity)) {
+      addPending(log, 'folders', id);
+      continue;
+    }
+    if (isFolderTombstone(cf)) {
+      if (folders.delete(id)) changed = true;
+      log.folders[id] = { t: cf.updatedAt, deleted: true, h: '' };
+    } else {
+      const folder: Folder = {
+        id,
+        name: cf.name,
+        icon: cf.icon,
+        useForDecks: cf.useForDecks,
+        createdAt: msToIso(cf.createdAt),
+        updatedAt: msToIso(cf.updatedAt),
+      };
+      if (canonicalJson(folders.get(id)) !== canonicalJson(folder)) {
+        folders.set(id, folder);
+        changed = true;
+      }
+      log.folders[id] = { t: cf.updatedAt, deleted: false, h: hashFolder(folder) };
+    }
+    removePending(log, 'folders', id);
+    unreject(log, 'folders', id);
+  }
+
+  for (const [key, cp] of Object.entries(doc.placements ?? {})) {
+    if (!validPlacement(key, cp)) {
+      result.invalid = true;
+      continue;
+    }
+    const e = log.placements[key];
+    if (cp.t < (e?.t ?? -Infinity)) {
+      addPending(log, 'placements', key);
+      continue;
+    }
+    const value = Object.keys(cp.c).length ? { ...cp.c } : undefined;
+    if (canonicalJson(places.get(key)) !== canonicalJson(value)) {
+      if (value) places.set(key, value);
+      else places.delete(key);
+      changed = true;
+    }
+    log.placements[key] = { t: cp.t, deleted: !value, h: value ? hashPlacement(value) : '' };
+    removePending(log, 'placements', key);
+    unreject(log, 'placements', key);
+  }
+
+  if (absentMeansDeleted) {
+    for (const id of Object.keys(log.folders)) {
+      if (id in (doc.folders ?? {}) || log.pending.folders.includes(id)) continue;
+      if (folders.delete(id)) changed = true;
+      delete log.folders[id];
+    }
+    for (const key of Object.keys(log.placements)) {
+      if (key in (doc.placements ?? {}) || log.pending.placements.includes(key)) continue;
+      if (places.delete(key)) changed = true;
+      delete log.placements[key];
+    }
+  }
+
+  // A placement whose folder is gone after the merge (deleted on one device while a copy moved in on another).
+  for (const key of [...places.keys()]) {
+    if (folders.has(parsePlacementKey(key).folderId)) continue;
+    places.delete(key);
+    log.placements[key] = { t: nextStamp(now, log.placements[key]?.t), deleted: true, h: '' };
+    addPending(log, 'placements', key);
+    changed = true;
+  }
+
+  // COPY-090: once set anywhere, `copiesMigratedAt` stays set.
+  if (doc.copiesMigratedAt !== null && doc.copiesMigratedAt !== undefined) {
+    log.copiesMigratedSynced = true;
+    delete log.pending.copiesMigrated;
+  }
+  const localMigrated = local?.copiesMigratedAt ?? null;
+  const cloudMigrated =
+    doc.copiesMigratedAt !== null && doc.copiesMigratedAt !== undefined ? msToIso(doc.copiesMigratedAt) : null;
+  const copiesMigratedAt = localMigrated ?? cloudMigrated;
+  if (copiesMigratedAt !== localMigrated) changed = true;
+
+  if (!changed && local) return null;
+  const placements: StoredFolders['placements'] = {};
+  for (const [key, c] of places) {
+    const { folderId, cardKey } = parsePlacementKey(key);
+    (placements[folderId] ??= {})[cardKey] = c;
+  }
+  return {
+    schemaVersion: 1,
+    updatedAt: local?.updatedAt ?? msToIso(now),
+    folders: [...folders.values()],
+    placements,
+    copiesMigratedAt,
+  };
+}
+
+/**
+ * SYNC-021 / SYNC-041 (v0.23): `state/wishlist` merges per entry (by `updatedAt`, ties to the cloud; a newer tombstone
+ * removes the entry, a newer edit restores it). Then two live entries of the same choice combine into the older
+ * (WISH-091); the combined entry and the newer one's tombstone are stamped `max(now, pulled + 1 ms)` and pending (a
+ * SYNC-041 exception), so every device receives the result. A merge never counts copies (WISH-075). Returns the merged
+ * record, or null when nothing changed locally. Mutates `log` and `result`.
+ */
+function mergeWishlistDoc(
+  local: StoredWishlist | null,
+  doc: WishlistDoc,
+  log: FullSyncLog,
+  absentMeansDeleted: boolean,
+  now: Ms,
+  result: MergeResult,
+): StoredWishlist | null {
+  const entries = new Map<string, WishlistEntry>((local?.entries ?? []).map((e) => [e.id, e]));
+  let changed = false;
+  addCloudDoc(log, 'wishlist');
+
+  for (const [id, ce] of Object.entries(doc.entries ?? {})) {
+    if (!validWishlistEntryId(id) || !validWishlistEntry(ce)) {
+      result.invalid = true;
+      continue;
+    }
+    const e = log.wishlist[id];
+    if (ce.updatedAt < (e?.t ?? -Infinity)) {
+      addPending(log, 'wishlist', id);
+      continue;
+    }
+    if (isWishlistTombstone(ce)) {
+      if (entries.delete(id)) changed = true;
+      log.wishlist[id] = { t: ce.updatedAt, deleted: true, h: '' };
+    } else {
+      const entry: WishlistEntry = {
+        id,
+        cardKey: ce.cardKey,
+        printingId: ce.printingId,
+        anyPrinting: ce.anyPrinting,
+        want: ce.want,
+        fromDecks: { ...ce.fromDecks },
+        createdAt: msToIso(ce.createdAt),
+        updatedAt: msToIso(ce.updatedAt),
+      };
+      if (canonicalJson(entries.get(id)) !== canonicalJson(entry)) {
+        entries.set(id, entry);
+        changed = true;
+      }
+      log.wishlist[id] = { t: ce.updatedAt, deleted: false, h: hashWishlistEntry(entry) };
+    }
+    removePending(log, 'wishlist', id);
+    unreject(log, 'wishlist', id);
+  }
+
+  if (absentMeansDeleted) {
+    for (const id of Object.keys(log.wishlist)) {
+      if (id in (doc.entries ?? {}) || log.pending.wishlist.includes(id)) continue;
+      if (entries.delete(id)) changed = true;
+      delete log.wishlist[id];
+    }
+  }
+
+  // WISH-091: duplicates (made offline on two devices) combine into the older entry.
+  const combined = combineDuplicates([...entries.values()], msToIso(now));
+  for (const c of combined.combined) {
+    const t = nextStamp(now, log.wishlist[c.keep.id]?.t);
+    const keep = { ...c.keep, updatedAt: msToIso(t) };
+    entries.set(keep.id, keep);
+    log.wishlist[keep.id] = { t, deleted: false, h: hashWishlistEntry(keep) };
+    addPending(log, 'wishlist', keep.id);
+    for (const id of c.dropped) {
+      entries.delete(id);
+      log.wishlist[id] = { t: nextStamp(now, log.wishlist[id]?.t), deleted: true, h: '' };
+      addPending(log, 'wishlist', id);
+    }
+    changed = true;
+  }
+
+  if (!changed && local) return null;
+  return { schemaVersion: 1, updatedAt: local?.updatedAt ?? msToIso(now), entries: [...entries.values()] };
 }
 
 /** Returns the merged tags record, or null when nothing changed locally. Mutates `log` and `result`. */

@@ -29,11 +29,14 @@ export {
   zoneEntries,
 } from './shared-pool';
 export { migrateLocksV1, ownedForDecksOf } from './name-locks';
+export { computeCopiesPool, computeDeckPool, deckLocksFrom, deckLocksOf, nameLocksFrom } from './copies-pool';
+export type { AnyLock, CopiesPoolInput } from './copies-pool';
 export type { OwnershipRecords } from './name-locks';
 export {
   completionPercent,
   computeDeckOwnership,
   formatIsoDate,
+  isEditedTournamentCopy,
   sourceLine,
   summarizeDeck,
   verdictLabel,

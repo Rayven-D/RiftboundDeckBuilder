@@ -16,7 +16,8 @@ let nextId = 0;
  * of the desktop panel (OWN-111 (c), counts shown, **no percentage**) and under the header below 64rem (OWN-051, counts
  * left to the header). The missing list is grouped by section; below 64rem it is collapsed past 10 lines (the panel
  * scrolls instead). "Copy missing list" is a split button with "Copy as one list" (OWN-053); hidden when nothing is
- * missing or ownership is unavailable (OWN-116).
+ * missing or ownership is unavailable (OWN-116). OWN-152 (H-729): "Add to wishlist" sits right after it and shares its
+ * place and visibility; the two wrap together.
  */
 @Component({
   selector: 'app-deck-missing',
@@ -49,7 +50,7 @@ let nextId = 0;
             <!-- H-669 (RJ 2026-11-26): on desktop the split button sits on the Missing heading row, right-aligned. -->
             <div class="missing-head">
               <h2 class="missing-title">Missing <span class="muted">· {{ total() }} {{ total() === 1 ? 'copy' : 'copies' }}</span></h2>
-              <ng-container [ngTemplateOutlet]="copyButton" />
+              <ng-container [ngTemplateOutlet]="actions" />
             </div>
           } @else {
             <h2 class="missing-title">Missing <span class="muted">· {{ total() }} {{ total() === 1 ? 'copy' : 'copies' }}</span></h2>
@@ -64,35 +65,59 @@ let nextId = 0;
               </ul>
             }
           </div>
+          @if (fillable() > 0) {
+            <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
+            <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
+              <app-icon name="library_add" />{{ text.fillFree }}
+            </button>
+          }
           @if (collapsible() && lineCount() > 10) {
             <button type="button" class="text-button" [attr.aria-expanded]="expanded()" [attr.aria-controls]="listId" (click)="expanded.set(!expanded())">
               {{ expanded() ? 'Show fewer' : 'Show all ' + lineCount() + ' lines' }}
             </button>
           }
           @if (showCopy() && copyPlacement() === 'end') {
-            <ng-container [ngTemplateOutlet]="copyButton" />
+            <ng-container [ngTemplateOutlet]="actions" />
           }
         }
       }
     }
     <!-- OWN-052 / OWN-053: one copy control, placed at the end (phone, tablet) or on the heading row (desktop, H-669). -->
-    <ng-template #copyButton>
-      <div class="copy" [class.copy--head]="copyPlacement() === 'heading'">
-        <button matButton="outlined" type="button" class="copy-main" (click)="copyRequested.emit('sections')">
-          <app-icon name="content_copy" />Copy missing list
-        </button>
-        <button matIconButton type="button" class="copy-more" aria-label="More copy options" [matMenuTriggerFor]="copyMenu">
-          <app-icon name="expand_more" />
-        </button>
-        <mat-menu #copyMenu="matMenu" xPosition="before">
-          <button mat-menu-item type="button" (click)="copyRequested.emit('merged')">Copy as one list</button>
-        </mat-menu>
+    <ng-template #actions>
+      <div class="actions" [class.actions--head]="copyPlacement() === 'heading'">
+        <div class="copy">
+          <button matButton="outlined" type="button" class="copy-main" (click)="copyRequested.emit('sections')">
+            <app-icon name="content_copy" />Copy missing list
+          </button>
+          <button matIconButton type="button" class="copy-more" aria-label="More copy options" [matMenuTriggerFor]="copyMenu">
+            <app-icon name="expand_more" />
+          </button>
+          <mat-menu #copyMenu="matMenu" xPosition="before">
+            <button mat-menu-item type="button" (click)="copyRequested.emit('merged')">Copy as one list</button>
+          </mat-menu>
+        </div>
+        @if (wishlist()) {
+          <!-- OWN-152 / WISH-050 (H-729): one click, no dialog. Blocked (WISH-055) it stays focusable and the press
+               shows the reason, so the press is always sent to the page. -->
+          <button
+            matButton="outlined"
+            type="button"
+            class="wishlist-add"
+            data-test="add-to-wishlist"
+            aria-label="Add missing cards to wishlist"
+            [aria-disabled]="wishlistBlocked()"
+            (click)="wishlistRequested.emit()"
+          >
+            <app-icon name="bookmark_add" />Add to wishlist
+          </button>
+        }
       </div>
     </ng-template>
   `,
   styles: `
     :host {
       display: block;
+      container-type: inline-size;
     }
     p {
       margin: 0;
@@ -113,6 +138,10 @@ let nextId = 0;
     }
     .small {
       font-size: var(--font-size-xs);
+    }
+    .fill {
+      margin: var(--space-3) 0 var(--space-2);
+      min-height: 44px;
     }
     .missing-title {
       margin: 0 0 var(--space-2);
@@ -168,10 +197,34 @@ let nextId = 0;
     .text-button:hover {
       text-decoration: underline;
     }
+    /* OWN-152 (a): Copy missing list, then Add to wishlist; when both don't fit they stack, right-aligned. */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+    }
+    @container (max-width: 25rem) {
+      .actions {
+        justify-content: flex-end;
+      }
+    }
     .copy {
       display: flex;
       align-items: center;
-      margin-top: var(--space-3);
+    }
+    /* Brief H-708 §5: both buttons the same size, 44px high at every width (H-461 on phones). */
+    .wishlist-add {
+      --mat-button-outlined-container-height: 44px;
+    }
+    .wishlist-add app-icon {
+      margin-inline-end: var(--space-2);
+      font-size: 18px;
+    }
+    .wishlist-add[aria-disabled='true'] {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
     .missing-head {
       display: flex;
@@ -184,12 +237,13 @@ let nextId = 0;
     .missing-head .missing-title {
       margin: 0;
     }
-    .copy--head {
-      flex: none;
+    .actions--head {
+      justify-content: flex-end;
       margin-top: 0;
       margin-inline-start: auto;
     }
     .copy-main {
+      --mat-button-outlined-container-height: 44px;
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
       --mat-button-outlined-container-shape: var(--radius-md) 0 0 var(--radius-md);
@@ -199,24 +253,13 @@ let nextId = 0;
       font-size: 18px;
     }
     .copy-more {
-      width: 40px;
-      height: 40px;
-      padding: 8px;
+      width: 44px;
+      height: 44px;
+      padding: 10px;
       margin-inline-start: -1px;
       border: 1px solid var(--color-border-strong);
       border-radius: 0 var(--radius-md) var(--radius-md) 0;
       font-size: 24px;
-    }
-    /* H-461 (A13): both halves 44px on phones / touch (this is the copy button Deck detail shows at 390). */
-    @media (pointer: coarse), (max-width: 39.99rem) {
-      .copy-main {
-        --mat-button-outlined-container-height: 44px;
-      }
-      .copy-more {
-        width: 44px;
-        height: 44px;
-        padding: 10px;
-      }
     }
   `,
 })
@@ -230,6 +273,14 @@ export class DeckMissing {
   /** Collapse the list past 10 lines (below 64rem, OWN-051). */
   readonly collapsible = input(false);
   readonly copyRequested = output<CopyMode>();
+  /** OWN-143: copies Fill with free copies could move (0 = the button is hidden: locked, read-only or nothing free). */
+  readonly fillable = input(0);
+  readonly fillRequested = output<void>();
+  /** OWN-152 (d): offer "Add to wishlist" (it also needs the copy control's own conditions: something missing). */
+  readonly wishlist = input(false);
+  /** WISH-055: the button is `aria-disabled`; its press still reaches the page, which shows the reason. */
+  readonly wishlistBlocked = input(false);
+  readonly wishlistRequested = output<void>();
 
   protected readonly text = DETAIL_TEXT;
   protected readonly listId = `missing-list-${++nextId}`;

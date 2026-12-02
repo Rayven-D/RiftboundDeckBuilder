@@ -1,6 +1,6 @@
 <header class="page-header head">
   <div class="title-row">
-    <h1>Collection</h1>
+    <h1 #pageHeading tabindex="-1">Collection</h1>
     @if (phase() === 'ready') {
       @if (isPhone()) {
         <!-- COLL-094 (j): with COLL-074 withdrawn the phone More menu held only Export CSV; one icon button now. -->
@@ -24,7 +24,34 @@
       <p class="page-lede">Every card you own.</p>
     }
     @case ('ready') {
-      <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+      @if (place().kind === 'master') {
+        <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+      }
+      @if (!isDesktop() && places()) {
+        <!-- Brief H-707 §2.2: the location button (a menu on tablets, the "Show" sheet on phones). -->
+        @if (isPhone()) {
+          <button type="button" class="place-button" aria-haspopup="dialog" [attr.aria-label]="'Place: ' + placeName()" (click)="openPlaceSheet()">
+            <app-icon [name]="placeIcon()" /><span class="place-button-name">{{ placeName() }}</span><app-icon name="expand_more" />
+          </button>
+        } @else {
+          <button type="button" class="place-button" [matMenuTriggerFor]="placeMenu" [attr.aria-label]="'Place: ' + placeName()">
+            <app-icon [name]="placeIcon()" /><span class="place-button-name">{{ placeName() }}</span><app-icon name="expand_more" />
+          </button>
+          <mat-menu #placeMenu="matMenu" class="place-menu">
+            @for (row of railRows(); track $index) {
+              @if (row.folder && $index > 0 && !railRows()[$index - 1].folder) {
+                <p class="menu-eyebrow" aria-hidden="true">Folders</p>
+              }
+              <button mat-menu-item type="button" [attr.aria-label]="row.label" [attr.aria-current]="row.sel.kind === place().kind && (row.sel.kind !== 'folder' || $any(row.sel).folderId === $any(place()).folderId) ? 'page' : null" (click)="selectPlace(row.sel)">
+                <span class="menu-row"><app-icon [name]="row.icon" class="menu-icon" /><span class="menu-name">{{ row.name }}</span>@if (row.notForDecks) {<app-icon name="block" class="menu-block" />}<span class="menu-count">{{ row.count.toLocaleString('en-US') }}</span></span>
+              </button>
+            }
+            <button mat-menu-item type="button" [disabled]="atFolderLimit()" (click)="openNewFolder()">
+              <span class="menu-row"><app-icon name="add" class="menu-icon" />New folder</span>
+            </button>
+          </mat-menu>
+        }
+      }
     }
     @case ('loading') {
       <p class="count-line">
@@ -108,6 +135,74 @@
 }
 
 @if (phase() === 'ready' || phase() === 'loading') {
+  <div class="places-layout" [class.places-layout--rail]="isDesktop()">
+  @if (isDesktop()) {
+    <app-place-rail
+      class="rail"
+      [loading]="phase() === 'loading'"
+      [rows]="railRows()"
+      [active]="place()"
+      [showFolders]="!!places()"
+      [atLimit]="atFolderLimit()"
+      (picked)="selectPlace($event)"
+      (newFolder)="openNewFolder()"
+    />
+  }
+  <div class="places-main">
+  @if (foldersUnreadable()) {
+    <!-- COLL-119 / COPY-104 (Brief H-707 §11). -->
+    <div class="banner banner--warning" role="alert">
+      <app-icon name="warning" />
+      <p>{{ foldersBanner }}</p>
+    </div>
+  }
+  @if (phase() === 'ready' && place().kind !== 'master') {
+    <!-- COLL-113 place header (Brief H-707 §3). -->
+    <div class="place-head">
+      <div class="place-title-row">
+        <h2 #placeHeading id="place-heading" class="place-title" tabindex="-1">
+          <app-icon [name]="placeIcon()" class="place-icon" />{{ placeName() }}
+        </h2>
+        <div class="place-tools">
+          @if (canSelect()) {
+            <button matButton type="button" class="select-button" [attr.aria-pressed]="selecting()" [attr.aria-label]="isPhone() ? 'Select cards' : null" (click)="toggleSelecting()">
+              <app-icon name="checklist" />@if (!isPhone()) {Select}
+            </button>
+          }
+          @if (currentFolder(); as f) {
+            <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
+              <app-icon name="more_vert" />
+            </button>
+            <mat-menu #folderMenu="matMenu">
+              <button mat-menu-item type="button" (click)="editFolder()">Rename</button>
+              <button mat-menu-item type="button" (click)="editFolder()">Change icon</button>
+              <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="f.useForDecks" (click)="toggleUseForDecks()">
+                <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
+              </button>
+              <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>
+            </mat-menu>
+          }
+        </div>
+      </div>
+      <p id="count-line" class="count-line" role="status" aria-live="polite">
+        {{ countText() }}
+        @if (currentFolder(); as f) {
+          ·
+          @if (f.useForDecks) {
+            <span class="deck-status"><app-icon name="check_circle" />Used for decks</span>
+          } @else {
+            <span class="deck-status"><app-icon name="block" />Not used for decks</span>
+          }
+        }
+      </p>
+      @if (tagLine(); as line) {
+        <p class="tag-line">
+          <app-icon name="info" /><span>{{ line }}</span>
+          <button matButton type="button" (click)="setExcluded(true)">Show</button>
+        </p>
+      }
+    </div>
+  }
   @if (view(); as v) {
     <div class="notices">
       @if (urlNotice(); as notice) {
@@ -126,9 +221,7 @@
       }
       @if (v.locksIgnored && !locksDismissed()) {
         <p class="notice" role="status">
-          <app-icon name="help" /><span
-            >Locked decks couldn't be read, so locked copies aren't shown.</span
-          >
+          <app-icon name="help" /><span>Locked decks couldn't be read, so locked copies aren't shown.</span>
           <button
             matIconButton
             type="button"
@@ -172,69 +265,41 @@
   }
 
   <div #sentinel class="sentinel" aria-hidden="true"></div>
-  <div class="toolbar" [class.toolbar--stuck]="stuck()">
-    <div class="search">
-      <app-icon name="search" class="search-icon" />
-      <input
-        #search
-        type="search"
-        placeholder="Search by name"
-        aria-label="Search by name"
-        autocomplete="off"
-        [value]="text()"
-        [disabled]="phase() !== 'ready'"
-        (input)="onSearchInput(search.value)"
-        (keydown)="onSearchKey($event)"
-      />
-      @if (text()) {
-        <button type="button" class="clear" aria-label="Clear search" (click)="clearSearch()">
-          <app-icon name="close" />
-        </button>
-      }
-    </div>
-    @if (isPhone()) {
-      <button
-        type="button"
-        class="sort-button"
-        aria-label="Sort by"
-        aria-haspopup="menu"
-        [disabled]="phase() !== 'ready'"
-        [matMenuTriggerFor]="sortMenu"
-      >
-        <app-icon name="sort" />
+  <!-- SPEC-014 Collection host (COLL-111; Brief H-706 A7): name field, Sort, filter groups with data, chips. The count
+       line stays in the header (COLL-010). -->
+  <app-card-search
+    label="Search by name"
+    [text]="query()"
+    (textChange)="onText($event)"
+    [filters]="filters()"
+    (filtersChange)="setFilters($event)"
+    [groups]="groups()"
+    [sorts]="sorts"
+    [sort]="sort()"
+    (sortChange)="setSort($any($event))"
+    [disabled]="phase() !== 'ready'"
+    [phone]="isPhone()"
+    [stuck]="stuck()"
+    [countMatches]="countMatches"
+  />
+  @if (excludedOnly()) {
+    <!-- SEARCH-038 (default, proposed): the "Excluded from decks" view as a removable chip. -->
+    <div class="extra-chips">
+      <button type="button" class="chip" aria-label="Remove filter: Excluded from decks" (click)="setExcluded(false)">
+        Excluded from decks<app-icon name="close" />
       </button>
-      <mat-menu #sortMenu="matMenu" xPosition="before">
-        @for (s of sorts; track s.value) {
-          <button
-            mat-menu-item
-            type="button"
-            role="menuitemradio"
-            [attr.aria-checked]="sort() === s.value"
-            (click)="setSort(s.value)"
-          >
-            <span class="check" aria-hidden="true">{{ sort() === s.value ? '✓' : '' }}</span>{{
-              s.label
-            }}
-          </button>
-        }
-      </mat-menu>
-    } @else {
-      <div class="sort">
-        <span class="sort-label" id="sort-label">Sort by</span>
-        <mat-select
-          class="sort-select"
-          aria-labelledby="sort-label"
-          [value]="sort()"
-          [disabled]="phase() !== 'ready'"
-          (valueChange)="setSort($event)"
-        >
-          @for (s of sorts; track s.value) {
-            <mat-option [value]="s.value">{{ s.label }}</mat-option>
-          }
-        </mat-select>
-      </div>
-    }
-  </div>
+    </div>
+  }
+  @if (selecting()) {
+    <!-- COLL-118 (Brief H-707 §10): the selection bar. -->
+    <div class="selection-bar">
+      <span role="status" aria-live="polite">{{ selectionText() }}</span>
+      <span class="selection-actions">
+        <button matButton type="button" (click)="toggleSelecting()">Cancel</button>
+        <button matButton="filled" type="button" [attr.aria-disabled]="selected().size === 0 ? 'true' : null" (click)="selected().size > 0 && openMoveMany()">Move to…</button>
+      </span>
+    </div>
+  }
 
   @if (phase() === 'loading') {
     @if (showSkeleton()) {
@@ -246,7 +311,25 @@
       </div>
     }
   } @else if (view(); as v) {
-    @if (results().length === 0 && unresolved().length === 0 && query().trim()) {
+    @if (place().kind !== 'master' && placeTilesAll().length === 0) {
+      <!-- COPY-017 / Brief H-707 §11: an empty place. -->
+      @if (currentFolder(); as f) {
+        <app-empty-state [heading]="'Nothing in ' + f.name + ' yet'" message="Move copies here from a card's details." />
+      } @else {
+        <app-empty-state [heading]="noCopiesHere" />
+      }
+    } @else if (results().length === 0 && place().kind !== 'master' && (filtering() || excludedOnly() || query().trim())) {
+      <!-- COPY-017: no match inside a place. -->
+      <app-empty-state [heading]="'No cards in ' + placeName() + ' match these filters.'">
+        <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
+        <button type="button" class="button button--text" (click)="selectPlace(master)">Search Master collection</button>
+      </app-empty-state>
+    } @else if (results().length === 0 && unresolved().length === 0 && (filtering() || excludedOnly())) {
+      <!-- SEARCH-052: with a filter, the chips stay above and Clear all keeps the typed name. -->
+      <app-empty-state [heading]="noMatchFilters">
+        <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
+      </app-empty-state>
+    } @else if (results().length === 0 && unresolved().length === 0 && query().trim()) {
       <app-empty-state [heading]="'No cards match “' + query().trim() + '”.'">
         <button type="button" class="button" (click)="clearSearch()">Clear search</button>
       </app-empty-state>
@@ -273,6 +356,7 @@
             *cdkVirtualFor="let row of rows(); let r = index; templateCacheSize: 0"
             class="grid-row"
             [style.height.px]="rowHeight()"
+            [style.top.px]="r * rowHeight()"
           >
             @for (tile of row; track tile.entryId; let c = $index) {
               <app-collection-tile
@@ -282,7 +366,10 @@
                 [posInSet]="r * cols() + c + 1"
                 [focusable]="r * cols() + c === activeIndex()"
                 [eager]="r < eagerRows()"
-                (open)="openCard(tile.entryId)"
+                [band]="bandOf(tile.entryId)"
+                [selecting]="selecting()"
+                [selected]="selected().has(tile.entryId)"
+                (open)="onTile(tile.entryId)"
               />
             }
           </div>
@@ -290,7 +377,7 @@
       }
     </div>
 
-    @if (unresolved().length > 0) {
+    @if (unresolved().length > 0 && place().kind === 'master') {
       <section class="unresolved" aria-labelledby="unresolved-heading">
         <h2 id="unresolved-heading">Unresolved cards</h2>
         <p>These cards aren't in the current card data. Import them again to match them.</p>
@@ -304,6 +391,8 @@
       </section>
     }
   }
+  </div>
+  </div>
 }
 
 <!-- COLL-094 (i) SHOULD: drop a file to add it (gate open, list or empty state shown). -->

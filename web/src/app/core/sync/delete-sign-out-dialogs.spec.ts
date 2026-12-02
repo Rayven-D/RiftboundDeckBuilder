@@ -29,7 +29,7 @@ const isDisabled = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-
 const flush = () => new Promise((r) => setTimeout(r));
 
 const DELETE_PARAGRAPH =
-  "This deletes your account and the collection, tags, decks and locks saved in it, including the copy on this device and on every other device that syncs it. This can't be undone.";
+  "This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, including the copy on this device and on every other device that syncs it. This can't be undone.";
 const STEP_1 = 'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.';
 
 describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {
@@ -146,8 +146,8 @@ describe('H-122 sign-out dialog: explanation under the warning, "Syncing…" (SP
     expect(css).toMatch(/\.warning\[[^\]]+\]\s*\{\s*margin-bottom:\s*var\(--space-2\)/);
     expect(css).toMatch(/\.warning\[[^\]]+\]\s*\+\s*\.explanation\[[^\]]+\]\s*\{\s*margin-top:\s*0/);
     expect(buttonsIn(el).map(text)).toEqual(['Cancel', 'Sign out anyway', 'Sync now']);
-    // H-122 decision 17: only the warning state stacks its actions on a phone.
-    expect(el.querySelector('mat-dialog-actions')!.classList).toContain('stack');
+    // H-122 decision 17: only the warning state stacks its actions on a phone (the shared shell's stackActions).
+    expect(el.querySelector('mat-dialog-actions')!.classList).toContain('app-dialog-actions--stack');
   });
 
   it('AC 56 H-122 the plain question (nothing pending): the explanation in body colour, actions stay a row', async () => {
@@ -157,7 +157,7 @@ describe('H-122 sign-out dialog: explanation under the warning, "Syncing…" (SP
     expect(ps.map(text)).toEqual([SIGN_OUT_TEXT]);
     expect(ps[0].classList).not.toContain('note');
     expect(el.querySelector('[role="alert"]')).toBeNull();
-    expect(el.querySelector('mat-dialog-actions')!.classList).not.toContain('stack');
+    expect(el.querySelector('mat-dialog-actions')!.classList).not.toContain('app-dialog-actions--stack');
   });
 
   it('AC 56 H-122 "Syncing…" while the sync promise is pending: Sync now and Sign out anyway disabled, Cancel enabled, focus stays on the button', async () => {

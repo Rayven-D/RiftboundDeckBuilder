@@ -1,4 +1,5 @@
-import { Component, DOCUMENT, inject, isDevMode, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, inject, isDevMode, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -10,6 +11,7 @@ import {
 import { AppStores } from '../../core/storage/app-stores';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { CARD_DIALOG_TITLE_ID, CardDialog, CardDialogData } from '../../shared/collection/card-dialog';
+import { PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { cardDetail } from '../../shared/collection/collection-view';
 import { CountBadge } from '../../shared/collection/count-badge';
@@ -23,8 +25,12 @@ import { CardTile } from '../../shared/deck/card-tile';
 import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { StyleguideDecks } from './decks-preview';
-
-type Accent = 'teal' | 'green';
+import { StyleguideSearch } from './search-preview';
+import { StyleguideDialogs } from './dialog-samples';
+import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { computeDeckStats } from '../../core/decks/deck-stats';
+import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 
 interface SampleCard {
   readonly name: string;
@@ -52,26 +58,17 @@ interface SampleCard {
     StatusLabel,
     CollectionTile,
     StyleguideDecks,
+    StyleguideSearch,
+    DeckStatsSection,
+    DeckStatsCompact,
+    StyleguideDialogs,
   ],
   template: `
     <p class="page-eyebrow sample">Component preview · sample data, not real cards</p>
-    <div class="accent-switch" role="group" aria-labelledby="accent-label">
-      <span id="accent-label" class="accent-label">Accent</span>
-      @for (option of accents; track option.value) {
-        <button
-          type="button"
-          class="accent-option"
-          [attr.aria-pressed]="accent() === option.value"
-          (click)="setAccent(option.value)"
-        >
-          <span class="swatch" [style.background]="option.swatch"></span>{{ option.label }}
-        </button>
-      }
-    </div>
     <header class="page-header deck-header">
       <app-deck-heading
         name="Kennen: ASC Evansrhim"
-        source="1st, Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026"
+        source="1st, Riftbound Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026"
       />
       <p class="summary">
         21 of 40 copies available · 9 of 18 cards fully available · Not fully checked
@@ -109,6 +106,12 @@ interface SampleCard {
       </div>
     </section>
 
+    <!-- RJ 2026-12-01: every plain dialog is built in the shared shell; yes / no questions use the confirm dialog. -->
+    <section class="dialogs-preview" aria-labelledby="sg-dialogs">
+      <h2 id="sg-dialogs" class="zone">Dialogs (shell, confirm, sizes)</h2>
+      <app-styleguide-dialogs />
+    </section>
+
     <section aria-labelledby="zone-main">
       <h2 id="zone-main" class="zone">Main Deck</h2>
       <div class="tiles">
@@ -131,6 +134,25 @@ interface SampleCard {
           [required]="2"
         />
       </div>
+    </section>
+
+    <!-- H-730: SPEC-005 OWN-129…137 on the AC 54 fixture deck (no real card data has energy, might or domains yet). -->
+    <section class="stats-preview" aria-labelledby="sg-stats">
+      <h2 id="sg-stats" class="zone">Deck stats (H-730, fixture values)</h2>
+      <h3 class="sub">Deck detail header card (RJ 2026-12-01; Expand opens the full stats in a dialog)</h3>
+      <div class="stats-compact-row">
+        <app-deck-stats-compact id="sg-stats-compact" [stats]="statsSample" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="statsLive" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="statsEmpty" (expand)="openStats()" />
+        <app-deck-stats-compact [stats]="null" (expand)="openStats()" />
+      </div>
+      <h3 class="sub">Full section (the dialog's content)</h3>
+      <app-deck-stats id="sg-stats-open" [stats]="statsSample" />
+      <h3 class="sub">Editor disclosure (DECK-145)</h3>
+      <app-deck-stats id="sg-stats-editor" [stats]="statsSample" [disclosure]="true" />
+      <h3 class="sub">States</h3>
+      <app-deck-stats id="sg-stats-live" [stats]="statsLive" />
+      <app-deck-stats id="sg-stats-empty" [stats]="statsEmpty" />
     </section>
 
     <section class="collection-preview" aria-labelledby="sg-collection">
@@ -202,45 +224,13 @@ interface SampleCard {
       }
     </section>
 
+    <app-styleguide-search />
+
     <app-styleguide-decks />
   `,
   styles: `
     .sample {
       color: var(--color-text-muted);
-    }
-    .accent-switch {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      margin-bottom: var(--space-5);
-    }
-    .accent-label {
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
-    }
-    .accent-option {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      min-height: 44px;
-      padding: 0 var(--space-3);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
-      cursor: pointer;
-    }
-    .accent-option[aria-pressed='true'] {
-      border-color: var(--color-accent);
-      box-shadow: inset 0 0 0 1px var(--color-accent);
-      font-weight: 600;
-    }
-    .swatch {
-      width: 1rem;
-      height: 1rem;
-      border-radius: var(--radius-sm);
     }
     .deck-header {
       display: grid;
@@ -292,6 +282,15 @@ interface SampleCard {
     .collection-preview {
       margin-top: var(--space-7);
     }
+    .stats-compact-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(16rem, 20rem));
+      gap: var(--space-4);
+      align-items: start;
+    }
+    .stats-preview app-deck-stats {
+      margin-bottom: var(--space-4);
+    }
     .sub {
       margin: var(--space-5) 0 var(--space-2);
       font-family: var(--font-sans);
@@ -317,24 +316,18 @@ interface SampleCard {
   `,
 })
 export class StyleguidePage {
-  /**
-   * Accent preview (RJ, 2026-11-24): teal is the default; Green sets html[data-accent="green"] so
-   * RJ can compare. Only this page sets the attribute; it lasts until the page is reloaded.
-   */
-  protected readonly accents: readonly { value: Accent; label: string; swatch: string }[] = [
-    { value: 'teal', label: 'Teal', swatch: '#14b8a6' },
-    { value: 'green', label: 'Green', swatch: '#22a559' },
-  ];
-  private readonly root = inject(DOCUMENT).documentElement;
-  protected readonly accent = signal<Accent>(
-    this.root.getAttribute('data-accent') === 'green' ? 'green' : 'teal',
+  /** H-730: the AC 54 fixture deck; the live payload (no energy, might or domains, OWN-139); no Main Deck cards. */
+  protected readonly statsSample = computeDeckStats(statsFixtureDeck(), statsFixtureCatalog().cards);
+  protected readonly statsLive = computeDeckStats(
+    statsFixtureDeck(),
+    Object.fromEntries(
+      Object.values(statsFixtureCatalog().cards).map((c) => [c.cardKey, { ...c, domains: null, stats: { energy: null, might: null, cost: null, power: null } }]),
+    ),
   );
-
-  protected setAccent(accent: Accent): void {
-    this.accent.set(accent);
-    if (accent === 'green') this.root.setAttribute('data-accent', 'green');
-    else this.root.removeAttribute('data-accent');
+  protected openStats(): void {
+    openDeckStats(this.dialog, signal(this.statsSample));
   }
+  protected readonly statsEmpty = computeDeckStats({ ...statsFixtureDeck(), champion: null, main: [] }, statsFixtureCatalog().cards);
 
   protected readonly cards: readonly SampleCard[] = [
     { name: 'Hextech Ray', type: 'Spell', owned: 3, required: 3, color: '#4a6fb5' },
@@ -363,6 +356,7 @@ export class StyleguidePage {
   protected readonly largeEntriesText = DEV_LARGE_ENTRIES.toLocaleString('en-US');
   protected readonly sampleStatus = signal<string | null>(null);
   private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly stores = inject(AppStores).stores;
   private readonly cardData = inject(CardData);
 
@@ -374,16 +368,16 @@ export class StyleguidePage {
         const i = this.sample.tiles.findIndex((t) => t.entryId === id);
         return this.sample.tiles[i + step]?.entryId ?? null;
       },
-      stepping: true,
+      stepping: !this.breakpoints.isMatched(PHONE), // as Collection: no stepping on phones (Brief H-698 S4)
     };
+    // H-699: the same config as Collection, so the phone sheet can be reviewed here without signing in.
     this.dialog.open(CardDialog, {
       data,
       ariaLabelledBy: CARD_DIALOG_TITLE_ID,
-      autoFocus: '.close-button',
-      panelClass: 'card-dialog-panel',
-      width: 'min(56rem, calc(100vw - 2 * var(--content-gutter)))',
-      maxWidth: '100vw',
-      maxHeight: 'min(90svh, 52rem)',
+      ...cardDialogConfig(this.breakpoints.isMatched(PHONE), {
+        width: 'min(56rem, calc(100vw - 2 * var(--content-gutter)))',
+        maxHeight: 'min(90svh, 52rem)',
+      }),
     });
   }
 
@@ -394,7 +388,7 @@ export class StyleguidePage {
     for (const d of await this.stores.raw.decks.list()) await this.stores.raw.decks.delete(d.id);
     for (const d of s.decks) await this.stores.raw.decks.put(d);
     localStorage.setItem(DEV_SAMPLE_DECKS_KEY, JSON.stringify(s.decks.map((d) => d.id)));
-    await this.stores.raw.locks.save({ schemaVersion: 2, updatedAt: new Date().toISOString(), locks: s.locks });
+    await this.stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: new Date().toISOString(), locks: s.locks });
   }
 
   private confirmReplace(): boolean {

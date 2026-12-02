@@ -6,17 +6,19 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { NoticeKind, noticeOptions } from '../../shared/sync/notice';
 import { returnTarget, safeReturnPath } from '../../shared/sync/return-path';
-import { SyncEngine } from '../../shared/sync/sync-engine';
+import { DeleteAccountResult, SyncEngine } from '../../shared/sync/sync-engine';
 import { statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import { AppStores } from '../storage/app-stores';
+import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
 import { AUTH_PROVIDERS } from './auth-providers';
 import { ConfirmEmailDialog, SignInDialog, SignInDialogData } from './sync-dialogs';
 import { UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
 import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore }>;
 
@@ -139,6 +141,7 @@ export class SyncService {
       withTabLock: tabLock,
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      repairAfterPull: (input) => repairAfterPull(input), // COPY-065 after a pull (H-721)
     });
     this.app.connect(
       () => this.engine.scheduleChange(),
@@ -228,7 +231,7 @@ export class SyncService {
       providers: enabledProviders(this.providers),
       sendEmailLink: (e) => this.sendEmailLink(e),
     };
-    const ref = this.dialog.open(SignInDialog, { data, autoFocus: 'first-tabbable', restoreFocus: trigger ?? true });
+    const ref = this.dialog.open(SignInDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     const choice = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) refocusAfterDialog(trigger);
     if (choice === 'google' && this.providers.includes('google')) {
@@ -265,12 +268,7 @@ export class SyncService {
       ready: this.accountReady,
       save: (v) => this.saveUsername(v),
     };
-    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, {
-      data,
-      autoFocus: false,
-      restoreFocus: false,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, dialogConfig('small', { data, autoFocus: false, restoreFocus: false }));
     await firstValueFrom(ref.afterClosed());
     if (this.destroyed) return;
     // SYNC-150 (g): the header control at 40rem and wider, the phone tab below; only one of them is displayed.
@@ -280,7 +278,7 @@ export class SyncService {
     else refocusAfterDialog(undefined);
   }
 
-  deleteAccount(): Promise<'ok' | 'cancelled' | 'needs-sign-in' | 'failed' | 'offline'> {
+  deleteAccount(): Promise<DeleteAccountResult> {
     return this.engine.deleteAccount();
   }
 
@@ -320,11 +318,7 @@ export class SyncService {
    * (100vw - 32px under 600px) keeps it the Sign in dialog's width.
    */
   private async confirmEmail(): Promise<string | undefined> {
-    const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, {
-      autoFocus: 'first-tabbable',
-      restoreFocus: false,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, dialogConfig('small', { restoreFocus: false }));
     const email = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) focusDocumentStart();
     return email;

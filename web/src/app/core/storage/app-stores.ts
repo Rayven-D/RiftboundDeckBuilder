@@ -84,7 +84,8 @@ export class AppStores {
 
   /**
    * SPEC-010 SYNC-126 (H-667): call right after a **major action** has been saved locally (a deck import saved, a
-   * collection import committed or undone, a deck duplicated, any lock or unlock). Signed in and online it starts one
+   * collection import committed or undone, a deck duplicated, any lock or unlock; v0.22: a deck editor Save or
+   * Restore, a fork, a folder delete and the one-time copies migration, SYNC-126 (a) 7-10). Signed in and online it starts one
    * immediate sync (pull, then push); otherwise the change stays pending. Never awaited: the action never waits for
    * the network (SYNC-085). A deck deletion is a major action once its Undo window ends; the sync engine does that.
    * Guest mode: nothing (no sync, H-679).
@@ -139,6 +140,12 @@ export class AppStores {
       },
       get locks() {
         return cur().locks;
+      },
+      get folders() {
+        return cur().folders;
+      },
+      get wishlist() {
+        return cur().wishlist;
       },
       get printingCodes() {
         return cur().printingCodes;

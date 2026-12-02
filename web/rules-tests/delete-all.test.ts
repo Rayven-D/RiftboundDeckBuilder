@@ -18,6 +18,8 @@ const PATHS = [
   'users/uA/state/collection',
   'users/uA/state/tags',
   'users/uA/state/locks',
+  'users/uA/state/folders',
+  'users/uA/state/wishlist',
 ];
 
 let env: RulesTestEnvironment;
@@ -48,14 +50,14 @@ beforeEach(async () => {
 });
 
 describe('SYNC-096 FirestoreRemoteStore.deleteAll against the emulator', () => {
-  it('SYNC-096 deletes the account, every deck and the three state documents', async () => {
+  it('SYNC-096 / SPEC-010 AC 99 deletes the account, every deck and the five state documents (v0.22: folders; v0.23: wishlist)', async () => {
     expect(await new FirestoreRemoteStore(db('uA')).deleteAll('uA')).toBe('ok');
     expect(await existing()).toEqual([]);
   });
 
   it('SYNC-096 a failed deck-list read deletes nothing and reports removedAny false', async () => {
     // uB may not list uA's decks (SYNC-110), so the read before the first delete fails.
-    expect(await new FirestoreRemoteStore(db('uB')).deleteAll('uA')).toEqual({ remaining: 4, removedAny: false });
+    expect(await new FirestoreRemoteStore(db('uB')).deleteAll('uA')).toEqual({ remaining: 6, removedAny: false });
     expect(await existing()).toEqual(PATHS);
   });
 });

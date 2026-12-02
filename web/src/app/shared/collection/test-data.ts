@@ -6,9 +6,14 @@
 import type {
   StoredCollection,
   StoredDeckLocks,
+  StoredFolders,
   UserDeck,
 } from '../storage/records';
 import type { SampleData } from './sample-data';
+import { TEST_DECK_IDS, TEST_FOLDER_IDS, isTestFolder } from './test-ids';
+import { placeTestCopies } from './test-places';
+
+export { TEST_DECK_IDS, TEST_FOLDER_IDS, isTestFolder };
 
 export type TestSetId = 'small' | 'large';
 
@@ -17,11 +22,6 @@ export const TEST_SETS: Readonly<Record<TestSetId, number>> = { small: 150, larg
 
 /** TEST-030: the reserved `catalogVersion` prefix. */
 export const TEST_MARKER_PREFIX = 'test-data-';
-
-/** Definitions: `sampleDeckId(1…3)`, written out so this file does not import the generator. */
-export const TEST_DECK_IDS: readonly string[] = [1, 2, 3].map(
-  (i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
-);
 
 /** SPEC-013 strings, in one place (tests and templates use these). */
 export const TEST_TEXT = {
@@ -45,7 +45,7 @@ export const TEST_TEXT = {
   removeButton: 'Remove test data',
   removeTitle: 'Remove test data?',
   removeText:
-    'This removes the invented cards and the three test decks from your account. Your own decks are not touched.',
+    'This removes the invented cards, the three test decks and the two test folders from your account. Your own decks and folders are not touched.',
   removed: 'Test data removed.',
   addBlocked: "Remove your test data before adding cards, so test and real cards don't mix.",
   /** SPEC-013 v0.2 TEST-063 (RJ-approved 2026-11-26): signed out, the sets go into memory only. */
@@ -88,26 +88,44 @@ export interface TestLoadPlan {
   collection: StoredCollection;
   decks: UserDeck[];
   locks: StoredDeckLocks;
+  folders: StoredFolders;
+}
+
+/** What the account already has next to the test data: kept as it is by Load (TEST-021, TEST-026). */
+export interface OwnPlaces {
+  folders: StoredFolders | null;
+  decks: readonly UserDeck[];
 }
 
 /**
- * TEST-020 / TEST-021: what Load writes, from the generator's output for `entries`. The collection and decks
- * carry `test-data-<n>` (the dev tool keeps its old values); the name locks of the two locked test decks (one per
- * counted name, so each deck is locked, SHARE-083; `schemaVersion: 2`, TEST-021 v0.1.5) are added to the user's own
- * locks (any earlier lock on a test id is replaced). Timestamps are `nowIso`.
+ * TEST-020 / TEST-021 / TEST-026: what Load writes, from the generator's output. The collection and decks carry
+ * `test-data-<n>` (the dev tool keeps its old values) and the decks hold their `copies`; one `DeckLock` per locked
+ * test deck is added to the user's own locks (any earlier lock on a test id is replaced); the two test folders are
+ * added to the user's own folders. The places leave the copies in the user's own folders and decks where they are,
+ * so nothing is placed twice (COPY-004). `copiesMigratedAt` is set to the load time, or kept when the account already
+ * has one (COPY-090: set once). Timestamps are `nowIso`.
+ * *Default, proposed*, for the user's own places getting in the way: a test deck that can't get all its copies is not
+ * locked, and test folders are added only up to the 100-folder limit (COPY-016).
  */
 export function planTestLoad(
-  sample: Pick<SampleData, 'collection' | 'decks' | 'locks'>,
+  sample: Pick<SampleData, 'catalog' | 'collection' | 'decks' | 'locks'>,
   entries: number,
   currentLocks: StoredDeckLocks | null,
   nowIso: string,
+  own: OwnPlaces = { folders: null, decks: [] },
 ): TestLoadPlan {
   const marker = testMarker(entries);
-  const own = (currentLocks?.locks ?? []).filter((l) => !TEST_DECK_IDS.includes(l.deckId));
+  const ownLocks = (currentLocks?.locks ?? []).filter((l) => !TEST_DECK_IDS.includes(l.deckId));
+  const placed = placeTestCopies(
+    { catalog: sample.catalog, collection: sample.collection, decks: sample.decks, own },
+    nowIso,
+  );
+  const testLocks = sample.locks.filter((l) => placed.complete.has(l.deckId));
   return {
     collection: { ...sample.collection, updatedAt: nowIso, catalogVersion: marker },
-    decks: sample.decks.map((d) => ({ ...d, catalogVersion: marker, createdAt: nowIso, updatedAt: nowIso })),
-    locks: { schemaVersion: 2, updatedAt: nowIso, locks: [...own, ...sample.locks.map((l) => ({ ...l }))] },
+    decks: placed.decks.map((d) => ({ ...d, catalogVersion: marker, createdAt: nowIso, updatedAt: nowIso })),
+    locks: { schemaVersion: 3, updatedAt: nowIso, locks: [...ownLocks, ...testLocks] },
+    folders: { ...placed.folders, copiesMigratedAt: own.folders?.copiesMigratedAt ?? nowIso },
   };
 }
 
@@ -118,19 +136,32 @@ export interface TestRemovePlan {
   deckIds: string[];
   /** The locks without the test decks' entries, or null when there is nothing to change. */
   locks: StoredDeckLocks | null;
+  /** The folders without the two test folders and their placements (TEST-026 (e)), or null when it has neither. */
+  folders: StoredFolders | null;
+}
+
+/** `record` without the two test folders and their placements; null when it has neither. */
+export function withoutTestFolders(record: StoredFolders | null, nowIso: string): StoredFolders | null {
+  if (!record) return null;
+  const folders = record.folders.filter((f) => !isTestFolder(f));
+  const placements = Object.fromEntries(Object.entries(record.placements).filter(([id]) => !isTestFolder({ id })));
+  if (folders.length === record.folders.length && Object.keys(placements).length === Object.keys(record.placements).length) {
+    return null;
+  }
+  return { ...record, updatedAt: nowIso, folders, placements };
 }
 
 /**
  * TEST-050 / TEST-034 / TEST-033: removes only the test cards (as an empty collection with `catalogVersion ""`),
- * the test decks and their locks. `removeCollection: false` is the Replace import case (TEST-033): the import
- * writes the collection itself, so only the test decks and locks go.
+ * the test decks, their locks and the two test folders. `removeCollection: false` is the Replace import case
+ * (TEST-033): the import writes the collection itself.
  */
 export function planTestRemove(
   collection: StoredCollection | null,
   decks: readonly UserDeck[],
   locks: StoredDeckLocks | null,
   nowIso: string,
-  opts: { removeCollection?: boolean } = {},
+  opts: { removeCollection?: boolean; folders?: StoredFolders | null } = {},
 ): TestRemovePlan {
   const deckIds = decks.filter(isTestDeck).map((d) => d.id);
   const gone = new Set(deckIds);
@@ -146,5 +177,6 @@ export function planTestRemove(
     deckIds,
     locks:
       locks && keptLocks.length !== locks.locks.length ? { ...locks, updatedAt: nowIso, locks: keptLocks } : null,
+    folders: withoutTestFolders(opts.folders ?? null, nowIso),
   };
 }

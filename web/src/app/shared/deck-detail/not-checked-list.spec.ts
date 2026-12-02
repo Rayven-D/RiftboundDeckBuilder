@@ -107,6 +107,8 @@ describe('H-676 AC 47 / OWN-117 Rule check dialog', () => {
       notChecked: [],
       notCheckedItems: [item('Missing champion data for', names31)],
       banned: [],
+      title: 'Rule check: Standard',
+      notices: [],
     };
     const open = async () => {
       const ref = openRuleCheck(dialog, data);

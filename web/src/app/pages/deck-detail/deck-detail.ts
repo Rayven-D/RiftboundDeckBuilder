@@ -2,6 +2,7 @@ import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT } from '@angular/common';
 import {
+  ApplicationRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -27,11 +28,11 @@ import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import {
   computeDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   summarizeDeck,
   type CollectionCatalogView,
   type CollectionOwnership,
-  type NameLock,
+  type AnyLock,
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
@@ -53,12 +54,23 @@ import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
 import { DeckCardContent } from '../../shared/deck-detail/deck-card-content';
 import {
+  DECK_CARD_DIALOG_KIND,
   DECK_CARD_DIALOG_TITLE_ID,
   DeckCardDialog,
   DeckCardDialogData,
   DeckCardDialogResult,
 } from '../../shared/deck-detail/deck-card-dialog';
 import { DeckCardRow } from '../../shared/deck-detail/deck-card-row';
+import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { takeDialogReopen } from '../../shared/dialog-history';
+import { routeTransitionDone } from '../../shared/route-transition';
+import { startScopedTransition } from '../../shared/scoped-transition';
+import { longJumpStart, playEnter, playHeight } from '../../shared/motion';
+import { SectionBox, anchorScrollDelta, captureAnchor } from '../../shared/deck-detail/view-anchor';
+import { ListItems, restoreListScroll, saveListScrollOnLeave, takeListScroll } from '../../shared/list-scroll';
+
+/** The page's card tiles / rows for the Back scroll restore, keyed by card id. */
+const DECK_CARDS: ListItems = { selector: '[data-card]', key: (el) => el.getAttribute('data-card') };
 import type { NameLockContext } from '../../shared/deck-detail/name-lock-action';
 import { DeckCardTile } from '../../shared/deck-detail/deck-card-tile';
 import { confirmDelete, openRenameDialog, openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
@@ -82,7 +94,6 @@ import {
   neighbourId,
   newerDeckRecord,
   parseViewMode,
-  ruleCheckContent,
   sectionCounts,
   sourceParts,
 } from '../../shared/deck-detail/detail-view';
@@ -91,9 +102,23 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { LockActions } from '../../shared/deck/lock-actions';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
-import type { StoredPrintingCodes } from '../../shared/storage/records';
+import type { StoredFolders, StoredPrintingCodes } from '../../shared/storage/records';
+import type { PlaceRef } from '../../core/copies/types';
+import { Copies } from '../../core/copies/copies.service';
+import { FillNotices, FILL_UNDO_MS as WISH_UNDO_MS } from '../../shared/deck/fill-notices';
+import { COPIES_UNREADABLE } from '../../core/copies/copies.service';
+import type { WishlistUndo } from '../../core/wishlist/types';
+import { WISH_TEXT } from '../../core/wishlist/wishlist';
+import { CARD_DATA_REASON, Wishlist } from '../../core/wishlist/wishlist.service';
+import { type DeckCardCopiesView, deckCardCopies, fillableCopies } from '../../shared/deck-detail/copies-view';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
+import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
+import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
+import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { computeDeckStats } from '../../core/decks/deck-stats';
+
+const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
 /**
  * DECK-091: reads a deck record as stored (raw JSON), for one the store refuses because it has a newer
@@ -138,6 +163,15 @@ interface Loaded {
   /** OWN-062: the collection or its tags could not be read. */
   collectionUnreadable: boolean;
   banUnknown: boolean;
+  /** OWN-149…151 (H-720): the deck in its main format (the deck's verdict) and one chip per other format. */
+  formats: DeckFormats;
+  /** SPEC-015 folders (H-722): names and "used for decks" for the card details; null = none or unreadable. */
+  folders: StoredFolders | null;
+  /** OWN-147 / COPY-104: the folders record could not be read (Fill, Move here are unavailable). */
+  foldersUnreadable: boolean;
+  /** WISH-055 (H-729): why "Add to wishlist" can't work now (the button is `aria-disabled`), or null. */
+  wishlistBlocked: string | null;
+  tags: StoredTags | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -167,7 +201,7 @@ function localToday(): string {
  * Missing tabs, the first card selected on load. Below 64rem a press opens the card dialog and the missing list sits
  * under the header. Rename only (no card editor, DECK-080 deferred).
  *
- * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeSharedPool` run, as on
+ * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeDeckPool` run, as on
  * the list (OWN-073). Lock in / Unlock is H-060's shared `app-lock-actions`, since H-662 an icon-only toggle right after
  * the deck name (no lock badge or lock date in the header); a lock change re-reads the page through `DeckLocks.changed`.
  */
@@ -188,6 +222,7 @@ function localToday(): string {
     MatMenuItem,
     MatMenuTrigger,
     MatDivider,
+    DeckStatsCompact,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
@@ -213,6 +248,7 @@ export class DeckDetail {
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly deckImport = inject(DeckImport);
   private readonly collectionImport = inject(CollectionImport);
@@ -222,6 +258,11 @@ export class DeckDetail {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly deckLocks = inject(DeckLocks);
   private readonly listFocus = inject(DeckListFocus);
+  private readonly copiesService = inject(Copies);
+  private readonly fillNotices = inject(FillNotices);
+  private readonly wishlist = inject(Wishlist);
+  /** A second press while the write runs does nothing. */
+  private wishlistBusy = false;
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
@@ -230,6 +271,13 @@ export class DeckDetail {
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
+  /** OWN-129 / OWN-138 (b): the deck's stats from the stored deck and the card data; null = card data not loaded. */
+  protected readonly deckStats = computed(() => {
+    const l = this.loaded();
+    return l?.catalog ? computeDeckStats(l.deck, l.catalog.cards) : null;
+  });
+  /** OWN-149: main format and chips; before the first load a not-computed Standard with no chips. */
+  protected readonly formats = computed((): DeckFormats => this.loaded()?.formats ?? { main: formatLegality(null, null, EMPTY_ZONES, 'standard', this.today), chips: [] });
   /** A polite status line (OWN-111 (b), OWN-119 (b)). */
   protected readonly status = signal('');
   protected readonly banDismissed = signal(false);
@@ -252,6 +300,12 @@ export class DeckDetail {
   protected readonly lockContext = computed((): NameLockContext | null => {
     const d = this.loaded();
     return d ? { deck: d.deck, pool: d.pool, readOnly: d.readOnly, locksUnreadable: d.locksUnreadable } : null;
+  });
+  /** OWN-143: copies Fill with free copies could move now (0 hides it: locked, read-only, unreadable, nothing free). */
+  protected readonly fillable = computed(() => {
+    const d = this.loaded();
+    if (!d || d.readOnly || d.foldersUnreadable || this.locked()) return 0;
+    return fillableCopies(d.pool?.places, d.deck.id);
   });
   protected readonly nameExpanded = signal(false);
   /** H-668: the clamped name overflows its two lines (measured on render and resize). */
@@ -296,6 +350,9 @@ export class DeckDetail {
   private leaving = false;
 
   constructor() {
+    // OWN-084 / COLL-093 (e): this deck's scroll position, saved when the page is left (the component is reused from
+    // deck to deck, so the key is read then); restored by afterBack().
+    saveListScrollOnLeave(this.router, () => `/decks/${this.deckId()}`, () => this.phase() === 'ready', DECK_CARDS);
     // A new id (first load, or another deck's link): reset what belongs to the old deck and read again.
     effect(() => {
       const id = this.deckId();
@@ -375,6 +432,8 @@ export class DeckDetail {
     inject(GuestTestData).changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     // SHARE-029 / SHARE-064: a lock change this tab wrote raises no storage event; recompute in place.
     this.deckLocks.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
+    // H-722: an auto-fill, Fill, Move here or Undo this tab wrote (COPY-025: the fill changes at once, OWN-070).
+    this.copiesService.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       clearTimeout(this.jumpTimer);
@@ -426,10 +485,41 @@ export class DeckDetail {
       this.loadedId = id;
       this.loaded.set(result);
       this.phase.set('ready');
+      if (first) this.afterBack(id);
     } finally {
       clearTimeout(timer);
       if (current()) this.showSkeleton.set(false);
     }
+  }
+
+  /**
+   * H-699 (RJ 2026-11-28): reached by Back / Forward, this deck page gets its scroll position back (OWN-084, COLL-093
+   * (e)), then the card dialog that was open when a link in it was followed opens again on its own history entry, on
+   * the card it showed (the current step). Desktop has no dialog: the card is selected in the panel instead. A record
+   * for a card no longer in the deck opens nothing.
+   */
+  private afterBack(id: string): void {
+    const pos = takeListScroll(this.router, `/decks/${id}`);
+    const reopen = takeDialogReopen(this.router, DECK_CARD_DIALOG_KIND);
+    if (pos === null && !reopen) return;
+    afterNextRender(
+      () => {
+        void (pos ? restoreListScroll(pos, DECK_CARDS, this.doc) : Promise.resolve()).then(() => {
+          const v = this.view();
+          if (!reopen || this.destroyed || this.loadedId !== id || !v || !findCard(v, reopen.id)) return;
+          if (this.isDesktop()) {
+            this.picked.set(reopen.id);
+            this.tab.set('card');
+          } else {
+            // After the route's view transition: an overlay added mid-transition crashed Chromium (H-699 e2e).
+            void routeTransitionDone().then(() => {
+              if (!this.destroyed && this.loadedId === id && this.dialog.openDialogs.length === 0) this.openCard(reopen.id, reopen.token);
+            });
+          }
+        });
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Reads every input of the engine and computes this deck's view (OWN-025, OWN-073); null = no such deck. */
@@ -448,10 +538,12 @@ export class DeckDetail {
     readOnly ||= isReadOnlyDeck(deck);
 
     let collectionUnreadable = false;
-    const [decks, locks, collection, tags, printingCodes] = await Promise.all([
+    let foldersUnreadable = false;
+    let wishlistUnreadable = false;
+    const [decks, locks, collection, tags, printingCodes, folders] = await Promise.all([
       s.decks.list().catch((): UserDeck[] => []),
       s.locks.load().then(
-        (l): readonly NameLock[] => l?.locks ?? [],
+        (l): readonly AnyLock[] => l?.locks ?? [],
         () => null, // SHARE-061: unreadable → locks ignored
       ),
       s.collection.load().catch(() => {
@@ -463,15 +555,24 @@ export class DeckDetail {
         return null;
       }),
       s.printingCodes.load().catch(() => null),
+      s.folders.load().catch(() => {
+        foldersUnreadable = true; // OWN-147 / COPY-104
+        return null;
+      }),
     ]);
+    await s.wishlist.load().catch(() => {
+      wishlistUnreadable = true; // WISH-083
+    });
     // OWN-063 / OWN-015: a card data or ban list failure degrades the page (banner, "ban status unknown"), never breaks it.
     const catalogResult = await Promise.resolve()
       .then(() => this.cardData.loadCatalog())
       .catch(() => null);
     const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
-    const banData = await Promise.resolve()
-      .then(() => this.cardData.loadBans())
+    // SPEC-002 data (ban list and formats); `banData` null = "The ban list couldn't load" (OWN-015).
+    const legality = await Promise.resolve()
+      .then(() => this.cardData.loadLegalityData())
       .catch(() => null);
+    const banData = legality?.bans ?? null;
 
     const all = decks.some((d) => d.id === deck.id) ? decks.map((d) => (d.id === deck.id ? deck : d)) : [...decks, deck];
     let ownership: CollectionOwnership;
@@ -484,13 +585,37 @@ export class DeckDetail {
         printingCodes: printingCodes ?? EMPTY_CODES,
         catalog,
       };
-      ownership = { status: 'ok', input, shared: computeSharedPool({ decks: all, locks, ownership: input }) };
+      ownership = { status: 'ok', input, shared: computeDeckPool({ decks: all, locks, folders, ownership: input, readOnlyDeckIds: readOnly ? new Set([deck.id]) : undefined }) };
     }
     const view = computeDeckOwnership(deck, ownership, catalog, banData, this.today);
     const pool = ownership.status === 'ok' ? ownership.shared : null;
-    // No SPEC-002 engine or format data in `web/` yet (H-194): legality is "Not fully checked" (OWN-004).
-    const tile = summarizeDeck(deck, view, null, null);
-    return { deck, readOnly, view, tile, pool, locksUnreadable: locks === null, catalog, collectionUnreadable, banUnknown: banData === null };
+    // H-720 (OWN-149, LEGAL-F08 (d)): the deck's verdict is its main format's, evaluated as of today; each other
+    // format is a chip. Per-card ban status already follows deck.format (OWN-150, computeDeckOwnership).
+    const formats = deckFormats(legality, catalog, deck, deck.format, this.today);
+    const main = formats.main;
+    const tile = summarizeDeck(deck, view, main.result, main.result ? { id: deck.format, name: main.name } : null);
+    return {
+      deck,
+      readOnly,
+      view,
+      tile,
+      pool,
+      locksUnreadable: locks === null,
+      catalog,
+      collectionUnreadable,
+      banUnknown: banData === null,
+      formats,
+      folders,
+      foldersUnreadable,
+      tags,
+      wishlistBlocked: wishlistUnreadable
+        ? WISH_TEXT.addMissingUnreadable
+        : foldersUnreadable
+          ? COPIES_UNREADABLE
+          : !catalog
+            ? CARD_DATA_REASON
+            : null,
+    };
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -579,6 +704,10 @@ export class DeckDetail {
     this.jumping = { zone };
     this.setCurrentZone(zone);
     heading.focus({ preventScroll: true });
+    // Brief H-733 S15: a target more than 1.5 screens away is reached by an instant jump to one screen short of it,
+    // then smooth scrolling for the last screen. Short jumps scroll smoothly all the way.
+    const pre = longJumpStart(this.scrollY(), top, win.innerHeight);
+    if (pre !== null && !reduce) win.scrollTo({ top: pre, behavior: 'instant' });
     win.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
     this.armJumpEnd();
   }
@@ -596,13 +725,47 @@ export class DeckDetail {
     this.jumpTimer = setTimeout(() => this.endJump(), JUMP_IDLE_MS);
   }
 
+  /**
+   * OWN-114 Card / List. Brief H-733 S1: the section at the reading line stays where it was (the views differ in
+   * height, so the browser would otherwise clamp or keep a scroll offset that lands elsewhere), and the cards
+   * cross-fade in place (`vt-view-swap`, styles.scss; the header, section bar and panel stay still). Reduced motion
+   * or no view transitions: the same anchor, an instant swap.
+   */
   protected setMode(mode: DeckViewMode): void {
-    this.mode.set(mode);
+    const v = this.view();
+    const win = this.doc.defaultView;
+    if (mode !== this.mode() && v && win) {
+      const zones = v.sections.map((s) => s.zone);
+      const line = this.stickyOffset() + LAND_GAP + 2;
+      const anchor = captureAnchor(this.sectionBoxes(zones), line, this.scrollY());
+      void startScopedTransition(
+        () => {
+          this.mode.set(mode);
+          this.appRef.tick();
+          const after = anchor ? this.sectionBoxes(zones)[anchor.index] : undefined;
+          if (anchor && after) {
+            const dy = Math.round(anchorScrollDelta(anchor, after, line));
+            if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
+          }
+        },
+        'vt-view-swap',
+        this.doc,
+      );
+    } else this.mode.set(mode);
     try {
       this.device?.setItem(DECK_VIEW_KEY, mode);
     } catch {
       // a full or blocked storage keeps the choice for this page only
     }
+  }
+
+  /** Each section's heading top and section bottom, in viewport coordinates (S1 anchor). */
+  private sectionBoxes(zones: readonly DeckZone[]): SectionBox[] {
+    return zones.map((z) => {
+      const top = this.doc.getElementById(`zone-${z}`)?.getBoundingClientRect().top ?? 0;
+      const bottom = this.doc.getElementById(`section-${z}`)?.getBoundingClientRect().bottom ?? top;
+      return { top, bottom };
+    });
   }
 
   private readDevice(): string | null {
@@ -639,11 +802,17 @@ export class DeckDetail {
   protected press(card: OwnershipCard): void {
     const id = cardId(card);
     if (this.isDesktop()) {
+      const changed = this.selectedId() !== id || this.tab() !== 'card';
       this.picked.set(id);
       this.tab.set('card');
       // H-468 (10): tell screen-reader users where the result went (the panel updates silently otherwise).
       this.status.set(DETAIL_TEXT.showing(card.name));
       this.panelBody()?.nativeElement.scrollTo?.({ top: 0 });
+      // Brief H-733 S6: the panel's card rises 4 px into place (no direction: any card can be picked).
+      if (changed)
+        afterNextRender(() => playEnter(this.panelBody()?.nativeElement.firstElementChild, { axis: 'y', shift: '4px' }), {
+          injector: this.injector,
+        });
       return;
     }
     this.openCard(id);
@@ -652,6 +821,9 @@ export class DeckDetail {
   // ---------------------------------------------------------------- panel tabs (OWN-111 (c))
 
   protected selectTab(tab: PanelTab, focus = false): void {
+    // Brief H-733 S6: Card / Missing swap their content with a short fade (--dur-fast).
+    if (tab !== this.tab())
+      afterNextRender(() => playEnter(this.panelBody()?.nativeElement, { dur: '--dur-fast' }), { injector: this.injector });
     this.tab.set(tab);
     if (focus) afterNextRender(() => this.doc.getElementById(`deck-tab-${tab}`)?.focus(), { injector: this.injector });
   }
@@ -673,12 +845,44 @@ export class DeckDetail {
     return fullArtUrl(card, this.loaded()?.catalog ?? null);
   }
 
+  // ---------------------------------------------------------------- copies (H-722: OWN-142, OWN-143, COPY-079, COPY-080)
+
+  /** OWN-142: the card's copies view, or null before the copies migration (the SPEC-008 breakdown stays). */
+  protected copiesFor(card: OwnershipCard): DeckCardCopiesView | null {
+    const d = this.loaded();
+    const places = d?.pool?.places;
+    if (!d || !places) return null;
+    return deckCardCopies({
+      places,
+      deckId: d.deck.id,
+      card,
+      folders: d.folders?.folders ?? [],
+      tags: d.tags,
+      canMove: !d.readOnly && !d.foldersUnreadable && !this.locked(),
+      foldersUnreadable: d.foldersUnreadable,
+    });
+  }
+
+  /** COPY-080 / OWN-143: Fill with free copies, the whole deck (Missing area) or one card (card details). */
+  protected fillFree(card?: OwnershipCard): void {
+    const d = this.loaded();
+    if (!d || d.readOnly || this.locked()) return;
+    void this.fillNotices.fillFree(d.deck.id, d.deck.name, card?.cardKey);
+  }
+
+  /** COPY-079 Move here. */
+  protected moveHere(card: OwnershipCard, from: PlaceRef): void {
+    const d = this.loaded();
+    if (!d || d.readOnly || this.locked()) return;
+    void this.fillNotices.moveHere(d.deck.id, d.deck.name, card.cardKey, card.name, from);
+  }
+
   // ---------------------------------------------------------------- card dialog (OWN-113)
 
-  private openCard(id: string): void {
-    const phone = this.isPhone();
+  private openCard(id: string, historyToken: string | null = null): void {
     const data: DeckCardDialogData = {
       cardId: id,
+      historyToken,
       card: (cid) => {
         const v = this.view();
         return v ? findCard(v, cid) : null;
@@ -691,19 +895,22 @@ export class DeckDetail {
       locked: () => this.locked(),
       ownershipAvailable: () => this.view()?.ownershipAvailable ?? false,
       lockContext: () => this.lockContext(),
+      copies: (c) => this.copiesFor(c),
+      fill: (c) => this.fillFree(c),
+      moveHere: (c, from) => this.moveHere(c, from),
     };
     const ref = this.dialog.open<DeckCardDialog, DeckCardDialogData, DeckCardDialogResult>(DeckCardDialog, {
       data,
       ariaLabelledBy: DECK_CARD_DIALOG_TITLE_ID,
-      autoFocus: '.close-button',
       restoreFocus: false,
-      panelClass: 'card-dialog-panel',
-      ...(phone
-        ? { width: '100vw', maxWidth: '100vw', height: '100svh', maxHeight: '100svh' }
-        : { width: 'min(44rem, calc(100vw - 2 * var(--content-gutter)))', maxWidth: '100vw', maxHeight: 'min(90svh, 52rem)' }),
+      // H-699 (Brief H-698): phones get the bottom sheet; tablets the centred dialog, sized as before.
+      ...cardDialogConfig(this.breakpoints.isMatched(SHEET_PHONE), {
+        width: 'min(44rem, calc(100vw - 2 * var(--content-gutter)))',
+        maxHeight: 'min(90svh, 52rem)',
+      }, historyToken !== null),
     });
     ref.afterClosed().subscribe((result) => {
-      if (this.destroyed) return;
+      if (this.destroyed || result?.navigated) return; // H-699: a link left the page (its scroll is saved as it was)
       if (result?.gone) {
         this.snackBar.open(DETAIL_TEXT.cardLeftDialog, undefined, noticeOptions('success'));
         refocusAfterDialog(undefined, this.doc);
@@ -720,10 +927,16 @@ export class DeckDetail {
 
   // ---------------------------------------------------------------- header actions
 
+  /** OWN-117 / OWN-151: the Rule check next to the legality label is the main format's ("Rule check: Standard"). */
   protected openRuleCheck(): void {
     const d = this.loaded();
     if (!d) return;
-    openRuleCheck(this.dialog, ruleCheckContent(d.view, d.tile.legalityLabel, d.tile.legalityVerdict));
+    openRuleCheck(this.dialog, d.formats.main.ruleCheck);
+  }
+
+  /** RJ 2026-12-01: the compact header card's Expand opens the full Deck stats in a dialog. */
+  protected openStats(): void {
+    openDeckStats(this.dialog, this.deckStats);
   }
 
   /** OWN-052 / OWN-053: the DECK-085 layout, or the merged list. */
@@ -731,6 +944,55 @@ export class DeckDetail {
     const v = this.view();
     if (!v) return;
     await this.copyText(mode === 'sections' ? v.missingText : mergedMissingText(v.missing), DETAIL_TEXT.missingCopied);
+  }
+
+  /**
+   * OWN-152 / WISH-050…056 (H-729): add this deck's shortfall to the wishlist in one write, no dialog. It never
+   * changes the deck (read-only decks included). The notice offers Undo for 10 s when something was added.
+   */
+  protected async addToWishlist(): Promise<void> {
+    const d = this.loaded();
+    if (!d || this.guest() || this.wishlistBusy) return;
+    if (d.wishlistBlocked !== null) {
+      this.snackBar.open(d.wishlistBlocked, undefined, noticeOptions('info'));
+      return;
+    }
+    this.wishlistBusy = true;
+    const pin = this.app.pin();
+    try {
+      const r = await this.wishlist.addMissing(d.deck.id, d.readOnly ? d.deck : undefined);
+      if (!pin.valid()) return;
+      if (r.status === 'unavailable') {
+        this.snackBar.open(r.reason, undefined, noticeOptions('info'));
+        return;
+      }
+      if (r.notice.kind === 'info') {
+        this.snackBar.open(r.notice.text, undefined, noticeOptions('info'));
+        return;
+      }
+      const ref = this.snackBar.open(r.notice.text, 'Undo', { duration: WISH_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
+      // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo.
+      const ended = pin.ended.subscribe(() => ref.dismiss());
+      ref.afterDismissed().subscribe(() => ended.unsubscribe());
+      ref.onAction().subscribe(() => {
+        if (pin.valid()) void this.undoWishlistAdd(r.undo);
+      });
+    } catch (err) {
+      this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
+    } finally {
+      this.wishlistBusy = false;
+    }
+  }
+
+  /** WISH-054 (a): Undo, one write; an entry changed since is left as it is. */
+  private async undoWishlistAdd(undo: WishlistUndo): Promise<void> {
+    try {
+      const r = await this.wishlist.undo(undo);
+      if (r === 'unavailable') this.snackBar.open(WISH_TEXT.unreadable, undefined, noticeOptions('error'));
+      else if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+    } catch (err) {
+      this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
+    }
   }
 
   /** DECK-085 Export: copy the deck list. */
@@ -773,12 +1035,27 @@ export class DeckDetail {
       return;
     }
     this.scheduleReload(); // the shared lines of this deck change too
+    // COPY-038 / OWN-146: the copy holds no placements and takes its own free copies; the notice keeps Open, adds Undo.
+    const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', copy.id]) };
+    await this.fillNotices.afterWrite(copy.id, DETAIL_TEXT.duplicated, open);
     this.app.majorAction(); // SYNC-126 (a) 5: Duplicate
-    const ref = this.snackBar.open(DETAIL_TEXT.duplicated, DETAIL_TEXT.open, noticeOptions('success'));
-    ref.onAction().subscribe(() => void this.router.navigate(['/decks', copy.id]));
   }
 
   /** OWN-118 / DECK-081: Rename on every deck, locked and tournament decks included; read-only decks excepted. */
+  /**
+   * OWN-122 / DECK-110 / DECK-123: Edit cards opens `/decks/:id/edit`. A locked deck shows "Can't edit cards. This deck
+   * is locked." and stays; a read-only deck (DECK-091) does nothing (its button is `aria-disabled` with the reason).
+   */
+  protected editCards(): void {
+    const d = this.loaded();
+    if (!d || d.readOnly) return;
+    if (this.locked()) {
+      this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+      return;
+    }
+    void this.router.navigate(['/decks', d.deck.id, 'edit']);
+  }
+
   protected rename(): void {
     const d = this.loaded();
     if (!d || d.readOnly) return;
@@ -829,7 +1106,8 @@ export class DeckDetail {
   protected async delete(): Promise<void> {
     const d = this.loaded();
     if (!d || d.readOnly) return;
-    const ok = await confirmDelete(this.dialog, { name: d.deck.name, locked: this.locked() });
+    const held = Object.values(d.deck.copies ?? {}).reduce((t, m) => t + Object.values(m).reduce((a, n) => a + n, 0), 0);
+    const ok = await confirmDelete(this.dialog, { name: d.deck.name, locked: this.locked(), copies: held });
     if (!ok) {
       afterNextRender(() => this.focusMore(), { injector: this.injector });
       return;
@@ -849,6 +1127,9 @@ export class DeckDetail {
       this.leaving = false;
       return;
     }
+    // COPY-055: during the 10 s Undo window the deck's copies stay with it (not free); they go to Card Inbox after.
+    const copies = this.copiesService;
+    copies.holdDeleted(removed);
     // SHARE-024 / SYNC-035 / AC 87: the deck's name locks stay stored, ignored while the deck is gone (SHARE-062), and
     // leave with the deck tombstone when the 10 s Undo window ends; an Undo keeps them as they were.
     const stores = pin.stores;
@@ -859,7 +1140,10 @@ export class DeckDetail {
     const ref = this.snackBar.open(DETAIL_TEXT.deleted, DETAIL_TEXT.undo, { duration: DELETE_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo and closes its notice.
     const ended = pin.ended.subscribe(() => ref.dismiss());
-    ref.afterDismissed().subscribe(() => ended.unsubscribe());
+    ref.afterDismissed().subscribe(() => {
+      ended.unsubscribe();
+      copies.releaseDeleted(removed.id);
+    });
     ref.onAction().subscribe(async () => {
       if (!pin.valid()) return;
       try {
@@ -880,7 +1164,9 @@ export class DeckDetail {
   /** H-668: a tap (or Enter / Space) on a clamped name shows it in full, or clamps it again. */
   protected toggleName(): void {
     if (!this.nameInteractive()) return;
+    const from = this.nameText()?.nativeElement.offsetHeight ?? 0;
     this.nameExpanded.update((x) => !x);
+    afterNextRender(() => playHeight(this.nameText()?.nativeElement, from), { injector: this.injector });
   }
 
   protected onNameKey(e: KeyboardEvent): void {
@@ -900,7 +1186,10 @@ export class DeckDetail {
   }
 
   protected toggleDesc(): void {
+    // Brief H-733 S13: the notes grow and shrink over --dur-med (the clamp can't transition, so the height is animated).
+    const from = this.desc()?.nativeElement.offsetHeight ?? 0;
     this.descExpanded.update((x) => !x);
+    afterNextRender(() => playHeight(this.desc()?.nativeElement, from), { injector: this.injector });
   }
 }
 

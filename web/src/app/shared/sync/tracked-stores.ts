@@ -2,9 +2,13 @@ import type {
   CollectionStore,
   DeckLockStore,
   DeckStore,
+  FolderStore,
+  WishlistStore,
   IsoDateTime,
   StoredCollection,
   StoredDeckLocks,
+  StoredFolders,
+  StoredWishlist,
   StoredTags,
   TagStore,
   UserDeck,
@@ -13,16 +17,20 @@ import {
   cancelDeckDelete,
   reconcileCollection,
   reconcileDecks,
+  reconcileFolders,
   reconcileLocks,
   reconcileTags,
+  reconcileWishlist,
   stampCollection,
   stampDeckDelete,
   stampDeckSave,
+  stampFolders,
   stampLocks,
   stampTags,
+  stampWishlist,
 } from './stamp';
 import { emptySyncLog } from './sync-log';
-import type { Ms, StoredSyncLog, SyncLogStore } from './sync-types';
+import type { AnyStoredLocks, Ms, StoredSyncLog, SyncLogStore } from './sync-types';
 
 /** Runs async jobs one at a time, so a save and its stamps are never interleaved with another. */
 export class SerialQueue {
@@ -49,6 +57,16 @@ export interface RawDeckStore extends DeckStore {
   newerDecks?(): Promise<UserDeck[]>;
 }
 
+/**
+ * The lock store under the tracked one (SPEC-015 COPY-102): `load()` is the v3 view (a v1 / v2 record read as its
+ * deck locks), `loadRaw()` the record as stored (the copies migration's input, COPY-093), `putRaw()` the sync
+ * engine's write of any readable version (SYNC-041).
+ */
+export interface RawDeckLockStore extends DeckLockStore {
+  loadRaw(): Promise<AnyStoredLocks | null>;
+  putRaw(l: AnyStoredLocks): Promise<void>;
+}
+
 /** SYNC-046: an area whose cloud document is newer than this app cannot be changed on this device. */
 export class ReadOnlyAreaError extends Error {
   static readonly MESSAGE =
@@ -65,7 +83,7 @@ export interface TrackingContext {
   now: () => Ms;
   /** Called after every user save (the engine schedules a debounced push, SYNC-121). */
   changed: () => void;
-  /** SYNC-046 read-only areas: 'collection' | 'tags' | 'locks' | 'deck:<id>'. */
+  /** SYNC-046 read-only areas: 'collection' | 'tags' | 'locks' | 'folders' | 'deck:<id>'. */
   readOnly: (area: string) => boolean;
 }
 
@@ -148,28 +166,103 @@ export class TrackedTagStore implements TagStore {
 
 export class TrackedDeckLockStore implements DeckLockStore {
   constructor(
-    private readonly inner: DeckLockStore,
+    private readonly inner: RawDeckLockStore,
     private readonly ctx: TrackingContext,
     private readonly deckCards: () => Promise<ReadonlyMap<string, ReadonlySet<string> | null>>,
   ) {}
 
+  /** The v3 view. Only a stored v3 record is reconciled (stamped); a v1 / v2 record is migration input (COPY-093). */
   load(): Promise<StoredDeckLocks | null> {
     return this.ctx.queue.run(async () => {
-      const rec = await this.inner.load();
-      await withLog(this.ctx, async (log) => reconcileLocks(log, rec));
-      return rec;
+      const raw = await this.inner.loadRaw();
+      await withLog(this.ctx, async (log) => reconcileLocks(log, raw));
+      return this.inner.load();
     });
   }
 
+  /** COPY-090 / COPY-093: the record as stored (v1, v2 or v3), for the copies migration. Never stamped. */
+  loadRaw(): Promise<AnyStoredLocks | null> {
+    return this.ctx.queue.run(() => this.inner.loadRaw());
+  }
+
+  /** COPY-102: always writes v3 (the migration's write of the converted locks goes through here and syncs). */
   async save(l: StoredDeckLocks): Promise<void> {
     if (this.ctx.readOnly('locks')) throw new ReadOnlyAreaError('locks');
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (log) => {
-        // Stamp what is actually stored: the store drops orphan name locks (SHARE-062).
+        // Stamp what is actually stored: the store drops locks whose deck is gone (COPY-057), one per deck.
         const names = await this.deckCards();
-        const stored = { ...l, locks: l.locks.filter((x) => { const n = names.get(x.deckId); return n === null || (n?.has(x.cardKey) ?? false); }) };
-        const next = stampLocks(log, stored, this.ctx.now());
+        const seen = new Set<string>();
+        const locks = l.locks.filter((x) => {
+          if (!names.has(x.deckId) || seen.has(x.deckId)) return false;
+          seen.add(x.deckId);
+          return true;
+        });
+        const next = stampLocks(log, { schemaVersion: 3, updatedAt: l.updatedAt, locks }, this.ctx.now());
         await this.inner.save(l);
+        return next;
+      }),
+    );
+    this.ctx.changed();
+  }
+}
+
+/**
+ * SPEC-015 `FolderStore` with SYNC-031 stamping (SYNC-020): each folder and each placement is stamped on its own, a
+ * deleted folder's placements in the same save. A newer or damaged record is never overwritten (COPY-104: the store
+ * throws).
+ */
+export class TrackedFolderStore implements FolderStore {
+  constructor(
+    private readonly inner: FolderStore,
+    private readonly ctx: TrackingContext,
+  ) {}
+
+  load(): Promise<StoredFolders | null> {
+    return this.ctx.queue.run(async () => {
+      const rec = await this.inner.load();
+      await withLog(this.ctx, async (log) => reconcileFolders(log, rec));
+      return rec;
+    });
+  }
+
+  async save(f: StoredFolders): Promise<void> {
+    if (this.ctx.readOnly('folders')) throw new ReadOnlyAreaError('folders');
+    await this.ctx.queue.run(() =>
+      withLog(this.ctx, async (log) => {
+        const next = stampFolders(log, f, this.ctx.now());
+        await this.inner.save(f);
+        return next;
+      }),
+    );
+    this.ctx.changed();
+  }
+}
+
+/**
+ * SPEC-016 `WishlistStore` with SYNC-031 stamping (SYNC-021): each entry is stamped on its own. A newer or damaged
+ * record is never overwritten (WISH-083: the store throws); a newer cloud document makes the area read-only (SYNC-046).
+ */
+export class TrackedWishlistStore implements WishlistStore {
+  constructor(
+    private readonly inner: WishlistStore,
+    private readonly ctx: TrackingContext,
+  ) {}
+
+  load(): Promise<StoredWishlist | null> {
+    return this.ctx.queue.run(async () => {
+      const rec = await this.inner.load();
+      await withLog(this.ctx, async (log) => reconcileWishlist(log, rec));
+      return rec;
+    });
+  }
+
+  async save(w: StoredWishlist): Promise<void> {
+    if (this.ctx.readOnly('wishlist')) throw new ReadOnlyAreaError('wishlist');
+    await this.ctx.queue.run(() =>
+      withLog(this.ctx, async (log) => {
+        const next = stampWishlist(log, w, this.ctx.now());
+        await this.inner.save(w);
         return next;
       }),
     );
@@ -181,7 +274,8 @@ export class TrackedDeckLockStore implements DeckLockStore {
  * SPEC-006 `DeckStore` with SYNC-031 stamping: `updatedAt` is made monotonic on every save (so the
  * stored `updatedAt` may be later than the one passed in; read it back with `get()`), a delete leaves
  * a tombstone pushed after the 10 s Undo window, and an Undo (`create()` of the returned record within
- * the window) cancels it (SYNC-035).
+ * the window) cancels it (SYNC-035). SYNC-018 (d) v0.22: an `update()` that changes only `copies` stamps
+ * `copiesUpdatedAt` instead and keeps `updatedAt` (`stampDeckSave`).
  */
 export class TrackedDeckStore implements DeckStore {
   constructor(
@@ -200,6 +294,11 @@ export class TrackedDeckStore implements DeckStore {
 
   get(id: string): Promise<UserDeck | null> {
     return this.inner.get(id);
+  }
+
+  /** Records that exist but can't be read (newer or damaged); `list()` leaves them out (H-758). */
+  unreadableIds(): Promise<string[]> {
+    return this.inner.unreadableIds();
   }
 
   /** DECK-091 / OWN-064: newer-schema decks to show read-only; never written or synced (SYNC-033). */

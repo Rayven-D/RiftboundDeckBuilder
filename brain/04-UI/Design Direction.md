@@ -32,10 +32,10 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
 | `--color-accent-text` (accent as text), `--color-focus` | `#2DD4BF` | bg 8.90, surface 7.78, raised 6.76 | `#0F766E` | bg 5.05, surface 5.47, raised 4.65 |
 | `--color-accent-hover` | `#2DD4BF` | label 7.77 | `#115E59` | white 7.58 |
 
-- **Green alternative** (preview only): `html[data-accent="green"]`. Dark: fill `#22A559` (bg 5.20, surface 4.55), label `#04210F` (5.36), text/focus `#4ADE80` (bg 9.50, surface 8.31), hover `#3EC06E` (label 7.29). Light: fill `#15803D` (bg 4.63, surface 5.02, white label 5.02), text/focus `#166534` (bg 6.58, surface 7.13). `/styleguide` has a Teal / Green switch that sets the attribute until reload; nothing else sets it. Material's own generated tones stay teal, except `--mat-sys-primary`, which follows the preview.
+- **Teal is final** (RJ, 2026-11-25, H-258). The green alternative and the `/styleguide` Teal / Green switch were removed; there is no `data-accent` attribute and no green-only tokens.
 - Material theme regenerated from `#14B8A6` (`ng generate @angular/material:theme-color`). Favicon front card `#14B8A6`; `favicon.ico` (16/32/48) and `apple-touch-icon.png` (180) re-rendered from the SVG with headless Edge. `theme-color` meta has dark `#1b1f24` / light `#f4f6f8` variants.
 
-**Motion tokens** (`styles.scss`): `--ease-out` cubic-bezier(.2,.8,.2,1) for UI, `--ease-enter` cubic-bezier(.22,1,.36,1) for entrances, `--dur-fast` 120ms, `--dur-med` 220ms, `--dur-slow` 600ms, `--shadow-rest` / `--shadow-lift`.
+**Motion tokens** (`styles.scss`): `--ease-out` cubic-bezier(.2,.8,.2,1) for UI, `--ease-enter` cubic-bezier(.22,1,.36,1) for entrances, `--dur-fast` 120ms, `--dur-med` 220ms, `--dur-slow` 600ms, `--shadow-rest` / `--shadow-lift`. Motion distances (H-734, [[Brief H-733 Motion Fluidity]]): `--move-rise` 6px (route rise, small enters), `--move-shift` 12px (Previous / Next direction cue), `--move-enter` 8px (dialogs rise, notices come down). In-page changes that animate use `shared/scoped-transition.ts` (`startScopedTransition`: a class on `<html>` picks the view-transition CSS; nothing under reduced motion, during another transition, or while a dialog / menu is open); one-off enters use `shared/motion.ts` `playEnter`; every `MatDialog.open` spreads `DIALOG_MOTION`.
 - Buttons (`.button`, Material buttons) step up 1px on hover and press in (`translateY(1px) scale(.98)`, 90ms) on click. Linked cards with `.lift` (home step tiles, Import option cards) rise 2px with a deeper shadow. `.zoom-art` scales card art 1.03 inside its frame (home example tiles, Top 8 Legend cards). Hover moves only for a fine pointer. Focus rings are never animated.
 - **Reduced motion:** one global block: animations and transitions jump to their end (delays removed, so nothing stays hidden), hover/press transforms off, route transitions skipped.
 - **Route transitions:** Angular `withViewTransitions()` (skipped on first load and under reduced motion via `onViewTransitionCreated`). Only `<main>` (`view-transition-name: main`) fades out in 120ms and rises 6px into place in 220ms. The header (`site-header`) and phone tab bar (`tab-bar`) have their own names and don't animate.
@@ -91,6 +91,23 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
 
 ## Footer notice (RJ, 2026-11-23)
 - Riot's Legal Jibber Jabber statement keeps Riot's wording (it is the required notice, [[Card Data & Images]] #6) but is set at the extra-small size with tight padding, so it takes one or two lines.
+
+## Deck stats chart colours (H-730, measured 2026-12-01)
+Tokens `--chart-*` in `web/src/styles.scss`, values from [[Brief H-731 Deck Stats Chart]] §1 (*default, proposed*, the ui-engineer's; RJ has not chosen them). SPEC-005 OWN-136 (b) asks for each domain fill at 3:1 or better against the surface it sits on (WCAG 1.4.11). Ratios per WCAG 2.1 relative luminance; the chart sits on `--color-surface`, the tooltip on `--color-surface-dialog`. Each category also has its own fill pattern (brief §2), so colour is never the only signal.
+
+| Token | Light | vs #ffffff | Dark | vs #242a31 | vs tooltip #2d343c |
+|---|---|---|---|---|---|
+| `--chart-fury` (solid) | `#b3261e` | 6.54 | `#e0554a` | 3.84 | 3.34 |
+| `--chart-mind` (stripes /) | `#2b6cb0` | 5.42 | `#4a8fe0` | 4.34 | 3.77 |
+| `--chart-body` (stripes \) | `#c26a00` | 3.92 | `#d3711c` | 4.24 | 3.69 |
+| `--chart-calm` (dots) | `#23995a` | 3.64 | `#2fa866` | 4.77 | 4.14 |
+| `--chart-chaos` (crosshatch) | `#7a3fb0` | 6.63 | `#a47be6` | 4.52 | 3.93 |
+| `--chart-order` (horizontal stripes) | `#8f7000` | 4.68 | `#ab8c18` | 4.48 | 3.89 |
+| `--chart-none` (vertical stripes) | `#6b7580` | 4.69 | `#9aa3ad` | 5.66 | 4.93 |
+| `--chart-unknown` (checker) | `#8a939d` | 3.12 | `#7b8692` | 3.91 | 3.40 |
+| `--chart-unmapped` (large dots) | `#6b7580` | 4.69 | `#9aa3ad` | 5.66 | 4.93 |
+
+Two-domain categories are diagonal bands of both colours. The pattern ink and the segment divider are the surface colour (`--chart-ink`). Neighbouring segments cannot reach 3:1 against each other (1.01 to 1.82), so they are told apart by pattern, the divider and the names (brief §1).
 
 ## Candidate directions (kept for history)
 

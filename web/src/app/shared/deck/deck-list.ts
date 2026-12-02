@@ -1,8 +1,10 @@
+import { fillableCopies } from '../deck-detail/copies-view';
+import type { StoredFolders } from '../storage/records';
 import {
   type BanListFile,
   type CollectionCatalogView,
   type CollectionOwnership,
-  type NameLock,
+  type AnyLock,
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
@@ -15,10 +17,12 @@ import {
   type StoredTags,
   type UserDeck,
   computeDeckOwnership,
-  computeSharedPool,
+  computeDeckPool,
   summarizeDeck,
 } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
 import { OWNERSHIP_OPTION_LABEL } from './deck-status-chip';
+import { tileLegality } from './tile-legality';
 
 /**
  * The Decks list model (SPEC-005 OWN-001…008, OWN-084, OWN-100…105; SPEC-008 SHARE-050…053; H-060). Pure: no Angular,
@@ -167,6 +171,8 @@ export interface DeckListEntry {
   readonly deck: UserDeck;
   readonly view: DeckOwnershipView;
   readonly summary: DeckTileSummary;
+  /** OWN-145 / COPY-081 (H-722): "2 free copies can fill this" on an unlocked, short deck; null otherwise. */
+  readonly freeHint?: string | null;
 }
 
 export interface DeckListModel {
@@ -187,7 +193,9 @@ export interface DeckListInput {
   /** Every deck in the store: readable ones and newer-schema ones shown read-only (DECK-091, OWN-064). */
   readonly decks: readonly UserDeck[];
   /** null = lock store unreadable (SHARE-061). */
-  readonly locks: readonly NameLock[] | null;
+  readonly locks: readonly AnyLock[] | null;
+  /** SPEC-015 folders record (null / absent = none yet or unreadable); once migrated, available = held (OWN-140). */
+  readonly folders?: StoredFolders | null;
   /** null = the collection or the tags couldn't be read (OWN-062). A missing record is an empty one, not null. */
   readonly collection: {
     readonly collection: StoredCollection;
@@ -198,11 +206,19 @@ export interface DeckListInput {
   readonly catalog: CollectionCatalogView | null;
   readonly banData: BanListFile | null;
   readonly today: IsoDate;
-  /** SPEC-002 verdict per deck, when a legality engine exists in `web/`; until then null → "Not fully checked". */
+  /**
+   * SPEC-002 ban list and formats (H-748): each deck's verdict is its main format's, as on Deck detail (OWN-004,
+   * OWN-149), memoized per deck content and day. Takes precedence over `legality` and `format`. null = not loaded.
+   */
+  readonly legalityData?: LegalityData | null;
+  /** A verdict per deck supplied by the caller (tests); used when `legalityData` is undefined. */
   readonly legality?: (deck: UserDeck) => LegalityVerdict | null;
   /** `FormatDef` of `standard` (LEGAL-R08); null = formats not loaded → "Not fully checked". */
   readonly format: FormatName | null;
 }
+
+/** OWN-145 (*default, proposed*): "1 free copy can fill this" / "3 free copies can fill this". */
+export const freeHintText = (f: number): string => `${f} free ${f === 1 ? 'copy' : 'copies'} can fill this`;
 
 /**
  * Builds every tile from one `SharedPool` (SHARE-071, OWN-073). A new `DeckOwnershipInput` object is made on every
@@ -215,15 +231,17 @@ export function buildDeckList(input: DeckListInput): DeckListModel {
   let pool: SharedPool | null = null;
   if (input.collection && input.catalog) {
     const ownershipInput: DeckOwnershipInput = { ...input.collection, catalog: input.catalog };
-    pool = computeSharedPool({ decks: input.decks, locks: input.locks, ownership: ownershipInput });
+    pool = computeDeckPool({ decks: input.decks, locks: input.locks, folders: input.folders, ownership: ownershipInput });
     ownership = { status: 'ok', input: ownershipInput, shared: pool };
   } else {
     ownership = { status: 'unavailable', locks: input.locks };
   }
   const entries = input.decks.map((deck): DeckListEntry => {
     const view = computeDeckOwnership(deck, ownership, input.catalog, input.banData, input.today);
-    const summary = summarizeDeck(deck, view, input.legality?.(deck) ?? null, input.format);
-    return { deck, view, summary };
+    const tl = input.legalityData !== undefined ? tileLegality(input.legalityData, input.catalog, deck, input.today) : null;
+    const summary = tl ? summarizeDeck(deck, view, tl.legality, tl.format) : summarizeDeck(deck, view, input.legality?.(deck) ?? null, input.format);
+    const f = view.lock?.locked ? 0 : fillableCopies(pool?.places, deck.id);
+    return { deck, view, summary, freeHint: f > 0 ? freeHintText(f) : null };
   });
   return {
     entries,
@@ -251,7 +269,8 @@ export function matchesDeck(e: DeckListEntry, q: DeckListQuery, except?: DeckFil
   // SHARE-051: one group per deck; `locked` and `unavailable` match none of the three options.
   if (except !== 'own' && q.own && e.summary.ownershipFilter !== q.own) return false;
   if (except !== 'lock' && q.lock && locked(e) !== (q.lock === 'locked')) return false;
-  if (except !== 'legality' && q.legality && e.summary.legalityVerdict !== q.legality) return false;
+  // OWN-155 (d): a 2v2 deck has no shown verdict, so it matches none of the legality options.
+  if (except !== 'legality' && q.legality && (!e.summary.legalityShown || e.summary.legalityVerdict !== q.legality)) return false;
   if (except !== 'source' && q.source && e.deck.source.kind !== q.source) return false;
   return true;
 }

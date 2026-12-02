@@ -112,7 +112,10 @@ export function hasFiles(event: DragEvent): boolean {
 @Component({
   selector: 'app-import-dialog',
   // H-453: the Import deck dialog fills a phone screen with its actions pinned (import-dialog.scss, styles.scss).
-  host: { '[class.deck-dialog]': "data.kind === 'deck'" },
+  host: {
+    '[class.deck-dialog]': "data.kind === 'deck'",
+    '[class.collection-dialog]': "data.kind === 'collection'",
+  },
   imports: [
     MatDialogTitle,
     MatDialogContent,
@@ -194,13 +197,21 @@ export function hasFiles(event: DragEvent): boolean {
             [value]="mode()"
             (change)="mode.set($event.value)"
           >
-            <mat-radio-button value="add">
+            <mat-radio-button
+              value="add"
+              [aria-label]="words.add"
+              aria-describedby="import-mode-add-hint"
+            >
               <span class="mode-label">{{ words.add }}</span>
-              <span class="mode-hint">{{ words.addHint }}</span>
+              <span class="mode-hint" id="import-mode-add-hint">{{ words.addHint }}</span>
             </mat-radio-button>
-            <mat-radio-button value="replace">
+            <mat-radio-button
+              value="replace"
+              [aria-label]="words.replace"
+              aria-describedby="import-mode-replace-hint"
+            >
               <span class="mode-label">{{ words.replace }}</span>
-              <span class="mode-hint">{{ words.replaceHint }}</span>
+              <span class="mode-hint" id="import-mode-replace-hint">{{ words.replaceHint }}</span>
             </mat-radio-button>
           </mat-radio-group>
         }
@@ -324,7 +335,7 @@ export function hasFiles(event: DragEvent): boolean {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="button" [attr.aria-disabled]="busy() || null" (click)="submit()">
+      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
         {{ copy.action }}
       </button>
     </mat-dialog-actions>
@@ -386,11 +397,10 @@ export class ImportDialog {
   private replacingAll = false;
 
   constructor() {
-    if (this.data.kind === 'deck') {
-      // H-453: up to 720px on desktop; full screen at 40rem and below (.import-deck-panel in styles.scss).
-      this.dialogRef.addPanelClass('import-deck-panel');
-      this.dialogRef.updateSize('45rem');
-    }
+    // H-453 / H-773: full screen at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
+    // NOT_A_SHEET in app-dialog.ts). Desktop: deck up to 720px (45rem, set here); collection keeps the 40rem its opener sets.
+    this.dialogRef.addPanelClass('import-deck-panel');
+    if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
   }
 
@@ -552,10 +562,12 @@ export class ImportDialog {
   protected async commit(r: PreparedOk): Promise<void> {
     const committer = this.data.committer;
     if (!committer || this.busy()) return;
-    this.busy.set(true);
+    const mode = this.mode();
+    // H-764: Replace asks first; "Saving…" starts when the committer reports the confirmation answered yes.
+    if (mode === 'add') this.busy.set(true);
     this.submitError.set(null);
     try {
-      const out = await committer.commit(r, this.mode());
+      const out = await committer.commit(r, mode, { confirmed: () => this.busy.set(true) });
       if (out.status === 'written') this.dialogRef.close('committed');
       else if (out.status === 'error') this.submitError.set(out.message);
     } finally {

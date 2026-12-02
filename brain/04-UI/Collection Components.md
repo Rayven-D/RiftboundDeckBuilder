@@ -77,6 +77,17 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
+[[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
+plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
+with Clear all. Where the build departs from the brief (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):
+- The **count line stays in the page header** (§1, COLL-010), not under the chips; it is still the only live region.
+- The Filters button uses the existing `filter_list` icon (no `tune` glyph added).
+- In the phone sheet every option (Set and Keywords too) is a wrap-around toggle chip, not checkbox rows.
+- Desktop Keywords menu: its "Filter keywords" field is reachable by pointer only (a `mat-menu` moves focus through
+  its items and closes on Tab); the keyword rows themselves are keyboard reachable. Hidden on real data until H-020.
+- No `/styleguide` preview of the bar with every group populated yet.
+
 ## 3. Count badge, `app-count-badge`
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3).
 - **Position:** absolute, top-right of the art, inset `--space-1` (4px). Above the art, below the focus ring.
@@ -141,7 +152,7 @@ same trick as the header.
   2. printing: `OGN-007a Showcase` (code + variant label when not base/unknown) · or `Printing not specified` · or `Printing no longer found: OGN-005` / `Printing no longer found (id <printingId>)`
   3. copies: `1 copy` / `3 copies` (always, even at 1, since there's no badge then)
   4. locks, if any: `2 of this card locked in Jinx Aggro` · several decks: `3 of this card locked in Jinx Aggro and Kennen Tempo` (three or more: `A, B and C`)
-  5. ban, when it applies: `banned` · `banned from Nov 23, 2026` (upcoming) · `ban status unknown`
+  5. ban, only when `banned`: `banned` (SPEC-007 0.18.1 COLL-101 (e); "banned from" and "ban status unknown" are dialog-only)
   Example: "Kai'Sa, Survivor, OGN-007a Showcase, 3 copies, 2 of this card locked in Jinx Aggro, banned".
 - **Grid keyboard (roving tabindex):** the grid is one Tab stop, and the last focused tile (or the first one) has `tabindex=0`. ← → move by one, ↑ ↓ by one row (the current column count), Home / End go to the row's first / last tile, Ctrl+Home / Ctrl+End to the first / last tile overall. Enter / Space opens the dialog. When virtual scroll would recycle the focused tile's row, keep that row rendered (or `scrollIntoView({block:'nearest'})` before moving focus).
 - **Container:** `<ul role="list" aria-label="Your cards" aria-describedby="count-line">` (reset the list style).
@@ -156,7 +167,10 @@ close button, `restoreFocus: true` (back to the tile).
 | Radius | `--radius-lg` | `--radius-lg` | 0 |
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
-**Header row** (sticky at the top of the dialog body on phones): the title
+> **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-lg`, bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+
+**Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
 on desktop). On the right: desktop has `Previous card` / `Next card` icon buttons (`chevron_left`
 / `chevron_right`, `aria-label` with those exact words, 40×40, disabled at the ends), then
@@ -178,11 +192,11 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
    - The clicked one shows ` (this one)` and is plain text with `aria-current="true"`.
    - The others are `<button>`s styled as text links (`--color-accent-text`, underline on hover), min-height 32px on desktop / 44px on phones, with `aria-label` "Show OGN-007, 2 copies".
    - Activating one swaps the art, printing line and title focus in place (no animation), keeps the dialog open, and moves focus to the printing line (`tabindex=-1`).
-3. **Locked in** (only when ≥ 1 locked deck holds copies): heading `Locked in`, help line `Locked decks count copies by card name, any printing.` (`--font-size-xs` muted).
-   - Rows: `lock` icon (14px, muted) · deck name (a link to `/decks/:id` when that route renders a deck, otherwise plain text) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
+3. **Locked in** (only when ≥ 1 locked deck holds copies): heading `Locked in`, help line `Decks lock copies by card name, any printing.` (`--font-size-xs` muted).
+   - Rows: `lock` icon (14px, muted) · deck name (**plain text, as built**: `<span class="deck">` in `card-dialog.ts`, no link; the earlier "a link to `/decks/:id` when that route renders a deck" was not built, H-741; whether to link is Open question 1 below) · right-aligned `2 copies`. When the deck is short on this card, append ` · short` (muted).
    - Rows are `--space-2` tall gaps with a 1px `--color-border` divider between them.
 4. **Could fit in** (always shown, for every card, runes included, COLL-089): heading `Could fit in`.
-   - Rows: deck name (link as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
+   - Rows: deck name (plain text, as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
    - Order: fully available first, then by deck name.
    - Empty: `None of your decks use this card.`, or `None of your other decks use this card.` when the Locked in section shows (`--font-size-sm` muted; H-086 review).
    - Runes get sections 3 and 4 like any card (COLL-089, H-098); the dialog has no rune-specific line.
@@ -191,6 +205,8 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 **Keyboard:** Tab cycles inside the dialog (focus trap). Escape closes it, and focus returns to
 the tile. On desktop `[` / `]` = Previous / Next card through the current results; the grid
 scrolls so the tile is in view, and focus returns to that tile on close.
+
+**Open question 1 for RJ (H-741, 2026-11-30): "links?"** Should the deck names in this dialog's deck lists link to the deck (`/decks/:id`)? **Default, proposed: no, they stay plain text as built.** If RJ says yes: a builder item adds the links (this section's rows, and the "Decks that need this card" list of SPEC-007 section L when H-723 builds it, which SPEC-015 COPY-074 already specifies as linking to the deck); a link follows OWN-113 (d) and COLL-093 (e): the dialog is in the history stack, and following the link must keep its entry so Back reopens the dialog. The reopen record is already registered (`card-dialog.ts` `reopen`), so no new history work is needed. Until RJ answers nothing is built.
 
 **Motion:** open fades and scales from `.98` to `1` over `--dur-med` with `--ease-enter`. On phones
 it rises 24px instead of scaling. Close fades out over `--dur-fast`. The backdrop is Material's
@@ -249,3 +265,33 @@ All of this goes through the global reduced-motion block. Nothing plays on load.
 - The grid is one Tab stop. Arrows move focus, Enter opens the dialog, and Escape returns focus to the same tile.
 - 44×44 targets on phones: clear search, sort, close, the printing switcher rows and More.
 - `/styleguide` shows: the badge (×2, ×12, ×999), the band (one deck, long deck name, several decks), tiles (printing, unassigned, missing, no image, focused), the dialog (multi-printing, locked + short, no decks, a rune in a locked and an unlocked deck, shown like any card) and the status labels.
+
+## 11. Collection places (H-723, built 2026-11-30)
+
+Built from [[Brief H-707 Collection Folders]], [[My Collection]] COLL-112…119 and [[Physical Copies and Folders]] COPY-009…026, 070…076. Code: `shared/collection/places-view.ts` (pure view model and every string), `place-rail.ts` (rail and phone "Show" sheet), `folder-dialog.ts`, `move-dialog.ts`, `delete-copies-dialog.ts`; `core/copies/copies.service.ts` gains `move`, `createFolder`, `updateFolder`, `deleteFolder` / `restoreFolder`, `deleteFromCollection` / `undoDelete`.
+
+- **Rail** (desktop ≥ 1024): `nav "Collection places"`, plain links with `aria-current="page"`; a click keeps the search keys (the page navigates). Phone: the location button "Place: <name>" opens the sheet "Show"; tablet: a menu.
+- **Place header:** H2 (focused on a place change, title "<place> · Collection · Rift Builder"), Select (Card Inbox and folders), folder ⋮ menu (Rename, Change icon, Use for decks as a menu checkbox, Delete folder), count line, tag line with Show (`excluded=1`).
+- **Tiles:** deck band ("1 in Jinx Aggro", "3 in 2 decks") in Master and In decks only; Select mode adds a check and `aria-pressed`.
+- **Card dialog:** the place block (Move…, Remove from folder with "Remove how many?", Delete from collection), "Where your copies are", "Decks that need this card"; Could fit in and Locked in are gone. Decks unreadable: "Your decks couldn't be read, so Decks that need this card isn't shown." (COLL-109 (c) renamed, approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")).
+- **Disabled buttons** (Create folder, Move, New folder at 100) use `disabledInteractive` so they stay focusable and say why.
+
+**Builder departures from the brief** (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Built in H-753: the rail's active bar is one element that slides between rows (`--dur-med`, `--ease-out`; a measured transform, not a view transition, because the place change goes through the router; reduced motion: it jumps), and the rail shows 6 skeleton rows (`aria-busy`, hidden "Loading your places…") while the folders load.
+
+## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
+
+Real Chromium via `web/e2e/collection-scroll.e2e.ts` (dev server, headless; 608,214 px page; wheel flick down then back, 100 and 200 px per frame): frames p50 16.7 ms, p95 16.7 ms, worst 16.8 to 33.4 ms, **0 frames over 100 ms**. Card nodes (`[data-entry]`): 12 at top, 22 in the middle, 10 at the end, 22 at most while flicking (limit about 400). CLS from the list **0** after the fix; before it, the virtual viewport's content-wrapper transform trailed the scroll by a frame and rows showed as layout shifts (CLS 7.6 at 50 px per frame, 15 at 100, 31 at 200). Fix: each `.grid-row` is placed by its own `top = row index x rowHeight` and the cdk wrapper transform is off (`collection-page.scss` / `.html`). The page FAB collapsing to its icon while scrolling adds a separate 0.04 (its designed width transition, H-733 S11), counted apart. Back from a card sheet and Escape both keep the scroll position (same test file).
+
+## Card search loose ends (H-744, 2026-12-01)
+Decisions marked *default, proposed* wait for RJ.
+- **Keywords menu, keyboard (fixed):** the "Filter keywords" field is not a menu item, so the arrow keys never reached it. The Keywords menu now **opens with focus in the field**; ArrowDown moves to the first row (the "Has any" mode), ArrowUp does the same, Escape closes and returns focus to the button. Reopen the menu to get back to the field. *default, proposed.* Tests: `collection-search.spec.ts` "H-744 SEARCH-028 ..."; e2e `card-search.e2e.ts` "H-744 /styleguide preview ...".
+- **`/styleguide` preview (built):** "Card search · every group filled" (`pages/styleguide/search-preview.ts`) is the real `app-card-search` on four invented cards that fill Domain, Type, Rarity, Cost, Might, Set, Keywords and More (Champion Unit, Signature, Preview, tag, Variant, Artist, Owned, Ban), with the matching names listed under it. Test: `search-preview.spec.ts`.
+- **Comma in a value (fixed):** a keyword such as "Fury, Fire" now survives the URL and the remembered state (see API Contracts "Card search"). Tests: `card-search.spec.ts` "H-744 a filter value with a comma ..." and `collection-search.spec.ts` "H-744 SEARCH-070 ...".
+- **Unresolved cards and filters (kept, *default, proposed*):** while any filter is on, the "Unresolved cards" section stays hidden. COLL-111 (b)'s "unassigned and missing-printing entries are Unknown" is already built per entry (they are results with no printing and match only the Unknown option, SEARCH-002/005/041, `card-search.spec.ts` "Collection (per entry) ..."). A truly unresolved record (cardKey not in the catalog) has no card, so every field is unknown to us, and COLL-015 says it is excluded from attribute filters; an Unknown option would also only be offered when a resolved result has an Unknown field (SEARCH-041). Test: `collection-search.spec.ts` "H-744 COLL-015 / COLL-111 (b) ...". Spec wording suggested in the session report.
+- **Browser pass, keyboard and reduced motion (done on the preview, Chromium, dark, `prefers-reduced-motion: reduce`):** Escape returns focus to the group button; the controls have no transition; button text on its background is at least 4.5:1 (computed in the test). `/` focusing the name field is the existing Collection e2e "H-710 desktop" test (A9 point 9). Not covered by a browser: forced-colors and a screen reader read-through.
+
+
+## H-752 places polish (kept, measured 2026-12-01)
+
+- **Where your copies are, phones (390):** Move and Locked / Read-only in each row measure 44 px tall (`min-height: 44px` on `.row-move` and `.locked`; the critique's "about 20 px" was not reproduced). No visual bulk added. Test: `web/e2e/collection-places.e2e.ts` "H-752 phone 390".
+- **Rail count (12 px, `--color-text-muted`):** light `#56606b` on page `#f4f6f8` 5.91, on active row `#e9edf1` 5.44; dark `#9aa3ad` on `#1b1f24` 6.48, on active row `#2d343c` 4.93. All at or above 4.5:1, so kept with no token change.

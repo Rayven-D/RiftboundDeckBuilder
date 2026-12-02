@@ -4,10 +4,19 @@
  */
 import { MemoryBackend } from '../../../core/storage/kv-backend';
 import { BrowserStores, createBrowserStores } from '../../../core/storage/browser-stores';
-import { deckCards } from '../../storage/records';
-import type { DeckCard, NameLock, StoredCollection, StoredDeckLocks, StoredTags, UserDeck } from '../../storage/records';
+import type {
+  CopyCounts,
+  DeckCard,
+  DeckLock,
+  StoredCollection,
+  StoredDeckLocks,
+  StoredFolders,
+  StoredTags,
+  StoredWishlist,
+  UserDeck,
+} from '../../storage/records';
 import { emptySyncLog } from '../sync-log';
-import { SyncEngine } from '../sync-engine';
+import { RepairInput, RepairOutput, SyncEngine } from '../sync-engine';
 import type { NoticeKind } from '../notice';
 import type { StoredSyncLog, SyncStatus } from '../sync-types';
 import { FakeAuth, FakeFirestore, FakeRemote } from './fakes';
@@ -43,6 +52,10 @@ export class Device {
   adapterError: unknown = null;
   /** SYNC-154 (H-176): how often the engine asked for the username prompt: a first sign-in that created the account. */
   accountCreated = 0;
+  /** SYNC-123: developer warnings the engine logged (instead of the console). */
+  readonly warnings: string[] = [];
+  /** SYNC-068 / COPY-065: the repair the engine runs after each merge (the app wires SPEC-015's `repairPlacements`). */
+  repair: ((input: RepairInput) => RepairOutput | null) | null = null;
   private timers: { fn: () => void; at: number; id: number }[] = [];
   private timerSeq = 0;
 
@@ -76,6 +89,8 @@ export class Device {
       },
       onStatus: (s) => (this.status = s),
       onAccountCreated: () => this.accountCreated++,
+      warn: (m) => this.warnings.push(m),
+      repairAfterPull: (input) => this.repair?.(input) ?? null,
       leaveSignInLink: () => {
         this.linkLeaves.push({ reads: this.db.reads, notices: this.notices.length });
         return this.onLeaveLink();
@@ -118,6 +133,7 @@ export class Device {
     d.auth.uid = this.auth.uid;
     d.auth.nextSignIn = this.auth.nextSignIn;
     d.remote.offline = this.remote.offline;
+    d.repair = this.repair;
     return d;
   }
 
@@ -238,44 +254,88 @@ export class Device {
   }
 
   private async locksRecord(): Promise<StoredDeckLocks> {
-    return (await this.stores.locks.load()) ?? { schemaVersion: 2, updatedAt: '', locks: [] };
+    return (await this.stores.locks.load()) ?? { schemaVersion: 3, updatedAt: '', locks: [] };
   }
 
-  private async saveLocks(locks: NameLock[]): Promise<void> {
-    await this.stores.locks.save({ schemaVersion: 2, updatedAt: new Date(this.now).toISOString(), locks });
+  private async saveLocks(locks: DeckLock[]): Promise<void> {
+    await this.stores.locks.save({ schemaVersion: 3, updatedAt: new Date(this.now).toISOString(), locks });
   }
 
-  /** The deck toggle (SHARE-084): a name lock on every counted name of the deck not locked yet, one `lockedAt`. */
+  /** The deck lock (SPEC-015 COPY-050, one per deck, v3). */
   async lock(deckId: string): Promise<void> {
-    const deck = await this.stores.decks.get(deckId);
     const l = await this.locksRecord();
-    const at = new Date(this.now).toISOString();
-    const have = new Set(l.locks.filter((x) => x.deckId === deckId).map((x) => x.cardKey));
-    const names = [...new Set(deck ? deckCards(deck).map((c) => c.cardKey) : [])].filter((k) => !have.has(k));
-    await this.saveLocks([...l.locks, ...names.map((cardKey) => ({ deckId, cardKey, lockedAt: at }))]);
+    const rest = l.locks.filter((x) => x.deckId !== deckId);
+    await this.saveLocks([...rest, { deckId, lockedAt: new Date(this.now).toISOString() }]);
   }
 
-  /** One name (SHARE-082). */
-  async lockName(deckId: string, cardKey: string): Promise<void> {
-    const l = await this.locksRecord();
-    const rest = l.locks.filter((x) => !(x.deckId === deckId && x.cardKey === cardKey));
-    await this.saveLocks([...rest, { deckId, cardKey, lockedAt: new Date(this.now).toISOString() }]);
-  }
-
-  /** Unlock the deck (SHARE-084): every name lock of that deck. */
   async unlock(deckId: string): Promise<void> {
     const l = await this.locksRecord();
     await this.saveLocks(l.locks.filter((x) => x.deckId !== deckId));
   }
 
-  /** Decks with at least one name lock, in stored order. */
+  /** Locked decks, in stored order. */
   async lockedIds(): Promise<string[]> {
-    return [...new Set(((await this.stores.locks.load())?.locks ?? []).map((l) => l.deckId))];
+    return ((await this.stores.locks.load())?.locks ?? []).map((l) => l.deckId);
   }
 
-  /** `<deckId>|<cardKey>` of every stored name lock. */
-  async lockKeys(): Promise<string[]> {
-    return ((await this.stores.locks.load())?.locks ?? []).map((l) => `${l.deckId}|${l.cardKey}`).sort();
+  // ---- SPEC-015 folders and copies (SYNC-020, SYNC-018 v0.22) ----
+  async folders(): Promise<StoredFolders> {
+    return (
+      (await this.stores.folders.load()) ?? {
+        schemaVersion: 1,
+        updatedAt: new Date(this.now).toISOString(),
+        folders: [],
+        placements: {},
+        copiesMigratedAt: null,
+      }
+    );
+  }
+
+  async saveFolders(change: Partial<StoredFolders>): Promise<void> {
+    const f = await this.folders();
+    await this.stores.folders.save({ ...f, ...change, updatedAt: new Date(this.now).toISOString() });
+  }
+
+  async addFolder(id: string, name: string): Promise<void> {
+    const f = await this.folders();
+    const iso = new Date(this.now).toISOString();
+    await this.saveFolders({
+      folders: [...f.folders, { id, name, icon: 'binder', useForDecks: true, createdAt: iso, updatedAt: iso }],
+    });
+  }
+
+  /** Sets `placements[folderId][cardKey]` (an empty map takes the card out). */
+  async place(folderId: string, cardKey: string, counts: Record<string, number>): Promise<void> {
+    const f = await this.folders();
+    const placements = structuredClone(f.placements);
+    const cards = (placements[folderId] ??= {});
+    if (Object.keys(counts).length) cards[cardKey] = counts;
+    else delete cards[cardKey];
+    if (!Object.keys(cards).length) delete placements[folderId];
+    await this.saveFolders({ placements });
+  }
+
+  /** A folder delete (COPY-017): the folder and its placements go in one save. */
+  async deleteFolder(id: string): Promise<void> {
+    const f = await this.folders();
+    const placements = structuredClone(f.placements);
+    delete placements[id];
+    await this.saveFolders({ folders: f.folders.filter((x) => x.id !== id), placements });
+  }
+
+  /** A copies-only change of a deck (COPY-101): `copies` set, nothing else. */
+  async setDeckCopies(id: string, copies: CopyCounts): Promise<void> {
+    await this.editDeck(id, { copies });
+  }
+
+  // ---- SPEC-016 wishlist (SYNC-021, v0.23) ----
+  async wishlist(): Promise<StoredWishlist> {
+    return (await this.stores.wishlist.load()) ?? { schemaVersion: 1, updatedAt: new Date(this.now).toISOString(), entries: [] };
+  }
+
+  /** A user save of the wishlist (one action), stamped at this device's clock. */
+  async saveWishlist(w: StoredWishlist): Promise<void> {
+    await this.stores.wishlist.save({ ...w, updatedAt: new Date(this.now).toISOString() });
   }
 
   async deckNames(): Promise<string[]> {

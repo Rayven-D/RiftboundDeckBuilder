@@ -22,8 +22,6 @@ import {
   unlockedNotice,
   withDeckLocked,
   withDeckUnlocked,
-  withNameLocked,
-  withNameUnlocked,
   withoutLosses,
 } from './deck-locks';
 
@@ -43,9 +41,9 @@ const owned = (n: number) => ({
 describe('SPEC-008 lock texts (SHARE-021, SHARE-029, SHARE-061, SHARE-063)', () => {
   it('SHARE-021 / SHARE-029 confirmation and snack bar texts, word for word', () => {
     expect(lockInTitle('Kennen Tempo')).toBe("Lock in 'Kennen Tempo'?");
-    expect(LOCK_TEXT.confirmBody).toBe("Its cards won't count toward your other decks until you unlock or delete it.");
+    expect(LOCK_TEXT.confirmBody).toBe('Its cards and copies stay as they are until you unlock it.'); // COPY-053 (H-722)
     expect(lockedInNotice('Kennen Tempo')).toBe('Kennen Tempo is locked in.');
-    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo is unlocked. Its cards count toward your other decks again.');
+    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053
     expect(LOCK_TEXT.lockingIn).toBe('Locking in…');
     expect(LOCK_TEXT.saveFailed).toBe("Couldn't save the lock. Try again.");
     expect(LOCK_TEXT.locksUnreadable).toBe('Locked decks could not be read; counts ignore locks.');
@@ -164,66 +162,57 @@ describe('SPEC-008 SHARE-020 deckLockCheck (canLock with the lock store state)',
   });
 });
 
-describe('SPEC-008 DeckLockStore helpers (SHARE-021…023, SHARE-060…063)', () => {
+describe('SPEC-015 DeckLockStore helpers, per-deck locks v3 (COPY-052, COPY-053, COPY-056, COPY-057, COPY-102)', () => {
   const at = '2026-11-25T12:00:00.000Z';
 
   const tempo = makeDeck('a', 'Kennen Tempo', { main: [['Hextech Ray', 3], ['Gust', 2]] });
-  const nl = (deckId: string, cardKey: string, lockedAt = at) => ({ deckId, cardKey, lockedAt });
+  const dl = (deckId: string, lockedAt = at) => ({ deckId, lockedAt });
 
-  it('SHARE-084 withDeckLocked adds a name lock on every name not locked yet, one lockedAt; other decks untouched', () => {
-    const stored: StoredDeckLocks = { schemaVersion: 2, updatedAt: 'x', locks: [nl('a', 'hextech ray', 'old'), nl('b', 'gust', 'old')] };
-    expect(withDeckLocked(stored, tempo, at)).toEqual({
-      schemaVersion: 2,
-      updatedAt: at,
-      locks: [nl('a', 'hextech ray', 'old'), nl('b', 'gust', 'old'), nl('a', 'gust')],
-    });
-    expect(withDeckLocked(null, tempo, at).locks).toEqual([nl('a', 'hextech ray'), nl('a', 'gust')]);
+  it('COPY-057 withDeckLocked adds one DeckLock for the deck; other decks untouched; a locked deck keeps its lock', () => {
+    const stored: StoredDeckLocks = { schemaVersion: 3, updatedAt: 'x', locks: [dl('b', 'old')] };
+    expect(withDeckLocked(stored, tempo, at)).toEqual({ schemaVersion: 3, updatedAt: at, locks: [dl('b', 'old'), dl('a')] });
+    expect(withDeckLocked({ ...stored, locks: [dl('a', 'old')] }, tempo, at).locks).toEqual([dl('a', 'old')]);
+    expect(withDeckLocked(null, tempo, at).locks).toEqual([dl('a')]);
   });
 
-  it('SHARE-023 / SHARE-084 withDeckUnlocked removes every name lock of that deck and none of another', () => {
-    const stored: StoredDeckLocks = { schemaVersion: 2, updatedAt: 'x', locks: [nl('a', 'hextech ray'), nl('a', 'gust'), nl('b', 'hextech ray')] };
-    expect(withDeckUnlocked(stored, 'a', at)).toEqual({ schemaVersion: 2, updatedAt: at, locks: [nl('b', 'hextech ray')] });
+  it('COPY-053 withDeckUnlocked removes that deck lock and none of another', () => {
+    const stored: StoredDeckLocks = { schemaVersion: 3, updatedAt: 'x', locks: [dl('a'), dl('b')] };
+    expect(withDeckUnlocked(stored, 'a', at)).toEqual({ schemaVersion: 3, updatedAt: at, locks: [dl('b')] });
   });
 
-  it('SHARE-082 / SHARE-085 withNameLocked / withNameUnlocked change exactly one (deck, name)', () => {
-    const stored: StoredDeckLocks = { schemaVersion: 2, updatedAt: 'x', locks: [nl('a', 'hextech ray', 'old'), nl('b', 'gust', 'old')] };
-    expect(withNameLocked(stored, 'a', 'gust', at).locks).toEqual([nl('a', 'hextech ray', 'old'), nl('b', 'gust', 'old'), nl('a', 'gust')]);
-    expect(withNameLocked(stored, 'a', 'hextech ray', at).locks).toEqual([nl('b', 'gust', 'old'), nl('a', 'hextech ray')]);
-    expect(withNameUnlocked(stored, 'a', 'hextech ray', at).locks).toEqual([nl('b', 'gust', 'old')]);
-  });
-
-  it('SHARE-088 withoutLosses removes exactly the listed name locks', () => {
-    const stored: StoredDeckLocks = { schemaVersion: 2, updatedAt: 'x', locks: [nl('a', 'hextech ray'), nl('a', 'gust')] };
+  it('COPY-056 withoutLosses unlocks the decks a confirmed removal leaves short', () => {
+    const stored: StoredDeckLocks = { schemaVersion: 3, updatedAt: 'x', locks: [dl('a'), dl('b')] };
     const loss = { deckId: 'a', deckName: 'Kennen Tempo', cardKey: 'hextech ray', cardName: 'Hextech Ray', copies: 3, deckUnlocks: true };
-    expect(withoutLosses(stored, [loss], at).locks).toEqual([nl('a', 'gust')]);
+    expect(withoutLosses(stored, [loss], at).locks).toEqual([dl('b')]);
+    expect(withoutLosses(stored, [{ ...loss, deckUnlocks: false }], at).locks).toEqual([dl('a'), dl('b')]);
   });
 
-  it('SHARE-061 readLocks: [] when none stored, the list, or null for a newer / unreadable record (never overwritten)', async () => {
+  it('COPY-102 readLocks: [] when none stored, the list, or null for a newer / unreadable record (never overwritten)', async () => {
     const backend = new MemoryBackend();
     const stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
     expect(await readLocks(stores.locks)).toEqual([]);
-    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
     expect(await readLocks(stores.locks)).toBeNull();
-    await expect(saveLocks(stores.locks, (s) => withNameLocked(s, 'd1', 'gust', at))).rejects.toThrow();
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    await expect(saveLocks(stores.locks, (s) => withDeckLocked(s, tempo, at))).rejects.toThrow();
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
   });
 
-  it('SHARE-062 a saved lock store drops orphan name locks (deck not in the store); SHARE-061 schema 2', async () => {
+  it('COPY-057 a saved lock store drops locks whose deck is gone and writes schema 3', async () => {
     const backend = new MemoryBackend();
     const stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
     await stores.raw.decks.put(deck('00000000-0000-4000-9000-000000000001', 'Kennen Tempo'));
-    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', locks: [{ deckId: 'gone', cardKey: 'hextech ray', lockedAt: 'x' }] }));
+    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [{ deckId: 'gone', lockedAt: 'x' }] }));
     const d = deck('00000000-0000-4000-9000-000000000001', 'Kennen Tempo');
     await saveLocks(stores.locks, (s) => withDeckLocked(s, d, at));
     const stored = JSON.parse(backend.get(STORAGE_KEYS.locks)!) as StoredDeckLocks;
-    expect(stored.schemaVersion).toBe(2);
-    expect(stored.locks).toEqual([{ deckId: d.id, cardKey: 'hextech ray', lockedAt: at }]);
+    expect(stored.schemaVersion).toBe(3);
+    expect(stored.locks).toEqual([{ deckId: d.id, lockedAt: at }]);
     await saveLocks(stores.locks, (s) => withDeckUnlocked(s, d.id, at));
     expect((JSON.parse(backend.get(STORAGE_KEYS.locks)!) as StoredDeckLocks).locks).toEqual([]);
   });
 
   it('SHARE-063 a failed save throws and leaves the previous state', async () => {
-    const before: StoredDeckLocks = { schemaVersion: 2, updatedAt: 'x', locks: lock('a') };
+    const before: StoredDeckLocks = { schemaVersion: 3, updatedAt: 'x', locks: [dl('a')] };
     let saved = before;
     const store: DeckLockStore = {
       load: async () => saved,
@@ -231,7 +220,7 @@ describe('SPEC-008 DeckLockStore helpers (SHARE-021…023, SHARE-060…063)', ()
         throw new Error('quota');
       },
     };
-    await expect(saveLocks(store, (s) => withNameLocked(s, 'b', 'gust', at))).rejects.toThrow('quota');
+    await expect(saveLocks(store, (s) => withDeckLocked(s, tempo, at))).rejects.toThrow('quota');
     expect(saved).toBe(before);
     saved = before;
   });

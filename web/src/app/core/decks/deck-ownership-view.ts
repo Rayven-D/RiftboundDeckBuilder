@@ -328,6 +328,8 @@ function cardBan(
   format: FormatId,
   today: IsoDate,
 ): CardBan {
+  // OWN-155 (H-780): a 2v2 deck shows no ban status for now; `banStatus(.., '2v2', ..)` itself is unchanged (data).
+  if (format === '2v2') return { status: 'not-banned' };
   return data ? banStatus(data, cardKey, format, 'global', today) : { status: 'unknown' };
 }
 
@@ -408,6 +410,7 @@ export function summarizeDeck(
     sourceLine: sourceLine(deck),
     legalityVerdict: verdict,
     legalityLabel,
+    legalityShown: deck.format !== '2v2',
     ownershipLine,
     ownershipFilter,
     lockBadge,
@@ -419,6 +422,7 @@ export function summarizeDeck(
     pilot: deck.source.kind === 'tournament' ? deck.source.pilot : null,
     // DECK-091: a record newer than schemaVersion 1 is shown read-only.
     readOnly: (deck.schemaVersion as number) > 1,
+    edited: isEditedTournamentCopy(deck),
   };
 }
 
@@ -452,6 +456,11 @@ function tileBans(view: DeckOwnershipView): DeckTileBans | null {
 }
 
 /** OWN-003 source line. */
+/** SPEC-006 DECK-122 / SPEC-005 OWN-124: a tournament copy whose cards were saved from the deck editor. */
+export function isEditedTournamentCopy(deck: Pick<UserDeck, 'source' | 'cardsEditedAt'>): boolean {
+  return deck.source.kind === 'tournament' && typeof deck.cardsEditedAt === 'string' && deck.cardsEditedAt !== '';
+}
+
 export function sourceLine(deck: UserDeck): string {
   const s = deck.source;
   if (s.kind === 'tournament') {

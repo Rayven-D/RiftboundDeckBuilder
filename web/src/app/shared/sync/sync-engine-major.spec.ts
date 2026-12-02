@@ -69,7 +69,7 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     expect(db.writes).toBe(1);
   });
 
-  it('SYNC-126 AC 84 a collection import commit, a name lock and a deck toggle each sync at once: one write each, the deck toggle one update() for every name', async () => {
+  it('SYNC-126 AC 84 / SYNC-127 a collection import commit, a lock and an unlock each sync at once: one write each, one `d|<deckId>` entry', async () => {
     const deck = await d.createDeck('Kennen Tempo', [card('hextech ray', 3), card('gust', 2)]);
     d.engine.majorAction();
     await d.settle();
@@ -83,22 +83,21 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
 
     db.resetCounts();
     calls.length = 0;
-    await d.lockName(deck.id, 'hextech ray');
-    d.engine.majorAction();
-    await d.settle();
-    expect(calls).toEqual(['pull', 'push']);
-    expect(db.writeLog).toHaveLength(1);
-    expect(Object.keys(db.pushLog[0].locks!.locks)).toEqual([`${deck.id}|hextech ray`]);
-
-    db.resetCounts();
-    calls.length = 0;
-    await d.unlock(deck.id);
     await d.lock(deck.id);
     d.engine.majorAction();
     await d.settle();
     expect(calls).toEqual(['pull', 'push']);
+    expect(db.writeLog).toHaveLength(1);
+    expect(Object.keys(db.pushLog[0].locks!.locks)).toEqual([`d|${deck.id}`]);
+
+    db.resetCounts();
+    calls.length = 0;
+    await d.unlock(deck.id);
+    d.engine.majorAction();
+    await d.settle();
+    expect(calls).toEqual(['pull', 'push']);
     expect(db.writeLog).toEqual([['users/uA/state/locks', 'update']]);
-    expect(Object.keys(db.pushLog[0].locks!.locks).sort()).toEqual([`${deck.id}|gust`, `${deck.id}|hextech ray`]);
+    expect(db.pushLog[0].locks!.locks).toEqual({ [`d|${deck.id}`]: { lockedAt: null, updatedAt: expect.any(Number) } });
   });
 
   it('SYNC-126 (e) AC 85 three locks while a sync runs: no parallel sync; exactly one follow-up pass pushes all three in one update()', async () => {
@@ -128,7 +127,7 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     void d.engine.syncNow(); // a sync is running: its pull has not returned
     await Promise.resolve();
     for (const x of [a, b, c]) {
-      await d.lockName(x.id, x.main[0].cardKey);
+      await d.lock(x.id);
       d.engine.majorAction();
     }
     expect(pulls).toBe(1);
@@ -206,14 +205,14 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('SYNC-126 (a) 4 / SYNC-035 / SHARE-024 AC 87 a locked deck deleted: nothing pushed within 10 s; Undo keeps its name locks with identical timestamps and pushes nothing; without Undo the deck tombstone and the lock removals go in one push after the window', async () => {
+  it('SYNC-126 (a) 4 / SYNC-035 v0.22 / SPEC-010 AC 97 a locked deck deleted: nothing pushed within 10 s; Undo keeps its lock and pushes nothing; without Undo the deck tombstone and the unlock tombstone go in one push after the window, no folders write', async () => {
     const deck = await d.createDeck('Kennen Tempo', [card('hextech ray', 3), card('gust', 2)]);
     await d.lock(deck.id);
     d.engine.majorAction();
     await d.settle();
     const lockedBefore = (await d.stores.locks.load())!.locks;
     const cloudBefore = structuredClone(db.get('users/uA/state/locks').locks);
-    expect(lockedBefore).toHaveLength(2);
+    expect(lockedBefore).toHaveLength(1);
     db.resetCounts();
     const calls = spyRemote(d);
 
@@ -239,11 +238,9 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     expect(calls).toEqual(['pull', 'push']);
     expect(db.pushLog).toHaveLength(1);
     expect(db.pushLog[0].decks![deck.id]).toMatchObject({ deletedAt: expect.any(Number) });
-    expect(Object.entries(db.pushLog[0].locks!.locks).map(([k, v]) => [k, v.lockedAt]).sort()).toEqual([
-      [`${deck.id}|gust`, null],
-      [`${deck.id}|hextech ray`, null],
-    ]);
-    expect(await d.lockKeys()).toEqual([]);
+    expect(Object.entries(db.pushLog[0].locks!.locks).map(([k, v]) => [k, v.lockedAt])).toEqual([[`d|${deck.id}`, null]]);
+    expect(db.pushLog[0].folders).toBeUndefined();
+    expect(await d.lockedIds()).toEqual([]);
     expect(d.engine.pendingCount()).toBe(0);
   });
 

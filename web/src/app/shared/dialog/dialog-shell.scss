@@ -1,0 +1,33 @@
+/* The dialog shell (dialog-shell.ts). Not encapsulated: the parts are Material's, styled by class. */
+
+/* The shell and its form take no box, so the title, content and actions sit in Material's flex surface as before. */
+.app-dialog-shell,
+.app-dialog-form {
+  display: contents;
+}
+
+/* The ✕: top end of the surface (Material's surface is position: relative), the 48px touch target. */
+.app-dialog-close.mat-mdc-icon-button {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+}
+
+.app-dialog-title--close {
+  padding-inline-end: calc(48px + var(--space-3));
+}
+
+/* H-122 (the sign-out warning): three actions don't fit a phone row, so they stack full width in DOM order (the way
+   out on top, the main action last, nearest the thumb). */
+@media (max-width: 40rem) {
+  .mat-mdc-dialog-actions.app-dialog-actions--stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .mat-mdc-dialog-actions.app-dialog-actions--stack .mat-mdc-button-base.mat-mdc-button-base {
+    margin: 0;
+  }
+}

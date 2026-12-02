@@ -13,9 +13,35 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/collection/collection-gate').then((m) => m.CollectionGate),
   },
   {
+    // SPEC-016 WISH-001, WISH-003: the Wishlist, gated like Collection.
+    path: 'wishlist',
+    title: 'Wishlist · Rift Builder',
+    loadComponent: () => import('./pages/wishlist/wishlist-gate').then((m) => m.WishlistGate),
+  },
+  {
     path: 'decks',
     title: 'Decks · Rift Builder',
     loadComponent: () => import('./pages/decks/decks-page').then((m) => m.DecksPage),
+  },
+  {
+    // SPEC-006 DECK-124: New deck (before `decks/:id`, so "new" is never read as a deck id).
+    path: 'decks/new',
+    title: 'New deck · Rift Builder',
+    loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
+  },
+  {
+    // SPEC-006 DECK-110: the deck editor.
+    path: 'decks/:id/edit',
+    title: 'Edit cards · Rift Builder',
+    loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
+  },
+  {
+    // SPEC-005 OWN-127 / SPEC-006 DECK-131: version history (Brief H-706 Part C; route default, proposed).
+    path: 'decks/:id/history',
+    title: 'Version history · Rift Builder',
+    loadComponent: () => import('./pages/deck-history/deck-history-page').then((m) => m.DeckHistoryPage),
   },
   {
     path: 'decks/:id',

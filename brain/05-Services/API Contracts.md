@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.40
+version: 1.48
 ---
 # API Contracts
 
@@ -76,10 +76,11 @@ Playable cards sorted by `cardKey`, each with its printings in `printingSortKey`
 ### `GET /api/cards/:cardKey`
 One card by `cardKey`. The path value is passed through `nameKey` (CARD-030), so the canonical name
 also works (`/api/cards/Kai'Sa%2C%20Survivor`). No fuzzy matching or aliases (CARD-033).
-**As built: exact `nameKey` match only.** SPEC-001 0.4 CARD-033 / CARD-034 add a second step (retry with the
-leading "a" / "the" dropped on both sides; several matches give `ambiguous`) that `services/` does not do yet
-(H-648). Until then `/api/cards/Dreaming%20Tree` is `404` even if the card is "The Dreaming Tree". When H-648
-lands, this endpoint's article and `ambiguous` behaviour is written here first.
+Lookup is SPEC-001 CARD-033 / CARD-034 (H-648): exact `nameKey` match first (the article, if any, always
+matches); otherwise the leading "a" / "the" is dropped on both sides and one match is returned, so
+`/api/cards/Dreaming%20Tree` finds "The Dreaming Tree" and the reverse. If several cards share that loose key
+(e.g. `A Pit`, `The Pit`) the answer is `404 not-found` and the message lists the candidate `cardKey`s
+(no new code; the client retries with a full `cardKey`). No fuzzy matching or aliases.
 → `200 CardResponse` · `404 not-found` · `503 snapshot-unavailable`
 ```json
 {
@@ -254,6 +255,8 @@ Notes for the UI:
   `schemaVersion` are unchanged; the description is the deck's existing `notes`.
 
 ## Card-name locks and major-action sync (SPEC-008 0.6.1, SPEC-010 0.18.1; H-665, H-667)
+- **Superseded for locks by v0.22 (H-721):** the lock record and `state/locks` keys are per deck now; see "Folders,
+  deck copies and per-deck locks sync". The major-action and guest-mode notes below still apply.
 - **Stored record** `StoredDeckLocks` `{ schemaVersion: 2, updatedAt, locks: NameLock[] }`, `NameLock { deckId, cardKey,
   lockedAt }`, at most one per (deck, name). `LocalDeckLockStore(backend, deckCards, migrate)` reads schema 1 and 2,
   never overwrites a newer or corrupt record, and on save drops name locks whose deck or name is missing (SHARE-062).
@@ -296,32 +299,140 @@ Notes for the UI:
   through `pin.stores` only while `valid()`, and close their notice on `ended`, so a guest record never reaches the
   account cache (and an account record never reaches guest stores or a signed-out cache).
 
-## Deck legality engine (SPEC-002 0.5, H-194)
+## Folders, deck copies and per-deck locks sync (SPEC-010 0.24 v0.22, SPEC-015 0.2.1; H-721)
+- **`users/{uid}/state/folders`** (SYNC-020): `{ schemaVersion: 1, updatedAt, syncedAt, folders, placements,
+  copiesMigratedAt }`. `folders`: `FolderId` → `{ name, icon, useForDecks, createdAt, updatedAt }` (timestamps) or the
+  tombstone `{ deleted: true, updatedAt }`. `placements`: `<folderId>|<cardKey>` (`placementKey` / `parsePlacementKey`
+  in `sync-types.ts`; the folder id is the first 8 characters) → `{ c: { <CopyKey>: int >= 1 }, t: ms }`; `{ c: {}, t }`
+  is the tombstone. `copiesMigratedAt`: timestamp or `null`. Engine types `FoldersDoc`, `CloudFolder`,
+  `CloudPlacement`; `PullResult.folders?`; `PushChanges.folders?` `{ replace, updatedAt, folders, placements,
+  purgeFolders, purgePlacements, copiesMigratedAt? }` (an `update()` by `FieldPath` per changed folder / placement,
+  `deleteField()` for purged tombstones; a `set()` only for the first write; `copiesMigratedAt` is sent only when set
+  locally and never unset; a `set()` without it writes `null`).
+- **Sync log** (all optional, filled by `cloneLog` for a log written before v0.22): `folders` and `placements`
+  (`ItemStamp` per key), `pending.folders`, `pending.placements`, `pending.copiesMigrated`, `copiesMigratedSynced`,
+  `recordUpdatedAt.folders`. `stampFolders` / `reconcileFolders` stamp each folder (hash without `updatedAt`) and each
+  placement; a folder delete stamps the folder and its placements as tombstones in one save, so one push sends one
+  `update()`. `pendingCount` counts them.
+- **Merge** (`mergePulled`, `LocalSnapshot.folders?`, `MergeResult.folders?`): per folder by `updatedAt`, per
+  placement by `t`, newer wins as a whole; SYNC-044 absence and SYNC-047 validation (`validFolder`,
+  `validPlacement`, `validFolderId`); a placement whose folder is gone after the merge becomes a pending tombstone
+  (*default, proposed*); `copiesMigratedAt` = local if set, else the cloud's; a pulled non-null value sets
+  `copiesMigratedSynced`. Newer cloud schema → read-only area `'folders'`.
+- **Push** (`planPush`): `MAP_CAPS.folders` 200 (live + tombstones), `MAP_CAPS.placements` 6000, `LIVE_FOLDER_CAP` 100;
+  oldest tombstones are dropped early to fit (SYNC-119); live entries over a cap → the whole document is not sent,
+  `tooLarge: ['folders']`, status "This data is too large to sync." (SYNC-124).
+- **Deck documents** (SYNC-018 (a), (d)): `DeckDocLive.copies?` (map `cardKey` → `CopyKey` → int >= 1, empty = absent)
+  and `copiesUpdatedAt?` (timestamp in Firestore, ms in the engine); `deckToDoc` / `deckFromDoc` round-trip them;
+  `validDeck` checks them. Change time for latest wins = `max(updatedAt, copiesUpdatedAt)` (`deckChangeTime` for a
+  `UserDeck`, `docChangeTime` for a document); `knownDecks` and the planned push stamp hold it. **Copies-only save:**
+  `TrackedDeckStore.update()` with only `copies` / `copiesUpdatedAt` different from the stored deck
+  (`isCopiesOnlyChange`) sets `copiesUpdatedAt = max(now, previous change time + 1 ms)` and keeps the stored
+  `updatedAt`; it is pending and pushed like any deck change. A deck tombstone carries no copies.
+- **Locks v3** (SYNC-017 v0.22): cloud key `d|<deckId>` (`deckLockKey`, `parseLockKey` in `records.ts`) →
+  `{ lockedAt, updatedAt }`; unlock = `{ lockedAt: null, updatedAt }`. `stampLocks` takes a v3 `StoredDeckLocks`; a
+  live log entry of an older shape becomes a pending tombstone, and `planPush` purges every old-shape tombstone with
+  `deleteField()` in the same lock `update()` (the COPY-093 migration write; a stale key is removed at the next lock
+  write). A v1 / v2 local record is **migration input only**: never reconciled, stamped or pushed; the merge keeps
+  the local record v1 / v2 (old-shape cloud keys merge into it, `d|` keys are only remembered in the log) until the
+  record is v3 or the merged folders record has `copiesMigratedAt`; then it writes v3 (a stored v2 record is replaced
+  by the v3 locks the log knows) and old-shape cloud keys are ignored. With no record and no live old key in the
+  cloud the merge works in v3. A pre-v0.18 key is never read as a v3 lock. SYNC-071 deletion still drops a lock;
+  SYNC-072 keeps the lock and shows the notice; the v0.18 shortfall drops and `lockDropNotice` are withdrawn
+  (SYNC-068: the repair does that).
+- **Stores:** `BrowserStores.folders` (`TrackedFolderStore` over `LocalFolderStore`, read-only area `'folders'`);
+  `LocalAdapters.folders`; `LocalAdapters.locks` is a `RawDeckLockStore` (`load` v3 view, `loadRaw`, `save`, `putRaw`);
+  the engine reads `loadRaw()` and writes merges with `putRaw()`. `TrackedDeckLockStore.loadRaw()` gives the copies
+  migration the stored record (no stamping); `save()` always writes and stamps v3. `browser-stores.ts` no longer
+  converts v1 on load. `AppStores.stores.folders` is on the facade.
+- **Repair hook** (SYNC-068 / SYNC-074, COPY-065): `EngineDeps.repairAfterPull?: (input: RepairInput) =>
+  RepairOutput | null | Promise<...>`, `RepairInput { collection, folders, decks, locks }` (merged records, locks v3),
+  `RepairOutput { folders?, decks?, locks?, notice? }`. Called by the engine after every merge of a pull (first
+  sign-in included), inside the same stores-queue job, only when every area is readable, none is read-only and the
+  lock record is v3 or absent. The hook must be pure (it must not call the tracked stores). Changed records are saved
+  raw and stamped as user changes (decks through `stampDeckSave`, so a copies-only repair moves `copiesUpdatedAt`), so
+  the same pass pushes them (no extra pull); `notice` joins the merge notices (info).
+- **Account deletion:** `deleteAll` removes `state/folders` after the other state documents (`STATE_DOCS`); a failed
+  deck-list read reports `remaining: 5`. Sign-out and every SYNC-142 clear remove `rift.folders` (`clearLocalData`).
+- **Rules / indexes:** `state/folders` is a known path (get, delete, create, update for the owner); keys
+  `schemaVersion`, `updatedAt`, `syncedAt`, `folders` (map <= 200), `placements` (map <= 6000), optional
+  `copiesMigratedAt` (timestamp or null); live deck documents allow `copies` (map) and `copiesUpdatedAt`
+  (timestamp); `state/locks` stays <= 6000. `firestore.indexes.json` exempts `state.folders`, `state.placements`,
+  `state.copiesMigratedAt`, `decks.copies`, `decks.copiesUpdatedAt` (`history`, `cardsEditedAt`, `forkedFrom` already).
+- **Measured (H-721, `locks-size.spec.ts`):** see the test output; 100 locked decks under 15 KB; 2,400 placements
+  with 2 copy keys under 700 KB; the 6,000-placement cap with 2 keys under 1 MiB.
+
+## Physical copies engine (SPEC-015 0.2.1 COPY-001…107; SPEC-005 OWN-140, OWN-141; H-721)
+Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, storage or clock.
+- **Stored shapes** (`shared/storage/records.ts`): `CopyKey` (`printingId` or `u`), `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders` (`schemaVersion: 1`, key `rift-builder.folders`), `UserDeck.copies?` / `copiesUpdatedAt?` (COPY-101), `DeckLock`, `StoredDeckLocks` **v3** (COPY-102). The SPEC-008 v2 record is now `StoredNameLocks` (migration input only). `LIMITS.maxFolders` 100, `maxFolderName` 40.
+- **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
+- **`computePlaces(input: PlacesInput): PlacesView`** (COPY-003, 040, 070…081, 103, 107): Card Inbox (`none`) = owned − placements; rows Card Inbox → folders (folder order) → decks (Decks list order); `byDeck[D].cards[k]` = `DeckHolding` (need, held, heldExcluded, missing, extra, heldByCopyKey, availableTo, otherDecks). Builder additions to the spec shape: `PlacesInput.catalog` may be null (take order then by `printingId`), `readOnlyDeckIds`, `locks` null = unreadable; `PlacesView.locksIgnored`; `DeckPlaces.lockedAt`.
+- **`autoFill(input, deckId, only?): AutoFillResult`** (COPY-030…036): release (excluded copies, then extras in reverse take order) to Card Inbox, then take free copies Card Inbox → deck-allowed folders; within a place `u` → base → other printings → missing printings. Nothing for a locked or read-only deck.
+- **`applyMoves(state, moves, now)`** → `{ folders | null, decks[] }` (only changed records; decks get `copiesUpdatedAt = now`, `updatedAt` unchanged). **`planUndo(input, moves)`** → `{ moves, partial }` (COPY-035 (d), (e), COPY-023).
+- **`planRemoval(input, after)`** (COPY-061…063) → `{ fromNone, lines, reKeyed }`; `suggestedChoice`, `choiceComplete`, `removalMoves(input, plan, choice)` → `{ moves, unlockedDeckIds }`. Builder reading (*default, proposed*): on a printing change, decks holding the removed copy key re-key to the new one before the step (locked decks first), so they keep their count and lock (AC 11).
+- **`repairPlacements(input)`** / **`repairStored({ collection, folders, decks, locks, now })`** (COPY-065): folders newest first → unlocked decks least recently updated first → locked decks newest lock first; a locked deck that loses copies is unlocked. `repairStored` returns null or the changed records.
+- **`migrateToCopies({ collection, tags, decks, catalog, locksV2, now })`** (COPY-090…093) → `{ decks (changed only), locks v3, folders (copiesMigratedAt), unlockedDeckIds }`.
+- **`autoFillNotice(first, result, placeName, folderOrder)`**, `placesPhrase`, `copiesWord` (COPY-035 text).
+- **Deck views** (`core/decks/copies-pool.ts`): `computeDeckPool({ decks, locks, ownership, folders })` is what every page computes. After the migration (`folders.copiesMigratedAt` set) it is `computeCopiesPool` (a `SharedPool` with `places: PlacesView`; `availability()` then returns available = held, OWN-140; a deck is locked by its `DeckLock`); before it, the SPEC-008 pool with deck locks read as every name locked (*default, proposed*). `deckLocksFrom`, `nameLocksFrom` convert between lock shapes. `storedLockState` / `storedLockedNames` take deck locks (legacy name locks still read).
+- **`repairAfterPull(input, now?)`** (`copies.service.ts`, pure): the COPY-065 repair wired as the sync engine's `EngineDeps.repairAfterPull` by `SyncService`; returns the changed records and the COPY-065 notice, or null.
+- **`Copies` service** (`core/copies/copies.service.ts`, root; started by the app shell): `settle()` runs the one-time migration (signed in: only after the first pull) with the COPY-094 notice and a SYNC-126 major action, else the COPY-065 repair with its notice; `input()` (null = unreadable, COPY-026); `fill(deckId, { only?, major? })` → `FillOutcome { result, moves, text(first), places() }` or `'unavailable'` (one write set, decks then folders, rolled back on failure); `undo(moves)` → `{ partial }`; **H-722:** `moveHere(deckId, cardKey, from)` → `{ taken, moves }` or `'unavailable'` (COPY-079 Move here: up to the deck's missing count, take order, never an excluded copy, never out of or into a locked / read-only deck); `holdDeleted(deck)` / `releaseDeleted(deckId)` (COPY-055: a deleted deck's copies are not free while its Undo window is open; `input()` lists it as a read-only deck); `changed` emits after every write. Notice texts `MIGRATION_NOTICE`, `REPAIR_NOTICE`, `PARTIAL_UNDO_NOTICE`, `COPIES_UNREADABLE` (COPY-026), `fillMovedNotice(n, deck, places)` (COPY-080), `CARD_INBOX`; `fillSources(moves, placeName, folderOrder)` in `notices.ts`.
+- **Deck side (H-722, SPEC-005 OWN-142…147, SPEC-006 DECK-119 / 132 / 140 / 083, SPEC-015 COPY-035, 052, 053, 077…081):** `FillNotices` (`shared/deck/fill-notices.ts`, root): `afterWrite(deckId, first, action?)` runs auto-fill after a deck write (editor Save, Restore, Fork, Duplicate, Import deck) and shows the COPY-035 notice, with **Undo** (10 s, `FILL_UNDO_MS`) when copies moved and the caller's own action (Open, View deck) beside it; `fillFree(deckId, deckName, only?)` (COPY-080); `moveHere(...)` ("Moved 1 copy of Ion Arc to Kennen Tempo.", COPY-023 wording). Two-action notices: `openTwoActionNotice(snackBar, message, action, extra, config)` and `NoticeData.extra` in `notice-snack-bar.ts`. Pure view: `deckCardCopies({ places, deckId, card, folders, tags, canMove, foldersUnreadable })` → `{ heldLine, keyLines, excludedHeldLine, shortfall[{ text, fill?, move?, placeName? }], notAvailable }` and `fillableCopies(places, deckId)` (`shared/deck-detail/copies-view.ts`); `DeckListEntry.freeHint` and `freeHintText(f)` (OWN-145); `DeleteDialogData.copies` and `deleteCopiesLine(n)` (COPY-055); `freeCopies` = held + free after the migration (COPY-077); `LOCK_TEXT.confirmBody` and `unlockedNotice` are the COPY-053 texts.
+- **Withdrawn here:** the per-name Lock / Unlock control (`app-name-lock-action`) and `DeckLocks.lockName` / `unlockName` (COPY-050, OWN-144). The lock texts (COPY-053) and the deck UI are built in H-722 (above); Collection places UI H-723; import removal step H-724; test data shape H-726 (see "Test data on live").
+
+## Wishlist engine, store and sync (SPEC-016 0.1.3 WISH-010…095; SPEC-010 0.24 SYNC-021 v0.23; SPEC-003 IMP-052 / 073 / 075 v0.19.1; H-727)
+Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or clock. The Wishlist page is H-728, Deck detail "Add missing to wishlist" H-729 (SPEC-005 OWN-152: `app-deck-missing` inputs `wishlist`, `wishlistBlocked`, output `wishlistRequested`; the page sends the press to `Wishlist.addMissing` and its notice's 10 s Undo to `Wishlist.undo`; hidden in guest mode).
+- **Stored shapes** (`shared/storage/records.ts`): `WishlistEntryId` (`w_` + 6 base-62, `WISHLIST_ENTRY_ID_PATTERN`), `WishlistEntry { id, cardKey, printingId, anyPrinting, want 1..99, fromDecks: deckId → int, createdAt, updatedAt }`, `StoredWishlist { schemaVersion: 1, updatedAt, entries }`, `WishlistStore { load, save }`. Browser key `rift.wishlist` (`LocalWishlistStore`: newer / damaged never overwritten, WISH-083), `TrackedWishlistStore` (per-entry stamping, read-only area `wishlist`), `BrowserStores.wishlist`, `LocalAdapters.wishlist`. Cleared with the cache (SYNC-142: every `rift.` key).
+- **Entry rules** (`shared/storage/wishlist-entries.ts`, shared with the sync merge): `WISH_MAX_WANT` 99, `WISH_MAX_ENTRIES` 2000, `newWishlistEntryId(taken)`, `deckPart(e)`, `sameChoice(a, b)`, `olderFirst`, `capFromDecks(e, deckOrder)` (WISH-043: least recently updated deck first; unknown deck keys first), `dropGoneDecks(e, existing)`, `combineDuplicates(entries, now)` (WISH-091: older wins; max contribution per deck; larger user part; want capped at 99).
+- **Computed types** (`core/wishlist/types.ts`): `WishlistInput { wishlist, decks, keptDeckIds?, places: PlacesView, catalog, banStatus(cardKey) }` (H-758: `keptDeckIds` = `decks.unreadableIds()`, records that exist but can't be read, so their `fromDecks` keys are not dropped; `setWant`, `setPrinting` and `applyArrivals` take the same list as an optional last argument), `NeededFor`, `WishlistEntryView` (spec shape), `WishlistView`, `AddMissingResult`, `ArrivalResult`, and `WishlistUndo` (builder addition: `{ id, before, after }[]`, device-local, the Undo record of Remove, Add missing and the import).
+- **Functions** (`core/wishlist/wishlist.ts`): `computeWishlistView(input)` (entries in stored order; `cardCount` / `copiesWanted` over all entries; the page sorts and filters); `neededFor(input, cardKey)` (live, Decks list order, never a locked deck), `chipText`, `printingLabelOf(catalog, printingId)` (COLL-101 (e)); `addCard(w, { cardKey, defaultPrintingId }, now, newId?)` → `'added' | 'max' | 'full'`; `wantedCopies(w, cardKey)`; `setWant(w, id, want, decks, now)`; `setPrinting(w, id, printingId | 'any', catalog, decks, now)` → `{ wishlist, mergedInto, notice }` (WISH-014 merge, "Combined with your other <label> entry."); `removeEntry(w, id, now)` → `{ wishlist, removed, undo }`, `removedNotice(name)`; `undoRecord(before, after)`, `undoWishlist(current, undo, now)` → `{ wishlist, partial, restored }` (an entry changed since is left: partial); `addMissing(input, deckId, now, newId?)` (spec signature + optional id source), `addMissingNotice(result, deckName)` → `{ kind: 'success' | 'info', text }` (WISH-054 (a)–(c)); `applyArrivals(w, before, after, tags, decks, now, catalog?)` (spec signature + optional catalog for the COPY-033 (b) order and WISH-082 (b)); `wishlistLeftSentence(e)` (WISH-074); `mergeWishlist(local, cloud, now)`; `WISH_TEXT`, `emptyWishlist(now)`.
+- **Builder choices (*default, proposed*, listed for the spec):** when 99 caps `want` in Add missing, `fromDecks[deck]` grows only by the copies actually added (so Σ fromDecks ≤ want never lowers another deck); a restored (Undo) entry gets `updatedAt = now`, everything else as it was, and a restore that would leave two entries of one choice combines them (WISH-014).
+- **`Wishlist` service** (`core/wishlist/wishlist.service.ts`, root): `load()` (empty record when none; `'unreadable'`), `addCard`, `setWant`, `setPrinting`, `remove` (→ `WishlistUndo`), `undo(undo)` → `{ partial }`, `addMissing(deckId, readOnlyDeck?)` (H-729: `decks.list()` leaves a newer, read-only record out, so Deck detail passes it) → `{ status: 'done', result, notice, undo }` or `{ status: 'unavailable', reason }` (WISH-055 reasons: `WISH_TEXT.addMissingUnreadable`, `COPIES_UNREADABLE`, `CARD_DATA_REASON`); each is one save (debounced push, not a major action, WISH-056). `applyImport(stores, before, after, tags, decks, catalog)` / `undoImport(stores, change)` are the import hook; `changed` emits after a write.
+- **Import hook** (`core/import/collection-import.ts`): the commit's `saveCollection` runs `applyArrivals` right after the collection write, in the same held change (WISH-070); the commit notice ends with `wishlistLeftSentence(e)` (IMP-073 v0.19.1); `LastCommit.wishlist` keeps the `ImportWishlistChange { removedCount, undo }` and the import Undo restores those entries when unchanged (IMP-052 / IMP-075 v0.19.1, WISH-076). A wishlist that can't be read is skipped and never written; a wishlist failure never fails the import.
+- **`users/{uid}/state/wishlist`** (SYNC-021): `{ schemaVersion: 1, updatedAt, syncedAt, entries }`, `entries`: `WishlistEntryId` → `{ cardKey, printingId, anyPrinting, want, fromDecks, createdAt, updatedAt }` (timestamps) or the tombstone `{ deleted: true, updatedAt }`. Engine types `WishlistDoc`, `CloudWishlistEntry`; `PullResult.wishlist?`; `PushChanges.wishlist?` `{ replace, updatedAt, entries, purge }` (one `FieldPath('entries', id)` per changed entry, each entry replaced whole; `deleteField()` for purged tombstones; `set()` only for the first write). Log: `StoredSyncLog.wishlist` stamps, `pending.wishlist`, `recordUpdatedAt.wishlist`, `hashWishlistEntry`; `stampWishlist` / `reconcileWishlist`. Merge (`mergeWishlistDoc` in `merge.ts`): per entry, newer `updatedAt` wins (ties to the cloud), then the WISH-091 duplicate rule, the combined entry and the newer one's tombstone stamped `max(now, pulled + 1 ms)` and pending. `MAP_CAPS.wishlist` 2000 (tombstones dropped early, SYNC-119). `STATE_DOCS` has `wishlist` (deleted with the account, SYNC-096). Rules: `exactKeys(['schemaVersion','updatedAt','syncedAt','entries'])`, `entries` map ≤ 2000; `firestore.indexes.json` exempts `entries`.
+
+## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
-`types.ts` = the SPEC-002 data contract; `LegalityFormatId` is `'standard'`). There is no API copy yet (LEGAL-R06 wants
+`types.ts` = the SPEC-002 data contract; `LegalityFormatId = FormatId = 'standard' | '2v2'`, LEGAL-F01). There is no API copy yet (LEGAL-R06 wants
 the same evaluator in the API; `services/` has no legality endpoint and is not hosted, ADR-0004).
 
 Data files (versioned JSON in `data/`, LEGAL-B01, LEGAL-C01), bundled into one lazy chunk by
 `CardData.loadLegalityData(): Promise<LegalityData | null>` (`{ bans: BanListFile; formats: FormatsFile }`, once per
 session, a failed load retries next call); `loadBans()` reads the same promise.
-- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-24.1"`): `standard`/`global` `verified`, the four
-  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23); `2v2`/`global` `status: 'unverified'` (LEGAL-B11,
-  data only, never offered or evaluated): one snapshot wave `2v2-before-2026-11-23` (Master Yi + 6 cards + 5
-  battlefields, not a Riot wave, see its `notes`) and the Radiance wave `2v2-2026-11-23`.
-- `data/formats.json` (`schemaVersion: 2`, `dataVersion: "2026-11-24.1"`): `standard` only, deck rules 40 exact / 3 / 3
-  / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`, `notes` (why). No `2v2` `FormatDef`
-  (no 2v2 deck rules are specified).
+- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-30.1"`): `standard`/`global` `verified`, the four
+  SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23), no `coveredFrom`, no placeholder wave;
+  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05): one snapshot wave
+  `2v2-before-2026-11-23` (Master Yi + 6 cards + 5 battlefields, not a Riot wave) with **`datesArePlaceholder: true`**
+  (its dates only order the waves and are never shown), and the real Radiance wave `2v2-2026-11-23`. Fight or Flight
+  is not on the 2v2 list (LEGAL-F04).
+- `data/formats.json` (**`schemaVersion: 3`**, `dataVersion: "2026-11-30.1"`, `lastVerified: "2026-11-28"`):
+  `standard` (deck rules 40 exact / 3 / 3 / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`)
+  and **`2v2`** (`name: "2v2"`, `supported: true`, the same deck rules, **`setsSameAs: "standard"`**, `sets: {}`,
+  `excludedSets: []`; LEGAL-F02, F03). `sideboardStatus` is shelved (LEGAL-F06) and not in the file.
+- Shapes added in 0.8: `BanWave.datesArePlaceholder?: boolean`, `BanList.coveredFrom?: IsoDate`,
+  `FormatDef.setsSameAs?: LegalityFormatId`, `FormatsFile.schemaVersion: 3`, `LegalityResult.notices: string[]`
+  (always `[]`: the single-2v2-deck notice is shelved), `TeamRequest`, `TeamResult`, `TeamRuleResult`, `TeamViolation`,
+  `FormatChip`. `BanStatus` (core/decks/types.ts): `banned` has `waveName: string | null` and `bannedSince: IsoDate |
+  null` (null for a placeholder-dated wave), and a new `{ status: 'unknown' }` (the list does not cover `asOf`).
 
 ```ts
 evaluateLegality(req: LegalityRequest, catalog: LegalityCatalog, bans: BanListFile, formats: FormatsFile): LegalityResult
-  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws for a format without a supported FormatDef (LEGAL-R05)
+  // every section A rule (LEGAL-001…019 incl. 006a) in ID order; throws Error('Invalid input: format not offered: …')
+  // for any id without a supported FormatDef (LEGAL-F01, F07: sealed, draft, 2v2-sealed, free-for-all, …)
+evaluateTeam(req: TeamRequest, catalog, bans, formats): TeamResult
+  // LEGAL-T01…T04: each deck alone as '2v2', then T02 (Legends differ by cardKey) and T03 (no shared battlefield
+  // cardKey, one violation each); verdict = LEGAL-R04 over a.rules, b.rules and teamRules. No screen (T05 shelved).
+otherFormatChips(req, catalog, bans, formats): FormatChip[]       // LEGAL-F08: one per offered format other than req.format
+chipText(formatName, verdict): string                            // "2v2: legal" / "2v2: not legal" / "2v2: not checked"
+OFFERED_FORMATS: ['standard', '2v2']
 legalityCatalog(view: CollectionCatalogView): LegalityCatalog   // cached per view object; isSample = NO_SAMPLE_MARKER
 toDeckInput(deck: Pick<UserDeck, zones>): DeckInput             // SPEC-006 mapping, canonical names
 verdictOf(rules): 'legal' | 'illegal' | 'incomplete'            // LEGAL-R04
-supportedFormat(formats, id): FormatDef | null
+supportedFormat(formats, id): FormatDef | null                    // setsSameAs resolved (sets, excludedSets from the
+                                                                 // target); null if the target is missing or chained
 setStatus(def, region, catalogSets, code, asOf): SetStatus       // LEGAL-C02: legal | excluded | not-yet | preview | rotated | unknown
 bannedSet(bans, format: string, region, asOf): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by banStatus)
-checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings
+checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings,
+                                                                 // 'sets-same-as' (F03: missing or chained target)
 checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve with matching kind
 ```
 - `LegalityCatalog { catalogVersion, cards: Record<cardKey, LegalityCardView>, sets: LegalitySetView[], isSample? }`.
@@ -334,7 +445,23 @@ checkBanList(file, catalog?): DataIssue[]                        // dates, B06 s
 - Dates are calendar dates compared as `YYYY-MM-DD` strings (LEGAL-B12); messages use `formatIsoDate` (LEGAL-R08).
 - `upcomingBans` lists only the deck's cards (ban: not banned now; unban: banned now) from waves with
   `announced <= asOf < effective`.
-- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec).
+- `notEvaluatedReason` texts: `NOT_EVALUATED_TEXT` in `rules.ts` (not worded by the spec, except LEGAL-F05's
+  `banCoverage`: "The 2v2 ban list before Nov 23, 2026 isn't known.").
+- **H-720 (SPEC-002 0.8.1 section E):** LEGAL-016 for a list with `coveredFrom > asOf` is `not_evaluated` with the
+  coverage reason (no bans, no `upcomingBans`), and `banStatus` returns `unknown`. A name from a
+  `datesArePlaceholder` wave fails LEGAL-016 with "{name} is banned in 2v2 as of {asOf}." (no wave, no date, no
+  `effectiveDate`; `banWaveId` is kept) and `banStatus` gives `waveName: null, bannedSince: null`; such a wave is never
+  an upcoming wave. Team texts: `TEAM_TEXT` in `team.ts` (the T02 / T03 templates; "Deck {A|B} has no Legend."; not
+  in the spec: `Deck {A|B}'s Legend "{raw}" is not in the card data.` for an unresolved Legend); an unresolved
+  battlefield makes T03 `not_evaluated` with "Unknown cards not checked: …" unless something is shared.
+- **UI per format (`web/src/app/shared/deck-detail/format-legality.ts`, H-720):** `formatLegality(data, catalog, deck,
+  format, asOf): FormatLegality { format, name, verdict, label, result | null, ruleCheck: RuleCheckContent }`,
+  `deckFormats(…, mainFormat, asOf): { main, chips: DeckFormatChip[] }`, `formatChip(l)` (`ruleCheck` and
+  `buttonLabel` "{chip}. Open rule check for {Format}" only for a failing chip that was computed, OWN-149 (c), (d)),
+  `zoneTarget(deckRules | null, zone)` and `deckRulesOf(data, format)` (DECK-117 heading targets). `RuleCheckContent`
+  gains `title` ("Rule check: {Format}", OWN-151) and `notices: string[]`; its ban lines use that format's list (an
+  `unknown` status gives no line); `BAN_LINE_TEXT.banned(name, null)` = "{name}, banned". `ruleCheckContent()` and
+  `RULE_CHECK_TEXT.noEngine` are removed (Deck detail now runs SPEC-002).
 - **H-676 (SPEC-002 0.7, LEGAL-R09):** `RuleResult.notEvaluatedItems?: NotEvaluatedItem[]` next to the unchanged
   `notEvaluatedReason`. `NotEvaluatedItem { text, label?, cardNames? }`: one per reason, in the order of
   `notEvaluatedReason` (the reasons joined by a space); `text` is the full reason line; `label` (the text before the
@@ -594,6 +721,14 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
     (sets `html.has-fab`: page-end clearance and snack bars above the button, `styles.scss`), `app-file-drop`,
     `app-import-pending` (the parsed list, "Not saved yet", moved from the removed Import page). The collection
     dialog title is "Add to your collection".
+- **Deletion step 3 text and collection size warning (v1.41, H-682 part 2, H-075; SPEC-010 0.21.0):**
+  `MESSAGES.reauthNeededAfterData` (SYNC-096 step 3 (b), `info`): shown instead of `MESSAGES.reauthNeeded` when every
+  document is deleted and the Auth delete's re-authentication returns `'needs-sign-in'`; step 1 keeps
+  `reauthNeeded`; `deleteAccount()` still returns `'needs-sign-in'`. SYNC-123: `PushPlan.collectionBytes?` (set when
+  the push writes `state/collection`; Firestore storage size of the whole document as this device leaves it, from
+  `collectionDocBytes(collection, log)` / `firestoreValueBytes(v)` in `push-plan.ts`); above
+  `COLLECTION_WARN_BYTES` (700 KB) the engine calls the new optional `EngineDeps.warn(message)` (default
+  `console.warn`) once per page load with `collectionSizeWarning(bytes)` (sizes only, no uid). No user notice.
 
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure
@@ -627,6 +762,75 @@ Collection view model. TypeScript source of truth: `web/src/app/shared/collectio
   exact-name guard and per-code printing order, not a catalog resolver (none in web yet, H-057).
 - **Dev only:** `localStorage['rift.dev.sample'] = 'large'` makes `CardData` return a generated
   5,000-entry catalog (`sample-data.ts`), set by the `/styleguide` sample loader.
+
+## Card search and filters (SPEC-014 0.4.1, SEARCH-001…081; H-710)
+Not an endpoint: the pure query model every search host uses, and the `app-card-search` component. Source of truth:
+`web/src/app/shared/search/` (`card-search.ts` model, `search-sections.ts` layout, `card-search-bar.*` component,
+`card-filters-sheet.*` phone sheet). Built on the Collection host only; the deck editor (H-711) and the Wishlist add
+mode (H-728) reuse it unchanged.
+- **Shapes (as built, differs from the SPEC-014 data contract in three places):** `CardFilters` is the filter part of
+  `CardSearchQuery`; `CardSearchQuery = CardFilters & { text }` (the sort is the host's). (1) Every multi-select value is
+  a **string token**, numbers too (`'2'`, `'7plus'`, `'_unknown'`), so one path reads, matches, chips and writes them.
+  (2) There is **no `cost` field**: the Cost group is the `energy` and `power` rows (SEARCH-026; `stats.cost` has no
+  row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
+  a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
+  optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
+  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+- **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
+  field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
+  more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
+  → matching ids in base-set order (groups not passed are ignored, SEARCH-063); `searchCards(input, query)` → `{ results,
+  total, groups }`. `catalogItems(catalog, host)` builds a card-level base set (the editor drops tokens, SEARCH-037).
+  Hosts sort the ids themselves (Collection: COLL-108 `sortTiles`). Name match is CARD-038 (`nameMatcher`, now also
+  used by Collection's `queryTiles` / unresolved list: `nameKey` or `looseKey` tokens).
+- **Chips:** `filterChips(filters, groups)` → `{ key, text, group }[]`; `removeChip(filters, key)`; texts "Fury",
+  "Fits: Fury, Calm", "Unknown domain", "Energy 2–4" (a run of numbers), "Energy 7+", "All of: Shield, Tank", "Champion
+  Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
+- **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
+  values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
+  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
+  notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
+  H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d
+  (`Fury%2C%20Fire,Shield`), `get` hands that text back and `parseFilterParams` decodes each token after splitting on `,`;
+  `urlValue(v)` is the one more encoding the Collection address bar gets, with the separating commas kept readable
+  (`kw=Fury%252C%2520Fire,Shield`). `pruneFilters`
+  re-checks the query whenever the data changes (SEARCH-043). Collection applies URL / remembered filter params only
+  once the card data (so the groups) is in, and keeps them in the URL meanwhile.
+- **Stored view state:** `StoredViewState` stays **schemaVersion 2**; the filters ride in `query.filters` as
+  `Record<SEARCH-070 key, the `filterParams` value>` (tokens encoded, comma-joined; H-744, an older record with plain values reads the same). An older record has none (= no filters), so no migration;
+  unknown keys or non-string values are ignored on load. (COLL-111 (g) left a bump to 3 to the builder; not needed.)
+- **Component** `app-card-search`: inputs `label`, `groups`, `sorts`, `disabled`, `phone`, `stuck`,
+  `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count
+  line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
+  `focus()`, `clear()`, `clearAll()`. It never filters on its own.
+
+## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
+
+Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
+`KeywordGlossary`, `KeywordEntry`, `CardKeyword`, `KeywordReportRow`. **No glossary ships** (ADR-0008 proposed), so
+production uses the empty index and the dialog never shows a Keywords section (KW-056).
+
+- `parseKeyword(raw)` → `{ keywordId, value: number | null } | null` (KW-032/033; `null` for a blank string). `keywordKey(term)`
+  → the id only. Steps: NFKC, lower-case, collapse whitespace, trim, one enclosing `[...]` pair, trailing `.,:;`, then the
+  trailing ` <digits>` value. No markup stripping, no cost parsing (KW-033a, KW-032a wait on H-020).
+- `indexGlossary(glossary: unknown)` → `KeywordIndex { shown, hidden, duplicates }`. Anything not a glossary (absent,
+  `null`, failed load, `entries` not a list) is empty. The id is `keywordKey(displayName)`; two entries with one id go to
+  `duplicates` (neither shown, KW-014); a missing or mistyped required field, a non-ISO `asOf` or a `keywordId` that does
+  not equal `keywordKey(displayName)` is `incomplete`; a complete non-verified entry is `unverified` (KW-013).
+  `EMPTY_KEYWORD_INDEX` is the shipped value.
+- `cardKeywords(keywords, index)` → `CardKeyword[]`: shown rows only, first-appearance order, distinct values joined
+  `", "` (KW-030…036, KW-052). Reads `PlayableCard.keywords` only, never `text` (KW-004, KW-031).
+- `keywordReport(cards: { cardKey, keywords? }[], index)` → `KeywordReportRow[]`, one row per (code, keywordId), sorted
+  by code then id, `rawStrings` distinct in first-seen order, `cardCount` all cards, `cardKeys` first 20 (KW-035). A
+  `duplicate-keyword` row lists the entries' `displayName`s and counts the cards that use the id (those cards get no
+  `keyword-no-definition` row). `keyword-value-mismatch` uses shown or unverified entries. Not wired into the
+  services build yet (SPEC-001 CARD-065 report lives in `services/`; the live payload is H-020).
+- `keywordSourceLine(entry)` → `"Source: Core Rules 900.1.b, as of Nov 24, 2026"` (locator left out when `null`; KW-050/051).
+- UI: `KEYWORD_INDEX` injection token (`shared/collection/keyword-list.ts`, root default `EMPTY_KEYWORD_INDEX`) and
+  `app-keyword-list [rows]` (chip, definition, source; not focusable, KW-055). `CardDialog` renders the "Keywords"
+  section only when `cardKeywords(...)` is non-empty (KW-053).
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
@@ -802,12 +1006,12 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   `{ status: 'ok', deck, changed: { name, other } } | { status: 'invalid', errors }` (OWN-118: name, description,
   and for user decks source text and URL via `deckSource()`; tournament sources never change; lock untouched);
   `isReadOnlyDeck`, `newerDeckRecord(raw, id)` (OWN-064: a record with a newer `schemaVersion` the store refuses
-  is shown read-only); `ruleCheckContent`; `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
+  is shown read-only); `DECK_VIEW_KEY = 'deck-view'` + `parseViewMode` (OWN-114, a device
   setting outside `rift.*`, so not synced and not cleared on sign-out). Copy strings in `DETAIL_TEXT`,
   `RENAME_TEXT`, `RULE_CHECK_TEXT`.
 - **Page** (`web/src/app/pages/deck-detail/deck-detail.ts`, `DeckDetail`): reads deck, all decks, locks
   (unreadable → `locksIgnored`), collection + tags (unreadable → ownership unavailable, OWN-062), printing codes,
-  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and bans (`CardData.loadBans`, null or
+  catalog (`CardData.loadCatalog`, error → banner + stored names, OWN-063) and the SPEC-002 data (`CardData.loadLegalityData`, H-720; null or
   error → one page notice, OWN-015); `computeSharedPool` over every deck, then `computeDeckOwnership` and
   `summarizeDeck`. Re-reads on `storage` events for `rift.*` keys (not view state), `DeckImport.saved`,
   `CollectionImport.written`, and on focus/visibility when the date changed (OWN-119 (d)). Injection tokens
@@ -829,8 +1033,132 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
   for `app-name-lock-action`, and the card dialog data has `lockContext()`. Duplicate calls `AppStores.majorAction()`.
   v1.38 (H-668…H-670): the title row is name (two-line clamp, expandable) + `app-lock-actions variant="icon"` + More;
   no header actions row; Copy missing list is in `app-deck-missing` (`copyPlacement="heading"` in the desktop panel).
-- **Not built here:** the legality verdict (the SPEC-002 engine exists since H-194 but this page does not run it yet:
-  always "Not fully checked"). Ban data is real since H-344 (`loadBans()` returns `data/banlist.json`).
+- **Legality (H-720):** the page reads `CardData.loadLegalityData()` and runs `deckFormats(data, catalog, deck,
+  deck.format, today)` (`format-legality.ts`): the main format's `LegalityResult` feeds `summarizeDeck` (label and
+  verdict), the other format is a chip (OWN-149), Rule check opens `main.ruleCheck` or a failing chip's (OWN-151).
+  Ban data is `data.bans` (null = the OWN-015 notice).
+
+## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
+Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
+  card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
+  DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
+  `DECK_SOURCE_FORMATS`). Sync: `DeckDocLive.cardsEditedAt?: Ms` (ISO ↔ ms in `deckToDoc` / `deckFromDoc`, a
+  Firestore `Timestamp` in the adapter, SYNC-018 (a)); the pull check (`validDeck`) accepts it when it is a time.
+  Firestore rules (`firestore.rules`, `validLiveDeck`): optional key `cardsEditedAt` (must be a `timestamp`),
+  `format in ['standard', '2v2']`, `'manual'` source format; `firestore.indexes.json` exempts `decks.cardsEditedAt`
+  (SYNC-115). `history` and `forkedFrom`: see "Deck version history and fork" (H-712). Not yet: `copies`,
+  `copiesUpdatedAt` (H-721/H-722).
+- **Pure logic** (`web/src/app/shared/deck-editor/editor-draft.ts`, no Angular): `defaultZone(card)` (DECK-113; token →
+  null), `allowedZones(card | null)` (DECK-114; null or `unknown` → every zone), `canBeChosenChampion`,
+  `addCard(deck, card) → { deck, zone, replacedLegend }` (DECK-112: +1 merged in place or appended at the end, 999 cap
+  per entry, no copy cap; a new Legend replaces the old one, which leaves the deck), `addToZone`, `setQty` (below 1
+  removes), `removeEntry`, `moveCard(deck, from, cardKey, to, count | 'all')` (DECK-115/116: into Chosen Champion one
+  copy, the old champion goes to Main Deck merged), `isCardChange(stored, draft)` (DECK-121: (zone, cardKey, qty)
+  multisets, order ignored), `hasChanges(stored | null, draft)` (card or format change; New deck: any card),
+  `newDraft(catalogVersion)` (DECK-124), `newDeckName(legend, typed)` ("New deck" → Legend name → typed, 80 max),
+  `savedRecord(stored | null, draft, { id, now, catalogVersion, name })` (DECK-119: keeps name, notes, source,
+  sourceFormat, createdAt and every other stored field; takes zones and format; `cardsEditedAt = now` only for a card
+  change; New deck gets id / createdAt / updatedAt, no `cardsEditedAt`), `ownershipText(N, M, F)` (DECK-125),
+  `freeCopies(pool, deckId, cardKey, ownedForDecks)` (COPY-077, H-722: with SPEC-015 places F = held + free; before the
+  migration SPEC-008 `availability().available`, or all owned-for-decks copies when no deck uses the card), `addLabel`, `DECK_FORMATS`, `EDITOR_TEXT`.
+  `editor-legality.ts`: `editorLegality(data, catalog, draft, format, asOf)` → `{ verdict, label, problems[{ text,
+  cardKey, zone }], notChecked }` (SPEC-002 with region `global`; a format without a supported `FormatDef` is "Not
+  fully checked"; 2v2 is evaluated since H-720), `otherFormatChips(...)` (H-720: the shared `DeckFormatChip` of
+  `format-legality.ts`, "2v2: legal | not legal | not checked", a failing chip carries its `ruleCheck`), `verdictLine`.
+  H-720: zone headings and the phone tray show targets from `deckRulesOf(data, draft.format)` / `zoneTarget` (Main
+  Deck counts the Chosen Champion).
+  `isEditedTournamentCopy(deck)` (core/decks) feeds `DeckTileSummary.edited?` (OWN-124).
+- **Page** (`pages/deck-editor/`, `DeckEditorPage` gate wrapper → `DeckEditor`): the draft is a signal, never stored
+  (DECK-111); legality re-runs `EDITOR_DEBOUNCE_MS` (150, a token) after the last change; the search is the SPEC-014
+  deck-editor host (`catalogItems(catalog, 'deck-editor')`, Owned and Ban groups, sorts Name / Set & number), query
+  state owned by the page (kept while the phone sheet closes). Route guard `canDeactivate` → `canLeave()` (DECK-120
+  dialog), `beforeunload` while changed. Locked (SPEC-008 derived deck lock, `storedLockState`) or read-only decks
+  never open: `/edit` goes to Deck detail (`replaceUrl`), locked with "Can't edit cards. This deck is locked."
+- **Writes:** Save → existing: re-read locks and the deck (locked → refused, draft kept), `stores.decks.update(record,
+  stored.updatedAt)`; `'conflict'` → "This deck changed in another tab. Overwrite or reload?" (Overwrite = update over
+  the latest record; Reload = reopen on the stored deck). New: `stores.decks.create(record)` (`NEW_DECK_ID`). After a
+  write: `AppStores.majorAction()` (SYNC-126), navigate to `/decks/<id>` (`replaceUrl`), snack "Deck saved.". Errors
+  (`DECK_LIMIT`, `DECK_TOO_LARGE`, `STORAGE_FULL`) keep the editor and the draft. Save with no change writes nothing.
+- **Not here:** SPEC-015 copy auto-fill and the COPY-035 notice (H-722), deck stats (H-730; an empty slot under the
+  legality block), the 2v2 rules and ban list (H-720). Since H-712 `savedRecord` also records versions (next section).
+
+## Deck stats (SPEC-005 OWN-129…139, SPEC-006 DECK-145; H-730)
+Pinned to SPEC-005 0.27: on Deck detail the stats are a compact header card with an Expand dialog (OWN-129; RJ 2026-12-01, H-760), not an always-open section. The data below is unchanged.
+Browser only, nothing stored or synced (OWN-138 (d)). `web/src/app/core/decks/deck-stats.ts`:
+- `computeDeckStats(zones: { legend, champion, main }, catalog: Record<CardKey, PlayableCard>): DeckStats`, pure; the shapes are the SPEC-005 data contract (`DeckStats`, `EnergyBar`, `StatsSegment`, `DomainSegmentKind`). Counted set = Champion + Main by `qty`; cards not in the catalog go to `notInCatalog`; energy reads `stats.energy` (whole, ≥ 0; `unverified`, OWN-139), might `stats.might`, domains `domains`. `averageMight` is half up to one decimal, null when N = 0 or no counted card has a might. With no known Legend the non-deck sets are kind `outside` with `outsideDeck: false`.
+- Text helpers (`barHeading`, `segmentLine`, `deckDomainsLine`, `statsSummary`, `STATS_TEXT`) hold the OWN-133 / OWN-137 strings.
+- View: `app-deck-stats` (`web/src/app/shared/deck-stats/`), inputs `stats: DeckStats | null` (null = card data not loaded) and `disclosure` (editor only). Deck detail passes the stored deck; the editor passes the ~150 ms-behind draft (`checkedDraft`, as DECK-117). Fixture values: `core/decks/deck-stats-fixtures.ts` (SPEC-005 AC 54's deck).
+
+## Deck version history and fork (SPEC-006 DECK-130…144; SPEC-005 OWN-127, OWN-128; SPEC-010 SYNC-018; H-712)
+Not an endpoint. `/decks/:id/history` reads and writes through the **tracked** stores only.
+- **Stored shape (v1.45; `schemaVersion` stays 1):** `UserDeck` gains optional **`history?: DeckHistory`** and
+  **`forkedFrom?: { deckId: string; version: number }`** (`web/src/app/shared/storage/records.ts`).
+  `DeckHistory = { current: DeckVersionMeta; older: { meta: DeckVersionMeta; toNext: DeckDeltaEntry[] }[] }`: the
+  deck's own zones are the current version in full; `older` is newest first, at most **14** (window of 15, DECK-137);
+  `older[i].toNext` is the reverse delta from version `older[i].meta.n` to the next one.
+  `DeckDeltaEntry = { cardKey, zone, oldQty, newQty, name }` (0 = absent; one per (zone, cardKey) that differs; never
+  equal qtys). `DeckVersionMeta = { n, savedAt: IsoDateTime, kind, restoredFrom?, fromName? }`, `kind` one of
+  `imported | added | created | duplicated | forked | baseline | edit | restore`. **As built:** `fromName` is also set
+  on `duplicated` (the original's name, for "Duplicated from <name>"; the spec names it only for `forked`); the
+  `forked` label's version number is read from the deck's `forkedFrom.version`; `added` reads the event name from the
+  deck's `TournamentDeckSource.eventName`.
+- **Example** (an imported deck after one card Save):
+  ```json
+  { "current": { "n": 2, "savedAt": "2026-11-29T10:01:00.000Z", "kind": "edit" },
+    "older": [ { "meta": { "n": 1, "savedAt": "2026-11-29T10:00:00.000Z", "kind": "imported" },
+                 "toNext": [ { "cardKey": "ion arc", "zone": "main", "oldQty": 0, "newQty": 2, "name": "Ion Arc" } ] } ] }
+  ```
+- **Who records what:** Import deck save → version 1 `imported` (`DeckImport.commit`); New deck → `created`;
+  Duplicate → its own version 1 `duplicated` (the original's history and `forkedFrom` are not copied); fork →
+  `forked`; an editor Save with a **card change** → `edit` on top (`savedRecord`); a format-only change, a rename or a
+  description change records nothing (DECK-134). A deck with no `history` (saved before H-712) is treated as one
+  version 1 `baseline` with `savedAt = updatedAt` (*builder's choice*), stored at its first card Save, which is
+  version 2. "Add to your decks" (`added`) has no code path yet (Tournaments has no Add); `initialHistory('added', …)`
+  is ready for it.
+- **Sync (SYNC-018):** `history` and `forkedFrom` ride in the deck document **as they are** (`deckToDoc` /
+  `deckFromDoc`; `savedAt` stays an ISO string, not a Firestore `Timestamp`: the rules don't check it). Pull check
+  (`validDeck` → `validHistory`, `validForkedFrom` in `shared/deck-history/history-shape.ts`, SYNC-047): `current` and
+  every `older` meta valid (n ≥ 1, known kind, `fromName` ≤ 80, `restoredFrom` ≥ 1), ≤ 14 older, every delta entry
+  valid (zone known, qty 0…999, old ≠ new); `forkedFrom` `{ deckId ≤ 36, version int ≥ 1 }`. A Save, a Restore and a
+  fork are each **one** deck write.
+- **Rules** (`firestore.rules`, `validLiveDeck`): optional keys `forkedFrom` (exactly `deckId` string ≤ 36 and
+  `version` int ≥ 1) and `history` (exactly `current` and `older`; `older` a list ≤ 14; `current.kind` one of the eight;
+  `current.fromName`, when present, a string ≤ 80). The `older` entries and deltas are not checked by the rules
+  (lists can't be looped). `firestore.indexes.json` exempts `decks.history` and `decks.forkedFrom` (SYNC-115). Rules
+  tests: `web/rules-tests/firestore.rules.test.ts` (H-712 block), `indexes.test.ts`.
+- **Size (DECK-137 (c), measured):** the worst case (150 entries, 14 deltas of 300 entries each, 47-character names)
+  is **506,395 bytes** as JSON (spec estimate ≈ 441 KB), under the 1 MiB document limit and SYNC-123's 700 KB level
+  (`deck-history.spec.ts`). Firestore's own size count differs slightly from JSON (field names + 1 byte each).
+- **Pure logic** (`web/src/app/shared/deck-history/deck-history.ts`, no Angular): `deltaBetween(older, newer)` (zone
+  order, then stored order, then entries only the older had), `withNewVersion(stored, nextZones, { savedAt, kind,
+  restoredFrom? })` (drops past 15), `effectiveHistory(deck)`, `keptVersions`, `versionMeta`,
+  `versionZones(deck, n) → zones | null` (applies newer deltas backwards; checks each entry's `newQty` against the
+  cards first and returns null on a mismatch = **damaged**; a re-added entry goes to the end of its zone),
+  `changeLines(delta)` ("Added 2 Ion Arc to Main Deck", "Removed Gust from Sideboard", "Lightning Rush: 2 → 3 in Main
+  Deck", "Moved 1 Gust from Main Deck to Sideboard" for the same amount down in one zone and up in another),
+  `versionLabel`, `listVersions(deck) → VersionRow[]` (newest first; `lines` = the forward delta from the version
+  before; `oldestKept` only when the oldest kept n > 1), `shownLines` (3 + "and n more"),
+  `restoredRecord(stored, n, { now, catalogVersion? }) → UserDeck | 'same' | null` (zones of n, `updatedAt` and
+  `cardsEditedAt` = now, a `restore` version on top; `'same'` = the cards already match: nothing is written, the
+  notice still shows, *builder's choice*), `forkName(name, n)` (suffix kept whole, the name part shortened with "…"),
+  `forkedDeck(original, n, { id, now }) → UserDeck | null` (DECK-142: format, notes, source, sourceFormat,
+  catalogVersion copied; not `importRemovedLines`, `duplicatedFrom`, locks; `cardsEditedAt = now` only for a
+  tournament source whose forked version's kind is not `added` / `baseline`), `addedCopiesOf(decks, decklistId)`
+  (DECK-064 lookup that skips forks and counts Duplicates; for the Tournaments build), `HISTORY_TEXT`.
+- **Page** (`pages/deck-history/`, `DeckHistoryPage` gate wrapper → `DeckHistory`): entry Deck detail ⋮ → **Version
+  history** (a menu link, on every deck, read-only included). Desktop ≥ 64rem: list + a sticky 24rem panel with the
+  opened version (default the current one); below: View opens `VersionDialog` (`shared/deck-history/version-dialog.ts`,
+  H-698 sheet on phones, a dialog on tablets) which closes with `'restore' | 'fork'`. Restore: read-only →
+  `disabled` + `disabledInteractive` (`aria-disabled`) with the OWN-119 (c) reason; locked (SPEC-008 derived lock,
+  `storedLockState`) → "Can't restore. This deck is locked.", no dialog; else `confirmRestore` (Cancel first; opened
+  with `closeOnNavigation: false` so the sheet's history clean-up does not close it) → re-read the deck and locks,
+  "changed in another tab" question when `updatedAt` moved, `stores.decks.update(record, latest.updatedAt)`,
+  `majorAction()`, "Restored version n.". Fork: no confirmation, never blocked by a lock, read-only included (the
+  original is only read), `stores.decks.create`, `majorAction()`, "New deck created from version n." with **Open**;
+  the page stays. Errors: `DECK_LIMIT` / `DECK_TOO_LARGE` / `STORAGE_FULL` texts; a damaged version → "Can't create a
+  deck from this version." / "Can't restore this version.".
+- **Not here:** SPEC-015 copy auto-fill after a Restore / fork and the COPY-035 sentences (H-722).
 
 ## Test data on live (SPEC-013, H-205)
 Not an endpoint and no new Firestore field: test data is ordinary account data told apart by reserved values
@@ -840,15 +1168,26 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   (`n` or null), `isTestCollection(c)` (≥ 1 card **and** the prefix; an empty collection never is),
   `TEST_DECK_IDS` (`00000000-0000-4000-8000-00000000000{1,2,3}`, same as `sampleDeckId(1…3)`), `isTestDeck(d)` (reserved
   id **and** the prefix, so the dev tool's `catalogVersion: 'sample'` decks are not test decks), `canLoadTestData(c)`,
-  `planTestLoad(sample, n, locks, nowIso)`, `planTestRemove(collection, decks, locks, nowIso, { removeCollection? })`,
-  and the spec strings `TEST_TEXT`.
+  `planTestLoad(sample, n, locks, nowIso, own?)` → `{ collection, decks (with copies), locks, folders }`,
+  `planTestRemove(collection, decks, locks, nowIso, { removeCollection?, folders? })`, `withoutTestFolders(record, now)`,
+  `TEST_FOLDER_IDS` (`f_test01`, `f_test02`), `isTestFolder(f)` (reserved id only; ids in `test-ids.ts`) and the spec
+  strings `TEST_TEXT`.
+- **SPEC-015 shape (H-726, TEST-026):** `placeTestCopies({ catalog, collection, decks, own? }, now)`
+  (`shared/collection/test-places.ts`, pure) fills the test decks in deck order with `autoFill` (COPY-033, from Card
+  Inbox only), then puts printings no deck or own folder holds into "Generated Binder" (4, used for decks) and
+  "Generated Box" (3, not). The user's own folders and decks are never changed and their copies count as taken.
+  `generateLargeSample(n)` returns decks with `copies`, `folders`, and `locks: DeckLock[]` (two). `copiesMigratedAt` is
+  the load time, or kept when the account already has one. *Default, proposed:* a test deck that can't get all its
+  copies (own places hold them) is not locked; test folders are added only up to the 100-folder limit (COPY-016).
 - **Operations** (`web/src/app/core/test-data/test-data-ops.ts`, over the **tracked** stores `collection`, `decks`,
-  `locks` only): `loadTestData(stores, 'small'|'large', now) → 'ok' | 'real-cards'` (decks by id: `create` when
+  `locks`, `folders` only; a Load or Remove is 6 writes): `loadTestData(stores, 'small'|'large', now) → 'ok' | 'real-cards'` (decks by id: `create` when
   missing, then always `update`, so a Load inside a just-removed deck's Undo window is still stamped; then the
-  collection `save(…, { replace: true })`, one `set()`; then the locks with the two test locks added);
+  collection `save(…, { replace: true })`, one `set()`; then the locks with the two test locks added; then the
+  folders record with the two test folders added);
   `removeTestData(stores, now)` (locks without the test ids, the test decks deleted (tombstones after the 10 s Undo
-  window), the collection saved with `cards: {}` and `catalogVersion: ""`: one `update()` with a tombstone per card);
-  `removeTestDecks(stores, now)`: the TEST-033 part for a Replace import (test decks and their locks only).
+  window), the folders record without the two test folders, the collection saved with `cards: {}` and `catalogVersion: ""`: one `update()` with a tombstone per card);
+  `removeTestDecks(stores, now)`: the TEST-033 part for a Replace import (test decks, their locks and the test
+  folders; the import's removal step plans without them).
   `CollectionImport.commit` calls it on **every Replace**, right after the collection write (H-233; a no-op without
   test decks, and it also clears a stray test deck, TEST-034); an Add never calls it (TEST-032 blocks Add first).
 - **Catalog** (`CardData.loadCatalog()`): reads the stored collection (`stores.raw.collection`, read only); with the
@@ -1085,3 +1424,38 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `SignInGate.offerDeleteLocalData`, `BrowserStores.clearCollectionData()`, `COLLECTION_DATA_KEYS`. Changed:
   `gateState(log, runtime?)` (no mode parameter); `AUTH_PROVIDERS` moved to `core/sync/auth-providers.ts`. New
   "Browser cache" note (SYNC-140…146). Test helper `provideOpenGate()` (`core/sync/testing/open-gate.ts`).
+- v1.42 (2026-11-27, H-093): no endpoint change. New "Keyword explanations engine" (SPEC-011 0.2.2):
+  `core/cards/keywords.ts`, `KEYWORD_INDEX` and `app-keyword-list`; the card dialog's Keywords section (hidden while
+  the glossary is empty).
+- v1.41 (2026-11-27, H-682 part 2, H-075, SPEC-010 0.21.0): no endpoint change and no stored-shape change.
+  `MESSAGES.reauthNeededAfterData` (SYNC-096 step 3 (b)); `PushPlan.collectionBytes?`, `collectionDocBytes`,
+  `firestoreValueBytes`, `COLLECTION_WARN_BYTES`, `collectionSizeWarning`, optional `EngineDeps.warn` (SYNC-123).
+- v1.43 (2026-11-29, H-710, SPEC-014 0.4.1, SPEC-007 COLL-111): no endpoint change. New "Card search and filters"
+  section (query model, chips, URL keys with `cost` read as Energy, `app-card-search`); Collection's stored view state
+  gains `query.filters` (still schemaVersion 2); `nameMatcher` is CARD-038 (adds the `looseKey` tokens).
+- v1.44 (2026-11-29, H-711, SPEC-006 0.23.1 section P, SPEC-005 OWN-122…125, SPEC-010 SYNC-018 (a)): no endpoint
+  change. New "Deck editor and New deck" section; `UserDeck.cardsEditedAt?`, `FormatId` adds `'2v2'`,
+  `DeckTileSummary.edited?`; rules and indexes accept `cardsEditedAt` and `format: '2v2'`.
+- v1.45 (2026-11-29, H-712, SPEC-006 section Q DECK-130…144, SPEC-005 OWN-127/128, SPEC-010 SYNC-018 (a)/(b)): no
+  endpoint change. New "Deck version history and fork" section; `UserDeck.history?`, `UserDeck.forkedFrom?`; rules and
+  indexes accept `history` and `forkedFrom`; measured worst-case deck document 506,395 bytes.
+- v1.46 (2026-11-30, H-720, SPEC-002 0.8.1 section E, SPEC-005 OWN-149…151, SPEC-006 DECK-075/117/118): no endpoint
+  change. "Deck legality engine": `data/formats.json` schema 3 with the `2v2` format (`setsSameAs: 'standard'`),
+  `banlist.json` 2v2 `coveredFrom` and `datesArePlaceholder`; `LegalityFormatId` = `'standard' | '2v2'`;
+  `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
+  `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
+  in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).
+- v1.48 (2026-11-30, H-722, SPEC-005 0.26, SPEC-006 0.25, SPEC-015 0.2): no endpoint change. "Physical copies
+  engine": `Copies.moveHere`, `holdDeleted` / `releaseDeleted`, `FillOutcome.text` / `places`, `fillSources`; new deck
+  side (`FillNotices`, `openTwoActionNotice`, `deckCardCopies`, `fillableCopies`, `freeHintText`, `deleteCopiesLine`);
+  `freeCopies` reads SPEC-015 places; COPY-053 lock texts.
+- v1.47 (2026-11-30, H-721 sync and rules part, SPEC-010 0.24 SYNC-017/018/020/127, SPEC-015 0.2): no endpoint
+  change. New "Folders, deck copies and per-deck locks sync" section: `state/folders`, deck `copies` /
+  `copiesUpdatedAt`, locks keyed `d|<deckId>`, `EngineDeps.repairAfterPull`, `TrackedFolderStore`,
+  `RawDeckLockStore`; rules and indexes for the new fields; `lockDropNotice` removed.
+  H-721 engine part: new "Physical copies engine" section (`core/copies/`: places, auto-fill, Undo, removal plan,
+  repair, migration, `Copies` service, `repairAfterPull`; `computeDeckPool`); per-name lock control withdrawn.
+- v1.49 (2026-12-01, H-727, SPEC-016 0.1.3, SPEC-010 0.24 SYNC-021, SPEC-003 0.19.3 IMP-052/073/075): no endpoint
+  change. New "Wishlist engine, store and sync" section: `core/wishlist/` (view, Add cards, stepper, Printing merge,
+  Remove and Undo, Add missing, arrivals, merge), `Wishlist` service, the import hook, `state/wishlist` sync, rules and
+  index.

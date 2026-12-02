@@ -1,8 +1,8 @@
 ---
 tags: [services, data, firestore, design]
 status: proposed
-as_of: 2026-11-26
-board: H-061, H-070
+as_of: 2026-12-01
+board: H-061, H-070, H-732
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -16,6 +16,10 @@ sources:
   - url: https://firebase.google.com/docs/firestore/security/rules-conditions
     tier: official
   - url: https://firebase.google.com/docs/reference/rules/rules.firestore
+    tier: official
+  - url: https://firebase.google.com/docs/firestore/query-data/index-overview
+    tier: official
+  - url: https://firebase.google.com/docs/firestore/query-data/indexing
     tier: official
 ---
 # Firestore Data Shape and Sizing
@@ -42,6 +46,10 @@ sources:
 - **Free-tier headroom (Spark, reads recomputed 2026-11-26, still writes-bound):** **≈ 1,300 daily active signed-in users** at a mix of 90 % realistic and 10 % heavy users.
   Writes run out first, then outbound data. Storage holds **≈ 7,000 accounts** at that mix (storage counts
   every account, active or not).
+- **Refresh 2026-12-01 (H-732, see "Refresh 2026-12-01" below):** with deck `history` and `copies`, `state/folders` and `state/wishlist`, the
+  upper-bound account is **≈ 220 KB (realistic) to ≈ 2.1 MB (heavy)** (estimates) and the free 1 GiB holds **≈ 2,600 to 2,700 accounts** at the 90 / 10 mix
+  (estimate; SPEC-010's figure, reproduced). The size figures above this bullet do not count these four. An index exemption on a map field
+  **does cover its subfields** (official, index-overview page, 2026-12-01).
 - **Decisions for RJ:** see the end of this note.
 
 ## Free-tier facts used (Cloud Firestore Standard, Spark plan)
@@ -70,10 +78,12 @@ Checked against the official pages below. Each point is `verified` only where a 
 | (a) `existsAfter()` billed when the document is written in the same batch | **unverified** | The pricing page names only `exists()`, `get()`, `getAfter()`, not `existsAfter()`. The rules reference says `existsAfter(path)` is "Equivalent to `getAfter(path) != null`" and `getAfter` reads the projected state "as if the current request had succeeded", useful for batched writes and transactions. No page says whether such a lookup is billed when the document is in the same batch | https://firebase.google.com/docs/reference/rules/rules.firestore ; pricing page |
 | (c) Per-request lookup limit | verified for `exists()`/`get()`; **unverified** for `getAfter()`/`existsAfter()` | Limit per rule-set evaluation: 10 for single-document requests and query requests; 20 for multi-document reads, transactions and batched writes, and the 10 also applies to each operation in them. Going over gives permission denied. "Some document access calls may be cached, and cached calls do not count towards the limits" (which calls are cached is not stated). The pages list `exists()`, `get()`, `getAfter()` and never mention `existsAfter()` in the limit text | https://firebase.google.com/docs/firestore/security/rules-conditions ; https://firebase.google.com/docs/firestore/quotas |
 
-What this means for the first sign-in (3 + N documents): if each created document makes one lookup and repeats are not
-deduplicated for the limit, a batch of more than 20 creates would be denied. The pages do not say whether repeats count
-once for the limit, so do not rely on it: keep batches at 20 or fewer operations (the `PushChanges.batch` split). Since v0.8 the
-first sign-in creates no `state` or `decks` document (SYNC-050), so this only matters for regular pushes.
+What this means for sync: if each created document makes one lookup and repeats are not deduplicated for the limit, a
+batched write of more than 20 creates could be denied. The pages do not say whether repeats count once for the limit, so
+do not rely on it. SPEC-010 0.21 (SYNC-050, SYNC-113) removed the old `PushChanges.batch` split: a push writes one document at
+a time, the account document first, so no write creates two documents together and the 20-operation limit is never
+approached. The first sign-in creates no `state` or `decks` document (SYNC-050, at most 1 write). The 20-operation advice only
+matters if a future change brings batched writes back.
 
 **Not confirmed** (`status: unverified`, check before the spec relies on them):
 - Whether documents served from the local cache (`getDocsFromCache`) are free. The pricing page does not say. This design does not depend on it.
@@ -210,7 +220,7 @@ counted as up to 1 read per created document (billing of `existsAfter()` is unve
 
 | Flow | Reads | Writes | Notes |
 |---|---|---|---|
-| **First sign-in, new account**, browser has data | 3 (account `get` miss + `state` query + `decks` query, each at least 1) | 4 + N (account, 3 state documents, decks) in batches | realistic 14 writes, heavy 104 |
+| **First sign-in, new account**, browser has data | 3 (account `get` miss + `state` query + `decks` query, each at least 1) | **at most 1** (SYNC-050): exactly 1 to create `users/{uid}`; 0 if the account already exists (or 1 account `update()` when `lastClientVersion` differs); no `state` or `decks` document written | v0.8: the first sign-in uploads nothing else; later changes go out as regular one-document pushes. The old "4 + N writes in batches" (realistic 14, heavy 104) no longer applies |
 | **First sign-in, account already has data** (merge) | 1 + 3 + N | ≤ 3 + changed decks | merge per card by `t`, per tag by `updatedAt`, tag assignments as a union, per deck by `updatedAt`, tombstones win when newer. Realistic 14 reads |
 | **Reopen, same device** | 3 (account check `users/{uid}`, `state where syncedAt > cursor`, `decks where syncedAt > cursor`; SYNC-040, SYNC-053) + changed documents | 0 | no long-lived listener on all of `decks` (fact 9). Earlier versions of this note said 2 |
 | New deck or first write of a `state` document | 0 | 1 | plus up to 1 billed read for the `existsAfter()` lookup (SYNC-113, SYNC-120) |
@@ -280,6 +290,65 @@ New sign-ins also count: a heavy first sign-in is 104 writes, so 100 new heavy u
 What makes the biggest difference: **debouncing saves** (each un-debounced +/− click is a write) and
 **not listening to the whole `decks` collection** (each reconnect after 30 minutes re-reads every deck).
 
+## Refresh 2026-12-01 (H-732): history, copies, folders, wishlist
+Layout additions (from [[Accounts and Sync]] 0.24): `users/{uid}/state/folders` (SYNC-020) and `users/{uid}/state/wishlist` (SYNC-021) join
+the `state` subcollection, so the same `state where syncedAt > cursor` query still covers them (a reopen stays 3 reads, a cold open reads
+the extra documents). The deck document gains optional `history`, `copies`, `copiesUpdatedAt`, `cardsEditedAt`, `forkedFrom` (SYNC-018 (a)).
+Document-size rules used below are the official ones in facts 6 and 7 (storage-size page, re-read 2026-12-01; the quotas, storage-size and index-overview pages each show "Last updated 2026-12-01 UTC", as fetched 2026-12-01).
+Each figure is labelled **measured** (a builder test, cited), **spec estimate** (SPEC-010 or the spec it cites, inputs shown) or **unverified**.
+
+| Item | Figure | Label | Inputs / source |
+|---|---|---|---|
+| Deck `history`, worst case | 441 KB (history alone, plus largest deck) | spec estimate | SPEC-006 DECK-137 (c): 14 deltas × 300 entries + the largest deck, via SYNC-018 (b) |
+| Deck `history`, worst case, built | **506,395 B** (≈ 495 KiB); with `copies` ≈ 521 KB | **measured** (H-712, v0.23.1; [[Validation H-712]]) | 47-character card names, ≈ 115 to 120 B per entry, not the 100 B estimated. Not re-read by me; taken from SYNC-018 (b) |
+| Deck `history`, typical | ≈ 8 KB (a full 15-version window on a typical deck) | spec estimate | SYNC-018 (b)/(e) |
+| Deck `copies` | typical ≈ 2 KB, worst ≈ 15 KB | spec estimate | SPEC-015 COPY-106 via SYNC-018 (b): map `cardKey` → map `CopyKey` → int; copy keys ≈ 17 B each (8 + 1 + 8, item rules above) |
+| Deck document, worst case | ≈ 456 KB (shorter names) / ≈ 521 KB (measured, long names) | estimate / measured | both under 1 MiB (fact 3) and the 700 KB level (SYNC-123) |
+| Deck document, typical | ≈ 3.7 KB + 2 KB + up to 8 KB ≈ 14 KB | spec estimate | SYNC-018 (e) |
+| `state/folders` at heavy use | ≈ 2,400 placements ≈ 300 KB | spec estimate | 1,200 cards in 2 folders each; ≈ 105 B per placement + ≈ 17 B per copy key (SYNC-020). COPY-106's older estimate was ≈ 200 KB |
+| `state/folders` at the cap | 6,000 placements ≈ **780 KB** (≈ 130 B each) | spec estimate, **not measured** | above SYNC-123's 700 KB level, under 1 MiB (1,048,576 B, fact 3). The builder was asked to measure it as `locks-size.spec.ts` did; no result found in this refresh |
+| `state/wishlist` at the cap | 2,000 entries ≈ **430 KB** | spec estimate, `unverified` (the spec says so) | ≈ 125 B per entry + ≈ 44 B per contributing deck, 2 decks each ≈ 213 B × 2,000 = 426 KB (SYNC-021, WISH-093) |
+
+### Storage per account (estimates, inputs shown)
+Firestore counts stored size as document names + field names + values + 32 B per document, **plus index entries** (facts 6 and 7). The
+figures below keep the per-profile numbers of "Per user" above and add the four new items; the old totals already include ≈ 400 B of `syncedAt` index per document.
+Index entries: with the exemptions below, only `syncedAt` is indexed, so each new `state` document adds ≈ 400 B, and each deck ≈ 400 B (already in the old figures).
+
+| Profile | Old total (above) | + deck `history` and `copies` | + `state/folders` | + `state/wishlist` | **New total (estimate)** |
+|---|---|---|---|---|---|
+| Realistic (10 decks) | ≈ 102 KB | 10 × (8 + 2) KB = 100 KB | ≈ 15 KB (assumed, a few hundred placements: **my assumption, not a spec figure**) | ≈ 3 KB (assumed ≈ 15 entries × 213 B) | **≈ 220 KB** (SPEC-010 gives ≈ 220 KB) |
+| Heavy (100 decks) | ≈ 710 KB | 100 × 10 KB = 1,000 KB | ≈ 300 KB (SYNC-020 heavy case) | ≈ 100 KB (assumed ≈ 470 entries; **my assumption**) | **≈ 2.1 MB** (SPEC-010 says ≈ 2 MB) |
+
+The history term assumes a **full 15-version window on every deck**, so these are upper bounds for the profile (SYNC-018 (e) says the same).
+
+**Accounts per 1 GiB** (2^30 = 1,073,741,824 B; the free storage quota is 1 GiB, fact 1, quotas and pricing pages, as of 2026-12-01):
+- realistic: 2^30 / 220 KB ≈ **4,900** (220,000 B) to 4,800 (220 KiB)
+- heavy: 2^30 / 2.1 MB ≈ **510** (2,100,000 B)
+- 90 / 10 mix: 0.9 × 220 + 0.1 × 2,100 = 408 KB; 2^30 / 408,000 B ≈ **2,630** (≈ 2,600 if KB means KiB). SPEC-010 Open question 21 (e) says ≈ 2,700 (0.9 × 220 + 0.1 × 2,000 = 398 KB gives ≈ 2,700). The two agree within the rounding of the inputs; **estimate**, to be replaced when the builder measures real accounts.
+- Storage counts every account, active or not (as before). The 1 GiB is a quota on the whole database, not per user.
+- Worst-case single account (every cap full): `state/locks` 715 KB + `state/folders` 780 KB + `state/wishlist` 430 KB + `state/tags` 616 KB + `state/collection` 485 KB + decks. I did not total this: the caps are not meant to coincide and the spec states no such case.
+
+Blaze threshold in Decision 1 ("≈ 4,000 accounts") now sits **above** the free storage capacity (≈ 2,600 to 2,700 at the 90 / 10 mix), so storage, not daily reads or writes, becomes the first limit to approach on account count. This follows from the estimates above and should be re-checked once real accounts are measured.
+
+### Index exemption on a map field: does it cover the subfields? (official, as of 2026-12-01)
+**Yes.** Source: https://firebase.google.com/docs/firestore/query-data/index-overview (read 2026-12-01; page shows "Last updated 2026-12-01 UTC"):
+- By default Firestore indexes each map subfield recursively and also indexes the whole map value.
+- An exemption on a map field applies to its subfields: they inherit its setting. You can still set an exemption on a specific subfield, and if you delete a subfield's exemption it inherits its parent's (or the database-wide default).
+- The page advises exempting a large map or array field you do not query, because it can approach the 40,000-index-entries-per-document limit (also quotas page, fact 4; 8 MiB of index entries per document).
+- An exemption only affects the automatic single-field indexes; a manual composite index on the field still works.
+- Single-field configurations are capped at 200 without billing (1,000 with billing), counted per field path (one entry may hold several settings).
+
+For this app: one exemption each on `history`, `copies`, `placements`, `folders` and `entries` (and `cards`, `tags`, `assignments`, `locks` as before) covers all of their
+subfields, so no per-subfield exemption is needed. Because Firestore indexes map subfields, the map keys here (a `cardKey`, `<folderId>|<cardKey>`, a `deckId`) would
+otherwise each be an indexed field path, which is why the exemptions matter. Index-entry sizes follow fact 7. The same page does not say whether the exemption
+must be declared in `firestore.indexes.json` before the first write; the emulator does not enforce indexes. **`unverified`:** that an exemption on `history` actually keeps
+a 14-delta document under 40,000 entries has not been measured on a live database (the estimate of ≈ 42,000 entries without it is the spec-writer's, SYNC-018 (c)).
+Index-config limits and the "deleted subfield inherits parent" rule are from the same page. `firestore.indexes.json` lists the exemptions as `fieldOverrides`, as in "Indexes" above; I did not re-read that file in this task.
+The indexing page (https://firebase.google.com/docs/firestore/query-data/indexing) was also read and does not discuss map subfields.
+
+**Still `unverified` after this refresh:** the builder's measured size of `state/folders` and `state/wishlist`; the realistic and heavy folder and wishlist inputs
+above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
+
 ## For SPEC-010 SYNC-113 (H-070, as of 2026-11-26)
 - **Can be resolved, point (b):** replace "whether repeated identical lookups in one batch are billed once" with: "Firebase bills one read per
   dependent document even if the rules refer to it more than once (pricing page, 2026-11-26)." Caveat: that sentence is about
@@ -291,8 +360,8 @@ What makes the biggest difference: **debouncing saves** (each un-debounced +/−
   says so (the pricing page does not name `existsAfter()`; the rules reference only defines it as `getAfter(path) != null`).
   Keep the "1 billed read per created document, upper bound" wording.
 - **Stays `unverified`, part of (c):** whether `existsAfter()` counts toward the limit, and whether repeated lookups of one document count once
-  toward it. The docs are silent. Keep batches at 20 operations or fewer (the existing `PushChanges.batch` split) and 1 lookup per create,
-  so even 20 non-deduplicated lookups fit. The emulator could test the limit but not billing.
+  toward it. The docs are silent. Pushes now write one document at a time (SYNC-050 / SYNC-113, `PushChanges.batch` removed in H-077), so
+  1 lookup per create stays far under the limit; if batched writes return, keep them at 20 operations or fewer. The emulator could test the limit but not billing.
 - **Spec read figures:** a reopen is 3 reads (account check + 2 queries), matching this note's flows table now.
 
 ## Decisions for RJ

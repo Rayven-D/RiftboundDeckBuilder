@@ -1,0 +1,188 @@
+/**
+ * H-728 (SPEC-016 WISH-004, WISH-005, WISH-020, WISH-022, WISH-030, WISH-032, WISH-080…083; ACs 3, 14, 19): the
+ * Wishlist page on the generated test catalog with the gate open. The real-browser checks (tabs, sheet, dialog,
+ * Add cards) are `e2e/wishlist.e2e.ts`.
+ */
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject, of } from 'rxjs';
+import { routes } from '../../app.routes';
+import { CardData, CatalogResult } from '../../core/cards/card-data';
+import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
+import { MemoryBackend } from '../../core/storage/kv-backend';
+import { STORAGE_KEYS } from '../../core/storage/local-stores';
+import { provideTestStores } from '../../core/storage/testing/test-stores';
+import { provideOpenGate } from '../../core/sync/testing/open-gate';
+import { generateLargeSample } from '../../shared/collection/sample-data';
+import type { WishlistEntry } from '../../shared/storage/records';
+
+const sample = generateLargeSample(30);
+const cards = Object.values(sample.catalog.cards);
+
+interface Setup {
+  entries?: number;
+  catalogError?: boolean;
+  unreadable?: boolean;
+  /** 'phone' (< 40rem), 'tablet' (40–64rem) or 'desktop' (≥ 64rem, the default). */
+  width?: 'phone' | 'tablet' | 'desktop';
+}
+
+let stores: BrowserStores;
+let backend: MemoryBackend;
+
+async function setup(s: Setup = {}): Promise<RouterTestingHarness> {
+  backend = new MemoryBackend();
+  stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+  await stores.raw.collection.save(sample.collection);
+  for (const d of sample.decks ?? []) await stores.raw.decks.put(d);
+  if (s.entries) {
+    const entries: WishlistEntry[] = cards.slice(0, s.entries).map((c, i) => {
+      const at = new Date(Date.UTC(2026, 11, 1, 12, 0, 0) - i * 60_000).toISOString();
+      return { id: `w_spec0${i}`, cardKey: c.cardKey, printingId: c.defaultPrintingId, anyPrinting: true, want: i + 1, fromDecks: {}, createdAt: at, updatedAt: at };
+    });
+    await stores.raw.wishlist.save({ schemaVersion: 1, updatedAt: entries[0].updatedAt, entries });
+  }
+  if (s.unreadable) backend.set(STORAGE_KEYS.wishlist, JSON.stringify({ schemaVersion: 2, updatedAt: '', entries: [] }));
+  const cardData: Partial<CardData> = {
+    sourceChanged: new Subject<void>(),
+    loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog: sample.catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
+    loadBans: async () => null,
+  };
+  const width = s.width ?? 'desktop';
+  const matches = (q: string) => (q.includes('max-width') ? width === 'phone' : q.includes('min-width') ? width === 'desktop' : false);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes, withComponentInputBinding()),
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      provideTestStores(stores),
+      { provide: CardData, useValue: cardData },
+      provideOpenGate(),
+      { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: matches(q), breakpoints: {} }), isMatched: matches } },
+    ],
+  });
+  const harness = await RouterTestingHarness.create('/wishlist');
+  await settle(harness);
+  return harness;
+}
+
+async function settle(harness: RouterTestingHarness) {
+  for (let i = 0; i < 4; i++) {
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+const el = (h: RouterTestingHarness) => h.routeNativeElement as HTMLElement;
+const txt = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+describe('WishlistPage (H-728)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  it('WISH-080 / AC 19: no entries → "Your wishlist is empty" with Add cards; no count line, no search bar, no sidebar', async () => {
+    const h = await setup();
+    const e = el(h);
+    expect(txt(e.querySelector('app-empty-state h2'))).toBe('Your wishlist is empty');
+    expect(txt(e.querySelector('app-empty-state p'))).toBe("Add cards you're looking for, or add a deck's missing cards from the deck page.");
+    expect(txt(e.querySelector('app-empty-state button'))).toBe('Add cards');
+    expect(e.querySelector('#wish-count')).toBeNull();
+    expect(e.querySelector('app-card-search')).toBeNull();
+    expect(e.querySelector('aside')).toBeNull();
+    // WISH-004 (a): no floating button.
+    expect(e.querySelector('app-page-fab')).toBeNull();
+  });
+
+  it('WISH-083 / AC 19: an unreadable record (schemaVersion 2) → the banner, no tiles, Add cards unavailable; nothing written', async () => {
+    const h = await setup({ unreadable: true });
+    const e = el(h);
+    expect(txt(e.querySelector('[role="alert"]'))).toContain("Your wishlist couldn't be read.");
+    expect(e.querySelector('app-wishlist-tile')).toBeNull();
+    expect(e.querySelector('button.add-cards')!.getAttribute('aria-disabled')).toBe('true');
+    // Never overwritten.
+    expect(JSON.parse(backend.get(STORAGE_KEYS.wishlist)!)).toEqual({ schemaVersion: 2, updatedAt: '', entries: [] });
+  });
+
+  it('WISH-082 (a) / WISH-022: card data not loaded → the card-data banner; Add cards gives the COLL-090 reason', async () => {
+    const h = await setup({ entries: 2, catalogError: true });
+    const e = el(h);
+    expect(txt(e.querySelector('[role="alert"]'))).toContain("Card data couldn't load.");
+    expect(e.querySelector('app-wishlist-tile')).toBeNull();
+    const add = e.querySelector('button.add-cards')!;
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.getAttribute('title')).toBe("Card data couldn't load, so cards can't be added right now.");
+  });
+
+  it('WISH-004 / WISH-005 / WISH-032 (b) / AC 14: desktop: count line (polite status), tiles, first entry selected in the sidebar', async () => {
+    const h = await setup({ entries: 3 });
+    const e = el(h);
+    const count = e.querySelector('#wish-count')!;
+    expect(txt(count)).toBe('3 cards · 6 copies wanted');
+    expect(count.getAttribute('role')).toBe('status');
+    const tiles = Array.from(e.querySelectorAll('app-wishlist-tile button.tile'));
+    expect(tiles).toHaveLength(3);
+    expect(tiles[0].getAttribute('aria-label')).toBe(`${cards[0].name}, any printing, want 1`);
+    expect(tiles[0].getAttribute('aria-current')).toBe('true');
+    const aside = e.querySelector('aside')!;
+    expect(aside.getAttribute('aria-label')).toBe('Card details');
+    expect(aside.getAttribute('role')).toBeNull(); // complementary by element; not a dialog
+    expect(txt(aside.querySelector('h2'))).toBe(cards[0].name);
+    expect(Array.from(aside.querySelectorAll('h3')).map(txt)).toEqual(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+    // ✕ clears to the hint.
+    (aside.querySelector('button.clear') as HTMLButtonElement).click();
+    h.fixture.detectChanges();
+    expect(txt(e.querySelector('aside .hint'))).toBe('Select a card to see its details.');
+  });
+
+  it('WISH-040 / H-757: a Want press is heard once: the desktop sidebar value is not live (the count line speaks)',async () => {
+    const h = await setup({ entries: 3 });
+    const side = el(h).querySelector('aside app-wishlist-stepper .value')!;
+    expect(side.getAttribute('aria-live')).toBeNull();
+    const plus = el(h).querySelector('aside button[aria-label="Want one more"]') as HTMLButtonElement;
+    plus.click();
+    await settle(h);
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards · 7 copies wanted');
+    // Only the count line is a live region that changed: the sidebar holds none.
+    expect(el(h).querySelector('aside [aria-live]')).toBeNull();
+  });
+
+  it('H-757: the sidebar body is the scroll region (overflow auto) so its focusable controls scroll it by keyboard', async () => {
+    const h = await setup({ entries: 3 });
+    const body = el(h).querySelector('aside .sidebar-body') as HTMLElement;
+    expect(body).not.toBeNull();
+    expect(body.querySelectorAll('button, select, a[href]').length).toBeGreaterThan(0);
+  });
+
+  it('WISH-030: tablet and phone have no sidebar (a tile opens the dialog / sheet instead)', async () => {
+    const h = await setup({ entries: 2, width: 'tablet' });
+    expect(el(h).querySelector('aside')).toBeNull();
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
+  });
+
+  it('WISH-020 / WISH-081: a name search narrows the tiles and the count; no match shows the message with Clear all', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[1].name)}`);
+    await settle(h);
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(1);
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('1 card · 2 copies wanted');
+    await h.navigateByUrl('/wishlist?q=zzzz-no-such-card');
+    await settle(h);
+    expect(el(h).querySelector('app-wishlist-tile')).toBeNull();
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match these filters.');
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
+  });
+
+  it('WISH-006: ?sort=name orders by card name; an unknown sort falls back to Recently added', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl('/wishlist?sort=name');
+    await settle(h);
+    const names = Array.from(el(h).querySelectorAll('app-wishlist-tile .name')).map(txt);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })));
+    await h.navigateByUrl('/wishlist?sort=bogus');
+    await settle(h);
+    expect(Array.from(el(h).querySelectorAll('app-wishlist-tile .name')).map(txt)).toEqual(cards.slice(0, 3).map((c) => c.name));
+  });
+});

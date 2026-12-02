@@ -33,15 +33,36 @@ Owner: **builder** with RJ. Record agreed screens and design decisions here.
 | 2026-11-25 | [[Decks Review]] | H-255: built `/decks` and `/decks/:id` (H-060, H-254) at 1440 / 1024 / 768 / 390, light and dark. 2 blocking (deck tile focus ring clipped by `content-visibility`, phone targets < 44px), 7 should-fix, nice bundle; filed H-460…H-468; recommendations on H-392's six points |
 | 2026-11-25 | [[Critique H-202 Changelog]] | `/changelog` "What's new" (SPEC-012) + footer link + account menu item: no blockers; disc bullets (were circles), footer link focus padding, `aria-current` on the footer link; contrast all pass |
 | 2026-11-25 | [[Critique H-341 Deck Import Review]] | Import deck review step on `/decks` (H-253, built without a brief) + RJ's Evelynn and Kai'Sa lists: 1 blocker (a zone select shows another question's answer), focus lost on every step change, Save looks enabled when blocked, champion prompt says cards are "left out" when they go to the Main Deck, reason lines never shown; strings current → proposed; spec gaps S1–S7 (rune / `SP` codes, ` - ` subtitles, Legend question with an unresolved Legend). Builder items H-450…H-453 |
+| 2026-11-28 | [[Brief H-698 Card Dialog Mobile]] | RJ-requested: both card dialogs (Collection, Deck detail) become a full-height bottom sheet on phones: grab handle, rounded top, safe-area insets, head = handle + title + Close only, fixed head (fixes the -16 px sticky bug), one shared body rhythm and list-row style, deck Previous / Next in a bottom step bar, swipe-down from the head and system Back close it (RJ decisions), slide motion on tokens, focus the sheet on open; desktop unchanged |
 | 2026-11-25 | [[Brief H-245 H-246 H-247]] | RJ-requested: FAB docks above the footer (root cause: fixed FAB + reserve below the footer), slim footer (109/177 px → ~45/102), light/dark icon toggle in the header (no System; stored choice else OS), phone account as a 4th bottom tab with the theme toggle in the phone header's top-right corner. Spec H-244, builds H-245, H-246, H-247 |
+| 2026-11-28 | [[Brief H-733 Motion Fluidity]] | RJ-requested motion pass ("not too much, not too blocky"): principle, 15 measured findings (Card/List switch CLS 0.56 + 1,700px scroll jump, sheet link-out cut and double motion on Back, theme toggle split timing, footer jump on every route, chip width / filter row jumps), 15 specs on the existing tokens (View Transitions for footer, tab indicator, deck list, theme; Material zoom replaced; art fade; FAB label), reduced motion and performance rules, 20-point checklist. Build H-734 |
 | 2026-11-24 | [[Brief H-145]] | Brief for H-145 (SYNC-006 Return, AC 52): return path is `router.url` sent as the continue URL only, `safeReturnPath` (one leading `/`, same origin, else `/`), Firebase params stripped by name via the Router with `replaceUrl`, never follows `continueUrl`; "You're signed in." is a success notice fired in `signIn()` before the first-sign-in flow (later messages replace it, restore never shows it); focus stays at the document start |
+
+## Directions (drafts, ADR-0010)
+Design direction drafts written before the specs (RJ asked on 2026-11-28 to start the UI research early). The spec-writer reads them as input; the final briefs follow the specs.
+
+| Date | Note | Scope |
+|---|---|---|
+| 2026-11-28 | [[Direction H-706 Search and Deck Editor]] | Shared card search (`app-card-search`: name field, filter menus on desktop, Filters sheet on phones, removable chips), New deck / Edit cards, deck editor (search left, deck right; tabs on tablet; Add cards sheet on phones), live legality and format chips, draft + Save with an auto-fill notice, locked-deck notice, "Edited" chip. 11 open questions |
+| 2026-11-29 | [[Brief H-706 Search and Deck Editor]] | Final brief: Part A shared `app-card-search` on Collection (11-point checklist, builds H-710); Part B deck editor and New deck (13-point checklist, H-711); Part C version history and "new deck from a version" (H-712). Deck stats placement defers to Brief H-731 §5.2 |
+| 2026-11-29 | [[Brief H-707 Collection Folders]] | Final brief for H-723: location rail, folder header, New / Edit folder dialog, delete with Undo, tiles per place, card dialog "Where your copies are", Move dialog (only decks that need the card), Remove from folder vs Delete from collection, Select mode, tag-beats-folder lines; 12-point checklist |
+| 2026-11-29 | [[Brief H-708 Wishlist]] | Final brief for H-728 / H-729: five-cell phone bar (Events, `bookmark`), Wishlist page, one card-details content in sheet / tablet dialog / 22rem desktop sidebar, "Needed for" chip, Deck detail "Add missing to wishlist"; states, copy, motion, measured contrast |
+| 2026-11-29 | [[Brief H-731 Deck Stats Chart]] | Final brief for H-730: measured six-domain palette light and dark (each at least 3:1 on its surface; domain pairs told apart by patterns, gaps and names), bars + legend + stacked bar at 320–390 px, tooltip, placement at the top of Deck detail and the editor under the legality block, table disclosure |
+| 2026-11-28 | [[Direction H-707 Collection Folders]] | Location rail (desktop) / switcher (tablet, phone): Master collection, Not in a folder, In decks, folders; New folder dialog (Binder / Box / Top loader, Use for decks switch); Move dialog and multi-select; "Where your copies are" in the card dialog; tag-beats-folder line; folder-specific delete. 8 open questions |
+| 2026-11-28 | [[Direction H-708 Wishlist]] | Fifth phone tab (measured: "Tournaments" truncates at 360 px; recommends "Events" as the phone label), Wishlist page with full-colour tiles, "Want n" and a "Needed for <deck>" chip, desktop sidebar sharing the Deck detail panel shell, phone sheet from H-698, Add to wishlist on Deck detail, auto-update notice. 7 open questions |
 
 ## Design decisions
 See [[Design Direction]]: candidate visual directions awaiting RJ's choice, and the decisions taken in the H-009 scaffold.
 
 Routes: `/`, `/collection`, `/decks`, `/decks/:id`, `/tournaments`, `/styleguide`; `/import` is being removed and `/account` proposed ([[Brief H-175]]).
 
+- [[Dialog Conventions]]: the shared dialog shell, confirm dialog and sizes (RJ 2026-12-01, conventions *default, proposed*; spec text H-769).
+
 ## Engine
 Decks screens read the pure ownership engine in `web/src/app/core/decks/` (H-059): shared pool, lock
 checks, shortfalls, `computeDeckOwnership()` and `summarizeDeck()`. Types and notes:
 [[API Contracts]] → "Browser-side shared types". Components only render its output.
+
+- [[Collection Import Review H-270]]: review of the owned-cards import review step, confirmations and Undo (code-level; visual pass H-697).
+- [[Scrolling Guidance H-173]]: scrolling rules, targets and acceptance points for every card and deck list (measurements H-696).
+- [[Critique H-685]]: quick look at the H-188 Collection changes and H-753 rail motion (1440 and 390).

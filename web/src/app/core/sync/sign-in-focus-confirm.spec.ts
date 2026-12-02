@@ -231,10 +231,11 @@ describe('H-108 another device: ConfirmEmailDialog (SPEC-010 SYNC-006, SYNC-005,
     const filled = buttons(dlg).filter((b) => b.classList.contains('mat-mdc-unelevated-button'));
     expect(filled.map(text)).toEqual(['Finish sign-in']); // one filled button
     expect(button(dlg, 'Finish sign-in')!.disabled).toBe(true);
-    // Check (Playwright) fix 1: a fixed width so a long address fits; the phone cap is Material's panel CSS.
+    // Check (Playwright) fix 1: a fixed width so a long address fits (the shared small size, RJ 2026-12-01); the
+    // shared cap keeps it inside the window, and on phones AppDialog makes it a full-width sheet.
     const panel = dlg.closest<HTMLElement>('.cdk-overlay-pane')!;
     expect(panel.style.width).toBe('28rem');
-    expect(panel.style.maxWidth).toBe('');
+    expect(panel.style.maxWidth).toBe('calc(-2rem + 100vw)');
   });
 
   it('H-108 Finish: Finish sign-in signs in with the trimmed address', async () => {

@@ -291,6 +291,15 @@ describe('SPEC-005 summarizeDeck', () => {
     });
   });
 
+  it('OWN-155 (c): a 2v2 deck summary hides the legality line; the engine verdict stays as data', () => {
+    const v = build(deck, { 'Lightning Rush': 3 });
+    const std: FormatName = { id: 'standard', name: 'Standard' };
+    expect(summarizeDeck(deck, v, { verdict: 'legal', asOf: TODAY }, std).legalityShown).toBe(true);
+    const two = summarizeDeck({ ...deck, format: '2v2' }, v, { verdict: 'legal', asOf: TODAY }, { id: '2v2', name: '2v2' });
+    expect(two.legalityShown).toBe(false);
+    expect(two.legalityVerdict).toBe('legal');
+  });
+
   it('SHARE-051 unlocked complete deck is ready; partly available is partial; none available is none', () => {
     const filter = (owned: number) =>
       summarizeDeck(deck, build(deck, { 'Lightning Rush': owned }), null, null).ownershipFilter;
@@ -303,7 +312,7 @@ describe('SPEC-005 summarizeDeck', () => {
     const t: TournamentDeckSource = {
       kind: 'tournament',
       eventId: 'e',
-      eventName: 'Regional Championship: Europe',
+      eventName: 'Riftbound Regional Championship: Europe',
       eventStartDate: '2026-11-06',
       eventEndDate: '2026-11-08',
       region: 'EU',
@@ -315,10 +324,10 @@ describe('SPEC-005 summarizeDeck', () => {
       addedAt: '2026-11-20T00:00:00Z',
     };
     expect(sourceLine({ ...deck, source: t })).toBe(
-      '1st, Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026',
+      '1st, Riftbound Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026',
     );
     expect(sourceLine({ ...deck, source: { ...t, eventEndDate: '2026-11-06' } })).toBe(
-      '1st, Regional Championship: Europe · Nov 6, 2026',
+      '1st, Riftbound Regional Championship: Europe · Nov 6, 2026',
     );
     expect(
       sourceLine({ ...deck, source: { kind: 'user', text: null, url: 'https://x.test' } }),

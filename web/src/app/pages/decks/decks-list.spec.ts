@@ -4,6 +4,7 @@
  * (MemoryBackend) and a stubbed card catalog. Gate open; the gate itself (L1) is pages/gated-pages.spec.ts.
  */
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -13,7 +14,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { CardData, CatalogResult } from '../../core/cards/card-data';
 import { nameKey } from '../../core/cards/name-key';
-import type { BanListFile, UserDeck } from '../../core/decks';
+import type { BanListFile, CollectionCatalogView, UserDeck } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
+import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK } from '../../shared/deck-detail/format-fixtures';
 import { lock, makeCatalog, makeDeck } from '../../core/decks/engine-fixtures';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
@@ -49,6 +52,10 @@ interface Setup {
   collection?: 'newer';
   catalog?: 'error';
   bans?: BanListFile | null;
+  /** H-748: SPEC-002 data (ban list and formats); default: not loaded. */
+  legality?: LegalityData | null;
+  /** H-748: the catalog the page loads (default CATALOG). */
+  catalogView?: CollectionCatalogView;
   url?: string;
   /** L2: the deck read waits for this promise (the page stays in its loading state until it settles). */
   hold?: Promise<void>;
@@ -75,10 +82,10 @@ async function setup(s: Setup = {}) {
     STORAGE_KEYS.collection,
     JSON.stringify({ schemaVersion: s.collection === 'newer' ? 9 : 1, updatedAt: '2026-11-23T00:00:00Z', catalogVersion: '0.3+test', cards }),
   );
-  if (s.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+  if (s.locks === 'newer') backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
   else if (s.locks) backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 2, updatedAt: 'x', locks: s.locks }));
   let failing = s.catalog === 'error';
-  const result = (): CatalogResult => (failing ? { status: 'error' } : { status: 'ok', catalog: CATALOG });
+  const result = (): CatalogResult => (failing ? { status: 'error' } : { status: 'ok', catalog: s.catalogView ?? CATALOG });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
     loadCatalog: async () => result(),
@@ -86,7 +93,8 @@ async function setup(s: Setup = {}) {
       failing = false;
       return result();
     },
-    loadBans: async () => s.bans ?? null,
+    loadBans: async () => s.bans ?? s.legality?.bans ?? null,
+    loadLegalityData: async () => s.legality ?? null,
   };
   TestBed.configureTestingModule({
     providers: [
@@ -265,6 +273,32 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     expect(own.slice(0, 2)).toEqual(['app-deck-status-chip', 'app-lock-badge']);
   });
 
+  it('SPEC-005 OWN-004 / OWN-149 / OWN-006 (H-748): tiles carry the SPEC-002 verdict of the main format of the deck, as Deck detail does, and the Legality filter follows it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-28T12:00:00'));
+    try {
+      const two = { ...FORMAT_DECK, id: id(8), name: 'Two v two', format: '2v2' as const };
+      const std = { ...FORMAT_DECK, id: id(7), name: 'Standard one' };
+      const { el } = await setup({ decks: [std, two], legality: FORMAT_DATA, catalogView: FORMAT_CATALOG, url: '/decks?legality=illegal' });
+      expect(text(tileOf(el, 'Standard one').querySelector('.legality'))).toBe('Not legal in Standard today');
+      expect(el.querySelectorAll('app-deck-tile')).toHaveLength(1); // the 2v2 deck has no shown verdict (OWN-155 (d))
+    } finally {
+      vi.useRealTimers();
+    }
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-28T12:00:00'));
+    try {
+      TestBed.resetTestingModule();
+      const two = { ...FORMAT_DECK, id: id(8), name: 'Two v two', format: '2v2' as const };
+      const { el } = await setup({ decks: [two], legality: FORMAT_DATA, catalogView: FORMAT_CATALOG });
+      // OWN-155 (c): a 2v2 deck's tile shows no legality line and no ban flag.
+      expect(tileOf(el, 'Two v two').querySelector('.legality')).toBeNull();
+      expect(tileOf(el, 'Two v two').querySelector('.ban')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('SPEC-005 AC 26 tournament tile: source line, player, legality, ban flags, Updated date; the whole tile is one link', async () => {
     const t: UserDeck = {
       ...makeDeck(id(5), 'Kennen: ASC Evansrhim (1st, Regional Championship: Europe)', {
@@ -292,7 +326,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     const tile = tileOf(el, t.name);
     expect(text(tile.querySelector('.source'))).toBe('1st, Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026');
     expect(text(tile.querySelector('.pilot'))).toBe('ASC Evansrhim');
-    // No SPEC-002 legality engine in web/ yet: OWN-004 "Not fully checked" (never a legal colour or icon).
+    // No SPEC-002 data loaded in this setup: OWN-004 "Not fully checked" (never a legal colour or icon).
     expect(text(tile.querySelector('.legality'))).toBe('Not fully checked');
     expect(Array.from(tile.querySelectorAll('.ban')).map(text)).toEqual(['1 banned card', '1 card banned from Dec 15, 2999']);
     expect(text(tile.querySelector('.updated'))).toBe('Updated Nov 20, 2026');
@@ -542,7 +576,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(text(tileOf(el, 'Ray Deck').querySelector('.copies'))).toBe('3 of 3 copies available');
     expect(tiles().some((t) => text(t.querySelector('app-lock-badge')) !== '')).toBe(false);
     expect(el.querySelector('.lock-select')!.getAttribute('aria-disabled')).toBe('true');
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
   });
 
   it('L7 / OWN-063 card data not loaded: "Card data not loaded" with Try again; tiles "Ownership unavailable", deck mark', async () => {

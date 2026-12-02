@@ -1,5 +1,6 @@
 import { nameKey, nameLookup } from '../cards/name-key';
-import { banListFor, bannedSet, orderedWaves } from '../decks/ban-status';
+import { banListFor, bannedSet, listCovers, orderedWaves } from '../decks/ban-status';
+import type { BannedName } from '../decks/ban-status';
 import type { CollectionCatalogView, UserDeck } from '../decks/types';
 import { RULES, type ResolvedEntry, type RuleContext } from './rules';
 import type {
@@ -20,9 +21,17 @@ import type {
 /** LEGAL-C10 stub: SPEC-001 CARD-044 has no SAMPLE marker yet (BLOCKED, H-020), so no printing is SAMPLE. */
 export const NO_SAMPLE_MARKER = (): boolean => false;
 
-/** LEGAL-R05: only official, supported formats are evaluated. `2v2` has ban data only and no `FormatDef`. */
+/**
+ * LEGAL-R05 / LEGAL-F01: only official, supported formats are evaluated (`standard` and `2v2`). LEGAL-F03: a format
+ * with `setsSameAs` is returned with that format's `sets` and `excludedSets` (one source of truth, so a rotation edit
+ * applies to both); a missing target, or a target that itself uses `setsSameAs`, makes the format unusable (null).
+ */
 export function supportedFormat(formats: FormatsFile, id: string): FormatDef | null {
-  return formats.formats.find((f) => f.id === id && f.official && f.supported) ?? null;
+  const def = formats.formats.find((f) => f.id === id && f.official && f.supported) ?? null;
+  if (!def?.setsSameAs) return def;
+  const target = formats.formats.find((f) => f.id === def.setsSameAs);
+  if (!target || target.setsSameAs) return null;
+  return { ...def, sets: target.sets, excludedSets: target.excludedSets };
 }
 
 /** LEGAL-R04: `illegal` if any `error`, else `incomplete` if any rule is `not_evaluated`, else `legal`. Warnings never count. */
@@ -35,7 +44,7 @@ export function verdictOf(rules: readonly RuleResult[]): LegalityResult['verdict
 const resolvers = new WeakMap<object, (name: string) => string | null>();
 
 /** LEGAL-019: a name resolves only when the SPEC-001 lookup (CARD-033/034, no aliases) finds exactly one `cardKey`. */
-function resolverFor(catalog: LegalityCatalog): (name: string) => string | null {
+export function resolverFor(catalog: LegalityCatalog): (name: string) => string | null {
   let r = resolvers.get(catalog.cards);
   if (!r) {
     const find = nameLookup(Object.keys(catalog.cards));
@@ -58,7 +67,7 @@ function upcomingBans(bans: BanListFile, req: Required<Pick<LegalityRequest, 'fo
   const out: UpcomingBan[] = [];
   const seen = new Set<string>();
   for (const w of orderedWaves(list)) {
-    if (!(w.announced <= req.asOf && req.asOf < w.effective)) continue;
+    if (w.datesArePlaceholder || !(w.announced <= req.asOf && req.asOf < w.effective)) continue;
     const changes = [
       ...w.remove.map((e) => ({ e, change: 'unban' as const })),
       ...w.add.map((e) => ({ e, change: 'ban' as const })),
@@ -87,7 +96,8 @@ export function evaluateLegality(
   formats: FormatsFile,
 ): LegalityResult {
   const format = supportedFormat(formats, request.format);
-  if (!format) throw new Error(`Format not offered: ${request.format}`);
+  // LEGAL-F01 / LEGAL-F07: any other id (sealed, draft, 2v2-sealed, free-for-all, …) is invalid input, never evaluated.
+  if (!format) throw new Error(`Invalid input: format not offered: ${String(request.format)}`);
   const region = request.region ?? 'global';
   const { deck, asOf } = request;
   const resolve = resolverFor(catalog);
@@ -106,8 +116,12 @@ export function evaluateLegality(
     ...list('runes', deck.runes),
     ...list('battlefields', deck.battlefields),
   ];
-  const banned = bannedSet(bans, request.format, region, asOf);
-  const ctx: RuleContext = { entries, legend, champion, deckRules: format.deckRules, format, region, asOf, catalog, banned };
+  // LEGAL-F05 (a): a list that does not cover asOf (2v2 before 2026-11-23) is not evaluated: no bans, no upcoming bans.
+  const banList = banListFor(bans, request.format, region);
+  const covered = listCovers(banList, asOf);
+  const banned = covered ? bannedSet(bans, request.format, region, asOf) : new Map<string, BannedName>();
+  const banCoveredFrom = covered ? null : (banList?.coveredFrom ?? null);
+  const ctx: RuleContext = { entries, legend, champion, deckRules: format.deckRules, format, region, asOf, catalog, banned, banCoveredFrom };
   const rules = RULES.map((rule) => rule(ctx));
   const sum = (zone: Zone) => entries.filter((e) => e.zone === zone).reduce((n, e) => n + e.qty, 0);
   const names = new Map<string, string>();
@@ -122,7 +136,9 @@ export function evaluateLegality(
     catalogVersion: catalog.catalogVersion,
     counts: { main: sum('champion') + sum('main'), sideboard: sum('sideboard'), runes: sum('runes'), battlefields: sum('battlefields') },
     rules,
-    upcomingBans: upcomingBans(bans, { format: request.format, region, asOf }, names, banned),
+    upcomingBans: covered ? upcomingBans(bans, { format: request.format, region, asOf }, names, banned) : [],
+    // LEGAL-T04 v0.8.1: the single-2v2-deck notice is shelved by RJ (2026-11-28); nothing is emitted.
+    notices: [],
   };
 }
 

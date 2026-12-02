@@ -5,7 +5,14 @@ import type { BanKind, BanListFile, FormatsFile, LegalityCatalog } from './types
 /** One finding of the data check. `error`s block publishing the data; `warning`s are reported only. */
 export interface DataIssue {
   severity: 'error' | 'warning';
-  code: 'unofficial-source' | 'set-code-case' | 'set-status-mismatch' | 'ban-name-unresolved' | 'ban-kind-mismatch' | 'bad-date';
+  code:
+    | 'unofficial-source'
+    | 'set-code-case'
+    | 'set-status-mismatch'
+    | 'ban-name-unresolved'
+    | 'ban-kind-mismatch'
+    | 'bad-date'
+    | 'sets-same-as';
   message: string;
 }
 
@@ -27,10 +34,16 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * `data/formats.json` check: LEGAL-C08 (a `legalFrom` needs an official Riot `sourceUrl`), LEGAL-C06 (set codes in upper
  * case), dates as `YYYY-MM-DD` (LEGAL-B12), and with a catalog LEGAL-C09 `set-status-mismatch` warnings.
+ * v0.8 (LEGAL-F03): a `setsSameAs` target must exist and must not itself use `setsSameAs`.
  */
 export function checkFormats(file: FormatsFile, catalog?: LegalityCatalog, today?: string): DataIssue[] {
   const out: DataIssue[] = [];
   for (const f of file.formats) {
+    if (f.setsSameAs) {
+      const target = file.formats.find((t) => t.id === f.setsSameAs);
+      if (!target) out.push({ severity: 'error', code: 'sets-same-as', message: `${f.id}: setsSameAs "${f.setsSameAs}" is not a format in the file (LEGAL-F03).` });
+      else if (target.setsSameAs) out.push({ severity: 'error', code: 'sets-same-as', message: `${f.id}: setsSameAs "${f.setsSameAs}" itself uses setsSameAs (LEGAL-F03).` });
+    }
     for (const [region, sets] of Object.entries(f.sets)) {
       for (const s of sets) {
         const where = `${f.id}/${region}/${s.code}`;
@@ -73,6 +86,9 @@ const KIND_CATEGORY: Readonly<Record<BanKind, (category: string) => boolean>> = 
 export function checkBanList(file: BanListFile, catalog?: LegalityCatalog): DataIssue[] {
   const out: DataIssue[] = [];
   for (const list of file.lists) {
+    if (list.coveredFrom !== undefined && !ISO_DATE.test(list.coveredFrom)) {
+      out.push({ severity: 'error', code: 'bad-date', message: `${list.format}/${list.region}: coveredFrom ${list.coveredFrom} is not YYYY-MM-DD.` });
+    }
     for (const w of list.waves) {
       const where = `${list.format}/${list.region}/${w.id}`;
       for (const d of [w.announced, w.effective]) {

@@ -15,11 +15,8 @@ import {
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialogActions,
   MatDialogClose,
-  MatDialogContent,
   MatDialogRef,
-  MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -28,6 +25,7 @@ import type { AuthProviderInfo } from '../../shared/sync/sync-types';
 import { MESSAGES } from '../../shared/sync/sync-engine';
 import { unsyncedWarning } from '../../shared/sync/status-text';
 import { Icon } from '../../shared/icon';
+import { DialogShell } from '../../shared/dialog/dialog-shell';
 
 /**
  * SPEC-010 dialogs: sign in (SYNC-003, SYNC-006), sign out (SYNC-090), delete account (SYNC-095). There is
@@ -74,9 +72,7 @@ export const AGE_LINE = 'For ages 16 and over.';
 @Component({
   selector: 'app-sign-in-dialog',
   imports: [
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
+    DialogShell,
     MatDialogClose,
     MatButton,
     MatFormField,
@@ -85,8 +81,7 @@ export const AGE_LINE = 'For ages 16 and over.';
     Icon,
   ],
   template: `
-    <h2 mat-dialog-title>Sign in</h2>
-    <mat-dialog-content>
+    <app-dialog-shell title="Sign in">
       <p>{{ intro }}</p>
       @if (!data.online) {
         <p class="note" role="status">{{ offline }}</p>
@@ -178,10 +173,10 @@ export const AGE_LINE = 'For ages 16 and over.';
         <a href="/privacy" target="_blank" rel="noopener" [attr.aria-describedby]="newTabId">Privacy notice</a>
         <span class="visually-hidden" [id]="newTabId">Opens in a new tab.</span>
       </p>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Close</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" mat-dialog-close>Close</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .providers { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
@@ -365,10 +360,9 @@ let confirmEmailSeq = 0;
  */
 @Component({
   selector: 'app-confirm-email-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, MatFormField, MatLabel, MatInput],
+  imports: [DialogShell, MatDialogClose, MatButton, MatFormField, MatLabel, MatInput],
   template: `
-    <h2 mat-dialog-title>Finish signing in</h2>
-    <mat-dialog-content>
+    <app-dialog-shell title="Finish signing in">
       <p>{{ text }}</p>
       <!-- novalidate: canFinish() is the only check. Enter submits through the form's default button
            (Finish sign-in, linked by the form attribute), so with no '@' it does nothing. -->
@@ -378,11 +372,11 @@ let confirmEmailSeq = 0;
           <input matInput type="email" autocomplete="email" required (input)="onEmail($event)" />
         </mat-form-field>
       </form>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="submit" [attr.form]="formId" [disabled]="!canFinish()">Finish sign-in</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" mat-dialog-close>Cancel</button>
+        <button matButton="filled" type="submit" [attr.form]="formId" [disabled]="!canFinish()">Finish sign-in</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .field { width: 100%; }
@@ -427,10 +421,9 @@ export const SIGN_OUT_TEXT =
  */
 @Component({
   selector: 'app-sign-out-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton],
+  imports: [DialogShell, MatDialogClose, MatButton],
   template: `
-    <h2 mat-dialog-title>Sign out?</h2>
-    <mat-dialog-content>
+    <app-dialog-shell title="Sign out?" [stackActions]="!!warning()">
       @if (warning(); as w) {
         <p class="warning" role="alert">{{ w }}</p>
       }
@@ -439,21 +432,21 @@ export const SIGN_OUT_TEXT =
       @if (!data.online()) {
         <p class="note" role="status">{{ offline }}</p>
       }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end" [class.stack]="!!warning()">
-      <button #cancelButton matButton type="button" mat-dialog-close>Cancel</button>
-      @if (warning()) {
-        <button matButton="outlined" type="button" [disabled]="disabled()" [mat-dialog-close]="true">Sign out anyway</button>
-        <!-- disabledInteractive: it has focus when it disables, so focus must not drop to body (guarded in syncNow). -->
-        <button matButton="filled" type="button" class="sync" [disabled]="disabled()" disabledInteractive (click)="syncNow()">
-          {{ syncing() ? 'Syncing…' : 'Sync now' }}
-        </button>
-      } @else {
-        <button #signOutButton matButton="filled" type="button" [disabled]="disabled()" [mat-dialog-close]="true">
-          Sign out
-        </button>
-      }
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button #cancelButton matButton type="button" mat-dialog-close>Cancel</button>
+        @if (warning()) {
+          <button matButton="outlined" type="button" [disabled]="disabled()" [mat-dialog-close]="true">Sign out anyway</button>
+          <!-- disabledInteractive: it has focus when it disables, so focus must not drop to body (guarded in syncNow). -->
+          <button matButton="filled" type="button" class="sync" [disabled]="disabled()" disabledInteractive (click)="syncNow()">
+            {{ syncing() ? 'Syncing…' : 'Sync now' }}
+          </button>
+        } @else {
+          <button #signOutButton matButton="filled" type="button" [disabled]="disabled()" [mat-dialog-close]="true">
+            Sign out
+          </button>
+        }
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .note { color: var(--color-text-muted); }
@@ -463,12 +456,8 @@ export const SIGN_OUT_TEXT =
     .warning + .explanation { margin-top: 0; }
     /* "Syncing…" and "Sync now" fit in one width, so the row doesn't shift (as .send, H-106). */
     .sync { min-width: 7.5rem; }
-    /* H-122: three actions don't fit on a phone row: stack them full width in DOM order (Cancel on top,
-       Sync now last, nearest the thumb). The plain two-button state stays a row. */
-    @media (max-width: 40rem) {
-      .stack { flex-direction: column; align-items: stretch; gap: var(--space-2); }
-      .stack .mat-mdc-button-base { margin: 0; }
-    }
+    /* H-122: three actions don't fit on a phone row, so the shell stacks them (stackActions) while the warning shows;
+       the plain two-button state stays a row. */
   `,
 })
 export class SignOutDialog {
@@ -545,13 +534,12 @@ let deleteDialogSeq = 0;
  */
 @Component({
   selector: 'app-delete-account-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, MatFormField, MatLabel, MatInput],
+  imports: [DialogShell, MatDialogClose, MatButton, MatFormField, MatLabel, MatInput],
   template: `
-    <h2 mat-dialog-title>Delete your Rift Builder account?</h2>
-    <mat-dialog-content>
+    <app-dialog-shell title="Delete your Rift Builder account?">
       <p>
-        This deletes your account and the collection, tags, decks and locks saved in it, including the copy on
-        this device and on every other device that syncs it. This can't be undone.
+        This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it,
+        including the copy on this device and on every other device that syncs it. This can't be undone.
       </p>
       @if (signInFirst) {
         <!-- Plain body text, no role or live region: it is there from the start (Brief decisions 3-4). -->
@@ -562,19 +550,19 @@ let deleteDialogSeq = 0;
           <input matInput autocomplete="off" [value]="typed()" (input)="onType($event)" />
         </mat-form-field>
       }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-      @if (signInFirst) {
-        <button matButton="filled" type="button" [attr.aria-describedby]="stepId" [mat-dialog-close]="'sign-out'">
-          Sign out
-        </button>
-      } @else {
-        <button matButton="filled" type="button" class="danger" [disabled]="typed() !== 'delete'" (click)="confirm()">
-          Delete account
-        </button>
-      }
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton type="button" mat-dialog-close>Cancel</button>
+        @if (signInFirst) {
+          <button matButton="filled" type="button" [attr.aria-describedby]="stepId" [mat-dialog-close]="'sign-out'">
+            Sign out
+          </button>
+        } @else {
+          <button matButton="filled" type="button" class="danger" [disabled]="typed() !== 'delete'" (click)="confirm()">
+            Delete account
+          </button>
+        }
+      </ng-container>
+    </app-dialog-shell>
   `,
 })
 export class DeleteAccountDialog {

@@ -2,12 +2,25 @@ import {
   DECK_ID_PATTERN,
   DECK_LIST_ZONES,
   DECK_SOURCE_FORMATS,
+  FOLDER_ICONS,
+  FOLDER_ID_PATTERN,
   FORMAT_IDS,
   LIMITS,
   TAG_COLOURS,
+  WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
-import type { CloudAssignment, CloudCard, CloudLock, CloudTag, DeckDoc } from './sync-types';
+import { validForkedFrom, validHistory } from '../deck-history/history-shape';
+import type {
+  CloudAssignment,
+  CloudCard,
+  CloudFolder,
+  CloudLock,
+  CloudPlacement,
+  CloudTag,
+  CloudWishlistEntry,
+  DeckDoc,
+} from './sync-types';
 
 /**
  * SYNC-047: the client checks each pulled item against SYNC-013…018 and the SPEC-003/006/007 limits,
@@ -57,6 +70,55 @@ export function validLock(v: unknown): v is CloudLock {
   return isObj(v) && isTime(v['updatedAt']) && (v['lockedAt'] === null || isTime(v['lockedAt']));
 }
 
+/** SYNC-020 / SYNC-047: a folder id key of `state/folders` (`f_` + 6 characters, COPY-100). */
+export const validFolderId = (id: string): boolean => FOLDER_ID_PATTERN.test(id);
+
+export function validFolder(v: unknown): v is CloudFolder {
+  if (!isObj(v) || !isTime(v['updatedAt'])) return false;
+  if (v['deleted'] === true) return Object.keys(v).length === 2;
+  return (
+    typeof v['name'] === 'string' &&
+    v['name'].trim().length >= 1 &&
+    v['name'].length <= LIMITS.maxFolderName &&
+    FOLDER_ICONS.includes(v['icon'] as never) &&
+    typeof v['useForDecks'] === 'boolean' &&
+    isTime(v['createdAt'])
+  );
+}
+
+/** A copy-count map (`CopyKey` → integer ≥ 1), as in a placement's `c` and a deck's `copies` entry (COPY-004). */
+const validCopyCounts = (v: unknown): boolean =>
+  isObj(v) && Object.entries(v).every(([k, n]) => k.length > 0 && isInt(n, 1, LIMITS.maxCardQuantity));
+
+/** SYNC-020: a placement key `<folderId>|<cardKey>` and its value `{ c, t }` (`c: {}` = the tombstone). */
+export function validPlacement(key: string, v: unknown): v is CloudPlacement {
+  if (!validFolderId(key.slice(0, 8)) || key[8] !== '|' || key.length < 10) return false;
+  return isObj(v) && isTime(v['t']) && validCopyCounts(v['c']);
+}
+
+/** SYNC-021 / SYNC-047: an entry id key of `state/wishlist` (`w_` + 6 characters, WISH-090). */
+export const validWishlistEntryId = (id: string): boolean => WISHLIST_ENTRY_ID_PATTERN.test(id);
+
+/**
+ * SYNC-021 / SYNC-047: a wishlist entry (`want` 1..99, `fromDecks` deckId → integer ≥ 1 with Σ ≤ want) or the
+ * tombstone `{ deleted: true, updatedAt }`.
+ */
+export function validWishlistEntry(v: unknown): v is CloudWishlistEntry {
+  if (!isObj(v) || !isTime(v['updatedAt'])) return false;
+  if (v['deleted'] === true) return Object.keys(v).length === 2;
+  const from = v['fromDecks'];
+  if (!isObj(from) || !Object.values(from).every((n) => isInt(n, 1, 99))) return false;
+  const fromSum = (Object.values(from) as number[]).reduce((s, n) => s + n, 0);
+  return (
+    isStr(v['cardKey'], 1, 500) &&
+    isStr(v['printingId'], 1, 200) &&
+    typeof v['anyPrinting'] === 'boolean' &&
+    isInt(v['want'], 1, 99) &&
+    fromSum <= (v['want'] as number) &&
+    isTime(v['createdAt'])
+  );
+}
+
 function validDeckCard(v: unknown): boolean {
   return isObj(v) && isStr(v['cardKey'], 1, 500) && typeof v['name'] === 'string' && isInt(v['qty'], 1, LIMITS.maxDeckQty);
 }
@@ -83,6 +145,14 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
     if (!Array.isArray(list) || list.length > LIMITS.maxDeckEntries || !list.every(validDeckCard)) return false;
   }
   if (v['duplicatedFrom'] !== undefined && typeof v['duplicatedFrom'] !== 'string') return false;
+  if (v['cardsEditedAt'] !== undefined && !isTime(v['cardsEditedAt'])) return false;
+  // H-712: SYNC-047 checks what the rules can't (SYNC-112: they check only history.current).
+  if (v['forkedFrom'] !== undefined && !validForkedFrom(v['forkedFrom'])) return false;
+  if (v['history'] !== undefined && !validHistory(v['history'])) return false;
+  // SYNC-018 (a) v0.22: COPY-101 copies (cardKey → CopyKey → integer ≥ 1) and their change time.
+  const copies = v['copies'];
+  if (copies !== undefined && (!isObj(copies) || !Object.values(copies).every(validCopyCounts))) return false;
+  if (v['copiesUpdatedAt'] !== undefined && !isTime(v['copiesUpdatedAt'])) return false;
   const removed = v['importRemovedLines'];
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;
   const cards = deckCards(v as unknown as Parameters<typeof deckCards>[0]);

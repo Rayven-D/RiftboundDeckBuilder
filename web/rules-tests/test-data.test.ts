@@ -30,11 +30,30 @@ const collectionDoc = () => ({
 });
 const deckDoc = (i: number) => {
   const d = deckToDoc(plan.decks[i]);
-  return { ...d, createdAt: Timestamp.fromMillis(d.createdAt), updatedAt: Timestamp.fromMillis(d.updatedAt), syncedAt: serverTimestamp() };
+  return {
+    ...d,
+    createdAt: Timestamp.fromMillis(d.createdAt),
+    updatedAt: Timestamp.fromMillis(d.updatedAt),
+    copiesUpdatedAt: Timestamp.fromMillis(d.copiesUpdatedAt!),
+    syncedAt: serverTimestamp(),
+  };
 };
 const locksDoc = () => ({
   ...meta(),
   locks: Object.fromEntries(plan.locks.locks.map((l) => [l.deckId, { lockedAt: Timestamp.fromDate(new Date(l.lockedAt)), updatedAt: T }])),
+});
+
+const foldersDoc = () => ({
+  ...meta(),
+  folders: Object.fromEntries(
+    plan.folders.folders.map((f) => [f.id, { name: f.name, icon: f.icon, useForDecks: f.useForDecks, createdAt: T, updatedAt: MS }]),
+  ),
+  placements: Object.fromEntries(
+    Object.entries(plan.folders.placements).flatMap(([id, cards]) =>
+      Object.entries(cards).map(([k, c]) => [`${id}|${k}`, { c: { ...c }, t: MS }]),
+    ),
+  ),
+  copiesMigratedAt: T,
 });
 
 let env: RulesTestEnvironment;
@@ -56,26 +75,35 @@ beforeEach(async () => {
 });
 
 describe('SPEC-013 AC 14 test data under the unchanged rules (H-205)', () => {
-  it('TEST-030 / AC 14 the Large load (test-data-5000, 1,667 cards, reserved deck ids, 2 locks) is accepted for the owner', async () => {
+  it('TEST-030 / AC 14 the Large load (test-data-5000, 1,667 cards, reserved deck ids with copies, 2 locks, 2 folders) is accepted for the owner', async () => {
     expect(Object.keys(collectionDoc().cards)).toHaveLength(1667);
     expect(plan.decks.map((d) => d.id)).toEqual([...TEST_DECK_IDS]);
     const f = db(UID);
     for (let i = 0; i < 3; i++) await assertSucceeds(setDoc(doc(f, `users/${UID}/decks/${TEST_DECK_IDS[i]}`), deckDoc(i)));
     await assertSucceeds(setDoc(doc(f, `users/${UID}/state/collection`), collectionDoc()));
     await assertSucceeds(setDoc(doc(f, `users/${UID}/state/locks`), locksDoc()));
+    await assertSucceeds(setDoc(doc(f, `users/${UID}/state/folders`), foldersDoc()));
   });
 
   it('TEST-030 / AC 14 another user cannot write the test data into the account', async () => {
     const f = db('someoneElse');
     await assertFails(setDoc(doc(f, `users/${UID}/state/collection`), collectionDoc()));
     await assertFails(setDoc(doc(f, `users/${UID}/decks/${TEST_DECK_IDS[0]}`), deckDoc(0)));
+    await assertFails(setDoc(doc(f, `users/${UID}/state/folders`), foldersDoc()));
   });
 
-  it('TEST-050 / TEST-051 Remove is accepted: one update() with catalogVersion "" and a tombstone per card, the locks update and the 3 deck tombstones', async () => {
+  it('TEST-050 / TEST-051 Remove is accepted: one update() with catalogVersion "" and a tombstone per card, the locks and folders updates and the 3 deck tombstones', async () => {
     const f = db(UID);
     for (let i = 0; i < 3; i++) await setDoc(doc(f, `users/${UID}/decks/${TEST_DECK_IDS[i]}`), deckDoc(i));
     await setDoc(doc(f, `users/${UID}/state/collection`), collectionDoc());
     await setDoc(doc(f, `users/${UID}/state/locks`), locksDoc());
+    await setDoc(doc(f, `users/${UID}/state/folders`), foldersDoc());
+    // TEST-050 (4): one update() with a tombstone per test folder and an empty placement per card taken out.
+    const gone: unknown[] = [new FieldPath('syncedAt'), serverTimestamp()];
+    for (const id of Object.keys(foldersDoc().folders)) gone.push(new FieldPath('folders', id), { deleted: true, updatedAt: MS + 1 });
+    for (const k of Object.keys(foldersDoc().placements)) gone.push(new FieldPath('placements', k), { c: {}, t: MS + 1 });
+    const [gf, gv, ...gm] = gone as [FieldPath, unknown, ...unknown[]];
+    await assertSucceeds(updateDoc(doc(f, `users/${UID}/state/folders`), gf, gv, ...gm));
     // as the adapter's mapWrite: FieldPath pairs (keys contain spaces)
     const pairs: unknown[] = [new FieldPath('updatedAt'), T, new FieldPath('syncedAt'), serverTimestamp(), new FieldPath('catalogVersion'), ''];
     for (const k of Object.keys(plan.collection.cards)) pairs.push(new FieldPath('cards', k), { q: 0, t: MS + 1, p: {} });

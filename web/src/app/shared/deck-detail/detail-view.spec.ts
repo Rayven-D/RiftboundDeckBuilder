@@ -25,13 +25,13 @@ import {
   missingCopies,
   missingGroups,
   navLabel,
+  notAvailableView,
   neighbourId,
   newerDeckRecord,
   otherUseText,
   parseViewMode,
   printingRowLabel,
   printingRowText,
-  ruleCheckContent,
   sectionCounts,
   sourceParts,
 } from './detail-view';
@@ -282,6 +282,24 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(otherUseText({ deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' })).toBe('Jinx Aggro · needs 2 · Locked, holds 2');
       expect(otherUseText({ deckId: 'b', deckName: 'Draven Midrange', need: 3, locked: false, hold: 0, lockedAt: null })).toBe('Draven Midrange · needs 3 · Not locked');
     });
+
+    it('H-713 SPEC-005 AC 51 / OWN-126: "2 owned but not available" with "Jinx Aggro · holds 2"; unlocked decks are not listed', () => {
+      const card = {
+        lockedByOthers: 2,
+        ownedExcluded: 0,
+        otherUses: [
+          { deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' },
+          { deckId: 'b', deckName: 'Kennen Tempo', need: 1, locked: false, hold: 0, lockedAt: null },
+        ],
+      } as unknown as Parameters<typeof notAvailableView>[0];
+      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', text: 'Jinx Aggro · holds 2', locked: true }], excluded: null });
+    });
+
+    it('H-713 AC 51 / OWN-126: hidden when nothing is locked and nothing excluded; excluded copies are their own line', () => {
+      const none = { lockedByOthers: 0, ownedExcluded: 0, otherUses: [] } as unknown as Parameters<typeof notAvailableView>[0];
+      expect(notAvailableView(none)).toBeNull();
+      expect(notAvailableView({ ...none, ownedExcluded: 1 } as typeof none)).toEqual({ heading: null, rows: [], excluded: '1 excluded from decks' });
+    });
   });
 
   describe('missing list (OWN-051…053)', () => {
@@ -386,16 +404,8 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     });
   });
 
-  describe('rule check (OWN-117) and the device setting (OWN-114)', () => {
-    it('OWN-117: Not fully checked lists why, and every banned card with its zone', () => {
-      const c = ruleCheckContent(view, 'Not fully checked', 'incomplete');
-      expect(c.notChecked).toEqual([
-        "The deck rules aren't checked in this version of Rift Builder yet.",
-        "The ban list couldn't load, so banned cards can't be checked.",
-      ]);
-      expect(c.banned).toEqual([]);
-    });
-
+  // OWN-117 / OWN-151 Rule check content is built per format in format-legality.ts (format-legality.spec.ts, H-720).
+  describe('the device setting (OWN-114)', () => {
     it('OWN-114: the stored view mode is Card view unless it is "list"', () => {
       expect(parseViewMode(null)).toBe('card');
       expect(parseViewMode('list')).toBe('list');

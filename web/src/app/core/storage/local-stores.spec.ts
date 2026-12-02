@@ -5,6 +5,7 @@ import {
   DeckStoreError,
   LocalCollectionStore,
   LocalDeckLockStore,
+  LocalFolderStore,
   LocalDeckStore,
   LocalTagStore,
   LocalViewStateStore,
@@ -131,46 +132,75 @@ describe('browser stores (SPEC-003/006/007/008 as mapped by SPEC-010)', () => {
     await expect(s.update(deck('abc'), 'x')).rejects.toBeInstanceOf(UnreadableRecordError);
   });
 
-  it('SHARE-062 / SHARE-022 the lock store drops name locks whose deck or name does not exist, one per (deck, name)', async () => {
+  it('SPEC-006 AC 61 (DECK-075, v0.22): a deck stored before v0.22 (no format) reads as standard with no migration; a stored 2v2 stays 2v2', async () => {
+    const s = new LocalDeckStore(backend);
+    const old: Partial<UserDeck> = deck('old');
+    delete old.format;
+    backend.set(`${STORAGE_KEYS.deckPrefix}old`, JSON.stringify(old));
+    backend.set(`${STORAGE_KEYS.deckPrefix}two`, JSON.stringify(deck('two', { format: '2v2' })));
+    expect((await s.get('old'))!.format).toBe('standard');
+    expect((await s.list()).map((d) => [d.id, d.format]).sort()).toEqual([['old', 'standard'], ['two', '2v2']]);
+    expect(JSON.parse(backend.get(`${STORAGE_KEYS.deckPrefix}old`)!)).not.toHaveProperty('format'); // read only, nothing written
+    backend.set(`${STORAGE_KEYS.deckPrefix}new`, JSON.stringify({ ...old, id: 'new', schemaVersion: 2 }));
+    expect((await s.newerDecks()).map((d) => d.format)).toEqual(['standard']);
+  });
+
+  it('COPY-057 / COPY-102 the lock store writes v3, one lock per deck, and drops locks whose deck does not exist', async () => {
     const s = new LocalDeckLockStore(backend, async () => new Map([['d1', new Set(['gust', 'hextech ray'])]]));
     await s.save({
+      schemaVersion: 3,
+      updatedAt: 'x',
+      locks: [
+        { deckId: 'd1', lockedAt: 'a' },
+        { deckId: 'd1', lockedAt: 'c' },
+        { deckId: 'gone', lockedAt: 'b' },
+      ],
+    });
+    expect(await s.load()).toEqual({ schemaVersion: 3, updatedAt: 'x', locks: [{ deckId: 'd1', lockedAt: 'a' }] });
+  });
+
+  it('COPY-093 / COPY-102 a v1 or v2 record is read as deck locks (never written by a read) and handed raw to the migration', async () => {
+    const s = new LocalDeckLockStore(backend, async () => new Map([['d1', new Set(['gust', 'hextech ray'])], ['d2', new Set(['gust'])]]));
+    const v2 = {
       schemaVersion: 2,
       updatedAt: 'x',
       locks: [
-        { deckId: 'd1', cardKey: 'gust', lockedAt: 'a' },
-        { deckId: 'd1', cardKey: 'gust', lockedAt: 'c' },
-        { deckId: 'd1', cardKey: 'not in deck', lockedAt: 'a' },
-        { deckId: 'gone', cardKey: 'gust', lockedAt: 'b' },
+        { deckId: 'd1', cardKey: 'gust', lockedAt: 'T1' },
+        { deckId: 'd1', cardKey: 'hextech ray', lockedAt: 'T2' }, // d1 fully locked
+        { deckId: 'd2', cardKey: 'other', lockedAt: 'T3' }, // d2 partly locked: not a deck lock
       ],
-    });
-    expect(await s.load()).toEqual({ schemaVersion: 2, updatedAt: 'x', locks: [{ deckId: 'd1', cardKey: 'gust', lockedAt: 'a' }] });
-  });
-
-  it('SHARE-092 / SPEC-008 AC 34 a v1 record is migrated once on load, written back as v2; a v2 record is never migrated', async () => {
-    const calls: unknown[] = [];
-    const migrate = async (v1: { locks: { deckId: string; lockedAt: string }[] }) => {
-      calls.push(v1);
-      return {
-        schemaVersion: 2 as const,
-        updatedAt: 'NOW',
-        locks: v1.locks.map((l) => ({ deckId: l.deckId, cardKey: 'gust', lockedAt: l.lockedAt })),
-      };
     };
-    const s = new LocalDeckLockStore(backend, async () => new Map([['d1', new Set(['gust'])]]), migrate);
-    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 1, updatedAt: 'x', locks: [{ deckId: 'd1', lockedAt: 'T' }] }));
-    const v2 = { schemaVersion: 2, updatedAt: 'NOW', locks: [{ deckId: 'd1', cardKey: 'gust', lockedAt: 'T' }] };
-    expect(await s.load()).toEqual(v2);
+    backend.set(STORAGE_KEYS.locks, JSON.stringify(v2));
+    expect(await s.load()).toEqual({ schemaVersion: 3, updatedAt: 'x', locks: [{ deckId: 'd1', lockedAt: 'T2' }] });
     expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!)).toEqual(v2);
-    expect(await s.load()).toEqual(v2); // running it again on the v2 record changes nothing
-    expect(calls).toHaveLength(1);
+    expect(await s.loadRaw()).toEqual(v2);
+    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 1, updatedAt: 'x', locks: [{ deckId: 'd2', lockedAt: 'T' }] }));
+    expect((await s.load())!.locks).toEqual([{ deckId: 'd2', lockedAt: 'T' }]);
   });
 
-  it('SHARE-061 a lock record newer than v2 is unreadable and never overwritten', async () => {
+  it('COPY-102 a lock record newer than v3 is unreadable and never overwritten', async () => {
     const s = new LocalDeckLockStore(backend, async () => new Map());
-    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: 'x', locks: [] }));
+    backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 4, updatedAt: 'x', locks: [] }));
     await expect(s.load()).rejects.toBeInstanceOf(UnreadableRecordError);
-    await expect(s.save({ schemaVersion: 2, updatedAt: 'y', locks: [] })).rejects.toBeInstanceOf(UnreadableRecordError);
-    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(3);
+    await expect(s.save({ schemaVersion: 3, updatedAt: 'y', locks: [] })).rejects.toBeInstanceOf(UnreadableRecordError);
+    expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
+  });
+
+  it('COPY-100 / COPY-104 the folders record: saved and read back; a newer one is unreadable and never overwritten', async () => {
+    const s = new LocalFolderStore(backend);
+    expect(await s.load()).toBeNull();
+    const rec = {
+      schemaVersion: 1 as const,
+      updatedAt: 'x',
+      folders: [{ id: 'f_abc123', name: 'Main binder', icon: 'binder' as const, useForDecks: true, createdAt: 'x', updatedAt: 'x' }],
+      placements: { f_abc123: { gust: { u: 2 } } },
+      copiesMigratedAt: null,
+    };
+    await s.save(rec);
+    expect(await s.load()).toEqual(rec);
+    backend.set(STORAGE_KEYS.folders, JSON.stringify({ ...rec, schemaVersion: 2 }));
+    await expect(s.load()).rejects.toBeInstanceOf(UnreadableRecordError);
+    await expect(s.save(rec)).rejects.toBeInstanceOf(UnreadableRecordError);
   });
 
   it('SYNC-091 clearLocalData removes every Rift Builder record and nothing else', () => {

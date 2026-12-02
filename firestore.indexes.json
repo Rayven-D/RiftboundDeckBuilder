@@ -33,6 +33,30 @@
     },
     {
       "collectionGroup": "state",
+      "fieldPath": "folders",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "placements",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "copiesMigratedAt",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "entries",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
       "fieldPath": "updatedAt",
       "ttl": false,
       "indexes": []
@@ -82,6 +106,36 @@
     {
       "collectionGroup": "decks",
       "fieldPath": "duplicatedFrom",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "cardsEditedAt",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "forkedFrom",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "history",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "copies",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
+      "fieldPath": "copiesUpdatedAt",
       "ttl": false,
       "indexes": []
     },

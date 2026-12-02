@@ -114,4 +114,60 @@ describe('CardArt', () => {
     el = render({ name: 'Void Gate', decorative: true });
     expect(el.querySelector('.placeholder:not(.dimmed)')?.getAttribute('aria-hidden')).toBe('true');
   });
+
+  describe('H-733 check 10 (S8): art that arrives after the page fades in', () => {
+    const proto = HTMLImageElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(proto, 'complete');
+    const origMatch = window.matchMedia;
+    const setup = (complete: boolean, reduce = false) => {
+      Object.defineProperty(proto, 'complete', { configurable: true, get: () => complete });
+      window.matchMedia = ((q: string) => ({ matches: reduce && q.includes('reduce') })) as typeof window.matchMedia;
+    };
+    afterEach(() => {
+      if (original) Object.defineProperty(proto, 'complete', original);
+      window.matchMedia = origMatch;
+    });
+
+    function renderAfterFrame(): { el: HTMLElement; fixture: ReturnType<typeof TestBed.createComponent<CardArt>> } {
+      const fixture = TestBed.createComponent(CardArt);
+      fixture.componentRef.setInput('name', 'Rally Banner');
+      fixture.componentRef.setInput('imageUrl', 'card.png');
+      fixture.componentRef.setInput('state', 'full');
+      fixture.componentRef.setInput('fill', 1);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return { el: fixture.nativeElement as HTMLElement, fixture };
+    }
+
+    it('H-733 check 10: art still loading at first render starts hidden (reserved placeholder), then shows on load', () => {
+      setup(false);
+      const { el, fixture } = renderAfterFrame();
+      const art = el.querySelector('.art')!;
+      expect(art.classList).toContain('art--pending');
+      expect(art.classList).toContain('art--arriving');
+      el.querySelector('img.card-image')!.dispatchEvent(new Event('load'));
+      fixture.detectChanges();
+      expect(art.classList).not.toContain('art--pending');
+    });
+
+    it('H-733 check 10: cached art (complete at render) shows at once, with no fade', () => {
+      setup(true);
+      const { el } = renderAfterFrame();
+      const art = el.querySelector('.art')!;
+      expect(art.classList).not.toContain('art--pending');
+      expect(art.classList).not.toContain('art--arriving');
+    });
+
+    it('H-733 check 10: a failed image shows the fallback at once; reduced motion never hides the art', () => {
+      setup(false);
+      const { el, fixture } = renderAfterFrame();
+      el.querySelector('img.card-image')!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(el.querySelector('.art')!.classList).not.toContain('art--pending');
+
+      TestBed.resetTestingModule();
+      setup(false, true);
+      expect(renderAfterFrame().el.querySelector('.art')!.classList).not.toContain('art--pending');
+    });
+  });
 });

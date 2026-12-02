@@ -1,6 +1,7 @@
 import { generateLargeSample, sampleDeck, sampleDeckId } from './sample-data';
 import {
   TEST_DECK_IDS,
+  TEST_TEXT,
   canLoadTestData,
   isTestCollection,
   isTestDeck,
@@ -47,11 +48,11 @@ describe('SPEC-013 test data rules (H-205)', () => {
   it('TEST-020 / TEST-021 the Load plan marks the collection and decks test-data-<n> and adds the two test locks to the own locks', () => {
     const sample = generateLargeSample(150);
     const own: StoredDeckLocks = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       updatedAt: NOW,
       locks: [
-        { deckId: 'aaaaaaaa-0000-4000-8000-000000000001', cardKey: 'gust', lockedAt: NOW },
-        { deckId: TEST_DECK_IDS[2], cardKey: 'gust', lockedAt: NOW }, // a stale lock on a test id is replaced
+        { deckId: 'aaaaaaaa-0000-4000-8000-000000000001', lockedAt: NOW },
+        { deckId: TEST_DECK_IDS[2], lockedAt: NOW }, // a stale lock on a test id is replaced
       ],
     };
     const plan = planTestLoad(sample, 150, own, NOW);
@@ -63,19 +64,14 @@ describe('SPEC-013 test data rules (H-205)', () => {
       [TEST_DECK_IDS[1], 'Generated Locked B', 'test-data-150'],
       [TEST_DECK_IDS[2], 'Generated Open', 'test-data-150'],
     ]);
-    // TEST-021 v0.1.5: one NameLock per counted name of each locked test deck, one lockedAt per deck, schemaVersion 2.
-    expect(plan.locks.schemaVersion).toBe(2);
+    // TEST-021 v0.3 (COPY-057): one DeckLock per locked test deck, schemaVersion 3.
+    expect(plan.locks.schemaVersion).toBe(3);
     expect([...new Set(plan.locks.locks.map((l) => l.deckId))]).toEqual([
       'aaaaaaaa-0000-4000-8000-000000000001',
       TEST_DECK_IDS[0],
       TEST_DECK_IDS[1],
     ]);
-    for (const d of plan.decks.slice(0, 2)) {
-      const names = new Set([d.legend, d.champion, ...d.main, ...d.battlefields, ...d.runes, ...d.sideboard].filter((c) => c).map((c) => c!.cardKey));
-      const locked = plan.locks.locks.filter((l) => l.deckId === d.id);
-      expect(new Set(locked.map((l) => l.cardKey))).toEqual(names);
-      expect(new Set(locked.map((l) => l.lockedAt)).size).toBe(1);
-    }
+    for (const d of plan.decks.slice(0, 2)) expect(plan.locks.locks.filter((l) => l.deckId === d.id)).toHaveLength(1);
     expect(plan.locks.locks.some((l) => l.deckId === TEST_DECK_IDS[2])).toBe(false);
     // the generator itself is untouched (the dev tool keeps its values)
     expect(sample.collection.catalogVersion).toBe('generated');
@@ -90,12 +86,33 @@ describe('SPEC-013 test data rules (H-205)', () => {
     const devDeck = sampleDeck(3, 'Dev sample', []); // reserved id, no marker: not ours to remove
     const locks: StoredDeckLocks = {
       ...plan.locks,
-      locks: [...plan.locks.locks, { deckId: own.id, cardKey: 'gust', lockedAt: NOW }],
+      locks: [...plan.locks.locks, { deckId: own.id, lockedAt: NOW }],
     };
     const r = planTestRemove(plan.collection, [...plan.decks.slice(0, 2), own, devDeck], locks, NOW);
     expect(r.collection).toEqual({ ...plan.collection, catalogVersion: '', cards: {} });
     expect(r.deckIds).toEqual([TEST_DECK_IDS[0], TEST_DECK_IDS[1]]);
     expect([...new Set(r.locks?.locks.map((l) => l.deckId))]).toEqual([own.id]);
+  });
+
+  it('TEST-050 the Remove dialog names the two test folders', () => {
+    expect(TEST_TEXT.removeText).toBe(
+      'This removes the invented cards, the three test decks and the two test folders from your account. Your own decks and folders are not touched.',
+    );
+  });
+
+  it('TEST-050 (4) / TEST-026 (e) the Remove plan takes out exactly the two test folders and their placements; own folders stay', () => {
+    const plan = planTestLoad(generateLargeSample(150), 150, null, NOW);
+    const mine = { id: 'f_mine01', name: 'Mine', icon: 'box' as const, useForDecks: true, createdAt: NOW, updatedAt: NOW };
+    const placements = { ...plan.folders.placements, f_mine01: { 'x 1': { u: 1 } } };
+    const record = { ...plan.folders, folders: [mine, ...plan.folders.folders], placements };
+    const r = planTestRemove(plan.collection, plan.decks, plan.locks, NOW, { folders: record });
+    expect(r.folders?.folders).toEqual([mine]);
+    expect(r.folders?.placements).toEqual({ f_mine01: { 'x 1': { u: 1 } } });
+    expect(r.folders?.copiesMigratedAt).toBe(plan.folders.copiesMigratedAt);
+    expect(planTestRemove(plan.collection, [], null, NOW, { folders: r.folders }).folders).toBeNull();
+    // TEST-033: the Replace-import plan takes the folders out too.
+    const replaced = planTestRemove(coll('0.2'), plan.decks, null, NOW, { removeCollection: false, folders: record });
+    expect(replaced.folders?.folders).toEqual([mine]);
   });
 
   it('TEST-033 / TEST-034 the Replace-import plan leaves the collection alone; a stray test deck under real cards is removed', () => {

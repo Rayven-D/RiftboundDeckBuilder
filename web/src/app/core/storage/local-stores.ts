@@ -4,6 +4,8 @@ import {
   CollectionViewStateStore,
   DeckLockStore,
   DeckStore,
+  FolderStore,
+  WishlistStore,
   EMPTY_SNAPSHOT_AT,
   IsoDateTime,
   LIMITS,
@@ -11,11 +13,15 @@ import {
   StoredCollection,
   StoredDeckLocks,
   StoredDeckLocksV1,
+  StoredFolders,
+  StoredWishlist,
+  StoredNameLocks,
   StoredPrintingCodes,
   StoredTags,
   StoredViewState,
   TagStore,
   UserDeck,
+  FORMAT_IDS,
   deckCards,
 } from '../../shared/storage/records';
 import { RandomInt, TagsV2orV3, cryptoRandomInt, migrateTagIds } from '../../shared/storage/tag-id';
@@ -32,6 +38,8 @@ export const STORAGE_KEYS = {
   collectionPrevious: `${KEY_PREFIX}collection.previous`,
   tags: `${KEY_PREFIX}tags`,
   locks: `${KEY_PREFIX}locks`,
+  folders: `${KEY_PREFIX}folders`,
+  wishlist: `${KEY_PREFIX}wishlist`,
   printingCodes: `${KEY_PREFIX}printingCodes`,
   viewState: `${KEY_PREFIX}viewState`,
   syncLog: `${KEY_PREFIX}syncLog`,
@@ -230,6 +238,14 @@ const deckShape = (v: Record<string, unknown>) =>
   Array.isArray(v['runes']) &&
   Array.isArray(v['battlefields']);
 
+/**
+ * SPEC-006 AC 61 / DECK-075 (v0.22): a deck stored before v0.22 has no `format` and reads as `'standard'`, with no
+ * migration (nothing is written). A stored value that is not an offered format reads the same way.
+ */
+function withFormat(d: UserDeck): UserDeck {
+  return FORMAT_IDS.includes(d.format) ? d : { ...d, format: 'standard' };
+}
+
 /** DECK-092 size check of one deck. */
 export function deckTooLarge(d: UserDeck): boolean {
   const cards = deckCards(d);
@@ -294,13 +310,14 @@ export class LocalDeckStore implements DeckStore {
       }
       if (!isObject(v) || typeof v['schemaVersion'] !== 'number' || v['schemaVersion'] <= 1) continue;
       if (!deckShape(v) || !isObject(v['source']) || typeof v['createdAt'] !== 'string') continue;
-      out.push(v as unknown as UserDeck);
+      out.push(withFormat(v as unknown as UserDeck));
     }
     return out;
   }
 
   async get(id: string): Promise<UserDeck | null> {
-    return readVersioned<UserDeck>(this.backend, this.key(id), [1], deckShape);
+    const d = readVersioned<UserDeck>(this.backend, this.key(id), [1], deckShape);
+    return d && withFormat(d);
   }
 
   async create(deck: UserDeck): Promise<void> {
@@ -341,53 +358,119 @@ export class LocalDeckStore implements DeckStore {
 const locksShape = (v: Record<string, unknown>) => typeof v['updatedAt'] === 'string' && Array.isArray(v['locks']);
 
 /**
- * Each stored deck's counted card names (SHARE-062: a name lock is an orphan when its deck or name is missing); `null`
- * = keep every name lock of that deck (a deletion still inside its Undo window, SYNC-035).
+ * Each stored deck's counted card names (a deck lock is an orphan when its deck is missing, COPY-057); `null` = keep
+ * that deck's lock (a deletion still inside its Undo window, SYNC-035, COPY-055).
  */
 export type DeckCardKeys = () => Promise<ReadonlyMap<string, ReadonlySet<CardKey> | null>>;
 
-/** Whether a name lock is kept on save (SHARE-062, SYNC-035). */
-export const keepsNameLock = (names: ReadonlyMap<string, ReadonlySet<CardKey> | null>, deckId: string, cardKey: CardKey): boolean => {
-  const n = names.get(deckId);
-  return n === null || (n?.has(cardKey) ?? false);
-};
+/** Any lock record this build can read: v3 (SPEC-015), or v2 / v1 (SPEC-008) kept as copies-migration input (COPY-093). */
+export type AnyStoredLocks = StoredDeckLocks | StoredNameLocks | StoredDeckLocksV1;
 
 /**
- * SPEC-008 v0.6 `DeckLockStore` (`schemaVersion: 2`, one `NameLock` per deck and card name). A save drops name locks
- * whose deck is not in the deck store or whose name is not in that deck (SHARE-062), and keeps one per (deck, name)
- * (SHARE-022). A v1 record (one lock per deck) is converted once on load by `migrate` (SHARE-092) and written back as
- * v2 (raw, so the sync log sees the new record on its next reconcile and syncs it); v1 is never written again.
+ * The deck locks a v1 or v2 record stands for **before** the copies migration (COPY-093 reading, never written): a v1
+ * lock locks its deck; a v2 deck is locked when every counted name has a name lock (`lockedAt` = the latest). The
+ * migration (`migrateToCopies`) then decides which decks stay locked and writes v3.
+ */
+export function legacyDeckLocks(rec: StoredNameLocks | StoredDeckLocksV1, names: ReadonlyMap<string, ReadonlySet<CardKey> | null>): StoredDeckLocks {
+  const byDeck = new Map<string, { lockedAt: string; keys: Set<CardKey> }>();
+  for (const l of rec.locks as { deckId: string; cardKey?: CardKey; lockedAt: string }[]) {
+    const e = byDeck.get(l.deckId) ?? { lockedAt: l.lockedAt, keys: new Set<CardKey>() };
+    if (l.lockedAt > e.lockedAt) e.lockedAt = l.lockedAt;
+    if (l.cardKey !== undefined) e.keys.add(l.cardKey);
+    byDeck.set(l.deckId, e);
+  }
+  const locks = [...byDeck]
+    .filter(([deckId, e]) => {
+      if (rec.schemaVersion === 1) return true;
+      const n = names.get(deckId);
+      if (n === null) return true; // a deletion inside its Undo window keeps its lock (COPY-055, SYNC-035)
+      return !!n && n.size > 0 && [...n].every((k) => e.keys.has(k));
+    })
+    .map(([deckId, e]) => ({ deckId, lockedAt: e.lockedAt }));
+  return { schemaVersion: 3, updatedAt: rec.updatedAt, locks };
+}
+
+/**
+ * SPEC-015 `DeckLockStore` (`schemaVersion: 3`, one `DeckLock` per locked deck, COPY-057, COPY-102). A save drops locks
+ * whose deck is not in the deck store (COPY-057) and keeps one per deck. A v1 or v2 record (SPEC-008) is never
+ * overwritten by a user save before the copies migration has run: `load()` reads it as `legacyDeckLocks` and
+ * `loadRaw()` hands it to the migration (COPY-090, COPY-093), which writes v3. A newer or corrupt record throws and is
+ * never overwritten (COPY-102).
  */
 export class LocalDeckLockStore implements DeckLockStore {
   constructor(
     private readonly backend: KeyValueBackend,
     private readonly deckCards: DeckCardKeys,
-    private readonly migrate: (v1: StoredDeckLocksV1) => Promise<StoredDeckLocks> = async (v1) => ({
-      schemaVersion: 2,
-      updatedAt: v1.updatedAt,
-      locks: [],
-    }),
   ) {}
 
+  /** The record as stored (v1, v2 or v3); null when absent; throws when newer or corrupt. */
+  async loadRaw(): Promise<AnyStoredLocks | null> {
+    return readVersioned<AnyStoredLocks>(this.backend, STORAGE_KEYS.locks, [1, 2, 3], locksShape);
+  }
+
   async load(): Promise<StoredDeckLocks | null> {
-    const rec = readVersioned<StoredDeckLocks | StoredDeckLocksV1>(this.backend, STORAGE_KEYS.locks, [1, 2], locksShape);
-    if (rec?.schemaVersion !== 1) return rec;
-    const v2 = await this.migrate(rec);
-    this.backend.set(STORAGE_KEYS.locks, JSON.stringify(v2));
-    return v2;
+    const rec = await this.loadRaw();
+    if (!rec || rec.schemaVersion === 3) return rec;
+    return legacyDeckLocks(rec, await this.deckCards());
   }
 
   async save(l: StoredDeckLocks): Promise<void> {
-    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.locks, [1, 2], locksShape));
+    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.locks, [1, 2, 3], locksShape));
     const names = await this.deckCards();
     const seen = new Set<string>();
     const locks = l.locks.filter((x) => {
-      const key = `${x.deckId}|${x.cardKey}`;
-      if (!keepsNameLock(names, x.deckId, x.cardKey) || seen.has(key)) return false;
-      seen.add(key);
+      if (!names.has(x.deckId) || seen.has(x.deckId)) return false;
+      seen.add(x.deckId);
       return true;
     });
-    this.backend.set(STORAGE_KEYS.locks, JSON.stringify({ ...l, schemaVersion: 2, locks }));
+    this.backend.set(STORAGE_KEYS.locks, JSON.stringify({ schemaVersion: 3, updatedAt: l.updatedAt, locks }));
+  }
+
+  /** Sync-engine write (SYNC-041): the record as merged, any readable version, no orphan check. */
+  async putRaw(l: AnyStoredLocks): Promise<void> {
+    this.backend.set(STORAGE_KEYS.locks, JSON.stringify(l));
+  }
+}
+
+const foldersShape = (v: Record<string, unknown>) =>
+  typeof v['updatedAt'] === 'string' &&
+  Array.isArray(v['folders']) &&
+  isObject(v['placements']) &&
+  (v['copiesMigratedAt'] === null || typeof v['copiesMigratedAt'] === 'string');
+
+/**
+ * SPEC-015 `FolderStore` (`StoredFolders`, `schemaVersion: 1`, COPY-100). A newer or damaged record throws on load and
+ * is never overwritten (COPY-104). Card Inbox is not stored (COPY-003).
+ */
+export class LocalFolderStore implements FolderStore {
+  constructor(private readonly backend: KeyValueBackend) {}
+
+  async load(): Promise<StoredFolders | null> {
+    return readVersioned<StoredFolders>(this.backend, STORAGE_KEYS.folders, [1], foldersShape);
+  }
+
+  async save(f: StoredFolders): Promise<void> {
+    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.folders, [1], foldersShape));
+    this.backend.set(STORAGE_KEYS.folders, JSON.stringify(f));
+  }
+}
+
+const wishlistShape = (v: Record<string, unknown>) => typeof v['updatedAt'] === 'string' && Array.isArray(v['entries']);
+
+/**
+ * SPEC-016 `WishlistStore` (`StoredWishlist`, `schemaVersion: 1`, WISH-090). A newer or damaged record throws on load
+ * and is never overwritten (WISH-083).
+ */
+export class LocalWishlistStore implements WishlistStore {
+  constructor(private readonly backend: KeyValueBackend) {}
+
+  async load(): Promise<StoredWishlist | null> {
+    return readVersioned<StoredWishlist>(this.backend, STORAGE_KEYS.wishlist, [1], wishlistShape);
+  }
+
+  async save(w: StoredWishlist): Promise<void> {
+    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.wishlist, [1], wishlistShape));
+    this.backend.set(STORAGE_KEYS.wishlist, JSON.stringify(w));
   }
 }
 

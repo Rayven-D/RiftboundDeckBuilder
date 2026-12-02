@@ -3,13 +3,9 @@ import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogActions,
   MatDialogClose,
-  MatDialogContent,
   MatDialogRef,
-  MatDialogTitle,
 } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
 import type { UserDeck } from '../../core/decks';
 import { sourceLine } from '../../core/decks';
 import { deckSource } from '../import/deck-import';
@@ -17,6 +13,9 @@ import { LIMITS } from '../storage/records';
 import { Icon } from '../icon';
 import { NotCheckedList } from './not-checked-list';
 import { RULE_CHECK_WORDS, RenameForm, RenameResult, RuleCheckContent, applyRename } from './detail-view';
+import { DialogShell } from '../dialog/dialog-shell';
+import { confirmDialog } from '../dialog/confirm-dialog';
+import { dialogConfig } from '../dialog/dialog-sizes';
 
 // ---------------------------------------------------------------- Rename (OWN-118, DECK-081)
 
@@ -33,11 +32,10 @@ export interface RenameDialogData {
  */
 @Component({
   selector: 'app-rename-deck-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton],
+  imports: [DialogShell, MatDialogClose, MatButton],
   template: `
-    <h2 mat-dialog-title>Rename deck</h2>
-    <form (submit)="$event.preventDefault(); submit()">
-      <mat-dialog-content class="fields">
+    <app-dialog-shell title="Rename deck" [form]="true" [nativeValidation]="true" (submitted)="submit()">
+      <div class="fields">
         <label class="field">
           <span class="label">Name</span>
           <input
@@ -98,12 +96,12 @@ export interface RenameDialogData {
         @if (saveError(); as e) {
           <p class="error" role="alert">{{ e }}</p>
         }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
+      </div>
+      <ng-container dialogActions>
         <button matButton type="button" mat-dialog-close>Cancel</button>
         <button matButton="filled" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
-      </mat-dialog-actions>
-    </form>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .fields {
@@ -199,12 +197,7 @@ export class RenameDeckDialog {
 }
 
 export function openRenameDialog(dialog: MatDialog, data: RenameDialogData): MatDialogRef<RenameDeckDialog, boolean> {
-  return dialog.open<RenameDeckDialog, RenameDialogData, boolean>(RenameDeckDialog, {
-    data,
-    width: '32rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    autoFocus: 'first-tabbable',
-  });
+  return dialog.open<RenameDeckDialog, RenameDialogData, boolean>(RenameDeckDialog, dialogConfig('medium', { data }));
 }
 
 // ---------------------------------------------------------------- Delete (DECK-082, SHARE-024)
@@ -212,40 +205,27 @@ export function openRenameDialog(dialog: MatDialog, data: RenameDialogData): Mat
 export interface DeleteDialogData {
   readonly name: string;
   readonly locked: boolean;
+  /** COPY-055 / DECK-083: the copies the deck holds; >= 1 adds "Its <n> copies go back to Card Inbox." */
+  readonly copies?: number;
 }
+
+export const deleteCopiesLine = (n: number): string =>
+  n === 1 ? 'Its 1 copy goes back to Card Inbox.' : `Its ${n} copies go back to Card Inbox.`;
 
 /**
  * DECK-082: "Delete '<name>'?"; a locked deck adds "Its locked cards will count toward your other decks again."
- * (SHARE-024). No "This can't be undone." (v0.11: Undo exists, DECK-083). Cancel first, Delete (danger) last.
+ * (SHARE-024), and a deck holding copies "Its <n> copies go back to Card Inbox." (COPY-055) instead. No "This can't be
+ * undone." (v0.11: Undo exists, DECK-083). The shared confirm dialog: Cancel first, Delete (danger) last.
  */
-@Component({
-  selector: 'app-delete-deck-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton],
-  template: `
-    <h2 mat-dialog-title>Delete '{{ data.name }}'?</h2>
-    @if (data.locked) {
-      <mat-dialog-content>
-        <p>Its locked cards will count toward your other decks again.</p>
-      </mat-dialog-content>
-    }
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="button" class="danger" [mat-dialog-close]="true">Delete</button>
-    </mat-dialog-actions>
-  `,
-})
-export class DeleteDeckDialog {
-  protected readonly data = inject<DeleteDialogData>(MAT_DIALOG_DATA);
-}
-
 export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): Promise<boolean> {
-  const ref = dialog.open<DeleteDeckDialog, DeleteDialogData, boolean>(DeleteDeckDialog, {
-    data,
-    width: '28rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    autoFocus: 'first-tabbable',
-  });
-  return (await firstValueFrom(ref.afterClosed())) === true;
+  const copies = data.copies ?? 0;
+  const body =
+    copies >= 1
+      ? deleteCopiesLine(copies)
+      : data.locked
+        ? 'Its locked cards will count toward your other decks again.'
+        : undefined;
+  return confirmDialog(dialog, { title: `Delete '${data.name}'?`, body, confirm: 'Delete', danger: true });
 }
 
 // ---------------------------------------------------------------- Rule check (OWN-117)
@@ -253,16 +233,19 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
 /**
  * OWN-117 Rule check: the legality label, the failed rules (LEGAL-R07 messages), what was not checked (DECK-052) and
  * every banned or upcoming-banned card with its zone and date (DECK-051 wording). Changes nothing. Close only.
+ * OWN-151 (H-720): titled "Rule check: {Format}" for the format it shows; `notices` are plain lines under the label.
  */
 @Component({
   selector: 'app-rule-check-dialog',
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, Icon, NotCheckedList],
+  imports: [DialogShell, MatDialogClose, MatButton, Icon, NotCheckedList],
   template: `
-    <h2 mat-dialog-title>{{ words.title }}</h2>
-    <mat-dialog-content>
+    <app-dialog-shell [title]="data.title">
       <p class="verdict">
         <app-icon [name]="data.verdict === 'legal' ? 'check_circle' : data.verdict === 'illegal' ? 'block' : 'help'" />{{ data.label }}
       </p>
+      @for (n of data.notices; track $index) {
+        <p class="notice">{{ n }}</p>
+      }
       @if (data.failed.length) {
         <h3>{{ words.failed }}</h3>
         <ul>
@@ -283,10 +266,10 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
           }
         </ul>
       }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton="filled" type="button" mat-dialog-close>Close</button>
-    </mat-dialog-actions>
+      <ng-container dialogActions>
+        <button matButton="filled" type="button" mat-dialog-close>Close</button>
+      </ng-container>
+    </app-dialog-shell>
   `,
   styles: `
     .verdict {
@@ -318,5 +301,5 @@ export class RuleCheckDialog {
 }
 
 export function openRuleCheck(dialog: MatDialog, data: RuleCheckContent): MatDialogRef<RuleCheckDialog> {
-  return dialog.open(RuleCheckDialog, { data, width: '32rem', maxWidth: 'calc(100vw - 2rem)', autoFocus: 'first-tabbable' });
+  return dialog.open(RuleCheckDialog, dialogConfig('medium', { data }));
 }

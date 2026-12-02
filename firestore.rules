@@ -9,6 +9,8 @@ rules_version = '2';
 //   users/{uid}/state/collection   { catalogVersion, cards: map }
 //   users/{uid}/state/tags         { tags: map, assignments: map }
 //   users/{uid}/state/locks        { locks: map }
+//   users/{uid}/state/folders      { folders: map, placements: map, copiesMigratedAt } (v0.22, SYNC-020)
+//   users/{uid}/state/wishlist     { entries: map } (v0.23, SYNC-021)
 //   users/{uid}/decks/{deckId}     one UserDeck, or a deck tombstone
 // Every document: schemaVersion (int 1), updatedAt (timestamp, client clock),
 // syncedAt (== request.time, i.e. serverTimestamp()).
@@ -101,6 +103,18 @@ service cloud.firestore {
         || (name == 'locks'
           && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'locks'], [])
           && d.locks is map && d.locks.size() <= 6000)
+        // SYNC-020 / SYNC-112 v0.22: folders (live + tombstones) <= 200, placements <= 6000; copiesMigratedAt is a
+        // timestamp or null (COPY-090). The entries are the client's check (SYNC-047).
+        || (name == 'folders'
+          && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'folders', 'placements'], ['copiesMigratedAt'])
+          && d.folders is map && d.folders.size() <= 200
+          && d.placements is map && d.placements.size() <= 6000
+          && (!('copiesMigratedAt' in d) || d.copiesMigratedAt == null || d.copiesMigratedAt is timestamp))
+        // SYNC-021 / SYNC-112 v0.23: wishlist entries (live + tombstones) <= 2000. The entries are the client's check
+        // (SYNC-047).
+        || (name == 'wishlist'
+          && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'entries'], [])
+          && d.entries is map && d.entries.size() <= 2000)
       );
     }
 
@@ -118,11 +132,11 @@ service cloud.firestore {
           ['schemaVersion', 'updatedAt', 'syncedAt', 'deletedAt', 'createdAt', 'name', 'format', 'source',
            'sourceFormat', 'notes', 'catalogVersion', 'legend', 'champion', 'main', 'sideboard', 'runes',
            'battlefields'],
-          ['duplicatedFrom', 'importRemovedLines'])
+          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt'])
         && d.deletedAt == null
         && d.createdAt is timestamp
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
-        && d.format in ['standard']
+        && d.format in ['standard', '2v2']
         && d.source is map
         && d.sourceFormat in ['riot-text', 'plain-text', 'piltover-code', 'tts', 'csv', 'tournament', 'manual']
         && shortString(d.notes, 4000)
@@ -130,7 +144,33 @@ service cloud.firestore {
         && cardSlot(d.legend) && cardSlot(d.champion)
         && cardList(d.main) && cardList(d.sideboard) && cardList(d.runes) && cardList(d.battlefields)
         && (!('duplicatedFrom' in d) || shortString(d.duplicatedFrom, 36))
-        && (!('importRemovedLines' in d) || d.importRemovedLines is list);
+        && (!('importRemovedLines' in d) || d.importRemovedLines is list)
+        // SYNC-018 (a) v0.22, DECK-122: the last card Save of the deck editor (H-711).
+        && (!('cardsEditedAt' in d) || d.cardsEditedAt is timestamp)
+        // SYNC-018 (a) v0.22, DECK-143: New deck from a version (H-712).
+        && (!('forkedFrom' in d) || validForkedFrom(d.forkedFrom))
+        // SYNC-018 (b) v0.22, DECK-137: the version history lives in the deck document (H-712).
+        && (!('history' in d) || validHistory(d.history))
+        // SYNC-018 (a) v0.22, COPY-101: the copies the deck holds (entries checked by the client, SYNC-047) and the
+        // time of the last copies-only change.
+        && (!('copies' in d) || d.copies is map)
+        && (!('copiesUpdatedAt' in d) || d.copiesUpdatedAt is timestamp);
+    }
+
+    function validForkedFrom(f) {
+      return f is map && exactKeys(f, ['deckId', 'version'], [])
+        && shortString(f.deckId, 36)
+        && f.version is int && f.version >= 1;
+    }
+
+    // Rules cannot loop over a list: only `current` is checked; the `older` entries and the deltas are the
+    // client's check (SYNC-047), and the 1 MiB document limit bounds them (SYNC-112).
+    function validHistory(h) {
+      return h is map && exactKeys(h, ['current', 'older'], [])
+        && h.older is list && h.older.size() <= 14
+        && h.current is map
+        && h.current.kind in ['imported', 'added', 'created', 'duplicated', 'forked', 'baseline', 'edit', 'restore']
+        && (!('fromName' in h.current) || shortString(h.current.fromName, 80));
     }
 
     function validDeckTombstone(d) {
@@ -153,9 +193,9 @@ service cloud.firestore {
 
       match /state/{name} {
         // A list query cannot name the document, so it is owner-only; writes keep the
-        // collection to the three known documents.
+        // collection to the five known documents (v0.22: folders; v0.23: wishlist; SYNC-010, SYNC-111).
         allow list: if isOwner(uid);
-        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks'];
+        allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders', 'wishlist'];
         allow create: if isOwner(uid) && validState(name, request.resource.data) && accountExistsAfter(uid);
         allow update: if isOwner(uid) && validState(name, request.resource.data);
       }

@@ -1,12 +1,33 @@
-import type { StoredCollection, StoredDeckLocks, StoredTags, TagStore, UserDeck } from '../storage/records';
+import type {
+  FolderStore,
+  StoredCollection,
+  StoredDeckLocks,
+  StoredFolders,
+  StoredTags,
+  StoredWishlist,
+  TagStore,
+  UserDeck,
+  WishlistStore,
+} from '../storage/records';
 import { GateState, gateState } from './gate';
 import { LocalSnapshot, MergeResult, mergePulled } from './merge';
 import type { NoticeKind } from './notice';
-import { PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
-import { reconcileCollection, reconcileDecks, reconcileLocks, reconcileTags } from './stamp';
+import { COLLECTION_WARN_BYTES, PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
+import {
+  reconcileCollection,
+  reconcileDecks,
+  reconcileFolders,
+  reconcileLocks,
+  reconcileTags,
+  reconcileWishlist,
+  stampDeckSave,
+  stampFolders,
+  stampLocks,
+} from './stamp';
 import { DAY_MS, cloneLog, emptySyncLog, itemRef, pendingCount } from './sync-log';
 import {
   AccountDoc,
+  AnyStoredLocks,
   AuthService,
   Ms,
   PullResult,
@@ -19,13 +40,19 @@ import {
   SyncLogStore,
   SyncStatus,
 } from './sync-types';
-import { RawCollectionStore, RawDeckStore, SerialQueue } from './tracked-stores';
+import { RawCollectionStore, RawDeckLockStore, RawDeckStore, SerialQueue } from './tracked-stores';
 
 /**
  * SPEC-010 sync engine: pull / merge / push, first sign-in, sign-out, account deletion and the
  * account checks. No Angular and no Firebase here: it talks to `AuthService` and `RemoteStore`
  * (SYNC-130) and to the raw local stores; the merge and push planning are pure (SYNC-131).
  */
+
+/**
+ * SYNC-096 outcome of `deleteAccount()`. `'signed-out'` (H-133): the device signed out before or while the deletion
+ * ran, so there is nothing to retry here and no failure notice is shown.
+ */
+export type DeleteAccountResult = 'ok' | 'cancelled' | 'needs-sign-in' | 'failed' | 'offline' | 'signed-out';
 
 export const MESSAGES = {
   signInFailed: "Sign-in didn't complete. Your data on this device is unchanged.",
@@ -39,6 +66,9 @@ export const MESSAGES = {
   deleteNotDone: "Your account wasn't deleted.",
   reauthNeeded:
     'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
+  /** SYNC-096 step 3 (b), H-682 / H-684: every document is gone, the email-link Auth delete needs a fresh sign-in. */
+  reauthNeededAfterData:
+    'Your data was deleted. To finish deleting your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
   unreadable: "Some data on this device could not be read, so it isn't being synced.",
   invalid: "Some account data couldn't be read.",
   writeFailed: "Couldn't sync. Your changes are saved on this device. Try again.",
@@ -59,6 +89,10 @@ export function isSpentLinkError(e: unknown): boolean {
   return typeof code === 'string' && SPENT_LINK_CODES.includes(code);
 }
 
+/** SYNC-123: the developer warning (sizes only, nothing about the account). */
+export const collectionSizeWarning = (bytes: number): string =>
+  `Rift Builder sync: the collection document is about ${Math.round(bytes / 1024)} KB, over the 700 KB budget (SYNC-123). Plan the bucket split (schemaVersion 2).`;
+
 /** SYNC-121 */
 export const PUSH_DEBOUNCE_MS = 2000;
 /** SYNC-043 */
@@ -71,13 +105,41 @@ export const CLOCK_WARN_MS = 5 * 60_000;
 export interface LocalAdapters {
   collection: RawCollectionStore;
   tags: TagStore;
-  locks: { load(): Promise<StoredDeckLocks | null>; save(l: StoredDeckLocks): Promise<void> };
+  /** v0.22: the engine reads and writes the record as stored (`loadRaw` / `putRaw`): v3, or v1 / v2 before COPY-090. */
+  locks: RawDeckLockStore;
+  /** SYNC-020 (v0.22): the folders record (`state/folders`). */
+  folders: FolderStore;
+  /** SYNC-021 (v0.23): the wishlist record (`state/wishlist`). */
+  wishlist: WishlistStore;
   decks: RawDeckStore;
   /**
    * Clears this device (SYNC-048 step 1, SYNC-091, SYNC-096 step 4, SYNC-097): every local store, including
    * printing codes, view state, the import Undo snapshot and the sync log.
    */
   clearAll(): Promise<void>;
+}
+
+/**
+ * SYNC-068 / SYNC-074 / SPEC-015 COPY-065 (v0.22): the merged local state after a pull, handed to the repair. Only
+ * called when every area is readable and the lock record is v3 (or absent), i.e. after the copies migration.
+ */
+export interface RepairInput {
+  collection: StoredCollection | null;
+  folders: StoredFolders | null;
+  decks: readonly UserDeck[];
+  locks: StoredDeckLocks | null;
+}
+
+/**
+ * What the repair changed: each record given is saved and stamped as a user change (SYNC-041 exceptions), so the same
+ * pass pushes it; a deck whose only change is `copies` is stamped with `copiesUpdatedAt` (SYNC-018 (d)). `notice`
+ * is shown once as an info notice (COPY-065 text, built by the repair).
+ */
+export interface RepairOutput {
+  folders?: StoredFolders | null;
+  decks?: readonly UserDeck[];
+  locks?: StoredDeckLocks | null;
+  notice?: string | null;
 }
 
 export interface EngineDeps {
@@ -108,6 +170,14 @@ export interface EngineDeps {
   withTabLock?: <T>(job: () => Promise<T>) => Promise<T>;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
+  /** SYNC-123: a developer warning for RJ (default `console.warn`); never shown to the user, no account data. */
+  warn?: (message: string) => void;
+  /**
+   * SYNC-068 / SYNC-074 / COPY-065 (v0.22): runs after every merge of a pull (first sign-in included), inside the same
+   * pass and the stores' queue, on the merged records. Must be pure over its input (it must not call the tracked
+   * stores: they wait for the same queue). Return null when nothing was over-counted (no write, no notice).
+   */
+  repairAfterPull?: (input: RepairInput) => RepairOutput | null | Promise<RepairOutput | null>;
 }
 
 type Problem = 'start' | 'unreadable' | 'invalid' | 'write' | 'too-large' | 'rejected' | 'read-denied';
@@ -129,6 +199,8 @@ export class SyncEngine {
   private syncing = false;
   private problem: { kind: Problem; message: string } | null = null;
   private lastPullAt: Ms | null = null;
+  /** SYNC-123: the size warning is logged once per page load. */
+  private warnedCollectionSize = false;
   private pushTimer: unknown = null;
   /** SYNC-035 / SYNC-126 (a) 4: fires when the earliest deck deletion's Undo window ends. */
   private undoTimer: unknown = null;
@@ -285,6 +357,11 @@ export class SyncEngine {
     // SYNC-006: before the first-sign-in flow, so a message from it (SYNC-048, SYNC-097) replaces this one.
     this.deps.notify(MESSAGES.signedIn, 'success');
     await this.updateLog((log) => {
+      // SYNC-004 / SYNC-048 (v0.21.0, H-130): read before it is set. A sign-in that finds `sessionExpected` false
+      // always runs the first-sign-in flow, whatever uid the log holds (an old v0.7 "Keep a copy" log keeps its
+      // linked uid and lastFullSyncAt). Unsetting lastFullSyncAt makes the first sync incomplete, so the flow clears
+      // this device first and pushes nothing, also after a reload before it completes.
+      if (!log.sessionExpected) log.lastFullSyncAt = null;
       log.sessionExpected = true;
       // SYNC-086: signing in again as the lost session's uid resumes it. Another uid keeps the gate closed
       // until its first sign-in clears this device (SYNC-048).
@@ -402,7 +479,16 @@ export class SyncEngine {
    * deletion has started, `deletingUid` in the sync log stops every pull and push on this device (so it
    * never mistakes its own unfinished deletion for SYNC-097's half-deleted account) until a retry completes.
    */
-  async deleteAccount(): Promise<'ok' | 'cancelled' | 'needs-sign-in' | 'failed' | 'offline'> {
+  async deleteAccount(): Promise<DeleteAccountResult> {
+    // H-133: signed out before or during the deletion (sign-out stays allowed, SYNC-096): this device is already
+    // cleared and `deletingUid` with it, so it is not a failure; the caller shows no notice and no Try again.
+    if (!this.uid) return 'signed-out';
+    const gen = this.generation;
+    const r = await this.runDeletion();
+    return r === 'failed' && this.stale(gen) ? 'signed-out' : r;
+  }
+
+  private async runDeletion(): Promise<Exclude<DeleteAccountResult, 'signed-out'>> {
     if (!this.uid || !this.auth || !this.remote) return 'failed';
     if (!this.deps.isOnline()) {
       this.deps.notify(MESSAGES.offline, 'error');
@@ -412,9 +498,13 @@ export class SyncEngine {
     const gen = this.generation;
     this.deleting = true;
     this.cancelTimer();
-    const reauth = async (): Promise<'ok' | 'cancelled' | 'needs-sign-in'> => {
+    // `dataGone`: step 3, every document is already deleted (SYNC-096 step 3 (b)); step 1 keeps its own text.
+    // The cancelled-Google text of step 3 (a) is shelved with Google sign-in (RJ 2026-11-27, H-684).
+    const reauth = async (dataGone = false): Promise<'ok' | 'cancelled' | 'needs-sign-in'> => {
       const r = await this.auth!.reauthenticate();
-      if (r === 'needs-sign-in') this.deps.notify(MESSAGES.reauthNeeded, 'info');
+      if (r === 'needs-sign-in') {
+        this.deps.notify(dataGone ? MESSAGES.reauthNeededAfterData : MESSAGES.reauthNeeded, 'info');
+      }
       else if (r === 'cancelled') this.deps.notify(MESSAGES.deleteNotDone, 'success');
       return r;
     };
@@ -447,7 +537,7 @@ export class SyncEngine {
       // (3) the Auth user, only after every document is gone
       let d = await this.auth.deleteUser();
       if (d === 'needs-recent-sign-in') {
-        const again = await reauth();
+        const again = await reauth(true);
         if (again !== 'ok') return again;
         d = await this.auth.deleteUser();
         if (d !== 'ok') {
@@ -546,7 +636,14 @@ export class SyncEngine {
     if (this.stale(gen)) return; // signed out (or cleared) meanwhile: write nothing
     if (!pulled) return this.failFirstSync();
     const account = pulled.account ?? null;
-    const hasCloudDocs = !!(pulled.collection || pulled.tags || pulled.locks || Object.keys(pulled.decks).length);
+    const hasCloudDocs = !!(
+      pulled.collection ||
+      pulled.tags ||
+      pulled.locks ||
+      pulled.folders ||
+      pulled.wishlist ||
+      Object.keys(pulled.decks).length
+    );
     if (!account && hasCloudDocs) return this.halfDeleted(); // (f)
     // SYNC-156: the header shows the name as soon as the account document has been read (SYNC-150 e).
     await this.updateLog((l) => {
@@ -573,6 +670,7 @@ export class SyncEngine {
         now,
       });
       await this.applyMerge(result);
+      await this.repairMerged(result, now);
       return { result, snap };
     });
     if (!merged) return;
@@ -673,12 +771,22 @@ export class SyncEngine {
       result.log.lastSyncAt = now;
       if (full) result.log.lastFullSyncAt = now;
       await this.applyMerge(result);
+      await this.repairMerged(result, now);
       return { result, snap };
     });
     if (!merged) return false;
     this.lastPullAt = now;
     this.afterMerge(merged.result);
     return true;
+  }
+
+  /** SYNC-123 (SHOULD): a collection document above 700 KB logs one warning (the bucket split is the way out). */
+  private warnCollectionSize(plan: PushPlan): void {
+    const bytes = plan.collectionBytes;
+    if (this.warnedCollectionSize || bytes === undefined || bytes <= COLLECTION_WARN_BYTES) return;
+    this.warnedCollectionSize = true;
+    const warn = this.deps.warn ?? ((m: string) => console.warn(m));
+    warn(collectionSizeWarning(bytes));
   }
 
   /** Push (SYNC-043). Returns true when every planned document was written. */
@@ -698,6 +806,7 @@ export class SyncEngine {
           return planPush(snap.local, log, { now, readOnly: [...this.readOnlyAreas], account });
         });
     this.scheduleUndoWindow();
+    this.warnCollectionSize(plan);
     if (plan.tooLarge.length) this.setProblem('too-large', MESSAGES.tooLarge);
     if (plan.empty) {
       this.emit();
@@ -946,7 +1055,9 @@ export class SyncEngine {
     };
     const collection = await read<StoredCollection>(() => this.deps.local.collection.load());
     const tags = await read<StoredTags>(() => this.deps.local.tags.load());
-    const locks = await read<StoredDeckLocks>(() => this.deps.local.locks.load());
+    const locks = await read<AnyStoredLocks>(() => this.deps.local.locks.loadRaw());
+    const folders = await read<StoredFolders>(() => this.deps.local.folders.load());
+    const wishlist = await read<StoredWishlist>(() => this.deps.local.wishlist.load());
     const decks: UserDeck[] = await this.deps.local.decks.list();
     const unreadableDecks = await this.deps.local.decks.unreadableIds();
     let log = await this.loadLog();
@@ -954,12 +1065,20 @@ export class SyncEngine {
     if (collection !== 'unreadable') log = reconcileCollection(log, collection);
     if (tags !== 'unreadable') log = reconcileTags(log, tags);
     if (locks !== 'unreadable') log = reconcileLocks(log, locks);
+    if (folders !== 'unreadable') log = reconcileFolders(log, folders);
+    if (wishlist !== 'unreadable') log = reconcileWishlist(log, wishlist);
     log = reconcileDecks(log, decks, unreadableDecks, this.deps.now());
     if (log !== before) await this.saveLog(log);
-    const anyUnreadable = collection === 'unreadable' || tags === 'unreadable' || locks === 'unreadable' || unreadableDecks.length > 0;
+    const anyUnreadable =
+      collection === 'unreadable' ||
+      tags === 'unreadable' ||
+      locks === 'unreadable' ||
+      folders === 'unreadable' ||
+      wishlist === 'unreadable' ||
+      unreadableDecks.length > 0;
     if (anyUnreadable) this.setProblem('unreadable', MESSAGES.unreadable);
     else if (this.problem?.kind === 'unreadable') this.problem = null;
-    return { local: { collection, tags, locks, decks, unreadableDecks }, log };
+    return { local: { collection, tags, locks, folders, wishlist, decks, unreadableDecks }, log };
   }
 
   /** Writes the merge result locally (exempt from stamping, SYNC-041) and its log. Call inside the queue. */
@@ -968,8 +1087,57 @@ export class SyncEngine {
     for (const id of r.decksDelete) await this.deps.local.decks.delete(id);
     if (r.collection) await this.deps.local.collection.save(r.collection);
     if (r.tags) await this.deps.local.tags.save(r.tags);
-    if (r.locks) await this.deps.local.locks.save(r.locks);
+    if (r.folders) await this.deps.local.folders.save(r.folders);
+    if (r.wishlist) await this.deps.local.wishlist.save(r.wishlist);
+    // v0.22: the merged record as it is (v3, or the v1 / v2 migration input), without the user-save orphan filter.
+    if (r.locks) await this.deps.local.locks.putRaw(r.locks);
     await this.saveLog(r.log);
+  }
+
+  /**
+   * SYNC-068 / SYNC-074 / COPY-065 (v0.22): after the merge, in the same queue job and pass, the repair runs on the
+   * merged records; what it changed is saved and stamped as a user change (pending), so this pass's push carries it
+   * (no extra pull, SYNC-127), and its notice joins the merge notices. Skipped before the copies migration (a v1 / v2
+   * lock record), when an area is unreadable (SYNC-033, COPY-104) or shown read-only (SYNC-046).
+   */
+  private async repairMerged(r: MergeResult, now: Ms): Promise<void> {
+    const hook = this.deps.repairAfterPull;
+    if (!hook) return;
+    const readOnly = new Set([...this.readOnlyAreas, ...r.newerSchema]);
+    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return;
+    let input: RepairInput;
+    try {
+      const locks = await this.deps.local.locks.loadRaw();
+      if (locks && locks.schemaVersion !== 3) return;
+      if ((await this.deps.local.decks.unreadableIds()).length) return;
+      input = {
+        collection: await this.deps.local.collection.load(),
+        folders: await this.deps.local.folders.load(),
+        decks: await this.deps.local.decks.list(),
+        locks: (locks as StoredDeckLocks | null) ?? null,
+      };
+    } catch {
+      return;
+    }
+    const out = await hook(input);
+    if (!out) return;
+    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return;
+    let log = await this.loadLog();
+    if (out.folders) {
+      log = stampFolders(log, out.folders, now);
+      await this.deps.local.folders.save(out.folders);
+    }
+    for (const d of out.decks ?? []) {
+      const s = stampDeckSave(log, d, input.decks.find((x) => x.id === d.id) ?? null, now);
+      log = s.log;
+      await this.deps.local.decks.put(s.deck);
+    }
+    if (out.locks) {
+      log = stampLocks(log, out.locks, now);
+      await this.deps.local.locks.putRaw(out.locks);
+    }
+    await this.saveLog(log);
+    if (out.notice) r.notices.push(out.notice);
   }
 
   private afterMerge(r: MergeResult): void {
@@ -987,6 +1155,8 @@ export class SyncEngine {
       ['collection', p.collection],
       ['tags', p.tags],
       ['locks', p.locks],
+      ['folders', p.folders],
+      ['wishlist', p.wishlist],
       ...Object.entries(p.decks).map(([id, d]) => [`deck:${id}`, d] as [string, { syncedAt: Ms }]),
     ];
     // H-084: every document this device wrote is checked and forgotten; one warning at most per pull.
@@ -1145,6 +1315,10 @@ function pushableNow(log: StoredSyncLog, now: Ms): boolean {
     p.tags.length > 0 ||
     p.assignments.length > 0 ||
     p.locks.length > 0 ||
+    (p.folders?.length ?? 0) > 0 ||
+    (p.placements?.length ?? 0) > 0 ||
+    (p.wishlist?.length ?? 0) > 0 ||
+    !!p.copiesMigrated ||
     p.decks.some((id) => !waiting(id))
   );
 }

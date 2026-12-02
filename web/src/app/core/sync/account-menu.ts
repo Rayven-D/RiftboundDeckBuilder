@@ -15,11 +15,13 @@ import { MatButton } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatSnackBarRef } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { noticeOptions } from '../../shared/sync/notice';
 import { AccountInfoDialog, AccountInfoDialogData, UsernameDialog, UsernameDialogData } from './account-dialogs';
 import {
   DeleteAccountDialog,
@@ -30,6 +32,7 @@ import {
 } from './sync-dialogs';
 import { AccountTab } from './account-tab';
 import { SyncService, refocusAfterDialog } from './sync.service';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /** A gap larger than this is a real layout choice (a push to stay on screen), not the scrollbar-gutter mismatch. */
 const MAX_EDGE_CORRECTION = 32;
@@ -330,6 +333,8 @@ export class AccountMenu {
   protected readonly sync = inject(SyncService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  /** The SYNC-096 "Some data couldn't be deleted." notice while it may be on screen (H-133). */
+  private deleteFailedNotice: MatSnackBarRef<unknown> | null = null;
   private readonly injector = inject(Injector);
   protected readonly offline = MESSAGES.offline;
   /** A deletion or Cancel deletion is running (SYNC-096): its menu actions are disabled meanwhile. */
@@ -442,12 +447,7 @@ export class AccountMenu {
       editUsername: (opener) => this.editUsername(opener),
       deleteAccount: (opener) => this.openDelete(opener),
     };
-    const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, {
-      data,
-      autoFocus: 'first-tabbable',
-      restoreFocus: trigger ?? true,
-      width: '30rem',
-    });
+    const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     this.infoRef = ref;
     ref.afterClosed().subscribe(() => {
       if (this.infoRef === ref) this.infoRef = null;
@@ -465,12 +465,7 @@ export class AccountMenu {
       ready: this.sync.accountReady,
       save: (v) => this.sync.saveUsername(v),
     };
-    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, {
-      data,
-      autoFocus: false,
-      restoreFocus: opener,
-      width: '28rem',
-    });
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(UsernameDialog, dialogConfig('small', { data, autoFocus: false, restoreFocus: opener }));
     await firstValueFrom(ref.afterClosed());
     refocusAfterDialog(opener);
   }
@@ -487,11 +482,12 @@ export class AccountMenu {
       online: this.sync.online,
       syncNow: () => this.sync.syncNow(),
     };
-    const ref = this.dialog.open(SignOutDialog, { data, autoFocus: 'first-tabbable', restoreFocus: trigger ?? true });
+    const ref = this.dialog.open(SignOutDialog, dialogConfig('small', { data, restoreFocus: trigger ?? true }));
     const signOut = (await firstValueFrom(ref.afterClosed())) === true;
     refocusAfterDialog(trigger);
     if (!signOut) return;
-    await this.sync.signOut();
+    // H-133: a deletion failure notice from before must not offer Try again on the signed-out device.
+    if ((await this.sync.signOut()) === 'ok') this.dismissDeleteFailedNotice();
     // The Account button leaves the DOM only on the next render (it becomes Sign in); then the fallback runs.
     afterNextRender(() => refocusAfterDialog(trigger), { injector: this.injector });
   }
@@ -508,7 +504,7 @@ export class AccountMenu {
     };
     const ref = this.dialog.open<DeleteAccountDialog, DeleteAccountDialogData, DeleteAccountDialogResult>(
       DeleteAccountDialog,
-      { data, autoFocus: 'first-tabbable', restoreFocus: opener },
+      dialogConfig('medium', { data, restoreFocus: opener }),
     );
     const result = await firstValueFrom(ref.afterClosed());
     if (result === 'sign-out') {
@@ -537,12 +533,21 @@ export class AccountMenu {
     const result = await this.sync.deleteAccount().finally(() => this.busy.set(false));
     if (result === 'failed') {
       // H-116: an error notice, so assertive, and it stays until Try again or dismissed (no duration).
-      this.snackBar
-        .open(MESSAGES.deleteIncomplete, 'Try again', { politeness: 'assertive' })
-        .onAction()
-        .subscribe(() => void this.runDelete());
+      // H-671: at the top like every notice (the old chained call slipped past notice-position.spec.ts).
+      const notice = this.snackBar.open(MESSAGES.deleteIncomplete, 'Try again', noticeOptions('error'));
+      this.deleteFailedNotice = notice;
+      notice.onAction().subscribe(() => void this.runDelete());
+    } else if (result === 'signed-out') {
+      // H-133: signed out mid-deletion; this device is cleared, so no failure notice and no Try again.
+      this.dismissDeleteFailedNotice();
     }
     return result;
+  }
+
+  /** Closes the SYNC-096 failure notice if it is still on screen (other notices are left alone). */
+  private dismissDeleteFailedNotice(): void {
+    this.deleteFailedNotice?.dismiss();
+    this.deleteFailedNotice = null;
   }
 
   /** SYNC-096 Cancel deletion: the engine says "Your account wasn't deleted." and resumes syncing. */

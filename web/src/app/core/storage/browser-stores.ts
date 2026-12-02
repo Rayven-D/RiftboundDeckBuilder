@@ -1,14 +1,15 @@
 import type { StoredSyncLog, SyncLogStore } from '../../shared/sync/sync-types';
 import { deckCards as deckEntries } from '../../shared/storage/records';
-import type { StoredDeckLocksV1, UserDeck } from '../../shared/storage/records';
-import { migrateLocksV1 } from '../decks/name-locks';
+import type { UserDeck } from '../../shared/storage/records';
 import type { LocalAdapters } from '../../shared/sync/sync-engine';
 import {
   SerialQueue,
   TrackedCollectionStore,
   TrackedDeckLockStore,
   TrackedDeckStore,
+  TrackedFolderStore,
   TrackedTagStore,
+  TrackedWishlistStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
 import { KeyValueBackend } from './kv-backend';
@@ -16,9 +17,11 @@ import {
   LocalCollectionStore,
   LocalDeckLockStore,
   LocalDeckStore,
+  LocalFolderStore,
   LocalPrintingCodeStore,
   LocalTagStore,
   LocalViewStateStore,
+  LocalWishlistStore,
   STORAGE_KEYS,
   clearLocalData,
 } from './local-stores';
@@ -54,6 +57,10 @@ export interface BrowserStores {
   tags: TrackedTagStore;
   decks: TrackedDeckStore;
   locks: TrackedDeckLockStore;
+  /** SPEC-015 / SYNC-020: folders and their placements. */
+  folders: TrackedFolderStore;
+  /** SPEC-016 / SYNC-021: the wishlist (`state/wishlist`). */
+  wishlist: TrackedWishlistStore;
   printingCodes: LocalPrintingCodeStore;
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
@@ -74,11 +81,10 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
   const log = new LocalSyncLogStore(backend);
   const viewState = new LocalViewStateStore(backend);
   const rawDecks = new LocalDeckStore(backend);
-  // SHARE-062: a name lock is an orphan when its deck is not in the store or the name is not in that deck; a read-only
-  // (newer) deck still is in the store (DECK-091).
+  // COPY-057: a deck lock is an orphan when its deck is not in the store; a read-only (newer) deck still is (DECK-091).
   const allDecks = async (): Promise<UserDeck[]> => [...(await rawDecks.list()), ...(await rawDecks.newerDecks())];
-  // SYNC-035 / AC 87: a deck deleted on this device whose 10 s Undo window is still open keeps every name lock (null =
-  // keep all names): nothing is dropped or stamped for it until the window ends, and an Undo restores it as it was.
+  // SYNC-035 / COPY-055: a deck deleted on this device whose 10 s Undo window is still open keeps its lock (null): nothing
+  // is dropped or stamped for it until the window ends, and an Undo restores it as it was.
   const heldDeletions = (): string[] => {
     try {
       const raw = backend.get(STORAGE_KEYS.syncLog);
@@ -109,17 +115,10 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
   };
   const rawTags = new LocalTagStore(backend, viewState, opts.now, takenTagIds);
   const rawCollection = new LocalCollectionStore(backend);
-  // SHARE-092: a v1 record is converted once, on load, from the decks and the collection as stored.
-  const migrateLocks = async (v1: StoredDeckLocksV1) => {
-    let ownership: Parameters<typeof migrateLocksV1>[2];
-    try {
-      ownership = { collection: await rawCollection.load(), tags: await rawTags.load() };
-    } catch {
-      ownership = null; // unreadable: every name of a locked deck stays locked (settled later, SHARE-090)
-    }
-    return migrateLocksV1(v1.locks, await allDecks(), ownership, new Date(opts.now()).toISOString());
-  };
-  const rawLocks = new LocalDeckLockStore(backend, deckCardKeys, migrateLocks);
+  // v0.22: a v1 / v2 record is no longer converted on load; the copies migration does it (COPY-090, COPY-093).
+  const rawLocks = new LocalDeckLockStore(backend, deckCardKeys);
+  const rawFolders = new LocalFolderStore(backend);
+  const rawWishlist = new LocalWishlistStore(backend);
   const ctx: TrackingContext = { log, queue, now: opts.now, changed: opts.changed, readOnly: opts.readOnly };
 
   return {
@@ -127,6 +126,8 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     tags: new TrackedTagStore(rawTags, ctx),
     decks: new TrackedDeckStore(rawDecks, ctx),
     locks: new TrackedDeckLockStore(rawLocks, ctx, deckCardKeys),
+    folders: new TrackedFolderStore(rawFolders, ctx),
+    wishlist: new TrackedWishlistStore(rawWishlist, ctx),
     printingCodes: new LocalPrintingCodeStore(backend),
     viewState,
     log,
@@ -135,6 +136,8 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       collection: rawCollection,
       tags: rawTags,
       locks: rawLocks,
+      folders: rawFolders,
+      wishlist: rawWishlist,
       decks: rawDecks,
       clearAll: async () => clearLocalData(backend),
     },
