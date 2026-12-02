@@ -112,7 +112,10 @@ export function hasFiles(event: DragEvent): boolean {
 @Component({
   selector: 'app-import-dialog',
   // H-453: the Import deck dialog fills a phone screen with its actions pinned (import-dialog.scss, styles.scss).
-  host: { '[class.deck-dialog]': "data.kind === 'deck'" },
+  host: {
+    '[class.deck-dialog]': "data.kind === 'deck'",
+    '[class.collection-dialog]': "data.kind === 'collection'",
+  },
   imports: [
     MatDialogTitle,
     MatDialogContent,
@@ -394,11 +397,10 @@ export class ImportDialog {
   private replacingAll = false;
 
   constructor() {
-    if (this.data.kind === 'deck') {
-      // H-453: up to 720px on desktop; full screen at 40rem and below (.import-deck-panel in styles.scss).
-      this.dialogRef.addPanelClass('import-deck-panel');
-      this.dialogRef.updateSize('45rem');
-    }
+    // H-453 / H-773: full screen at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
+    // NOT_A_SHEET in app-dialog.ts). Desktop: deck up to 720px (45rem, set here); collection keeps the 40rem its opener sets.
+    this.dialogRef.addPanelClass('import-deck-panel');
+    if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
   }
 

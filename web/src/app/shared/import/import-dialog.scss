@@ -10,7 +10,8 @@
 }
 
 @media (max-width: 40rem) {
-  :host(.deck-dialog) {
+  :host(.deck-dialog),
+  :host(.collection-dialog) {
     display: flex;
     flex-direction: column;
     height: 100%;

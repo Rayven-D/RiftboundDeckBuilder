@@ -1,15 +1,15 @@
 ---
 tags: [spec]
 id: SPEC-015
-version: 0.2.1
+version: 0.2.3
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014]
 supersedes: "SPEC-008 [[Shared Cards and Lock-in]] (shared pool, card-name locks, lock storage)"
 research: ["[[Physical Copies Across Decks]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0006 Two Imports - Collection and Decks]]"]
 ui: ["[[Direction H-707 Collection Folders]]", "[[Direction H-706 Search and Deck Editor]]"]
-board: H-703, H-707, H-709, H-725
-as_of: 2026-11-30
+board: H-703, H-707, H-709, H-725, H-751, H-769, H-770, H-772
+as_of: 2026-12-01
 ---
 # SPEC-015: Physical Copies and Folders
 
@@ -17,6 +17,8 @@ as_of: 2026-11-30
 > Read this first. Full detail below only if needed.
 
 **Purpose:** model the user's cards as **physical copies** that sit in exactly one place: **Card Inbox**, a **folder** (binder, box or top loader) or a **deck**. Decks hold their own copies, so two decks that each need 2 Ion Arc need 4. Copies get into decks by **auto-fill** on Save, Restore and Fork, or by hand. This **replaces SPEC-008's shared pool and card-name locks** (RJ 2026-11-28, chat, ADR-0010 §3 and answers parts 1 and 2).
+
+**Dialogs (v0.2.2, H-769 and H-770, text only, catches up with the build; rules in [[Your Decks Ownership View]] OWN-153 and OWN-154):** this spec's dialogs sit in the shared frame, sizes *default, proposed* until RJ confirms ([[Dialog Conventions]]); RJ's words are "yes let's centralize common components like dialogs, so stylings can be consistent". **The Move dialog (COPY-021, COPY-024): `DialogShell`, medium, 32rem (it was 30rem). New folder and Edit folder (COPY-010, COPY-013): `DialogShell`, small, 28rem. Delete copies ("Delete from collection", COPY-073): `DialogShell`, small, 28rem. The per-deck Lock in confirmation (COPY-053): `ConfirmDialog`, small. The import's Replace / Undo confirmation (COPY-062, SPEC-003 IMP-050a, IMP-050b): a `DialogShell`, small, and medium while its removal step shows.** On phones (40rem and below) they are bottom sheets and Back and Escape close each of them (OWN-153); no requirement or AC of this spec changed.
 
 **Key rules (RJ unless marked *default, proposed*; "RJ approved, H-725" = a spec-writer default RJ approved on 2026-11-30)**
 - COPY-001…009: **Master collection** = the whole collection, not a place. Each copy is in **one** place, tracked **per printing** (copy key = `printingId`, or `u` for copies with no known printing). Copies not in a folder or deck are in the system folder **Card Inbox** (RJ, H-725; COPY-009), which is the **remainder** (never stored). A move is a physical move.
@@ -31,7 +33,7 @@ as_of: 2026-11-30
 - COPY-100…107: storage: `StoredFolders` (new), `UserDeck.copies` (new field, SPEC-006), `StoredDeckLocks` v3 (per deck); Firestore shape is SPEC-010's (H-714), applied in SPEC-010 SYNC-017, 018, 020.
 
 **Shared types:** `CopyKey`, `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders`, `DeckLock`, `StoredDeckLocks` (v3), `PlaceRef`, `CopyMove`, `PlacesInput`, `PlacesView`, `CardPlaces`, `DeckHolding`, `AutoFillResult`, `RemovalPlan`. Pure functions `computePlaces()`, `autoFill()`, `planRemoval()`, `repairPlacements()`, `migrateToCopies()`.
-**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.3, SPEC-005 v0.27, SPEC-006 v0.25, SPEC-007 v0.21.1, SPEC-010 v0.24, SPEC-014 v0.4.3 (pins brought up to date in 0.1.3, H-742).
+**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.3, SPEC-005 v0.28.2, SPEC-006 v0.25.3, SPEC-007 v0.21.5, SPEC-010 v0.24.1, SPEC-014 v0.4.4 (pins brought up to date 2026-12-01, H-772, 0.2.3; earlier in 0.1.3, H-742).
 **Open:** RJ answered Open questions 3 to 18 on 2026-11-30 (chat, H-725). Unconfirmed: the details marked *default, proposed* in COPY-009 and COPY-035, and other tags that no Open question covered. Nothing is BLOCKED on research: the rules facts this spec uses are `verified` ([[Physical Copies Across Decks]], as of 2026-11-23).
 
 ## Purpose
@@ -331,6 +333,8 @@ Nothing is BLOCKED on research. **Questions 3 to 18 are resolved: RJ 2026-11-30,
 **Still *default, proposed* (not asked of RJ; added while recording H-725):** the Card Inbox details of COPY-009 (a) to (e) and the Undo details of COPY-035 (a) to (f).
 
 ## Changelog
+- 0.2.3 (H-772, 2026-12-01; pin-only, text only): "Depends on" pins SPEC-005 0.28.2, SPEC-006 0.25.3, SPEC-007 0.21.5, SPEC-010 0.24.1, SPEC-014 0.4.4 (were 0.27, 0.25, 0.21.1, 0.24, 0.4.3). No requirement changed; no builder item.
+- 0.2.2 (H-769 and H-770, 2026-12-01; text only; RJ 2026-12-01, chat; no requirement or AC changed): the Summary names this spec's dialogs with their shared frame and size (Move medium 32rem, was 30rem; folder and Delete copies dialogs and the confirmations small 28rem) and points to SPEC-005 OWN-153 (Back, Escape, phone sheet) and OWN-154 (frame, sizes); no width in this spec was stale.
 - 0.2.1 (H-751, 2026-12-01; text only, no requirement changed; *default, proposed*): AC 4 now agrees with COPY-021 (H-742), [[Brief H-707 Collection Folders]] and [[Collection Components]]: with Jinx Aggro locked and holding the card, the Move dialog lists it disabled as "Locked, complete" (never "needs"); it was "not listed". H-723 built COPY-021, so no builder item. Source: [[Validation H-723]].
 - 0.2 (H-725, 2026-11-30; **behaviour change**; RJ 2026-11-30, chat, H-725): RJ answered Open questions 3 to 18. The place "Not in a folder" is renamed to the **system folder "Card Inbox"** (new COPY-009; details *default, proposed*; internal `none` / `in=none` unchanged); **the auto-fill notice gets Undo** (RJ; COPY-035 rewritten, COPY-007, COPY-080; which notices count, including Fill with free copies, and the other Undo details are *default, proposed*); every other asked default approved and retagged "RJ approved, H-725". ACs 2, 6, 17 extended; new ACs 21, 22. Earlier entries below use the old name.
 - 0.1.3 (H-742, 2026-11-30; text only, from [[Validation H-706 H-707 H-708 H-731]]; *default, proposed*): COPY-021 says a locked deck is listed in the Move dialog only when it holds the card, disabled as "Locked, complete" and never as "needs" (agrees with COPY-074); COPY-041 (b) **Show** points to the new SEARCH-038 "Excluded from decks" view in SPEC-014 0.4.2 (the filter it needed did not exist). Builder: the view with the folders item.

@@ -1,12 +1,12 @@
 ---
 tags: [spec]
 id: SPEC-013
-version: 0.3.4
+version: 0.3.6
 status: review
 depends_on: ["SPEC-007", "SPEC-003", "SPEC-008", "SPEC-010", "SPEC-015"]
 research: ["[[Firestore Data Shape]]", "[[Collection Test Data]]"]
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0004 Hosting (Deferred)]]"]
-board: H-204, H-205, H-252, H-664, H-667, H-672, H-679, H-703, H-719, H-740, H-754
+board: H-204, H-205, H-252, H-664, H-667, H-672, H-679, H-703, H-719, H-740, H-754, H-769, H-770, H-772
 as_of: 2026-12-01
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -22,6 +22,8 @@ sources:
 
 ## Summary
 > Read this first. Full detail below only if needed.
+
+**Dialogs (v0.3.5, H-769 and H-770, text only, catches up with the build; rules in [[Your Decks Ownership View]] OWN-153 and OWN-154):** this spec's dialogs sit in the shared frame, sizes *default, proposed* until RJ confirms ([[Dialog Conventions]]); RJ's words are "yes let's centralize common components like dialogs, so stylings can be consistent". The Load test data dialog (TEST-003) is a `DialogShell`, medium, 32rem; the Replace confirmation (TEST-022), the Remove confirmation (TEST-050) and the Add-import notice (TEST-032) are the shared `ConfirmDialog`, small, 28rem, with the way out first as a text button and the action last. On phones the dialogs are bottom sheets and Back and Escape close each of them (OWN-153); no requirement or AC of this spec changed.
 
 **Why:** sign-in ships to live before imports can save (no Riot card data until H-020, possibly weeks; `/api` has no production host, [[ADR-0004 Hosting (Deferred)]]). Signed-in testers need something in their account to try Collection and Decks. RJ, 2026-11-25: make the `/styleguide` "import 5,000" injection and the other test collections available on live.
 
@@ -39,7 +41,7 @@ sources:
 
 **v0.3 (H-719, SPEC-015 COPY-096):** the test data is generated in the **SPEC-015 shape**: test decks hold `copies`, the two locked decks carry per-deck locks (v3), and two reserved test folders hold a few placements (TEST-026, TEST-021); Remove and Replace take them out too; a Load or Remove is 6 writes. Nothing else changed.
 
-**Depends on (pins brought to the Spec Index, H-740, 2026-11-30, pin-only; v0.3.2):** [[My Collection]] 0.21 (COLL-092 guest exception), [[Your Decks Ownership View]] 0.25.1 (OWN-066), [[Accounts and Sync]] 0.23.1 (SYNC-009 exception, AC 88), [[Collection Import]] 0.19.2, [[Physical Copies and Folders]] 0.1.3, [[Wishlist]] 0.1.2. The Spec Index changelogs of the versions since the v0.2 pins (SPEC-007 0.18, SPEC-005 0.19, SPEC-010 0.20.1) do not list COLL-092, OWN-066 or SYNC-009 as changed. Pins at v0.2 (H-679): [[My Collection]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Collection Import]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Shared Cards and Lock-in]] 0.6.1 (H-664: the locks are per card name), [[Accounts and Sync]] 0.18.1, [[Firestore Data Shape]], [[Collection Test Data]] (the existing generators). **Consumers:** builder item H-205.
+**Depends on (pins brought to the Spec Index, H-772, 2026-12-01, pin-only; v0.3.6):** [[My Collection]] 0.21.5 (COLL-092 guest exception), [[Your Decks Ownership View]] 0.28.2 (OWN-066), [[Accounts and Sync]] 0.24.1 (SYNC-009 exception, AC 88), [[Collection Import]] 0.19.3, [[Physical Copies and Folders]] 0.2.3, [[Wishlist]] 0.1.4. (Earlier, v0.3.2, H-740: 0.21, 0.25.1, 0.23.1, 0.19.2, 0.1.3, 0.1.2.) The Spec Index changelogs of the versions since the v0.2 pins (SPEC-007 0.18, SPEC-005 0.19, SPEC-010 0.20.1) do not list COLL-092, OWN-066 or SYNC-009 as changed. Pins at v0.2 (H-679): [[My Collection]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Collection Import]] 0.15 (pin-only, H-197; v0.14.1 pin earlier), [[Shared Cards and Lock-in]] 0.6.1 (H-664: the locks are per card name), [[Accounts and Sync]] 0.18.1, [[Firestore Data Shape]], [[Collection Test Data]] (the existing generators). **Consumers:** builder item H-205.
 **BLOCKED (needs research):** none. Nothing here states a game rule; the cards are invented.
 
 ## Purpose
@@ -243,6 +245,8 @@ Nothing blocks the build. Defaults below stand unless RJ answers (the spec-write
 10. **Cross-spec check (v0.3.4):** [[Physical Copies and Folders]] COPY-090 says "no `StoredFolders` with `copiesMigratedAt` set" starts a migration and a pulled value never migrates again; TEST-026 (b) with the kept value agrees. COPY-090 and COPY-065 are not changed by this version. COPY-096 (the test-data follow-up) was not re-read here beyond TEST-026's own citations.
 
 ## Changelog
+- 0.3.6 (H-772, 2026-12-01; pin-only, text only): the "Depends on" pins match the Spec Index (SPEC-007 0.21.5, SPEC-005 0.28.2, SPEC-010 0.24.1, SPEC-003 0.19.3, SPEC-015 0.2.3, SPEC-016 0.1.4). No requirement changed; no builder item.
+- 0.3.5 (H-769 and H-770, 2026-12-01): text only; RJ 2026-12-01, chat; no requirement or AC changed: the Summary names this spec's dialogs with their shared frame and size (Load test data medium 32rem; Replace, Remove and the Add-import notice small 28rem) and points to SPEC-005 OWN-153 and OWN-154; no width in this spec was stale.
 - 0.3.4 (H-754, 2026-12-01, source [[Validation H-726]]; text only, no behaviour change beyond recording the H-726 build): Load and Remove are **6 writes** (7 after a build change) and Remove **8 reads** in AC 4, AC 10, the Summary quota bullet, TEST-051, the "Writes, reads and deletes" table and the headroom lines (loads a day 2,850 to 3,300); AC 9 and AC 12 name the two test folders; new ACs 28 to 31 (TEST-026, the H-726 defaults, Remove with own placements, TEST-027); three H-726 *default, proposed* choices recorded in TEST-026 (b) and TEST-021 (`copiesMigratedAt` kept when set; a test deck that can't get all its copies is not locked; test folders skipped at the 100-folder limit); TEST-050 states what Remove does with own placements of test cards (kept, then the COPY-065 repair); Open questions 9 and 10. No builder item: the build already does all of this.
 - 0.3.3 (H-725, 2026-11-30): text only; RJ 2026-11-30, chat, H-725: the place "Not in a folder" is renamed to the system folder "Card Inbox" (SPEC-015 COPY-009). Earlier entries use the old name.
 - 0.3.2 (2026-11-30, H-740; text only, pin-only): the "Depends on" pins now match the Spec Index (SPEC-007 0.21, SPEC-005 0.25.1, SPEC-010 0.23.1, SPEC-003 0.19.2, SPEC-015 0.1.3, SPEC-016 0.1.2), see [[Validation H-735 H-690]]. No requirement changed; no builder item.

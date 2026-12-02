@@ -1,13 +1,13 @@
 ---
 tags: [spec]
 id: SPEC-016
-version: 0.1.3
+version: 0.1.4
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-013, SPEC-014, SPEC-015]
 research: ["[[Firestore Data Shape]]", "[[Card Data & Images]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0003 Tournament Results Only]]", "[[ADR-0007 Firebase Accounts and Firestore]]"]
 ui: ["[[Direction H-708 Wishlist]]", "[[Brief H-698 Card Dialog Mobile]]"]
-board: H-705, H-708, H-709, H-740, H-742
+board: H-705, H-708, H-709, H-740, H-742, H-772
 as_of: 2026-11-30
 ---
 # SPEC-016: Wishlist
@@ -30,7 +30,7 @@ as_of: 2026-11-30
 - WISH-090…095: `StoredWishlist` in a new cloud document `state/wishlist`, merged per entry. One write per action. Size ≈ 440 KB at the cap (`unverified` estimate). The final Firestore mapping belongs to SPEC-010.
 
 **Shared types:** `WishlistEntryId`, `WishlistEntry`, `StoredWishlist`, `WishlistInput`, `WishlistView`, `WishlistEntryView`, `NeededFor`, `AddMissingResult`, `ArrivalResult`. Pure functions: `computeWishlistView()`, `addMissing()`, `applyArrivals()`, `mergeWishlist()`.
-**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.2 (`banStatus`; pin-only), SPEC-003 v0.19.2 (import commit and Undo), SPEC-005 v0.25.1 (OWN-152; pin-only since 0.24), SPEC-007 v0.21 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.23.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.4 (pin-only, H-754), SPEC-014 v0.4.2 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.1.3 (`free`, `missing`, `CardPlaces`).
+**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.2 (`banStatus`; pin-only), SPEC-003 v0.19.3 (import commit and Undo), SPEC-005 v0.28.2 (OWN-152; pin-only since 0.24), SPEC-007 v0.21.5 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.24.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.6 (pin-only), SPEC-014 v0.4.4 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.2.3 (`free`, `missing`, `CardPlaces`). Pins brought current 2026-12-01, H-772 (0.1.4).
 **Open:** none for RJ: Open questions 1 to 16 are resolved (RJ 2026-11-30, chat, H-725). Nothing is BLOCKED on research: this spec states no game rule. The only `unverified` items are the size estimates (WISH-093), and the variant labels wait on H-020 (CARD-040).
 
 ## Purpose
@@ -272,6 +272,7 @@ Nothing is BLOCKED on research: this spec states no game rule. **`unverified`:**
 16. **Strings:** the count line definition, sort options, empty state, "None of your decks need this card right now.", "That card left your wishlist." and every *Direction* string (WISH-004, 006, 032, 061, 080).
 
 ## Changelog
+- 0.1.4 (H-772, 2026-12-01; pin-only, text only): "Depends on" pins SPEC-005 0.28.2, SPEC-007 0.21.5, SPEC-010 0.24.1, SPEC-013 0.3.6, SPEC-014 0.4.4, SPEC-015 0.2.3 (were 0.25.1, 0.21, 0.23.1, 0.3.4, 0.4.2, 0.1.3). No requirement changed; no builder item.
 - 0.1.3 (H-725, 2026-11-30; text only, no behaviour change; RJ 2026-11-30, chat, H-725): Open questions 1 to 16 resolved as approved; "Not in a folder" renamed "Card Inbox" (SPEC-015 COPY-009). Earlier entries use the old name.
 - 0.1.2 (H-740 and H-742, 2026-11-30; text only; no RJ decision): **WISH-004 (b)** the count line counts the matching entries and is the page's one polite live region (SEARCH-051, SEARCH-055); **WISH-020** says so; the "H-706 §2.3" pointer in WISH-021 now names [[Brief H-706 Search and Deck Editor]] A6; Depends-on pins brought to the Spec Index (SPEC-005 0.25.1, SPEC-007 0.21, SPEC-013 0.3.2, SPEC-014 0.4.2, SPEC-015 0.1.3: [[Validation H-735 H-690]]). The count line's form is *default, proposed*.
 - 0.1.1 (H-719 validation fixes, 2026-11-28; text only): WISH-005 source no longer cites the coordinator brief ("any card and any amount" is RJ's, ADR-0010 §4.2).
