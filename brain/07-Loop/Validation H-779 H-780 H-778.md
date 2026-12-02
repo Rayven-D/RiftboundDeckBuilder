@@ -22,3 +22,6 @@ updated: 2026-12-01
 - AC 79's `banStatus('Fight or Flight', '2v2')` = `not-banned` is covered by the SPEC-002 AC 30 / 36 tests in `legality.spec.ts`, not by the AC 79 test (which checks Stealthy Pursuer's 2v2 data).
 - `brain/Current State.md` spec table lags on several rows (SPEC-002 0.8.2, SPEC-005 0.28.2, SPEC-006 0.25.3, SPEC-007 0.21.5); not a live pin under L-001 (Spec Index and Depends-on are current). Left for `/brain-upkeep`.
 - `dialog-history.spec` AC 12 (builder saw one flake): passed in this full run.
+
+## Retry 1 (H-779)
+H-779 retried with H-782 and H-781: see [[Validation H-779 H-782 H-781]] (2026-12-01, H-779 PASS).
