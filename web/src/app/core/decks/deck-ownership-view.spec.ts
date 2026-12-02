@@ -291,6 +291,15 @@ describe('SPEC-005 summarizeDeck', () => {
     });
   });
 
+  it('OWN-155 (c): a 2v2 deck summary hides the legality line; the engine verdict stays as data', () => {
+    const v = build(deck, { 'Lightning Rush': 3 });
+    const std: FormatName = { id: 'standard', name: 'Standard' };
+    expect(summarizeDeck(deck, v, { verdict: 'legal', asOf: TODAY }, std).legalityShown).toBe(true);
+    const two = summarizeDeck({ ...deck, format: '2v2' }, v, { verdict: 'legal', asOf: TODAY }, { id: '2v2', name: '2v2' });
+    expect(two.legalityShown).toBe(false);
+    expect(two.legalityVerdict).toBe('legal');
+  });
+
   it('SHARE-051 unlocked complete deck is ready; partly available is partial; none available is none', () => {
     const filter = (owned: number) =>
       summarizeDeck(deck, build(deck, { 'Lightning Rush': owned }), null, null).ownershipFilter;

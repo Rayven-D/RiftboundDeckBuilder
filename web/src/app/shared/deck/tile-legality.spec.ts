@@ -20,11 +20,12 @@ describe('SPEC-005 Decks list tile legality (H-748: OWN-004, OWN-149, OWN-150, O
     expect(list([{ ...FORMAT_DECK, id: 'two', format: '2v2' }]).entries[0].summary.legalityLabel).toBe('Legal in 2v2 as of Nov 28, 2026');
   });
 
-  it('OWN-006: the Legality filter groups by the engine verdict', () => {
+  it('OWN-006 / OWN-155 (d): the Legality filter groups by the engine verdict', () => {
     const model = list([FORMAT_DECK, { ...FORMAT_DECK, id: 'two', format: '2v2' }]);
     const ids = (legality: 'legal' | 'illegal' | 'incomplete') => queryDecks(model.entries, { ...DEFAULT_DECK_QUERY, legality }).map((e) => e.deck.id);
     expect(ids('illegal')).toEqual([FORMAT_DECK.id]);
-    expect(ids('legal')).toEqual(['two']);
+    // OWN-155 (d): the 2v2 deck has no shown verdict, so it matches none of the options.
+    expect(ids('legal')).toEqual([]);
     expect(ids('incomplete')).toEqual([]);
   });
 

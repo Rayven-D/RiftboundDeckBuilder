@@ -409,6 +409,8 @@ export interface DeckTileSummary {
   sourceLine: string;
   legalityVerdict: 'legal' | 'illegal' | 'incomplete';
   legalityLabel: string;
+  /** OWN-155 (H-780): false for a 2v2 deck, whose verdict and Rule check are hidden for now (no tile line, matches no legality filter). */
+  legalityShown: boolean;
   ownershipLine: string;
   ownershipFilter: OwnershipFilter;
   lockBadge: string | null;

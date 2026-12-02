@@ -110,14 +110,16 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             <!-- H-465 (2): the % in words, inside the link's description, after the copies line. -->
             <p class="visually-hidden percent-text">{{ percentText() }}</p>
           }
-          <p class="legality" [class]="'legality legality--' + s.legalityVerdict">
-            @if (s.legalityVerdict === 'illegal') {
-              <app-icon name="block" />
-            } @else if (s.legalityVerdict === 'incomplete') {
-              <app-icon name="help" />
-            }
-            <span>{{ s.legalityLabel }}</span>
-          </p>
+          @if (s.legalityShown) {
+            <p class="legality" [class]="'legality legality--' + s.legalityVerdict">
+              @if (s.legalityVerdict === 'illegal') {
+                <app-icon name="block" />
+              } @else if (s.legalityVerdict === 'incomplete') {
+                <app-icon name="help" />
+              }
+              <span>{{ s.legalityLabel }}</span>
+            </p>
+          }
           @for (b of bans(); track b.kind) {
             <p class="ban" [class]="'ban ban--' + b.kind">
               <app-icon [name]="b.kind === 'banned' ? 'block' : 'schedule'" /><span>{{ b.text }}</span>

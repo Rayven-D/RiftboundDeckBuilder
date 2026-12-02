@@ -1338,51 +1338,33 @@ describe('Deck detail (H-254)', () => {
     };
     const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
 
-    it('SPEC-005 AC 65 (OWN-149, OWN-150): Standard deck with Fight or Flight: label "Standard", chip "2v2: legal", Banned chip; as 2v2: label "2v2", chip "Standard: not legal", no ban chip', async () => {
+    it('SPEC-005 AC 76 (OWN-155 (a), (c)): a Standard deck shows label "Standard", the Standard verdict, Rule check, Standard Banned chip and no 2v2 text or chip', async () => {
       at('2026-11-28');
-      let h = await open(FORMAT_DECK);
+      const h = await open(FORMAT_DECK);
       expect(text(q(h, '.deck-format'))).toBe('Format: Standard');
-      expect(text(q(h, 'h1'))).toBe('Kennen Formats');
       expect(text(q(h, '.legality'))).toBe('Not legal in Standard today');
-      expect(qa(h, '.meta .format-chip').map(text)).toEqual(['2v2: legal']);
-      expect(q(h, '.meta button.format-chip')).toBeNull(); // a legal chip is plain text
+      expect(qa(h, '.meta .format-chip')).toHaveLength(0);
+      expect(text(root(h))).not.toContain('2v2');
+      expect(Array.from(qa(h, '.meta button')).map(text)).toEqual(['Rule check']);
       expect(banOn(h, 'fight or flight')).toBe('Banned since Mar 31, 2026');
-
-      h = await open({ ...FORMAT_DECK, format: '2v2' });
-      expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
-      expect(text(q(h, '.legality'))).toBe('Legal in 2v2 as of Nov 28, 2026');
-      expect(qa(h, '.meta .format-chip').map(text)).toEqual(['Standard: not legal']);
-      expect(banOn(h, 'fight or flight')).toBeNull();
     });
 
-    it('SPEC-005 AC 66 (OWN-149 (c), OWN-151): the chip "Standard: not legal" opens "Rule check: Standard" with Fight or Flight; Rule check opens "Rule check: 2v2"; no notices line', async () => {
+    it('SPEC-005 AC 77 (OWN-155 (a), (c)): a 2v2 deck shows label "2v2" and no verdict, Rule check, chip or ban chip, at any date', async () => {
+      const deck = deckOf(formatInput([{ name: 'Stealthy Pursuer', qty: 3 }]), { format: '2v2' });
+      for (const day of ['2026-11-28', '2026-11-20']) {
+        at(day);
+        const h = await open(deck);
+        expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
+        expect(q(h, '.legality')).toBeNull();
+        expect(qa(h, '.meta button')).toHaveLength(0);
+        expect(qa(h, '.format-chip')).toHaveLength(0);
+        expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
+        expect(banOn(h, 'stealthy pursuer')).toBeNull();
+        expect(text(root(h))).not.toContain("The ban list couldn't load");
+      }
       at('2026-11-28');
       const h = await open({ ...FORMAT_DECK, format: '2v2' });
-      const chip = q(h, '.meta button.format-chip')!;
-      expect(chip.getAttribute('aria-label')).toBe('Standard: not legal. Open rule check for Standard');
-      chip.click();
-      await settle(h);
-      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
-      expect(text(dialogEl())).toContain('Fight or Flight, banned since Mar 31, 2026 · Main Deck');
-      expect(dialogEl()!.querySelector('.notice')).toBeNull();
-      (dialogEl()!.querySelector('button[mat-dialog-close]') as HTMLElement).click();
-      await settle(h);
-      document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
-      Array.from(qa(h, '.meta button')).find((b) => text(b) === 'Rule check')!.click();
-      await settle(h);
-      expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: 2v2');
-    });
-
-    it('SPEC-005 AC 67 (OWN-150): a placeholder-dated 2v2 ban shows "Banned" with no date; before Nov 23, 2026 no ban chip and no "ban list could not load" notice', async () => {
-      const deck = deckOf(formatInput([{ name: 'Stealthy Pursuer', qty: 3 }]), { format: '2v2' });
-      at('2026-11-28');
-      let h = await open(deck);
-      expect(banOn(h, 'stealthy pursuer')).toBe('Banned');
-      at('2026-11-20');
-      h = await open(deck);
-      expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
-      expect(text(root(h))).not.toContain("The ban list couldn't load");
-      expect(text(q(h, '.legality'))).toBe('Not fully checked');
+      expect(banOn(h, 'fight or flight')).toBeNull();
     });
   });
 

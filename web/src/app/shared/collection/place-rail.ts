@@ -107,6 +107,8 @@ const ROW_STYLES = `
     justify-content: flex-start;
     min-height: 44px;
     margin-top: var(--space-1);
+    /* H-778: the button is already 44px tall; Material's 48px touch-target span stuck out 2px below it and gave the rail a scrollbar. */
+    --mat-button-text-touch-target-display: none;
   }
   .limit {
     margin: 0;

@@ -149,22 +149,14 @@
             </p>
             <div class="meta">
               <!-- H-662: no lock badge or "Locked in on <date>" here any more; the title-row icon shows the lock state. -->
-              <span class="legality" [class]="'legality legality--' + d.tile.legalityVerdict">
-                <app-icon [name]="d.tile.legalityVerdict === 'legal' ? 'check_circle' : d.tile.legalityVerdict === 'illegal' ? 'block' : 'help'" />{{
-                  d.tile.legalityLabel
-                }}
-              </span>
-              <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
-              <!-- OWN-149 (b)-(d), LEGAL-F08: one status chip per other format, information only. A failing chip that was
-                   computed opens that format's Rule check (OWN-151); a legal or not computed chip is plain text. -->
-              @for (c of formats().chips; track c.format) {
-                @if (c.buttonLabel) {
-                  <button type="button" class="format-chip format-chip--button" aria-haspopup="dialog" [attr.aria-label]="c.buttonLabel" (click)="openChip(c)">
-                    {{ c.text }}<app-icon name="chevron_right" />
-                  </button>
-                } @else {
-                  <span class="format-chip">{{ c.text }}</span>
-                }
+              <!-- OWN-155 (H-780): a 2v2 deck shows no verdict, no Rule check and (for any deck) no format chip for now. -->
+              @if (d.tile.legalityShown) {
+                <span class="legality" [class]="'legality legality--' + d.tile.legalityVerdict">
+                  <app-icon [name]="d.tile.legalityVerdict === 'legal' ? 'check_circle' : d.tile.legalityVerdict === 'illegal' ? 'block' : 'help'" />{{
+                    d.tile.legalityLabel
+                  }}
+                </span>
+                <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
               }
             </div>
             <!-- OWN-010 (f): the summary at the top on every screen size; the copies line ends with the completion

@@ -146,7 +146,7 @@
         <mat-option [value]="f.id">{{ f.name }}</mat-option>
       }
     </mat-select>
-    @if (legality(); as l) {
+    @if (draft().format !== '2v2' && legality(); as l) {
       <p class="verdict" [class]="'verdict verdict--' + l.verdict">
         <app-icon [name]="l.verdict === 'legal' ? 'check_circle' : l.verdict === 'illegal' ? 'block' : 'help'" />
         <span role="status" aria-live="polite">{{ verdictLabel() }}</span>
@@ -177,16 +177,7 @@
         }
       }
     }
-    <!-- LEGAL-F08 / OWN-149 (c), (d): a failing chip is a button opening that format's Rule check; else plain text. -->
-    @for (c of chips(); track c.format) {
-      @if (c.buttonLabel) {
-        <button type="button" class="format-chip format-chip--button" aria-haspopup="dialog" [attr.aria-label]="c.buttonLabel" (click)="openChip(c)">
-          {{ c.text }}<app-icon name="chevron_right" />
-        </button>
-      } @else {
-        <p class="format-chip">{{ c.text }}</p>
-      }
-    }
+    <!-- OWN-155 (H-780): no format chip for now; the chip data still exists (editor-legality.ts). -->
   </div>
 </ng-template>
 

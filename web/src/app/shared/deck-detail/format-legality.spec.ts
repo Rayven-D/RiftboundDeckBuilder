@@ -63,12 +63,16 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(formatChip(l)).toMatchObject({ text: '2v2: not checked', buttonLabel: null });
   });
 
-  it('SPEC-005 AC 67 OWN-150: a placeholder-dated 2v2 ban reads "Banned" with no date; before 2026-11-23 the 2v2 status is unknown and shows no ban chip', () => {
+  it('SPEC-005 AC 79 OWN-155 (b) / AC 67 OWN-150 data: a placeholder-dated 2v2 ban reads "Banned" with no date; before 2026-11-23 the 2v2 status is unknown and shows no ban chip', () => {
     const deck = deckOf(formatInput([{ name: 'Stealthy Pursuer', qty: 3 }]), { format: '2v2' });
     const view = computeDeckOwnership(deck, { status: 'unavailable' }, FORMAT_CATALOG, FORMAT_DATA.bans, FORMAT_TODAY);
     const sp = view.sections.flatMap((s) => s.cards).find((c) => c.cardKey === 'stealthy pursuer')!;
-    expect(sp.banStatus).toMatchObject({ status: 'banned', bannedSince: null, waveName: null });
-    expect(banText(sp.banStatus)).toBe('Banned');
+    // OWN-155 (H-780): the deck view shows no 2v2 ban status; the engine's `banStatus` still returns it (data, LEGAL-F08 (f)).
+    expect(sp.banStatus).toEqual({ status: 'not-banned' });
+    expect(banText(sp.banStatus)).toBeNull();
+    const data = banStatus(FORMAT_DATA.bans, 'stealthy pursuer', '2v2', 'global', FORMAT_TODAY);
+    expect(data).toMatchObject({ status: 'banned', bannedSince: null, waveName: null });
+    expect(banText(data)).toBe('Banned');
     const rc = formatLegality(FORMAT_DATA, FORMAT_CATALOG, deck, '2v2', FORMAT_TODAY).ruleCheck;
     expect(rc.banned).toEqual([{ text: 'Stealthy Pursuer, banned', zone: 'Main Deck', upcoming: false }]);
     expect(rc.failed).toContain('Stealthy Pursuer is banned in 2v2 as of Nov 28, 2026.');

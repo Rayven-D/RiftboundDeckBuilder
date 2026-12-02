@@ -281,7 +281,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
       const std = { ...FORMAT_DECK, id: id(7), name: 'Standard one' };
       const { el } = await setup({ decks: [std, two], legality: FORMAT_DATA, catalogView: FORMAT_CATALOG, url: '/decks?legality=illegal' });
       expect(text(tileOf(el, 'Standard one').querySelector('.legality'))).toBe('Not legal in Standard today');
-      expect(el.querySelectorAll('app-deck-tile')).toHaveLength(1); // the 2v2 deck is legal, filtered out
+      expect(el.querySelectorAll('app-deck-tile')).toHaveLength(1); // the 2v2 deck has no shown verdict (OWN-155 (d))
     } finally {
       vi.useRealTimers();
     }
@@ -291,7 +291,9 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
       TestBed.resetTestingModule();
       const two = { ...FORMAT_DECK, id: id(8), name: 'Two v two', format: '2v2' as const };
       const { el } = await setup({ decks: [two], legality: FORMAT_DATA, catalogView: FORMAT_CATALOG });
-      expect(text(tileOf(el, 'Two v two').querySelector('.legality'))).toBe('Legal in 2v2 as of Nov 28, 2026');
+      // OWN-155 (c): a 2v2 deck's tile shows no legality line and no ban flag.
+      expect(tileOf(el, 'Two v two').querySelector('.legality')).toBeNull();
+      expect(tileOf(el, 'Two v two').querySelector('.ban')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
