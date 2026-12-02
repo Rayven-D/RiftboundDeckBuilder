@@ -39,6 +39,8 @@ the Handoff Board. Any agent can post a request to the Handoff Board.
 - `/board [rounds]`: works the Handoff Board (pick → build → validate → PR into `dev`); gates park the item and the run carries on. `/loop /board` reruns it on its own, and a nightly scheduled task runs `/board 5` at 02:05. See `brain/07-Loop/Loop Protocol.md`.
 - `/research-refresh [focus]`: checks for new bans, sets, events, and meta, and files board items for what changed. A weekly scheduled run is planned but **not set up yet**: RJ deleted the original task on 2026-11-23 and will recreate it inside the Claude project later (H-042).
 - `validator` agent: nothing is `done` until it passes. Failures become new board items.
+- `/release check|prep|after`: the `dev` → `main` checklist (readiness, dating the changelog and privacy notice, post-merge checks on `origin/dev`, the deploy, `riot.txt` and Firestore rules). Run by RJ's request only, never from `/board`; only RJ merges into `main`.
+- `/brain-upkeep`: keeps `brain/Current State.md` to one screen and moves history to `brain/Archive/` (moves, never deletes). Runs at the end of every `/board` run.
 - Git: each board item gets its own `loop/<ID>-<slug>` branch. When it passes, `/board` pushes that branch and opens a PR into `dev`. A PR that only touches `brain/` is merged by `/board` itself; RJ merges the rest. Run bookkeeping goes in a `loop/board-<date>` PR. Only RJ merges `dev` → `main`. Never push `dev` or `main`.
 
 ## Ground rules
