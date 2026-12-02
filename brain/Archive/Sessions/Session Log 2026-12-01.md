@@ -49,3 +49,23 @@ superseded_by: "[[Current State]]"
 - Spec text filed as H-770 (filed as H-761; renumbered at the PR #158 merge, the ID was also used by the board run).
 - RJ merged PR #156 (`dev` @ `73b1fcc`) and asked for a preview deploy: preview channel `deck-building` redeployed from `73b1fcc` (https://riftbound-deckbuilder--deck-building-b72ij1a4.web.app, `web-preview-73b1fcc`, expires 2026-12-08). Guest smoke check at 390 px: the Load test data dialog and Rule check open as bottom sheets with a handle; Back, Escape and a swipe down each close Rule check and stay on the page; no console errors.
 
+
+## 2026-12-01 operator run 2 (`loop/board-2026-12-01-1516`)
+
+- H-696 (Collection scroll measure, Large 5,000 set at 390 px): PASS on try 1. Frames 0 over 100 ms, max 22 card nodes, list CLS was 7.6-31 and is now 0 (rows placed by index x row height). New `collection-scroll.e2e.ts`. [[Validation H-696]]
+- H-697 (signed-in import review pass, Firebase emulators, 1440/390 dark+light): PASS on try 1. Radio rows 40 px (60 px at 390); filed H-762..H-765 (44 px targets, radio names, Saving… too early, 4 px scrollbar/390 wrap). [[Validation H-697]]
+- H-732 (Firestore Data Shape refresh: deck history/copies, folders, wishlist; ~2,630 accounts per 1 GiB at a 90/10 mix; map-field index exemption covers subfields): PASS on try 2 (try 1: wrong "no last updated" claim, fixed; H-766 done). [[Validation H-732]]
+- H-744 (card search loose ends): PASS on try 1. Keywords filter field reachable by keyboard, `/styleguide` search preview with every group filled, comma in a filter value survives the URL (Collection and Wishlist), keyboard + dark + reduced-motion e2e pass; unresolved vs "Unknown" kept (default, proposed), filed H-767 (spec wording). Lint, build, 2082 unit tests, card-search e2e 3/3 green.
+
+- H-752 (collection places polish): PASS on try 1. No CSS change needed: Move/Locked row actions already have a 44 px minimum height on phones (new e2e "H-752 phone 390"); rail count text contrast is 5.91 light and 4.93 dark at worst, kept and recorded in [[Collection Components]]. Lint, build, 2082 unit tests green. [[Validation H-752]]
+
+- H-757 (wishlist a11y): PASS on try 1. Desktop sidebar Want press is now announced once (stepper value no longer live there, the count line speaks; dialog and sheet keep the live "Want n"); sidebar body shows a scroll-edge shadow and scrolls by keyboard. Lint, build, 2084 unit tests, wishlist e2e 6/6 green. [[Validation H-757]]
+- H-761 (stale "always open" Deck stats wording): FAIL on try 1. Brief H-731 and API Contracts now point to SPEC-005 0.27 and Current State is fixed, but Brief H-731 §9 acceptance item 3 still says no collapse control; follow-up H-768. [[Validation H-761 H-767]]
+
+- H-767 (COLL-111 (b) / SEARCH-041 unresolved-record wording): PASS on try 1. Both sentences added, marked default, proposed; SPEC-007 0.21.3 and SPEC-014 0.4.4 with Spec Index pins bumped. [[Validation H-761 H-767]]
+
+- H-762–H-765 (import dialog polish, H-697 pass): PASS on try 1. 44 px radio rows and dialog buttons, radio names are the short label with the hint as description, "Saving…" starts only after Replace is confirmed, no phantom scroll at 1440 and a stable button row at 390. Unit 2087 and lint pass; browser-checked at 1440 and 390 (the "Saving…" frame is covered by unit tests only). [[Validation H-762 H-763 H-764 H-765]]
+
+- H-761 (try 2) and H-768 (Brief H-731 §9 item 3, stale "always open"): PASS. Item 3 now describes the SPEC-005 0.27 OWN-129 header card with Expand dialog; wider grep of brain/ outside Archive/ finds only history and struck-through text. [[Validation H-761 H-768]]
+
+- **Run close (operator, 9 groups, Sonnet sub-sessions):** 14 items done (H-696, H-697, H-732, H-744, H-752, H-757, H-761, H-762, H-763, H-764, H-765, H-766, H-767, H-768; H-732 and H-761 on try 2). One PR into dev from this branch; it touches `web/`, so RJ merges it. Left: H-753 waits on RJ (H-745); H-685, H-242 only if RJ asks; H-132, H-021 blocked by depends. `next_id` 771 after the dev merge (dev's dialog spec items renumbered to H-769, H-770).
