@@ -35,7 +35,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-002 [[Deck Legality]] | 0.8.2 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.19.3 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.30.1 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
+| SPEC-005 [[Your Decks Ownership View]] | 0.31 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
 | SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
@@ -51,6 +51,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 
 ## Waiting on RJ
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
+- **H-790 (not asked yet):** how to get the first card section on a 375x812 phone Deck detail (A: Missing behind a disclosure, recommended; B: Missing after the card sections; C: keep 885 px and drop the target) and the Decks lede: [[Your Decks Ownership View]] Open question 32.
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).

@@ -7,6 +7,18 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-02: H-796 and H-797 e2e failures (`loop/board-2026-12-02-2054`)
+
+- H-796: the test scrolled to 1500 while Collection still showed its skeleton (page 1049 px, max scroll 237); it now waits for the first card, assertions unchanged. H-797: no change; SPEC-016 WISH-005 says 4 columns at 1440 and also 9rem minimum, which gives 6 on the R-01 canvas; question for RJ.
+
+## 2026-12-02: H-795 Card / List anchor at 1440 (`loop/board-2026-12-02-2054`)
+
+- Cause measured, no code change: the List page at 1440 ends at scroll 1044 and Battlefields needs 1219, so it lands 175 px low (since H-788 `0cfb505`; `76a04a2` passes). End of page, so options go to RJ. Decks Components §8 now says scroll position, not IntersectionObserver.
+
+## 2026-12-02: H-791 deck detail section bar (`loop/board-2026-12-02-2054`)
+
+- A stale `scrollend` right after a jump started ended it early; a jump now ends only on arrival or when the user scrolls away or stops it short (`deck-detail.ts`). Unit 2158 and section-bar e2e 8/8 green, lint and build clean. Not from this change: `motion.e2e.ts` check 1 / S1 (1440) also fails at the base.
+
 ## 2026-12-02: H-787 home rework (`loop/H-787-home-rework`)
 
 - Initial bundle budget: the prod build warned at 533.38 kB (main 498.23 kB + styles 35.15 kB) against the 500 kB `maximumWarning`; nothing cheap to lazy-load, so RJ (chat) had `maximumWarning` for `initial` raised to 600kB in both configurations in `web/angular.json` (`maximumError` stays 1MB).

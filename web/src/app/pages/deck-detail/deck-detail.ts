@@ -184,6 +184,10 @@ const DESKTOP = '(min-width: 64rem)';
 const LAND_GAP = 12;
 /** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`). */
 const JUMP_IDLE_MS = 150;
+/** OWN-110: a jump has arrived within this distance of its target (fractional scroll positions, rounded page height). */
+const JUMP_ARRIVED_PX = 1.5;
+/** OWN-110: moving this much further from the target during a jump means the user scrolled away. */
+const JUMP_AWAY_PX = 40;
 /** OWN-110: room left beside the current link when the section bar scrolls sideways to show it. */
 const NAV_MARGIN = 8;
 const DELETE_UNDO_MS = 10_000;
@@ -232,7 +236,7 @@ function localToday(): string {
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
   host: {
     '(window:scroll)': 'onScroll()',
-    '(window:scrollend)': 'endJump()',
+    '(window:scrollend)': 'onScrollEnd()',
     '(window:focus)': 'checkToday()',
     '(document:visibilitychange)': 'checkToday()',
   },
@@ -352,8 +356,8 @@ export class DeckDetail {
   private today = localToday();
   private destroyed = false;
   private loadedId: string | null = null;
-  /** OWN-110: a section-bar jump in flight, and the section it pinned as current once it ended. */
-  private jumping: { zone: DeckZone } | null = null;
+  /** OWN-110: a section-bar jump in flight (its scroll target and last distance to it), and the section it pinned as current once it ended. */
+  private jumping: { zone: DeckZone; top: number; left: number } | null = null;
   private pinned: { zone: DeckZone; y: number } | null = null;
   private jumpTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set once a delete is under way: the page is leaving, so lock-change re-reads are skipped. */
@@ -649,16 +653,23 @@ export class DeckDetail {
   /**
    * OWN-110: the section in view gets `aria-current="location"`: the last section whose heading has reached the
    * landing line (the bottom of the sticky bars plus `LAND_GAP`, the same line `jump()` scrolls a heading to). While a
-   * jump is in flight the target stays current; after it, the target stays current until the page scrolls again
-   * (a section near the end of the page may not be able to reach the line).
+   * jump is in flight the target stays current; after it, the target stays current until the user scrolls the page
+   * (a section near the end of the page may not be able to reach the line). H-791: only an arrival ends a jump (or the
+   * user scrolling away), so a late `scrollend` of an earlier scroll does not.
    */
   protected onScroll(): void {
     const v = this.view();
     if (!v) return;
     const y = this.scrollY();
     if (this.jumping) {
-      this.armJumpEnd();
-      return;
+      const left = this.jumpDistance(this.jumping.top);
+      if (left <= this.jumping.left + JUMP_AWAY_PX) {
+        this.jumping.left = left;
+        this.armJumpEnd();
+        return;
+      }
+      clearTimeout(this.jumpTimer);
+      this.jumping = null;
     }
     if (this.pinned) {
       if (Math.abs(y - this.pinned.y) < 2) return;
@@ -700,7 +711,7 @@ export class DeckDetail {
   /**
    * OWN-110: an in-page link scrolls the page so the section heading lands just under the sticky bars (smoothly
    * unless reduced motion), focuses the heading and marks the section current at once. The page scroll is the only
-   * scroll started; `onScroll` leaves it alone until it ends (`scrollend`, or no scroll event for `JUMP_IDLE_MS`).
+   * scroll started; `onScroll` leaves it alone until it ends (`scrollend` at the target, or no scroll event for `JUMP_IDLE_MS`).
    */
   protected jump(e: Event, zone: DeckZone): void {
     e.preventDefault();
@@ -710,7 +721,7 @@ export class DeckDetail {
     const reduce = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
     const top = Math.max(0, Math.round(this.scrollY() + heading.getBoundingClientRect().top - this.stickyOffset() - LAND_GAP));
     this.pinned = null;
-    this.jumping = { zone };
+    this.jumping = { zone, top, left: Infinity };
     this.setCurrentZone(zone);
     heading.focus({ preventScroll: true });
     // Brief H-733 S15: a target more than 1.5 screens away is reached by an instant jump to one screen short of it,
@@ -721,12 +732,25 @@ export class DeckDetail {
     this.armJumpEnd();
   }
 
-  /** Called on `scrollend` (window listener) or by the idle timer. */
-  protected endJump(): void {
-    if (!this.jumping) return;
+  /** How far the page still is from `top`, or from the end of the page when it can't scroll that far. */
+  private jumpDistance(top: number): number {
+    const max = Math.max(0, this.doc.documentElement.scrollHeight - (this.doc.defaultView?.innerHeight ?? 0));
+    return Math.abs(Math.min(top, max) - this.scrollY());
+  }
+
+  /** H-791: the `scrollend` of an earlier scroll can arrive right after a jump starts; only an arrival ends the jump. */
+  protected onScrollEnd(): void {
+    if (this.jumping && this.jumpDistance(this.jumping.top) <= JUMP_ARRIVED_PX) this.endJump();
+  }
+
+  /** At the target the section is pinned as current; a jump the user stopped short goes back to the normal test. */
+  private endJump(): void {
+    const jump = this.jumping;
+    if (!jump) return;
     clearTimeout(this.jumpTimer);
-    this.pinned = { zone: this.jumping.zone, y: this.scrollY() };
     this.jumping = null;
+    if (this.jumpDistance(jump.top) <= JUMP_ARRIVED_PX) this.pinned = { zone: jump.zone, y: this.scrollY() };
+    else this.onScroll();
   }
 
   private armJumpEnd(): void {
