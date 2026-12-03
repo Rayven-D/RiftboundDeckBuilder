@@ -357,11 +357,14 @@
         <button type="button" class="button" (click)="clearSearch()">Clear search</button>
       </app-empty-state>
     }
+    <!-- R-06 (H-798): the list's full height from the first layout. The viewport's own spacer has no height until it has
+         measured itself, and that short page clamped the scroll position a user had while the skeleton showed. -->
     <div
       #gridHost
       class="grid-host skeleton-replaced"
       [style.--cols]="cols()"
       [style.--gap.px]="gap()"
+      [style.min-height.px]="rows().length * rowHeight()"
     >
       @if (results().length > 0) {
         <cdk-virtual-scroll-viewport
