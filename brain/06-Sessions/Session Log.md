@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-02: /board run (`loop/board-2026-12-02-2054`, 5 rounds)
+
+- H-791, H-794, H-796, H-798 done (validated, Sonnet); H-790, H-795, H-797 parked for RJ; H-799 filed (deck-editor e2e, intermittent, also on `dev` code). PR: [#167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167), RJ merges.
+- During H-795 a builder stopped processes by name pattern: 8 PIDs, identities unknown. Later briefs allowed only recorded PIDs. Two unit failures in one H-795 run were not captured; one H-798 unit run failed a timing assertion (161.8 against 150 ms). Both passed on rerun.
+
 ## 2026-12-02: H-798 skeleton scroll (`loop/board-2026-12-02-2054`)
 
 - The CDK window viewport measures itself before its spacer has a height, so Collection was 812 px tall for one layout at 375 and the scroll was clamped (kept at 0 on a slow phone). `.grid-host` now has a min-height of rows × row height. Test: `web/e2e/skeleton-scroll.e2e.ts`. Decks and Wishlist do not jump.
