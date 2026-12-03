@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # Current State
 
@@ -50,6 +50,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands (deck building + stats, collection folders, wishlist, locks + history), Top 8 last, example data, same page signed in or out (H-785; build H-787) |
 
 ## Waiting on RJ
+- **H-795:** Card ↔ List at 1440 loses the heading when the List page is too short; pick A (fixed space), B (temporary space) or C (accept the page end, return exactly).
+- **H-797:** Wishlist at 1440: 6 smaller columns (A) or 4 larger ones (B).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - **H-790 (not asked yet):** how to get the first card section on a 375x812 phone Deck detail (A: Missing behind a disclosure, recommended; B: Missing after the card sections; C: keep 885 px and drop the target) and the Decks lede: [[Your Decks Ownership View]] Open question 32.
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
@@ -63,6 +65,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
+**Board run 2026-12-02 (`loop/board-2026-12-02-2054`, one PR into `dev`):** H-791 (section bar jump), H-794 (SPEC-005 0.31), H-796 (card-sheet e2e) and H-798 (Collection scroll kept after the skeleton) done; H-790, H-795 and H-797 wait on RJ; H-799 (deck-editor e2e, intermittent, also on `dev` code) is next.
 **Home rework + UI redesign 2026-12-02 (`loop/H-787-home-rework`, one PR into `dev`):** RJ asked for a reworked Home and a full UI redesign. Review [[UI Redesign Review 2026-12-01]] (H-784), RJ picked the top 10 plus R-53, R-27, R-32; SPEC-017 [[Home Page]] and spec updates (H-785); [[Brief H-786 Home and Redesign]]; built H-787 (Home), H-788 (wider canvas, page header, skeletons, compact Deck detail header, dialogs), H-789 (3-across phone tiles, Add deck menu, Collection phone header, In deck badge, Tournaments example, phone username tab); validated (H-792, H-793 traceability fixes). Follow-ups: H-790 (phone Legend below the fold, spec), H-791 (section bar on short pages).
 
 ## Biggest unknowns
