@@ -387,9 +387,15 @@ removal that touches no lock shows nothing and adds no dialog).
 - **Missing list** `<h2>` `Missing` + muted `· 32 copies` (Σ `missing`):
   - Grouped by zone in section order, an `<h3>` per group (xs 600 muted: `Main Deck`), a `<ul>`
     of `2 Lightning Rush` lines (`--font-size-sm`, qty in tabular-nums, right-aligned 2ch column).
-  - More than 10 lines: show the first 10 and a text button `Show all 14 lines` (`aria-expanded`,
+  - **Below 64rem since H-800 (2026-12-02, [[Your Decks Ownership View]] OWN-161; RJ picked H-790 A, the details are
+    *default, proposed*):** `disclosure` + `[(open)]` (held by the page, collapsed when a deck opens, not stored). One
+    44px row "Missing · 32 copies" with Show / Hide (`expand_more`; the button's `::after` covers the row); behind it,
+    `hidden` while collapsed: the summary, every line, Fill with free copies, Copy missing list, Add to wishlist.
+    Motion S13 (`playHeight` on the host, the block fades in on open; instant under reduced motion). No disclosure when
+    nothing is missing or ownership is unavailable. This replaces the 10-line rule below (history).
+  - ~~More than 10 lines: show the first 10 and a text button `Show all 14 lines` (`aria-expanded`,
     `aria-controls`); expanded: `Show fewer`. Phone: the whole list is a `<details>` closed by default
-    when > 10 lines, `<summary>` `Missing: 14 lines, 32 copies`.
+    when > 10 lines, `<summary>` `Missing: 14 lines, 32 copies`.~~
   - Empty: `All cards available` with `check_circle` in accent text.
 - **Copy missing list** (split button: Material outlined + an attached `expand_more` menu button,
   `aria-label="More copy options"`): main `Copy missing list` (`content_copy`) copies

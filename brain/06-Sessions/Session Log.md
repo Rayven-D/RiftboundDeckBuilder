@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-02: H-800, H-801, H-802 (`loop/board-2026-12-02-2054`)
+
+- H-800: Missing behind Show / Hide below 64rem (OWN-161), in `deck-missing.ts`. H-801: a Card / List switch cut short by the page end is remembered in memory and returned to (OWN-160); the place is also held for 6 frames, because under reduced motion the new view still changes height after the first layout (56 px at 1440). At 375 it is Card view that is shorter for the late sections, so AC 85's e2e runs List to Card to List there. H-802: wishlist e2e expects 6 columns.
+
 ## 2026-12-02: /board run (`loop/board-2026-12-02-2054`, 5 rounds)
 
 - H-791, H-794, H-796, H-798 done (validated, Sonnet); H-790, H-795, H-797 parked for RJ; H-799 filed (deck-editor e2e, intermittent, also on `dev` code). PR: [#167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167), RJ merges.

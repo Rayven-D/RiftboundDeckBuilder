@@ -103,7 +103,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards a
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test('AC 14 / AC 15 / AC 12 desktop 1440: first selected, ✕ hint, Enter focuses the sidebar, [ ] step, details order, Remove + Undo', async ({ page, context }) => {
+test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first selected, ✕ hint, Enter focuses the sidebar, [ ] step, details order, Remove + Undo', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -119,9 +119,9 @@ test('AC 14 / AC 15 / AC 12 desktop 1440: first selected, ✕ hint, Enter focuse
   await expect(side.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
   await expect(side.getByRole('combobox', { name: 'Printing' })).toHaveValue('any');
   await expect(side.getByRole('button', { name: 'Remove from wishlist' })).toBeVisible();
-  // Grid columns: 4 beside the sidebar.
+  // WISH-005 / AC 20 (H-797, H-802): 6 columns beside the sidebar.
   const cols = await page.locator('ul.grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
-  expect(cols).toBe(4);
+  expect(cols).toBe(6);
   // No focus trap: Tab leaves the sidebar.
   await side.getByRole('button', { name: 'Clear selection' }).click();
   await expect(side).toContainText('Select a card to see its details.');
@@ -198,7 +198,7 @@ test('AC 14 phone 375: a tile opens the H-698 sheet (handle, step bar); Back clo
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test('SPEC-005 ACs 68, 69 / OWN-152 (H-729): Add to wishlist sits by Copy missing list at every width, 44px; a press fills the Wishlist', async ({ page, context }) => {
+test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to wishlist sits by Copy missing list at every width, inside the opened disclosure below 64rem, 44px; a press fills the Wishlist', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await seedStorage(page, empty);
@@ -208,6 +208,14 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729): Add to wishlist sits by Copy missin
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/decks/${OPEN_DECK_ID}`);
     if (width >= 1024) await page.getByRole('tab', { name: 'Missing' }).click();
+    else {
+      // OWN-161: collapsed on open, so neither button is shown until Show is pressed.
+      await expect(page.locator('[data-test="missing-toggle"]')).toHaveAttribute('aria-expanded', 'false');
+      await expect(button).toBeHidden();
+      await expect(copy).toBeHidden();
+      await page.locator('[data-test="missing-toggle"]').click();
+      await page.waitForTimeout(400);
+    }
     await expect(button).toBeVisible();
     await expect(button).toHaveText('Add to wishlist');
     const b = (await button.boundingBox())!;

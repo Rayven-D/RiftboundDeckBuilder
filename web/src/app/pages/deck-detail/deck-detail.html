@@ -216,9 +216,9 @@
       </div>
 
       @if (!isDesktop() && v.ownershipAvailable && v.summary.copiesRequired > 0) {
-        <!-- OWN-051 / OWN-111 (d): below 64rem the missing list sits under the header (counts are in the header). -->
-        <section class="missing-flow" aria-label="Missing cards">
-          <app-deck-missing [view]="v" [showCounts]="false" [showCopy]="true" [collapsible]="true" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
+        <!-- OWN-051 / OWN-111 (d): below 64rem the missing block sits under the header, behind the OWN-161 disclosure (H-800). -->
+        <section class="missing-flow" [class.missing-flow--row]="v.missing.length > 0" aria-label="Missing cards">
+          <app-deck-missing [view]="v" [showCounts]="false" [disclosure]="true" [(open)]="missingOpen" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
         </section>
       }
 

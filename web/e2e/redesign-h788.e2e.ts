@@ -156,6 +156,67 @@ test('OWN-156 / SPEC-005 AC 80: compact Deck detail header; Legend heading posit
   }
 });
 
+test('OWN-161 / SPEC-005 AC 86 (H-800): below 64rem Missing is one collapsed row; Enter and Space toggle it, nothing scrolls, collapsed content is out of reach', async ({ page }) => {
+  for (const [size, scheme] of [
+    [PHONE, 'dark'],
+    [PHONE, 'light'],
+    [{ width: 768, height: 900 }, 'dark'],
+  ] as const) {
+    await open(page, `/decks/${OPEN_DECK_ID}`, size, scheme);
+    const toggle = page.locator('[data-test="missing-toggle"]');
+    const title = (await page.locator('.missing-flow h2').innerText()).trim();
+    expect(title).toMatch(/^Missing · \d+ cop(y|ies)$/);
+    await expect(toggle).toHaveText(/^\s*Show/);
+    await expect(toggle).toHaveAccessibleName(`Show missing cards, ${title.replace('Missing · ', '')}`);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const copy = page.locator('.missing-flow .copy-main');
+    const wish = page.locator('.missing-flow .wishlist-add');
+    await expect(copy).toBeHidden();
+    await expect(wish).toBeHidden();
+    const box = (await toggle.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    const row = (await page.locator('.missing-row').boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.height).toBeLessThan(52);
+    // Collapsed: Tab goes past the block.
+    await toggle.focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement!.closest('.missing-flow'))).toBe(false);
+    await shot(page, `missing-collapsed-${size.width}-${scheme}`);
+    for (const key of ['Enter', 'Space']) {
+      await toggle.focus();
+      const y = await page.evaluate(() => scrollY);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAccessibleName('Hide missing cards');
+      await expect(toggle).toBeFocused();
+      await expect(copy).toBeVisible();
+      await expect(wish).toBeVisible();
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      if (key === 'Enter') await shot(page, `missing-open-${size.width}-${scheme}`);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(toggle).toBeFocused();
+      await expect(copy).toBeHidden();
+    }
+    // The whole row is the target; under reduced motion nothing animates.
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
+    const title2 = (await page.locator('.missing-flow h2').boundingBox())!;
+    await page.mouse.click(title2.x + 4, title2.y + title2.height / 2);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      await page.evaluate(() => document.querySelector('app-deck-missing')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length),
+    ).toBe(0);
+    await page.emulateMedia({ reducedMotion: null });
+    // Left and come back: collapsed.
+    await page.reload();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  }
+});
+
 test('OWN-159 / SPEC-005 AC 83: dialog titles compute to Archivo 800 at 20 px; Move has no native select; Import grows before it scrolls', async ({ page }) => {
   const titleFont = () =>
     page.evaluate(() => {
