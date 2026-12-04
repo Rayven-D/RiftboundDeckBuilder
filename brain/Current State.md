@@ -52,6 +52,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Waiting on RJ
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
+- **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
@@ -63,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-03 (`loop/board-2026-12-03-1956`, PR into `dev`, RJ merges):** H-799, H-804, H-806, H-807, H-810 done; H-811 answered by RJ. Next: H-812 (older spec pins), H-813 and H-814 (clicks land during fades).
+**Follow-up 2026-12-03 (`loop/board-2026-12-03-2204`, PR into `dev`, RJ merges):** RJ answered H-811; H-812, H-813 (SPEC-005 0.33, OWN-162) and H-814 (clicks land during fades) done. Next: H-816 (as-built text after H-814), H-815, H-817.
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
