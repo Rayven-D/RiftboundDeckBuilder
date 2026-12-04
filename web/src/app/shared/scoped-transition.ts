@@ -1,4 +1,5 @@
 import { routeTransitionRunning } from './route-transition';
+import { type Box, landingControl, recordControls } from './fade-click';
 import { skipIfStalled } from './stalled-transition';
 
 /**
@@ -15,16 +16,18 @@ import { skipIfStalled } from './stalled-transition';
  * Returns a promise that resolves once `update` has run. `onFinished` runs once the transition is over (at once
  * after `update` when nothing animated), e.g. to take temporary `view-transition-name`s off again.
  *
- * H-806: while the transition runs its picture covers the page and every click lands on <html>. `clickable` (a
- * selector) names a part that stays still meanwhile: a click there ends the transition and reaches the control under
- * it. (`pointer-events: none` on the picture was tried and did not let the click through in Chromium.)
+ * SPEC-005 OWN-162 (H-806, H-814): while the transition runs its picture covers the page and every click lands on
+ * <html>. The first such click ends the transition and reaches the element under it in the live page, as one `click`
+ * with the same point, button and modifiers (focus moves to the control, as a real click would), but only when the
+ * control there is the same node, in the same place, as just before the update (`landingControl`); otherwise nothing
+ * is activated. A drag is not a click, and keys never end the transition. (`pointer-events: none` on the picture was
+ * tried and did not let the click through in Chromium.)
  */
 export function startScopedTransition(
   update: () => void,
   className: string,
   doc: Document | undefined = globalThis.document,
   onFinished?: () => void,
-  clickable?: string,
 ): Promise<void> {
   if (!canAnimate(doc)) {
     update();
@@ -35,24 +38,40 @@ export function startScopedTransition(
   scoped++;
   root.classList.add(className);
   let ran = false;
+  let before: Map<Element, Box> | null = null;
   const run = () => {
     if (ran) return;
     ran = true;
+    before = recordControls(doc!);
     update();
   };
   try {
     const t = doc!.startViewTransition!(run);
-    const onClick = (e: MouseEvent) => {
-      const box = e.target === root && doc!.querySelector(clickable!)?.getBoundingClientRect();
-      if (!box || e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) return;
-      t.skipTransition();
-      const el = doc!.elementFromPoint(e.clientX, e.clientY);
-      if (el && el !== root && el.closest(clickable!)) el.dispatchEvent(new MouseEvent('click', e));
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: MouseEvent) => {
+      if (e.target !== root) return;
+      down = { x: e.clientX, y: e.clientY };
+      e.preventDefault(); // a press on the picture must not move focus (OWN-162 (d): no focus change)
     };
-    if (clickable) root.addEventListener('click', onClick);
+    const onClick = (e: MouseEvent) => {
+      if (e.target !== root || (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_PX)) return;
+      stop();
+      t.skipTransition();
+      const hit = doc!.elementFromPoint(e.clientX, e.clientY);
+      const control = before && landingControl(hit, e.clientX, e.clientY, before);
+      if (!control) return;
+      (control as HTMLElement).focus?.({ preventScroll: true });
+      hit!.dispatchEvent(new MouseEvent('click', e));
+    };
+    root.addEventListener('mousedown', onDown);
+    root.addEventListener('click', onClick);
+    const stop = () => {
+      root.removeEventListener('mousedown', onDown);
+      root.removeEventListener('click', onClick);
+    };
     const done = () => {
       scoped--;
-      root.removeEventListener('click', onClick);
+      stop();
       root.classList.remove(className);
       onFinished?.();
     };
@@ -72,6 +91,9 @@ export function startScopedTransition(
     return Promise.resolve();
   }
 }
+
+/** A press that moved farther than this before it was let go is a drag, not a click (OWN-162 (c)). */
+const DRAG_PX = 10;
 
 /** Scoped transitions that have not finished yet. */
 let scoped = 0;
