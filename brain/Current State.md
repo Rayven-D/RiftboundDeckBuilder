@@ -52,6 +52,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Waiting on RJ
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
+- **H-811:** view transitions: is 1 s the right stall limit, are dev-build logs on a resize acceptable, should clicks elsewhere during a fade land?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
@@ -63,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-03 (`loop/board-2026-12-03-1945`, one PR into `dev`, RJ merges):** RJ's picks built: H-800 (phone Missing disclosure), H-801 (Card / List place), H-802 (Wishlist 6 columns at 1440); SPEC-005 0.32.4, SPEC-016 0.1.5 (H-803, H-805, H-808, H-809). The earlier batch is on `dev` ([PR #167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167)). Next: H-799, H-804, H-806, H-807.
+**Board run 2026-12-03 (`loop/board-2026-12-03-1956`, one PR into `dev`, RJ merges):** H-799 (deck-editor e2e, stalled transitions skipped after 1 s), H-806 (section-bar click during the Card / List fade), H-804 (WISH-095 timing), H-807, H-810 (spec pins and text) done. The earlier batches are on `dev` (PRs [#167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167), [#168](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/168)). Next: H-812 (older spec pins).
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
