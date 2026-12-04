@@ -79,6 +79,53 @@ for (const { name, width, height } of WIDTHS) {
       }
     });
 
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      test(`OWN-110 / H-791: a jump to a late section keeps it current until the user scrolls by wheel, touch, keyboard or scrollbar drag (${name}, motion ${motion})`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await openDeck(page, width, height);
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        const x = Math.round(width / 3);
+        const y = Math.round(height / 2);
+        const userScrolls: Record<string, () => Promise<unknown>> = {
+          wheel: () => page.mouse.wheel(0, -400),
+          touch: async () => {
+            // A finger drag down the screen (scrolls the page up).
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 250 }] });
+            for (let dy = 25; dy <= 400; dy += 25) {
+              await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 250 + dy }] });
+            }
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          },
+          keyboard: () => page.keyboard.press('PageUp'),
+          // Headless Chromium has no scrollbar to drag; a drag reaches the page as scroll events only.
+          'scrollbar drag': () => page.evaluate(() => scrollBy({ top: -400, behavior: 'instant' })),
+        };
+        for (const [how, scroll] of Object.entries(userScrolls)) {
+          await page.locator('.section-nav a[data-zone="sideboard"]').click();
+          await scrollSettled(page);
+          const g = await geometry(page, 'sideboard');
+          // The short page: the heading can't reach the landing line, and the section is current all the same.
+          expect(g.headingTop, how).toBeGreaterThan(g.barBottom + LAND_GAP + 2);
+          expect(g.scrollY, how).toBeGreaterThanOrEqual(g.maxScroll - 1);
+          expect(g.current, how).toEqual(['sideboard']);
+          // Scrolling further down at the end of the page moves nothing, so it stays current.
+          await page.mouse.move(x, y);
+          await page.mouse.wheel(0, 300);
+          await scrollSettled(page);
+          expect((await geometry(page, 'sideboard')).current, how).toEqual(['sideboard']);
+          await scroll();
+          await scrollSettled(page);
+          const after = await geometry(page, 'sideboard');
+          expect(after.scrollY, how).toBeLessThan(g.scrollY);
+          expect(after.current, how).toHaveLength(1);
+          expect(after.current, how).not.toEqual(['sideboard']);
+        }
+      });
+    }
+
     test(`OWN-110: aria-current follows a plain page scroll (${name})`, async ({ page }) => {
       await openDeck(page, width, height);
       for (const zone of ZONES) {

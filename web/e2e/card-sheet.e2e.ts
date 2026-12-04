@@ -115,6 +115,8 @@ test('AC 4: the head stays put while the body scrolls, and its divider shows onl
 
 test('AC 12 / AC 15: Back closes the sheet, the URL and the page scroll stay, focus returns to the tile', async ({ page }) => {
   await start(page, '/collection');
+  // H-796: the skeleton page (R-06, H-788) is too short to scroll to 1500; scroll once the cards are there.
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
   await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
   await page.waitForTimeout(300);
   const url = page.url();

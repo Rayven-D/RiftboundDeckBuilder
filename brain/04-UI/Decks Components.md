@@ -280,11 +280,14 @@ nothing when not locked.
 (counts = `required`; hidden at 0 for the single-card zones). Empty sections are muted but still
 links. Sticky under the header, the same translucent bar as the toolbar. Links are 36px tall on
 desktop and 44px on phones, `--font-size-sm`. The current one is accent text + a 2px accent
-underline + `aria-current="location"` (IntersectionObserver on the section headings). Phone:
+underline + `aria-current="location"` (scroll position, not an IntersectionObserver: the last section whose heading
+has reached the landing line, 12 px under the sticky bars). Phone:
 `overflow-x: auto`, `scroll-snap-type: x proximity`, no visible scrollbar, and the current link is
 scrolled into view. Clicking scrolls smoothly (instant under reduced motion), with
 `scroll-margin-top` = header + nav + `--space-3`, and focus moves to the section heading
-(`tabindex="-1"`).
+(`tabindex="-1"`). H-791 (OWN-110): the jumped-to section stays current after the jump, also when the page is too
+short for its heading to reach the bar, until the user scrolls. A jump ends on arrival at its target (a late
+`scrollend` of an earlier scroll is ignored) or when the user scrolls away or stops it short.
 
 ## 9. Section and card tile
 ### `app-deck-section`

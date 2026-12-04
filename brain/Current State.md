@@ -1,13 +1,13 @@
 ---
 tags: [moc, state]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # Current State
-
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
 > only when your task needs them. Skip `Archive/` (history only). The `/board` run updates this note.
 
 ## Product (ADR-0006)
+
 Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**, and a home page at `/`. Account menu top right: username with Change username, Theme per device, Delete account and data, Sign out.
 Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]]): collection import is **"Add to your collection"** (FAB on Collection), deck import is **"Import deck"** (Decks); `/import` is removed. Username 20 characters, no emoji. RJ to confirm the defaults in **H-185**.
 - **Collection:** cards the user owns, from **Owned Cards Import**. Every printing is its own entry with a count badge. Tags go on printings, and a tag can be marked "exclude from decks". Default order is set → collector number.
@@ -21,8 +21,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Built
 | Area | State |
 |---|---|
-| `web/` | Direction A ([[Design Direction]]): teal `#14B8A6`, Archivo headlines, Angular Material, phone bottom tab bar, Home at `/`, sign-in and Firestore sync (account-required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, released 2026-12-01 as `web-prod-8b46226` ([PR #163](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/163), changelog 0.0.3). Every Actions deploy of `main` removes `riot.txt` (H-056). |
+| `web/` | Direction A ([[Design Direction]]): teal, Archivo headlines, Angular Material, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, `web-prod-8b46226` (released 2026-12-01, changelog 0.0.3). Every Actions deploy of `main` removes `riot.txt` (H-056). |
 | Firebase | Project `riftbound-deckbuilder`, Spark (free). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed 2026-11-30 from `f9ea1bd`; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): card ingest pipeline from the Riot API, `/api/health`, `/api/sets`, `/api/cards`. Tested on the fixture only. Not hosted: proposed to ship card data as a static snapshot built in CI instead of a server (ADR-0004 still open). |
@@ -35,7 +35,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-002 [[Deck Legality]] | 0.8.2 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.19.3 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.30.1 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
+| SPEC-005 [[Your Decks Ownership View]] | 0.31 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo |
 | SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
@@ -50,7 +50,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands (deck building + stats, collection folders, wishlist, locks + history), Top 8 last, example data, same page signed in or out (H-785; build H-787) |
 
 ## Waiting on RJ
+- **H-795 and H-797 (1440):** H-795 Card ↔ List loses its heading when the List page is too short: A (fixed space), B (temporary space) or C (accept the page end, return exactly). H-797 Wishlist: 6 smaller columns (A) or 4 larger ones (B).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
+- **H-790 (not asked yet):** how to get the first card section on a 375x812 phone Deck detail (A: Missing behind a disclosure, recommended; B: Missing after the card sections; C: keep 885 px and drop the target) and the Decks lede: [[Your Decks Ownership View]] Open question 32.
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
 - **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
@@ -62,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Home rework + UI redesign 2026-12-02 (`loop/H-787-home-rework`, one PR into `dev`):** RJ asked for a reworked Home and a full UI redesign. Review [[UI Redesign Review 2026-12-01]] (H-784), RJ picked the top 10 plus R-53, R-27, R-32; SPEC-017 [[Home Page]] and spec updates (H-785); [[Brief H-786 Home and Redesign]]; built H-787 (Home), H-788 (wider canvas, page header, skeletons, compact Deck detail header, dialogs), H-789 (3-across phone tiles, Add deck menu, Collection phone header, In deck badge, Tournaments example, phone username tab); validated (H-792, H-793 traceability fixes). Follow-ups: H-790 (phone Legend below the fold, spec), H-791 (section bar on short pages).
+**Board run 2026-12-02 (`loop/board-2026-12-02-2054`, one PR into `dev`):** H-791 (section bar jump), H-794 (SPEC-005 0.31), H-796 (card-sheet e2e) and H-798 (Collection scroll kept after the skeleton) done; H-790, H-795 and H-797 wait on RJ; H-799 (deck-editor e2e, intermittent, also on `dev` code) is next.
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
