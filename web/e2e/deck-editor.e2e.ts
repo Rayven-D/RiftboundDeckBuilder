@@ -43,6 +43,9 @@ test('H-711 desktop: Edit cards, Add, the leave warning, Save', async ({ page, c
   await page.locator('button.save').click();
   await expect(page).toHaveURL(new RegExp(`/decks/${OPEN_DECK_ID}$`));
   await expect(page.getByText('Deck saved.')).toBeVisible();
+  // H-799: a viewport change during the route's view transition makes the browser abort it (and Angular log that), so
+  // the window is resized once the page change is over.
+  await page.waitForFunction(() => (document as Document & { activeViewTransition?: unknown }).activeViewTransition === null);
   await page.setViewportSize({ width: 768, height: 1000 });
   await page.getByRole('button', { name: 'Edit cards' }).first().click();
   await expect(page.getByRole('tab', { name: /Find cards/ })).toBeVisible();

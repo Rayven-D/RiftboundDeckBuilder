@@ -94,3 +94,38 @@ superseded_by: "[[Current State]]"
 - `after`: `origin/dev` kept (`0283097`); Actions deploy success, live `web-prod-8b46226`; `/changelog` shows 0.0.3 December 1, 2026; `/api/health` 404. riot.txt was removed by the deploy and restored with RJ’s OK by a local `firebase deploy --only hosting` from `main` @ `8b46226` (served text/plain, 36 bytes). H-138 done.
 ## 2026-12-01: H-788 redesign batch 1 (builder)
 - R-01 widths (88rem content, 44rem reading column, Deck detail tile 8rem), R-05 one page header (`app-back-link`, `.page-title-row`), R-06 skeletons (root cause: one long main-thread block from cache-resolved awaits plus a reload that superseded the first load with no timer; fix: CSS compositor reveal + `afterPaint`; Wishlist and Version history skeletons added), R-02 compact Deck detail header (OWN-156), R-08 dialog titles in Archivo, Move dialog Material selects, dialog growth (OWN-159). Design Direction and Dialog Conventions 8 written. Lint clean, build OK (initial budget warning 533 kB, known), 143 files / 2140 tests pass, e2e `redesign-h788` 11 pass. Not committed; awaiting validation.
+
+## Moved 2026-12-03 (run 1956)
+## 2026-12-03: RJ's three picks (`loop/board-2026-12-03-1945`)
+
+- H-790 A, H-795 C, H-797 A built and validated (H-800, H-801, H-802). PR #167 had merged without them, so they were cherry-picked onto a new branch from `dev`.
+- SPEC-005 text (H-803) failed three tries: anchor wording, an unmeasured drift figure the orchestrator repeated in a brief, and two old page lengths. RJ allowed a fourth ("Yes, fix and open PR"); H-805, H-808, H-809 done. Lesson L-008 added.
+
+## 2026-12-02: H-800, H-801, H-802 (`loop/board-2026-12-02-2054`)
+
+- H-800: Missing behind Show / Hide below 64rem (OWN-161), in `deck-missing.ts`. H-801: a Card / List switch cut short by the page end is remembered in memory and returned to (OWN-160); the place is also held for 6 frames, because under reduced motion the new view still changes height after the first layout (56 px at 1440). At 375 it is Card view that is shorter for the late sections, so AC 85's e2e runs List to Card to List there. H-802: wishlist e2e expects 6 columns.
+
+## 2026-12-02: /board run (`loop/board-2026-12-02-2054`, 5 rounds)
+
+- H-791, H-794, H-796, H-798 done (validated, Sonnet); H-790, H-795, H-797 parked for RJ; H-799 filed (deck-editor e2e, intermittent, also on `dev` code). PR: [#167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167), RJ merges.
+- During H-795 a builder stopped processes by name pattern: 8 PIDs, identities unknown. Later briefs allowed only recorded PIDs. Two unit failures in one H-795 run were not captured; one H-798 unit run failed a timing assertion (161.8 against 150 ms). Both passed on rerun.
+
+## 2026-12-02: H-798 skeleton scroll (`loop/board-2026-12-02-2054`)
+
+- The CDK window viewport measures itself before its spacer has a height, so Collection was 812 px tall for one layout at 375 and the scroll was clamped (kept at 0 on a slow phone). `.grid-host` now has a min-height of rows × row height. Test: `web/e2e/skeleton-scroll.e2e.ts`. Decks and Wishlist do not jump.
+
+## 2026-12-02: H-796 and H-797 e2e failures (`loop/board-2026-12-02-2054`)
+
+- H-796: the test scrolled to 1500 while Collection still showed its skeleton (page 1049 px, max scroll 237); it now waits for the first card, assertions unchanged. H-797: no change; SPEC-016 WISH-005 says 4 columns at 1440 and also 9rem minimum, which gives 6 on the R-01 canvas; question for RJ.
+
+## 2026-12-02: H-795 Card / List anchor at 1440 (`loop/board-2026-12-02-2054`)
+
+- Cause measured, no code change: the List page at 1440 ends at scroll 1044 and Battlefields needs 1219, so it lands 175 px low (since H-788 `0cfb505`; `76a04a2` passes). End of page, so options go to RJ. Decks Components §8 now says scroll position, not IntersectionObserver.
+
+## 2026-12-02: H-791 deck detail section bar (`loop/board-2026-12-02-2054`)
+
+- A stale `scrollend` right after a jump started ended it early; a jump now ends only on arrival or when the user scrolls away or stops it short (`deck-detail.ts`). Unit 2158 and section-bar e2e 8/8 green, lint and build clean. Not from this change: `motion.e2e.ts` check 1 / S1 (1440) also fails at the base.
+
+## 2026-12-02: H-787 home rework (`loop/H-787-home-rework`)
+
+- Initial bundle budget: the prod build warned at 533.38 kB (main 498.23 kB + styles 35.15 kB) against the 500 kB `maximumWarning`; nothing cheap to lazy-load, so RJ (chat) had `maximumWarning` for `initial` raised to 600kB in both configurations in `web/angular.json` (`maximumError` stays 1MB).

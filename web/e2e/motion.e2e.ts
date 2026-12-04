@@ -211,6 +211,53 @@ for (const vp of [
   }
 }
 
+for (const vp of [
+  { name: '1440', ...DESKTOP },
+  { name: '375', ...PHONE },
+]) {
+  test(`H-806 / SPEC-005 OWN-110 (${vp.name}): a section bar click during the Card / List cross-fade lands`, async ({ page }) => {
+    await openDeck(page, vp);
+    const card = page.locator('.view-toggle button', { hasText: 'Card view' });
+    if ((await card.getAttribute('aria-pressed')) !== 'true') {
+      await pressToggle(page, 'Card view');
+      await page.waitForTimeout(400);
+    }
+    for (const label of ['List view', 'Card view']) {
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.waitForTimeout(300);
+      await clearVts(page);
+      const link = page.locator('.section-nav a[data-zone="main"]');
+      const toggle = (await page.locator('.view-toggle button', { hasText: label }).boundingBox())!;
+      const at = (await link.boundingBox())!;
+      // Where and while what the click arrived: it must really fall inside the running transition.
+      await page.evaluate(() => {
+        const w = window as unknown as { __during: boolean | null };
+        w.__during = null;
+        addEventListener('pointerdown', () => {
+          if (document.documentElement.classList.contains('vt-view-swap')) w.__during = true;
+        }, { capture: true });
+      });
+      await page.mouse.click(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+      await page.waitForFunction(() => (window as unknown as { __vt: VtRecord[] }).__vt[0]?.anims.length > 0);
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      expect(await page.evaluate(() => (window as unknown as { __during: boolean | null }).__during), 'clicked mid-transition').toBe(true);
+      const [rec] = await vts(page);
+      expect(rec.anims).toContain('::view-transition-new(main):fade-in');
+      await expect(link).toHaveAttribute('aria-current', 'location');
+      await expect(page.locator('#zone-main')).toBeFocused();
+      await page.waitForTimeout(1200);
+      // The heading lands under the sticky bar (OWN-110), in the view just switched to.
+      await expect(page.locator('.view-toggle button', { hasText: label })).toHaveAttribute('aria-pressed', 'true');
+      const [top, bar] = await page.evaluate(() => [
+        document.getElementById('zone-main')!.getBoundingClientRect().top,
+        document.querySelector('.deck-bar')!.getBoundingClientRect().bottom,
+      ]);
+      const { y, max } = await pageEnd(page);
+      if (y < max - 1.5) expect(Math.abs(top - (bar + 12))).toBeLessThanOrEqual(2);
+    }
+  });
+}
+
 test('check 1 / S1: at the very top the page stays at the top; deep in a section the same section stays current', async ({ page }) => {
   await openDeck(page, DESKTOP);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));

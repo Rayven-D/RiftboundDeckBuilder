@@ -1,14 +1,14 @@
 ---
 tags: [spec]
 id: SPEC-016
-version: 0.1.5
+version: 0.1.6
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-013, SPEC-014, SPEC-015]
 research: ["[[Firestore Data Shape]]", "[[Card Data & Images]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0003 Tournament Results Only]]", "[[ADR-0007 Firebase Accounts and Firestore]]"]
 ui: ["[[Direction H-708 Wishlist]]", "[[Brief H-698 Card Dialog Mobile]]"]
-board: H-705, H-708, H-709, H-740, H-742, H-772, H-797, H-802
-as_of: 2026-12-02
+board: H-705, H-708, H-709, H-740, H-742, H-772, H-797, H-802, H-807
+as_of: 2026-12-03
 ---
 # SPEC-016: Wishlist
 
@@ -30,7 +30,7 @@ as_of: 2026-12-02
 - WISH-090…095: `StoredWishlist` in a new cloud document `state/wishlist`, merged per entry. One write per action. Size ≈ 440 KB at the cap (`unverified` estimate). The final Firestore mapping belongs to SPEC-010.
 
 **Shared types:** `WishlistEntryId`, `WishlistEntry`, `StoredWishlist`, `WishlistInput`, `WishlistView`, `WishlistEntryView`, `NeededFor`, `AddMissingResult`, `ArrivalResult`. Pure functions: `computeWishlistView()`, `addMissing()`, `applyArrivals()`, `mergeWishlist()`.
-**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.4 (`banStatus`; pin-only), SPEC-003 v0.19.4 (import commit and Undo; pin-only), SPEC-005 v0.29.1 (OWN-152; pin-only since 0.24), SPEC-007 v0.22 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.24.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.6 (pin-only), SPEC-014 v0.4.4 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.2.3 (`free`, `missing`, `CardPlaces`). Pins brought current 2026-12-01, H-772 (0.1.4); SPEC-002, SPEC-003 and SPEC-007 pins moved by H-775, pin-only, no version bump.
+**Depends on:** SPEC-001 v0.4.2 (`defaultPrintingId`, `printingSortKey`), SPEC-002 v0.8.4 (`banStatus`; pin-only), SPEC-003 v0.19.4 (import commit and Undo; pin-only), SPEC-005 v0.32.5 (OWN-152, OWN-111, OWN-161; pin-only since 0.24, moved by H-807), SPEC-007 v0.22 (printing label, card-data states; pin-only since 0.20), SPEC-010 v0.24.1 (gate, sync, SYNC-021; pin-only), SPEC-013 v0.3.7 (pin-only), SPEC-014 v0.4.4 (Wishlist host, SEARCH-062, SEARCH-051), SPEC-015 v0.2.4 (`free`, `missing`, `CardPlaces`). Pins brought current 2026-12-01, H-772 (0.1.4); SPEC-002, SPEC-003 and SPEC-007 pins moved by H-775, pin-only, no version bump. **Pin check, H-807 (SPEC-005 0.29.1 to 0.32.5):** OWN-152's one click, the notices (WISH-054), the shown / disabled rules (WISH-055) and OWN-111's panel shell are unchanged; **one difference that matters, placement only:** since SPEC-005 0.32 (OWN-161, OWN-152 (a)) the **Add to wishlist** button below 64rem sits inside the collapsed **Missing disclosure** on Deck detail, so a phone or tablet user presses Show first and then the one click; while collapsed it is not shown or focusable. WISH-050's "one click" is the press of the button itself and is unchanged; SPEC-005 owns the placement (see the Depends-on line above for who owns what), so no WISH requirement changed. SPEC-005 0.30's compact phone grid (OWN-158) is Deck detail only and does not change WISH-005's 2 phone columns (kept by 0.1.5). SPEC-007 0.23.1, SPEC-010 0.25 and the SPEC-002 / SPEC-003 pins were not part of this check.
 **Open:** none for RJ: Open questions 1 to 16 are resolved (RJ 2026-11-30, chat, H-725). Nothing is BLOCKED on research: this spec states no game rule. The only `unverified` items are the size estimates (WISH-093), and the variant labels wait on H-020 (CARD-040).
 
 ## Purpose
@@ -273,6 +273,7 @@ Nothing is BLOCKED on research: this spec states no game rule. **`unverified`:**
 16. **Strings:** the count line definition, sort options, empty state, "None of your decks need this card right now.", "That card left your wishlist." and every *Direction* string (WISH-004, 006, 032, 061, 080).
 
 ## Changelog
+- 0.1.6 (H-807, 2026-12-03; pin-only, text only): "Depends on" pins SPEC-005 0.32.5 (was 0.29.1), SPEC-013 0.3.7 (was 0.3.6), SPEC-015 0.2.4 (was 0.2.3), read against the current text; one placement difference recorded (Add to wishlist sits inside the collapsed Missing disclosure below 64rem, SPEC-005 OWN-161). No requirement changed; no builder item.
 - 0.1.5 (H-797, 2026-12-02; RJ 2026-12-02, chat, "Use recommended" on H-797 option A "6 smaller columns"; behaviour change, text only for the app because the built grid already has 6 columns): WISH-005 now says 6 columns beside the sidebar at 1440 (985 px grid, 151 px columns, as measured by the builder; was 4); 3 at 1024, 4 at 768 and 2 on phones unchanged; the 9rem minimum stays (*default, proposed*); new AC 20. Builder item H-802 (the e2e at `wishlist.e2e.ts:106` expects 6; no app change expected).
 - 0.1.4 (H-772, 2026-12-01; pin-only, text only): "Depends on" pins SPEC-005 0.28.2, SPEC-007 0.21.5, SPEC-010 0.24.1, SPEC-013 0.3.6, SPEC-014 0.4.4, SPEC-015 0.2.3 (were 0.25.1, 0.21, 0.23.1, 0.3.4, 0.4.2, 0.1.3). No requirement changed; no builder item.
 - 0.1.3 (H-725, 2026-11-30; text only, no behaviour change; RJ 2026-11-30, chat, H-725): Open questions 1 to 16 resolved as approved; "Not in a folder" renamed "Card Inbox" (SPEC-015 COPY-009). Earlier entries use the old name.

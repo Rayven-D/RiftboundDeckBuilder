@@ -75,3 +75,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-03 | H-808 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-03 | H-803 | spec-writer | opus | PASS | try 4 | — | — |
 | 2026-12-03 | H-809 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-03 | H-799 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-806 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-804 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-807 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-810 | spec-writer | sonnet | PASS | try 1 | — | — |

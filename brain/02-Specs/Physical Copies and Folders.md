@@ -1,15 +1,15 @@
 ---
 tags: [spec]
 id: SPEC-015
-version: 0.2.3
+version: 0.2.4
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014]
 supersedes: "SPEC-008 [[Shared Cards and Lock-in]] (shared pool, card-name locks, lock storage)"
 research: ["[[Physical Copies Across Decks]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0006 Two Imports - Collection and Decks]]"]
 ui: ["[[Direction H-707 Collection Folders]]", "[[Direction H-706 Search and Deck Editor]]"]
-board: H-703, H-707, H-709, H-725, H-751, H-769, H-770, H-772
-as_of: 2026-12-01
+board: H-703, H-707, H-709, H-725, H-751, H-769, H-770, H-772, H-807
+as_of: 2026-12-03
 ---
 # SPEC-015: Physical Copies and Folders
 
@@ -33,7 +33,7 @@ as_of: 2026-12-01
 - COPY-100…107: storage: `StoredFolders` (new), `UserDeck.copies` (new field, SPEC-006), `StoredDeckLocks` v3 (per deck); Firestore shape is SPEC-010's (H-714), applied in SPEC-010 SYNC-017, 018, 020.
 
 **Shared types:** `CopyKey`, `CopyCounts`, `Folder`, `FolderIcon`, `StoredFolders`, `DeckLock`, `StoredDeckLocks` (v3), `PlaceRef`, `CopyMove`, `PlacesInput`, `PlacesView`, `CardPlaces`, `DeckHolding`, `AutoFillResult`, `RemovalPlan`. Pure functions `computePlaces()`, `autoFill()`, `planRemoval()`, `repairPlacements()`, `migrateToCopies()`.
-**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.4, SPEC-005 v0.29.1, SPEC-006 v0.25.4, SPEC-007 v0.22, SPEC-010 v0.24.1, SPEC-014 v0.4.4 (pins brought up to date 2026-12-01, H-772, 0.2.3; SPEC-003 and SPEC-007 pins moved by H-775, pin-only, no version bump; earlier in 0.1.3, H-742).
+**Depends on:** SPEC-001 v0.4.2, SPEC-003 v0.19.4, SPEC-005 v0.32.5 (H-807, pin-only; read against 0.29.1, one placement difference, see below), SPEC-006 v0.25.4, SPEC-007 v0.22, SPEC-010 v0.24.1, SPEC-014 v0.4.4 (pins brought up to date 2026-12-01, H-772, 0.2.3; SPEC-003 and SPEC-007 pins moved by H-775, pin-only, no version bump; earlier in 0.1.3, H-742). **Pin check, H-807 (SPEC-005 0.29.1 to 0.32.5):** OWN-005, OWN-011, OWN-022, OWN-033, OWN-050, OWN-061, OWN-062, OWN-070, OWN-100 to OWN-102, OWN-126, OWN-140 to OWN-148 and OWN-153 are unchanged in these versions (0.29 to 0.32.5 changed OWN-094, OWN-110, OWN-111 (d), OWN-123, OWN-155 to OWN-161, OWN-010 (h), OWN-051, OWN-052, ACs 43, 76 to 87). **One difference that matters, placement only:** since SPEC-005 0.32 (OWN-161 (e)) **Fill with free copies** (COPY-080) below 64rem sits **inside the collapsed Missing disclosure**, shown only when it applies; so AC 17's "its Missing area offers Fill with free copies" holds after the user presses Show. At 64rem and wider it is on the Missing tab as before. COPY-080's "in the Missing area" is unchanged and no requirement or AC here changes. The SPEC-006, SPEC-007 and SPEC-010 pins were not part of this check.
 **Open:** RJ answered Open questions 3 to 18 on 2026-11-30 (chat, H-725). Unconfirmed: the details marked *default, proposed* in COPY-009 and COPY-035, and other tags that no Open question covered. Nothing is BLOCKED on research: the rules facts this spec uses are `verified` ([[Physical Copies Across Decks]], as of 2026-11-23).
 
 ## Purpose
@@ -333,6 +333,7 @@ Nothing is BLOCKED on research. **Questions 3 to 18 are resolved: RJ 2026-11-30,
 **Still *default, proposed* (not asked of RJ; added while recording H-725):** the Card Inbox details of COPY-009 (a) to (e) and the Undo details of COPY-035 (a) to (f).
 
 ## Changelog
+- 0.2.4 (H-807, 2026-12-03; pin-only, text only): "Depends on" pin SPEC-005 0.32.5 (was 0.29.1 there and 0.28.2 in the 0.2.3 entry below), read against the current text; one placement difference recorded (Fill with free copies sits inside the collapsed Missing disclosure below 64rem, SPEC-005 OWN-161 (e)). No requirement changed; no builder item.
 - 0.2.3 (H-772, 2026-12-01; pin-only, text only): "Depends on" pins SPEC-005 0.28.2, SPEC-006 0.25.3, SPEC-007 0.21.5, SPEC-010 0.24.1, SPEC-014 0.4.4 (were 0.27, 0.25, 0.21.1, 0.24, 0.4.3). No requirement changed; no builder item.
 - 0.2.2 (H-769 and H-770, 2026-12-01; text only; RJ 2026-12-01, chat; no requirement or AC changed): the Summary names this spec's dialogs with their shared frame and size (Move medium 32rem, was 30rem; folder and Delete copies dialogs and the confirmations small 28rem) and points to SPEC-005 OWN-153 (Back, Escape, phone sheet) and OWN-154 (frame, sizes); no width in this spec was stale.
 - 0.2.1 (H-751, 2026-12-01; text only, no requirement changed; *default, proposed*): AC 4 now agrees with COPY-021 (H-742), [[Brief H-707 Collection Folders]] and [[Collection Components]]: with Jinx Aggro locked and holding the card, the Move dialog lists it disabled as "Locked, complete" (never "needs"); it was "not listed". H-723 built COPY-021, so no builder item. Source: [[Validation H-723]].

@@ -480,7 +480,9 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     }));
     const w = list(...Array.from({ length: 2000 }, (_, i) => entry({ id: `w_${String(i).padStart(6, '0')}`, cardKey: `card ${i}`, printingId: `P-${i}`, want: 3, fromDecks: { [decks[i % 200].id]: 1 } })));
     const places = computePlaces({ collection: collection(), tags: NO_TAGS, folders: NO_FOLDERS, decks, locks: null, catalog });
-    const best = (fn: () => void) => Math.min(...[0, 1, 2].map(() => { const t = performance.now(); fn(); return performance.now() - t; }));
+    // Best of 12 after a warm-up run. Alone the view takes ~28 ms; in the full parallel suite other workers slow it 3-5x in bursts
+    // (seen 68-153 ms per repeat), so a best-of-3 can land entirely inside one burst. More repeats let the min find a quiet moment.
+    const best = (fn: () => void) => { fn(); return Math.min(...Array.from({ length: 12 }, () => { const t = performance.now(); fn(); return performance.now() - t; })); };
     const view = best(() => computeWishlistView({ wishlist: w, decks, places, catalog, banStatus: () => 'unknown' }));
     const after = collection(Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`card ${i}`, { quantity: 1, byPrinting: { [`P-${i}`]: 1 } }])));
     const arrivals = best(() => applyArrivals(w, collection(), after, NO_TAGS, decks, NOW, catalog));
