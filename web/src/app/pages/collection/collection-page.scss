@@ -221,6 +221,11 @@ cdk-virtual-scroll-viewport {
   top: calc(var(--header-height) + var(--space-3));
   max-height: calc(100dvh - var(--header-height) - var(--space-6));
   overflow-y: auto;
+  /* Redesign B: the place list is a secondary panel, like a workspace's second navigation column. */
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .places-main {

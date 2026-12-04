@@ -144,10 +144,13 @@
   border-bottom: 1px solid transparent;
   background: color-mix(in srgb, var(--color-bg) 82%, transparent);
   backdrop-filter: blur(12px) saturate(1.2);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-med) var(--ease-out);
 
   &.deck-toolbar--stuck {
     border-bottom-color: var(--color-border);
+    box-shadow: var(--shadow-bar);
   }
 
   @media (max-width: 40rem) {

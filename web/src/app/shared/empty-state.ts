@@ -38,10 +38,18 @@ export type EmptyStateMessageRole = 'status' | 'alert' | null;
       justify-items: center;
       gap: var(--space-2);
       padding: var(--space-7) var(--space-4);
-      border: 1px dashed var(--color-border);
+      border: 1px solid var(--color-border);
       border-radius: var(--radius-lg);
       background: var(--color-surface);
       text-align: center;
+      /* Redesign B: arrives with a short rise, like a panel (none under reduced motion: the global block). */
+      animation: empty-in var(--dur-med) var(--ease-enter) both;
+    }
+    @keyframes empty-in {
+      from {
+        opacity: 0;
+        transform: translateY(var(--move-rise));
+      }
     }
     /* Focused only from script (H-115 Try again); it is not a control. */
     .empty-state:focus {

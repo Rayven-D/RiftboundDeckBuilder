@@ -224,6 +224,16 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  // Redesign B: the side panel slides in from the right on --dur-panel the first time it shows.
+  box-shadow: var(--shadow-rest);
+  animation: panel-in var(--dur-panel) var(--ease-enter) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--move-shift));
+  }
 }
 
 .tabs {
