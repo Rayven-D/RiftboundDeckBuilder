@@ -75,8 +75,8 @@ describe('App', () => {
       'Wishlist',
       'Tournaments',
     ]);
-    // WISH-002: the bookmark icon before the Wishlist label on the desktop tabs (only there).
-    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(1);
+    // Redesign B (2026-12-04): every sidebar item has an icon (WISH-002's bookmark is still the Wishlist one).
+    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(4);
     expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
   });
 
@@ -97,7 +97,8 @@ describe('App', () => {
     const toggles = header.querySelectorAll('button[aria-label="Dark theme"]');
     expect(toggles).toHaveLength(1);
     const actions = header.querySelector('.header-actions')!;
-    expect(actions.previousElementSibling?.matches('nav.site-nav')).toBe(true);
+    // Redesign B: the main navigation moved to the sidebar; in the top bar the breadcrumbs come before the actions.
+    expect(actions.previousElementSibling?.matches('nav.breadcrumbs')).toBe(true);
     expect(actions.firstElementChild?.tagName.toLowerCase()).toBe('app-theme-toggle');
     await fixture.whenStable();
     // the deferred account control follows the toggle in the same group (DOM and Tab order: tabs, toggle, account)
