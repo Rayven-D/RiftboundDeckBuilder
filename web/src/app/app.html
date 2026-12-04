@@ -3,7 +3,14 @@
 <!-- Redesign option B (2026-12-04, "Enterprise workspace"): a left sidebar holds the brand and the main navigation from
      40rem (an icon rail from 40rem to 64rem, collapsible from 64rem). The phone bottom bar is unchanged below 40rem. -->
 <aside id="app-sidebar" class="sidebar" [class.collapsed]="railed()">
-  <a class="sidebar-brand" routerLink="/" [attr.title]="railed() ? 'Rift Builder' : null">
+  <a
+    class="sidebar-brand"
+    routerLink="/"
+    matTooltip="Rift Builder"
+    matTooltipPosition="right"
+    [matTooltipShowDelay]="300"
+    [matTooltipDisabled]="!railed()"
+  >
     <img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" />
     <span class="brand-name">Rift Builder</span>
   </a>
@@ -14,7 +21,10 @@
         <li>
           <!-- Brief H-733 S10: the active marker is a real element, so a route change can move it to the new item. -->
           <a [routerLink]="item.path" routerLinkActive="active" #navActive="routerLinkActive" ariaCurrentWhenActive="page"
-            [attr.title]="railed() ? item.label : null"
+            [matTooltip]="item.label"
+            matTooltipPosition="right"
+            [matTooltipShowDelay]="300"
+            [matTooltipDisabled]="!railed()"
             ><app-icon class="nav-icon" [name]="navActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /><span
               class="nav-label"
               >{{ item.label }}</span
@@ -39,17 +49,20 @@
       }
     </div>
     <div class="sidebar-tools">
-      <app-theme-toggle tooltipPosition="right" />
+      <!-- RB-03: above while expanded (to the right it would cover Collapse), to the right in the rail. -->
+      <app-theme-toggle [tooltipPosition]="railed() ? 'right' : 'above'" />
       <button
         type="button"
         class="sidebar-toggle"
         aria-controls="app-sidebar"
-        [attr.aria-expanded]="!collapsed()"
-        [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-        [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.aria-expanded]="!railed()"
+        [attr.aria-label]="railed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [matTooltip]="railed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [matTooltipPosition]="railed() ? 'right' : 'above'"
+        [matTooltipShowDelay]="300"
         (click)="toggleSidebar()"
       >
-        <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" />
+        <app-icon [name]="railed() ? 'chevron_right' : 'chevron_left'" />
       </button>
     </div>
   </div>
@@ -125,8 +138,7 @@
       <li>
         <a [routerLink]="item.path" routerLinkActive="active" #tabActive="routerLinkActive" ariaCurrentWhenActive="page"
           [attr.title]="item.path === '/tournaments' ? 'Tournaments' : null">
-          <span class="tab-indicator" aria-hidden="true"></span>
-          <span class="tab-icon"><app-icon [name]="tabActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /></span>
+          <span class="tab-icon"><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="tabActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /></span>
           <span class="tab-label">{{ item.label }}</span>
         </a>
       </li>

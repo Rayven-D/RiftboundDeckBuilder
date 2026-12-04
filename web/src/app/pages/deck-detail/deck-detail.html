@@ -35,8 +35,8 @@
   }
 
   @case ('ready') {
-    @if (guest()) {
-      <!-- H-679: signed-out guest test data, in the TEST-010 banner style. -->
+    @if (guest() && !loaded()) {
+      <!-- H-679: signed-out guest test data, in the TEST-010 banner style (here only until the deck has loaded). -->
       <app-guest-banner />
     }
     @if (loaded(); as d) {
@@ -177,6 +177,12 @@
           <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
         </div>
       </header>
+
+      @if (guest()) {
+        <!-- H-679: the guest test-data banner. Redesign B round 6 (RB-13): the first block below the header band, as
+             on Collection and Decks. -->
+        <app-guest-banner />
+      }
 
       <!-- OWN-119 (c), (f): banners and notices in the same place as on the list. -->
       <div class="notices">

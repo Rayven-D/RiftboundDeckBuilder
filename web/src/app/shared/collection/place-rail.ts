@@ -195,18 +195,28 @@ const ROW_STYLES = `
     }
     /* H-753 (Brief H-707 section 13): the active bar is one element that slides between rows. Reduced motion: the
        global block removes the transition, so it jumps. */
-    /* Round 2: the filled row replaces the sliding left bar, so the bar element (still positioned by the script) is
-       not drawn. */
+    /* Redesign B round 6 (RM-06 a): the H-753 bar is back as the filled row itself, behind the row's text, and slides
+       to the new place. The script still places it 8 px inside the row (barTarget); the negative margin and the
+       padding give it the row's full height. Reduced motion: the global block removes the transition. */
+    .rail {
+      isolation: isolate;
+    }
     .bar {
-      display: none;
       position: absolute;
       left: 0;
+      right: 0;
       top: 0;
-      width: 3px;
-      border-radius: 2px;
-      background: var(--color-accent);
+      z-index: -1;
+      box-sizing: content-box;
+      margin-top: -8px;
+      padding-block: 8px;
+      border-radius: var(--radius-control);
+      background: var(--color-sidebar-active);
       opacity: 0;
       pointer-events: none;
+    }
+    .rail:has(.bar--on) .place-link[aria-current='page'] {
+      background: transparent;
     }
     .bar--on {
       opacity: 1;

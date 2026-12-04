@@ -272,3 +272,66 @@ rows for signin and the collapse/theme toggle."
   the toggle) and `pages/gated-pages.spec.ts` SYNC-009 / AC 46 (the toggle is found inside `app-theme-toggle` now that
   Sign in is the footer's first button). 2173 pass; build and lint clean. Screenshots:
   `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B5/` (expanded, collapsed, footer close-up; dark).
+
+## 11. Round 6 (2026-12-04): critique fixes, motion and the mobile audit
+
+RJ's words (2026-12-04, via the orchestrator, verbatim): "run the UI-builder and validator to check for any mishaps and
+improve movement" and "let's also run an audit through mobile as well". The findings and their Accept checks are in
+[[Critique Redesign B 2026-12-04]].
+
+**Built: 32 of 36** (the 30 below, plus RB-16 and RP-10 under Defaulted).
+
+**Fixed (30):**
+- **Majors:**
+  - RM-01: the nav icons and labels are their own view-transition layer (`sidebar-nav`, `tab-items`), drawn above
+    the sliding pill.
+  - RM-02: the scrim fades out on `--dur-fast`. Measured: 0 at 104 ms, removed at 125 ms.
+  - RM-03: the deck panel has no entrance of its own; 0 panel animations during Card ↔ List.
+  - RB-01: the rail is automatic below 80rem and the stored `expanded` / `collapsed` choice wins at any width.
+    Measured at 1024: 68 px rail, 4 tiles across.
+  - RB-02: the Decks toolbar wraps into two full rows in reading order (search + chips / Lock, Filters … Sort).
+    Measured at 1440 expanded: both rows end at 272 and 1398.
+  - RB-03: the theme tooltip opens above while expanded and to the right in the rail; no overlap with Collapse.
+  - RP-01: `interactive-widget=resizes-content`, plus `--kb-inset` from `visualViewport` that lifts the bottom sheets.
+    Not checked on a real phone keyboard.
+  - RP-02: on touch screens the rail shows a caption under each icon. Items are 56 px tall; the rail is 5.5rem
+    instead of 5rem, so "Tournaments" fits.
+- **Minors:**
+  - RB-04: toasts centre on the workspace; `--sidebar-current` now lives on `html`.
+  - RB-05: the rail uses `matTooltip` instead of `title`.
+  - RB-06: the nav icons don't jump when collapsing.
+  - RB-07: icon buttons have an outset focus ring.
+  - RB-08: the checker uses an 8 px tile, the bar has pill ends, and a single segment has no divider.
+  - RB-09: deck section links fade at the overflowing edge (a scroll-driven mask) and snap.
+  - RB-10: the breadcrumbs sit on the content edge.
+  - RB-11: the brand row is header height, so the hairline runs the full width.
+  - RB-12: the example panel labels use the sans eyebrow type.
+  - RB-13: the deck test-data banner comes after the header band.
+  - RB-15: the place panel's top lines up with the search box.
+  - RM-04: the collapse uses the browser's own cross-fade, only faster, so nothing dips.
+  - RM-05: empty states fade only.
+  - RM-06: the Collection place row slides as a filled bar, and the grid fades in on a place change.
+  - RM-07 + RP-03: one pill slides under the phone tabs, with no line on top; the account tab has the pill too.
+  - RM-08: the breadcrumb cross-fades on `--dur-fast`.
+  - RM-09: an OS theme change switches the whole page in one frame (`theme-switching`). A cross-fade isn't possible
+    there, because the stylesheet has already switched by the time the listener runs.
+  - RP-06: the hero note aligns with the buttons on phones.
+  - RP-07: the wordmark is 44 px tall.
+  - RP-08: sheets are 100vw wide and the Top 8 scroller hides its scrollbar.
+  - RP-09: the tab focus ring has 10 px corners.
+
+**Defaulted (*default, proposed*, RJ can reverse):**
+- RB-01: auto-rail below 1280 px, with the user's choice remembered at any width.
+- RB-16: an opaque desktop top bar; phones keep the blur.
+- RP-10: the floating Add button uses the 10 px control corner (was 14 px), as listed in §8.
+
+**Skipped, with reasons:**
+- RP-05 (phone toast over the app header): it goes against RJ's H-671 rule (2026-11-26) that a notice opens "just under
+  the sticky header so it never covers the header or the account control". It needs RJ's call, not a default.
+- RB-14 (filled active icons): the icon set has no filled Decks, Collection or Tournaments. Dropping Wishlist's filled
+  swap changes WISH-002, so `spec-writer` decides first.
+- RP-04 ("Search cards" on phones): this changes SEARCH-010's copy, so it goes through `spec-writer` first.
+- RM-10 (sliding Card / List thumb): optional, and skipped as asked.
+
+Tests: 2173 pass, none changed (RM-06's grid fade sits in a helper below `setSort`, so H-733 check 14 still holds).
+Build and lint clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B6/`.

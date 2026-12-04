@@ -45,9 +45,11 @@ export const TOP_EIGHT_EXAMPLE_TEXT = {
     .panel-bar {
       padding: var(--space-2) var(--space-3);
       border-bottom: 1px solid var(--color-border);
-      font-family: var(--font-mono);
-      font-size: var(--font-size-xs);
-      letter-spacing: 0.12em;
+      /* Redesign B round 6 (RB-12): the .eyebrow type (sans 11px / 700, 0.08em), not the old mono label. */
+      font-family: var(--font-sans);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--color-accent-text);
     }

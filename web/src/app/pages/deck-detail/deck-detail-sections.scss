@@ -22,9 +22,19 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  // Round 6 (RB-09): links snap to their start when the row is swiped or scrolled.
+  scroll-snap-type: x proximity;
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  // RB-09: while the row overflows, the edge with more links fades out instead of cutting a link off. A scroll-driven
+  // animation does it: with no overflow the scroll timeline is inactive, so no mask is drawn. Browsers without scroll
+  // timelines keep the plain row.
+  @supports (animation-timeline: scroll()) {
+    animation: section-nav-fade linear both;
+    animation-timeline: scroll(self inline);
   }
 
   ul {
@@ -37,6 +47,7 @@
 
   li {
     flex: none;
+    scroll-snap-align: start;
   }
 
   a {
@@ -236,16 +247,8 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  // Redesign B: the side panel slides in from the right on --dur-panel the first time it shows.
+  // Round 6 (RM-03): no entrance of its own; the route rise brings it in, and Card / List leaves it still (S1).
   box-shadow: var(--shadow-rest);
-  animation: panel-in var(--dur-panel) var(--ease-enter) both;
-}
-
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--move-shift));
-  }
 }
 
 .tabs {
@@ -319,3 +322,21 @@
   background: var(--color-surface-raised);
 }
 
+
+// RB-09: the fade follows the scroll position: trailing edge at the start, both in the middle, leading at the end.
+@keyframes section-nav-fade {
+  0%,
+  2% {
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  3%,
+  97% {
+    mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+
+  98%,
+  100% {
+    mask-image: linear-gradient(to right, transparent, #000 24px);
+  }
+}

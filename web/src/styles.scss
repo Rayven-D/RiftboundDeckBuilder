@@ -913,6 +913,32 @@ h1 {
   animation-timing-function: var(--ease-out);
 }
 
+/* Round 6 (RM-01, RM-07): the sidebar's and the phone tab bar's icons and labels are their own layer, drawn ABOVE the
+ * sliding pill (so the pill never covers the label it moves to), which is above the still bar background. The layer
+ * itself does not move; its old and new pictures cross-fade on --dur-fast (the browser's own cross-fade, duration
+ * only, so nothing dips). Under vt-sidebar the html.vt-sidebar rules below make it glide like the other parts. */
+::view-transition-group(sidebar-nav),
+::view-transition-group(tab-items) {
+  animation: none;
+  z-index: 3;
+}
+
+::view-transition-old(sidebar-nav),
+::view-transition-new(sidebar-nav),
+::view-transition-old(tab-items),
+::view-transition-new(tab-items) {
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-out);
+}
+
+/* Round 6 (RM-08): the breadcrumb swaps on the page's exit timing, not the browser's 250 ms. Duration only, so the
+ * parts of the bar that don't change don't flicker. */
+::view-transition-old(site-header),
+::view-transition-new(site-header) {
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-out);
+}
+
 /* Brief H-733 S11: the page's floating button. The old one fades out on --dur-fast; the new one plays its own arrival
  * (page-fab.ts: from 92%, 60 ms after the page, also when it only comes once the page has its data). Between two
  * pages that both have one, its group also morphs from the old size and place on --dur-med. */
@@ -1078,12 +1104,14 @@ html.vt-sidebar::view-transition-new(*) {
   object-position: left top;
 }
 
-html.vt-sidebar::view-transition-old(*) {
-  animation: route-out var(--dur-fast) var(--ease-out) both;
-}
-
+/* Round 6 (RM-04): the contents swap with the browser's own cross-fade (it keeps the plus-lighter blend, so nothing
+ * dips through the canvas), only faster, while the groups glide on --dur-panel. With RB-06 the icons are identical in
+ * both pictures, so only the labels fade. */
+html.vt-sidebar::view-transition-old(*),
 html.vt-sidebar::view-transition-new(*) {
-  animation: fade-in var(--dur-panel) var(--ease-out) both;
+  animation: revert;
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-out);
 }
 
 @keyframes tile-in {
@@ -1182,6 +1210,11 @@ html.vt-sidebar::view-transition-new(*) {
 .card-sheet-panel {
   animation: card-sheet-in var(--dur-med) var(--ease-enter);
   will-change: transform;
+  /* Redesign B round 6 (RP-01, RP-08): above an overlaying on-screen keyboard (--kb-inset, app.ts), and edge to edge
+     in a narrow desktop window too (classic scrollbars). `translate` composes with the sheet's own transform. */
+  translate: 0 calc(-1 * var(--kb-inset, 0px));
+  width: 100vw !important;
+  max-width: 100vw !important;
 
   .mat-mdc-dialog-surface {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -1197,9 +1230,13 @@ html.vt-sidebar::view-transition-new(*) {
  * `DialogSheet`): full width at the bottom, as tall as its content up to the card sheet's height, top corners rounded,
  * a handle on top. The handle strip and the title are the drag zone; the content drags the sheet once at its top. */
 .dialog-sheet-panel {
-  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3)) !important;
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3) - var(--kb-inset, 0px)) !important;
   animation: card-sheet-in var(--dur-med) var(--ease-enter);
   will-change: transform;
+  /* Round 6 (RP-01, RP-08): see .card-sheet-panel. */
+  translate: 0 calc(-1 * var(--kb-inset, 0px));
+  width: 100vw !important;
+  max-width: 100vw !important;
 
   .mat-mdc-dialog-surface {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -1442,8 +1479,14 @@ html.vt-sidebar::view-transition-new(*) {
   background: rgb(6 8 10 / 56%);
 }
 
+/* Round 6 (RM-02): the scrim fades in on --dur-med but out on --dur-fast, so it reaches 0 with the dialog's 120 ms
+ * exit (DIALOG_MOTION) instead of being cut off half-way when the overlay is removed. */
 .cdk-overlay-backdrop {
-  transition: opacity var(--dur-med) var(--ease-out) !important;
+  transition: opacity var(--dur-fast) var(--ease-out) !important;
+}
+
+.cdk-overlay-backdrop.cdk-overlay-backdrop-showing {
+  transition-duration: var(--dur-med) !important;
 }
 
 /* Notices: a raised, bordered toast in the theme's own colours instead of Material's inverted bar. */
@@ -1474,6 +1517,84 @@ html {
 .mat-mdc-select-panel,
 .mat-mdc-autocomplete-panel {
   border-radius: var(--radius-lg) !important;
+}
+
+/* Round 6 (RB-04): the sidebar's current width is known at the root, so overlays can centre on the workspace. */
+html {
+  --sidebar-current: var(--sidebar-width);
+}
+
+html:has(.sidebar.collapsed) {
+  --sidebar-current: var(--sidebar-rail);
+}
+
+/* RP-02: on a touch screen the rail shows captions under its icons, so it is wider (5.5rem fits "Tournaments"). */
+@media (pointer: coarse) {
+  html:has(.sidebar.collapsed) {
+    --sidebar-current: 5.5rem;
+  }
+}
+
+/* RB-04: notices centre on the workspace column, not the window. */
+@media (min-width: 40.0625rem) {
+  .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .mat-mdc-snack-bar-container) {
+    padding-inline-start: var(--sidebar-current);
+  }
+}
+
+/* Round 6 (RB-02): when the desktop Decks toolbar can't hold everything on one row (its content box under about
+ * 75rem: 1440 with the sidebar expanded, or 1024), it becomes two full rows in reading order: search, then the
+ * ownership chips at the end of row 1; Lock and Filters, then Sort at the end of row 2. Both rows end on the content
+ * edges and nothing sits alone. The widths are the viewport minus the sidebar (15rem expanded, rail about 4.25rem) and
+ * the two gutters. Global, because the rule depends on the sidebar's state. */
+@mixin deck-toolbar-two-rows {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+
+  > mat-menu {
+    display: none;
+  }
+
+  > .search {
+    grid-column: 1 / 4;
+    max-width: none;
+  }
+
+  > .own-chips {
+    grid-row: 1;
+    grid-column: 4;
+    justify-self: end;
+  }
+
+  > .control:not(.sort) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  > .menu-control {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  > .sort {
+    grid-row: 2;
+    grid-column: 4;
+    justify-self: end;
+    margin-left: 0;
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 94rem) {
+  html:has(.sidebar:not(.collapsed)) .deck-toolbar {
+    @include deck-toolbar-two-rows;
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 84rem) {
+  html:has(.sidebar.collapsed) .deck-toolbar {
+    @include deck-toolbar-two-rows;
+  }
 }
 
 /* Scrollbars: thin and quiet. */

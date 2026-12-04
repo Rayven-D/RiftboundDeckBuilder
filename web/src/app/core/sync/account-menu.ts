@@ -17,6 +17,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
+import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { usernameInitial } from '../../shared/account/username';
@@ -69,7 +70,7 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
+  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -80,7 +81,10 @@ let accountMenuSeq = 0;
         type="button"
         class="header-account"
         [class.rail]="rail()"
-        [attr.title]="rail() ? 'Sign in' : null"
+        matTooltip="Sign in"
+        matTooltipPosition="right"
+        [matTooltipShowDelay]="300"
+        [matTooltipDisabled]="!rail()"
         aria-haspopup="dialog"
         (click)="openSignIn($event)"
       >
@@ -91,7 +95,10 @@ let accountMenuSeq = 0;
         type="button"
         class="account-trigger"
         [class.rail]="rail()"
-        [attr.title]="rail() ? accessibleName() : null"
+        [matTooltip]="accessibleName()"
+        matTooltipPosition="right"
+        [matTooltipShowDelay]="300"
+        [matTooltipDisabled]="!rail()"
         [matMenuTriggerFor]="menu"
         #headerButton
         #menuTrigger="matMenuTrigger"
@@ -317,6 +324,8 @@ let accountMenuSeq = 0;
       min-height: var(--tabbar-height);
       padding: var(--space-1) 2px;
       border: 0;
+      /* Round 6 (RP-09): the focus ring follows the control corner. */
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--color-text-muted);
       font: inherit;
@@ -324,34 +333,21 @@ let accountMenuSeq = 0;
       transition: color var(--dur-fast) var(--ease-out);
       -webkit-tap-highlight-color: transparent;
     }
-    .account-tab::before {
-      content: '';
-      position: absolute;
-      top: -1px;
-      left: 50%;
-      width: 2rem;
-      height: 2px;
-      margin-left: -1rem;
-      border-radius: 0 0 2px 2px;
-      background: var(--color-accent);
-      opacity: 0;
-      transform: scaleX(0.4);
-      transition:
-        opacity var(--dur-med) var(--ease-out),
-        transform var(--dur-med) var(--ease-out);
-    }
     .account-tab.open { color: var(--color-accent-text); }
-    .account-tab.open::before { opacity: 1; transform: none; }
     .account-tab:focus-visible { outline-offset: -4px; }
+    /* Round 6 (RP-03): like the other tabs, the open look is the pill behind the icon (no line on top). */
     .account-tab .tab-icon {
       display: grid;
       place-items: center;
-      width: 2.75rem;
+      width: 3rem;
       height: 1.75rem;
-      border-radius: var(--radius-md);
+      border-radius: 999px;
       font-size: 22px;
-      transition: transform 90ms var(--ease-out);
+      transition:
+        background-color var(--dur-med) var(--ease-out),
+        transform 90ms var(--ease-out);
     }
+    .account-tab.open .tab-icon { background: var(--color-sidebar-active); }
     .account-tab:active .tab-icon { transform: scale(0.94); }
     .account-tab .tab-label {
       max-width: 100%;

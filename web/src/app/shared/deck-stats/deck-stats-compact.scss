@@ -111,8 +111,20 @@
 .stack {
   display: flex;
   height: 8px;
-  border-radius: 2px;
+  /* Redesign B round 6 (RB-08): pill ends, like the ownership meter above it. */
+  border-radius: var(--radius-pill);
   overflow: hidden;
+
+  /* RB-08: in the 8px bar the checker is an 8px tile (4px squares): exactly two whole rows, so it no longer reads as
+     a zigzag. A single segment needs no divider. */
+  .fill--checker {
+    background-size: 8px 8px;
+    background-position: 0 0;
+  }
+
+  .seg:only-child {
+    box-shadow: none;
+  }
 }
 
 .visually-hidden {

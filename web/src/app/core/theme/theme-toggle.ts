@@ -86,7 +86,7 @@ export class ThemeToggle {
   protected readonly theme = inject(ThemeService);
   protected readonly dark = computed(() => this.theme.effective() === 'dark');
   /** Round 4: the sidebar's toggle shows its tooltip to the right; the phone header's below. */
-  readonly tooltipPosition = input<'below' | 'right'>('below');
+  readonly tooltipPosition = input<'below' | 'right' | 'above'>('below');
 
   protected readonly tooltip = computed(() => (this.dark() ? 'Switch to light theme' : 'Switch to dark theme'));
   /** The icon animates only after the user toggles, not on the first paint or a reload. */

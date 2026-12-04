@@ -1,3 +1,4 @@
+import { MatTooltip } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ApplicationRef,
@@ -51,7 +52,7 @@ type TabItem = NavItem;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' },
@@ -123,14 +124,20 @@ export class App {
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
-  /** Redesign B: the sidebar's own choice (from 64rem), kept per device. */
-  protected readonly collapsed = signal(readCollapsed());
+  /**
+   * Redesign B round 6 (RB-01, default, proposed): the user's own choice, kept per device ('expanded' or
+   * 'collapsed'); null until they choose, so the width decides.
+   */
+  private readonly choice = signal(readChoice());
 
-  /** 40rem to 64rem: the sidebar is always an icon rail. */
+  /** 40rem to 80rem: with no stored choice the sidebar starts as the icon rail (1024 is too narrow for 240px). */
   private readonly narrow = signal(false);
 
-  /** The sidebar shows icons only. */
-  protected readonly railed = computed(() => this.collapsed() || this.narrow());
+  /** The sidebar shows icons only: the stored choice wins at every width, else the width decides. */
+  protected readonly railed = computed(() => {
+    const choice = this.choice();
+    return choice ? choice === 'collapsed' : this.narrow();
+  });
 
   private readonly url = signal('/');
   private readonly docTitle = signal('');
@@ -153,15 +160,14 @@ export class App {
   private readonly appRef = inject(ApplicationRef);
 
   protected toggleSidebar(): void {
-    const next = !this.collapsed();
+    const next: SidebarChoice = this.railed() ? 'expanded' : 'collapsed';
     try {
-      if (next) localStorage.setItem(SIDEBAR_KEY, 'collapsed');
-      else localStorage.removeItem(SIDEBAR_KEY);
+      localStorage.setItem(SIDEBAR_KEY, next);
     } catch {
       // storage unavailable: the choice lasts for this page only
     }
     void startScopedTransition(() => {
-      this.collapsed.set(next);
+      this.choice.set(next);
       this.appRef.tick();
     }, 'vt-sidebar');
   }
@@ -185,7 +191,23 @@ export class App {
         destroyRef.onDestroy(() => observer.disconnect());
       }
     }
-    const mq = globalThis.matchMedia?.('(min-width: 40.0625rem) and (max-width: 63.99rem)');
+    // Redesign B round 6 (RP-01): where the on-screen keyboard overlays the page instead of resizing it (iOS; Android
+    // resizes, index.html `interactive-widget`), --kb-inset is the height it covers, so bottom sheets sit above it.
+    const vv = globalThis.visualViewport;
+    if (doc && vv) {
+      const root = doc.documentElement;
+      const update = () => {
+        const inset = Math.max(0, Math.round(globalThis.innerHeight - vv.height - vv.offsetTop));
+        root.style.setProperty('--kb-inset', `${inset}px`);
+      };
+      vv.addEventListener('resize', update);
+      vv.addEventListener('scroll', update);
+      destroyRef.onDestroy(() => {
+        vv.removeEventListener('resize', update);
+        vv.removeEventListener('scroll', update);
+      });
+    }
+    const mq = globalThis.matchMedia?.('(min-width: 40.0625rem) and (max-width: 79.99rem)');
     if (mq) {
       this.narrow.set(mq.matches);
       const onChange = (ev: MediaQueryListEvent) => this.narrow.set(ev.matches);
@@ -208,10 +230,13 @@ export class App {
   }
 }
 
-function readCollapsed(): boolean {
+type SidebarChoice = 'expanded' | 'collapsed';
+
+function readChoice(): SidebarChoice | null {
   try {
-    return globalThis.localStorage?.getItem(SIDEBAR_KEY) === 'collapsed';
+    const v = globalThis.localStorage?.getItem(SIDEBAR_KEY);
+    return v === 'expanded' || v === 'collapsed' ? v : null;
   } catch {
-    return false;
+    return null;
   }
 }
