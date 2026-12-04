@@ -335,3 +335,76 @@ improve movement" and "let's also run an audit through mobile as well". The find
 
 Tests: 2173 pass, none changed (RM-06's grid fade sits in a helper below `setSort`, so H-733 check 14 still holds).
 Build and lint clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B6/`.
+
+## 12. Round 7 (2026-12-04): the validator's round 6 failures
+
+The validator FAILED round 6 ([[Validation Redesign B 2026-12-04]]) on e2e and four small checks. This round fixes
+them. Behaviour and RJ's decisions are unchanged.
+
+**Product fixes:**
+- **Wishlist, 6 columns at 1440 (WISH-005, RJ 2026-12-02).** Cause: the 240 px sidebar leaves a 750 px grid at 1440
+  beside the 22rem details panel, and a 9rem minimum fits only 4 columns there. Fix (`wishlist-page.scss`): from 80rem the
+  tile minimum is a sixth of the grid, held between 6.75rem and the 9rem default. Measured columns (grid width):
+  1920 = 6 (1032 px), 1440 = 6 (750 px, 112 px tiles), 1366 = 5, 1280 = 4, 1024 = 3, 768 = 4, phones = 2. That
+  keeps "3 at 1024, 4 at 768, 2 on phones". WISH-005's "each at least 9rem (144 px)" sentence no longer holds at 1440
+  (112 px). The 9rem minimum was *default, proposed*, so `spec-writer` should update the text (follow-up, not filed:
+  no board edits on this branch).
+- **Deck detail, ≥ 6 tiles across at 1440 (Brief H-786 R-01).** The first full run found 5, for the same reason as the
+  Wishlist (an 8rem minimum beside the sidebar and the deck panel). The same fix is in `deck-detail-sections.scss`: from
+  80rem the minimum is a sixth of the grid, held between 6.75rem and `--tile-min`. It now measures 6. Phones keep
+  OWN-158's three across, and the h789 R-03 sizes are unchanged.
+- **RP-06:** below 40rem the hero's "Free account" note sits on its own row (`flex-basis: 100%`). At 375 it is at
+  x 16, under the buttons.
+- **10 px corners:** Decks "Clear filters" (`decks-page.scss` `.text-button`, was 6 px), Deck stats "Expand"
+  (`deck-stats-compact.scss`, was 6 px) and Deck detail "Rule check" / "More" (`deck-detail.scss` `.text-button`, was
+  0) now use `--radius-control`.
+- **Reduced motion:** under `prefers-reduced-motion: reduce` the section row's scroll-driven edge mask
+  (`section-nav-fade`) is removed, so no animation of any kind runs. The row keeps the plain edge, as in browsers without
+  scroll timelines.
+- **Reduced motion, page load:** the second full run caught `cold-load` H-733 check 16 failing about 1 run in 8.
+  The global reduced-motion block gives every element a 0.01 ms transition, so the sidebar nav icons started two such
+  transitions (colour, font-weight) as the active link was set on load. In the sidebar and the phone tab bar the
+  duration is now 0 s under reduced motion, so none starts. 10 of 10 repeats pass.
+- **RP-08, partly:** the phone sheets are `width: 100%` of the overlay, not `100vw`. **The 10 px strip in a 390 px
+  desktop window stays.** It is the page's reserved scrollbar gutter (`scrollbar-gutter: stable` on `html`, H-095
+  fix 8), and fixed overlays can't paint over it: a 390 px pane was clipped at 380 in the probe. Real phones have
+  overlay scrollbars, so there is no gutter and the sheet is 0-390 (the validator's touch probe). Removing the gutter
+  would bring back H-095's sideways shift, which changes behaviour, so this round does not do it.
+
+**Not product bugs (diagnosed):**
+- `redesign-h789` R-03 (phone Collection): the 3-across grid is intact (105.7 px tiles at 375, 87.3 at 320). The only
+  difference was the place heading's weight, 700 instead of 800: round 1's headline type, as in §1.
+- `fade-click` AC 87 (e), 1440 and 375: the click-during-fade behaviour is unchanged. The test's dry run found no
+  point with a tile under it after the switch. At 1440, round 6 RB-13 (the guest banner below the deck header) and the
+  narrower grid leave only the Legend tile on the first screen. Its middle row falls in the gap above the next heading
+  in List view. The dry run now also tries points at 20 % and 80 % of the tile's height.
+
+**Test expectations changed (each changed line has a comment naming the round or finding):**
+
+| Spec | Was | Now | Why |
+|---|---|---|---|
+| `fade-click` (10 tests) | `.theme-toggle` | `.theme-toggle:visible` | Round 4 / RB-05: one toggle in the sidebar footer, one in the phone header, both in the DOM |
+| `fade-click` AC 87 (e) | points across the tile's middle row | also rows at 20 % and 80 % | RB-13 and the sidebar, see above |
+| `fade-click` AC 88 (1440) | 1440 x 480 window | made just tall enough to show D1 (about 534 px), scroll range still asserted ≥ 20 | RB-02: two toolbar rows beside the open sidebar push D1 to about 530 px |
+| `motion` checks 4 and 18 | `.theme-toggle` | `.theme-toggle:visible` | RB-05 |
+| `motion` check 1 (1440, 375) | no `site-header` animation in Card / List | the header's own old/new cross-fade allowed, still no group move | RM-08 gives that cross-fade a `--dur-fast` duration |
+| `motion` check 18 (Card / List) | (unchanged, 0 animations) | passes again | the section mask is now removed under reduced motion |
+| `redesign-h788` R-01 | wordmark and content at x 32 | header wordmark has no box, sidebar 240, content at x 272, width = workspace − 64 | the workspace shell (round 1) |
+| `redesign-h788` R-01 reading pages | left 32 | left 272, still 704 wide | same |
+| `redesign-h788` OWN-159 | dialog titles Archivo 800 | 700 | round 1 headline type |
+| `redesign-h788` OWN-159 card dialog title | 28 px | 26 px | round 1 type scale: `--font-size-xl` is 1.625rem (was 1.75rem) |
+| `redesign-h788` R-06 | `header nav` link | `aside.sidebar nav.site-nav` link | the desktop nav is in the sidebar |
+| `redesign-h789` R-03 | heading weight 800 | 700 | round 1 headline type |
+| `card-sheet` AC 1 | top corners 8 px | 20 px | round 2 (option C roundness, `--radius-xl`) |
+| `card-sheet` AC 20 | centre at 720 − 7.5 | centre at half the overlay's width, which is < 1440 | **the 2.5 px offset is real but correct**: round 1's thin scrollbars are 10 px, not 15, so the overlay is 1430 wide and the dialog is centred at 715 |
+| `wishlist` AC 14 / AC 20 | 6 columns | (unchanged) | passes again after the product fix |
+
+**Results:** full `npm run e2e` on port 4311: **167 passed, 1 skipped** (the screenshots-only test), 0 failed (third full
+run; the first two found the Deck detail columns and the cold-load race above). Unit: 2173 passed (147 files), no `NG0`
+lines. Build clean, lint clean. The 4202 dev server was left running.
+
+**Follow-ups for RJ / `spec-writer` (not filed: no board edits on this branch):**
+- WISH-005 / AC 20's "each at least 9rem (144 px)" text: 112 px at 1440 now; 6 columns (RJ's decision) holds.
+- RP-08's 10 px gutter strip in narrow desktop windows: removing `scrollbar-gutter: stable` below 40rem would fix it at
+  the cost of H-095's no-shift rule. RJ's call.
+

@@ -39,7 +39,7 @@
   padding: 0 var(--space-2);
   margin-inline-end: calc(-1 * var(--space-2));
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control); // Redesign B round 7: the 10px control corner
   background: transparent;
   color: var(--color-accent-text, var(--color-accent));
   font: inherit;

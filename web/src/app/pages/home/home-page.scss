@@ -71,8 +71,10 @@
 .hero-note {
   margin: 0 0 0 var(--space-2);
 
-  /* Redesign B round 6 (RP-06): on phones the note sits on the content edge, under the buttons' left edge. */
+  /* Redesign B round 6 (RP-06): on phones the note sits on the content edge, under the buttons' left edge; round 7: on
+     its own row there, never squeezed beside Import deck at 360 to 390 px. */
   @media (max-width: 40rem) {
+    flex-basis: 100%;
     margin-inline-start: 0;
   }
 

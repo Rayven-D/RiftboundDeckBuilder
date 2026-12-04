@@ -117,6 +117,10 @@ async function openDeck(page: Page, touch: boolean): Promise<void> {
 }
 
 const toggle = (page: Page, label: string) => page.locator('.view-toggle button', { hasText: label });
+
+/** Redesign B rounds 4 and 6 (RB-05, the theme toggle at the foot of the sidebar): one toggle sits in the sidebar
+ * footer and one in the phone header, both in the DOM and one hidden per width, so the visible one is pressed. */
+const themeToggle = (page: Page) => page.locator('.theme-toggle:visible');
 const toTop = async (page: Page) => {
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await page.waitForTimeout(200);
@@ -130,7 +134,15 @@ const cardsOnScreen = (page: Page) =>
     return [...document.querySelectorAll<HTMLElement>('[data-card]')]
       .map((el) => ({ r: el.getBoundingClientRect(), id: el.dataset['card']! }))
       .filter(({ r }) => r.top + r.height / 2 > below + 4 && r.top + r.height / 2 < innerHeight - 4 && r.width > 0)
-      .flatMap(({ r, id }) => [0.5, 0.15, 0.3, 0.7, 0.85].map((f) => ({ x: r.left + r.width * f, y: r.top + r.height / 2, id })));
+      // Redesign B round 7 (round 6 RB-13 put the guest banner below the deck header, and the 240 px sidebar narrows the
+      // grid): at 1440 only the Legend tile is on the first screen and its middle row falls on the gap above the next
+      // heading in List view, so points higher and lower on the tile are tried too (the middle row first, as before).
+      .flatMap(({ r, id }) =>
+        [0.5, 0.2, 0.8].flatMap((fy) =>
+          [0.5, 0.15, 0.3, 0.7, 0.85].map((f) => ({ x: r.left + r.width * f, y: r.top + r.height * fy, id })),
+        ),
+      )
+      .filter((p) => p.y > below + 4 && p.y < innerHeight - 4);
   });
 
 /** The card id of the tile or row at `p`, or null. */
@@ -319,7 +331,7 @@ for (const vp of VIEWPORTS) {
       expect(await theme(page)).not.toBe('dark');
       const id = await deckId(page, 'Generated Locked A');
       const at = centre((await tile(page, 'Generated Locked A').boundingBox())!);
-      await press(page, vp.touch, page.locator('.theme-toggle'));
+      await press(page, vp.touch, themeToggle(page));
       await waitFade(page, 'vt-theme');
       await hit(page, vp.touch, at);
       await expectClickEndedFade(page);
@@ -329,7 +341,7 @@ for (const vp of VIEWPORTS) {
 
     test(`SPEC-005 OWN-162 AC 88 (${vp.name}): the theme toggle during its own fade toggles again, two clicks two toggles`, async ({ page }) => {
       await openDecks(page);
-      const at = centre((await page.locator('.theme-toggle').boundingBox())!);
+      const at = centre((await themeToggle(page).boundingBox())!);
       await hit(page, vp.touch, at);
       await waitFade(page, 'vt-theme');
       expect(await theme(page)).toBe('dark');
@@ -344,7 +356,7 @@ for (const vp of VIEWPORTS) {
       test('SPEC-005 OWN-162 AC 88 (375): the Collection tab of the tab bar during the theme fade opens /collection', async ({ page }) => {
         await openDecks(page);
         const at = centre((await page.locator('nav.tab-bar a', { hasText: 'Collection' }).boundingBox())!);
-        await press(page, true, page.locator('.theme-toggle'));
+        await press(page, true, themeToggle(page));
         await waitFade(page, 'vt-theme');
         await hit(page, true, at);
         await expectClickEndedFade(page);
@@ -357,13 +369,22 @@ for (const vp of VIEWPORTS) {
       if (!vp.touch) await page.setViewportSize({ width: 1440, height: 480 });
       await openDecks(page);
       await toTop(page);
+      if (!vp.touch) {
+        // Redesign B round 7 (round 6 RB-02: beside the open sidebar the Decks toolbar takes two rows up to 94rem), so D1
+        // ends about 530 px down at 1440: the window is made just tall enough to show it, and the range is still asserted.
+        const bottom = await tile(page, 'Generated Locked A').evaluate((el) => el.getBoundingClientRect().bottom);
+        if (bottom > 480) {
+          await page.setViewportSize({ width: 1440, height: Math.ceil(bottom) + 2 });
+          await toTop(page);
+        }
+      }
       const range = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
       expect(range, 'scroll range').toBeGreaterThanOrEqual(20);
       const b = (await tile(page, 'Generated Locked A').boundingBox())!;
       const vh = await page.evaluate(() => innerHeight);
       expect(b.y + b.height, "D1's bottom edge on screen").toBeLessThanOrEqual(vh);
       const p = { x: b.x + b.width / 2, y: b.y + b.height - 1 };
-      await press(page, vp.touch, page.locator('.theme-toggle'));
+      await press(page, vp.touch, themeToggle(page));
       await waitFade(page, 'vt-theme');
       await page.evaluate(() => scrollBy({ top: 10, behavior: 'instant' }));
       await hit(page, vp.touch, p);
@@ -377,7 +398,7 @@ for (const vp of VIEWPORTS) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openDecks(page);
       const id = await deckId(page, 'Generated Locked A');
-      await press(page, vp.touch, page.locator('.theme-toggle'));
+      await press(page, vp.touch, themeToggle(page));
       expect(await fadeOn(page)).toBeNull();
       await press(page, vp.touch, tile(page, 'Generated Locked A'));
       await expect(page).toHaveURL(new RegExp(`/decks/${id}$`));

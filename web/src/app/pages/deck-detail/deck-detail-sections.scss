@@ -35,6 +35,12 @@
   @supports (animation-timeline: scroll()) {
     animation: section-nav-fade linear both;
     animation-timeline: scroll(self inline);
+
+    // Round 7 (motion check 18): under reduced motion no animation runs at all, scroll-driven ones included, so the row
+    // keeps the plain edge there (as in browsers without scroll timelines).
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
   }
 
   ul {
@@ -210,6 +216,16 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
   gap: var(--space-4);
+
+  // Redesign B round 7 (Brief H-786 R-01: "Card view shows >= 6 tiles across" at 1440): the 240px sidebar leaves too
+  // little room for 6 at the 8rem minimum. From 80rem (sidebar open by default) the minimum is a sixth of the grid,
+  // held between 6.75rem and --tile-min, so 6 fit beside the sidebar and wider screens still add columns.
+  @media (min-width: 80rem) {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(6.75rem, (100% - 5 * var(--space-4)) / 6.05, var(--tile-min)), 1fr)
+    );
+  }
 
   // OWN-158 (a) (R-03, RJ "3-across compact grid"; Brief H-786 §3.1): three compact tiles across at 40rem and below,
   // 8 px apart (109 px wide at 375, 90 px at 320).

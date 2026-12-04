@@ -147,7 +147,15 @@ for (const vp of [
       // The cards fade (old: route-out, new: fade-in, no rise); the section bar and the chrome do not move.
       expect(rec.anims).toContain('::view-transition-old(main):route-out');
       expect(rec.anims).toContain('::view-transition-new(main):fade-in');
-      expect(rec.anims.filter((a) => /deck-section-bar|deck-panel|site-header|site-footer|tab-bar/.test(a))).toEqual([]);
+      // Redesign B round 6 (RM-08): the header's old and new pictures now carry a --dur-fast duration, so the browser's own
+      // cross-fade of the (unchanged) header is listed; it does not move (no site-header group animation).
+      expect(
+        rec.anims.filter(
+          (a) =>
+            /deck-section-bar|deck-panel|site-header|site-footer|tab-bar/.test(a) &&
+            !/^::view-transition-(old|new)\(site-header\):-ua-(view-transition-fade-(in|out)|mix-blend-mode-plus-lighter)$/.test(a),
+        ),
+      ).toEqual([]);
 
       await pressToggle(page, 'Card view');
       await page.waitForTimeout(400);
@@ -443,7 +451,8 @@ test('check 4 / S3: the theme toggle cross-fades the whole page at once (one --d
   for (let i = 0; i < 2; i++) {
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     await clearVts(page);
-    await page.locator('.theme-toggle').click();
+    // Redesign B round 6 (RB-05): a toggle in the sidebar footer and one in the phone header; press the visible one.
+    await page.locator('.theme-toggle:visible').click();
     await page.waitForTimeout(400);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).not.toBe(before);
     const [rec] = await vts(page);
@@ -596,7 +605,8 @@ test('check 18 (reduced motion): the theme toggle and an ownership chip start no
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
   await dismissNotices(page);
   await clearVts(page);
-  await page.locator('.theme-toggle').click();
+  // Redesign B round 6 (RB-05): a toggle in the sidebar footer and one in the phone header; press the visible one.
+  await page.locator('.theme-toggle:visible').click();
   await page.locator('.own-chip').nth(1).click();
   await page.waitForTimeout(100);
   expect(await vts(page)).toEqual([]);

@@ -1155,6 +1155,19 @@ html.vt-sidebar::view-transition-new(*) {
     scroll-behavior: auto !important;
   }
 
+  /* Redesign B round 7 (H-733 check 16): the sidebar and the phone tab bar change their active link as the page loads;
+   * with 0.01 ms every icon's colour change still starts a transition, so here none starts at all. */
+  .sidebar,
+  .sidebar *,
+  .sidebar *::before,
+  .sidebar *::after,
+  .tab-bar,
+  .tab-bar *,
+  .tab-bar *::before,
+  .tab-bar *::after {
+    transition-duration: 0s !important;
+  }
+
   /* H-788 (R-06): the skeleton's 200 ms reveal is a step, not motion; keep its delay. */
   .skeleton-delayed.skeleton-delayed {
     animation-delay: 200ms !important;
@@ -1210,11 +1223,11 @@ html.vt-sidebar::view-transition-new(*) {
 .card-sheet-panel {
   animation: card-sheet-in var(--dur-med) var(--ease-enter);
   will-change: transform;
-  /* Redesign B round 6 (RP-01, RP-08): above an overlaying on-screen keyboard (--kb-inset, app.ts), and edge to edge
+  /* Redesign B round 6 (RP-01, RP-08): above an overlaying on-screen keyboard (--kb-inset, app.ts), and as wide as the overlay
      in a narrow desktop window too (classic scrollbars). `translate` composes with the sheet's own transform. */
   translate: 0 calc(-1 * var(--kb-inset, 0px));
-  width: 100vw !important;
-  max-width: 100vw !important;
+  width: 100% !important; /* Round 7 (RP-08): the overlay's width (a narrow desktop window keeps its H-095 scrollbar gutter beside it) */
+  max-width: 100% !important;
 
   .mat-mdc-dialog-surface {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -1235,8 +1248,8 @@ html.vt-sidebar::view-transition-new(*) {
   will-change: transform;
   /* Round 6 (RP-01, RP-08): see .card-sheet-panel. */
   translate: 0 calc(-1 * var(--kb-inset, 0px));
-  width: 100vw !important;
-  max-width: 100vw !important;
+  width: 100% !important; /* Round 7 (RP-08): the overlay's width (a narrow desktop window keeps its H-095 scrollbar gutter beside it) */
+  max-width: 100% !important;
 
   .mat-mdc-dialog-surface {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;

@@ -49,7 +49,7 @@
   min-height: 44px;
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control); // Redesign B round 7: the 10px control corner
   background: none;
   color: var(--color-accent-text);
   font: inherit;

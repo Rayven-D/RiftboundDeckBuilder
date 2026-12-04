@@ -47,7 +47,10 @@ test('R-01 (H-788): at 1440 x 900 the wordmark and the content start at x = 32 a
     const cs = getComputedStyle(main);
     const r = main.getBoundingClientRect();
     return {
-      wordmark: Math.round(document.querySelector('.wordmark')!.getBoundingClientRect().left),
+      // Redesign B (round 1 workspace shell, kept in round 6): the brand moved into the 240 px sidebar; the header
+      // wordmark is for phones only, so it has no box here.
+      wordmark: Math.round(document.querySelector('.wordmark')!.getBoundingClientRect().width),
+      sidebar: Math.round(document.querySelector('aside.sidebar')!.getBoundingClientRect().width),
       contentLeft: Math.round(r.left + parseFloat(cs.paddingLeft)),
       contentWidth: Math.round(r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
       // The width <main> can take: the window less a classic scrollbar (1440 - 15 = 1425 here).
@@ -55,8 +58,10 @@ test('R-01 (H-788): at 1440 x 900 the wordmark and the content start at x = 32 a
     };
   });
   console.log('R-01 1440', JSON.stringify(m));
-  expect(m.wordmark).toBe(32);
-  expect(m.contentLeft).toBe(32);
+  // Redesign B: the content starts 32 px right of the sidebar (240 + 32 = 272) and fills the workspace less 2 x 32 px.
+  expect(m.wordmark).toBe(0);
+  expect(m.sidebar).toBe(240);
+  expect(m.contentLeft).toBe(272);
   expect(m.contentWidth).toBe(m.viewport - 64);
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await expect(page.locator('#zone-main')).toBeVisible();
@@ -74,7 +79,8 @@ test('R-01 (H-788): What\'s new and Privacy keep their text to 44rem, left-align
       return { left: Math.round(host.left), width: Math.round(host.width) };
     });
     console.log(`R-01 ${path}`, JSON.stringify(box));
-    expect(box).toEqual({ left: 32, width: 704 });
+    // Redesign B: left-aligned 32 px right of the 240 px sidebar (x = 272), still 44rem wide.
+    expect(box).toEqual({ left: 272, width: 704 });
     await shot(page, `reading${path.replace('/', '-')}-1440-dark`);
   }
 });
@@ -281,8 +287,10 @@ test('OWN-159 / SPEC-005 AC 83: dialog titles compute to Archivo 800 at 20 px; M
   expect(empty.inner).toBeLessThanOrEqual(0);
   expect(twelve.inner).toBeLessThanOrEqual(0);
   console.log('OWN-159 titles', JSON.stringify(seen), 'card dialog title', card);
-  for (const v of Object.values(seen)) expect(v).toBe('Archivo Variable 800 20px');
-  expect(card).toBe('28px');
+  // Redesign B (round 1 headline type, kept through round 6): Archivo at weight 700, was 800.
+  for (const v of Object.values(seen)) expect(v).toBe('Archivo Variable 700 20px');
+  // Redesign B (round 1 type scale): --font-size-xl is 1.625rem (26 px), was 1.75rem (28 px).
+  expect(card).toBe('26px');
 });
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -319,7 +327,7 @@ for (const scheme of ['light', 'dark'] as const) {
         });
         await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-        const link = size === PHONE ? page.locator('nav').getByRole('link', { name: nav }).last() : page.locator('header nav').getByRole('link', { name: nav });
+        const link = size === PHONE ? page.locator('nav').getByRole('link', { name: nav }).last() : page.locator('aside.sidebar nav.site-nav').getByRole('link', { name: nav }); // Redesign B: the desktop nav is in the sidebar
         await link.click();
         await page.locator('[data-entry], a.deck-tile, app-wishlist-tile').first().waitFor({ state: 'attached', timeout: 20_000 });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

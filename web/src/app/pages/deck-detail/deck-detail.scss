@@ -30,6 +30,7 @@ p {
   min-height: 32px;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-control); // Redesign B round 7: the 10px control corner (Rule check, More / Less)
   background: none;
   color: var(--color-accent-text);
   font: inherit;
