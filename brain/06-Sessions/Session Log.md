@@ -9,7 +9,7 @@ Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-3
 
 ## 2026-12-04: /board run, operator mode (`loop/board-2026-12-03-2337`)
 
-- H-815, H-816 (spec text after the fade build; SPEC-005 0.34, SPEC-016 0.1.8) PASS on try 2 (one stale pin, H-819, fixed); H-817, H-818 PASS on try 1. The first H-815 / H-816 worker stopped before writing anything and was resumed by message.
+- H-815, H-816 (spec text after the fade build; SPEC-005 0.34, SPEC-016 0.1.8) PASS on try 2 (one stale pin, H-819, fixed); H-817, H-818 PASS on try 1. The first H-815 / H-816 worker stopped before writing anything and was resumed by message. PR: [#171](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/171), RJ merges.
 - H-817 cause shown: the card-sheet test measured the sheet during its 220 ms slide-in after a fixed 350 ms wait (one-by-one runs failed up to 21 of 100); it now waits until the sheet has no animation and its top holds for three frames: 100 of 100. Parallel load as a trigger not shown. H-818: 20-character username test at 360 x 780 passes on the current app.
 - Checks: lint, build, unit 2173; builder's full e2e 167 passed, 1 skipped (not identified). Not run: rules tests. Text-only pin lag left: Home Page, Physical Copies and Folders, Test Data pin SPEC-005 0.33.
 
