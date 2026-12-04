@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-03: RJ's three picks (`loop/board-2026-12-03-1945`)
+
+- H-790 A, H-795 C, H-797 A built and validated (H-800, H-801, H-802). PR #167 had merged without them, so they were cherry-picked onto a new branch from `dev`.
+- SPEC-005 text (H-803) failed three tries: anchor wording, an unmeasured drift figure the orchestrator repeated in a brief, and two old page lengths. RJ allowed a fourth ("Yes, fix and open PR"); H-805, H-808, H-809 done. Lesson L-008 added.
+
 ## 2026-12-02: H-800, H-801, H-802 (`loop/board-2026-12-02-2054`)
 
 - H-800: Missing behind Show / Hide below 64rem (OWN-161), in `deck-missing.ts`. H-801: a Card / List switch cut short by the page end is remembered in memory and returned to (OWN-160); the place is also held for 6 frames, because under reduced motion the new view still changes height after the first layout (56 px at 1440). At 375 it is Card view that is shorter for the late sections, so AC 85's e2e runs List to Card to List there. H-802: wishlist e2e expects 6 columns.

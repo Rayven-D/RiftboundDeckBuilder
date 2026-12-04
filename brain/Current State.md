@@ -35,7 +35,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-002 [[Deck Legality]] | 0.8.2 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.19.3 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.32.3 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo; RJ 2026-12-02: Missing behind a disclosure below 64rem (OWN-161), Card / List switch keeps the place (OWN-160) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.32.4 `review` | full / darkened / partial fill of available copies, deck stats, ban labels, held copies, Add to wishlist; redesign picks: compact header, one Add deck entry, 3-across phone grid, dialog titles in Archivo; RJ 2026-12-02: Missing behind a disclosure below 64rem (OWN-161), Card / List switch keeps the place (OWN-160) |
 | SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
@@ -50,7 +50,6 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands (deck building + stats, collection folders, wishlist, locks + history), Top 8 last, example data, same page signed in or out (H-785; build H-787) |
 
 ## Waiting on RJ
-- **H-803 (three failed tries):** allow H-809 (remove or measure two unsourced page-length numbers in SPEC-005 AC 85)? It holds the PR for H-800, H-801 and H-802 (`loop/board-2026-12-03-1945`, local).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step (built in H-253, PR #72).
@@ -64,7 +63,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-02 (`loop/board-2026-12-02-2054`, one PR into `dev`):** H-791 (section bar jump), H-794 (SPEC-005 0.31), H-796 (card-sheet e2e) and H-798 (Collection scroll kept after the skeleton) done; H-790, H-795 and H-797 answered by RJ 2026-12-02 (specs written; builder items H-800, H-801, H-802 are `todo`); H-799 (deck-editor e2e, intermittent, also on `dev` code) is next.
+**Board run 2026-12-03 (`loop/board-2026-12-03-1945`, one PR into `dev`, RJ merges):** RJ's picks built: H-800 (phone Missing disclosure), H-801 (Card / List place), H-802 (Wishlist 6 columns at 1440); SPEC-005 0.32.4, SPEC-016 0.1.5 (H-803, H-805, H-808, H-809). The earlier batch is on `dev` ([PR #167](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/167)). Next: H-799, H-804, H-806, H-807.
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and

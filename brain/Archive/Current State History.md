@@ -102,3 +102,7 @@ Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**
 - **H-795 and H-797 (1440):** H-795 Card ↔ List loses its heading when the List page is too short: A (fixed space), B (temporary space) or C (accept the page end, return exactly). H-797 Wishlist: 6 smaller columns (A) or 4 larger ones (B).
 - **H-790 (not asked yet):** how to get the first card section on a 375x812 phone Deck detail (A: Missing behind a disclosure, recommended; B: Missing after the card sections; C: keep 885 px and drop the target) and the Decks lede: [[Your Decks Ownership View]] Open question 32.
 (Answered by RJ 2026-12-02: H-790 A, H-795 C, H-797 A, "Use recommended"; specs SPEC-005 0.32 and SPEC-016 0.1.5; builder items H-800, H-801, H-802.)
+
+## Moved 2026-12-03
+
+**Board run 2026-12-02 (`loop/board-2026-12-02-2054`, one PR into `dev`):** H-791 (section bar jump), H-794 (SPEC-005 0.31), H-796 (card-sheet e2e) and H-798 (Collection scroll kept after the skeleton) done; H-790, H-795 and H-797 answered by RJ 2026-12-02 (specs written; builder items H-800, H-801, H-802 are `todo`); H-799 (deck-editor e2e, intermittent, also on `dev` code) is next.
