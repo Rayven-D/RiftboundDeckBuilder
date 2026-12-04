@@ -110,3 +110,74 @@ Skipped by design: RP-05, RB-14, RP-04, RM-10.
 - `design:accessibility-review` and `design:design-critique` were not run.
 - Light theme was checked by the same numeric probes at all four widths and by screenshots at 1440, 1024 and 768; the phone light screenshots were only sampled.
 - fade-click AC 87 and redesign-h789 R-03 failure causes were not investigated.
+
+## Round 7 re-check (head 7cba2dc)
+
+2026-12-04 · Redesign B round 7 (exploration branch, no board items, no ledger line) · **PASS** · checks: unit, build, lint,
+e2e, every round-6 failure, changed e2e expectations, regression sweep · failures: none (3 notes below).
+
+Lessons applied: L-002 (0 `NG0` lines in the unit output), L-008 (every number below is from a probe I ran). Method:
+Playwright (Chromium) throwaway specs and scripts. The 4202 server was not running when I started (connection refused), so I
+served the same worktree on port 4313 (`ng serve --port 4313`), used it, and stopped it; 4202 was never touched. Screenshots:
+`G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B-validation-r7/`.
+
+| Check | Result |
+|---|---|
+| `npm test -- --watch=false` | PASS, 147 files, 2173 tests, 0 `NG0` |
+| `npm run build` | PASS |
+| `npm run lint` | PASS |
+| `npm run e2e` (port 4312) | **PASS, 167 passed, 1 skipped (screenshots-only), 0 failed, 10.1 min** |
+
+### Round-6 failures, re-probed live
+| Item | Result | Evidence |
+|---|---|---|
+| Wishlist columns | PASS | `ul.grid` columns (grid width, tile): 1440 = 6 (750 px, 112 px); 1024 = 3 (506, 158); 768 = 4 (648, 150); 390 = 2 (358, 173); 360 = 2 (328, 158). Dark and light identical. |
+| Deck detail tiles | PASS | Main-deck tiles across (tile width): 1440 = 6 (116 px); 1024 = 3 (166); 768 = 4 (150); 390 = 3 (114); 360 = 3 (104). |
+| Phone Collection 3-across | PASS | Small data: 390 = 3 across, 114 px; 360 = 3 across, 104 px. |
+| fade-click AC 87 | PASS (suite) | `fade-click.e2e.ts` passes all tests in the full run, including AC 87 (e) at 1440 and 375 and AC 88 / 89. Not re-probed by hand. |
+| RP-06 hero note | PASS | Home, touch: note at x 16 under "Import deck" (x 16, bottom 410, note top 422) at 390; same at 360 (button bottom 447, note top 459). |
+| 10 px corner | PASS | Decks "Clear filters" 10px (both the text button and the empty-state button), deck detail "Expand" 10px, "Rule check" 10px. |
+| Reduced motion | PASS | `reducedMotion: reduce`, animations over 0.02 ms sampled per frame for 900 ms: route change 0, Card to List 0, section-nav click 0 (1440 and 390); section-nav `mask-image: none`, `animation-name: none` at 390. Cold load: 0 at 1440 and 390 (counting only animations over 0.02 ms). Counting everything, a cold load shows 2 animations (`fade-in`, plus a `padding-bottom` transition at 390), the global 0.01 ms ones; nothing visible moves. 10 of 10 cold loads were identical. |
+| RP-08 phone sheet | PASS, with the gutter strip kept | Sign in sheet at 390: touch (overlay scrollbars) pane x 0-390 = overlay 390. Desktop window (classic scrollbar, `scrollbar-gutter: stable`) pane 0-380 = overlay 380; the 10 px to the right is the page gutter. |
+
+RP-08 judgment: the builder's reason holds. The strip is the reserved scrollbar gutter, which no fixed overlay can paint over;
+the pane now fills the whole overlay (100% not 100vw). The same gutter sits beside every desktop dialog backdrop. It only
+shows in a desktop browser window narrower than 40rem (a window that narrow is rare), and removing `scrollbar-gutter: stable`
+would bring back H-095's sideways shift. In the screenshot (`sheet-390-desktop.png`) the strip is barely visible against the
+dimmed page. Not a failure. RJ's call stays as the builder put it.
+
+### Changed e2e expectations (round 7 table): fair or hiding a regression?
+All fair for the redesign; none hides a regression of an RJ decision.
+- **Dialog title weight 800 -> 700 (OWN-159 / R-08): fair.** RJ's decision was "headline font" (the family). The test still
+  asserts `Archivo Variable` for every dialog title, and the live probe shows card-dialog title `Archivo Variable 700 26px` at
+  1440 and 1024, `700 20px` at 390, dark and light. The weight comes from option B's headline type (Brief H-786 line 19 says
+  "weight 700 ... R-08's 'headline font' is unchanged, only its weight"). **NOTE:** the spec text of OWN-159 may still say 800;
+  `spec-writer` should align it (the brief already does; spec-writer was editing specs during this run, I did not check the
+  final text).
+- **Tile sizes: fair but a spec lag.** Wishlist is 112 px at 1440 (spec WISH-005 says "at least 9rem, 144 px"; RJ's decision
+  is 6 columns, which the 240 px sidebar makes impossible at 9rem). Deck detail tiles are 116 px at 1440 (≥ 6 across is RJ's
+  H-786 R-01). The 3 / 4 / 2 counts and phones' 3 across are unchanged. The faces stay readable in the screenshots
+  (`wish-1440-dark.png`, `deck-1440-light.png`). **NOTE** for `spec-writer`: WISH-005 / AC 20 minimum.
+- **x = 32 -> 272, sidebar 240, R-06 nav selector, 28 -> 26 px card title, 8 -> 20 px sheet corners:** consequences of the
+  shell and type scale, each still asserts a concrete value.
+- **Card-sheet AC 20 centring:** now derived from the overlay's own width and asserts `room < 1440`; the centre is still
+  checked within 1 px. Fair.
+- **`.theme-toggle:visible`:** fair (two toggles in the DOM by design, RB-05).
+- **motion check 1:** allows only the UA fade-in / fade-out / plus-lighter pseudo-animations of `::view-transition-*(site-header)`
+  through a strict regex; `deck-section-bar`, `deck-panel`, `site-footer`, `tab-bar` and any group move still fail. Fair.
+- **fade-click AC 87 (e):** adds sample points at 20 % and 80 % of the tile's height and drops points hidden under the sticky
+  bar or off screen; the assertion (a click lands on the same control) is unchanged. Fair.
+- **fade-click AC 88 (1440):** the window grows to 534-ish px to show D1 and the scroll range is still asserted. Fair.
+
+### Regression sweep
+Home, Collection (with Small data), card dialog, Decks, deck detail, Wishlist, Tournaments at 1440, 1024 and 390, dark and
+light: screenshots `sw-*-<width>-<theme>.png`; console errors and warnings 0 on every one of the six sessions (the Home
+390 screenshot shows Tournaments, the brand link click did not navigate on the phone; `home-390.png` from the hero probe is
+the real Home). No visual defects seen in the screenshots I opened (wishlist 1440 dark, deck detail 1440 light, collection 390
+light, decks 1024 dark); the rest were captured, not all opened.
+
+### Not checked
+- `design:accessibility-review` and `design:design-critique` (not re-run; round 6 changed no markup).
+- A real keyboard / device, Safari, Firefox, the signed-in account menu.
+- fade-click AC 87 by hand (suite only).
+- Wishlist and deck detail probes used the e2e seed with Firebase blocked, so a "Couldn't sync" toast shows in those screenshots.

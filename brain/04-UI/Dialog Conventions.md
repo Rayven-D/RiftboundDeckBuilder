@@ -1,6 +1,6 @@
 ---
 tags: [ui, dialogs, conventions]
-updated: 2026-12-01
+updated: 2026-12-04 (Redesign B: title weight 700, 20 px corners, scrim exit; item 9)
 status: built, conventions *default, proposed*
 ---
 # Dialog Conventions
@@ -38,7 +38,9 @@ shell's Material title and content for its drag zones, so nothing changed there.
    the action, SHARE-029 d).
 7. **Forms** in a dialog use `form` on the shell: content and actions share one `<form novalidate>`; Rename keeps the
    browser's own checks (`nativeValidation`, its Source link is `type="url"`).
-8. **Titles** (RJ 2026-12-01, "headline font"): every dialog title is set in Archivo 800 (`--font-display`) at 20 px, line-height 1.25; card dialogs keep their 28 px title. Dialogs grow with their content up to `calc(100svh - 4rem)` and only then scroll inside, with title and actions fixed. Selects in dialogs are Material selects (*default, proposed*). Built in H-788: `mat.dialog-overrides` subhead tokens plus a `.mat-mdc-dialog-title` font-stretch rule and the growth rule in `styles.scss`; the Move dialog's From and Printing are `mat-select`.
+8. **Titles** (RJ 2026-12-01, "headline font"): every dialog title is set in Archivo (`--font-display`) at 20 px, line-height 1.25; card dialogs keep the larger title (**Redesign B, 2026-12-04, *default, proposed*: the weight is 700 at normal width, it was 800, and the card dialog title is 26 px, it was 28**, see [[Redesign Option B 2026-12-04]] §1; RJ's "headline font" is unchanged). Dialogs grow with their content up to `calc(100svh - 4rem)` and only then scroll inside, with title and actions fixed. Selects in dialogs are Material selects (*default, proposed*). Built in H-788: `mat.dialog-overrides` subhead tokens plus a `.mat-mdc-dialog-title` font-stretch rule and the growth rule in `styles.scss`; the Move dialog's From and Printing are `mat-select`.
+
+9. **Surface, corners and scrim (Redesign B, 2026-12-04; all *default, proposed*, RJ decided none of the values).** Menus and dialogs share one surface: a hairline edge and the deeper lift shadow, with the action buttons on their own ruled footer strip. A desktop dialog has **20 px corners** (`--radius-xl`); a phone sheet has 20 px top corners and square bottom corners; a menu has 14 px corners with rounded item rows inset from its edge. Buttons in dialogs use the 10 px control corner (`--radius-control`). The scrim is cooler and fades in on `--dur-med` and **out on `--dur-fast`**, so it reaches 0 no later than the surface leaves ([[Brief H-733 Motion Fluidity]] §10 rule 4). The dark dialog border token value changed with the new surface colours. Sheets are `width: 100%` of the overlay; in a 390 px desktop window with classic scrollbars a 10 px strip of page shows at the right (the reserved scrollbar gutter, an open item, RP-08); on real phones the sheet is 0 to 390.
 
 ## What uses what
 - **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,

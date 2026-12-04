@@ -5,12 +5,47 @@ date: 2026-11-24
 ---
 # Design Direction
 
-Owner: **builder** with RJ; `ui-engineer` advises (briefs, critiques, proposals). Status: **decided 2026-11-23: direction A (Table Tool)**; accent is **teal `#14B8A6`** since 2026-11-24 (was blue `#378ADD`, see "Fluid pass and teal accent"), with the changes listed under "Decision" below.
+Owner: **builder** with RJ; `ui-engineer` advises (briefs, critiques, proposals). **Since 2026-12-04: the workspace redesign (Redesign B, next section) on top of Direction A.** Status before that: **decided 2026-11-23: direction A (Table Tool)**; accent is **teal `#14B8A6`** since 2026-11-24 (was blue `#378ADD`, see "Fluid pass and teal accent"), with the changes listed under "Decision" below.
 
 Hard limits for every direction ([[Riot Developer Rules]], [[Product Vision]]): our own visual
 identity, **no Riot or Riftbound logos**, nothing designed to look like Riot's official site or
 the game's UI, and no "official" wording. Card art from the API is allowed and is the visual
 centrepiece. The Legal Jibber Jabber notice always sits in the footer.
+
+## Workspace redesign (RJ, 2026-12-04, Redesign B)
+**This section wins over the older sections below where they disagree** (header tabs, account top right, corners,
+accent left-edge bars). ADR: [[ADR-0011 Workspace Redesign]] (`proposed`, RJ to accept, H-827). Full build record,
+tokens and the seven rounds: [[Redesign Option B 2026-12-04]]; audit: [[Critique Redesign B 2026-12-04]];
+checks: [[Validation Redesign B 2026-12-04]]. Build H-820.
+
+**RJ's words (2026-12-04, chat):**
+- "look like a professional enterprise application with smooth animations, ease out transitions, and overall a better
+  experience for the user"
+- "on desktop, i like the side panel for navigation and the breadcrumbs. but i like the "roundness" of the 3rd. I'm
+  not the biggest fan of the left big boarder, keep it uniform like 1/3"
+- "let's make it not so fully round, but between what's already on the search/dropdown and the signin buttons"
+- "let's move the sign in on the desktop to the bottom of the left nav drawer, as well as the toggle for light/dark
+  mode"
+- "just keep the Collapse to a simple icon button. switch the rows for signin and the collapse/theme toggle."
+
+**What that means (RJ's choices):** a left sidebar for navigation on desktop with breadcrumbs in a slim top bar;
+rounder shapes than Direction A but no full pills on controls; even 1 px borders all round (no thick left-edge bars on
+alerts, notices or the active nav item); at the foot of the sidebar, Sign in (or the account menu) above one row of
+icon buttons, theme toggle and Collapse. Phones keep the bottom tab bar.
+
+**Builder and ui-engineer values, *default, proposed*** (details in [[Redesign Option B 2026-12-04]] §1 and §7–§12):
+- Corners: `--radius-control` 10 px on every interactive control (buttons, inputs, selects, tabs, sidebar items, menu
+  rows), `--radius-control-inner` 7 px for a segment nested in a track, 14 px panels, alerts, tiles, menus and toasts,
+  20 px dialogs, sheets and empty states. Small round things (count badges, filter chips, meter, avatars, icon-only
+  buttons) stay fully round.
+- Surfaces: a darker sidebar step (`--color-sidebar`, `-hover`, `-active`) and graphite canvas / surface / raised
+  tokens; teal accent unchanged (H-258). Headlines Archivo at normal width, weight 700.
+- Layout: the sidebar is 240 px and collapses to a rail; it is a rail automatically below 80rem (1280 px) unless the
+  user chose, and the choice is remembered per device. Opaque top bar on desktop; phones keep the blur. Wishlist and
+  deck detail tile minimums shrink from 80rem so 1440 keeps 6 across.
+- Motion (round 6): nav labels draw above the sliding active pill; collapse uses a fast cross-fade; dialog scrims fade
+  out on `--dur-fast`; the deck panel has no entrance of its own; reduced motion runs zero animations, scroll-driven
+  masks included.
 
 ## Decision (RJ, 2026-11-23)
 - **Direction A, Table Tool**, with a **blue accent `#378ADD`** (RJ changed it from teal `#1D9E75` on 2026-11-23). Light mode uses `#185FA5`. Labels on the blue fill are dark navy `#031A33` (4.9:1). Accent as *text* on slate uses the lighter `#85B7EB` (`--color-accent-text`), because `#378ADD` is only 4.0:1 on the surface. Dark slate surfaces: bg `#1b1f24`, surface `#242a31`, raised `#2d343c`, border `#343c45`.
@@ -92,6 +127,7 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
   - **Entrance:** signed-out first Home render per page load only (gate state read once from the sync log), 780 ms in total: lines and lede rise `--dur-med` at 0 / 60 / 120 ms, actions at 180 ms, fan deal-in 120–420 ms, ownership fill 420–660 ms, chips 660–780 ms. Signed in, on return or with reduced motion: final state at once. Nothing on scroll.
 
 ## Corners (RJ, 2026-11-23, later the same day)
+> **Superseded 2026-12-04** by "Workspace redesign" above (10 px controls, 14 / 20 px panels and dialogs, no square accent edge).
 - Square corners felt too sharp. Now a slight radius: **4px** small controls and chips (`--radius-sm`), **6px** buttons and card art (`--radius-md`), **8px** cards, panels and dialogs (`--radius-lg`). Material corner tokens match (buttons 6px, dialogs 8px, inputs 4px).
 - Nav tabs round the **top corners only**, so the active tab's 2px underline stays straight (earlier feedback).
 - Import cards keep their left (accent) side square so the blue edge is a straight bar; only the right corners are rounded.

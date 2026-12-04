@@ -17,3 +17,4 @@ RJ approves all ADRs. Status: `proposed` · `accepted` · `deferred` · `superse
 | ADR-0008 | [[ADR-0008 Keyword Glossary Source]] | proposed (H-090; recommends A + ask Riot) |
 | ADR-0009 | [[ADR-0009 RiftHunt Card Data]] | deferred (RJ 2026-11-27: compare with the Riot API once approved; Riot stays the only source) |
 | ADR-0010 | [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] | accepted (RJ 2026-11-28, chat: deck editor + New deck, shared search, physical copies in folders and decks, wishlist; H-700…H-708; RJ answers parts 1–3 the same day: per-deck locks, deck version history) |
+| ADR-0011 | [[ADR-0011 Workspace Redesign]] | proposed (RJ 2026-12-04 chose Redesign B with C's roundness, uniform borders, Sign in + theme at the foot of the sidebar; RJ to accept, H-827) |

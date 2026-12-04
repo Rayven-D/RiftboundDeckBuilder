@@ -1,7 +1,7 @@
 ---
 tags: [ui, redesign, exploration]
 date: 2026-12-04
-status: proposed
+status: rj-picked (2026-12-04; ADR-0011 proposed, H-827)
 owner: builder (redesign session B)
 branch: claude/redesign-b-workspace-e9224f
 ---
@@ -13,6 +13,8 @@ branch: claude/redesign-b-workspace-e9224f
 > Panels and side summaries read as one workspace. Card art stays the only loud thing on screen.
 > **Status:** exploration build for RJ to compare with A and C. Nothing pushed, no PR, no board rows. Everything
 > below is *default, proposed* unless it quotes RJ.
+> **Update 2026-12-04:** RJ picked B (with C's roundness) and iterated it through rounds 2 to 7 below; it goes to `dev` as
+> build H-820 ([[ADR-0011 Workspace Redesign]], [[Design Direction]] "Workspace redesign").
 
 RJ's words (2026-12-04, via the orchestrator): "let's do another UI refactor, to look like a professional enterprise
 application with smooth animations, ease out transitions, and overall a better experience for the user."

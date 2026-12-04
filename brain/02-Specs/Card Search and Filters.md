@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-014
-version: 0.4.4
+version: 0.4.5
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-007, SPEC-008, SPEC-015]
 consumers: [SPEC-006, SPEC-007, SPEC-016]
@@ -216,8 +216,10 @@ Card names are fixture or research names; **attribute values are invented test v
 2. **Meaning resolved, fields `unverified` (H-020):** RJ 2026-11-28, chat: "Cost means the energy and power costs" (SEARCH-026, one Cost group with Energy and Power rows: RJ's decision since v0.3, H-717 "Yes to 717"). Still unknown until the live payload: what `stats.cost` holds and that `stats.energy` and `stats.power` are the printed energy and power costs ([[Card Data & Images]] #9 names the fields only).
 3. **BLOCKED: needs research (H-020):** domains, Champion Unit, Signature, champion tag, preview, category strings, variant kinds, keyword strings, rarity order, set order. Groups stay hidden on real data until then (SEARCH-004).
 4. **Resolved (RJ 2026-11-28, chat, H-715, "Yes to all"):** Clear all keeps the name text (SEARCH-050).
+5. **Open for RJ (v0.4.5, Redesign B, 2026-12-04; *default, proposed*, not RJ's words): the phone placeholder, RP-04 (SEARCH-010).** At 390 px the editor's Add cards search placeholder "Search cards by name" is cut to "Search cards by nan" (worse at 360). The ui-engineer proposes the shorter **"Search cards"** below 40rem. That changes SEARCH-010's label, so it needs a decision: (a) keep "Search cards by name" and accept the cut (the requirement as written, the default); (b) "Search cards" on phones only; (c) a shorter wording everywhere. The accessible name should keep the full "Search cards by name" in every case. **Not built; SEARCH-010 stands until RJ answers.**
 
 ## Changelog
+- 0.4.5 (Redesign B, 2026-12-04; text only, no behaviour change): Open question 5 records RP-04 (phone placeholder clipped at 390 px) for RJ; SEARCH-010 is unchanged. Corner radii of the search field and its filter buttons are now the 10 px control corner (a visual change, [[Redesign Option B 2026-12-04]] §8; no requirement here states a radius).
 - 0.4.4 (H-767, 2026-12-01; wording only, no behaviour change; *default, proposed*, not RJ's): SEARCH-041 says unresolved records (COLL-015) are not in the base set, so they never make an Unknown option appear; [[My Collection]] COLL-111 (b) agrees (SPEC-007 0.21.3).
 - 0.4.3 (H-725, 2026-11-30): text only; RJ 2026-11-30, chat, H-725: the place "Not in a folder" is renamed to the system folder "Card Inbox" (SPEC-015 COPY-009). Earlier entries use the old name.
 - 0.4.2 (2026-11-30, H-742, from the final briefs' findings in [[Validation H-706 H-707 H-708 H-731]] and [[Validation H-710]]; no RJ decision; choices *default, proposed* or as built): **SEARCH-060** More list no longer names Energy and Power (they are the Cost group's rows, SEARCH-026). **SEARCH-070** has no `cost` key: Cost writes `energy` and `power`, and `cost` is read as the Energy row for older links (as built in H-710); **AC 13** rewritten to the URL the build writes plus the older link. **New SEARCH-038** the "Excluded from decks" view that SPEC-015 COPY-041 (b) needs (Collection only, a chip, URL `excluded=1`); a builder follow-up. **SEARCH-051** names the Wishlist page's count line. Query model otherwise unchanged. Builder: `excluded` in the query and URL, with the folders item.

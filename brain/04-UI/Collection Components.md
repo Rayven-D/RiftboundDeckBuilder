@@ -5,6 +5,7 @@ date: 2026-11-24
 owner: ui-engineer
 for: H-086
 brief: "[[Collection]]"
+updated: 2026-12-04 (Redesign B: tokens and radii in §0, dialog corners in §6; the Collection place list is a bordered secondary panel and its current row is a filled bar that slides, [[Redesign Option B 2026-12-04]] §7, §11)
 ---
 # Collection components: handoff spec for `builder`
 
@@ -25,9 +26,9 @@ brief: "[[Collection]]"
 | Focus | `--color-focus` via the global `:focus-visible` (2px solid, 2px offset) |
 | Ban / warning text | `--color-danger`, `--color-warning` |
 | Spacing | `--space-1` 4px · `--space-2` 8px · `--space-3` 12px · `--space-4` 16px · `--space-5` 24px · `--space-6` 32px · `--space-7` 48px |
-| Radius | `--radius-sm` 4px (badge, chips, inputs) · `--radius-md` 6px (art, buttons) · `--radius-lg` 8px (dialog, panels) |
-| Type | `--font-display` (H1, dialog title), `--font-sans` body, `--font-size-xs` 12px · `-sm` 14px · `-md` 16px · `-lg` 20px · `-xl` 28px |
-| Layout | `--content-max-width`, `--content-gutter`, `--header-height` (4rem, 3.5rem on phones), `--tabbar-height` 4rem |
+| Radius | **Redesign B, 2026-12-04 (*default, proposed*; [[Redesign Option B 2026-12-04]] §7, §8):** `--radius-sm` 6px (badge, chips) · `--radius-md` 10px (art) · `--radius-lg` 14px (panels, tiles, menus) · `--radius-xl` 20px (dialogs, phone sheet top corners, empty states) · `--radius-control` 10px (every interactive control: buttons, search, selects, filter buttons, chips) · `--radius-control-inner` 7px (a segment nested in a track) · `--radius-pill` 999px (count badges, removable chips, the ownership meter). *Before Redesign B:* sm 4 · md 6 · lg 8. |
+| Type | `--font-display` (H1, dialog title), `--font-sans` body, `--font-size-xs` 12px · `-sm` 14px · `-md` 16px · `-lg` 20px · `-xl` 28px (Redesign B: 1.625rem = 26px; headlines Archivo normal width, weight 700; *default, proposed*) |
+| Layout | `--content-max-width`, `--content-gutter`, `--header-height` (3.5rem everywhere since Redesign B, was 4rem from 40rem), `--tabbar-height` 4rem, `--sidebar-width` 15rem and `--sidebar-rail` 4.25rem (5.5rem with a touch screen, which shows captions) from 40rem |
 | Motion | `--ease-out`, `--ease-enter`, `--dur-fast` 120ms, `--dur-med` 220ms, `--shadow-rest`, `--shadow-lift`, `.lift` |
 | Card shape | `--card-aspect-ratio` 63 / 88, `.card-image` |
 
@@ -36,7 +37,7 @@ brief: "[[Collection]]"
 |---|---|---|---|---|
 | `--color-border-strong` | `#727D89` | `#7F8994` | dark: bg 3.95, surface 3.45, raised 3.00 · light: white 3.55, bg 3.28, raised 3.02 | Every **control edge** on this page: search field, sort trigger, badge outline, dashed frame, keyword chips. `--color-border` is only 1.29:1 (dark) / 1.42:1 (light) on the surface and fails WCAG 1.4.11 for controls. Map Material's `--mat-sys-outline` to it on this page. |
 | `--lock-scrim` | `rgb(0 0 0 / 72%)` | same | white text on it is ≥ 9.1:1 over **any** art (worst case, pure white art, gives `#474747`) | Lock band background |
-| `--tile-min` | `9rem` (144px) | same | — | Grid column minimum. Exception (H-086 review): 2 columns are kept down to 288px of content, so phone tiles can be ~136–143px |
+| `--tile-min` | `9rem` (144px) | same | — | Grid column minimum (Collection keeps 9rem under Redesign B: `tileMin` is unchanged, so 5 tiles across at 1440 with the sidebar open and 4 at 1024 with the rail; Redesign B Open question 5 proposes 8.5rem as a follow-up, *default, proposed*). Exception (H-086 review): 2 columns are kept down to 288px of content, so phone tiles can be ~136–143px |
 
 New icons for `app-icon` (Material Symbols, outlined 400, same pipeline as today): `search`, `close`,
 `sort`, `lock`, `download`, `more_vert`, `schedule`, `help`, `chevron_left`, `chevron_right` (exists),
@@ -164,11 +165,11 @@ close button, `restoreFocus: true` (back to the tile).
 |---|---|---|---|
 | Size | width `min(56rem, 100vw − 2 × --content-gutter)`, max-height `min(90svh, 52rem)`, body scrolls | same, width `min(40rem, …)` | full screen (`100vw × 100svh`, no radius), padding-bottom `env(safe-area-inset-bottom)` |
 | Layout | 2 columns: art 20rem · info flex 1, gap `--space-6` | 2 columns: art 14rem · info | 1 column: art centered, `width: min(60vw, 16rem)`, then info |
-| Radius | `--radius-lg` | `--radius-lg` | 0 |
+| Radius | `--radius-xl` 20px (Redesign B; was `--radius-lg`) | `--radius-xl` 20px | 0 (the later phone update below makes it a sheet with 20px top corners) |
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
 > **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
-> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-lg`, bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-xl` 20px (Redesign B, 2026-12-04, *default, proposed*; was `--radius-lg`), bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
 
 **Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
@@ -277,9 +278,9 @@ Built from [[Brief H-707 Collection Folders]], [[My Collection]] COLL-112…119 
 - **Disabled buttons** (Create folder, Move, New folder at 100) use `disabledInteractive` so they stay focusable and say why.
 
 **Builder departures from the brief** (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Built in H-753: the rail's active bar is one element that slides between rows (`--dur-med`, `--ease-out`; a measured transform, not a view transition, because the place change goes through the router; reduced motion: it jumps), and the rail shows 6 skeleton rows (`aria-busy`, hidden "Loading your places…") while the folders load.
-
-## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
-
+
+## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
+
 Real Chromium via `web/e2e/collection-scroll.e2e.ts` (dev server, headless; 608,214 px page; wheel flick down then back, 100 and 200 px per frame): frames p50 16.7 ms, p95 16.7 ms, worst 16.8 to 33.4 ms, **0 frames over 100 ms**. Card nodes (`[data-entry]`): 12 at top, 22 in the middle, 10 at the end, 22 at most while flicking (limit about 400). CLS from the list **0** after the fix; before it, the virtual viewport's content-wrapper transform trailed the scroll by a frame and rows showed as layout shifts (CLS 7.6 at 50 px per frame, 15 at 100, 31 at 200). Fix: each `.grid-row` is placed by its own `top = row index x rowHeight` and the cdk wrapper transform is off (`collection-page.scss` / `.html`). The page FAB collapsing to its icon while scrolling adds a separate 0.04 (its designed width transition, H-733 S11), counted apart. Back from a card sheet and Escape both keep the scroll position (same test file).
 
 ## Card search loose ends (H-744, 2026-12-01)

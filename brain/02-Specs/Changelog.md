@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.1.2
+version: 0.1.3
 status: draft
 depends_on: [SPEC-010]
 research: []
@@ -35,7 +35,7 @@ Give players one short, readable list of what changed in each release. It is als
 |---|---|---|---|
 | LOG-010 | MUST | **Footer link.** A text link `What's new` in the site footer on every page, signed in or out, placed **after** the `Privacy notice` link (SYNC-104 e) in the same footer row as the legal line above 40rem (v0.1.2: the theme switch is no longer in the footer, SPEC-010 SYNC-158). Opens `/changelog` in the **same tab**. | RJ 2026-11-25; SYNC-104 e, SYNC-158 |
 | LOG-011 | MUST | **Account menu item.** A menu item `What's new` placed **after `Privacy notice` and before `Sign out`**, in the same divider group as Privacy notice (the divider before Sign out stays; the menu keeps exactly 3 dividers, SYNC-151). It navigates to `/changelog` in the same tab and closes the menu. Stays enabled offline and during an unfinished deletion (it needs no network). | SYNC-151, SYNC-104 d |
-| LOG-012 | MUST | Both links are real anchors with the exact text `What's new` (no icon-only link), keyboard reachable. They are not added to the main tabs, the phone tab bar or the sign-in dialog. | SYNC-104 g |
+| LOG-012 | MUST | Both links are real anchors with the exact text `What's new` (no icon-only link), keyboard reachable. They are not added to the main navigation (the desktop left sidebar since [[Accounts and Sync]] 0.26, before that the header tabs), the phone tab bar or the sign-in dialog. | SYNC-104 g |
 | LOG-013 | SHOULD | **Merge note for the builder.** H-180 (Privacy notice, SYNC-104) adds its links in the same two places. Whichever build lands second only adds its own link next to the other one; the final order is footer: Privacy notice, What's new; menu: Account Information, Privacy notice, What's new, Sign out (v0.1.2: no Theme item, SPEC-010 SYNC-151 item 6). | board H-180 |
 
 ### C. Entries
@@ -135,5 +135,6 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 
 ## Changelog
 - 0.1 (2026-11-25, H-201): draft from RJ's request; route `/changelog`, "What's new" links, JSON data file, `0.0.X` rule, null-date placeholder with a release-time check, first entry `0.0.1`. Build item: H-202.
+- 0.1.3 (Redesign B, 2026-12-04, patch, text only; follows [[Accounts and Sync]] 0.26; RJ's words 2026-12-04: "let's move the sign in on the desktop to the bottom of the left nav drawer, as well as the toggle for light/dark mode"): LOG-011's **account menu** is the same menu, now opened from the account control at the **foot of the left sidebar** above 40rem (SYNC-165; the trigger is no longer in the header) and from the fifth phone tab at 40rem and below (unchanged); the menu opens upward from the trigger on desktop. The item, its place after Privacy notice, the three dividers and its offline and deletion behaviour are unchanged. LOG-012 says "main navigation" for the desktop sidebar instead of "main tabs". The footer links (LOG-010) are unchanged. Pin SPEC-010 0.26. No requirement added or removed; no builder item.
 - 0.1.2 (2026-11-25, H-244, patch, text only): follows [[Accounts and Sync]] 0.17.0 (RJ 2026-11-25: theme toggle moves to the header, no Theme in the menu or footer). LOG-010 and AC 2 (footer row has the legal line, no theme switch), LOG-013 and AC 3 (menu without Theme). Pin SPEC-010 0.17.0 (0.17.1, H-248, rewords the boundary only: LOG-010 and AC 2 now say "above 40rem"; no version bump). No requirement is added or removed; the `What's new` links are unchanged.
 - 0.1.1 (2026-11-25, H-220, patch, text only): LOG-024 now names the run-time skip check exactly as built and accepted in H-202 (LOG-031 field rules, LOG-022 limits, hash guard on titles and bullets, a bare 7+ digit run counts as a hash), so it agrees with AC 5 (which gains the other skip cases); LOG-053 records the release-script messages for invalid JSON and not-an-array; LOG-071 notes the shared 65ch column with `/privacy`; Impacts marked applied (SPEC-010 0.16.1). No requirement is added or removed.
