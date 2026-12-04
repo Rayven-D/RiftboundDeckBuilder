@@ -11,7 +11,7 @@ Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-3
 
 - RJ (chat): "1 second is good", "yes" to the dev-build logs, "yes" to clicks landing during fades. One sub-session (spec-writer then builder). H-812 PASS try 2 (stale pins), H-813 PASS try 3 (AC 89's setup could not exist, then a misread Clear filters button; lesson L-009), H-814 PASS try 1: `shared/fade-click.ts` for the Card / List, theme and Decks-list fades. SPEC-005 0.33 (OWN-162).
 - A click lands only on the same control in the same place before and after, otherwise it just ends the fade (*default, proposed*; SPEC-005 Open question 34 for RJ). Dev-build-only logs are not established (no production build tested).
-- Checks: unit 2173, fade-click 29/29, motion 23/23, section bar 8/8, card-search, cold-load, home-h787, guest-test-data, wishlist pass; card-sheet 16/17 then 3/3 (H-817). Filed: H-815, H-816, H-817.
+- Checks: unit 2173, fade-click 29/29, motion 23/23, section bar 8/8, card-search, cold-load, home-h787, guest-test-data, wishlist pass; card-sheet 16/17 then 3/3 (H-817). Filed: H-815, H-816, H-817. PR: [#170](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/170), RJ merges.
 
 ## 2026-12-03: /board run, operator mode (`loop/board-2026-12-03-1956`)
 
