@@ -406,7 +406,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
         // (RJ 2026-12-04): from 40rem both sit at the foot of the sidebar; the phone header keeps only the toggle.
         expect(buttons(el.querySelector('header')!)).toEqual(['']);
         expect(el.querySelector('header button')!.getAttribute('aria-label')).toBe('Dark theme');
-        expect(el.querySelector('.sidebar-footer button')!.getAttribute('aria-label')).toBe('Dark theme');
+        expect(el.querySelector('.sidebar-footer app-theme-toggle button')!.getAttribute('aria-label')).toBe('Dark theme');
         expect(buttons(el.querySelector('.sidebar-account')!)).toEqual(['Sign in']);
         expect(buttons(el.querySelector('.tab-bar')!)).toEqual(['Sign in']);
       });

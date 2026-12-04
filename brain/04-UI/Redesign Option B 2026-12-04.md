@@ -255,3 +255,20 @@ Tests: 2173 pass. In the full run one known timing-sensitive spec (`shared/dialo
 once; it passes alone and is unrelated to this change. Build and lint clean. Screenshots:
 `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B4/` (desktop expanded signed out, collapsed, light, the
 Sign in dialog from the sidebar, phone Collection).
+
+## 10. Round 5 (2026-12-04): Collapse as an icon, rows swapped
+
+RJ's words (2026-12-04, via the orchestrator, verbatim): "just keep the Collapse to a simple icon button. switch the
+rows for signin and the collapse/theme toggle."
+
+- The sidebar foot now reads, top to bottom: the account control (Sign in, or the account trigger), then one icon row
+  with the theme toggle on the left and Collapse on the right (*chosen by eye*: the row is pinned to the bottom edge,
+  and Collapse sits at the end, where the sidebar's edge moves).
+- Collapse is an icon-only 44px button with the theme toggle's size, 10px corner and muted colour. Its accessible name
+  and tooltip are "Collapse sidebar" / "Expand sidebar", with `aria-expanded` as before.
+- Rail: the person icon (or avatar), then the theme toggle, then the Expand chevron at the bottom. Phones unchanged.
+- Tab order from 40rem: nav, account, theme toggle, Collapse.
+- Tests changed: `app.spec.ts` SYNC-158 (a) (the account control now comes before the toggle, and Collapse follows
+  the toggle) and `pages/gated-pages.spec.ts` SYNC-009 / AC 46 (the toggle is found inside `app-theme-toggle` now that
+  Sign in is the footer's first button). 2173 pass; build and lint clean. Screenshots:
+  `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B5/` (expanded, collapsed, footer close-up; dark).

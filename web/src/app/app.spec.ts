@@ -89,7 +89,7 @@ describe('App', () => {
     expect(header.textContent).not.toMatch(/\bImport\b/);
   });
 
-  it('SYNC-158 (a) / AC 79 / AC 82 one theme toggle "Dark theme" per layout, before the account control, rendered at once (not deferred)', async () => {
+  it('SYNC-158 (a) / AC 79 / AC 82 one theme toggle "Dark theme" per layout, after the account control, rendered at once (not deferred)', async () => {
     const fixture = TestBed.createComponent(App);
     const el = fixture.nativeElement as HTMLElement;
     const header = el.querySelector('header .header-row')!;
@@ -105,11 +105,13 @@ describe('App', () => {
     const footer = el.querySelector('.sidebar-footer')!;
     expect(footer.querySelectorAll('button[aria-label="Dark theme"]')).toHaveLength(1);
     await fixture.whenStable();
-    // the deferred account control follows the toggle (DOM and Tab order: nav, toggle, Collapse, account)
+    // Round 5 (RJ 2026-12-04: "switch the rows"): the deferred account control comes first, then the toggle and
+    // Collapse (DOM and Tab order: nav, account, toggle, Collapse)
     const toggle = footer.querySelector('app-theme-toggle')!;
     const account = footer.querySelector('app-account-menu')!;
     expect(account).not.toBeNull();
-    expect(toggle.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(account.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.nextElementSibling?.matches('button.sidebar-toggle')).toBe(true);
   });
 
   it('SYNC-158 (d) / SYNC-104 (e) / AC 69 / AC 79 the footer holds no Theme control (v0.17.0)', async () => {

@@ -163,7 +163,8 @@
   }
 }
 
-/* Round 4: the foot of the sidebar. A hairline, then the theme toggle beside Collapse, then the account control. */
+/* Round 4 / 5: the foot of the sidebar. A hairline, the account control, then the icon row: theme toggle on the
+   left, Collapse on the right. */
 .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -176,12 +177,22 @@
 .sidebar-tools {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-1);
 }
 
+/* Round 5: an icon button the size and look of the theme toggle (44 x 44, muted, 22px icon). */
 .sidebar-toggle {
-  flex: 1;
-  min-width: 0;
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-control);
+
+  app-icon {
+    font-size: 22px;
+  }
 }
 
 /* The account control fills the sidebar's width (its own styles: core/sync/account-menu.ts). */
@@ -221,11 +232,6 @@
   /* Round 4: in the rail the toggle, Expand and the account stack as centred icon buttons. */
   .sidebar-tools {
     flex-direction: column;
-  }
-
-  .sidebar-toggle {
-    flex: none;
-    width: 44px;
   }
 
   .sidebar-account {

@@ -25,10 +25,19 @@
     </ul>
   </nav>
   <!-- Round 4 (RJ 2026-12-04: "move the sign in on the desktop to the bottom of the left nav drawer, as well as the
-       toggle for light/dark mode"): from 40rem the theme toggle, Collapse and the account control (Sign in, or the
-       signed-in account menu) sit at the foot of the sidebar. The phone header keeps its own toggle and the tab bar
-       keeps the account tab; only one of each is displayed at any width. -->
+       toggle for light/dark mode"): from 40rem the account control (Sign in, or the signed-in account menu), the theme
+       toggle and Collapse sit at the foot of the sidebar. Round 5 (RJ: "keep the Collapse to a simple icon button.
+       switch the rows for signin and the collapse/theme toggle"): the account row first, then one icon row with the
+       theme toggle on the left and Collapse on the right. The phone header keeps its own toggle and the tab bar keeps
+       the account tab; only one of each is displayed at any width. -->
   <div class="sidebar-footer">
+    <!-- SYNC-150: the one account control. The account code stays deferred (no Firebase until a SYNC-002 trigger);
+         this one component also owns the phone tab bar's account tab (SYNC-150 g). -->
+    <div class="sidebar-account">
+      @defer (on immediate) {
+        <app-account-menu [rail]="railed()" />
+      }
+    </div>
     <div class="sidebar-tools">
       <app-theme-toggle tooltipPosition="right" />
       <button
@@ -40,15 +49,8 @@
         [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
         (click)="toggleSidebar()"
       >
-        <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" /><span class="nav-label">Collapse</span>
+        <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" />
       </button>
-    </div>
-    <!-- SYNC-150: the one account control. The account code stays deferred (no Firebase until a SYNC-002 trigger);
-         this one component also owns the phone tab bar's account tab (SYNC-150 g). -->
-    <div class="sidebar-account">
-      @defer (on immediate) {
-        <app-account-menu [rail]="railed()" />
-      }
     </div>
   </div>
 </aside>
