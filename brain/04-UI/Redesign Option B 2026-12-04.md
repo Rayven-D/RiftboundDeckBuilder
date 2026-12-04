@@ -1,0 +1,159 @@
+---
+tags: [ui, redesign, exploration]
+date: 2026-12-04
+status: proposed
+owner: builder (redesign session B)
+branch: claude/redesign-b-workspace-e9224f
+---
+# Redesign Option B 2026-12-04: Enterprise workspace
+
+> **Summary.**
+> **Idea:** Rift Builder as a productivity tool. A left sidebar holds the brand and the four sections, a slim top bar
+> holds breadcrumbs and the account controls, and every page opens with a ruled header band (title, count, actions).
+> Panels and side summaries read as one workspace. Card art stays the only loud thing on screen.
+> **Status:** exploration build for RJ to compare with A and C. Nothing pushed, no PR, no board rows. Everything
+> below is *default, proposed* unless it quotes RJ.
+
+RJ's words (2026-12-04, via the orchestrator): "let's do another UI refactor, to look like a professional enterprise
+application with smooth animations, ease out transitions, and overall a better experience for the user."
+Related: [[Design Direction]], [[Brief H-733 Motion Fluidity]], [[UI Redesign Review 2026-12-01]].
+
+Screenshots, before and after, 1440×900 and 390×844, dark theme:
+`G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B/` (git-ignored; `before-*.png`, `after-*.png`).
+
+## 1. Tokens
+
+### Colour (dark is the default; light follows the device or the toggle)
+Four surface steps, each one a little lighter, so the regions read without heavy borders. Teal stays the accent
+(RJ made teal final on 2026-11-25, H-258), so the accent tokens are unchanged.
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--color-sidebar` (new) | `#101316` | `#eef1f4` | sidebar, phone tab bar |
+| `--color-sidebar-hover` (new) | `#1a1e23` | `#e3e7ec` | sidebar item hover |
+| `--color-sidebar-active` (new) | `#17302f` | `#d9efec` | active sidebar item, active phone tab pill |
+| `--color-bg` | `#15181c` (was `#1b1f24`) | `#f6f7f9` (was `#f4f6f8`) | canvas |
+| `--color-surface` | `#1d2126` (was `#242a31`) | `#ffffff` | panels, tiles |
+| `--color-surface-raised` | `#262b31` (was `#2d343c`) | `#e9edf1` | dialogs (dark), menus |
+| `--color-border` | `#2b3138` | `#dde1e6` | hairlines |
+| `--color-border-strong` | `#6f7a86` | `#7f8994` | control edges |
+| `--color-text` | `#e8eaed` | `#161a1f` | body |
+| `--color-text-muted` | `#9ca5af` | `#56606b` | secondary |
+| accent / accent text / focus | unchanged (`#14b8a6` / `#2dd4bf`; light `#0f766e`) | | |
+
+Contrast (WCAG 2.1, computed with the relative-luminance formula, 2026-12-04):
+
+| Foreground | Dark: sidebar / canvas / surface / raised | Light: sidebar / canvas / surface / raised |
+|---|---|---|
+| text | 15.46 / 14.77 / 13.43 / 11.83 | 15.42 / 16.30 / 17.48 / 14.85 |
+| muted text | 7.47 / 7.14 / 6.48 / 5.72 | 5.65 / 5.97 / 6.40 / 5.44 |
+| control edge (needs 3:1) | 4.26 / 4.07 / 3.70 / 3.26 | 3.14 / 3.32 / 3.55 / 3.02 |
+| accent (fill / outline) | 7.49 / 7.15 / 6.50 / 5.73 | 4.83 / 5.11 / 5.47 / 4.65 |
+| accent text, focus ring | 10.01 / 9.57 / 8.69 / 7.66 | 4.83 / 5.11 / 5.47 / 4.65 |
+| danger | 8.38 / 8.00 / 7.27 / 6.41 | 6.24 / 6.59 / 7.07 / 6.01 |
+| warning | 8.57 / 8.19 / 7.44 / 6.56 | 5.94 / 6.28 / 6.73 / 5.72 |
+
+Label on the accent fill: 5.81 dark, 5.47 light (unchanged). Text on the active sidebar item (dark): 10.10.
+The `theme-color` metas and `THEME_BG` follow the new canvas (`#15181c` / `#f6f7f9`).
+
+### Type
+- Headlines stay Archivo but at its **normal width and weight 700** (was 112 % and 800): a product-UI grotesk instead of
+  a poster face. `--font-size-xl` (desktop h1) 1.625rem (was 1.75rem), tracking −0.02em.
+- Body stays the system font (Segoe UI on Windows, which reads as Fluent). Section labels (`.eyebrow`) are sans 11 px
+  700 uppercase (were mono).
+
+### Spacing, radii, layout
+- Spacing scale and radii unchanged (4 px steps; 4 / 6 / 8 px corners).
+- `--header-height` 3.5rem everywhere (was 4rem from 40rem). `--sidebar-width` 15rem, `--sidebar-rail` 4.25rem.
+- Buttons with `.button` are 40 px tall on a mouse (fine pointer), 44 px on touch.
+
+### Motion
+| Token | Value | Use |
+|---|---|---|
+| `--ease-out` | `cubic-bezier(.2,.8,.2,1)` (unchanged) | state changes, exits |
+| `--ease-enter` | `cubic-bezier(.22,1,.36,1)` (unchanged) | entrances |
+| `--dur-fast` | 120 ms | hovers, exits |
+| `--dur-med` | 220 ms | route rise, dialogs, notices, empty states |
+| `--dur-panel` (new) | 260 ms | sidebar collapse, deck side panel |
+
+No bounce, transform and opacity only. Reduced motion: the existing global block ends every animation, and the sidebar
+toggle skips its view transition (`startScopedTransition` checks `prefers-reduced-motion`).
+
+## 2. What changed, per screen
+
+**App shell** (`app.html`, `app.scss`, `app.ts`)
+- From 40rem: a left **sidebar** (`aside#app-sidebar`): our favicon mark + "Rift Builder", a "Workspace" group label,
+  Decks / Collection / Wishlist / Tournaments with icons, and a **Collapse** control at the bottom. The active item has
+  a teal wash and a 3 px accent bar on the inner edge; the bar slides to the new item on a route change (the H-733 S10
+  view transition, now vertical).
+- 40–64rem: the sidebar is always a 68 px **icon rail** (labels stay in the DOM, visually hidden; a `title` tooltip).
+- From 64rem: **Collapse / Expand** (`aria-expanded`, `aria-controls`), remembered per device in `localStorage`
+  `device-sidebar` (outside the `rift.` cache, like `device-theme`). The change runs in one scoped view transition
+  (`vt-sidebar`): the sidebar, top bar, page and footer glide to their new width on 260 ms ease-out, the old picture
+  fades out in 120 ms, the new one in. Snapshots keep their natural size, so nothing stretches.
+- **Top bar**: breadcrumbs (`nav[aria-label=Breadcrumb]`: Home › section › page; the page part is the document title,
+  so a deck shows its own name), then the theme toggle and account control. A hairline always; a soft shadow once the
+  page scrolls under it.
+- Footer: unchanged content (Legal Jibber Jabber left, Privacy notice / What's new right), now inside the workspace
+  column.
+- Phones (≤ 40rem): no sidebar or breadcrumbs. The header keeps the wordmark and toggle; the bottom tab bar is unchanged
+  except the sidebar colour and a pill behind the active tab's icon.
+
+**Global** (`styles.scss`)
+- Page header band: `.page-header` gets a bottom rule and padding from 40rem, so title, lede and count sit apart from
+  the work area.
+- Overlays share one surface: menus and dialogs get a hairline edge and the deeper lift shadow; dialog actions sit on
+  their own ruled footer strip; the scrim is cooler and fades on 220 ms.
+- Notices (snack bars) are raised toasts in the theme's colours with a 3 px teal left edge, instead of Material's
+  inverted light bar. Position and timing unchanged (top, H-671; H-733 S7 motion).
+- Warning banners (test-data banner, lock-removal notice, editor search notice) are inline alerts: a tinted surface and
+  a 3 px warning bar on the left instead of a full orange outline.
+- Thin, quiet scrollbars.
+
+**Collection**: the place list (Master collection, Card Inbox, In decks, folders) is a bordered secondary panel, like a
+second navigation column. Header band as above.
+
+**Decks list**: header band; the sticky toolbar gets the top bar's soft shadow once it sticks.
+
+**Deck detail**: the deck header (name, meta line, ownership meter, Edit cards, Deck stats card) is the page header band.
+The right-hand card panel is a raised panel that slides in 12 px from the right on 260 ms the first time it shows.
+
+**Home**: content unchanged; inherits the shell, the new type and the sans section labels.
+
+**Empty states**: a solid hairline instead of a dashed one, and a short 6 px rise on arrival (220 ms).
+
+## 3. Deliberately not touched
+- Behaviour: no feature, copy or flow change. The sidebar holds the same four links as the old tabs; the phone tab bar
+  is the same five columns.
+- Card art, ownership treatments (full / partial / none), chips, the deck stats chart colours, the Collection grid's
+  column maths (`tileMin` stays 9rem), virtual scroll, the card dialog and phone sheets.
+- Teal accent and its tokens (RJ's final pick).
+- Home's sections, entrance and examples; Tournaments, Wishlist, editor and history pages beyond what the shell and
+  global tokens give them.
+
+## 4. Risks and trade-offs
+- **Width:** the sidebar takes 240 px, so at 1440 the content column is about 1130 px (was 1376). Collection shows 5
+  tiles across at 1440 (was 7). Collapsing gives the space back (rail 68 px).
+- **Two left columns on Collection** (sidebar + place panel) is dense on a 1024–1280 screen.
+- **Breadcrumbs repeat the h1** on top-level pages (Home › Decks over "Decks"). They earn their place on deck pages.
+- The breadcrumb's page part reads `document.title`, so it depends on each page setting a good title (they do today).
+- `vt-sidebar` relies on `animation: revert` restoring the browser's own group morph; checked in Chromium only.
+- Not checked: Safari / Firefox, a real phone, light theme at every size (spot-checked only), keyboard pass of the
+  rail tooltips.
+
+## 5. Tests changed (old visual details only)
+- `app.spec.ts`: the desktop nav now has an icon on every item (was only Wishlist, WISH-002), and the header actions
+  follow the breadcrumbs (was the tabs nav).
+- `theme.service.spec.ts`: the `theme-color` defaults are the new canvas colours.
+- `tooling/dialog-surface.spec.ts`: the dark dialog border token value.
+
+## 6. Open questions for RJ (all *default, proposed*)
+1. **Sidebar default:** expanded on desktop, rail on tablets, remembered per device. *Default, proposed:* keep.
+2. **Breadcrumbs on top-level pages:** keep them everywhere for consistency, or show them only below a section
+   (deck detail, editor, history)? *Default, proposed:* everywhere.
+3. **Home inside the workspace:** keep the marketing-style hero, or turn Home into a dashboard (counts, recent decks)
+   for signed-in users? *Default, proposed:* keep the hero now; dashboard later as its own item.
+4. **Headline font:** Archivo at normal width (this option) or back to the semi-expanded 800? *Default, proposed:*
+   normal width.
+5. **Collection density with the sidebar:** drop the tile minimum to 8.5rem to get 6 across at 1440 again?
+   *Default, proposed:* yes, as a follow-up (it touches `tileMin` in `collection-page.ts` and its tests).
