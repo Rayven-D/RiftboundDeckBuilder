@@ -194,3 +194,27 @@ C's glass blur, font and palette were **not** taken; they are not needed for the
 Contrast: no colour changed in round 2, so the tables in section 1 hold. Tests: 2173 pass, no test changed in round 2;
 build and lint clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B2/` (`after-*`:
 home, dialog, collection, decks, deck-detail at desktop and phone, dark; collection and deck-detail also `-light`).
+
+## 8. Round 3 (2026-12-04): one control corner
+
+RJ's words (2026-12-04, via the orchestrator, verbatim): "let's make it not so fully round, but between what's already
+on the search/dropdown and the signin buttons"
+
+Chosen by eye: search and dropdowns were 6px and buttons were full pills, so every interactive control now shares
+**`--radius-control: 10px`** (at 36–44px tall). A segment nested 3px inside a track uses **`--radius-control-inner:
+7px`**.
+- On `--radius-control`: `.button` and every Material button (filled, outlined, text, tonal and protected, via
+  `mat.button-overrides`); the Material form-field outline (Sort select); the Collection search box, Type / Set / More
+  filter buttons, sort select, icon buttons, Clear all, the filter menu's mode track and menu inputs; the Decks search
+  box, select and icon controls; the Decks ownership chips; the deck section links; the Card / List track; the sidebar
+  items and their active fill; the Collection place rows and their active fill; the theme toggle; menu items.
+- On `--radius-control-inner`: the chosen Card / List segment and the chosen filter-mode segment.
+- Kept from round 2: panels, alerts, tiles, menus and toasts 14px; dialogs, sheets, empty states and Home tiles 20px;
+  the even 1px borders. They look right next to 10px controls.
+- Left fully round (small or circular, *default, proposed*): count badges, removable filter chips (Decks and the
+  Collection "Excluded from decks" chip), the ownership meter and sign-in progress bar, radios, avatars, the phone tab
+  icon pill, icon-only Material buttons (Material's own circle), and Material's `corner-full` token (slide toggles and
+  other M3 pieces).
+
+Tests: 2173 pass, none changed; build clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B3/`
+(Collection and Deck detail at 1440×900 dark and light, Collection on a phone, the Load test data dialog).

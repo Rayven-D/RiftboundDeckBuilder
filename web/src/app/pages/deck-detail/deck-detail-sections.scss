@@ -45,7 +45,7 @@
     min-height: 36px;
     padding: 0 0.875rem;
     // Round 2 (2026-12-04, option C's shape): section links are pills; the current one is a soft teal pill.
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-control);
     color: var(--color-text);
     font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
@@ -82,7 +82,7 @@
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--color-surface-raised);
 
   button {
@@ -92,7 +92,7 @@
     min-height: 30px;
     padding: 0 var(--space-3);
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-control-inner);
     background: transparent;
     color: var(--color-text-muted);
     font: inherit;

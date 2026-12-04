@@ -66,7 +66,7 @@ const ROW_STYLES = `
     gap: var(--space-2);
     min-height: 44px;
     padding: 0 var(--space-3);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-control);
     color: var(--color-text);
     font-size: var(--font-size-sm);
     text-decoration: none;

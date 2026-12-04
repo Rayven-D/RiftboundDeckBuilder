@@ -101,6 +101,7 @@ html {
      red rather than Material's on-error-container tone. */
   @include mat.form-field-overrides(
     (
+      outlined-container-shape: var(--radius-control),
       error-text-color: var(--color-danger),
       error-trailing-icon-color: var(--color-danger),
       error-focus-trailing-icon-color: var(--color-danger),
@@ -128,6 +129,11 @@ html {
       filled-container-color: var(--color-accent),
       filled-label-text-color: var(--color-accent-contrast),
       filled-label-text-weight: 600,
+      filled-container-shape: var(--radius-control),
+      outlined-container-shape: var(--radius-control),
+      text-container-shape: var(--radius-control),
+      tonal-container-shape: var(--radius-control),
+      protected-container-shape: var(--radius-control),
       outlined-label-text-color: var(--color-text),
       outlined-outline-color: var(--color-border),
       text-label-text-color: var(--color-accent-text),
@@ -277,6 +283,11 @@ html {
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-pill: 999px;
+  /* Round 3 (RJ 2026-12-04: "not so fully round, but between what's already on the search/dropdown and the signin
+     buttons"): one corner for every interactive control (buttons, inputs, selects, filter buttons, segmented tracks,
+     section links, sidebar and place rows, menu items). Inner is for a segment nested 3px inside a control track. */
+  --radius-control: 10px;
+  --radius-control-inner: 7px;
 
   /* Type */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -760,7 +771,7 @@ h1 {
   border: 0;
   font: inherit;
   cursor: pointer;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   font-weight: 600;
@@ -1453,10 +1464,10 @@ html {
   box-shadow: var(--shadow-lift) !important;
 }
 
-/* Round 2: menu items are rounded rows inset from the panel edge, like option C. */
+/* Round 2: menu items are rounded rows inset from the panel edge, like option C (round 3: the control corner). */
 .mat-mdc-menu-item {
   margin-inline: var(--space-1);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   width: calc(100% - 2 * var(--space-1));
 }
 

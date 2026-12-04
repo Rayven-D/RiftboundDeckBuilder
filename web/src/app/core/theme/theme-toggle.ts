@@ -53,7 +53,7 @@ import { ThemeService } from './theme.service';
       height: 44px;
       padding: 0;
       border: 0;
-      border-radius: var(--radius-md);
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--color-text-muted);
       font-size: 22px;
