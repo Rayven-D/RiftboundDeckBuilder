@@ -317,7 +317,9 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(tabOf(fixture)!.getAttribute('aria-haspopup')).toBe('menu');
     });
 
-    it('SYNC-150 (g) on a phone width the menu opens upward (yPosition above), at 40rem and wider below', async () => {
+    // Redesign B round 4 (RJ 2026-12-04): from 40rem the control is at the foot of the sidebar, so the menu opens
+    // upward there too, from the trigger's left edge (xPosition after); on a phone it still ends at the right (before).
+    it('SYNC-150 (g) on a phone width the menu opens upward and ends on the right; at 40rem and wider upward from the left edge', async () => {
       const listeners: ((e: MediaQueryListEvent) => void)[] = [];
       let matches = true;
       vi.stubGlobal('matchMedia', (q: string) => ({
@@ -332,11 +334,11 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         const { fixture } = setupShell(synced({ username: 'RJ Smith' }), 'RJ Smith');
         await show(fixture);
         const menu = fixture.debugElement.query(By.directive(MatMenu)).injector.get(MatMenu);
-        expect(menu.yPosition).toBe('above');
+        expect([menu.yPosition, menu.xPosition]).toEqual(['above', 'before']);
         matches = false;
         listeners.forEach((l) => l({ matches: false } as MediaQueryListEvent));
         await show(fixture);
-        expect(menu.yPosition).toBe('below');
+        expect([menu.yPosition, menu.xPosition]).toEqual(['above', 'after']);
       } finally {
         vi.unstubAllGlobals();
       }

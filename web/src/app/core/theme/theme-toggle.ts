@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ApplicationRef, Component, computed, inject, signal } from '@angular/core';
+import { ApplicationRef, Component, computed, inject, input, signal } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Icon } from '../../shared/icon';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
@@ -23,7 +23,7 @@ import { ThemeService } from './theme.service';
       aria-label="Dark theme"
       [attr.aria-pressed]="dark()"
       [matTooltip]="tooltip()"
-      matTooltipPosition="below"
+      [matTooltipPosition]="tooltipPosition()"
       [matTooltipShowDelay]="300"
       (click)="toggle()"
     >
@@ -85,6 +85,9 @@ import { ThemeService } from './theme.service';
 export class ThemeToggle {
   protected readonly theme = inject(ThemeService);
   protected readonly dark = computed(() => this.theme.effective() === 'dark');
+  /** Round 4: the sidebar's toggle shows its tooltip to the right; the phone header's below. */
+  readonly tooltipPosition = input<'below' | 'right'>('below');
+
   protected readonly tooltip = computed(() => (this.dark() ? 'Switch to light theme' : 'Switch to dark theme'));
   /** The icon animates only after the user toggles, not on the first paint or a reload. */
   protected readonly swapped = signal(false);

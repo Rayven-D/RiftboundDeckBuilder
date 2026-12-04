@@ -163,9 +163,32 @@
   }
 }
 
-.sidebar-toggle {
-  width: 100%;
+/* Round 4: the foot of the sidebar. A hairline, then the theme toggle beside Collapse, then the account control. */
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sidebar-toggle {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The account control fills the sidebar's width (its own styles: core/sync/account-menu.ts). */
+.sidebar-account {
+  display: flex;
+  flex-direction: column;
+  min-height: 40px;
 }
 
 /* The rail: icons only, labels kept for assistive tech (visually hidden). */
@@ -193,6 +216,20 @@
     visibility: hidden;
     height: 0;
     margin: 0;
+  }
+
+  /* Round 4: in the rail the toggle, Expand and the account stack as centred icon buttons. */
+  .sidebar-tools {
+    flex-direction: column;
+  }
+
+  .sidebar-toggle {
+    flex: none;
+    width: 44px;
+  }
+
+  .sidebar-account {
+    align-items: center;
   }
 }
 
@@ -294,9 +331,9 @@
   color: var(--color-text-muted);
 }
 
-/* SYNC-158 (a) / SYNC-150: the theme toggle, then the account control, 8px apart. */
+/* SYNC-158 (a): phones only; from 40rem the theme toggle is at the foot of the sidebar (round 4). */
 .header-actions {
-  display: flex;
+  display: none;
   flex: 0 1 auto;
   align-items: center;
   gap: var(--space-2);
@@ -399,6 +436,12 @@
   .wordmark {
     display: block;
     margin-right: auto;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .site-header {

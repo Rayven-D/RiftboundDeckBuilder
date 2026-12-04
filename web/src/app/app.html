@@ -24,17 +24,33 @@
       }
     </ul>
   </nav>
-  <button
-    type="button"
-    class="sidebar-toggle"
-    aria-controls="app-sidebar"
-    [attr.aria-expanded]="!collapsed()"
-    [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-    [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-    (click)="toggleSidebar()"
-  >
-    <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" /><span class="nav-label">Collapse</span>
-  </button>
+  <!-- Round 4 (RJ 2026-12-04: "move the sign in on the desktop to the bottom of the left nav drawer, as well as the
+       toggle for light/dark mode"): from 40rem the theme toggle, Collapse and the account control (Sign in, or the
+       signed-in account menu) sit at the foot of the sidebar. The phone header keeps its own toggle and the tab bar
+       keeps the account tab; only one of each is displayed at any width. -->
+  <div class="sidebar-footer">
+    <div class="sidebar-tools">
+      <app-theme-toggle tooltipPosition="right" />
+      <button
+        type="button"
+        class="sidebar-toggle"
+        aria-controls="app-sidebar"
+        [attr.aria-expanded]="!collapsed()"
+        [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        (click)="toggleSidebar()"
+      >
+        <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" /><span class="nav-label">Collapse</span>
+      </button>
+    </div>
+    <!-- SYNC-150: the one account control. The account code stays deferred (no Firebase until a SYNC-002 trigger);
+         this one component also owns the phone tab bar's account tab (SYNC-150 g). -->
+    <div class="sidebar-account">
+      @defer (on immediate) {
+        <app-account-menu [rail]="railed()" />
+      }
+    </div>
+  </div>
 </aside>
 
 <div class="workspace">
@@ -56,16 +72,11 @@
           }
         </ol>
       </nav>
-      <!-- SPEC-010 SYNC-158 / SYNC-150 (v0.17.0): the theme toggle, then (above 40rem) the one account control,
-           8px apart. The toggle renders at once (no Firebase, no request). The account control is deferred, so the
-           sync code stays out of the initial bundle; it loads no Firebase until a SYNC-002 trigger, and nothing renders
-           for it until it has loaded (SYNC-150 e). At 40rem and below the account control is the tab bar's 5th tab
-           instead (SYNC-150 g) and the toggle sits alone in the top-right corner. No Import button (SYNC-159). -->
+      <!-- SPEC-010 SYNC-158: phones only (40rem and below), the theme toggle alone in the top-right corner; the
+           account is the tab bar's 5th tab (SYNC-150 g). From 40rem both live at the foot of the sidebar (round 4).
+           The toggle renders at once (no Firebase, no request). No Import button (SYNC-159). -->
       <div class="header-actions">
         <app-theme-toggle />
-        @defer (on immediate) {
-          <app-account-menu />
-        }
       </div>
     </div>
   </header>

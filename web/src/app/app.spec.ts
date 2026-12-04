@@ -89,20 +89,27 @@ describe('App', () => {
     expect(header.textContent).not.toMatch(/\bImport\b/);
   });
 
-  it('SYNC-158 (a) / AC 79 / AC 82 the header holds one theme toggle "Dark theme", after the tabs and immediately before the account control, rendered at once (not deferred)', async () => {
+  it('SYNC-158 (a) / AC 79 / AC 82 one theme toggle "Dark theme" per layout, before the account control, rendered at once (not deferred)', async () => {
     const fixture = TestBed.createComponent(App);
-    const header = (fixture.nativeElement as HTMLElement).querySelector('header .header-row')!;
-    // before any change detection or defer block has run, the toggle is already in the template's first render
+    const el = fixture.nativeElement as HTMLElement;
+    const header = el.querySelector('header .header-row')!;
+    // before any change detection or defer block has run, the toggles are already in the template's first render
     fixture.detectChanges();
-    const toggles = header.querySelectorAll('button[aria-label="Dark theme"]');
-    expect(toggles).toHaveLength(1);
+    // Redesign B round 4 (RJ 2026-12-04): the phone header holds one toggle (after the breadcrumbs, which phones
+    // hide), and from 40rem the toggle is at the foot of the sidebar; CSS displays only one of the two at any width.
+    expect(header.querySelectorAll('button[aria-label="Dark theme"]')).toHaveLength(1);
     const actions = header.querySelector('.header-actions')!;
-    // Redesign B: the main navigation moved to the sidebar; in the top bar the breadcrumbs come before the actions.
     expect(actions.previousElementSibling?.matches('nav.breadcrumbs')).toBe(true);
+    expect(actions.children).toHaveLength(1);
     expect(actions.firstElementChild?.tagName.toLowerCase()).toBe('app-theme-toggle');
+    const footer = el.querySelector('.sidebar-footer')!;
+    expect(footer.querySelectorAll('button[aria-label="Dark theme"]')).toHaveLength(1);
     await fixture.whenStable();
-    // the deferred account control follows the toggle in the same group (DOM and Tab order: tabs, toggle, account)
-    expect(actions.children[1]?.tagName.toLowerCase()).toBe('app-account-menu');
+    // the deferred account control follows the toggle (DOM and Tab order: nav, toggle, Collapse, account)
+    const toggle = footer.querySelector('app-theme-toggle')!;
+    const account = footer.querySelector('app-account-menu')!;
+    expect(account).not.toBeNull();
+    expect(toggle.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('SYNC-158 (d) / SYNC-104 (e) / AC 69 / AC 79 the footer holds no Theme control (v0.17.0)', async () => {

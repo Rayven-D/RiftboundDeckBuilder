@@ -218,3 +218,40 @@ Chosen by eye: search and dropdowns were 6px and buttons were full pills, so eve
 
 Tests: 2173 pass, none changed; build clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B3/`
 (Collection and Deck detail at 1440×900 dark and light, Collection on a phone, the Load test data dialog).
+
+## 9. Round 4 (2026-12-04): account and theme at the foot of the sidebar
+
+RJ's words (2026-12-04, via the orchestrator, verbatim): "it looks good. let's move the sign in on the desktop to the
+bottom of the left nav drawer, as well as the toggle for light/dark mode"
+
+- **From 40rem** (wherever the sidebar shows), the sidebar ends in a footer below a hairline:
+  1. the theme toggle (icon, its tooltip now to the right) beside **Collapse**;
+  2. the account control at the very bottom. Signed out it is a full-width outlined **Sign in** (40px on a mouse, 44px
+     on touch, 10px corners), and it opens the same Sign in dialog. Signed in it is the full-width account trigger
+     (avatar, username, chevron), with the same account menu and the same items.
+- The account menu now opens **upward from the trigger's left edge** on desktop (`yPosition above`, `xPosition after`),
+  so it never runs off the bottom of the screen or under the rail. On phones it opens as before (upward, ending on
+  the right).
+- **Rail** (40–64rem always; from 64rem when collapsed): the toggle, Expand and the account stack as centred 44px
+  icon buttons. Sign in becomes a person icon, named "Sign in" (the label is visually hidden) with a "Sign in"
+  tooltip. Signed in, only the avatar shows, with the account name as its tooltip and accessible name.
+- **Top bar from 40rem:** breadcrumbs only.
+- **Phones:** unchanged. The header keeps the wordmark and its own theme toggle, and the tab bar keeps the account tab.
+  There are two toggle instances in the DOM, but CSS displays only one at any width. There is still one account
+  component (one `SyncService.start()`), now placed in the sidebar; it still renders the phone tab.
+- Tab order from 40rem: sidebar nav, theme toggle, Collapse, account, then the breadcrumbs and the page.
+- Not shown: the signed-in menu in a screenshot. Test data gives no signed-in state, and signing in needs a real email
+  link. The menu's position and items are covered by the account-header specs.
+
+Tests changed (they asserted the old header placement):
+- `app.spec.ts` SYNC-158 (a): one toggle in the phone header (the only child of `.header-actions`) and one in the
+  sidebar footer, with the deferred account control after the toggle.
+- `pages/gated-pages.spec.ts` SYNC-009 / AC 46: the header holds only the toggle; the sidebar footer holds the toggle
+  and Sign in.
+- `core/sync/account-header.spec.ts` SYNC-150 (g): the menu opens above on both widths, `xPosition` before on a phone
+  and after from 40rem.
+
+Tests: 2173 pass. In the full run one known timing-sensitive spec (`shared/dialog-history.spec.ts` AC 12) failed
+once; it passes alone and is unrelated to this change. Build and lint clean. Screenshots:
+`G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B4/` (desktop expanded signed out, collapsed, light, the
+Sign in dialog from the sidebar, phone Collection).
