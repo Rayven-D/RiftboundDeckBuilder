@@ -64,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Follow-up 2026-12-03 (`loop/board-2026-12-03-2204`, PR into `dev`, RJ merges):** RJ answered H-811; H-812, H-813 (SPEC-005 0.33, OWN-162) and H-814 (clicks land during fades) done. Next: H-816 (as-built text after H-814), H-815, H-817.
+**Board run 2026-12-04 (`loop/board-2026-12-03-2337`, PR into `dev`, RJ merges):** H-815, H-816, H-819 (SPEC-005 0.34, SPEC-016 0.1.8) and H-817, H-818 (card-sheet e2e cause found and fixed; long-username tab test) done. No actionable agent items are left: the rest wait on RJ or on H-020 (live Riot payload).
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
