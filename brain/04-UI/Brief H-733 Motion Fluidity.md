@@ -4,6 +4,7 @@ status: ready (RJ request 2026-11-28; the motion design is ui-engineer's recomme
 board: H-733 (brief), H-734 (build)
 source: "RJ 2026-11-28 (via the orchestrator): 'run through these pages. Improve the fluidity of the motion as a user goes through the application. Not too much motion, but not too blocky.' Builds on [[Design Direction]] (H-085 fluid pass, motion tokens), [[Brief H-698 Card Dialog Mobile]] (bottom sheet, Back closes, swipe, scroll restore), [[Scrolling Guidance H-173]]"
 date: 2026-11-28
+updated: 2026-12-03 (§6 rules 9 and 10, H-810: the 1 s stalled-transition limit and clicks during the Card / List fade, as built, default, proposed)
 tags: [ui, brief, rj-requested, motion]
 ---
 
@@ -193,6 +194,8 @@ The global block in `styles.scss` covers CSS animations, transitions and every `
 6. `will-change` only while animating (the sheet pane already does this; don't add a permanent `will-change` elsewhere).
 7. No JS animation loops. The two JS-driven motions (sheet drag, notice swipe) stay pointer-driven, and their settle animations use CSS transitions with token values read from CSS.
 8. **Layout shift:** after the first paint, CLS from non-input changes ≤ **0.01** per page (measured with a `layout-shift` observer, as in §2).
+9. **A stalled view transition is skipped after 1 s (H-799, H-810; *default, proposed*, RJ has not decided it; his questions are H-811).** A route transition or a scoped one (`startScopedTransition`) whose DOM update has **succeeded** but which is **not `ready` 1 s later** (`STALLED_AFTER_MS` = 1000 in `web/src/app/shared/stalled-transition.ts`, `skipIfStalled`) is skipped with `skipTransition()`: the new page is drawn at once and only the animation is lost, never the update. A transition that is `ready` in time (ready came after 3 to 180 ms when measured), one whose update failed, and one whose update is still running are left alone. *Evidence:* [[Validation H-799 H-806]]. Without the limit the builder measured stalls of about 4 s (Chromium's own limit) in headless Chromium when the window was resized during the change. **Not established:** why this page stalls; headed Chrome and phones were not tested; a resize during a transition can still log `InvalidStateError` or `AbortError` in dev builds. Open for RJ: H-811.
+10. **Clicks during the Card / List fade (H-806, H-810; *default, proposed*):** only a click on the sticky section bar lands (it ends the fade and reaches the link under it); a click elsewhere is ignored until the fade ends. The requirement is SPEC-005 [[Your Decks Ownership View]] OWN-110 (h), OWN-160 (f); whether the theme and Decks-list fades should accept clicks is H-811 (3).
 
 ## 7. Considered and not recommended
 - **Card tile → sheet / dialog art morph:** opening a MatDialog inside `startViewTransition` freezes input for the length of the animation, fights the CDK overlay's own focus and scroll-block, and the art must have decoded in both places. The phone sheet's slide already gives continuity, and on desktop S7's rise is enough. Revisit only if RJ asks for it.
