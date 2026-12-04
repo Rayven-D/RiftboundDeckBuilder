@@ -807,8 +807,6 @@ export class DeckDetail {
         },
         'vt-view-swap',
         this.doc,
-        undefined,
-        '.deck-bar',
       );
     } else this.mode.set(mode);
     try {
