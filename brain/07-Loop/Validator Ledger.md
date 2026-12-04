@@ -61,3 +61,17 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-02 | H-794 | spec-writer | sonnet | PASS | try 1 | — | — |
 | 2026-12-02 | H-796 | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-02 | H-798 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-790 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-795 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-797 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-800 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-801 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-802 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-03 | H-803 | spec-writer | sonnet | FAIL | try 1 | spec-drift | L-003, L-007 |
+| 2026-12-03 | H-803 | spec-writer | opus | FAIL | try 2 | spec-drift | L-003 |
+| 2026-12-03 | H-805 | spec-writer | opus | FAIL | try 1 | over-claim, spec-drift | — |
+| 2026-12-03 | H-803 | spec-writer | opus | FAIL | try 3 | over-claim | L-008 |
+| 2026-12-03 | H-805 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-03 | H-808 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-03 | H-803 | spec-writer | opus | PASS | try 4 | — | — |
+| 2026-12-03 | H-809 | spec-writer | opus | PASS | try 1 | — | — |

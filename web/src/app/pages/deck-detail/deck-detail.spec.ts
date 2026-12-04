@@ -526,12 +526,14 @@ describe('Deck detail (H-254)', () => {
       expect(q(h, '.view-toggle button[aria-pressed="true"]')!.textContent).toContain('List view');
     });
 
-    it('OWN-111 (d) / OWN-113 / AC 29: below 64rem no panel; the missing list sits under the header; a press opens the dialog and Escape returns focus', async () => {
+    it('OWN-111 (d) / OWN-113 / OWN-161 / AC 29: below 64rem no panel; the missing block sits under the header, collapsed; a press opens the dialog and Escape returns focus', async () => {
       for (const width of ['phone', 'tablet'] as const) {
         const h = await setup(URL_, { width });
         expect(q(h, 'aside.panel')).toBeNull();
         expect(text(q(h, '.missing-flow'))).toContain('Missing · 11 copies');
-        expect(q(h, '.missing-flow')!.textContent).not.toMatch(/copies available|%/);
+        // OWN-161: the block is collapsed; inside it the OWN-050 summary (e), still no percentage.
+        expect(q(h, '.missing-flow .block')!.hidden).toBe(true);
+        expect(q(h, '.missing-flow')!.textContent).not.toMatch(/%/);
         const lr = tile(h, 'main:lightning rush');
         expect(lr.getAttribute('aria-haspopup')).toBe('dialog');
         lr.click();
@@ -548,21 +550,59 @@ describe('Deck detail (H-254)', () => {
       }
     });
 
-    it('OWN-051: below 64rem a missing list over 10 lines shows 10 and "Show all n lines"; exactly 10 shows all', async () => {
-      const h = await setup(URL_, { width: 'tablet', owned: {} });
-      expect(q(h, '.missing-flow')!.querySelectorAll('li')).toHaveLength(10);
-      expect(Array.from(q(h, '.missing-flow')!.querySelectorAll('button')).some((b) => /Show all/.test(text(b)))).toBe(false);
-      TestBed.resetTestingModule();
+    it('OWN-161 / OWN-051 / AC 86: below 64rem the Missing block is collapsed behind Show; opened it has the summary and every line (no 10-line collapse), and the state is not kept', async () => {
       const eleven = makeDeck(DETAIL_DECK_ID, 'Eleven', { main: Array.from({ length: 11 }, (_, i) => [`Gone Card ${i + 1}`, 1] as [string, number]) });
-      const h2 = await setup(URL_, { width: 'tablet', decks: [eleven] });
-      const flow = q(h2, '.missing-flow')!;
-      expect(flow.querySelectorAll('li')).toHaveLength(10);
-      const more = Array.from(flow.querySelectorAll('button')).find((b) => /Show all/.test(text(b)))!;
-      expect(text(more)).toBe('Show all 11 lines');
-      more.click();
-      await settle(h2);
-      expect(flow.querySelectorAll('li')).toHaveLength(11);
-      expect(more.getAttribute('aria-expanded')).toBe('true');
+      for (const width of ['phone', 'tablet'] as const) {
+        const h = await setup(URL_, { width, decks: [eleven] });
+        const flow = q(h, '.missing-flow')!;
+        const toggle = flow.querySelector<HTMLButtonElement>('button[data-test="missing-toggle"]')!;
+        const block = () => flow.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')}`)!;
+        const shown = () => (toggle.firstChild as Text).data.trim();
+        expect(text(flow.querySelector('h2'))).toBe('Missing · 11 copies');
+        expect(shown()).toBe('Show');
+        expect([toggle.type, toggle.getAttribute('aria-label'), toggle.getAttribute('aria-expanded')]).toEqual(['button', 'Show missing cards, 11 copies', 'false']);
+        expect(block().hidden).toBe(true);
+        expect(block().querySelector('.copy-main')).not.toBeNull();
+        toggle.focus();
+        toggle.click();
+        await settle(h);
+        expect([shown(), toggle.getAttribute('aria-label'), toggle.getAttribute('aria-expanded')]).toEqual(['Hide', 'Hide missing cards', 'true']);
+        expect(document.activeElement).toBe(toggle);
+        expect(block().hidden).toBe(false);
+        expect(block().querySelectorAll('li')).toHaveLength(11);
+        expect(text(block())).toContain('0 of 11 copies available');
+        expect(Array.from(flow.querySelectorAll('button')).some((b) => /Show all|Show fewer/.test(text(b)))).toBe(false);
+        toggle.click();
+        await settle(h);
+        expect(block().hidden).toBe(true);
+        toggle.click();
+        await settle(h);
+        TestBed.resetTestingModule();
+        // Opened again (a new visit): collapsed.
+        const again = await setup(URL_, { width, decks: [eleven] });
+        expect(q(again, '[data-test="missing-toggle"]')!.getAttribute('aria-expanded')).toBe('false');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('OWN-161 (b), (g) / AC 86: "1 copy"; no disclosure on desktop, when nothing is missing or ownership is unavailable', async () => {
+      const full = await setup(URL_, { width: 'phone', owned: DETAIL_ALL_OWNED });
+      expect(q(full, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(full, '.missing-flow .all'))).toContain('All cards available');
+      TestBed.resetTestingModule();
+      const one = makeDeck(DETAIL_DECK_ID, 'One', { main: [['Gone Card', 1]] });
+      let h = await setup(URL_, { width: 'phone', decks: [one] });
+      expect(text(q(h, '.missing-flow h2'))).toBe('Missing · 1 copy');
+      expect(q(h, '[data-test="missing-toggle"]')!.getAttribute('aria-label')).toBe('Show missing cards, 1 copy');
+      TestBed.resetTestingModule();
+      h = await setup(URL_, { decks: [one] });
+      await openMissing(h);
+      expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(h, '.tabpanel'))).toContain('0 of 1 copy available');
+      TestBed.resetTestingModule();
+      h = await setup(URL_, { width: 'phone', corruptCollection: true });
+      expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(h, '.ownership-row .copies'))).toBe('Ownership unavailable');
     });
 
     it('OWN-156 / SPEC-005 AC 80 / H-662 / H-668 / H-669: compact header: title row (name, format, lock, More), one meta line, the ownership row (meter, copies, cards, Edit cards), Deck stats at the right', async () => {
@@ -1588,8 +1628,9 @@ describe('Deck detail (H-254)', () => {
       expect(backend.get(STORAGE_KEYS.wishlist) ?? null).toBeNull();
     });
 
-    it('OWN-152 (a): below 64rem the button sits under the missing list, after Copy missing list', async () => {
+    it('OWN-152 (a) / OWN-161: below 64rem the button sits under the missing list, after Copy missing list, inside the disclosure', async () => {
       const h = await setup(URL_, { width: 'phone' });
+      expect(q(h, '.missing-flow [data-test="add-to-wishlist"]')!.closest('.block')!.hasAttribute('hidden')).toBe(true);
       const button = q(h, '.missing-flow [data-test="add-to-wishlist"]')!;
       expect(button.closest('.missing-head')).toBeNull();
       expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();

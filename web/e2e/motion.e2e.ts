@@ -95,20 +95,53 @@ async function pressToggle(page: Page, label: string): Promise<void> {
 const headingTop = (page: Page, zone: string) =>
   page.evaluate((zone) => document.getElementById(`zone-${zone}`)!.getBoundingClientRect().top, zone);
 
+const pageEnd = (page: Page) =>
+  page.evaluate(() => ({ y: scrollY, max: document.documentElement.scrollHeight - innerHeight }));
+
+/** OWN-160 (a), (b): the heading is within ±4 px, or it sits lower because the page has stopped at its end (±1.5 px). */
+async function expectPlaceOrPageEnd(page: Page, zone: string, before: number): Promise<void> {
+  const moved = (await headingTop(page, zone)) - before;
+  const { y, max } = await pageEnd(page);
+  const endedFirst = moved > 4 && y >= max - 1.5;
+  if (!endedFirst) expect(Math.abs(moved), `${zone}: scrollY ${y} of ${max}`).toBeLessThanOrEqual(4);
+}
+
+/** The section whose heading is at or just above the sticky section bar's landing line (else the first), its heading's
+ * offset, and where the line sits inside it as a share of its height. */
+const anchorHeading = (page: Page, zone?: string) =>
+  page.evaluate((zone) => {
+    const line = document.querySelector('.deck-bar')!.getBoundingClientRect().bottom + 14;
+    const zones = ['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard'];
+    const top = (z: string) => document.getElementById(`zone-${z}`)!.getBoundingClientRect().top;
+    const z = zone ?? zones.filter((x) => top(x) <= line).at(-1) ?? zones[0];
+    const bottom = document.getElementById(`section-${z}`)!.getBoundingClientRect().bottom;
+    return { zone: z, top: top(z), line, share: (line - top(z)) / (bottom - top(z)) };
+  }, zone);
+
+/** The normal anchor: an on-screen heading keeps its offset (or the page ended first); for one that had scrolled out
+ * above, the same share of its section is at the reading line. */
+async function expectAnchorKept(page: Page, at: Awaited<ReturnType<typeof anchorHeading>>): Promise<void> {
+  if (at.top >= 0) return expectPlaceOrPageEnd(page, at.zone, at.top);
+  const now = await anchorHeading(page, at.zone);
+  const { y, max } = await pageEnd(page);
+  if (y < max - 1.5) expect(Math.abs(now.share - at.share)).toBeLessThan(0.02);
+}
+
 for (const vp of [
   { name: '1440', ...DESKTOP },
   { name: '375', ...PHONE },
 ]) {
-  test(`check 1 / S1 (${vp.name}): Card ↔ List keeps the section heading in place (±4 px) and cross-fades without a rise`, async ({ page }) => {
+  test(`check 1 / S1 / SPEC-005 OWN-160 AC 85 (${vp.name}): Card ↔ List keeps the section heading in place (±4 px, unless the page ends first) and cross-fades without a rise; List → Card returns within ±4 px`, async ({ page }) => {
     await openDeck(page, vp);
     for (const zone of ['main', 'battlefields']) {
       await headingUnderBar(page, zone);
       const before = await headingTop(page, zone);
+      const yBefore = await page.evaluate(() => scrollY);
       await clearVts(page);
       await pressToggle(page, 'List view');
       await expect(page.locator('.view-toggle button', { hasText: 'List view' })).toHaveAttribute('aria-pressed', 'true');
       await page.waitForTimeout(400);
-      expect(Math.abs((await headingTop(page, zone)) - before), `${zone} ${await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight])}`).toBeLessThanOrEqual(4);
+      await expectPlaceOrPageEnd(page, zone, before);
       const [rec] = await vts(page);
       expect(rec.cls).toContain('vt-view-swap');
       // The cards fade (old: route-out, new: fade-in, no rise); the section bar and the chrome do not move.
@@ -119,8 +152,63 @@ for (const vp of [
       await pressToggle(page, 'Card view');
       await page.waitForTimeout(400);
       expect(Math.abs((await headingTop(page, zone)) - before), `${zone} ${await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight])}`).toBeLessThanOrEqual(4);
+      expect(Math.abs((await page.evaluate(() => scrollY)) - yBefore), `${zone} scroll position`).toBeLessThanOrEqual(4);
     }
   });
+
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`SPEC-005 OWN-160 AC 85 (${vp.name}, motion ${motion}): a switch cut short by the page end returns to the exact place, unless the user scrolled in between`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await openDeck(page, vp);
+      // The shorter view is too short to keep this heading where it is: List view at 1440, Card view at 375.
+      const zone = 'sideboard';
+      await clearVts(page);
+      const [long, short] = vp.width > 1000 ? ['Card view', 'List view'] : ['List view', 'Card view'];
+      await pressToggle(page, long);
+      await page.waitForTimeout(400);
+      await headingUnderBar(page, zone);
+      const before = await headingTop(page, zone);
+      const y = await page.evaluate(() => scrollY);
+      for (let i = 0; i < 2; i++) {
+        await pressToggle(page, short);
+        await page.waitForTimeout(400);
+        // The test is about the page end: it must really cut this switch short, and nothing is padded.
+        const end = await pageEnd(page);
+        expect(end.y).toBeGreaterThanOrEqual(end.max - 1.5);
+        expect((await headingTop(page, zone)) - before).toBeGreaterThan(4);
+        await pressToggle(page, long);
+        await page.waitForTimeout(400);
+        expect(Math.abs((await headingTop(page, zone)) - before)).toBeLessThanOrEqual(4);
+        expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThanOrEqual(4);
+      }
+      // Scrolled in between, even back to the same spot: the remembered place is dropped, the normal anchor applies.
+      for (const back of [0, 200]) {
+        await headingUnderBar(page, zone);
+        await pressToggle(page, short);
+        await page.waitForTimeout(400);
+        await page.evaluate(() => scrollBy({ top: -200, behavior: 'instant' }));
+        await page.waitForTimeout(100);
+        if (back) await page.evaluate((b) => scrollBy({ top: b, behavior: 'instant' }), back);
+        await page.waitForTimeout(150);
+        const at = await anchorHeading(page);
+        await pressToggle(page, long);
+        await page.waitForTimeout(400);
+        await expectAnchorKept(page, at);
+        expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeGreaterThan(4);
+      }
+      // At the very top: stays at the top both ways.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.waitForTimeout(150);
+      for (const label of ['List view', 'Card view']) {
+        await pressToggle(page, label);
+        await page.waitForTimeout(400);
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+      }
+      if (motion === 'reduce') expect(await vts(page)).toEqual([]);
+    });
+  }
 }
 
 test('check 1 / S1: at the very top the page stays at the top; deep in a section the same section stays current', async ({ page }) => {

@@ -184,6 +184,8 @@ const DESKTOP = '(min-width: 64rem)';
 const LAND_GAP = 12;
 /** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`). */
 const JUMP_IDLE_MS = 150;
+/** OWN-160: frames after a Card / List switch in which the place is held. */
+const PLACE_FRAMES = 6;
 /** OWN-110: a jump has arrived within this distance of its target (fractional scroll positions, rounded page height). */
 const JUMP_ARRIVED_PX = 1.5;
 /** OWN-110: moving this much further from the target during a jump means the user scrolled away. */
@@ -347,6 +349,8 @@ export class DeckDetail {
     return v ? findCard(v, this.selectedId()) : null;
   });
   protected readonly tab = signal<PanelTab>('card');
+  /** OWN-161 (c): the Missing disclosure below 64rem; in memory only, collapsed whenever a deck opens. */
+  protected readonly missingOpen = signal(false);
   /** Roving tab stop per section grid (OWN-038). */
   private readonly active = signal<Partial<Record<DeckZone, number>>>({});
   private readonly panelBody = viewChild<ElementRef<HTMLElement>>('panelBody');
@@ -359,6 +363,10 @@ export class DeckDetail {
   /** OWN-110: a section-bar jump in flight (its scroll target and last distance to it), and the section it pinned as current once it ended. */
   private jumping: { zone: DeckZone; top: number; left: number } | null = null;
   private pinned: { zone: DeckZone; y: number } | null = null;
+  /** OWN-160 (c): the place a Card / List switch cut short by the page end left; `mode` is the view it was in. */
+  private keptPlace: { mode: DeckViewMode; index: number; top: number; endY: number } | null = null;
+  /** Ends the frames of `holdPlace()` in progress. */
+  private stopHold: () => void = () => undefined;
   private jumpTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set once a delete is under way: the page is leaving, so lock-change re-reads are skipped. */
   private leaving = false;
@@ -373,6 +381,9 @@ export class DeckDetail {
       untracked(() => {
         this.picked.set(null);
         this.tab.set('card');
+        this.missingOpen.set(false);
+        this.stopHold();
+        this.keptPlace = null;
         this.active.set({});
         this.descExpanded.set(false);
         this.nameExpanded.set(false);
@@ -450,6 +461,7 @@ export class DeckDetail {
     this.copiesService.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
+      this.stopHold();
       clearTimeout(this.jumpTimer);
       removeEventListener('storage', onStorage);
     });
@@ -661,6 +673,7 @@ export class DeckDetail {
     const v = this.view();
     if (!v) return;
     const y = this.scrollY();
+    if (this.keptPlace && Math.abs(y - this.keptPlace.endY) >= 2) this.keptPlace = null;
     if (this.jumping) {
       const left = this.jumpDistance(this.jumping.top);
       if (left <= this.jumping.left + JUMP_AWAY_PX) {
@@ -720,6 +733,7 @@ export class DeckDetail {
     if (!heading || !win) return;
     const reduce = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
     const top = Math.max(0, Math.round(this.scrollY() + heading.getBoundingClientRect().top - this.stickyOffset() - LAND_GAP));
+    this.stopHold();
     this.pinned = null;
     this.jumping = { zone, top, left: Infinity };
     this.setCurrentZone(zone);
@@ -762,7 +776,8 @@ export class DeckDetail {
    * OWN-114 Card / List. Brief H-733 S1: the section at the reading line stays where it was (the views differ in
    * height, so the browser would otherwise clamp or keep a scroll offset that lands elsewhere), and the cards
    * cross-fade in place (`vt-view-swap`, styles.scss; the header, section bar and panel stay still). Reduced motion
-   * or no view transitions: the same anchor, an instant swap.
+   * or no view transitions: the same anchor, an instant swap. OWN-160: when the other view's page ends first, the
+   * page stops at its end and the place is kept in memory; switching straight back returns to it.
    */
   protected setMode(mode: DeckViewMode): void {
     const v = this.view();
@@ -770,15 +785,24 @@ export class DeckDetail {
     if (mode !== this.mode() && v && win) {
       const zones = v.sections.map((s) => s.zone);
       const line = this.stickyOffset() + LAND_GAP + 2;
-      const anchor = captureAnchor(this.sectionBoxes(zones), line, this.scrollY());
+      const boxes = this.sectionBoxes(zones);
+      const anchor = captureAnchor(boxes, line, this.scrollY());
+      const from = this.mode();
+      const kept = this.keptPlace;
+      this.keptPlace = null;
+      const back = kept && kept.mode === mode && Math.abs(this.scrollY() - kept.endY) < 2 ? kept : null;
       void startScopedTransition(
         () => {
           this.mode.set(mode);
           this.appRef.tick();
-          const after = anchor ? this.sectionBoxes(zones)[anchor.index] : undefined;
-          if (anchor && after) {
-            const dy = Math.round(anchorScrollDelta(anchor, after, line));
-            if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
+          if (back) {
+            this.holdPlace(() => this.sectionBoxes(zones)[back.index].top - back.top);
+          } else if (anchor) {
+            const left = () => anchorScrollDelta(anchor, this.sectionBoxes(zones)[anchor.index], line);
+            this.holdPlace(left, () => {
+              const cut = Math.abs(left()) >= 2;
+              this.keptPlace = cut ? { mode: from, index: anchor.index, top: boxes[anchor.index].top, endY: this.scrollY() } : null;
+            });
           }
         },
         'vt-view-swap',
@@ -790,6 +814,33 @@ export class DeckDetail {
     } catch {
       // a full or blocked storage keeps the choice for this page only
     }
+  }
+
+  /**
+   * Scrolls by what `left` says is missing, now and over the next `PLACE_FRAMES` frames (the new view can still change
+   * height in its first frames), then reports with `placed`. The user's own input, or another switch, ends it.
+   */
+  private holdPlace(left: () => number, placed?: () => void): void {
+    const win = this.doc.defaultView!;
+    this.stopHold();
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    let frame = 0;
+    let handle = 0;
+    const stop = () => {
+      win.cancelAnimationFrame(handle);
+      for (const type of inputs) win.removeEventListener(type, stop);
+      this.stopHold = () => undefined;
+    };
+    for (const type of inputs) win.addEventListener(type, stop, { passive: true });
+    this.stopHold = stop;
+    const step = () => {
+      const dy = Math.round(left());
+      if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
+      placed?.();
+      if (++frame > PLACE_FRAMES) stop();
+      else handle = win.requestAnimationFrame(step);
+    };
+    step();
   }
 
   /** Each section's heading top and section bottom, in viewport coordinates (S1 anchor). */

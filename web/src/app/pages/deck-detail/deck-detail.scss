@@ -405,6 +405,11 @@ p {
   background: var(--color-surface);
 }
 
+// OWN-161 (b): the collapsed disclosure is one row (its button is 44px high; the open block brings its own padding).
+.missing-flow--row {
+  padding-block: 0;
+}
+
 // OWN-156 (d) / OWN-122 (H-788): Edit cards at the right end of the ownership row from 40rem; full width on phones.
 .edit-cards {
   flex: none;
