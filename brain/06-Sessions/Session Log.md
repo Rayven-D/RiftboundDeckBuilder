@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-03: H-799, H-806 view transitions (`loop/board-2026-12-03-1956`)
+
+- H-799: the test resized the window while the Save to Deck detail route transition ran. Between the DOM update's end and `ready` Chromium either aborts it (InvalidStateError) or draws nothing until its 4 s limit (TimeoutError; the DOM update itself took about 12 ms). The test now waits for the transition; `shared/stalled-transition.ts` skips one still not ready 1 s after its update, so the freeze is 1 s instead of 4. A plain page did not reproduce the stall; why this page does is unknown.
+- H-806: a separate cause. The transition's picture takes the click (`<html>` is the target; `pointer-events: none` did not help in Chromium). A click on the section bar now ends the Card / List fade and reaches the control (`scoped-transition.ts` `clickable`).
+
 ## 2026-12-03: RJ's three picks (`loop/board-2026-12-03-1945`)
 
 - H-790 A, H-795 C, H-797 A built and validated (H-800, H-801, H-802). PR #167 had merged without them, so they were cherry-picked onto a new branch from `dev`.

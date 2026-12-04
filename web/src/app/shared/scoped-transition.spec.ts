@@ -59,6 +59,31 @@ describe('H-733 startScopedTransition', () => {
     expect(root.classList).not.toContain('vt-theme');
   });
 
+  it('H-806: a click on <html> over the clickable part ends the transition and reaches the control under it, with its modifiers', async () => {
+    const { doc, root, started } = fakeDoc();
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.innerHTML = '<button></button>';
+    root.querySelector('body')!.append(bar);
+    bar.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 40 }) as DOMRect;
+    const button = bar.querySelector('button')!;
+    Object.assign(doc, { elementFromPoint: () => button });
+    const clicked = vi.fn();
+    button.addEventListener('click', (e) => clicked(e.ctrlKey));
+    void startScopedTransition(vi.fn(), 'vt-view-swap', doc, undefined, '.bar');
+    const skip = vi.mocked(doc.startViewTransition!).mock.results[0].value.skipTransition;
+    const click = (clientY: number) => root.dispatchEvent(new MouseEvent('click', { clientX: 5, clientY, ctrlKey: true }));
+    click(60); // outside the part: the fade goes on, as before
+    expect(skip).not.toHaveBeenCalled();
+    click(5);
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(clicked.mock.calls).toEqual([[true]]);
+    started[0].finish();
+    await flush();
+    click(5); // over: clicks are the page's own again
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
   it('without the API the update runs at once', () => {
     const { doc } = fakeDoc({ api: false });
     const update = vi.fn();

@@ -1,6 +1,6 @@
 ---
 tags: [loop, validation]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # Validator Lessons
 
@@ -13,9 +13,9 @@ Rules for adding, retiring and proposing: `.claude/skills/validate/SKILL.md` Ste
 - **L-002** · scope: any change under `web/src/app/` · After the unit run, scan its output for `NG0` codes and unhandled errors; a green exit code is not enough. · added 2026-12-01 · evidence: H-721 (NG0205) · hits 2 · last-hit 2026-12-02
 - **L-003** · scope: items with a spec AC list · For each AC in the Accept column, find a test whose title names it; when an AC and its requirement text disagree, report it as a NOTE and check a `spec-writer` row exists. · added 2026-12-01 · evidence: H-723 (AC 4 vs COPY-021), H-722 (AC 19) · hits 2 · last-hit 2026-12-03
 - **L-004** · scope: any spec change · Check the pin to every other spec the changed spec cites (e.g. Test Data cites SPEC-015 0.1.3, now 0.2) against that spec's current version, and report a lag as a NOTE. · added 2026-12-01 · evidence: H-754 (MISSED) · hits 1 · last-hit 2026-12-01
-- **L-006** · scope: any spec or UI note that states a dialog's width or phone behaviour · Open that dialog in a real browser (Playwright) at 1440 and 390 px and compare the pane width, `dialog-sheet-panel` / handle and a 240 px title drag to the text; also grep `updateSize`, `addPanelClass` and `NOT_A_SHEET`, since a `dialogConfig` size is not the final result. To open Add to your collection, seed only `rift.syncLog` (test data blocks the import). · added 2026-12-01 · evidence: H-769 try 1 (45rem), H-770 try 2 (Collection import sheet) · hits 0
 - **L-007** · scope: items built from a spec with MUST requirement IDs · Grep the tests for every MUST ID of the built spec (including layout, motion and no-layout-shift IDs) and every AC; a layout ID checked only by hand in a browser is a traceability failure, not a pass. · added 2026-12-02 · evidence: H-787 (MISSED; HOME-060…063, 071, 072) · hits 2 · last-hit 2026-12-03
 - **L-008** · scope: any spec, note or board row that gives a number as measured · Find the command, test or probe output that produced it; a number converted from a tolerance or estimated is a FAILURE (over-claim) unless the text says so. Applies to the validator's own notes too. · added 2026-12-03 · evidence: H-805 (MISSED; 20 to 60 px) · hits 1 · last-hit 2026-12-03
 
 ## Retired
 - **L-005** · research notes citing web pages · fetch the page and grep "Last updated" for any "no date" claim · retired 2026-12-01 (no hit in 15 ledger items since added; evidence H-732)
+- **L-006** · specs or UI notes stating a dialog's width or phone behaviour · open the dialog at 1440 and 390 px and compare; grep `updateSize`, `addPanelClass`, `NOT_A_SHEET` · retired 2026-12-03 (no hit in 15 ledger items since added; evidence H-769, H-770)
