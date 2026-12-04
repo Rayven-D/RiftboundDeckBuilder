@@ -32,8 +32,29 @@ async function openCollectionCard(page: Page, nth = 4): Promise<string> {
   const id = (await tile.getAttribute('data-entry'))!;
   await tile.click();
   await expect(sheet(page)).toBeVisible();
-  await page.waitForTimeout(350); // the slide-in
+  await slideInDone(page);
   return id;
+}
+
+/**
+ * H-817: waits for the slide-in to be over instead of a fixed 350 ms. The pane is visible on its first frame, but the
+ * CSS animation can start late when the main thread is busy (shown: the pane measured 13 to 812 px from the top at
+ * 350 ms). Done = no running animation on the pane and its top unchanged over three frames.
+ */
+async function slideInDone(page: Page): Promise<void> {
+  await expect
+    .poll(async () =>
+      sheet(page).evaluate(async (el) => {
+        if (el.getAnimations().length > 0) return false;
+        const tops: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          tops.push(el.getBoundingClientRect().top);
+        }
+        return tops.every((t) => t === tops[0]);
+      }),
+    )
+    .toBe(true);
 }
 
 /** Drags the sheet head down by `dy` px with the mouse (pointer events), over `ms` milliseconds. */

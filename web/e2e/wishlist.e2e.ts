@@ -62,6 +62,28 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; E
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
+test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other four labels are not cut', async ({ page, context }) => {
+  await blockFirebase(context);
+  const username = 'A'.repeat(20);
+  await seedStorage(page, three);
+  // The username is read from the sync log (SYNC-156); same seeding as redesign-h789.e2e.ts.
+  await page.evaluate((name) => {
+    const key = 'rift.syncLog';
+    const log = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...log, username: name }));
+  }, username);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/wishlist');
+  const bar = page.locator('nav.tab-bar');
+  await expect(bar.locator('li')).toHaveCount(5);
+  const account = bar.locator('li').nth(4);
+  await expect(account.locator('.tab-label')).toHaveText(username);
+  await expect(bar.getByRole('button', { name: `Account: ${username}`, exact: true })).toBeVisible();
+  await expect(account.locator('button.account-tab')).toHaveAttribute('aria-label', `Account: ${username}`);
+  const cut = await bar.locator('.tab-label').evaluateAll((els) => els.map((e) => e.scrollWidth > e.clientWidth));
+  expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Events, Account').toEqual([false, false, false, false, true]);
+});
+
 test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards adds 1, then 2, to an Any entry', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
