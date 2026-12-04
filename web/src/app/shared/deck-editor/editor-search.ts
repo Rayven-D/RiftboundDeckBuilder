@@ -142,9 +142,8 @@ export interface EditorSearchContext {
       align-items: center;
       gap: var(--space-3);
       padding: var(--space-3) var(--space-4);
-      border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
-      border-left: 3px solid var(--color-warning);
-      border-radius: var(--radius-md);
+      border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+      border-radius: var(--radius-lg);
       background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
     }
     .banner p {

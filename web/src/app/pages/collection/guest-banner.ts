@@ -40,9 +40,8 @@ import { dialogConfig } from '../../shared/dialog/dialog-sizes';
       gap: var(--space-2) var(--space-3);
       margin-bottom: var(--space-4);
       padding: var(--space-3);
-      border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
-      border-left: 3px solid var(--color-warning);
-      border-radius: var(--radius-md);
+      border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+      border-radius: var(--radius-lg);
       background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
     }
     app-icon {

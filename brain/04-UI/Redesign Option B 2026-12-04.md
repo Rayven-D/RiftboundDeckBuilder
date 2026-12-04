@@ -157,3 +157,40 @@ The right-hand card panel is a raised panel that slides in 12 px from the right 
    normal width.
 5. **Collection density with the sidebar:** drop the tile minimum to 8.5rem to get 6 across at 1440 again?
    *Default, proposed:* yes, as a follow-up (it touches `tileMin` in `collection-page.ts` and its tests).
+
+## 7. Round 2 (2026-12-04): rounder, and uniform edges
+
+RJ's words (2026-12-04, via the orchestrator, verbatim): "on desktop, i like the side panel for navigation and the
+breadcrumbs. but i like the "roundness" of the 3rd. I'm not the biggest fan of the left big boarder, keep it uniform
+like 1/3"
+
+Kept from round 1: the desktop sidebar (rail, collapse, remembered per device), the breadcrumb top bar, the page header
+bands, the tokens and motion above. The phone bottom bar is unchanged.
+
+**Roundness, taken from option C** (`claude/redesign-c-premium-a542fa`): only C's radius scale and its rounded shapes.
+C's glass blur, font and palette were **not** taken; they are not needed for the shapes to read.
+- Radius tokens: `--radius-sm` 6px (was 4), `--radius-md` 10px (was 6), `--radius-lg` 14px (was 8), new `--radius-xl`
+  20px and `--radius-pill` 999px. The Material corner scale is C's (6 / 10 / 12 / 16 / 20, full = a true pill), so
+  Material buttons match.
+- Pills: every `.button` and Material button (Edit cards, Export CSV, Sign in, Load), the sidebar items, the Collection
+  place rows, the Decks toolbar chips, the deck section links (Legend, Champion, Main…), the ownership meter.
+- Segmented control: Card view / List view is a pill track with the chosen view as a raised pill (teal icon), as in C.
+- Larger radii: panels, tiles, menus, alerts and toasts 14px; dialogs, phone sheets (top corners), empty states and the
+  Home step tiles and example panel 20px. Menu items are rounded rows inset from the panel edge.
+
+**Uniform edges, no left stripes:**
+- Sidebar: the active item is a filled rounded pill (`--color-sidebar-active`, text 10.10:1); the 3px accent bar at the
+  window edge is gone. The pill is the `.nav-indicator` element, so a route change still moves it (H-733 S10).
+- Warning alerts (test-data banner, lock-removal notice, editor search notice): one even 1px warning-tinted border all
+  round, 14px corners (was a 3px left bar).
+- Notices (toasts): one even hairline (was a 3px teal left edge).
+- Collection place list: the current place is a filled rounded row; the 3px sliding left bar (H-753) is no longer drawn
+  (its element and script stay, hidden), so that row no longer slides between places. *Default, proposed:* fine as is.
+- Checked for other left stripes: none left (the remaining 2px underlines are the bottom of tab rows, e.g. the deck
+  card panel's Card / Missing tabs, left as tabs).
+- Fix found on the way: beside the place panel, Collection's sticky search bar bled 9px over the panel's rounded edge;
+  it now bleeds only into the column gap.
+
+Contrast: no colour changed in round 2, so the tables in section 1 hold. Tests: 2173 pass, no test changed in round 2;
+build and lint clean. Screenshots: `G:/Projects/RiftboundDeckBuilder/.claude/redesign-2026-12-04/B2/` (`after-*`:
+home, dialog, collection, decks, deck-detail at desktop and phone, dark; collection and deck-detail also `-light`).

@@ -214,6 +214,12 @@ cdk-virtual-scroll-viewport {
   grid-template-columns: 14rem minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
+
+  // Redesign B round 2: beside the place panel the sticky search bar bleeds only into the column gap, so it never
+  // paints over the panel's rounded edge (it still bleeds to the page edge on the right).
+  app-card-search {
+    margin-inline-start: calc(-1 * var(--space-5));
+  }
 }
 
 .rail {

@@ -105,7 +105,8 @@
   min-height: 40px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
+  isolation: isolate;
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
@@ -130,7 +131,6 @@
 
 .site-nav a.active {
   color: var(--color-text);
-  background: var(--color-sidebar-active);
   font-weight: 600;
 
   .nav-icon {
@@ -144,13 +144,15 @@
   font-size: 20px;
 }
 
-/* Brief H-733 S10: the active item's accent bar on the sidebar's inner edge; a route change moves it to the new item. */
+/* Brief H-733 S10: the active item's marker; a route change moves it to the new item. Round 2 (RJ 2026-12-04: "keep it
+   uniform"): the marker is the filled rounded pill behind the active item itself, with no stripe at the window edge.
+   It sits under the label (z-index -1 inside the link's own stacking context). */
 .nav-indicator {
   position: absolute;
-  inset: 8px auto 8px calc(-1 * var(--space-3));
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--color-accent);
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-sidebar-active);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -175,10 +177,6 @@
   .sidebar-toggle {
     justify-content: center;
     padding-inline: 0;
-  }
-
-  .nav-indicator {
-    left: calc(-1 * var(--space-2));
   }
 
   .brand-name,
