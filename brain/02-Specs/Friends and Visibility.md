@@ -41,7 +41,7 @@ Everything else here is ***default, proposed*** and listed in Open questions.
 - FRND-090…092: account deletion removes edges, requests, the username claim and open trades; a removed or deleted friend's pages show "You're no longer friends".
 
 **Shared types:** `FriendEdge`, `FriendRequest`, `SharingDoc`, `HiddenEntry`, `FriendViewInput`, `FriendView`, `FriendDeckView`, `FriendFolderView`, `FriendWishlistEntry`, `FriendViewError`. Pure function: `buildFriendView()` (shared by `web/` and `functions/`, ADR-0012 §5).
-**Depends on:** SPEC-005 0.35.1 (Deck detail, held copies, lock icon), SPEC-006 0.26.1 (`UserDeck`), SPEC-007 0.23.1 (Collection tiles and card dialog), SPEC-010 0.27 (usernames, gate, state-document sync, account deletion, privacy), SPEC-015 0.2.5 (`CopyCounts`, places, per-deck locks), SPEC-016 0.1.10 (`WishlistEntry`), SPEC-019 (trades, H-835, in parallel).
+**Depends on:** SPEC-005 0.35.1 (Deck detail, held copies, lock icon), SPEC-006 0.26.1 (`UserDeck`), SPEC-007 0.23.1 (Collection tiles and card dialog), SPEC-010 0.27 (usernames, gate, state-document sync, account deletion, privacy), SPEC-015 0.2.5 (`CopyCounts`, places, per-deck locks), SPEC-016 0.1.11 (`WishlistEntry`; 0.1.11 adds Friends to WISH-001, H-837), SPEC-019 (trades, H-835, in parallel).
 **Open:** Open questions 1 to 14 for RJ. Nothing is BLOCKED on research: this spec states no game rule. UI layout is the ui-engineer's brief (H-830); this spec gives behaviour, data and strings.
 
 ## Purpose
