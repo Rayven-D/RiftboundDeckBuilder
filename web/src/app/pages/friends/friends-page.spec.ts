@@ -156,7 +156,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
   });
 
   it('FRND-022 / AC 8 Remove friend asks "Remove {name}?" with the spec text, then removes', async () => {
-    const { fixture, el } = await render();
+    const { fixture } = await render();
     remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
     await update(fixture);
     const dialog = TestBed.inject(MatDialog);

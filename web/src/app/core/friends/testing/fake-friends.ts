@@ -10,7 +10,11 @@ import type {
 import { SignInGate } from '../../sync/sign-in-gate';
 import { SyncService } from '../../sync/sync.service';
 
-type Listener<T> = { uid: string; next: (rows: T[]) => void; error: () => void };
+interface Listener<T> {
+  uid: string;
+  next: (rows: T[]) => void;
+  error: () => void;
+}
 
 /** H-832 tests: an in-memory `FriendsRemote`. Push rows with `emit*`; calls are recorded and answered by `reply`. */
 export class FakeFriendsRemote implements FriendsRemote {
