@@ -495,7 +495,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-152 Account Information (AC 73)', () => {
-    it('AC 73 the dialog: title, the username row with Change (named "Change username"), the hint, a separated Delete account and data with its line, Close; no route', async () => {
+    it('AC 73 / AC 110 / SYNC-169 / SYNC-152 the dialog: title, the username row with Change (named "Change username"), the hint, a separated Delete account and data with its line, Close; no route', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -520,7 +520,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(buttonIn(d, 'Sign out')).toBeUndefined(); // Sign out is in the menu
     });
 
-    it('AC 73 Change opens Change username on top; after Cancel focus is back on Change', async () => {
+    it('AC 73 / AC 110 / SYNC-169 / SYNC-155 Change opens Change username on top (hint "Your friends see this name."); after Cancel focus is back on Change', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -617,7 +617,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-154 the one-time prompt, AC 75', () => {
-    it('AC 75 a brand-new account: "Choose a username" with its line, an empty focused field, Not now and Save; Save waits for the first sync', async () => {
+    it('AC 75 / AC 110 / SYNC-169 / SYNC-154 a brand-new account: "Choose a username" with its line, an empty focused field, Not now and Save; Save waits for the first sync', async () => {
       const db = new FakeFirestore();
       const auth = new FakeAuth();
       auth.nextSignIn = 'uA';

@@ -256,7 +256,7 @@ describe('FRND-021 / SYNC-168 (d) a rename refreshes the edges', () => {
 });
 
 describe('FRND-090 / SYNC-173 deleteSocialData (AC 20)', () => {
-  it('AC 20 edges on both sides, requests from and to the user, the username claim and the rate document are gone; idempotent', async () => {
+  it('AC 20 / FRND-091 a deleted user leaves every friend list (edges on both sides gone) and their pending requests go; the username claim and the rate document are gone; idempotent', async () => {
     const a = await user('RJ Smith');
     const b = await user('Zoë');
     const c = await user('Kai');
