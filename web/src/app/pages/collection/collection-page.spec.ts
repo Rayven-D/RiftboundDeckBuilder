@@ -31,6 +31,8 @@ interface Setup {
   phone?: boolean;
   /** H-833: folders saved before the page loads (empty ones; every copy stays in Card Inbox). */
   folders?: boolean;
+  /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
+  desktop?: boolean;
 }
 
 let backend: MemoryBackend;
@@ -75,6 +77,17 @@ async function setup(url: string, s: Setup = {}) {
       { provide: CardData, useValue: cardData },
       // Signed in and synced: the gate is open (SPEC-010 SYNC-009). The gate is covered in pages/gated-pages.spec.ts.
       provideOpenGate(),
+      ...(s.desktop
+        ? [
+            {
+              provide: BreakpointObserver,
+              useValue: {
+                observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }),
+                isMatched: (q: string) => q.includes('min-width'),
+              },
+            },
+          ]
+        : []),
       ...(s.phone
         ? [
             {
@@ -901,7 +914,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h)[0].getAttribute('aria-label')).toMatch(/, hidden from friends$/);
   });
 
-  it('COPY-024 (b) / COLL-118 (i): Remove from collection confirms, removes every selected copy in one go, ends Select mode and says how many', async () => {
+  it('SPEC-015 AC 23 / COPY-024 (b) / COLL-118 (i): Remove from collection confirms, removes every selected copy in one go, ends Select mode and says how many', async () => {
     const h = await setup('/collection?in=none');
     const before = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     await startSelecting(h, 1);
@@ -917,6 +930,141 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(before - after).toBe(copies);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     expect(snackText()).toBe(`${copies} ${copies === 1 ? 'copy' : 'copies'} removed.`);
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (a) (b): Select reads Done with aria-pressed="true"; each tile is a check box named "Select <name>, <printing code>"; Space toggles the focused tile', async () => {
+    const h = await setup('/collection?in=none');
+    const normal = tiles(h)[0].getAttribute('aria-label')!; // "<name>, <printing>, <copies>…"
+    const [name, printing] = normal.split(', ');
+    expect(selectButton(h)!.getAttribute('aria-pressed')).toBe('false');
+    selectButton(h)!.click();
+    await settle(h);
+    expect([selectButton(h)!.textContent?.trim(), selectButton(h)!.getAttribute('aria-pressed')]).toEqual(['Done', 'true']);
+    const first = tiles(h)[0];
+    expect(first.getAttribute('aria-label')).toBe(`Select ${name}, ${printing}`);
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    await settle(h);
+    expect(tiles(h)[0].getAttribute('aria-checked')).toBe('true');
+    const up = new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    tiles(h)[0].dispatchEvent(up);
+    expect(up.defaultPrevented).toBe(true); // the button's own key-up click is cancelled: one toggle per press
+    tiles(h)[0].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    await settle(h);
+    expect(tiles(h)[0].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
+    const h = await setup('/collection?in=none', { desktop: true });
+    await startSelecting(h, 2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    selectButton(h)!.click();
+    await settle(h);
+    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies'); // the old selection is gone
+
+    tiles(h)[0].click();
+    await settle(h);
+    barButton(h, 'Cancel')!.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+
+    await startSelecting(h, 1);
+    const master = Array.from(el(h).querySelectorAll<HTMLElement>('app-place-rail a')).find((a) =>
+      a.getAttribute('aria-label')?.startsWith('Master collection'),
+    )!;
+    master.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(tiles(h)[0].getAttribute('role')).toBeNull();
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (a): a selected tile that a search hides is deselected', async () => {
+    const h = await setup('/collection?in=none');
+    const names = tiles(h).map((t) => t.getAttribute('aria-label')!.split(', ')[0]);
+    const other = names.findIndex((n) => n !== names[0]);
+    selectButton(h)!.click();
+    await settle(h);
+    tiles(h)[0].click();
+    tiles(h)[other].click();
+    await settle(h);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = names[other];
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    const shown = tiles(h).map((t) => t.getAttribute('aria-label'));
+    expect(shown.every((l) => l?.includes(names[other]))).toBe(true);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+  });
+
+  it('SPEC-007 AC 55 / COLL-118 (i): Cancel in the Remove confirmation writes nothing and keeps the selection', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    const saves = [vi.spyOn(stores.collection, 'save'), vi.spyOn(stores.folders, 'save')];
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 2 cards from your collection?');
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
+    await settle(h, 10);
+    expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+  });
+
+  it('SPEC-007 AC 56 / COLL-118 (f): In decks offers Hide; Move to… and Remove from collection are aria-disabled with the reason', async () => {
+    const h = await setup('/collection?in=decks');
+    expect(tiles(h).length).toBeGreaterThan(0);
+    await startSelecting(h, 1);
+    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
+    const move = barButton(h, 'Move to…')!;
+    const remove = barButton(h, 'Remove from collection')!;
+    expect([move.getAttribute('aria-disabled'), move.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to move cards.']);
+    expect([remove.getAttribute('aria-disabled'), remove.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to remove cards.']);
+    remove.click();
+    await settle(h);
+    expect(document.querySelector('mat-dialog-container')).toBeNull(); // a press does nothing
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (h) / COPY-024 (a): Move to… moves the selection into a folder and ends Select mode', async () => {
+    const h = await setup('/collection?in=none', { folders: true });
+    await startSelecting(h, 1);
+    barButton(h, 'Move to…')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    const dest = Array.from(dlg.querySelectorAll<HTMLLabelElement>('label.dest')).find(
+      (l) => l.querySelector('.dest-name')?.textContent?.trim() === 'Main binder',
+    )!;
+    const radio = dest.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(h);
+    const buttons = Array.from(dlg.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    await settle(h, 20);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
+  });
+
+  it('FRND-045 (b) (H-833): deleting a hidden folder tombstones its entry; the folder Undo restores the folder and hides it again', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    await stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: {}, hiddenFolders: { [MAIN_BINDER]: { h: true, t: Date.now() - 1000 } }, hiddenCards: {} });
+    el(h).querySelector<HTMLButtonElement>('button[aria-label="Folder actions for Main binder"]')!.click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find((b) => b.textContent?.trim() === 'Delete folder')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Delete folder')!.click();
+    await settle(h, 10);
+    expect((await stores.folders.load())!.folders.some((f) => f.id === MAIN_BINDER)).toBe(false);
+    expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
+    expect((await stores.log.load())!.sharing![`f:${MAIN_BINDER}`]).toMatchObject({ deleted: true });
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button')).find((b) => b.textContent?.trim() === 'Undo')!.click();
+    await settle(h, 10);
+    expect((await stores.folders.load())!.folders.some((f) => f.id === MAIN_BINDER)).toBe(true);
+    expect((await stores.sharing.load())!.hiddenFolders[MAIN_BINDER]).toMatchObject({ h: true });
   });
 
   it('FRND-042 / FRND-046 (H-833): a folder’s ⋮ → Hide from friends marks the folder status line, with Undo', async () => {

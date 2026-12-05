@@ -369,4 +369,20 @@ describe('Version history page (H-712)', () => {
     const h = await setup(`/decks/0b7c0000-0000-4000-8000-0000000000ee/history`);
     expect(text(q(h, 'h1'))).toBe("This deck isn't in your decks");
   });
+  it('FRND-045 (d) (H-833): a fork (New deck from version) of a hidden deck starts hidden; a fork of a visible deck stays visible', async () => {
+    const h = await setup(URL_);
+    await stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: { [ID]: { h: true, t: Date.now() - 1000 } }, hiddenFolders: {}, hiddenCards: {} });
+    byLabel(rowOf(h, 2), 'New deck from version 2')!.click();
+    await settle(h, 10);
+    expect(await stores.decks.get(NEW_ID)).not.toBeNull();
+    expect(Object.keys((await stores.sharing.load())!.hiddenDecks).sort()).toEqual([ID, NEW_ID].sort());
+  });
+
+  it('FRND-045 (d) (H-833): a fork of a deck that is not hidden is not hidden', async () => {
+    const h = await setup(URL_);
+    byLabel(rowOf(h, 2), 'New deck from version 2')!.click();
+    await settle(h, 10);
+    expect(await stores.decks.get(NEW_ID)).not.toBeNull();
+    expect((await stores.sharing.load())?.hiddenDecks ?? {}).toEqual({});
+  });
 });

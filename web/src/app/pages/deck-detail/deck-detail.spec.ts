@@ -1,3 +1,4 @@
+import { MatSnackBar } from '@angular/material/snack-bar';
 /**
  * Deck detail `/decks/:id` end to end over real tracked stores and a fixed catalog (SPEC-005 OWN-010, OWN-011,
  * OWN-050…053, OWN-110…119; ACs 7, 8, 17, 27…31, 33; SPEC-006 DECK-081…085, ACs 27…29; SPEC-008 SHARE-025, AC 22).
@@ -1740,6 +1741,38 @@ describe('Deck detail: Hide from friends (SPEC-018 FRND-041, FRND-044…046; H-8
     await settle(h, 10);
     expect(snack()).toBe('Shown to friends.');
     expect((await stores.sharing.load())!.hiddenDecks).toEqual({});
+  });
+
+  const hideFirst = async () =>
+    stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: { [DETAIL_DECK_ID]: { h: true, t: Date.now() - 1000 } }, hiddenFolders: {}, hiddenCards: {} });
+  async function deleteDeck(h: RouterTestingHarness): Promise<void> {
+    await openMore(h);
+    menuItem('Delete').click();
+    await settle(h);
+    Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+    await settle(h, 10);
+  }
+
+  it('FRND-045 (a) / SPEC-018 AC 13: deleting a hidden deck keeps hiddenDecks[id] during the Undo window and tombstones it only when the window ends', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true }); // window still open
+    TestBed.inject(MatSnackBar).dismiss(); // the 10 s window ends without Undo
+    await settle(h, 10);
+    await vi.waitFor(async () => expect((await stores.sharing.load())!.hiddenDecks).toEqual({}));
+    expect((await stores.log.load())!.sharing![`d:${DETAIL_DECK_ID}`]).toMatchObject({ deleted: true });
+  });
+
+  it('FRND-045 (a) / SPEC-018 AC 13: Undo of a hidden deck\'s delete brings it back still hidden', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    snackAction()!.click();
+    await settle(h, 10);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).not.toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true });
   });
 
   it('FRND-045 (d): Duplicate of a hidden deck starts hidden', async () => {

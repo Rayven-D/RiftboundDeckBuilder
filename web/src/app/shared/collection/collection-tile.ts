@@ -36,6 +36,8 @@ import { type DeckBand, deckBandText } from './places-view';
       [attr.data-entry]="tile().entryId"
       [tabIndex]="focusable() ? 0 : -1"
       (click)="open.emit()"
+      (keydown.space)="onSpace($event)"
+      (keyup.space)="selecting() && $event.preventDefault()"
     >
       <div class="frame">
         <app-card-art
@@ -165,6 +167,16 @@ export class CollectionTile {
     () => tileAccessibleName(this.tile(), this.card(), this.band()) + (this.hiddenFromFriends() ? ', hidden from friends' : ''),
   );
   /** COLL-118 (b): in Select mode the tile is the check box "Select Ion Arc, OGN-012". */
+  /**
+   * COLL-118 (b) / SPEC-007 AC 54 (H-870): in Select mode Space toggles the focused tile on key down, like a check box;
+   * the button's own Space click (on key up) is cancelled so it never toggles twice. Outside Select mode the button
+   * behaves as before.
+   */
+  protected onSpace(e: Event): void {
+    if (!this.selecting()) return;
+    e.preventDefault();
+    if (!(e as KeyboardEvent).repeat) this.open.emit();
+  }
   protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}`);
   protected readonly bandText = computed(() => {
     const b = this.band();
