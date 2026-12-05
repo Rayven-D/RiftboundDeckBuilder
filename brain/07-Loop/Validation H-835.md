@@ -74,3 +74,20 @@ date: 2026-12-04
 - TRADE-091 says "Locked decks and unreadable decks are never touched" under an *RJ-approved default* label; "unreadable" is TRADE-080's *default, proposed* case restated, so not failed here; naming it would make the label exact.
 - TRADE-099's "The caller's own lines include counts" is read as part of "listing every short line" (*default, proposed*).
 - `brain/07-Loop/Validator Lessons.md` is LF in the working tree (`w/lf`); not changed by this item.
+
+## Retry 4
+
+2026-12-04 · H-835 (retry 4, with H-842, H-850, H-851) · PASS · checks run: Accept (testable IDs, RJ labels vs [[Brief H-830 Friends and Trades]] §7.3/§11 and the relayed decisions, SPEC-018 / ADR-0012 consistency, V-009), H-842 / H-850 / H-851 Accept, L-011 (every label changed in 0.1.4: Summary purpose, TRADE-010…019, 050…058, 110…115, 130…131 lines; "RJ decided" One-sided; Source key; TRADE-014, 014a, 015, 019, 034, 091, 110; Open questions 1 and 11; plus a sweep of every "one sided" / "never both" / "either way" mention), L-001, L-004, L-010 (no write rule changed since retry 2), V-009 (wikilinks, 23 Given lines, every cited TRADE ID among the 84 defined), CRLF; V-005 / L-003 / L-007 SKIPPED (no code built yet, H-834); V-006 n/a (no research note changed); V-008, V-010, V-011, V-012 SKIPPED (no code or data changed) · failures: none
+
+## What passed (retry 4)
+- **H-850:** TRADE-019 names the `/friends/trades/<tradeId>/counter` route and the "Counter `<friend>`'s trade" title *default, proposed* (brief §3, §7.6), with the pre-fill, boxes, tags, reduced pre-fill and `allowedReceive`; TRADE-110 and its Summary line name the same listener feeding the open lists (TRADE-111) and TRADE-103 *default, proposed*.
+- **H-851:** one source everywhere: "either side may send nothing" is *RJ* (his words plus the relayed "One-sided trades go both ways"); never both sides empty, the two boxes, one box at a time, the One-sided tag and where it shows, `emptySide` and the error codes are *default, proposed* (brief §7.3) in the Summary, "RJ decided", the Source key, TRADE-014, 014a, 015, 019, 034 and Open questions 1 and 11. The §7.3 table sentences stay RJ-approved ("yep loks good", brief line 418); the tag, which sits outside the table, is *default, proposed* in all four places.
+- **H-842:** unchanged since retry 3 (TRADE-110a labels pass).
+- **Other 0.1.4 labels:** TRADE-091 *RJ* (locked decks never touched) matches the Plan RJ list's send rule; "unreadable decks" now *default, proposed* (TRADE-080), closing retry 3's note. TRADE-130's Summary (*RJ-approved* §11.17, `unfriended` *default, proposed*) matches its label and §11.17. The Summary purpose's cancelling *default, proposed* matches TRADE-031 (all *default, proposed*). Viewer-side columns *default, proposed* match TRADE-010.
+- **Pins (L-001, L-004):** SPEC-019 0.1.4 in frontmatter and the Spec Index; no other live note pins a SPEC-019 version. SPEC-001 0.4.2, SPEC-003 0.19.4, SPEC-007 0.23.1, SPEC-010 0.26.1, SPEC-015 0.2.5, SPEC-016 0.1.10 equal the index. SPEC-018 and ADR-0012 absent on this branch (expected; not failed).
+- **V-009:** wikilinks resolve except [[Friends and Visibility]] (H-829, accepted); every cited TRADE ID is defined.
+- **CRLF:** Trades.md, Spec Index.md, the board and this note are CRLF in the working tree; Validator Lessons.md LF.
+
+## Notes (retry 4, not failures)
+- H-842, H-850 and H-851 set to `done` on the board; H-835 left for the orchestrator.
+- The One-sided tag is marked *default, proposed* though brief §7.3 lists it just above the table RJ approved; that is a conservative reading, not an over-claim.
