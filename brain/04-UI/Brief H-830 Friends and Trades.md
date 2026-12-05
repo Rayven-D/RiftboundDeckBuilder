@@ -16,7 +16,7 @@ tags: [ui, brief, rj-requested, friends, trades]
 > - **Hide** is a separate control from **Lock** everywhere: a menu item on decks, a switch in the folder dialog and in the card dialog. Hidden things are tagged "Hidden" (eye-off icon plus text). They are never darkened, because darkened already means "missing" in this app.
 > - **The trade screen** is a full page with **Sending** and **Receiving** columns, pickers that show how many copies of each printing can be sent, the "Ana sends nothing (a gift)" checkbox, then **Review** and **Send**. An incoming trade shows **Decline · Counter · Accept**.
 > - It uses existing tokens only. One new small component pattern: the **attention badge**. The new icons are `group`, `person_add`, `swap_horiz`, `visibility_off`, `redeem` and `refresh`.
-> - **RJ's answers on §11 (2026-12-04):** every default accepted except three, now designed in: **Ask for this card** and **Copy deck list** in a friend's space (§5.2, §5.4), a **trades notice at the top on sign-in** with a button to the Trades tab (§2.4), and Collection's **Select mode** for hiding, moving and removing many cards at once (§6.5).
+> - **RJ's answers on §11 (2026-12-04):** every default accepted except three, now designed in: **Ask for this card**, **Copy deck list** and **Add to my decks** in a friend's space (§5.2, §5.4), a **trades notice at the top on sign-in** with a button to the Trades tab (§2.4), and Collection's **Select mode** for hiding, moving and removing many cards at once (§6.5).
 > - The open questions left are in §11 (from 22 on) and the requirements the specs should pick up are in §12.
 
 ## 0. How to read this brief
@@ -259,8 +259,16 @@ You see what Ana shares. Updated 2:14 PM
 
 ### 5.4 A friend's deck (`/friends/:uid/decks/:deckId`)
 - It reuses Deck detail. The header band has the back link "Ana's decks", the deck name, the format, the meta line and the ownership meter. Where the lock toggle is, a static `app-lock-badge` shows "Locked" (or nothing). There's no Edit cards and no lock toggle.
-- **More actions (⋮)** (RJ, §11.9: "copying a desklist") holds one item for now: **Copy deck list** (`content_copy`), the same text format as your own deck's Copy deck list (`copyDeckList()`), built from the **visible** cards only. Notice: "Deck list copied." When cards are hidden: "Deck list copied. 2 hidden cards aren't in it." (`success`, 6 s). If the clipboard is refused, the existing Copy deck list failure path applies.
-- Saving Ana's deck into your own Decks ("Save a copy to my decks", like Duplicate) is not added: RJ said "copying a desklist", read here as the clipboard copy (*default, proposed*, §11.25).
+- **More actions (⋮)** (RJ, §11.9: "copying a desklist"; and 2026-12-04: "along side "copying a deck list" we should have a "add to my decks" that copies over that deck list to ours") holds two items, **Copy deck list** then **Add to my decks**.
+- **Copy deck list** (`content_copy`), the same text format as your own deck's Copy deck list (`copyDeckList()`), built from the **visible** cards only. Notice: "Deck list copied." When cards are hidden: "Deck list copied. 2 hidden cards aren't in it." (`success`, 6 s). If the clipboard is refused, the existing Copy deck list failure path applies.
+- **Add to my decks** (RJ; icon `library_add`): saves a copy of Ana's deck as a new deck of yours, the way **Duplicate** does for your own decks (`duplicateDeck`). The rest is *default, proposed* (§11.29):
+  - **What's copied:** the deck's name, format, legend, champion, main deck, rune pool and sideboard, **visible cards only**. The copy is yours: **unlocked**, **shown to friends** (not hidden), with no version history from Ana. Your ownership view then works it out from **your** copies, like any deck of yours.
+  - **Name:** "Jinx Aggro (from Ana)", cut to the deck-name limit like Duplicate's " (copy)". A name you already use is fine (decks can share names today).
+  - **No confirm** (it only adds; you can delete it). The item shows progress while saving.
+  - **Notice:** "Added to your decks." with the action **Open** (goes to `/decks/:newId`), `success`, the same as Duplicate's "Deck duplicated." / Open. With hidden cards: "Added to your decks. 2 hidden cards weren't copied." and the deck simply has fewer cards (its ownership and legality show it as short).
+  - **Failure:** "Couldn't add the deck. Nothing was changed. Try again." (the existing save-failed wording). Offline: the item is `aria-disabled` with "You're offline." The deck limit, if one applies, uses its existing message.
+  - **Signed-in rule:** your own deck is written like any other (SYNC-126 major action).
+- Both actions live on the deck page only; the friend's Decks list tiles stay a plain link with no menu (*default, proposed*).
 - **Hidden cards:** in the meta line after the source, `visibility_off` + "2 cards hidden by Ana" (muted). The section counts and the meter count only visible cards. The hidden card's name never shows.
 - Card tiles keep the ownership fill (Ana's holdings), the ban label and the state chip. The card panel / sheet opens read-only: no per-card lock control, no Add to wishlist, no Fill with free copies. The **Missing** tab stays (it shows what Ana still needs, which helps you offer a trade).
 - Deck stats stay (no meta statistics are involved: these are the deck's own counts).
@@ -510,10 +518,11 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 22. **Which trades the sign-in notice counts:** only trades waiting for you (proposed), or every open trade including ones waiting for the friend. And: once per session when the app opens signed in as well as after a sign-in (proposed), or only right after signing in.
 23. **Friend requests in the sign-in notice:** no, trades only (proposed), or "You have 1 friend request and 2 trades waiting." in the same notice.
 24. **Ask for this card** lives in the friend's card dialog only (proposed), or also as a small button on each tile.
-25. **"Copying a deck list"** means Copy deck list to the clipboard (proposed), or also **Save a copy to my decks**, or only that.
+25. ~~"Copying a deck list"~~ **RJ decided (2026-12-04):** both **Copy deck list** (clipboard) and **Add to my decks** (§5.4).
 26. **Select mode label:** the button stays **Select** and reads **Done** while on (proposed), or is named **Select mode**.
 27. **Select mode in Master collection and In decks:** available with Hide only, Move and Remove disabled with a reason (proposed), or not available there at all (as today).
 28. **Remove from collection, many at once:** a confirm dialog and no Undo (proposed), or no confirm and an Undo notice like COLL-054.
+29. **Add to my decks:** copies only the cards Ana shares, named "Jinx Aggro (from Ana)", unlocked and not hidden, no confirm, a notice with Open (proposed). Alternatives: open the copy straight away instead of a notice, or keep Ana's deck name as is.
 
 ## 12. For SPEC-018 / SPEC-019 (and the SPEC-010 amendment)
 **SPEC-010 (accounts, H-829 / H-831)**
@@ -530,7 +539,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 **SPEC-018 Friends and Visibility**
 - The sign-in trades notice (RJ §11.16): when it shows, what it counts, once per session, its copy and the View trades action (§2.4).
 - Ask for this card (RJ §11.9): only for a printing the friend can send; opens a trade with it in Receiving.
-- Copy deck list on a friend's deck (RJ §11.9): visible cards only, and the notice says how many were left out.
+- Copy deck list and **Add to my decks** on a friend's deck (RJ §11.9 and 2026-12-04): visible cards only, and the notice says how many were left out; Add to my decks makes a new deck of yours (unlocked, not hidden, the name rule in §5.4), checked against your own deck limits. (The deck rules themselves belong to SPEC-006 Deck Import, which owns the DECK- rules: name the copy rule there too.)
 - Routes (§3) and the breadcrumb trail; the Friends sidebar position.
 - Badge: what it counts (incoming requests + trades with `awaiting == me`), the "9+" cap, when it clears (on action).
 - Requests: states and who sees what after decline or cancel; add-friend errors as an enumerated list (§4.3: empty, impossible or unknown, self, already friends, already requested, mutual = auto-accept); limits (max friends, max pending outgoing) and a rate limit against probing usernames.
@@ -586,4 +595,5 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 16. Sign in with 2 trades waiting for you: a notice at the top reads "You have 2 trades waiting for you." with **View trades** and Dismiss; View trades opens `/friends/trades`. It doesn't come back in that session, and doesn't show with 0 waiting.
 17. A friend's card dialog shows **Ask Ana for this card** when Ana can send that printing; it opens a new trade with that printing ×1 in Receiving. With all of Ana's copies locked, the muted "Ana's copies are all in locked decks." shows instead.
 18. A friend's deck: More actions → Copy deck list puts only visible cards on the clipboard; with hidden cards the notice says how many were left out.
+20. A friend's deck: More actions → Add to my decks creates "Jinx Aggro (from Ana)" in your Decks with only the visible cards, unlocked and not hidden; the notice "Added to your decks." has Open, which goes to the new deck.
 19. Collection Select mode: the check sits at the top left of each tile (the left of each list row). In a folder, Hide, Move to… and Remove from collection all work on the selection; Remove asks first with the copy count. In Master, Hide works and Move and Remove are `aria-disabled` with their reason.
