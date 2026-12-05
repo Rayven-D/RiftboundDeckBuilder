@@ -109,7 +109,7 @@ SPEC-010 SYNC-096 gains a step: after the client has deleted its own documents a
 - **Usernames are now visible to others** (friends, and the person a request is sent to), so the SPEC-010 lines "Only you can see it" change (SYNC-152, SYNC-154).
 - **Deploys.** `firebase deploy` gains `--only functions`; the CI deploy of `main` must deploy functions before the web build that calls them. Rules for the new paths ship with the functions that write them.
 - **Testing.** Functions are tested on the emulators (`firebase emulators:exec --only functions,firestore,auth`), plus a two-user end-to-end test (plan, Verification).
-- Specs: SPEC-010 0.27, SPEC-018 0.1, SPEC-019 (H-835), [[Firestore Data Shape]] (new collections). Builds: H-831 (usernames), H-832 (friends), H-833 (visibility and friend view), H-834 (trades), H-836 (scaffold).
+- Specs: SPEC-010 0.27, SPEC-018 0.2, SPEC-019 (H-835), [[Firestore Data Shape]] (new collections). Builds: H-831 (usernames), H-832 (friends), H-833 (visibility and friend view), H-834 (trades), H-836 (scaffold).
 
 ## Open questions for RJ (default, proposed)
 1. A **budget alert** on the Blaze project (amount is yours to set). Default, proposed: yes, set one.
