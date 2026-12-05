@@ -14,7 +14,7 @@ tags: [ui, brief, rj-requested, friends, trades]
 > - **The Friends page** (`/friends`) has two tabs, **Friends** and **Trades**. Friends holds the requests (accept, decline, cancel), the list (View, Trade, Remove) and **Add friend** by username. Trades holds "Waiting for you", "Waiting for Ana" and History.
 > - **A friend's space** (`/friends/:uid/…`) reuses the Collection, Decks and Wishlist parts read-only, under a header that names the friend and says "Read-only". Decks show "2 cards hidden". Cards keep the lock band and deck band. Wishlist tiles show "2 Owned by you" and a **Trade** button when you can send the card.
 > - **Hide** is a separate control from **Lock** everywhere: a menu item on decks, a switch in the folder dialog and in the card dialog. Hidden things are tagged "Hidden" (eye-off icon plus text). They are never darkened, because darkened already means "missing" in this app.
-> - **The trade screen** is a full page with **Sending** and **Receiving** columns, pickers that show how many copies of each printing can be sent, the "Ana sends nothing (a gift)" checkbox, then **Review** and **Send**. An incoming trade shows **Decline · Counter · Accept**.
+> - **The trade screen** is a full page with **Sending** and **Receiving** columns, pickers that show how many copies of each printing can be sent, a "sends nothing" checkbox on **each** side (a trade may be fully one-sided either way, and is labelled so for both people), then **Review** and **Send**. An incoming trade shows **Decline · Counter · Accept**.
 > - It uses existing tokens only. One new small component pattern: the **attention badge**. The new icons are `group`, `person_add`, `swap_horiz`, `visibility_off`, `redeem` and `refresh`.
 > - **RJ's answers on §11 (2026-12-04):** every default accepted except three, now designed in: **Ask for this card**, **Copy deck list** and **Add to my decks** in a friend's space (§5.2, §5.4), a **trades notice at the top on sign-in** with a button to the Trades tab (§2.4), and Collection's **Select mode** for hiding, moving and removing many cards at once (§6.5).
 > - RJ approved the follow-up defaults in §11 (22–29) too and the requirements the specs should pick up are in §12.
@@ -26,6 +26,7 @@ tags: [ui, brief, rj-requested, friends, trades]
   - 16: "when someone logs in, a notice will popup at the top to notify of active trades and have an action button to navigate to the trades tab"
   - 20: "we can bulk select cards from collection. users will toggle "Select Mode"  and a checkmark will appear at the top left of the card or left on the list. Users can then hide, move, or remove from collection all selected cards"
   - So §11 items 1–8, 10–15, 17–19 and 21 are RJ-approved defaults. The details of 9, 16 and 20 were then put to him as §11 items 22–29, and he approved them all: "yep i'm good with everything" (chat, 2026-12-04). The brief has no open design questions left.
+- **One-sided trades** (RJ (chat, 2026-12-04): "a trade can always be completely one sided. it just has to be clear to both parties"): either side may send nothing. §7.3 makes it explicit with a checkbox on each side and a **One-sided** label everywhere the trade shows.
 - **Everything else here is *default, proposed*:** layout, copy, icons, placement, and the states RJ didn't describe. §11 lists the choices worth his eye.
 - **Seen in the running app (dev server, 2026-12-04, dark, guest test data "Small"):** Collection, card dialog, Decks list, Deck detail and its More actions menu at 1440×900; Collection, card sheet and tab bar at 390×844; Home's wishlist example tiles. Screenshots (git-ignored): `.playwright-mcp/h830-collection-1440.png`, `h830-card-dialog-1440.png`, `h830-decks-1440.png`, `h830-deck-detail-1440.png`, `h830-home-wishlist-tiles-1440.png`, `h830-collection-390.png`, `h830-card-sheet-390.png`. Measured at 390: tab bar 65 px tall, five 76 px cells. Not seen: the signed-in account menu (test data has no signed-in state), Wishlist with entries (gated for guests).
 - Examples use the friend name **Ana**. In the UI it is always the friend's username, as stored (not lower-cased).
@@ -242,7 +243,7 @@ You see what Ana shares. Updated 2:14 PM
   - Lead: "GNA-001 · 1 copy" as today; a muted line under it, "You own 2 of this card", or "You don't own this card".
   - "Ana owns 6 across all printings", with printing rows that switch the printing in place as today.
   - "Where Ana's copies are": place rows **without** Move buttons. Deck rows link to `/friends/:uid/decks/:deckId`. Locked rows keep the `lock` icon + "Locked".
-  - **Ask Ana for this card** (RJ, §11.9): a filled button with `swap_horiz` in the lead block, under "You own 2 of this card". It opens a new trade with Ana, `/friends/trades/new?with=:uid&ask=:printing`, with **this printing ×1 in Receiving** and Sending empty, ready for you to add what you offer (or tick nothing: a trade needs at least one card you send unless Ana gifts, §7.3). Accessible name "Ask Ana for Ashen Warden (GNA-001)".
+  - **Ask Ana for this card** (RJ, §11.9): a filled button with `swap_horiz` in the lead block, under "You own 2 of this card". It opens a new trade with Ana, `/friends/trades/new?with=:uid&ask=:printing`, with **this printing ×1 in Receiving** and Sending empty, ready for you to add what you offer, or tick **I send nothing** to ask for it as a one-sided trade (§7.3). Accessible name "Ask Ana for Ashen Warden (GNA-001)".
     - Shown only when Ana has at least 1 copy of the shown printing she can send (not in a locked deck). If every copy is in her locked decks, the button is replaced by a muted line with the `lock` icon: "Ana's copies are all in locked decks." Switching printing in the dialog updates it.
     - On a tile there's no extra button (the tile stays one button that opens the dialog; *default, proposed*, §11.24).
     - Offline: `aria-disabled` with "You're offline."
@@ -367,8 +368,9 @@ Desktop >= 64rem
 Trade with Ana
 You hand the cards over in person. Nothing changes until Ana accepts.
 ┌ Sending · 3 cards ──────────────────────┐ ┌ Receiving · 2 cards ────────────────────┐
-│ [+ Add your cards]                       │ │ [☐] Ana sends nothing (a gift)           │
-│ ┌──┐ Ion Arc               [−] 2 [+] [✕] │ │ [+ Add Ana's cards]                      │
+│ [☐] I send nothing                       │ │ [☐] Ana sends nothing (a gift)           │
+│ [+ Add your cards]                       │ │ [+ Add Ana's cards]                      │
+│ ┌──┐ Ion Arc               [−] 2 [+] [✕] │ │                                          │
 │ └──┘ OGN-012a Showcase · 2 can be sent    │ │ ┌──┐ Storm Caller          [−] 1 [+] [✕] │
 │ ┌──┐ Kiln Brawler          [−] 1 [+] [✕] │ │ └──┘ SGP-007 · Ana can send 3            │
 │ └──┘ GNA-020 · 1 comes from Jinx Aggro   │ │                                          │
@@ -396,10 +398,26 @@ Below 64rem: the columns stack (Sending, then Receiving), and a sticky action ba
 - The Owned filter group is off (everything listed is owned). Name search, Domain, Type and Set are on.
 - Closing returns focus to the Add button that opened it.
 
-### 7.3 The gift checkbox
-- At the top of Receiving: `mat-checkbox` **Ana sends nothing (a gift)** (RJ: "they send nothing"; *wording default, proposed*).
-- **Checked:** the Receiving list and its Add button give way to one muted line with the `redeem` icon: "Ana sends nothing. This is a gift." If the list had cards, they are kept in memory and come back if it's unchecked (no confirm).
-- **Review trade** is enabled when Sending has at least 1 card, and Receiving has at least 1 or the gift box is checked. Pressing it otherwise shows, above the buttons: "Add at least one card to send." or "Add a card from Ana, or tick 'Ana sends nothing'." (no silent disabled button).
+### 7.3 One-sided trades: a "sends nothing" box on each side
+RJ (chat, 2026-12-04): "a trade can always be completely one sided. it just has to be clear to both parties". RJ's earlier words: "they send nothing" makes a gift. So **either** side may be empty, and the screen makes that a deliberate choice, never an accident.
+- **Two checkboxes**, one at the top of each column (`mat-checkbox`):
+  - Sending: **I send nothing** (you ask Ana for cards and give nothing back).
+  - Receiving: **Ana sends nothing (a gift)** (you give Ana cards for nothing).
+- **Checked:** that column's list and its Add button give way to one muted line with the `redeem` icon: "You send nothing." / "Ana sends nothing. This is a gift." Any cards the list had are kept in memory and come back if it's unchecked (no confirm).
+- **Only one can be ticked.** Ticking one while the other is ticked is `aria-disabled` with the help text "A trade needs cards on at least one side."
+- **Review trade** is enabled when each column has at least 1 card **or** its box is ticked. Pressing it otherwise shows, above the buttons, the message for the first empty column: "Add a card to send, or tick 'I send nothing'." / "Add a card from Ana, or tick 'Ana sends nothing'." (no silent disabled button).
+- **"Clear to both parties"** (RJ): a one-sided trade carries a **One-sided** tag (the `.tag` style, `redeem` icon + text) and a plain sentence, everywhere it shows, for both people:
+
+| Where | You send nothing (shown to you · to Ana) | Ana sends nothing (shown to you · to Ana) |
+|---|---|---|
+| Review dialog (§7.4), under the title | "You're asking Ana for these cards and sending nothing back." | "You're giving these cards to Ana. You get nothing back." |
+| The trade page header (§7.5), next to the status | "You asked for these cards and send nothing back." · "Rj is asking for these cards and sends nothing back." | "You're giving these cards. Ana sends nothing back." · "A gift from Rj: you send nothing back." |
+| Trades list row (§4.5) summary | "You get 2 · You give 0 (one-sided)" · "You give 2 · You get 0 (one-sided)" | "You give 2 · You get 0 (gift)" · "You get 2 · You give 0 (gift)" |
+| Accept confirm (§7.5), first line of the body | — · "Rj sends nothing back. 2 cards leave your collection." | — · "A gift: 2 cards arrive in your Card Inbox and nothing leaves your collection." |
+| The empty column on the trade page | "Nothing" with the `redeem` icon, never a blank panel | same |
+
+  The words differ by direction on purpose: a gift to you is good news, a request with nothing back asks something of you, and both say so plainly (*default, proposed* copy, under RJ's rule).
+- **Ask for this card** (§5.2) opens a trade with Sending empty and **I send nothing unticked**, so you choose to offer something or tick the box.
 
 ### 7.4 Review and Send
 `DialogShell`, **medium** (32rem); the phone sheet comes from `AppDialog`.
@@ -409,6 +427,8 @@ You give (3)
   2 × Ion Arc · OGN-012a Showcase
   1 × Kiln Brawler · GNA-020 — comes from Jinx Aggro; that deck will be missing it
 You get (2)                      (or: You get nothing. This is a gift.)
+                                 (a one-sided trade also shows its §7.3 sentence
+                                  and the One-sided tag under the title)
   1 × Storm Caller · SGP-007
 Nothing changes until Ana accepts. When she does, both collections update and
 your new cards go to your Card Inbox.
@@ -441,7 +461,7 @@ Trade from Ana                                         Counter-offer · round 2 
 - The same screen as §7.1, filled with the trade as it stands. Seen from your side, Sending is what Ana asked you for and Receiving is what Ana offered. In the stored trade the roles swap (you become the proposer); on screen nothing jumps sides, because the columns are always yours (RJ: "counter … goes back to the proposer"; the pre-fill and the viewer-relative columns are *default, proposed*).
 - `h1` "Counter Ana's trade". The lede: "Change what you send or what you get, then send it back to Ana." Lines that changed from Ana's offer get a muted "changed" / "new" tag (text, not colour), so both people can see what moved.
 - The Review title is "Send this counter-offer to Ana?" and the button is **Send counter-offer**. The notice: "Counter-offer sent to Ana."
-- The gift box starts ticked only when Receiving is empty in the trade as it stands. If Ana's offer was a gift to you (you send nothing), Sending starts empty. Whether a counter may go back with nothing in Sending is a SPEC-019 question (§12).
+- Each "sends nothing" box starts ticked when its column is empty in the trade as it stands. A counter may itself be one-sided either way (RJ, §7.3), with the same labels.
 
 ### 7.7 When a card is gone at accept time
 RJ-approved: "Accepting re-checks availability, and fails with a message if a card is gone." Accept runs; if the re-check fails:
@@ -501,7 +521,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 7. **Hiding a card hides every printing of it** (proposed; hiding one printing while another shows still tells friends you own the card), or each printing separately.
 8. **Hide a deck from the More actions menu** (proposed), or an eye toggle next to the lock in the title row.
 9. **RJ decided (2026-12-04):** "Ask for this card" and copying a deck list are in (§5.2, §5.4, §7.8).
-10. **The gift box wording:** "Ana sends nothing (a gift)". Ticking it empties Receiving and unticking brings the cards back (proposed).
+10. **The gift box wording:** "Ana sends nothing (a gift)". Ticking it empties Receiving and unticking brings the cards back (approved). **Extended by RJ (2026-12-04):** "a trade can always be completely one sided. it just has to be clear to both parties": a matching "I send nothing" box in Sending and the One-sided labels (§7.3; copy *default, proposed*).
 11. **The trade screen is a full page with a Review dialog** (proposed); phones stack the columns with a sticky bar (proposed), rather than switching between them.
 12. **"2 Owned by you"** keeps RJ's capital O as written. Sentence case would be "2 owned by you".
 13. **If Ana already sent you a request** and you add her, you become friends at once (proposed).
@@ -554,7 +574,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 **SPEC-019 Trades**
 - Routes; the columns are always from the viewer's side (Sending = you give).
 - Send rule per printing, including copies with no known printing (`u`); counts shown in the pickers ("2 of 3 can be sent · 1 in locked decks").
-- Gift: only "the friend sends nothing". Can a proposer send nothing (ask for a gift)? Proposed: no, Sending needs at least 1 card. Also how a counter to a gift works.
+- One-sided trades (RJ (chat, 2026-12-04): "a trade can always be completely one sided. it just has to be clear to both parties"): either side may be empty, never both; the proposer marks an empty side explicitly; the stored trade records which side is empty so both clients can label it (§7.3); counters may be one-sided too.
 - Limits: max lines and max copies per trade; max open trades per pair.
 - Review content: the source note ("comes from Jinx Aggro; that deck will be missing it"), using the RJ-approved order.
 - No reservation of copies while a trade is open; the re-check at accept; the failure messages as a list (§7.7); **the trade stays waiting for you after a failed accept** (proposed), so it can be countered.
@@ -588,7 +608,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 9. A friend's wishlist tile you own shows "2 Owned by you" (icon + text). Trade appears only with at least 1 sendable copy; with only locked copies, "All in locked decks" shows instead.
 10. Hide a deck, a folder and a card: each shows the Hidden tag (icon + text) and the notice "Hidden from friends.". A hidden and locked deck shows both tags, and toggling either one leaves the other unchanged. Nothing hidden is dimmed.
 11. Trade screen at 1440: two columns; locked-deck copies are listed with Add `aria-disabled` and their reason; the stepper stops at the sendable count with the help text. At 390 the columns stack and the sticky bar shows "You give N · You get M" above the tab bar without covering the last line.
-12. The gift box empties Receiving with the §7.3 line, and unticking restores it. Review is reachable only by the §7.3 rule, and pressing it early shows the §7.3 message.
+12. Each "sends nothing" box empties its column with the §7.3 line, and unticking restores it; both can't be ticked at once. Review is reachable only by the §7.3 rule, and pressing it early shows the §7.3 message. A trade where you send nothing shows the One-sided tag and the §7.3 sentence in Review, on both people's trade pages, in both Trades lists and in the receiver's Accept confirm.
 13. Incoming trade: Decline, Counter and Accept trade in that order; Accept's confirm names the decks that lose a copy. Counter opens pre-filled from your side.
 14. A failed accept shows the §7.7 alert with one line per missing card, moves nothing, and leaves Counter and Decline available.
 15. No console errors. Light and dark both checked. Reduced motion: the badge appears without a fade.
