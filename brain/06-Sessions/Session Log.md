@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: H-833 owner-side hiding and Collection Select mode (builder, `claude/competent-neumann-676854`)
+
+- Built `users/{uid}/state/sharing` end to end (store, sync area with tombstones, merge, push by FieldPath, rules in a separate H-833 block, index exemptions), pure helpers in repo-root `shared/sharing.ts`, Hide from friends on decks, folders and cards (card dialog, card-level) with Undo and owner marks, and Collection Select mode (Hide / Show, Move to…, Remove from collection as one write set).
+- Spec over brief: the mark reads "Hidden from friends", hide and show have Undo (FRND-046), the folder hide is a ⋮ item (FRND-042), the card control is a button. Decks list shows the mark only (a tile is one link).
+- Checks: lint pass, build pass, unit 2213/2213, rules 121/121 (JDK 21). Screenshots: `brain/04-UI/screenshots/H-833/`. Not pushed; H-833 not set to done.
+
 ## 2026-12-04: Brain sync after the Redesign B merge (H-828, `loop/H-828-brain-redesign-sync`)
 
 - RJ merged PR #172 and asked for the specs to match. spec-writer (Sonnet) swept the live brain: SPEC-010 0.26.1 (Sign in, theme and account wording at the sidebar foot above 40rem; 23(b) copy still open), SPEC-005 0.35.1, SPEC-016 0.1.10, SPEC-017 0.1.2 (branch wording now `dev`), Spec Index, ADR-0011 (still `proposed`), API Contracts, Design Direction (old bullets marked superseded), UI Index (App shell row), Current State (Wishlist listed as a section). Text only; dated briefs, reviews and validation notes left as records.
