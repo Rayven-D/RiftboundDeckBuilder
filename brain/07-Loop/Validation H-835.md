@@ -55,3 +55,22 @@ date: 2026-12-04
 - TRADE-100 is cited only as the start of the Summary range "TRADE-100…109"; section H starts at TRADE-101.
 - H-840 and H-841 Accept checks pass; they stay `todo` on the board because this run's overall verdict is FAIL.
 - H-842 was taken from next_id 839 on this branch (the base branch is at 837); check for a collision when merging the board.
+
+## Retry 3
+
+2026-12-04 · H-835 (retry 3, with H-842) · FAIL · checks run: Accept (testable IDs, RJ labels vs [[Brief H-830 Friends and Trades]] §0/§2.4/§7.3/§7.6/§11 and the relayed decisions, SPEC-018 / ADR-0012 consistency, V-009), H-842 Accept, L-011 (all 33 requirements with an *RJ* / *RJ-approved* label, clause by clause, plus the Summary, "RJ decided" and Open questions), L-001, L-004, L-010 (no write rule changed since retry 2), V-009 (wikilinks, ACs with Given/When/Then (`grep -c Given`: 23 lines), every cited TRADE ID defined), CRLF; V-005 / L-003 / L-007 SKIPPED (no code built yet, H-834); V-006 n/a (no research note changed); V-008, V-010, V-011, V-012 SKIPPED (no code or data changed) · failures:
+- over-claim · L-011 · TRADE-019 and TRADE-110 · expected every clause beyond the cited RJ words / Plan text named *default, proposed* (the spec's Source key); actual: TRADE-019 (*RJ*: "On deny, they can counter ...") states the page title "Counter `<friend>`'s trade" and the `/counter` route (brief §7.6 / §3) without naming them; TRADE-110 states "It also feeds the open lists (TRADE-111) and TRADE-103" (one listener for badge and lists), which the Plan's badge listener doesn't say and the label doesn't name → H-850
+- spec-drift · L-011 · one-sided "either way" · expected one source for "either side may send nothing"; actual: "RJ decided" (One-sided trades) says the reading "either side may send nothing, never both, ... a One-sided label shows everywhere" is *default, proposed*, while the Summary ("**One-sided trades go both ways** (RJ: ...)"), TRADE-019 ("one-sided counters", *RJ*), TRADE-034 (only "never both" and "always marked" default) and Open question 1 ("*Answered by RJ*: one-sided trades go both ways"; only the encoding and error codes default, "never both" not named) treat it as RJ's → H-851
+
+## What passed (retry 3)
+- **H-842 Accept (board row):** TRADE-110a now labels *RJ* only for RJ's §11.16 words and the relayed View trades → `/friends/trades`; *RJ-approved (brief §11.22, §11.23)* only for (a) which trades count, (b) once after a sign-in / once per app session and (e) no friend requests; the `info` kind, View trades closing the notice, the Dismiss button, the count ≥ 1 and the wait for the first result, (c), (d), (e)'s "badge covers them" and (f) are *default, proposed* (brief §2.4). Each checked against the brief §2.4 and §11.22 / §11.23 text.
+- **L-011, clean labels:** TRADE-001…005, 010…015, 030, 032…035, 037, 060…064, 080, 081, 090…094, 099, 110a and 130 name every clause beyond the cited words; TRADE-014a's copy matches the §7.3 table line by line ("yep loks good"); TRADE-004 (c) quotes only RJ's §11.9 words; §11.3, §11.4, §11.5, §11.10, §11.11, §11.17, §11.22–24 citations match the brief's item text; the Plan labels (TRADE-050, 052, 055, 090, 110, 012) match Plan lines 39–43, 68–69.
+- **Pins (L-001, L-004):** SPEC-019 0.1.3 in frontmatter and the Spec Index; SPEC-001 0.4.2, SPEC-003 0.19.4, SPEC-007 0.23.1, SPEC-010 0.26.1, SPEC-015 0.2.5, SPEC-016 0.1.10 equal the index; no other note pins a SPEC-019 version. SPEC-018 and ADR-0012 absent on this branch (expected; not failed).
+- **V-009:** every TRADE ID cited is defined; wikilinks resolve except [[Friends and Visibility]] (H-829, accepted); ACs Given/When/Then; new AC (TRADE-015 variant) is Given/When/Then.
+- **CRLF:** Trades.md, Spec Index.md, the board and this note are CRLF in the working tree.
+
+## Notes (retry 3, not failures)
+- H-842's board Accept passes, but it stays `todo` because this run's overall verdict is FAIL (same as H-840 / H-841 in retry 2).
+- TRADE-091 says "Locked decks and unreadable decks are never touched" under an *RJ-approved default* label; "unreadable" is TRADE-080's *default, proposed* case restated, so not failed here; naming it would make the label exact.
+- TRADE-099's "The caller's own lines include counts" is read as part of "listing every short line" (*default, proposed*).
+- `brain/07-Loop/Validator Lessons.md` is LF in the working tree (`w/lf`); not changed by this item.
