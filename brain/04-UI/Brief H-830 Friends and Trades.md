@@ -416,7 +416,7 @@ RJ (chat, 2026-12-04): "a trade can always be completely one sided. it just has 
 | Accept confirm (§7.5), first line of the body | — · "Rj sends nothing back. 2 cards leave your collection." | — · "A gift: 2 cards arrive in your Card Inbox and nothing leaves your collection." |
 | The empty column on the trade page | "Nothing" with the `redeem` icon, never a blank panel | same |
 
-  The words differ by direction on purpose: a gift to you is good news, a request with nothing back asks something of you, and both say so plainly (*default, proposed* copy, under RJ's rule).
+  The words differ by direction on purpose: a gift to you is good news, a request with nothing back asks something of you, and both say so plainly (copy approved by RJ, chat, 2026-12-04: "yep loks good").
 - **Ask for this card** (§5.2) opens a trade with Sending empty and **I send nothing unticked**, so you choose to offer something or tick the box.
 
 ### 7.4 Review and Send
@@ -521,7 +521,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 7. **Hiding a card hides every printing of it** (proposed; hiding one printing while another shows still tells friends you own the card), or each printing separately.
 8. **Hide a deck from the More actions menu** (proposed), or an eye toggle next to the lock in the title row.
 9. **RJ decided (2026-12-04):** "Ask for this card" and copying a deck list are in (§5.2, §5.4, §7.8).
-10. **The gift box wording:** "Ana sends nothing (a gift)". Ticking it empties Receiving and unticking brings the cards back (approved). **Extended by RJ (2026-12-04):** "a trade can always be completely one sided. it just has to be clear to both parties": a matching "I send nothing" box in Sending and the One-sided labels (§7.3; copy *default, proposed*).
+10. **The gift box wording:** "Ana sends nothing (a gift)". Ticking it empties Receiving and unticking brings the cards back (approved). **Extended by RJ (2026-12-04):** "a trade can always be completely one sided. it just has to be clear to both parties": a matching "I send nothing" box in Sending and the One-sided labels (§7.3; copy approved by RJ the same day).
 11. **The trade screen is a full page with a Review dialog** (proposed); phones stack the columns with a sticky bar (proposed), rather than switching between them.
 12. **"2 Owned by you"** keeps RJ's capital O as written. Sentence case would be "2 owned by you".
 13. **If Ana already sent you a request** and you add her, you become friends at once (proposed).
