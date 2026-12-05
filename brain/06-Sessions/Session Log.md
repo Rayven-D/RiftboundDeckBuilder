@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-04: Brain sync after the Redesign B merge (H-828, `loop/H-828-brain-redesign-sync`)
+
+- RJ merged PR #172 and asked for the specs to match. spec-writer (Sonnet) swept the live brain: SPEC-010 0.26.1 (Sign in, theme and account wording at the sidebar foot above 40rem; 23(b) copy still open), SPEC-005 0.35.1, SPEC-016 0.1.10, SPEC-017 0.1.2 (branch wording now `dev`), Spec Index, ADR-0011 (still `proposed`), API Contracts, Design Direction (old bullets marked superseded), UI Index (App shell row), Current State (Wishlist listed as a section). Text only; dated briefs, reviews and validation notes left as records.
+- Left: the `web/src/app/app.html` comment still says the rail runs 40 to 64rem; the code uses 80rem (comment only).
+
 ## 2026-12-04: Workspace redesign, three options to Redesign B (orchestrator, `loop/H-820-workspace-redesign`)
 
 - RJ asked for a professional enterprise look with smooth ease-out motion; three sessions built A (crisp), B (workspace) and C (premium) on their own branches. RJ picked B's sidebar and breadcrumbs with C's roundness, then iterated: uniform borders, a 10 px control corner, Sign in and theme at the foot of the sidebar, icon-only Collapse.

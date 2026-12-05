@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-017
-version: 0.1.1
+version: 0.1.2
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
 pins: "SPEC-004 0.8, SPEC-005 0.35, SPEC-006 0.26.1, SPEC-007 0.23.1, SPEC-010 0.26, SPEC-015 0.2.5, SPEC-016 0.1.9"
@@ -133,7 +133,8 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 6. **Wording** of every heading and line in section C is *default, proposed*; RJ may rewrite.
 
 ## Changelog
-- 0.1.1 (Redesign B, 2026-12-04; text only, documents the build on `claude/redesign-b-workspace-e9224f`; no RJ decision; every value *default, proposed*): new **HOME-013** (the hero note's place on phones); the Home content, order, buttons and copy are unchanged, and Home inherits the new shell ([[Accounts and Sync]] SYNC-164 to SYNC-166: left sidebar and breadcrumbs above 40rem), type (headline weight 700) and corners. Open for RJ (Redesign B Open question 3): keep the marketing-style hero inside the workspace, or turn Home into a dashboard for signed-in users later; HOME-003 (same Home for everyone) stands. Pin SPEC-010 0.26.
+- 0.1.2 (2026-12-04, patch, text only, brain sync after PR #172 merged into `dev`; no requirement changed): the 0.1.1 line below now says the build is on `dev`, not on a branch.
+- 0.1.1 (Redesign B, 2026-12-04; text only, documents the build, on `dev` since 2026-12-04, PR #172; no RJ decision; every value *default, proposed*): new **HOME-013** (the hero note's place on phones); the Home content, order, buttons and copy are unchanged, and Home inherits the new shell ([[Accounts and Sync]] SYNC-164 to SYNC-166: left sidebar and breadcrumbs above 40rem), type (headline weight 700) and corners. Open for RJ (Redesign B Open question 3): keep the marketing-style hero inside the workspace, or turn Home into a dashboard for signed-in users later; HOME-003 (same Home for everyone) stands. Pin SPEC-010 0.26.
 - Pin-only fix 2026-12-03 (H-813; no version bump, no requirement change): `pins:` SPEC-005 0.33 (was 0.32.5), SPEC-015 0.2.5 (was 0.2.4) and SPEC-016 0.1.7 (was 0.1.6; pin-only versions, H-812). SPEC-005 0.33 changed OWN-110 (h), OWN-160 (f), new OWN-162 and ACs 87 to 89 (clicks during the Card / List, theme and Decks-list fades); this spec cites none of them (it cites OWN-156, OWN-158 and the showcase components, unchanged).
 - Pin-only fix 2026-12-03 (H-810, H-807; no version bump, no requirement change): `pins:` SPEC-005 0.32.5 (the new OWN-110 (h) and OWN-160 (f) are about the Deck detail section bar, not the Home showcase), SPEC-015 0.2.4, SPEC-016 0.1.6 (pin-only versions).
 - 0.1 (2026-12-01, H-785): first draft. RJ's words and picks of 2026-12-01 ([[UI Redesign Review 2026-12-01]], RJ's picks block): the Home showcase topics, tournament content at the bottom, the whole top 10 including R-40, R-42 "Same showcase for all". Everything else *default, proposed*. Build: H-787 (Home, R-40). Companion changes: [[Your Decks Ownership View]] 0.30 (OWN-156 to OWN-158), [[Deck Import]] 0.26 (DECK-001), [[My Collection]] 0.23 (COLL-121, COLL-122).

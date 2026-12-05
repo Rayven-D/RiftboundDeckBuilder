@@ -8,7 +8,7 @@ updated: 2026-12-04
 
 ## Product (ADR-0006)
 
-Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**, and a home page at `/`. Account menu: username with Change username, Theme per device, Delete account and data, Sign out; on desktop it sits at the foot of the left sidebar with the theme toggle (RJ 2026-12-04, [[ADR-0011 Workspace Redesign]]), on phones in the bottom tab bar.
+Product name: **Rift Builder**. Sections: **Decks**, **Collection**, **Wishlist**, **Tournaments** (the left sidebar's items on desktop, the bottom tabs on phones), and a home page at `/`. Account menu: username with Change username, Theme per device, Delete account and data, Sign out; on desktop it sits at the foot of the left sidebar with the theme toggle (RJ 2026-12-04, [[ADR-0011 Workspace Redesign]]), on phones in the bottom tab bar.
 Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]]): collection import is **"Add to your collection"** (FAB on Collection), deck import is **"Import deck"** (Decks); `/import` is removed. Username 20 characters, no emoji. RJ to confirm the defaults in **H-185**.
 - **Collection:** cards the user owns, from **Owned Cards Import**. Every printing is its own entry with a count badge. Tags go on printings, and a tag can be marked "exclude from decks". Default order is set → collector number.
 - **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards are grouped by name and expand to show owned printings. Decks and Collection folders hold **physical copies** (SPEC-015, replaced the shared pool 2026-11-28); a lock freezes a deck's cards (per-deck locks).
@@ -65,7 +65,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Redesign B (2026-12-04, orchestrator, PR into `dev`, RJ merges):** H-820 build and H-821 spec pass done. Next: H-823 (filled nav icons, spec-writer), H-824 ("Search cards" on phones, spec-writer).
+**Redesign B (2026-12-04):** merged into `dev` (PR #172); H-820 build, H-821 spec pass and H-828 brain sync after the merge done. Next: H-823 (filled nav icons, spec-writer), H-824 ("Search cards" on phones, spec-writer).
 **Board run 2026-12-04 (`loop/board-2026-12-03-2337`, PR into `dev`, RJ merges):** H-815, H-816, H-819 (SPEC-005 0.34, SPEC-016 0.1.8) and H-817, H-818 (card-sheet e2e cause found and fixed; long-username tab test) done. No actionable agent items are left: the rest wait on RJ or on H-020 (live Riot payload).
 
 ## Biggest unknowns
