@@ -49,3 +49,25 @@ Owner-side hiding (`state/sharing`, FRND-040…047), Hide controls, owner marks,
 - `aria-describedby` on the aria-disabled Move / Remove buttons is in the template (`sel-move-reason`, `sel-remove-reason`) but tests only check `title`.
 - FRND-045 (d) "Add another copy" is still not built (as in run 1).
 - AC 13's `{ h: false, t }` tombstone is the sync log's deleted stamp on the wire ([[API Contracts]] sharing log); the page tests check the log stamp, the push is covered by `sync-engine-sharing.spec.ts`.
+
+## Retry 2 (2026-12-05)
+
+2026-12-05 · H-833 (with H-870, H-872) · PASS · V-008 (lint, build, unit), test:rules, V-010, V-011, V-012, L-002, L-003, L-007, L-013 (real-browser probe) · no failures. H-833 try 3 PASS, H-870 try 2 PASS, H-872 try 1 PASS.
+
+**Checks run** (HEAD 833abbd, diff base `origin/loop/H-829-friends-trades`, 71 files)
+- V-008 web: `npm run lint` all files pass (exit 0); `npm run build` exit 0; `npm test -- --watch=false` 151 files, 2225/2225 pass, exit 0 (2224 in retry 1, plus the H-872 test).
+- L-002: unit output has 0 `NG0` codes and 0 unhandled errors.
+- test:rules (JDK 21.0.13, default ports free): 10 files, 121/121 pass.
+- V-010 (no metagame terms in added `web/src` lines), V-011 (0 Firebase imports outside `core/sync/adapters/`), V-012 (`RGAPI-` only in brain notes that describe the check; `.env` ignored): pass.
+- L-003 / L-007: `collection-page.spec.ts` names SPEC-007 AC 54 (four tests), AC 55, AC 56, and SPEC-015 AC 23 on the COPY-024 (b) Remove test; FRND-040…047, COLL-118, COPY-024, SYNC-172 in unit specs and SYNC-171 in `rules-tests/sharing.test.ts` and `indexes.test.ts`.
+- H-872 unit test "H-872 / COLL-118 (b)": outside Select mode key-down and key-up Space are not `defaultPrevented`, also after leaving Select mode; in Select mode key-up Space is. Passes.
+- L-013 real-browser probe (Playwright, Chromium 1440, Large test set, Firebase blocked, temp spec on port 4311, deleted afterwards), on `/collection?in=none`: fresh page Space, Enter and click each open the card dialog (1 dialog each); in Select mode Space toggles the focused check box once (`aria-checked` true, then false), click toggles, 0 dialogs; Escape leaves Select mode (role removed); after leaving, Space, Enter and click each open the dialog again (1 each). Console errors: only 3 `net::ERR_FAILED` from the blocked Firebase requests.
+- L-013 scope: the only key handlers added in the diff are the tile's `keydown.space` / `keyup.space`; the other added `(click)` bindings call methods returning nothing.
+
+**Failures**
+- none
+
+**Notes**
+- FRND-045 (d) "Add another copy" is still not built (as in run 1 and retry 1).
+- `aria-describedby` on the aria-disabled Move / Remove buttons is still checked only through `title` in tests (as in retry 1; not an Accept item).
+- No accessibility or design-critique skill run: the one UI change since retry 1 is the Space key-up handler, checked in the real browser above.
