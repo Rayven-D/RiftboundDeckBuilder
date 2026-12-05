@@ -1,12 +1,12 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.5
-status: approved   # RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved")
-spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2)"
+version: 0.6
+status: review   # 0.6 (H-829, friends) NEEDS RJ APPROVAL; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.27)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249
-as_of: 2026-11-25
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829
+as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
 
@@ -16,6 +16,11 @@ as_of: 2026-11-25
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.6 (2026-12-04, H-829; NEEDS RJ APPROVAL, not approved):** friends, unique usernames and server functions
+  ([[Accounts and Sync]] SYNC-174, [[Friends and Visibility]], [[ADR-0012 Cloud Functions and Friends]]). The changed
+  paragraphs are in **"Proposed 0.6 changes"** below; the approved 0.5 page text above them is left as it is until RJ
+  approves, then the builder swaps the paragraphs in. Every wording is *default, proposed*. The trades sentences follow
+  [[Trades]] (SPEC-019, H-835, written in parallel) and must be checked against it before RJ's read.
 - **0.5 (2026-11-30, H-725; RJ 2026-11-30, chat: the Delete account dialog and this line name folders and the
   wishlist):** the "Delete everything" line under "Your choices" now reads "the collection, folders, tags, decks, locks
   and wishlist". The word order is *default, proposed*; no other sentence changed, and RJ's 0.4 approval (H-182)
@@ -58,6 +63,7 @@ as_of: 2026-11-25
 | Item | State |
 |---|---|
 | Text approved by RJ | **approved 2026-11-25** (version 0.4; RJ in chat: "yes, mark the privacy notice approved"; recorded by the orchestrator at his request, H-182) |
+| **0.6 friends text (H-829)** | **needs RJ approval** (not approved). No build that lets users send friend requests, view friends or trade goes to production before RJ approves it and the built notice carries it (SPEC-010 SYNC-174). No script checks this approval: `check:privacy-release` only fails while `[set on release` is in the built notice file, and the build check only fails on `[RJ` or `[builder` |
 | RJ-supplied blanks | **none left** (H-182 answers applied, 0.3); the page text has no image-host blank either (H-208): that line is added only if a build loads card images from a third-party host (SYNC-103 item 9, release condition below) |
 | Card-image host line | **not in the text; a manual release step, no automated check** (AC 70, SYNC-103 item 9). If any card image is loaded from a host other than Rift Builder's own hosting, the notice must name that host (see "Not in this text on purpose") and RJ re-approves before that build ships; the source is undecided until H-020 |
 | Release-day date | `[set on release: date dev → main ships sign-in]` stays until the release step replaces it with the real date (effective and last-updated) |
@@ -192,6 +198,56 @@ new page).
 `riftbuilder.support@gmail.com`
 
 ---
+
+## Proposed 0.6 changes (H-829, friends; NEEDS RJ APPROVAL)
+Each block replaces or adds to the named section of the page text above. Unchanged sections are not repeated. No Google
+product is named (SYNC-103 v0.17.2; AC 66). When the builder applies it, "Last updated" becomes
+`[set on release: date dev → main ships friends]` (SYNC-174 (c)); "Effective" stays.
+
+**What we store**, replace the username bullet and add four bullets after the decks bullet:
+- your username, the name you choose. Each username belongs to one account. Your friends see it, and so does anyone
+  you send a friend request to or who sends you one;
+- your friends list and your friend requests (who you asked, and who asked you);
+- what you chose to hide from friends (decks, folders and cards);
+- trades you propose, receive, accept or decline with a friend: the cards in them and their status.
+
+**Why we use it**, replace the first sentence:
+To run your account, keep your collection, tags, decks and locks in sync across your devices, show your collection,
+decks and wishlist to the friends you accept, carry out the trades you and a friend agree to, keep the service secure,
+and delete your data when you ask. We do not use it for marketing and we do not sell it.
+
+**Who receives it**, replace the paragraph:
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some
+features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and
+write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who
+can read it". No one else receives it, and no one buys it.
+
+**Who can read it**, replace the paragraph:
+You can read all of your data through the app. **Your friends can see your collection, your decks (with which copies
+each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.**
+Everything is visible to your friends until you hide it. Friends never see your email address, your tags, your deck
+notes or your deck history. People who are not your friends see none of your collection, decks or wishlist; someone who
+types your exact username can send you a friend request, and you decide whether to accept it. We do not look at anyone's
+collection or decks. The project owner can technically open the database as an administrator; we only do so to fix a
+problem or when you ask.
+
+**Do Not Track and Global Privacy Control**, replace the first sentence:
+We do not track you across websites or over time, and we do not sell your data or share it, other than showing it to
+the friends you accept, so there is nothing to opt out of.
+
+**How long we keep it**, add:
+A friendship ends when either of you removes the other or deletes their account; then neither sees the other's data.
+
+**Your choices**, replace the list:
+- Change what you store in the app at any time.
+- Hide decks, folders or single cards from your friends, and remove a friend, at any time.
+- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This
+  deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username
+  saved in it, on every device, and cancels your open trades.
+- For anything else, write to `riftbuilder.support@gmail.com`.
+
+**Not decided here, check with [[Trades]] (SPEC-019) before RJ's read:** whether a finished trade stays in the other
+friend's trade history after one of you deletes the account; if it does, "How long we keep it" needs one sentence saying so.
 
 ## Sign-in dialog age line (SYNC-104 f)
 "For ages 16 and over." and the link "Privacy notice" under the form.
