@@ -105,3 +105,6 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-04 | H-835 | spec-writer | opus | FAIL | try 3 | over-claim, spec-drift | L-011 |
 | 2026-12-04 | H-835 | spec-writer | opus | PASS | try 4 | — | — |
 | 2026-12-05 | H-833 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-05 | H-833 | builder | opus | FAIL | try 2 | runtime | — |
+| 2026-12-05 | H-870 | builder | opus | FAIL | try 1 | runtime | — |
+| 2026-12-05 | H-871 | builder | opus | PASS | try 1 | — | — |

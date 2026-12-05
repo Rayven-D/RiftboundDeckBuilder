@@ -27,3 +27,25 @@ Owner-side hiding (`state/sharing`, FRND-040…047), Hide controls, owner marks,
 - FRND-045 (d) "Add another copy": that control is not built yet (`tournaments-page.ts`), so nothing to wire.
 - SPEC-015 AC 23 is covered in substance by `copies-places.spec.ts` "COPY-024 (b) / COLL-118 (i) …" but the title does not name AC 23 (folded into H-870).
 - No accessibility or design-critique skill run: the a11y items checked were by code and test (role=checkbox, aria-checked, aria-disabled with reasons, 44 px phone icon buttons tested).
+
+## Retry 1 (2026-12-05)
+
+2026-12-05 · H-833 (with H-870, H-871) · FAIL · V-008 (lint, build, unit), test:rules, V-010, V-011, V-012, L-002, L-003, L-007, real-browser probe · 1 runtime failure (H-872). H-871 PASS; H-870 tests PASS but its `collection-tile.ts` change causes the failure.
+
+**Checks run**
+- V-008 web: `npm run lint` all files pass; `npm run build` exit 0; `npm test -- --watch=false` 151 files, 2224/2224 pass, exit 0 (2213 in run 1, plus 11 new tests).
+- L-002: unit output has 0 `NG0` codes and 0 unhandled errors (only jsdom's "Not implemented: scrollTo").
+- test:rules (JDK 21.0.13, default ports free this time): 10 files, 121/121 pass.
+- V-010 (no metagame terms in added lines), V-011 (no Firebase imports outside adapters), V-012 (`RGAPI-` only in brain docs that describe the check): pass.
+- L-003 / L-007, H-870: `collection-page.spec.ts` now names SPEC-007 AC 54 (Done + `aria-pressed`, exact name "Select <name>, <printing>", Space, Escape / Cancel / rail switch, search deselect, Move to... ends Select mode), AC 55 (Remove Cancel writes nothing and keeps the selection), AC 56 (In decks: Hide enabled, Move / Remove `aria-disabled` with the reason, a press does nothing). SPEC-015 AC 23 is named on the page's COPY-024 (b) Remove test.
+- L-003 / L-007, H-871: FRND-045 (a) / SPEC-018 AC 13 in `deck-detail.spec.ts` (entry kept during the Undo window, tombstoned in the log when it ends; Undo keeps it hidden); FRND-045 (b) in `collection-page.spec.ts` (folder delete tombstones, folder Undo restores and re-hides); FRND-045 (d) in `deck-history.spec.ts` (fork of a hidden deck starts hidden, of a visible one does not).
+- Real-browser probe (Playwright, Chromium, Large test set, temp spec on port 4310, deleted afterwards): in Select mode Space on a focused check box toggles it once (checked, then unchecked), no dialog opens, Escape leaves Select mode. Outside Select mode see failure 1.
+
+**Failures**
+1. runtime / a11y (keyboard) · Space on a focused Collection tile outside Select mode · expected: the card dialog opens (as Enter and click do; at commit 7cd031e Space opened it: 1 dialog) · actual at HEAD 8a4c519: no dialog (0), on a fresh page and after leaving Select mode; Enter and click still open it. Cause: `collection-tile.ts` `(keyup.space)="selecting() && $event.preventDefault()"` evaluates to `false` when not selecting, and Angular calls `preventDefault()` when a listener returns `false`, so the button's native key-up click is cancelled. The unit test only checks Select mode. → H-872
+
+**Notes**
+- SPEC-015 AC 23's "Card Inbox and Jinx Aggro still hold their copies" and "a failed write changes nothing" are tested in `copies-places.spec.ts` (COPY-024 (b) titles without "AC 23"); the page test names AC 23. Together they cover it.
+- `aria-describedby` on the aria-disabled Move / Remove buttons is in the template (`sel-move-reason`, `sel-remove-reason`) but tests only check `title`.
+- FRND-045 (d) "Add another copy" is still not built (as in run 1).
+- AC 13's `{ h: false, t }` tombstone is the sync log's deleted stamp on the wire ([[API Contracts]] sharing log); the page tests check the log stamp, the push is covered by `sync-engine-sharing.spec.ts`.
