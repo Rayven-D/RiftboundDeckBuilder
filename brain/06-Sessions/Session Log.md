@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: H-833 owner-side hiding and Collection Select mode (builder, `claude/competent-neumann-676854`)
+
+- Built `users/{uid}/state/sharing` end to end (store, sync area with tombstones, merge, push by FieldPath, rules in a separate H-833 block, index exemptions), pure helpers in repo-root `shared/sharing.ts`, Hide from friends on decks, folders and cards (card dialog, card-level) with Undo and owner marks, and Collection Select mode (Hide / Show, Move to…, Remove from collection as one write set).
+- Spec over brief: the mark reads "Hidden from friends", hide and show have Undo (FRND-046), the folder hide is a ⋮ item (FRND-042), the card control is a button. Decks list shows the mark only (a tile is one link).
+- Checks: lint pass, build pass, unit 2213/2213, rules 121/121 (JDK 21). Screenshots: `brain/04-UI/screenshots/H-833/`. Not pushed; H-833 not set to done.
+
 ## 2026-12-05: Friends (H-832, builder, worktree `claude/nice-curie-5cb4dc`)
 
 - Built SPEC-018 FRND-001…005, 010…016, 020…027, 090…092 hooks: six callables (`functions/src/friends.ts`), rules for `friendRequests/`, `users/{uid}/friends/`, `rateLimits/`; `/friends` and `/friends/trades` (Trades = empty state until H-834), Add friend dialog, requests, friends list, Remove friend, the sidebar Friends item with the red badge, the phone account-menu item (4 dividers) and the active account tab; account deletion step 2b (`deleteSocialData`, releases the username).

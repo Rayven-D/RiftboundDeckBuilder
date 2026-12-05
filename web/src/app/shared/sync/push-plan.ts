@@ -3,7 +3,10 @@ import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, Stor
 import type { LocalSnapshot } from './merge';
 import { deckToDoc } from './merge';
 import { deckChangeTime } from './stamp';
-import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, removePending } from './sync-log';
+import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, parseSharingLogKey, removePending } from './sync-log';
+import type { SharingKind } from './sync-log';
+import { SHARING_CAPS } from '@shared/sharing';
+import type { HiddenEntry } from '@shared/sharing';
 import { parsePlacementKey } from './sync-types';
 import type {
   CloudAssignment,
@@ -41,7 +44,7 @@ export const LIVE_FOLDER_CAP = 100;
 /** SYNC-017 v0.22: a `state/locks` key of an older shape (v0.18 `<deckId>|<cardKey>` or pre-v0.18 `<deckId>`). */
 const oldLockKey = (key: string) => parseLockKey(key).shape !== 'v3';
 
-type MapDoc = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
+type MapDoc = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'sharing';
 
 export interface PlannedItem {
   list: PendingList;
@@ -88,7 +91,7 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
   const plan: PushPlan = {
     changes: {},
     items: {},
-    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [], sharing: [] },
     tooLarge: [],
     empty: true,
   };
@@ -304,6 +307,45 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
     }
   }
 
+  // ---- Sharing (SYNC-172, H-833): one FieldPath per changed hide setting, in three maps of one document ----
+  const sharingArea = local.sharing ?? null;
+  if (sharingArea !== 'unreadable' && !ro.has('sharing')) {
+    const keys = pendingOf('sharing');
+    if (keys.length) {
+      const replace = !log.cloudDocs.includes('sharing');
+      const all = log.sharing ?? {};
+      const part = (kind: SharingKind) => {
+        const entries = Object.fromEntries(Object.entries(all).filter(([k]) => parseSharingLogKey(k)?.kind === kind));
+        const ks = replace ? Object.keys(entries) : keys.filter((k) => k in entries);
+        return { entries, ks };
+      };
+      const value = (_k: string, e: ItemStamp): HiddenEntry => ({ h: !e.deleted, t: e.t });
+      // A tombstone (`h: false`) is a value here, not a deletion: an expired one is purged with deleteField().
+      const plans = (['d', 'f', 'c'] as const).map((kind) => {
+        const { entries, ks } = part(kind);
+        const cap = SHARING_CAPS[kind === 'd' ? 'hiddenDecks' : kind === 'f' ? 'hiddenFolders' : 'hiddenCards'];
+        return planMap('sharing', 'sharing', entries, ks, cap, now, plan, value);
+      });
+      const strip = (o: Record<string, unknown> | undefined) =>
+        Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k.slice(2), v])) as Record<string, HiddenEntry>;
+      const stripKeys = (ks: string[] | undefined) => (ks ?? []).map((k) => k.slice(2));
+      if (plans.some((p) => p)) {
+        plan.changes.sharing = {
+          replace,
+          updatedAt: Math.max(0, ...plans.map((p) => p?.updatedAt ?? 0)) || now,
+          hiddenDecks: strip(plans[0]?.values),
+          hiddenFolders: strip(plans[1]?.values),
+          hiddenCards: strip(plans[2]?.values),
+          purgeDecks: replace ? [] : stripKeys(plans[0]?.purge),
+          purgeFolders: replace ? [] : stripKeys(plans[1]?.purge),
+          purgeCards: replace ? [] : stripKeys(plans[2]?.purge),
+        };
+        plan.empty = false;
+      }
+    }
+  }
+
+
   return plan;
 }
 
@@ -316,7 +358,7 @@ export function planAccountPush(account: NonNullable<PushChanges['account']>): P
   return {
     changes: { account },
     items: {},
-    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [] },
+    purged: { collection: [], tags: [], locks: [], folders: [], wishlist: [], sharing: [] },
     tooLarge: [],
     empty: false,
   };
@@ -495,7 +537,7 @@ export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: Pu
     for (const item of items) if (currentStamp(next, item) === item.t) removePending(next, item.list, item.key);
     if (ref === 'collection') delete next.pending.collectionReplace;
   }
-  for (const doc of ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const) {
+  for (const doc of ['collection', 'tags', 'locks', 'folders', 'wishlist', 'sharing'] as const) {
     if (!ok(doc)) continue;
     for (const item of plan.purged[doc]) {
       if (currentStamp(next, item) !== item.t) continue;

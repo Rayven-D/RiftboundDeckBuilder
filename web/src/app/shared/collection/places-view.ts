@@ -142,18 +142,25 @@ export interface RailRow {
   /** A folder not used for decks shows the `block` glyph (COPY-075). */
   readonly notForDecks: boolean;
   readonly folder: boolean;
-  /** Accessible name: "Main binder, 612 copies" (+ ", not used for decks"). */
+  /** H-833 SPEC-018 FRND-042: a folder hidden from friends shows the `visibility_off` glyph. Optional (absent = no). */
+  readonly hidden?: boolean;
+  /** Accessible name: "Main binder, 612 copies" (+ ", not used for decks") (+ ", hidden from friends", H-833). */
   readonly label: string;
 }
 
-const railLabel = (name: string, count: number, notForDecks: boolean): string =>
-  `${name}, ${copiesText(count)}${notForDecks ? ', not used for decks' : ''}`;
+const railLabel = (name: string, count: number, notForDecks: boolean, hidden = false): string =>
+  `${name}, ${copiesText(count)}${notForDecks ? ', not used for decks' : ''}${hidden ? ', hidden from friends' : ''}`;
 
 /**
  * Master collection · Card Inbox · In decks · each folder in folder order (COPY-009 (c), COPY-014). While the folders
  * can't be read (`places` null), only Master (COLL-119).
  */
-export function railRows(masterCopies: number, places: PlacesView | null, folders: readonly Folder[] | null): RailRow[] {
+export function railRows(
+  masterCopies: number,
+  places: PlacesView | null,
+  folders: readonly Folder[] | null,
+  hiddenFolders: ReadonlySet<string> = new Set(),
+): RailRow[] {
   const rows: RailRow[] = [
     { sel: MASTER, icon: 'stacks', name: MASTER_NAME, count: masterCopies, notForDecks: false, folder: false, label: railLabel(MASTER_NAME, masterCopies, false) },
   ];
@@ -173,7 +180,8 @@ export function railRows(masterCopies: number, places: PlacesView | null, folder
       count: n,
       notForDecks: !f.useForDecks,
       folder: true,
-      label: railLabel(f.name, n, !f.useForDecks),
+      hidden: hiddenFolders.has(f.id),
+      label: railLabel(f.name, n, !f.useForDecks, hiddenFolders.has(f.id)),
     });
   }
   return rows;

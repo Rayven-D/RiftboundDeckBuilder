@@ -1,5 +1,13 @@
 import { deckLockKey } from '../storage/records';
-import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, StoredWishlist, UserDeck } from '../storage/records';
+import type {
+  StoredCollection,
+  StoredDeckLocks,
+  StoredFolders,
+  StoredSharing,
+  StoredTags,
+  StoredWishlist,
+  UserDeck,
+} from '../storage/records';
 import {
   PendingList,
   addPending,
@@ -17,6 +25,8 @@ import {
   removePending,
   unreject,
   DECK_UNDO_MS,
+  SHARING_HIDDEN_HASH,
+  sharingLogKey,
 } from './sync-log';
 import { placementKey } from './sync-types';
 import type { AnyStoredLocks, ItemStamp, LockStamp, Ms, StoredSyncLog } from './sync-types';
@@ -170,6 +180,34 @@ export function reconcileFolders(log: StoredSyncLog, record: StoredFolders | nul
 export function reconcileWishlist(log: StoredSyncLog, record: StoredWishlist | null): StoredSyncLog {
   if (!record || record.updatedAt === (log.recordUpdatedAt.wishlist ?? null)) return log;
   return stampWishlist(log, record, baseTime(record.updatedAt));
+}
+
+/** SYNC-172 (H-833): the log keys of every hidden item of a sharing record (`h: true` only; the rest is visible). */
+export function sharingHashes(record: StoredSharing): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (kind: 'd' | 'f' | 'c', map: StoredSharing['hiddenDecks']) => {
+    for (const [k, e] of Object.entries(map ?? {})) if (e?.h === true) out[sharingLogKey(kind, k)] = SHARING_HIDDEN_HASH;
+  };
+  add('d', record.hiddenDecks);
+  add('f', record.hiddenFolders);
+  add('c', record.hiddenCards);
+  return out;
+}
+
+/**
+ * SYNC-031 / SYNC-172 (H-833): a user save of the sharing record. Each hide setting is stamped on its own: a newly
+ * hidden item is a pending live stamp; an item no longer hidden is a pending tombstone (`{ h: false, t }` in the cloud).
+ */
+export function stampSharing(log: StoredSyncLog, record: StoredSharing, now: Ms): StoredSyncLog {
+  const next = cloneLog(log);
+  stampItems(next, 'sharing', sharingHashes(record), now);
+  next.recordUpdatedAt.sharing = record.updatedAt;
+  return next;
+}
+
+export function reconcileSharing(log: StoredSyncLog, record: StoredSharing | null): StoredSyncLog {
+  if (!record || record.updatedAt === (log.recordUpdatedAt.sharing ?? null)) return log;
+  return stampSharing(log, record, baseTime(record.updatedAt));
 }
 
 const baseTime = (iso: string): Ms => {

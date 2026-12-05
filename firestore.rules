@@ -11,6 +11,7 @@ rules_version = '2';
 //   users/{uid}/state/locks        { locks: map }
 //   users/{uid}/state/folders      { folders: map, placements: map, copiesMigratedAt } (v0.22, SYNC-020)
 //   users/{uid}/state/wishlist     { entries: map } (v0.23, SYNC-021)
+//   users/{uid}/state/sharing      { hiddenDecks, hiddenFolders, hiddenCards: map } (SYNC-171 (d), SYNC-172; H-833)
 //   users/{uid}/decks/{deckId}     one UserDeck, or a deck tombstone
 // Every document: schemaVersion (int 1), updatedAt (timestamp, client clock),
 // syncedAt (== request.time, i.e. serverTimestamp()).
@@ -111,6 +112,19 @@ service cloud.firestore {
       );
     }
 
+    // ---- H-833 sharing: users/{uid}/state/sharing (SPEC-010 SYNC-171 (d), SYNC-172; SPEC-018 FRND-040) ----
+    // Owner-written like every state document: exactly the six keys, schemaVersion 1, syncedAt == request.time, and
+    // the map caps (tombstones included): hiddenDecks <= 400, hiddenFolders <= 200, hiddenCards <= 6000. The entries
+    // ({ h, t }) are the client's check (SYNC-047). A create needs the account document after the write (SYNC-113).
+    function validSharing(d) {
+      return validMeta(d)
+        && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'hiddenDecks', 'hiddenFolders', 'hiddenCards'], [])
+        && d.hiddenDecks is map && d.hiddenDecks.size() <= 400
+        && d.hiddenFolders is map && d.hiddenFolders.size() <= 200
+        && d.hiddenCards is map && d.hiddenCards.size() <= 6000;
+    }
+    // ---- end H-833 sharing ----
+
     // ---- decks (SYNC-018; DECK-070…073, DECK-084, DECK-092) ----
     function cardList(v) {
       return v is list && v.size() <= 150;
@@ -191,6 +205,11 @@ service cloud.firestore {
         allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders', 'wishlist'];
         allow create: if isOwner(uid) && validState(name, request.resource.data) && accountExistsAfter(uid);
         allow update: if isOwner(uid) && validState(name, request.resource.data);
+        // H-833 sharing (SYNC-171 (d), SYNC-111): the sixth known state document, written only by its owner.
+        allow get, delete: if isOwner(uid) && name == 'sharing';
+        allow create: if isOwner(uid) && name == 'sharing' && validSharing(request.resource.data) && accountExistsAfter(uid);
+        allow update: if isOwner(uid) && name == 'sharing' && validSharing(request.resource.data);
+        // end H-833 sharing
       }
 
       match /decks/{deckId} {

@@ -139,4 +139,33 @@ describe('H-723 Copies actions for the Collection page (SPEC-015 COPY-010…026,
     vi.spyOn(stores.folders, 'load').mockRejectedValue(new Error('newer'));
     expect(await copies.move([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: NONE, to: folderPlace(SHOWCASE) }])).toBe('unavailable');
   });
+  it('COPY-024 (b) / COLL-118 (i) (H-833): Remove from collection of a selection is one write set; it removes every selected printing in the folder and nothing elsewhere', async () => {
+    const copies = await setup({ placements: { [MAIN_BINDER]: { [ION]: { 'OGN-012': 2, 'OGN-012a': 1 } } } });
+    const folderSaves = vi.spyOn(stores.folders, 'save');
+    const collectionSaves = vi.spyOn(stores.collection, 'save');
+    const r = await copies.deleteManyFromCollection(
+      [
+        { cardKey: ION, ck: 'OGN-012', n: 2 },
+        { cardKey: ION, ck: 'OGN-012a', n: 1 },
+      ],
+      folderPlace(MAIN_BINDER),
+    );
+    expect(r).toEqual({ count: 3, removed: [{ cardKey: ION, ck: 'OGN-012', count: 2 }, { cardKey: ION, ck: 'OGN-012a', count: 1 }] });
+    expect([folderSaves.mock.calls.length, collectionSaves.mock.calls.length]).toEqual([1, 1]);
+    expect(await folderHas(MAIN_BINDER)).toEqual({});
+    expect((await stores.collection.load())!.cards[ION]).toEqual({ quantity: 1, byPrinting: { 'OGN-012': 1 } }); // the Card Inbox copy stays
+  });
+
+  it('COPY-024 (b) / COPY-105 (H-833): a failed collection write puts the folder back, so nothing changed', async () => {
+    const copies = await setup({ placements: { [MAIN_BINDER]: { [ION]: { 'OGN-012': 2 } } } });
+    vi.spyOn(stores.collection, 'save').mockRejectedValueOnce(new Error('quota'));
+    await expect(copies.deleteManyFromCollection([{ cardKey: ION, ck: 'OGN-012', n: 2 }], folderPlace(MAIN_BINDER))).rejects.toThrow('quota');
+    expect(await folderHas(MAIN_BINDER)).toEqual({ 'OGN-012': 2 });
+    expect((await stores.collection.load())!.cards[ION].quantity).toBe(4);
+  });
+
+  it('COPY-024 (b) / COPY-066: a selection is never removed from a deck', async () => {
+    const copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] });
+    expect(await copies.deleteManyFromCollection([{ cardKey: ION, ck: 'OGN-012', n: 1 }], deckPlace(JINX))).toEqual({ count: 0, removed: [] });
+  });
 });

@@ -5,6 +5,8 @@ import type {
   StoredFolders,
   StoredTags,
   StoredWishlist,
+  StoredSharing,
+  SharingStore,
   TagStore,
   UserDeck,
   WishlistStore,
@@ -20,6 +22,7 @@ import {
   reconcileLocks,
   reconcileTags,
   reconcileWishlist,
+  reconcileSharing,
   stampDeckSave,
   stampFolders,
   stampLocks,
@@ -111,6 +114,8 @@ export interface LocalAdapters {
   folders: FolderStore;
   /** SYNC-021 (v0.23): the wishlist record (`state/wishlist`). */
   wishlist: WishlistStore;
+  /** SYNC-172 (H-833): the hide settings (`state/sharing`). */
+  sharing: SharingStore;
   decks: RawDeckStore;
   /**
    * Clears this device (SYNC-048 step 1, SYNC-091, SYNC-096 step 4, SYNC-097): every local store, including
@@ -653,6 +658,7 @@ export class SyncEngine {
       pulled.locks ||
       pulled.folders ||
       pulled.wishlist ||
+      pulled.sharing ||
       Object.keys(pulled.decks).length
     );
     if (!account && hasCloudDocs) return this.halfDeleted(); // (f)
@@ -1079,6 +1085,7 @@ export class SyncEngine {
     const locks = await read<AnyStoredLocks>(() => this.deps.local.locks.loadRaw());
     const folders = await read<StoredFolders>(() => this.deps.local.folders.load());
     const wishlist = await read<StoredWishlist>(() => this.deps.local.wishlist.load());
+    const sharing = await read<StoredSharing>(() => this.deps.local.sharing.load());
     const decks: UserDeck[] = await this.deps.local.decks.list();
     const unreadableDecks = await this.deps.local.decks.unreadableIds();
     let log = await this.loadLog();
@@ -1088,6 +1095,7 @@ export class SyncEngine {
     if (locks !== 'unreadable') log = reconcileLocks(log, locks);
     if (folders !== 'unreadable') log = reconcileFolders(log, folders);
     if (wishlist !== 'unreadable') log = reconcileWishlist(log, wishlist);
+    if (sharing !== 'unreadable') log = reconcileSharing(log, sharing);
     log = reconcileDecks(log, decks, unreadableDecks, this.deps.now());
     if (log !== before) await this.saveLog(log);
     const anyUnreadable =
@@ -1096,10 +1104,11 @@ export class SyncEngine {
       locks === 'unreadable' ||
       folders === 'unreadable' ||
       wishlist === 'unreadable' ||
+      sharing === 'unreadable' ||
       unreadableDecks.length > 0;
     if (anyUnreadable) this.setProblem('unreadable', MESSAGES.unreadable);
     else if (this.problem?.kind === 'unreadable') this.problem = null;
-    return { local: { collection, tags, locks, folders, wishlist, decks, unreadableDecks }, log };
+    return { local: { collection, tags, locks, folders, wishlist, sharing, decks, unreadableDecks }, log };
   }
 
   /** Writes the merge result locally (exempt from stamping, SYNC-041) and its log. Call inside the queue. */
@@ -1110,6 +1119,7 @@ export class SyncEngine {
     if (r.tags) await this.deps.local.tags.save(r.tags);
     if (r.folders) await this.deps.local.folders.save(r.folders);
     if (r.wishlist) await this.deps.local.wishlist.save(r.wishlist);
+    if (r.sharing) await this.deps.local.sharing.save(r.sharing);
     // v0.22: the merged record as it is (v3, or the v1 / v2 migration input), without the user-save orphan filter.
     if (r.locks) await this.deps.local.locks.putRaw(r.locks);
     await this.saveLog(r.log);
@@ -1178,6 +1188,7 @@ export class SyncEngine {
       ['locks', p.locks],
       ['folders', p.folders],
       ['wishlist', p.wishlist],
+      ['sharing', p.sharing],
       ...Object.entries(p.decks).map(([id, d]) => [`deck:${id}`, d] as [string, { syncedAt: Ms }]),
     ];
     // H-084: every document this device wrote is checked and forgotten; one warning at most per pull.
@@ -1339,6 +1350,7 @@ function pushableNow(log: StoredSyncLog, now: Ms): boolean {
     (p.folders?.length ?? 0) > 0 ||
     (p.placements?.length ?? 0) > 0 ||
     (p.wishlist?.length ?? 0) > 0 ||
+    (p.sharing?.length ?? 0) > 0 ||
     !!p.copiesMigrated ||
     p.decks.some((id) => !waiting(id))
   );

@@ -30,11 +30,14 @@ import { type DeckBand, deckBandText } from './places-view';
       class="tile lift"
       [class.tile--stand-in]="tile().standIn"
       [class.tile--selected]="selecting() && selected()"
-      [attr.aria-pressed]="selecting() ? selected() : null"
-      [attr.aria-label]="label()"
+      [attr.role]="selecting() ? 'checkbox' : null"
+      [attr.aria-checked]="selecting() ? selected() : null"
+      [attr.aria-label]="selecting() ? selectLabel() : label()"
       [attr.data-entry]="tile().entryId"
       [tabIndex]="focusable() ? 0 : -1"
       (click)="open.emit()"
+      (keydown.space)="onSpace($event)"
+      (keyup.space)="onSpaceUp($event)"
     >
       <div class="frame">
         <app-card-art
@@ -47,6 +50,11 @@ import { type DeckBand, deckBandText } from './places-view';
           decorative
         />
         <app-count-badge [count]="tile().count" />
+        @if (hiddenFromFriends() && !selecting()) {
+          <!-- H-833 FRND-043 (brief H-830 §6.4): every printing of a hidden card; the check takes this corner in Select
+               mode (COLL-118 (b)). Never dims the art (dimmed art means "missing"). -->
+          <span class="hidden-dot" aria-hidden="true"><app-icon name="visibility_off" /></span>
+        }
         @if (selecting()) {
           <!-- COLL-118 (Brief H-707 §10): 24 px check on a scrim circle; the whole tile toggles. -->
           <span class="check" [class.check--on]="selected()" aria-hidden="true">
@@ -112,6 +120,20 @@ import { type DeckBand, deckBandText } from './places-view';
       color: #fff;
       font-size: 18px;
     }
+    .hidden-dot {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--lock-scrim);
+      color: #fff;
+      font-size: 16px;
+    }
     .check--on {
       border-color: var(--color-accent);
       background: var(--color-accent);
@@ -138,8 +160,31 @@ export class CollectionTile {
   /** COLL-118 Select mode: the tile toggles instead of opening, and shows its check. */
   readonly selecting = input(false);
   readonly selected = input(false);
+  /** H-833 SPEC-018 FRND-043: the card (every printing) is hidden from friends. */
+  readonly hiddenFromFriends = input(false);
 
-  protected readonly label = computed(() => tileAccessibleName(this.tile(), this.card(), this.band()));
+  protected readonly label = computed(
+    () => tileAccessibleName(this.tile(), this.card(), this.band()) + (this.hiddenFromFriends() ? ', hidden from friends' : ''),
+  );
+  /** COLL-118 (b): in Select mode the tile is the check box "Select Ion Arc, OGN-012". */
+  /**
+   * COLL-118 (b) / SPEC-007 AC 54 (H-870): in Select mode Space toggles the focused tile on key down, like a check box;
+   * the button's own Space click (on key up) is cancelled so it never toggles twice. Outside Select mode the button
+   * behaves as before.
+   */
+  protected onSpace(e: Event): void {
+    if (!this.selecting()) return;
+    e.preventDefault();
+    if (!(e as KeyboardEvent).repeat) this.open.emit();
+  }
+  /**
+   * H-872: cancels the button's own Space click only in Select mode. Returns nothing: a listener that returns `false`
+   * makes Angular cancel the event, which stopped Space opening the card dialog outside Select mode.
+   */
+  protected onSpaceUp(e: Event): void {
+    if (this.selecting()) e.preventDefault();
+  }
+  protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}`);
   protected readonly bandText = computed(() => {
     const b = this.band();
     return b ? deckBandText(b) : null;

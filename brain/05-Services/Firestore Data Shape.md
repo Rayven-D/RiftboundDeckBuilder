@@ -440,6 +440,12 @@ Writes use one `FieldPath` per changed entry (never a dotted path, card names ho
 `hiddenCards` (a map exemption covers its subfields, see above). **Size:** ≈ 80 B per deck or folder entry, ≈ 65 B per card
 entry; realistic (3 decks, 1 folder, 10 cards) ≈ 1 KB; worst case at the caps ≈ 32 + 16 + 390 KB ≈ 440 KB (estimate, under
 1 MiB). **Cost:** 1 debounced write per hide or show (SPEC-018 FRND-045).
+**Implementation (H-833, 2026-12-05):** built as above. The browser keeps only hidden entries (`rift.sharing`); a show is a
+deleted stamp in the sync log (area `sharing`, keys `d:` / `f:` / `c:` + id) that the push writes as `{ h: false, t }` and
+purges with `deleteField()` after 30 days. Rules sit in their own `// ---- H-833 sharing` block of `firestore.rules`
+(`validSharing`), tested in `web/rules-tests/sharing.test.ts` (caps at 400 / 200 / 6,000 pass, one more fails). A bulk hide
+of n cards is one `update()` with n FieldPaths. Code and types: [[API Contracts]] "Hide from friends and Collection Select
+mode".
 
 ### `trades/{tradeId}`
 Owned by [[Trades]] (SPEC-019, written in parallel, H-835): shape, rules (readable by the two parties, written only by

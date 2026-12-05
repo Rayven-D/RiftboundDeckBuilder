@@ -6,6 +6,8 @@ import {
   DeckStore,
   FolderStore,
   WishlistStore,
+  SharingStore,
+  StoredSharing,
   EMPTY_SNAPSHOT_AT,
   IsoDateTime,
   LIMITS,
@@ -40,6 +42,8 @@ export const STORAGE_KEYS = {
   locks: `${KEY_PREFIX}locks`,
   folders: `${KEY_PREFIX}folders`,
   wishlist: `${KEY_PREFIX}wishlist`,
+  /** SPEC-018 FRND-040 / SYNC-172 (H-833): the hide settings (`state/sharing`). */
+  sharing: `${KEY_PREFIX}sharing`,
   printingCodes: `${KEY_PREFIX}printingCodes`,
   viewState: `${KEY_PREFIX}viewState`,
   syncLog: `${KEY_PREFIX}syncLog`,
@@ -471,6 +475,27 @@ export class LocalWishlistStore implements WishlistStore {
   async save(w: StoredWishlist): Promise<void> {
     assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.wishlist, [1], wishlistShape));
     this.backend.set(STORAGE_KEYS.wishlist, JSON.stringify(w));
+  }
+}
+
+const sharingShape = (v: Record<string, unknown>) =>
+  typeof v['updatedAt'] === 'string' &&
+  ['hiddenDecks', 'hiddenFolders', 'hiddenCards'].every((k) => !!v[k] && typeof v[k] === 'object' && !Array.isArray(v[k]));
+
+/**
+ * SPEC-018 FRND-040 / SPEC-010 SYNC-172 (H-833) `SharingStore` (`StoredSharing`, `schemaVersion: 1`). A newer or
+ * damaged record throws on load and is never overwritten (as every state record).
+ */
+export class LocalSharingStore implements SharingStore {
+  constructor(private readonly backend: KeyValueBackend) {}
+
+  async load(): Promise<StoredSharing | null> {
+    return readVersioned<StoredSharing>(this.backend, STORAGE_KEYS.sharing, [1], sharingShape);
+  }
+
+  async save(s: StoredSharing): Promise<void> {
+    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.sharing, [1], sharingShape));
+    this.backend.set(STORAGE_KEYS.sharing, JSON.stringify(s));
   }
 }
 

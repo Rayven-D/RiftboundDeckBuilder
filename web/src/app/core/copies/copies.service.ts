@@ -415,16 +415,37 @@ export class Copies {
    * One action: the folder first, then the collection; a failed collection write puts the folder back.
    */
   async deleteFromCollection(cardKey: CardKey, ck: CopyKey, n: number, from: PlaceRef): Promise<{ count: number } | 'unavailable'> {
-    if (from.kind === 'deck') return { count: 0 };
+    const r = await this.deleteManyFromCollection([{ cardKey, ck, n }], from);
+    return r === 'unavailable' ? r : { count: r.count };
+  }
+
+  /**
+   * COPY-073 for one printing, and COPY-024 (b) / COLL-118 (i) (H-833) for many: every listed (card, copy key) loses up
+   * to `n` copies in `from` (Card Inbox or a folder, never a deck: COPY-066). All of it is **one write set** (COPY-105):
+   * the folder first, then the collection; a failed collection write puts the folder back, so nothing changed.
+   */
+  async deleteManyFromCollection(
+    items: readonly { cardKey: CardKey; ck: CopyKey; n: number }[],
+    from: PlaceRef,
+  ): Promise<{ count: number; removed: { cardKey: CardKey; ck: CopyKey; count: number }[] } | 'unavailable'> {
+    if (from.kind === 'deck') return { count: 0, removed: [] };
     const input = await this.input();
     if (!input) return 'unavailable';
-    const count = Math.min(n, this.countsAt(input, cardKey, from)[ck] ?? 0);
-    if (count < 1) return { count: 0 };
     const now = this.now();
-    const collection = removeCopies(input.collection, cardKey, ck, count, now);
+    let collection = input.collection;
+    const removed: { cardKey: CardKey; ck: CopyKey; count: number }[] = [];
+    for (const it of items) {
+      const count = Math.min(it.n, this.countsAt(input, it.cardKey, from)[it.ck] ?? 0);
+      if (count < 1) continue;
+      collection = removeCopies(collection, it.cardKey, it.ck, count, now);
+      removed.push({ cardKey: it.cardKey, ck: it.ck, count });
+    }
+    const total = removed.reduce((t, r) => t + r.count, 0);
+    if (total < 1) return { count: 0, removed: [] };
     const s = this.app.stores;
     if (from.kind === 'folder') {
-      const applied = applyMoves({ folders: input.folders, decks: [] }, [{ cardKey, copyKey: ck, count, from, to: NONE }], now);
+      const moves = removed.map((r) => ({ cardKey: r.cardKey, copyKey: r.ck, count: r.count, from, to: NONE }));
+      const applied = applyMoves({ folders: input.folders, decks: [] }, moves, now);
       if (applied.folders) await s.folders.save(applied.folders);
       try {
         await s.collection.save(collection);
@@ -436,7 +457,7 @@ export class Copies {
       await s.collection.save(collection);
     }
     this.changed.next();
-    return { count };
+    return { count: total, removed };
   }
 
   /** COPY-073 Undo: the copies come back to the collection and to the folder they left (when it still exists). */

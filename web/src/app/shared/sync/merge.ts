@@ -6,6 +6,7 @@ import {
   StoredCollection,
   StoredDeckLocks,
   StoredFolders,
+  StoredSharing,
   StoredTags,
   StoredWishlist,
   Tag,
@@ -28,7 +29,10 @@ import {
   hashPlacement,
   hashTag,
   hashWishlistEntry,
+  SHARING_HIDDEN_HASH,
   isoToMs,
+  parseSharingLogKey,
+  sharingLogKey,
   msToIso,
   rememberCreated,
   removePending,
@@ -44,6 +48,7 @@ import {
   KNOWN_DOC_SCHEMA,
   LocksDoc,
   Ms,
+  SharingDoc,
   StoredSyncLog,
   TagsDoc,
   WishlistDoc,
@@ -61,6 +66,7 @@ import {
   validDeck,
   validFolder,
   validFolderId,
+  validHiddenEntry,
   validLock,
   validPlacement,
   validTag,
@@ -90,6 +96,8 @@ export interface LocalSnapshot {
   folders?: Area<StoredFolders>;
   /** SYNC-021 (v0.23). Optional for callers written before it: absent = no record. */
   wishlist?: Area<StoredWishlist>;
+  /** SYNC-172 (H-833). Optional for callers written before it: absent = no record. */
+  sharing?: Area<StoredSharing>;
   decks: UserDeck[];
   /** Deck ids whose stored record is newer or corrupt (DECK-091): never merged or pushed. */
   unreadableDecks: string[];
@@ -101,6 +109,7 @@ export interface PulledDocs {
   locks?: LocksDoc;
   folders?: FoldersDoc;
   wishlist?: WishlistDoc;
+  sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
   /** Every `decks` document was read (SYNC-045), so a missing one was purged (SYNC-044). */
   fullRead: boolean;
@@ -123,6 +132,7 @@ export interface MergeResult {
   locks?: AnyStoredLocks;
   folders?: StoredFolders;
   wishlist?: StoredWishlist;
+  sharing?: StoredSharing;
   decksPut: UserDeck[];
   decksDelete: string[];
   log: StoredSyncLog;
@@ -360,6 +370,20 @@ export function mergePulled(input: MergeInput): MergeResult {
       if (merged) {
         result.wishlist = { ...merged, updatedAt: iso };
         log.recordUpdatedAt.wishlist = iso;
+      }
+    }
+  }
+
+  // ---- Sharing (SYNC-172, H-833): per hide setting, newer `t` wins, ties to the cloud ----
+  const localSharing = local.sharing ?? null;
+  if (localSharing !== 'unreadable' && pulled.sharing) {
+    const doc = pulled.sharing;
+    if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('sharing');
+    else {
+      const merged = mergeSharingDoc(localSharing, doc, log, absentMeansDeleted, now, result);
+      if (merged) {
+        result.sharing = { ...merged, updatedAt: iso };
+        log.recordUpdatedAt.sharing = iso;
       }
     }
   }
@@ -659,6 +683,75 @@ function mergeFolders(
     placements,
     copiesMigratedAt,
   };
+}
+
+/**
+ * SYNC-172 / SYNC-041 / SYNC-060 (H-833): `state/sharing` merges per entry of each map: the newer `t` wins and a tie
+ * goes to the cloud (SYNC-061). `{ h: true }` hides the item locally, `{ h: false }` (the "shown again" tombstone)
+ * shows it. Merge writes keep the pulled `t` and leave the pending set (SYNC-041). Returns the merged record, or null
+ * when nothing changed locally. Mutates `log` and `result`.
+ */
+function mergeSharingDoc(
+  local: StoredSharing | null,
+  doc: SharingDoc,
+  log: FullSyncLog,
+  absentMeansDeleted: boolean,
+  now: Ms,
+  result: MergeResult,
+): StoredSharing | null {
+  const next: StoredSharing = {
+    schemaVersion: 1,
+    updatedAt: local?.updatedAt ?? msToIso(now),
+    hiddenDecks: { ...(local?.hiddenDecks ?? {}) },
+    hiddenFolders: { ...(local?.hiddenFolders ?? {}) },
+    hiddenCards: { ...(local?.hiddenCards ?? {}) },
+  };
+  const maps = { d: next.hiddenDecks, f: next.hiddenFolders, c: next.hiddenCards } as const;
+  const cloud = { d: doc.hiddenDecks ?? {}, f: doc.hiddenFolders ?? {}, c: doc.hiddenCards ?? {} } as const;
+  let changed = false;
+  addCloudDoc(log, 'sharing');
+
+  for (const kind of ['d', 'f', 'c'] as const) {
+    for (const [key, ce] of Object.entries(cloud[kind])) {
+      if (!validHiddenEntry(kind, key, ce)) {
+        result.invalid = true;
+        continue;
+      }
+      const lk = sharingLogKey(kind, key);
+      const e = log.sharing[lk];
+      if (ce.t < (e?.t ?? -Infinity)) {
+        addPending(log, 'sharing', lk);
+        continue;
+      }
+      const was = maps[kind][key]?.h === true;
+      if (ce.h) {
+        if (!was || maps[kind][key].t !== ce.t) changed = true;
+        maps[kind][key] = { h: true, t: ce.t };
+      } else if (key in maps[kind]) {
+        delete maps[kind][key];
+        changed = true;
+      }
+      log.sharing[lk] = { t: ce.t, deleted: !ce.h, h: ce.h ? SHARING_HIDDEN_HASH : '' };
+      removePending(log, 'sharing', lk);
+      unreject(log, 'sharing', lk);
+    }
+  }
+
+  if (absentMeansDeleted) {
+    // SYNC-044: an entry the cloud no longer holds (purged tombstone) and this device has not changed is forgotten.
+    for (const lk of Object.keys(log.sharing)) {
+      const p = parseSharingLogKey(lk);
+      if (!p || p.key in cloud[p.kind] || log.pending.sharing.includes(lk)) continue;
+      if (p.key in maps[p.kind]) {
+        delete maps[p.kind][p.key];
+        changed = true;
+      }
+      delete log.sharing[lk];
+    }
+  }
+
+  if (!changed && local) return null;
+  return next;
 }
 
 /**

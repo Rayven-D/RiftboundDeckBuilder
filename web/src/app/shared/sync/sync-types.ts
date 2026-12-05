@@ -26,6 +26,7 @@ import type {
   TagTarget,
   WishlistEntryId,
 } from '../storage/records';
+import type { HiddenEntry } from '@shared/sharing';
 
 export type Ms = number;
 
@@ -216,7 +217,17 @@ export interface DeckTombstoneEntry {
   /** Whether the deck was pending before the delete, so an Undo restores that (SYNC-035). */
   wasPending: boolean;
 }
-export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
+/**
+ * SPEC-018 FRND-040 / SYNC-172 (H-833): `state/sharing`. Each map entry is `{ h, t }` (`h: false` = shown again, a
+ * tombstone kept 30 days); the merge is per entry, newer `t` wins, ties to the cloud.
+ */
+export interface SharingDoc extends DocMeta {
+  hiddenDecks: Record<string, HiddenEntry>;
+  hiddenFolders: Record<string, HiddenEntry>;
+  hiddenCards: Record<string, HiddenEntry>;
+}
+
+export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'sharing';
 export interface StoredSyncLog {
   schemaVersion: 1;
   uid: string | null;
@@ -227,6 +238,8 @@ export interface StoredSyncLog {
     locks: string | null;
     folders?: string | null;
     wishlist?: string | null;
+    /** SYNC-172 (H-833). */
+    sharing?: string | null;
   };
   knownDecks: Record<string, Ms>;
   rejected: string[];
@@ -249,6 +262,12 @@ export interface StoredSyncLog {
   copiesMigratedSynced?: boolean;
   /** SYNC-021 (v0.23): per wishlist entry id. Absent in a log written before v0.23 (filled by `cloneLog`). */
   wishlist?: Record<WishlistEntryId, ItemStamp>;
+  /**
+   * SYNC-172 (H-833): per hide setting, keyed `d:<deckId>`, `f:<folderId>` or `c:<cardKey>` (`sharingLogKey`). A live
+   * stamp is a hidden item; a deleted stamp is the "shown again" tombstone (`{ h: false, t }` in the cloud). Absent in a
+   * log written before H-833 (filled by `cloneLog`).
+   */
+  sharing?: Record<string, ItemStamp>;
   deckTombstones: Record<string, DeckTombstoneEntry>;
   pending: {
     account: boolean;
@@ -264,6 +283,8 @@ export interface StoredSyncLog {
     copiesMigrated?: boolean;
     /** SYNC-021 (v0.23). Absent in a log written before v0.23 (filled by `cloneLog`). */
     wishlist?: string[];
+    /** SYNC-172 (H-833). Absent in a log written before it (filled by `cloneLog`). */
+    sharing?: string[];
     /** The next collection write is a Replace import: one `set()` of the whole map (SYNC-014). */
     collectionReplace?: boolean;
   };
@@ -396,6 +417,8 @@ export interface PullResult {
   locks?: LocksDoc;
   folders?: FoldersDoc;
   wishlist?: WishlistDoc;
+  /** SYNC-172 (H-833). */
+  sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
   cursors: StoredSyncLog['cursors'];
 }
@@ -437,6 +460,20 @@ export interface PushChanges {
     updatedAt: Ms;
     entries: WishlistDoc['entries'];
     purge: string[];
+  };
+  /**
+   * SYNC-172 (H-833): one `update()` with one FieldPath per changed entry of the three maps (or one `set()` of all
+   * three for the first write); expired tombstones are removed with `deleteField()`.
+   */
+  sharing?: {
+    replace: boolean;
+    updatedAt: Ms;
+    hiddenDecks: SharingDoc['hiddenDecks'];
+    hiddenFolders: SharingDoc['hiddenFolders'];
+    hiddenCards: SharingDoc['hiddenCards'];
+    purgeDecks: string[];
+    purgeFolders: string[];
+    purgeCards: string[];
   };
   /** One `set()` each, without merge (SYNC-018). */
   decks?: Record<string, DeckDoc>;
