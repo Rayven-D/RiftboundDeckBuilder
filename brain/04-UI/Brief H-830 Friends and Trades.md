@@ -16,10 +16,16 @@ tags: [ui, brief, rj-requested, friends, trades]
 > - **Hide** is a separate control from **Lock** everywhere: a menu item on decks, a switch in the folder dialog and in the card dialog. Hidden things are tagged "Hidden" (eye-off icon plus text). They are never darkened, because darkened already means "missing" in this app.
 > - **The trade screen** is a full page with **Sending** and **Receiving** columns, pickers that show how many copies of each printing can be sent, the "Ana sends nothing (a gift)" checkbox, then **Review** and **Send**. An incoming trade shows **Decline · Counter · Accept**.
 > - It uses existing tokens only. One new small component pattern: the **attention badge**. The new icons are `group`, `person_add`, `swap_horiz`, `visibility_off`, `redeem` and `refresh`.
-> - The Decisions for RJ are in §11 and the requirements the specs should pick up are in §12.
+> - **RJ's answers on §11 (2026-12-04):** every default accepted except three, now designed in: **Ask for this card** and **Copy deck list** in a friend's space (§5.2, §5.4), a **trades notice at the top on sign-in** with a button to the Trades tab (§2.4), and Collection's **Select mode** for hiding, moving and removing many cards at once (§6.5).
+> - The open questions left are in §11 (from 22 on) and the requirements the specs should pick up are in §12.
 
 ## 0. How to read this brief
 - **RJ decided** (his words, [[Plan Friends and Trades]], 2026-12-04): usernames unique; friends need a request and an approval; everything visible by default; decks, folders and single cards can be hidden; hide and lock are independent; friends see lock state and whether a card is locked or in a deck; friends see each other's wishlists with "X Owned by you"; trades only between friends, done physically, started from the friends list or from a wishlist card you own; Sending and Receiving columns, cards from the friend's collection; a "they send nothing" checkbox makes a gift; the friend gets a badge and must approve; accept updates both collections; on deny they can counter, back and forth until someone accepts; send rule "any copy except one in a locked deck"; nav "a Friends tab with Trades inside it", on phones in the account menu, badge for pending requests and trades. RJ also approved the plan's defaults: case-insensitive usernames after NFC; received cards land in Card Inbox; sent copies come from Card Inbox first, then folders, then unlocked decks (a deck that loses a copy shows it missing); accept re-checks and fails with a message; the receiver's wishlist counts down; duplicate usernames: the earliest account keeps the name; Friends needs a username.
+- **RJ decided on this brief** (chat, 2026-12-04): "i agree with all defaults except" 9, 16 and 20. His words on those:
+  - 9: "we will implement an "Ask for this card" and copying a desklist"
+  - 16: "when someone logs in, a notice will popup at the top to notify of active trades and have an action button to navigate to the trades tab"
+  - 20: "we can bulk select cards from collection. users will toggle "Select Mode"  and a checkmark will appear at the top left of the card or left on the list. Users can then hide, move, or remove from collection all selected cards"
+  - So §11 items 1–8, 10–15, 17–19 and 21 are now RJ-approved defaults. How 9, 16 and 20 look (placement, copy, edge cases) is still *default, proposed*, with the open points in §11 from 22 on.
 - **Everything else here is *default, proposed*:** layout, copy, icons, placement, and the states RJ didn't describe. §11 lists the choices worth his eye.
 - **Seen in the running app (dev server, 2026-12-04, dark, guest test data "Small"):** Collection, card dialog, Decks list, Deck detail and its More actions menu at 1440×900; Collection, card sheet and tab bar at 390×844; Home's wishlist example tiles. Screenshots (git-ignored): `.playwright-mcp/h830-collection-1440.png`, `h830-card-dialog-1440.png`, `h830-decks-1440.png`, `h830-deck-detail-1440.png`, `h830-home-wishlist-tiles-1440.png`, `h830-collection-390.png`, `h830-card-sheet-390.png`. Measured at 390: tab bar 65 px tall, five 76 px cells. Not seen: the signed-in account menu (test data has no signed-in state), Wishlist with entries (gated for guests).
 - Examples use the friend name **Ana**. In the UI it is always the friend's username, as stored (not lower-cased).
@@ -80,6 +86,25 @@ RJ: "On phones it goes in the account menu." The tab bar stays at five cells (De
 - **Never the only signal:** the number is text, and the accessible names below carry it.
 - **Motion:** it appears with a 120 ms fade (`--dur-fast`, `--ease-out`). A changed number doesn't animate. Under reduced motion it just appears.
 - **Accessibility:** the badge is `aria-hidden="true"`. Its meaning goes in the owner's accessible name through a visually hidden span: sidebar link "Friends, 3 waiting for you"; account tab "Account: rj, 3 waiting in Friends"; menu item "Friends, 3 waiting for you". Each name starts with the visible label (WCAG 2.5.3). There's no live announcement in the nav; the Friends page itself shows what is new.
+
+### 2.4 Trades notice on sign-in (RJ, §11.16)
+RJ: "when someone logs in, a notice will popup at the top to notify of active trades and have an action button to navigate to the trades tab".
+```
+            ┌──────────────────────────────────────────────────────────┐
+  (top,     │ ⇄  You have 2 trades waiting for you.   [View trades] [✕] │
+  centred)  └──────────────────────────────────────────────────────────┘
+```
+- **Where:** the app's existing notice, at the top and centred under the sticky header at every width (`NOTICE_POSITION`, H-671). It is the `info` kind: no timer, polite, and it stays until the user acts (WCAG 2.2.1).
+- **When:** once after a sign-in, and once per app session when the app opens already signed in, if at least one trade is **waiting for you** (`awaiting == me`) (*default, proposed*: RJ's "active trades" read as the ones you must act on, §11.22). Trades waiting for the friend don't trigger it. It isn't shown again in that session after it closes, and it doesn't show if the user is already on `/friends/trades`.
+- **Copy** (*default, proposed*):
+  - 1 trade: "Ana sent you a trade." For a counter-offer: "Ana sent you a counter-offer."
+  - 2 or more: "You have 3 trades waiting for you."
+  - Action: **View trades** (goes to `/friends/trades`, the notice closes). Close: an icon button `close`, accessible name "Dismiss".
+- **Layout:** the `swap_horiz` icon (20 px, `--color-accent-text`) leads the text. Two buttons: View trades is a text button in the notice's action style; Dismiss is a 44 px icon button. Material's snack bar has one action, so this is a small custom notice body (`app-trade-notice`) opened with `openFromComponent` and the same options (*default, proposed*).
+- **Phones:** same notice, full width minus the page gutter, under the safe area; the text may wrap to two lines, the buttons stay on the right.
+- **Friend requests** don't get this notice (RJ named trades); the badge covers them (*default, proposed*, §11.23).
+- **Focus:** the notice doesn't take focus; it's announced politely. View trades moves focus to the Trades tab's `h1` / tab.
+- **Not shown:** signed out, no username, offline (no fresh count), or while the trade count is still loading (it waits for the first count, at most once).
 
 ## 3. Routes and breadcrumbs (*default, proposed*; the specs fix them)
 | Route | Page | Breadcrumb (desktop) |
@@ -217,6 +242,10 @@ You see what Ana shares. Updated 2:14 PM
   - Lead: "GNA-001 · 1 copy" as today; a muted line under it, "You own 2 of this card", or "You don't own this card".
   - "Ana owns 6 across all printings", with printing rows that switch the printing in place as today.
   - "Where Ana's copies are": place rows **without** Move buttons. Deck rows link to `/friends/:uid/decks/:deckId`. Locked rows keep the `lock` icon + "Locked".
+  - **Ask Ana for this card** (RJ, §11.9): a filled button with `swap_horiz` in the lead block, under "You own 2 of this card". It opens a new trade with Ana, `/friends/trades/new?with=:uid&ask=:printing`, with **this printing ×1 in Receiving** and Sending empty, ready for you to add what you offer (or tick nothing: a trade needs at least one card you send unless Ana gifts, §7.3). Accessible name "Ask Ana for Ashen Warden (GNA-001)".
+    - Shown only when Ana has at least 1 copy of the shown printing she can send (not in a locked deck). If every copy is in her locked decks, the button is replaced by a muted line with the `lock` icon: "Ana's copies are all in locked decks." Switching printing in the dialog updates it.
+    - On a tile there's no extra button (the tile stays one button that opens the dialog; *default, proposed*, §11.24).
+    - Offline: `aria-disabled` with "You're offline."
   - Left out: Move…, Remove from folder, Delete from collection, "Decks that need this card", and the Hide switch (§6).
   - Stepping, Keywords, the ban label and art are unchanged.
 - **Empty:** "Ana hasn't shared any cards yet." (the same text whether Ana has nothing or hid everything, §9).
@@ -229,7 +258,9 @@ You see what Ana shares. Updated 2:14 PM
 - **Hidden decks** aren't listed and leave no "1 deck hidden" trace (*default, proposed*, §11.18).
 
 ### 5.4 A friend's deck (`/friends/:uid/decks/:deckId`)
-- It reuses Deck detail. The header band has the back link "Ana's decks", the deck name, the format, the meta line and the ownership meter. Where the lock toggle is, a static `app-lock-badge` shows "Locked" (or nothing). There's no Edit cards, no lock toggle, and no More actions menu (*default, proposed*; "Copy deck list" is a question, §11.9).
+- It reuses Deck detail. The header band has the back link "Ana's decks", the deck name, the format, the meta line and the ownership meter. Where the lock toggle is, a static `app-lock-badge` shows "Locked" (or nothing). There's no Edit cards and no lock toggle.
+- **More actions (⋮)** (RJ, §11.9: "copying a desklist") holds one item for now: **Copy deck list** (`content_copy`), the same text format as your own deck's Copy deck list (`copyDeckList()`), built from the **visible** cards only. Notice: "Deck list copied." When cards are hidden: "Deck list copied. 2 hidden cards aren't in it." (`success`, 6 s). If the clipboard is refused, the existing Copy deck list failure path applies.
+- Saving Ana's deck into your own Decks ("Save a copy to my decks", like Duplicate) is not added: RJ said "copying a desklist", read here as the clipboard copy (*default, proposed*, §11.25).
 - **Hidden cards:** in the meta line after the source, `visibility_off` + "2 cards hidden by Ana" (muted). The section counts and the meter count only visible cards. The hidden card's name never shows.
 - Card tiles keep the ownership fill (Ana's holdings), the ban label and the state chip. The card panel / sheet opens read-only: no per-card lock control, no Add to wishlist, no Fill with free copies. The **Missing** tab stays (it shows what Ana still needs, which helps you offer a trade).
 - Deck stats stay (no meta statistics are involved: these are the deck's own counts).
@@ -287,7 +318,37 @@ Want 2
 - When hidden, the Hidden tag also sits in the lead block next to the printing line, so it shows without scrolling.
 - **Collection tile:** a 24 px round badge top-left on the art (the `--lock-scrim` circle, white `visibility_off` 16 px), like the multi-select check. In multi-select mode the check takes that corner, so the badge hides. Tile accessible name gains ", hidden from friends". The same badge shows on every printing of the card.
 - **Deck detail card tiles:** no badge (*default, proposed*: hiding is managed in Collection; the deck's own view stays uncluttered).
-- **Bulk hide** from Collection multi-select: not in v1 (§11.20).
+- **Bulk hide:** Collection's Select mode (§6.5, RJ §11.20).
+
+### 6.5 Select mode in Collection (RJ, §11.20)
+RJ: "users will toggle "Select Mode"  and a checkmark will appear at the top left of the card or left on the list. Users can then hide, move, or remove from collection all selected cards". This **extends COLL-118 / COPY-024** (today: Select in Card Inbox and folders, with Move to… only).
+```
+ toolbar:  [☑ Select]                         (pressed = Select mode on)
+
+ grid tile                list row (where a list shows)
+ ┌──────────┐             ┌─────────────────────────────────────┐
+ │☑   art   │             │ ☑  [art] Ashen Warden · GNA-001  ×2 │
+ └──────────┘             └─────────────────────────────────────┘
+
+ selection bar (sticky, bottom of the page; above the tab bar on phones)
+ 3 cards selected · 7 copies     [Cancel]  [👁 Hide from friends] [Move to…] [🗑 Remove from collection]
+```
+- **The toggle:** the existing **Select** toolbar button (`checklist`, `aria-pressed`). RJ calls it "Select Mode": the button label stays **Select**, and while on it reads **Done** (*default, proposed*, §11.26). Escape or Cancel leaves it; leaving clears the selection.
+- **The check:** on a grid tile, the existing 24 px check box at the **top left** of the art (44 px hit area). In a list row (any Collection place shown as rows), a 24 px check box at the **left** of the row, before the art. The tile's Hidden badge (§6.4) gives way to the check in Select mode. Space toggles the focused tile or row; clicking the tile toggles it instead of opening the dialog.
+- **Where it's available:** every place, Master collection and In decks included (today only Card Inbox and folders) (*default, proposed*, §11.27). Which actions work depends on the place:
+
+| Action | Card Inbox, folders | Master collection, In decks |
+|---|---|---|
+| **Hide from friends** / **Show to friends** | ✓ | ✓ |
+| **Move to…** | ✓ (COPY-024 as today) | `aria-disabled`: "Pick Card Inbox or a folder to move cards." |
+| **Remove from collection** | ✓ | `aria-disabled`: "Pick Card Inbox or a folder to remove cards." |
+
+  Move and Remove need a clear From place, which is why COLL-118 limited Select. Hide works by card, so it works anywhere.
+- **Hide from friends:** hides every selected card by name (all printings, §11.7). The button reads **Show to friends** when every selected card is already hidden, otherwise **Hide from friends** (a mix gets hidden). No confirm (it's undone the same way). Notice: "3 cards hidden from friends." / "3 cards shown to friends." Selection mode stays on, so more actions can follow.
+- **Move to…:** unchanged (COPY-024). After it, selection mode ends, as today.
+- **Remove from collection:** a `ConfirmDialog`, danger. Title "Remove 3 cards from your collection?" Body "7 copies will be deleted from Main binder. This can't be undone." Buttons **Cancel** · **Remove 7 copies** (danger). Focus starts on Cancel. It removes the selected printings' copies **in the current place only**, like Delete from collection (COPY-073) on each. Notice: "7 copies removed." Then selection mode ends (*default, proposed*: whether Undo is offered follows COLL-054, §11.28).
+- **Selection bar on phones:** text on its own line ("3 selected · 7 copies"), then the buttons in a row: Hide and Remove become 44 px icon buttons with their full accessible names, Move to… keeps its label, Cancel stays text. The bar sits above the tab bar and the grid gets bottom padding so the last row isn't covered.
+- **Accessibility:** the bar's count is `role="status"` (as today). Disabled actions use `aria-disabled` with the reason as a tooltip and `aria-describedby`, never silent `disabled`. Check boxes have the tile's name ("Select Ashen Warden, GNA-001").
 
 ## 7. Trade screen
 
@@ -390,7 +451,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 1. The Friends list row: **Trade** opens an empty new trade with that friend.
 2. A friend's wishlist tile or details: **Trade** opens it with the card in Sending (§5.5).
 3. The friend space header: **Trade with Ana** (same as 1; *default, proposed*, it's the friends-list action in another place).
-- Not added: "Ask for this card" from a friend's collection card (§11.9).
+4. A friend's collection card: **Ask Ana for this card** opens it with that printing ×1 in Receiving (§5.2; RJ, §11.9).
 
 ## 8. Usernames (H-831 copy and SPEC-010 amendment input)
 - **Change username** (SYNC-155) gains the error "That username is taken. Try another." under the field. Case-only differences of your own name are allowed ("rj" → "RJ" isn't "taken").
@@ -431,19 +492,28 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 6. **A friend's deck tiles show the friend's own completion** (proposed), or how much of it *you* could build.
 7. **Hiding a card hides every printing of it** (proposed; hiding one printing while another shows still tells friends you own the card), or each printing separately.
 8. **Hide a deck from the More actions menu** (proposed), or an eye toggle next to the lock in the title row.
-9. **Extra trade entries:** "Ask for this card" from a friend's collection card, and "Copy deck list" on a friend's deck. Proposed: neither for now, as RJ named two entry points.
+9. **RJ decided (2026-12-04):** "Ask for this card" and copying a deck list are in (§5.2, §5.4, §7.8).
 10. **The gift box wording:** "Ana sends nothing (a gift)". Ticking it empties Receiving and unticking brings the cards back (proposed).
 11. **The trade screen is a full page with a Review dialog** (proposed); phones stack the columns with a sticky bar (proposed), rather than switching between them.
 12. **"2 Owned by you"** keeps RJ's capital O as written. Sentence case would be "2 owned by you".
 13. **If Ana already sent you a request** and you add her, you become friends at once (proposed).
 14. **A declined request just disappears** for the sender, with no "declined" message (proposed).
 15. **Your username with a Copy button** at the top of Friends (proposed).
-16. **No pop-up notice** when a request or trade arrives while the app is open; the badge only (proposed).
+16. **RJ decided (2026-12-04):** a notice at the top on sign-in about active trades, with a button to the Trades tab (§2.4). While the app is open, new arrivals still show only on the badge (approved default).
 17. **Removing a friend cancels open trades** between you (proposed).
 18. **Hidden decks and folders leave no trace** for friends, with no "1 deck hidden" line (proposed; RJ asked for "X card(s) hidden" on decks only).
 19. **Card Inbox can't be hidden** as a place; hide single cards instead (proposed).
-20. **Bulk "Hide from friends"** in Collection multi-select: later (proposed), or now.
+20. **RJ decided (2026-12-04):** Select mode in Collection; a check at the top left of a card or the left of a list row; hide, move or remove all selected (§6.5).
 21. **On phones, Friends in the account menu gets its own group** (a 4th divider) and the account tab lights up on Friends pages (proposed).
+
+**Still open after RJ's answers (all *default, proposed*):**
+22. **Which trades the sign-in notice counts:** only trades waiting for you (proposed), or every open trade including ones waiting for the friend. And: once per session when the app opens signed in as well as after a sign-in (proposed), or only right after signing in.
+23. **Friend requests in the sign-in notice:** no, trades only (proposed), or "You have 1 friend request and 2 trades waiting." in the same notice.
+24. **Ask for this card** lives in the friend's card dialog only (proposed), or also as a small button on each tile.
+25. **"Copying a deck list"** means Copy deck list to the clipboard (proposed), or also **Save a copy to my decks**, or only that.
+26. **Select mode label:** the button stays **Select** and reads **Done** while on (proposed), or is named **Select mode**.
+27. **Select mode in Master collection and In decks:** available with Hide only, Move and Remove disabled with a reason (proposed), or not available there at all (as today).
+28. **Remove from collection, many at once:** a confirm dialog and no Undo (proposed), or no confirm and an Undo notice like COLL-054.
 
 ## 12. For SPEC-018 / SPEC-019 (and the SPEC-010 amendment)
 **SPEC-010 (accounts, H-829 / H-831)**
@@ -453,7 +523,14 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 - Migration: the prompt title and text (§8); what the account control shows before a new name is picked (the old name, or "Account"); whether **Not now** is allowed (proposed: yes, and Friends stays in its no-username state).
 - Privacy notice: friends see your username, and (unless hidden) your collection, decks, locks and wishlist.
 
+**SPEC-007 My Collection / SPEC-015 Physical Copies (RJ §11.20)**
+- COLL-118 / COPY-024: Select mode in every place; the check at the top left of a tile and the left of a list row; the bar's actions **Hide from friends / Show to friends**, **Move to…** and **Remove from collection**, with Move and Remove only where the From place is clear (§6.5); the Remove confirm and its count; what happens to the selection after each action.
+- Bulk hide uses SPEC-018's hide model (by card, all printings).
+
 **SPEC-018 Friends and Visibility**
+- The sign-in trades notice (RJ §11.16): when it shows, what it counts, once per session, its copy and the View trades action (§2.4).
+- Ask for this card (RJ §11.9): only for a printing the friend can send; opens a trade with it in Receiving.
+- Copy deck list on a friend's deck (RJ §11.9): visible cards only, and the notice says how many were left out.
 - Routes (§3) and the breadcrumb trail; the Friends sidebar position.
 - Badge: what it counts (incoming requests + trades with `awaiting == me`), the "9+" cap, when it clears (on action).
 - Requests: states and who sees what after decline or cancel; add-friend errors as an enumerated list (§4.3: empty, impossible or unknown, self, already friends, already requested, mutual = auto-accept); limits (max friends, max pending outgoing) and a rate limit against probing usernames.
@@ -506,3 +583,7 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 13. Incoming trade: Decline, Counter and Accept trade in that order; Accept's confirm names the decks that lose a copy. Counter opens pre-filled from your side.
 14. A failed accept shows the §7.7 alert with one line per missing card, moves nothing, and leaves Counter and Decline available.
 15. No console errors. Light and dark both checked. Reduced motion: the badge appears without a fade.
+16. Sign in with 2 trades waiting for you: a notice at the top reads "You have 2 trades waiting for you." with **View trades** and Dismiss; View trades opens `/friends/trades`. It doesn't come back in that session, and doesn't show with 0 waiting.
+17. A friend's card dialog shows **Ask Ana for this card** when Ana can send that printing; it opens a new trade with that printing ×1 in Receiving. With all of Ana's copies locked, the muted "Ana's copies are all in locked decks." shows instead.
+18. A friend's deck: More actions → Copy deck list puts only visible cards on the clipboard; with hidden cards the notice says how many were left out.
+19. Collection Select mode: the check sits at the top left of each tile (the left of each list row). In a folder, Hide, Move to… and Remove from collection all work on the selection; Remove asks first with the copy count. In Master, Hide works and Move and Remove are `aria-disabled` with their reason.
