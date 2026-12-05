@@ -494,3 +494,9 @@ From the Done summary table:
 |---|---|---|---|---|---|---|---|---|---|
 | H-820 | P1 | builder | done | — | RJ (2026-12-04) | **Workspace redesign (Redesign B), RJ-named.** RJ: "look like a professional enterprise application with smooth animations, ease out transitions, and overall a better experience for the user"; picked B's sidebar and breadcrumbs with C's roundness, uniform borders, a middle control corner, Sign in and theme at the foot of the sidebar, icon-only Collapse (quotes in [[ADR-0011 Workspace Redesign]]). Built in seven rounds on `claude/redesign-b-workspace-e9224f`, audited by ui-engineer (round 6) and validator (rounds 6 and 7) | Validator PASS on round 7: unit, build, lint, full e2e; RJ's decisions hold | 0 | [[Redesign Option B 2026-12-04]] · [[Validation Redesign B 2026-12-04]] |
 | H-821 | P1 | spec-writer | done | H-820 | orchestrator (2026-12-04) | Bring the specs and UI notes in line with the redesign: account menu and theme toggle at the foot of the desktop sidebar (SPEC-010 and others that said header / top right), WISH-005 tile minimum at 1440, dialog title weight, corners, phone unchanged; builder values marked *default, proposed* | Specs match the built app; versions and Spec Index bumped; V-009 clean | 0 | [[Design Direction]] |
+
+## Moved 2026-12-04 H-828
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-828 | P2 | spec-writer | done | — | orchestrator (2026-12-04) | Brain sync after RJ merged PR #172 ("change the specs to match what we changed so tthe brain is fully up to date"): stale branch and desktop-shell wording in specs and live UI notes | Text matches the merged build; RJ items stay open | 0 | [[ADR-0011 Workspace Redesign]] |

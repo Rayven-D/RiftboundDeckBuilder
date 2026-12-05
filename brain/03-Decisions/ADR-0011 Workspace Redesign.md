@@ -55,4 +55,4 @@ desktop top bar, the Wishlist tile minimum at 1440, and the round-6 motion rules
   narrow desktop windows.
 - Not yet seen: the signed-in account menu in the sidebar, Safari, Firefox and a real phone keyboard (board rows).
 - **RJ to accept** (H-827). RJ approves all ADRs; until then the status stays `proposed`, even though the build is on
-  its way to `dev`.
+  `dev` (merged 2026-12-04, PR #172).
