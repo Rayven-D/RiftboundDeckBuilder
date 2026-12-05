@@ -24,3 +24,12 @@ Notes:
 - Home Page and Your Decks Ownership View still pin SPEC-010 0.26 (lag from before 0.27; they cite no changed row; L-004 NOTE).
 - "RJ-approved" is used for brief §11 defaults and RJ's words only; layout, accessible names, `aria-current` and labels are marked default, proposed. No over-claim found.
 - SPEC-019 not yet merged: `[[Trades]]` and the SPEC-019 pin are expected to resolve with H-835.
+
+## Retry 2
+
+2026-12-04 · H-829 (try 3), H-837 (try 2), H-843 (try 1), H-844 (try 1) · PASS · checks run on `git diff 10787cf..HEAD` (12 files): lessons L-001, L-004, L-008; V-009 wikilinks (only `[[Trades]]` unresolved, expected, H-835); CRLF (12 of 12 files, byte counts, no double CR); drift: AC 68, Changelog LOG-011 and AC 3 now carry the v0.27 / 0.1.4 note (above 40rem 3 dividers, phones Friends in its own group and 4 dividers; old text kept) and agree with SYNC-151, AC 72 and FRND-002 (b); no spec in the repo lists the account menu or divider count without Friends or a pointer (grep "exactly 3 dividers" hits are history, notes or already pointed); pins: Wishlist (SPEC-005 0.35.1, SPEC-010 0.27, SPEC-014 0.4.5), Physical Copies, Test Data, Home Page, Your Decks Ownership View, My Collection, Deck Import and Collection Import (SPEC-015 0.3) match the current versions (SPEC-014 and SPEC-005 versions read from the files); Spec Index depends columns of SPEC-012, 013, 015, 016, 017 match; Changelog 0.1.4 in the file and the Index; the pin-check wording for 0.34 / 0.35 / 0.35.1 matches the Ownership View changelog (read, not just counted) · failures: none.
+
+Notes:
+- Older pin lag (SPEC-010's own Depends-on, Spec Index depends of the SPEC-010 row and SPEC-007 0.15 / 0.19 rows) is row H-845 (P3), out of scope here.
+- The SPEC-019 pin and `[[Trades]]` resolve with H-835.
+- The "pin-only ... read against the current text" claims are the spec-writer's reading; I confirmed the version numbers and the changelog entries they cite, not every cited row.
