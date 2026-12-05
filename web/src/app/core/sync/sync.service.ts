@@ -128,6 +128,7 @@ export class SyncService {
       notify: (m, kind) => this.notify(m, kind),
       leaveSignInLink: () => this.leaveSignInLink(),
       onAccountCreated: () => this.promptUsername(),
+      onUsernameReleased: (old) => this.promptUsername(old), // SYNC-170 (g)
       onStatus: (s) => {
         // H-679 / TEST-064 (c): a session for a uid becomes expected (the gate leaves signed-out) or a sign-in
         // reports a status: guest test data is discarded first; it is never uploaded or merged.
@@ -245,8 +246,9 @@ export class SyncService {
   }
 
   /**
-   * SYNC-155: saves a normalized, valid username (one update() of users/{uid}); on success the header and menu
-   * update through `username` and the success notice "Username saved." shows (SYNC-087, 6 s, polite).
+   * SYNC-155 / SYNC-168: saves a normalized, valid username (one `claimUsername` call); on success the header and
+   * menu update through `username` and the success notice "Username saved." shows (SYNC-087, 6 s, polite).
+   * 'name-taken' keeps the dialog open with its inline error.
    */
   async saveUsername(value: string): Promise<UsernameSaveResult> {
     const r = await this.engine.setUsername(value);
@@ -257,13 +259,15 @@ export class SyncService {
   /**
    * SYNC-154: the one-time "Choose a username" prompt after a sign-in that created the account, over the page the
    * sign-in returned to, also while the first sync runs (Save waits for it). Not now or Escape: no name. Focus
-   * then goes to the header account control.
+   * then goes to the header account control. With `released` (SYNC-170 (g)): the "Choose a new username" prompt
+   * for a name the migration released; Not now closes it for this session.
    */
-  async promptUsername(): Promise<void> {
+  async promptUsername(released?: string): Promise<void> {
     if (this.destroyed) return;
     const data: UsernameDialogData = {
-      mode: 'choose',
+      mode: released === undefined ? 'choose' : 'released',
       current: null,
+      released,
       online: this.online,
       ready: this.accountReady,
       save: (v) => this.saveUsername(v),

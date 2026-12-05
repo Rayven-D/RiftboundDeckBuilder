@@ -166,6 +166,12 @@ export interface EngineDeps {
    * can open while the first sync is still running.
    */
   onAccountCreated?: () => void;
+  /**
+   * SYNC-170 (g) (v0.27): the account check read `usernameReleased` and no `username`: the migration released this
+   * account's name, so the "Choose a new username" prompt opens with the old name. At most once per uid per page load
+   * (Not now closes it for this session; the next start-up or sign-in asks again).
+   */
+  onUsernameReleased?: (old: string) => void;
   /** SYNC-051: run the job while holding the one-syncing-tab lock (default: run it). */
   withTabLock?: <T>(job: () => Promise<T>) => Promise<T>;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -220,6 +226,8 @@ export class SyncEngine {
   private generation = 0;
   /** SYNC-154: uids the username prompt was already asked for in this page load (a retried flow asks no more). */
   private readonly prompted = new Set<string>();
+  /** SYNC-170 (g): uids the "Choose a new username" prompt was already asked for in this page load. */
+  private readonly releasePrompted = new Set<string>();
 
   constructor(private readonly deps: EngineDeps) {}
 
@@ -259,11 +267,12 @@ export class SyncEngine {
   }
 
   /**
-   * SYNC-155: one `update()` of `users/{uid}` (username, updatedAt, syncedAt); not debounced, not pending, needs
-   * the network. `value` must already be normalized and valid (SYNC-153). 'not-ready' while the first sync of this
-   * device has not completed (the account document may not exist yet, SYNC-053 / SYNC-154).
+   * SYNC-155 / SYNC-168: one `claimUsername` call (v0.27; it writes username, updatedAt, syncedAt); not debounced,
+   * not pending, needs the network. `value` must already be normalized and valid (SYNC-153). 'not-ready' while the
+   * first sync of this device has not completed (the account document may not exist yet, SYNC-053 / SYNC-154).
+   * 'name-taken': another account holds the name's key (SYNC-167).
    */
-  async setUsername(value: string): Promise<'ok' | 'offline' | 'not-ready' | 'failed'> {
+  async setUsername(value: string): Promise<'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed'> {
     if (!this.uid || this.stopped || !this.remote) return 'failed';
     if (!this.deps.isOnline()) return 'offline';
     if (this.gate() !== 'open') return 'not-ready';
@@ -271,6 +280,7 @@ export class SyncEngine {
     const gen = this.generation;
     const r = await this.remote.setUsername(uid, value);
     if (this.stale(gen)) return 'failed';
+    if (r === 'name-taken') return 'name-taken';
     if (r !== 'ok') return r === 'offline' ? 'offline' : 'failed';
     await this.updateLog((l) => {
       l.username = value;
@@ -347,6 +357,7 @@ export class SyncEngine {
       const r = await this.auth!.signIn(providerId, email);
       if (r === 'cancelled') return 'cancelled';
       uid = r.uid;
+      this.releasePrompted.delete(uid); // SYNC-170 (g): every sign-in asks again
     } catch (e) {
       this.deps.notify(MESSAGES.signInFailed, 'error');
       // Only a code Firebase rejected is dead; a chunk-load, network or address failure keeps the link for a reload.
@@ -656,6 +667,7 @@ export class SyncEngine {
       this.prompted.add(uid);
       this.deps.onAccountCreated?.();
     }
+    if (account) this.checkReleased(uid, account);
 
     // (3) (c) / (e): download into the empty stores; merge writes keep the pulled times (SYNC-041).
     const now = this.deps.now();
@@ -705,6 +717,14 @@ export class SyncEngine {
     this.lastPullAt = now;
   }
 
+  /** SYNC-170 (g): a released name and no username → the "Choose a new username" prompt, once per uid per page load. */
+  private checkReleased(uid: string, account: AccountDoc): void {
+    const old = account.usernameReleased;
+    if (typeof old !== 'string' || typeof account.username === 'string' || this.releasePrompted.has(uid)) return;
+    this.releasePrompted.add(uid);
+    this.deps.onUsernameReleased?.(old);
+  }
+
   /** SYNC-048 / SYNC-009: the flow failed; it starts again at step 1 on Try again, Sync now or reopen. */
   private failFirstSync(): void {
     if (this.uid) this.firstSyncFailed = true;
@@ -737,6 +757,7 @@ export class SyncEngine {
           l.username = acct.username ?? null;
         }, gen);
       }
+      this.checkReleased(uid, acct);
       if (log.sessionLostUid) {
         // SYNC-086: the restore returned the linked uid and the account check passed: the loss was temporary.
         await this.updateLog((l) => {

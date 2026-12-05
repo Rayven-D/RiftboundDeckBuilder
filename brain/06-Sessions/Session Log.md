@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: Unique usernames (H-831, builder, `loop/H-829-friends-trades` worktree)
+
+- Built SPEC-010 0.27 SYNC-167…171: `shared/username.ts` (SYNC-153 check moved here, `usernameKey`, callable types), the `claimUsername` callable (transaction on `usernames/{key}`, old key freed, friend edges refreshed), the one-time migration (`functions/src/tools/`, dry run by default, `--write` to apply, `--project` required; run command in [[Cloud Functions]]), the client call via `getFunctions(app, 'us-south1')`, the "That username is taken. Try another." inline error, the "Choose a new username" prompt for released names, the v0.27 lines ("Your friends see this name.", the new prompt line), and rules: `usernames/` closed, `username` / `usernameReleased` unchangeable by clients (`validUsername` removed).
+- Checks: web lint pass, build pass, unit 2201/2201; `test:rules` 76/76; `test:functions` 34/34. Migration CLI smoke-run on the emulators only; never against production.
+- Open: deleting an account leaves its `usernames/` claim until `deleteSocialData` (H-832); between the rules deploy and the new web build the old web cannot save a username.
+
 ## 2026-12-04: Brain sync after the Redesign B merge (H-828, `loop/H-828-brain-redesign-sync`)
 
 - RJ merged PR #172 and asked for the specs to match. spec-writer (Sonnet) swept the live brain: SPEC-010 0.26.1 (Sign in, theme and account wording at the sidebar foot above 40rem; 23(b) copy still open), SPEC-005 0.35.1, SPEC-016 0.1.10, SPEC-017 0.1.2 (branch wording now `dev`), Spec Index, ADR-0011 (still `proposed`), API Contracts, Design Direction (old bullets marked superseded), UI Index (App shell row), Current State (Wishlist listed as a section). Text only; dated briefs, reviews and validation notes left as records.

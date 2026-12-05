@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.48
+version: 1.49
 ---
 # API Contracts
 
@@ -730,6 +730,13 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   `collectionDocBytes(collection, log)` / `firestoreValueBytes(v)` in `push-plan.ts`); above
   `COLLECTION_WARN_BYTES` (700 KB) the engine calls the new optional `EngineDeps.warn(message)` (default
   `console.warn`) once per page load with `collectionSizeWarning(bytes)` (sizes only, no uid). No user notice.
+
+## Unique usernames: `claimUsername` (SPEC-010 0.27 SYNC-167…171; H-831)
+- **Callable** `claimUsername`, region `us-south1` (Firebase callable protocol, `httpsCallable`). Request `ClaimUsernameRequest { username: string }`; result `ClaimUsernameReply { username: string }` (the display name as stored: SYNC-153 normalized, case kept). Types in `shared/username.ts`.
+- **Errors** (`HttpsError` code / `details.reason`): `unauthenticated` (signed out); `invalid-argument` / `empty`, `too-long`, `not-allowed` (the shared SYNC-153 check, run again on the server); `failed-precondition` / `no-account` (no `users/{uid}`); `already-exists` / `name-taken` (another account holds the key). Example: `{"error":{"status":"ALREADY_EXISTS","message":"That username is taken.","details":{"reason":"name-taken"}}}`.
+- **Key:** `usernameKey(display)` = `toLowerCase()`, U+2019 → `'`, NFC. `usernames/{key}` = `{ uid, name, claimedAt }`, functions only.
+- **Client:** `RemoteStore.setUsername(uid, value)` → `'ok' | 'name-taken' | RemoteErrorCode` (one callable call, no Firestore write); `SyncEngine.setUsername` → `'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed'`; `UsernameSaveResult` adds `'name-taken'` (inline "That username is taken. Try another."). `AccountDoc.usernameReleased?: string` (SYNC-170) is read by `getAccount`; `EngineDeps.onUsernameReleased(old)` fires once per uid per page load (and again on each sign-in) when the account check reads `usernameReleased` and no `username`; `SyncService.promptUsername(old)` opens the `released` mode of `UsernameDialog` ("Choose a new username").
+- Run command for the one-time migration and the deploy order: [[Cloud Functions]].
 
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure

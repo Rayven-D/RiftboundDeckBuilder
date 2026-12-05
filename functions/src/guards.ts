@@ -3,9 +3,10 @@ import { HttpsError, type CallableRequest, type FunctionsErrorCode } from 'fireb
 export type ErrorCode = FunctionsErrorCode;
 
 /** Throw a typed HttpsError. Use the codes: invalid-argument, unauthenticated, permission-denied, not-found,
- *  already-exists, failed-precondition, aborted, internal. */
-export function fail(code: ErrorCode, message: string): never {
-  throw new HttpsError(code, message);
+ *  already-exists, failed-precondition, aborted, internal. `details` reaches the client as the error's `details`
+ *  (for example `{ reason: 'name-taken' }`, SPEC-010 SYNC-168). */
+export function fail(code: ErrorCode, message: string, details?: unknown): never {
+  throw new HttpsError(code, message, details);
 }
 
 /** Auth guard: returns the caller's uid or throws `unauthenticated`. */

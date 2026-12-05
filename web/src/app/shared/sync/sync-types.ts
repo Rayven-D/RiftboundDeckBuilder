@@ -45,8 +45,14 @@ export interface AccountDoc extends DocMeta {
    * v0.14 (SYNC-156): absent until the user chooses one; never set at creation. Normalized (SYNC-153, v0.15): NFC,
    * 1-20 code points, no emoji (allowed set in SYNC-153 (4)); the rules allow `size()` 1-80 on update only, checked
    * only when the request changes it (SYNC-112, H-206). A name saved under v0.14 may break the v0.15 client rules.
+   * v0.27 (SYNC-168, SYNC-171): written only by the `claimUsername` callable and the migration; unique by its key.
    */
   username?: string;
+  /**
+   * v0.27 (SYNC-170): the old name the one-time migration released (set only by the script, removed by
+   * `claimUsername`). With no `username` it opens the "Choose a new username" prompt at the account check.
+   */
+  usernameReleased?: string;
 }
 export interface CloudCard {
   q: number;
@@ -456,10 +462,11 @@ export interface RemoteStore {
   /** The account check alone (`get users/{uid}`, 1 read, SYNC-053). Throws `RemoteError`. */
   getAccount(uid: string): Promise<AccountDoc | null>;
   /**
-   * v0.14 (SYNC-155): one `update()` of `users/{uid}` setting `username`, `updatedAt` and `syncedAt` (server time);
-   * never a `set()`. Needs the network: not a pending item. Never throws: failures come back as a code.
+   * v0.27 (SYNC-168): one call of the `claimUsername` callable, which claims the name's key and writes `username` on
+   * `users/{uid}` (v0.14 to v0.26: a client `update()`). `'name-taken'` = another account holds the key. Needs the
+   * network: not a pending item. Never throws: failures come back as a code.
    */
-  setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode>;
+  setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode>;
   /** Never throws for a single document: each document's result is in the outcome (SYNC-043, SYNC-118). */
   push(uid: string, changes: PushChanges): Promise<PushOutcome>;
   /** SYNC-096 step 2: account document first, then every deck, then the state documents (v0.22: `folders`; v0.23: `wishlist`). */

@@ -44,6 +44,13 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import {
+  CLAIM_USERNAME,
+  FUNCTIONS_REGION,
+  type ClaimUsernameReply,
+  type ClaimUsernameRequest,
+} from '@shared/username';
 import type {
   AccountCheck,
   AuthProviderId,
@@ -85,7 +92,7 @@ export interface FirebaseWebConfig {
   authDomain: string;
   projectId: string;
   appId: string;
-  /** Local development: talk to the Auth (9099) and Firestore (8080) emulators. */
+  /** Local development: talk to the Auth (9099), Firestore (8080) and Functions (5001) emulators. */
   useEmulators: boolean;
 }
 
@@ -112,12 +119,60 @@ export function createFirebaseAdapters(
   });
   // No offline cache: correctness never depends on Firestore's own cache (SYNC-080).
   const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+  // SYNC-168: the callables run in us-south1 (functions/src/config.ts REGION).
+  const functions = getFunctions(app, FUNCTIONS_REGION);
   if (config.useEmulators) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    connectFunctionsEmulator(functions, '127.0.0.1', 5001);
   }
-  return { auth: new FirebaseAuthService(auth, providers), remote: new FirestoreRemoteStore(db) };
+  const callClaim = httpsCallable<ClaimUsernameRequest, ClaimUsernameReply>(functions, CLAIM_USERNAME, {
+    timeout: WRITE_TIMEOUT_MS,
+  });
+  const claim: ClaimUsername = async (username) => {
+    try {
+      await callClaim({ username });
+      return 'ok';
+    } catch (e) {
+      const err = e as { code?: unknown; details?: unknown };
+      return claimErrorCode(typeof err.code === 'string' ? err.code : undefined, err.details);
+    }
+  };
+  return { auth: new FirebaseAuthService(auth, providers), remote: new FirestoreRemoteStore(db, claim) };
 }
+
+/** SYNC-168: one `claimUsername` call; never throws. */
+export type ClaimUsername = (username: string) => Promise<'ok' | 'name-taken' | RemoteErrorCode>;
+
+/**
+ * SYNC-168: a `claimUsername` failure as the engine's codes. `already-exists` (reason `name-taken`) is the one the
+ * dialog shows inline; everything else is the SYNC-155 save failure (or offline). `code` is the Firebase
+ * `FunctionsError.code` (`functions/<status>`).
+ */
+export function claimErrorCode(code: string | undefined, details: unknown): 'name-taken' | RemoteErrorCode {
+  const reason = (details as { reason?: unknown } | null | undefined)?.reason;
+  const status = (code ?? '').replace(/^functions\//, '');
+  if (status === 'already-exists' || reason === 'name-taken') return 'name-taken';
+  switch (status) {
+    case 'unauthenticated':
+      return 'unauthenticated';
+    case 'permission-denied':
+      return 'permission-denied';
+    case 'failed-precondition':
+      return 'not-found'; // no-account: the account document does not exist (SYNC-168 (b))
+    case 'unavailable':
+      return 'offline';
+    case 'deadline-exceeded':
+      return 'unconfirmed';
+    case 'resource-exhausted':
+      return 'quota';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Without the Functions SDK (rules tests): every claim fails as unknown. */
+const noClaim: ClaimUsername = async () => 'unknown';
 
 // ---------------- Auth ----------------
 
@@ -430,7 +485,10 @@ function writeDeck(d: DeckDoc): DocumentData {
 export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const;
 
 export class FirestoreRemoteStore implements RemoteStore {
-  constructor(private readonly db: Firestore) {}
+  constructor(
+    private readonly db: Firestore,
+    private readonly claim: ClaimUsername = noClaim,
+  ) {}
 
   async getAccount(uid: string): Promise<AccountDoc | null> {
     try {
@@ -440,6 +498,8 @@ export class FirestoreRemoteStore implements RemoteStore {
       const account: AccountDoc = { ...readMeta(d), createdAt: fromTs(d['createdAt']), lastClientVersion: d['lastClientVersion'] };
       // SYNC-156: the optional username; anything that isn't a string is treated as no name.
       if (typeof d['username'] === 'string') account.username = d['username'];
+      // SYNC-170 (g): the name the migration released (opens "Choose a new username" while there is no username).
+      if (typeof d['usernameReleased'] === 'string') account.usernameReleased = d['usernameReleased'];
       return account;
     } catch (e) {
       throw new RemoteError(remoteCode(e));
@@ -447,26 +507,12 @@ export class FirestoreRemoteStore implements RemoteStore {
   }
 
   /**
-   * SYNC-155 / SYNC-156: one update() of users/{uid} (username, updatedAt, syncedAt = server time); never a set(),
-   * so a missing account document fails (not-found) instead of being recreated. Never throws.
+   * SYNC-155 / SYNC-168 (v0.27): one call of the `claimUsername` callable, which writes `username` on users/{uid} in a
+   * transaction with its `usernames/{key}` claim (clients can no longer write the field, SYNC-171). `uid` is the
+   * caller's, checked by the function from the token. Never throws.
    */
-  async setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode> {
-    try {
-      await withTimeout(
-        updateDoc(
-          doc(this.db, 'users', uid),
-          new FieldPath('username'),
-          username,
-          new FieldPath('updatedAt'),
-          toTs(Date.now()),
-          new FieldPath('syncedAt'),
-          serverTimestamp(),
-        ),
-      );
-      return 'ok';
-    } catch (e) {
-      return remoteCode(e);
-    }
+  async setUsername(_uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode> {
+    return this.claim(username);
   }
 
   /** SYNC-040 / SYNC-116: the two cursor queries (no cursor = full read), plus the account get. */

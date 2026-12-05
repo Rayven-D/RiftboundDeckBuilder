@@ -385,6 +385,8 @@ The document id is the **username key** of SPEC-010 SYNC-167 (the display name a
 | `name` | string | the display form as the owner typed it (case kept), the same as `users/{uid}.username` |
 | `claimedAt` | timestamp | server time |
 
+**Built (H-831, 2026-12-05):** written by `claimUsername` and the migration script ([[Cloud Functions]]); the migration also sets `users/{uid}.usernameReleased` (string, the released old name; removed by `claimUsername`, SPEC-010 SYNC-170).
+
 **Rules:** no client read, list or write (**default, proposed**). Reason: a readable index lets anyone enumerate who uses
 which name; the only questions clients need answered ("is this name taken?", "who is this name?") are answered by
 `claimUsername` and `sendFriendRequest`, which do not return another user's uid. **Cost:** a claim is 1 transaction (2 to 3

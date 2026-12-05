@@ -399,7 +399,9 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(text(d)).toContain('RJ Smith');
       const change = buttonIn(d, 'Change')!;
       expect(change.getAttribute('aria-label')).toBe('Change username');
-      expect(text(d)).toContain('Shown at the top right. Only you can see it.');
+      // AC 110 / SYNC-152 v0.27: the hint is "Your friends see this name." and nothing says "Only you can see it."
+      expect(text(d)).toContain('Your friends see this name.');
+      expect(text(d)).not.toContain('Only you can see it.');
       expect(d.querySelector('hr')).not.toBeNull();
       const del = buttonIn(d, 'Delete account and data')!;
       expect(del.classList).toContain('danger');
@@ -425,7 +427,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         await render(fixture);
         expect(text(top()!.querySelector('h2'))).toBe('Change username');
       });
-      expect(text(top())).toContain('Only you can see it.');
+      expect(text(top())).toContain('Your friends see this name.'); // AC 110 / SYNC-155 v0.27
+      expect(text(top())).not.toContain('Only you can see it.');
       const input = top()!.querySelector('input')!;
       await vi.waitFor(() => expect(document.activeElement).toBe(input));
       expect(input.value).toBe('RJ Smith');
@@ -469,7 +472,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(panes()).toHaveLength(1);
     });
 
-    it('AC 76 saving RJ Smith from Add username: one update, the header and the row update without a reload, focus back on the button, "Username saved." (6 s, polite)', async () => {
+    it('AC 76 / AC 104 saving RJ Smith from Add username: one claimUsername call, the header and the row update without a reload, focus back on the button, "Username saved." (6 s, polite)', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc());
       const auth = new FakeAuth();
@@ -492,7 +495,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       top()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
       await vi.waitFor(() => expect(panes()).toHaveLength(1));
       await render(fixture);
-      expect(db.writeLog).toEqual([['users/uA', 'update']]);
+      expect(db.writeLog).toEqual([]); // the callable writes, not the client (SYNC-168, SYNC-171)
+      expect(db.get('usernames/rj smith')).toMatchObject({ uid: 'uA', name: 'RJ Smith' });
       expect(db.reads).toBe(0);
       expect(db.get('users/uA').username).toBe('RJ Smith');
       expect(trigger(fixture).getAttribute('aria-label')).toBe('Account: RJ Smith');
@@ -514,9 +518,11 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await sync.signInWithGoogle();
       await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a username'));
       const d = top()!;
+      // AC 110 / SYNC-154 v0.27
       expect(text(d)).toContain(
-        "It's shown at the top right of every page. Only you can see it, and you can change it any time in Account Information.",
+        'Friends find you by this name, and it must be unique. You can change it any time in Account Information.',
       );
+      expect(text(d)).not.toContain('Only you can see it');
       const input = d.querySelector('input')!;
       expect(input.value).toBe('');
       expect(input.getAttribute('autocomplete')).toBe('nickname');
@@ -532,6 +538,51 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(db.get('users/uA').username).toBeUndefined();
       expect(text(trigger(fixture).querySelector('.name'))).toBe('Account');
       await vi.waitFor(() => expect(document.activeElement).toBe(trigger(fixture)));
+    });
+
+    it('AC 106 / SYNC-170 (g) a released name: "Choose a new username" with the old name quoted, an empty field, Not now and Save; Not now leaves Account', async () => {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ usernameReleased: 'rj smith' }));
+      const auth = new FakeAuth();
+      auth.nextSignIn = 'uA';
+      const { fixture, sync } = setup(db, auth, null);
+      await render(fixture);
+      await sync.signInWithGoogle();
+      await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a new username'));
+      const d = top()!;
+      expect(text(d)).toContain(
+        'Your username “rj smith” is no longer available. Usernames are now unique. Choose a new one so friends can find you.',
+      );
+      expect(d.querySelector('input')!.value).toBe('');
+      expect(buttonIn(d, 'Save')).toBeDefined();
+      await vi.waitFor(() => expect(sync.accountReady()).toBe(true));
+      buttonIn(top()!, 'Not now')!.click();
+      await vi.waitFor(() => expect(panes()).toHaveLength(0));
+      await render(fixture);
+      expect(text(trigger(fixture).querySelector('.name'))).toBe('Account');
+      expect(db.get('users/uA').usernameReleased).toBe('rj smith');
+    });
+
+    it('AC 106 / SYNC-170 (g) saving Bee from "Choose a new username" removes usernameReleased and shows the name', async () => {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ usernameReleased: 'rj smith' }));
+      const auth = new FakeAuth();
+      auth.nextSignIn = 'uA';
+      const { fixture, sync } = setup(db, auth, null);
+      await render(fixture);
+      await sync.signInWithGoogle();
+      await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a new username'));
+      await vi.waitFor(() => expect(sync.accountReady()).toBe(true));
+      await render(fixture);
+      const input = top()!.querySelector('input')!;
+      input.value = 'Bee';
+      input.dispatchEvent(new Event('input'));
+      top()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.waitFor(() => expect(panes()).toHaveLength(0));
+      await render(fixture);
+      expect(db.get('users/uA').username).toBe('Bee');
+      expect('usernameReleased' in db.get('users/uA')).toBe(false);
+      expect(trigger(fixture).getAttribute('aria-label')).toBe('Account: Bee');
     });
 
     it('AC 75 an existing account signing in on a new device gets no prompt', async () => {
@@ -744,6 +795,30 @@ describe('UsernameDialog (SPEC-010 SYNC-153…155, AC 74, AC 75, AC 76)', () => 
     expect(t.closed).toEqual([]);
     expect(t.input().value).toBe('Kai');
     expect(text(t.el.querySelector('.error'))).toBe("Couldn't save your username. Check your connection and try again.");
+  });
+
+  it('AC 103 / SYNC-168 (f) name-taken: the dialog stays open with the value, "That username is taken. Try another." under the field, aria-invalid, focus in the field', async () => {
+    const t = open({ save: async () => 'name-taken' });
+    await t.fixture.whenStable();
+    await t.type('rj smith');
+    buttonIn(t.el, 'Save')!.focus();
+    await t.save();
+    expect(t.closed).toEqual([]);
+    expect(t.input().value).toBe('rj smith');
+    const err = t.el.querySelector('.error')!;
+    expect(text(err)).toBe('That username is taken. Try another.');
+    expect(err.querySelector('app-icon')).not.toBeNull();
+    expect(t.input().getAttribute('aria-invalid')).toBe('true');
+    expect(t.input().getAttribute('aria-describedby')).toContain(err.id);
+    expect(document.activeElement).toBe(t.input());
+  });
+
+  it('SYNC-155 v0.27 a case-only change (rj smith → RJ Smith) is not "unchanged": it is saved', async () => {
+    const t = open({ current: 'rj smith' });
+    await t.fixture.whenStable();
+    await t.type('RJ Smith');
+    await t.save();
+    expect(t.saved).toEqual(['RJ Smith']);
   });
 
   it('AC 76 offline: Save is aria-disabled with "You\'re offline." above the buttons; pressing it does nothing', async () => {

@@ -2,10 +2,13 @@
   "name": "functions",
   "private": true,
   "main": "lib/functions/src/index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test:functions": "npm run build && firebase --config ../firebase.json emulators:exec --only functions,firestore,auth --project demo-rift-builder \"npx vitest run\""
+    "test:functions": "npm run build && firebase --config ../firebase.json emulators:exec --only functions,firestore,auth --project demo-rift-builder \"npx vitest run\"",
+    "migrate:usernames": "npm run build && node lib/functions/src/tools/migrate-usernames.js"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

@@ -26,6 +26,7 @@ import {
   TagsDoc,
   enabledProviders,
 } from '../sync-types';
+import { checkUsername, usernameKey } from '@shared/username';
 
 // Test documents are loosely typed so specs can read any field.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -247,22 +248,42 @@ export class FakeRemote implements RemoteStore {
     return outcome;
   }
 
-  /** SYNC-155: one update() of users/{uid}; a missing account is not-found (never a set()). Fail rules use ref 'username'. */
-  async setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode> {
+  /** SYNC-168: every `claimUsername` call this device made (the value sent). */
+  readonly claimCalls: string[] = [];
+
+  /**
+   * SYNC-168: the `claimUsername` callable, done "on the server": the key's index document `usernames/{key}`, the old
+   * key freed, `username` written and `usernameReleased` removed on `users/{uid}`. Server writes are not counted as
+   * client writes. A missing account is not-found. Fail rules use ref 'username'.
+   */
+  async setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode> {
     if (this.offline) return 'offline';
     if (this.quota) return 'quota';
+    this.claimCalls.push(username);
     for (const r of this.failRules) {
       if (r.ref === '*' || r.ref === 'username') {
         if (r.once) this.failRules = this.failRules.filter((x) => x !== r);
         return r.code;
       }
     }
-    try {
-      this.update(`users/${uid}`, { username, updatedAt: this.db.serverTime });
-      return 'ok';
-    } catch (e) {
-      return e instanceof RemoteError ? e.code : 'unknown';
+    const docs = this.db.docs;
+    const account = docs.get(`users/${uid}`);
+    if (!account) return 'not-found';
+    const key = usernameKey(username);
+    const held = docs.get(`usernames/${key}`);
+    if (held && held['uid'] !== uid) return 'name-taken';
+    const old = account['username'];
+    if (typeof old === 'string') {
+      const check = checkUsername(old);
+      const oldKey = check.ok ? usernameKey(check.value) : null;
+      if (oldKey && oldKey !== key && docs.get(`usernames/${oldKey}`)?.['uid'] === uid) docs.delete(`usernames/${oldKey}`);
     }
+    const t = this.db.serverTime;
+    docs.set(`usernames/${key}`, { uid, name: username, claimedAt: t, syncedAt: t });
+    const next: Doc = { ...account, username, updatedAt: t, syncedAt: t };
+    delete next['usernameReleased'];
+    docs.set(`users/${uid}`, next);
+    return 'ok';
   }
 
   async deleteAll(uid: string): Promise<DeleteAllResult> {

@@ -1,5 +1,5 @@
 /**
- * SPEC-010 SYNC-110…114 and SYNC-160 security-rules tests against the Firestore emulator (AC 22, AC 28, AC 29).
+ * SPEC-010 SYNC-110…114 and SYNC-171 (v0.27) security-rules tests against the Firestore emulator (AC 22, AC 28, AC 29).
  * Run: `cd web; npm run test:rules` (needs firebase-tools and a Java runtime the emulator accepts).
  */
 import { readFileSync } from 'node:fs';
@@ -28,8 +28,6 @@ import {
   FieldPath,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ALLOWED_USERNAMES, BOLD_A, DENIED_USERNAMES } from '../src/app/shared/account/username-cases';
-import { checkUsername, normalizeUsername } from '../src/app/shared/account/username';
 
 const DECK = '0b7c0000-0000-4000-8000-000000000001';
 const ts = (iso: string) => Timestamp.fromDate(new Date(iso));
@@ -492,112 +490,85 @@ describe('SYNC-112 field validation', () => {
   });
 });
 
-describe('SYNC-112 / SYNC-156 / SYNC-160 account username (v0.16, H-212 / H-213; AC 22, AC 74, AC 76)', () => {
-  const upd = (f: Firestore, username: unknown) =>
-    updateDoc(ref(f, 'users/uA'), { username, updatedAt: T, syncedAt: serverTimestamp() });
-  /** 👨🏽\u{200D}👩🏽\u{200D}👧🏽\u{200D}👦🏽: a v0.14 client accepted 24 of them (456 UTF-16 units). */
-  const FAMILY = '\u{1F468}\u{1F3FD}\u{200D}\u{1F469}\u{1F3FD}\u{200D}\u{1F467}\u{1F3FD}\u{200D}\u{1F466}\u{1F3FD}';
-  /** Did the rules allow this update? (a fresh name each time: the unchanged-name shortcut never applies) */
-  const verdict = async (username: string): Promise<boolean> => {
-    await env.clearFirestore();
-    await seed();
-    try {
-      await assertSucceeds(upd(db('uA'), username));
-      return true;
-    } catch {
-      return false;
-    }
-  };
+describe('SYNC-171 (f) the account username fields are function-only (v0.27, H-831; AC 105)', () => {
+  const upd = (f: Firestore, fields: Record<string, unknown>) =>
+    updateDoc(ref(f, 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });
+  const asAdmin = (fields: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(ref(ctx.firestore() as unknown as Firestore, 'users/uA'), fields);
+    });
 
-  it("AC 22 / SYNC-112 an update with username 'RJ Smith' (createdAt kept) is allowed", async () => {
-    await assertSucceeds(upd(db('uA'), 'RJ Smith'));
+  it("AC 105 / SYNC-171 (f) uA adding a username (even a valid 'RJ Smith') is denied", async () => {
+    await assertFails(upd(db('uA'), { username: 'RJ Smith' }));
+    await assertFails(upd(db('uA'), { username: 'Hacker' }));
   });
 
-  it('AC 22 / SYNC-156 a username on the create of users/uA is denied, even a valid one (never set at creation)', async () => {
+  it('AC 105 / SYNC-171 (f) uA changing its username to Hacker, or removing it, is denied', async () => {
+    await asAdmin({ username: 'RJ Smith' });
+    const a = db('uA');
+    await assertFails(upd(a, { username: 'Hacker' }));
+    await assertFails(upd(a, { username: 'rj smith' })); // a case change too: only claimUsername renames
+    await assertFails(upd(a, { username: deleteField() }));
+  });
+
+  it('AC 105 / SYNC-171 (f) uA setting, changing or removing usernameReleased is denied', async () => {
+    const a = db('uA');
+    await assertFails(upd(a, { usernameReleased: 'rj smith' }));
+    await asAdmin({ usernameReleased: 'rj smith' });
+    await assertFails(upd(a, { usernameReleased: 'other' }));
+    await assertFails(upd(a, { usernameReleased: deleteField() }));
+  });
+
+  it('AC 105 / SYNC-171 (f) an update of only lastClientVersion, updatedAt and syncedAt with the username unchanged is allowed (also with usernameReleased, and with a legacy v0.14 name)', async () => {
+    const a = db('uA');
+    const build = (v: string) => upd(a, { lastClientVersion: v });
+    await assertSucceeds(build('web-prod-1'));
+    await asAdmin({ username: 'RJ Smith' });
+    await assertSucceeds(build('web-prod-2'));
+    await assertSucceeds(upd(a, { username: 'RJ Smith' })); // written back unchanged
+    await asAdmin({ username: deleteField(), usernameReleased: 'rj smith' });
+    await assertSucceeds(build('web-prod-3'));
+    await asAdmin({ username: 'Squad 😀', usernameReleased: deleteField() }); // a v0.14 name with an emoji
+    await assertSucceeds(build('web-prod-4'));
+  });
+
+  it('AC 105 / SYNC-156 a username or usernameReleased on the create of users/uA is denied', async () => {
     await env.clearFirestore();
     await assertFails(setDoc(ref(db('uA'), 'users/uA'), { ...account(), username: 'RJ Smith' }));
+    await assertFails(setDoc(ref(db('uA'), 'users/uA'), { ...account(), usernameReleased: 'RJ Smith' }));
     await assertSucceeds(setDoc(ref(db('uA'), 'users/uA'), account()));
   });
 
-  it('AC 22 / SYNC-160 (b) an empty username or a numeric one is denied', async () => {
-    const a = db('uA');
-    await assertFails(upd(a, ''));
-    await assertFails(upd(a, 42));
+  it('SYNC-110 another user cannot touch uA’s username', async () => {
+    await assertFails(upd(db('uB'), { username: 'Mallory' }));
   });
+});
 
-  for (const c of ALLOWED_USERNAMES) {
-    it(`AC 22 / SYNC-160 allowed: ${c.label}`, async () => {
-      await assertSucceeds(upd(db('uA'), c.value));
-    });
-  }
-
-  for (const c of DENIED_USERNAMES) {
-    it(`AC 22 / SYNC-160 denied: ${c.label}`, async () => {
-      await assertFails(upd(db('uA'), c.value));
-    });
-  }
-
-  describe('SYNC-160 (g) the four proofs (a failure stops the build, SYNC-160 (h); never loosened)', () => {
-    it('SYNC-160 (g) 20 × U+1D400 allowed and 21 × U+1D400 denied: \\p{L} outside the BMP, {0,19} counts code points', async () => {
-      const twenty = BOLD_A.repeat(20);
-      expect([...twenty].length).toBe(20);
-      expect(twenty.length).toBe(40);
-      expect(new TextEncoder().encode(twenty).length).toBe(80);
-      expect(await verdict(twenty)).toBe(true);
-      expect(await verdict(BOLD_A.repeat(21))).toBe(false);
-    });
-
-    it('SYNC-160 (g) नमस्ते allowed: \\p{Mn} and \\p{Mc}', async () => {
-      expect(await verdict('नमस्ते')).toBe(true);
-    });
-
-    it('SYNC-160 (g) O’Neil (U+2019) allowed: the non-ASCII apostrophe in the rules source', async () => {
-      expect(await verdict('O’Neil')).toBe(true);
-    });
-
-    it('SYNC-160 (g) a + U+FE0F denied: the variation-selector exclusion (the class alone admits it)', async () => {
-      expect(await verdict('a️')).toBe(false);
-      // control: the same name without the selector is allowed
-      expect(await verdict('a')).toBe(true);
-    });
-  });
-
-  it('SYNC-160 (f) the invariant: every AC 22 name the client normalization leaves unchanged gets the same verdict from username.ts and the rules', async () => {
-    const shared = [...ALLOWED_USERNAMES, ...DENIED_USERNAMES].filter((c) => normalizeUsername(c.value) === c.value);
-    // the filter keeps most of the list (only the trimmed, collapsed or NFD ones are rules-only)
-    expect(shared.length).toBeGreaterThanOrEqual(20);
-    const mismatches: string[] = [];
-    for (const c of shared) {
-      const client = checkUsername(c.value).ok;
-      const rules = await verdict(c.value);
-      if (client !== rules) mismatches.push(`${c.label}: client ${client}, rules ${rules}`);
-    }
-    expect(mismatches).toEqual([]);
-  });
-
-  it('AC 22 / SYNC-160 (a) an unchanged legacy username (24 × the skin-tone family emoji, saved under v0.14) does not block a lastClientVersion update; a new 😀 or 81 × a is denied; Zoé (NFC) is allowed', async () => {
-    const legacy = FAMILY.repeat(24);
-    expect(legacy.length).toBe(456);
+describe('SYNC-171 (a) usernames/ is closed to clients (v0.27, H-831; AC 105)', () => {
+  beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(ref(ctx.firestore() as unknown as Firestore, 'users/uA'), { username: legacy });
+      await setDoc(ref(ctx.firestore() as unknown as Firestore, 'usernames/rj smith'), { uid: 'uA', name: 'RJ Smith', claimedAt: T });
     });
-    const a = db('uA');
-    await assertSucceeds(updateDoc(ref(a, 'users/uA'), { lastClientVersion: 'web-prod-abc1234', updatedAt: T, syncedAt: serverTimestamp() }));
-    // the same name written back unchanged is not re-checked either
-    await assertSucceeds(upd(a, legacy));
-    await assertFails(upd(a, '\u{1F600}'));
-    await assertFails(upd(a, 'a'.repeat(81)));
-    await assertSucceeds(upd(a, 'Zoé'));
   });
 
-  it('AC 76 / SYNC-155 the username write is one update() of username, updatedAt and syncedAt; a client syncedAt is denied', async () => {
-    const a = db('uA');
-    await assertSucceeds(upd(a, 'RJ Smith'));
-    await assertFails(updateDoc(ref(a, 'users/uA'), { username: 'RJ', updatedAt: T, syncedAt: T }));
-    // another user cannot set uA's name
-    await assertFails(upd(db('uB'), 'Mallory'));
-  });
+  for (const who of ['uA', 'uB']) {
+    it(`AC 105 ${who} cannot get, list, create, update or delete usernames/rj smith`, async () => {
+      const f = db(who);
+      await assertFails(getDoc(ref(f, 'usernames/rj smith')));
+      await assertFails(getDocs(collection(f, 'usernames')));
+      await assertFails(getDocs(query(collection(f, 'usernames'), where('uid', '==', who))));
+      await assertFails(setDoc(ref(f, 'usernames/kai'), { uid: who, name: 'Kai', claimedAt: T }));
+      await assertFails(updateDoc(ref(f, 'usernames/rj smith'), { uid: who }));
+      await assertFails(deleteDoc(ref(f, 'usernames/rj smith')));
+    });
+  }
 
+  it('AC 105 signed out: no read either', async () => {
+    await assertFails(getDoc(ref(db(null), 'usernames/rj smith')));
+  });
+});
+
+describe('H-183 string.size() unit', () => {
   it('H-183 which unit string.size() counts: probed on lastClientVersion (≤ 40) with 😀 × 15 and × 25 (code points 15 / 25, UTF-16 30 / 50, UTF-8 60 / 100)', async () => {
     // Since v0.16 no name the username pattern allows can exceed 80 in any unit, so the probe moved to the 40 cap.
     const probe = async (n: number) => {

@@ -1,10 +1,10 @@
 # Cloud Functions
 
-Scaffold from H-836 (see [[Plan Friends and Trades]]). Later items add real callables.
+Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831).
 
 ## Layout
 - `functions/`: TypeScript, `firebase-functions` v2 (callable `onCall`), `firebase-admin`, Node 22. Own `package.json` and lockfile.
-  - `src/index.ts` exports every function (`ping` today). `src/config.ts` holds `REGION`. `src/guards.ts` holds `requireAuth(request)` (returns uid or throws `unauthenticated`) and `fail(code, message)` (typed `HttpsError`).
+  - `src/index.ts` exports every function (`ping`, `claimUsername`), each later item in its own commented block. `src/config.ts` holds `REGION`. `src/guards.ts` holds `requireAuth(request)` (returns uid or throws `unauthenticated`) and `fail(code, message)` (typed `HttpsError`).
   - `test/*.test.ts`: Vitest, run against the emulators.
 - `shared/` (repo root): pure TypeScript with no Angular or Firebase imports, used by both sides. Today: `shared/ping.ts`.
   - web: import as `@shared/ping` (path alias in `web/tsconfig.json`; `ng build` picks the files up from the import).
@@ -25,6 +25,19 @@ One constant, `REGION = 'us-south1'` in `functions/src/config.ts`. Cloud Run fun
 export const ping = onCall({ region: REGION }, (request): PingReply => pingReply(requireAuth(request)));
 ```
 Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, message)`, and keep the reply type in `shared/` so the client shares it.
+
+## Unique usernames (H-831, SPEC-010 0.27 SYNC-167…171)
+- **Shared logic:** `shared/username.ts` holds the SYNC-153 check (`normalizeUsername`, `checkUsername`, `usernameLength`, `USERNAME_MAX`), the SYNC-167 key (`usernameKey`: `toLowerCase()`, U+2019 → `'`, NFC) and the callable's shapes (`ClaimUsernameRequest`, `ClaimUsernameReply`, `ClaimUsernameReason`, `CLAIM_USERNAME`, `FUNCTIONS_REGION`). `web/src/app/shared/account/username.ts` re-exports it (UI strings stay there). AC 103's key cases are `shared/username-key-cases.ts`, run by `web/.../username-key.spec.ts` and `functions/test/username-key.test.ts`.
+- **`claimUsername`** (`functions/src/usernames.ts`, exported from `index.ts` in its own H-831 block): input `{ username }`, result `{ username: display }`. Errors (`HttpsError`, `details.reason`): `unauthenticated`; `invalid-argument` / `empty`, `too-long`, `not-allowed`; `failed-precondition` / `no-account`; `already-exists` / `name-taken`. One transaction reads `usernames/{key}`, `users/{uid}` and (when the old name has another key) the old index document, then sets `usernames/{key}` = `{ uid, name, claimedAt }`, deletes the old key if the caller held it, and updates `users/{uid}`: `username`, `updatedAt`, `syncedAt` (server time), `usernameReleased` removed. After it, best effort, `users/{friend}/friends/{uid}.username` for every friend (update only). The name is never logged.
+- **Client:** `createFirebaseAdapters` builds `getFunctions(app, 'us-south1')` (`connectFunctionsEmulator` 127.0.0.1:5001 in development) and passes a `claimUsername` caller to `FirestoreRemoteStore`; `setUsername` returns `'ok' | 'name-taken' | RemoteErrorCode` (`claimErrorCode` maps `FunctionsError.code`). Local `ng serve` with emulators now needs the functions emulator too for Save username.
+- **Migration (SYNC-170):** `functions/src/tools/username-migration.ts` (plan + apply) and the CLI `functions/src/tools/migrate-usernames.ts` (compiled with the build; not a deployed function). Earliest = smaller Auth `metadata.creationTime`, then `users/{uid}.createdAt`, then uid; an existing `usernames/{key}` claim wins; losers and names failing SYNC-153 get `username` deleted and `usernameReleased` = the old name. Each key is applied in its own transaction that re-reads the index and holders, so it is idempotent and safe beside live claims. Prints counts and released uids only.
+  - **Run (RJ, never from an agent against production):** credentials first (`gcloud auth application-default login`, or `GOOGLE_APPLICATION_CREDENTIALS` = a service-account key file), then `cd functions`, `npm install`, and:
+    - dry run (reads only): `npm run migrate:usernames -- --project riftbound-deckbuilder`
+    - apply: `npm run migrate:usernames -- --project riftbound-deckbuilder --write`
+    - `--project` has no default. With `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` set it runs on the emulators (the tests do this via `emulators:exec`).
+  - **Order (SYNC-170 (a)):** deploy `claimUsername` and the rules, run the migration, then ship the web build that calls `claimUsername`. Between the rules deploy and the new web build, the old web's Change username fails with "Couldn't save your username…" (the old client write is now denied).
+- **Rules:** `firestore.rules` H-831 blocks: `usernames/{key}` closed to clients; `validAccountUpdate` accepts `username` and `usernameReleased` only unchanged (`sameField`). The v0.16 `validUsername` regex is removed (no client writes the name any more).
+- **Tests:** `functions/test/claim-username.test.ts` (callable on the emulators: checks, name-taken, release, case change, friend edges, concurrent claims), `migrate-usernames.test.ts` (plan + AC 106 on the emulators, with Auth creation times set by `importUsers`), `functions/test/emulator.ts` (helpers: clear emulators, sign up, seed, call). Function test files run one at a time (`fileParallelism: false`) because they clear the shared emulators.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
