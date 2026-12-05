@@ -13,7 +13,8 @@ import { MatMenu, MatMenuTrigger } from '@angular/material/menu';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { FriendsBadge } from '../friends/friends-badge';
 import { Subject } from 'rxjs';
 import { STORAGE_KEYS } from '../storage/local-stores';
 import { emptySyncLog } from '../../shared/sync/sync-log';
@@ -344,6 +345,113 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       }
     });
   });
+
+  // ---- H-832 (SPEC-018 FRND-002 (b), FRND-003; SPEC-010 SYNC-151 v0.27) ----
+  describe('FRND-002 (b) / FRND-003 phone account tab and menu (H-832)', () => {
+    /** As the SYNC-150 (g) block's shell: the account menu plus the tab bar's account column. */
+    @Component({
+      imports: [AccountMenu, NgTemplateOutlet],
+      template: `<app-account-menu /><nav class="tab-bar"><ul><li class="tab-account">
+        @if (tab.template(); as t) { <ng-container [ngTemplateOutlet]="t" /> }
+      </li></ul></nav>`,
+    })
+    class PhoneShell {
+      readonly tab = inject(AccountTab);
+    }
+    function phoneWidth(matches: boolean) {
+      vi.stubGlobal('matchMedia', (q: string) => ({ media: q, matches, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    }
+    function setupPhone() {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
+      const auth = new FakeAuth();
+      auth.uid = 'uA';
+      localStorage.clear();
+      localStorage.setItem(STORAGE_KEYS.syncLog, JSON.stringify(synced({ username: 'RJ Smith' })));
+      TestBed.configureTestingModule({
+        imports: [PhoneShell],
+        providers: [
+          provideRouter([{ path: 'friends', children: [] }]),
+          { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+          { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        ],
+      });
+      return TestBed.createComponent(PhoneShell);
+    }
+    const tabIn = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.tab-account button.account-tab')!;
+    async function render(f: ComponentFixture<unknown>): Promise<void> {
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('FRND-002 (b) / SYNC-151 / AC 7 at 390: [status] / [Friends 3] / [Sync now] / [...] / [Sign out], exactly 4 dividers; the tab avatar carries 3 and is named "Account: RJ Smith, 3 waiting in Friends"', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      const badge = TestBed.inject(FriendsBadge);
+      badge.active.set(true);
+      badge.requests.set(2);
+      badge.trades.set(1);
+      await render(fixture);
+      const tab = tabIn(fixture);
+      expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith, 3 waiting in Friends');
+      expect(text(tab.querySelector('.tab-badge .attention-badge'))).toBe('3');
+      tab.click();
+      await render(fixture);
+      const content = document.querySelector('.mat-mdc-menu-content')!;
+      const items = Array.from(content.querySelectorAll('[mat-menu-item]'));
+      expect(items.map((i) => text(i.querySelector('.friends-label') ?? i))).toEqual([
+        'Friends',
+        'Sync now',
+        'Account Information',
+        'Privacy notice',
+        "What's new",
+        'Sign out',
+      ]);
+      const friends = items[0] as HTMLAnchorElement;
+      expect(friends.getAttribute('href')).toBe('/friends');
+      expect(text(friends.querySelector('.visually-hidden'))).toBe(', 3 waiting for you');
+      expect(text(friends.querySelector('.attention-badge'))).toBe('3');
+      expect(content.querySelectorAll('mat-divider')).toHaveLength(4);
+      // its own group: a divider right before and right after it
+      expect(friends.previousElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
+      expect(friends.nextElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
+    });
+
+    it('FRND-002 (b) / AC 7 at 1440 the account menu has no Friends item and 3 dividers', async () => {
+      phoneWidth(false);
+      const fixture = setupPhone();
+      await render(fixture);
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.account-trigger')!.click();
+      await render(fixture);
+      const content = document.querySelector('.mat-mdc-menu-content')!;
+      expect(content.querySelector('a[href="/friends"]')).toBeNull();
+      expect(content.querySelectorAll('mat-divider')).toHaveLength(3);
+    });
+
+    it('FRND-003 (c) with 0 waiting the tab name and avatar are unchanged (no badge element)', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      expect(tabIn(fixture).getAttribute('aria-label')).toBe('Account: RJ Smith');
+      expect(tabIn(fixture).querySelector('.attention-badge')).toBeNull();
+    });
+
+    it('FRND-002 (b) / AC 7 under /friends the account tab has the active look and aria-current="page"', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      expect(tabIn(fixture).hasAttribute('aria-current')).toBe(false);
+      await TestBed.inject(Router).navigateByUrl('/friends');
+      await render(fixture);
+      expect(tabIn(fixture).getAttribute('aria-current')).toBe('page');
+      expect(tabIn(fixture).classList).toContain('open');
+    });
+  });
+  // ---- end H-832 ----
 
   describe('SYNC-151 / H-189 N3 the menu lines up with its button', () => {
     it('SYNC-151 menuEdgeCorrection: a small leftward gap (the 15 px scrollbar gutter) is closed; none, rightward or large gaps are left', () => {

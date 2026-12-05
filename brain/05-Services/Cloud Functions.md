@@ -1,6 +1,6 @@
 # Cloud Functions
 
-Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831).
+Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831), the friend callables and `deleteSocialData` (H-832).
 
 ## Layout
 - `functions/`: TypeScript, `firebase-functions` v2 (callable `onCall`), `firebase-admin`, Node 22. Own `package.json` and lockfile.
@@ -38,6 +38,13 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
   - **Order (SYNC-170 (a)):** deploy `claimUsername` and the rules, run the migration, then ship the web build that calls `claimUsername`. Between the rules deploy and the new web build, the old web's Change username fails with "Couldn't save your username…" (the old client write is now denied).
 - **Rules:** `firestore.rules` H-831 blocks: `usernames/{key}` closed to clients; `validAccountUpdate` accepts `username` and `usernameReleased` only unchanged (`sameField`). The v0.16 `validUsername` regex is removed (no client writes the name any more).
 - **Tests:** `functions/test/claim-username.test.ts` (callable on the emulators: checks, name-taken, release, case change, friend edges, concurrent claims), `migrate-usernames.test.ts` (plan + AC 106 on the emulators, with Auth creation times set by `importUsers`), `functions/test/emulator.ts` (helpers: clear emulators, sign up, seed, call). Function test files run one at a time (`fileParallelism: false`) because they clear the shared emulators.
+
+## Friends (H-832, SPEC-018 FRND-010…027, FRND-090; SPEC-010 SYNC-173)
+- **Callables** in `functions/src/friends.ts`, exported from `index.ts` in its own H-832 block: `sendFriendRequest`, `acceptFriendRequest`, `declineFriendRequest`, `cancelFriendRequest`, `removeFriend`, `deleteSocialData`. Shapes and limits in `shared/friends.ts`; contract in [[API Contracts]] "Friends".
+- Every change to requests and edges runs in one transaction; friend counts use `tx.get(query.count())` (one aggregate read). The send rate counter (`rateLimits/{uid}`) is its own small transaction before the send, so refused sends count too.
+- **Trade hooks:** `functions/src/trade-hooks.ts` has `cancelOpenTradesBetween(a, b)` (called after `removeFriend`) and `cancelOpenTradesOf(uid)` (called by `deleteSocialData`). Both do nothing until H-834 fills them in with SPEC-019's "cancelled".
+- **Tests:** `functions/test/friends.test.ts` (17 cases by FRND id: ACs 1 to 6, 8, 20; limits seeded with the Admin SDK). Rules and the browser listeners: `web/rules-tests/friends.test.ts`.
+- **Deploy order:** `firebase deploy --only functions,firestore:rules`, then the web build. SYNC-174: no build that lets users send a request may reach production until RJ approves the privacy notice 0.6 text.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.

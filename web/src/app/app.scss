@@ -607,3 +607,18 @@
     }
   }
 }
+
+/* ---- H-832 (SPEC-018 FRND-003, Brief H-830 §2.1): the Friends badge in the sidebar. Expanded: at the item's end,
+   vertically centred. Rail: on the icon's top-right corner. */
+.nav-badge {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+.sidebar.collapsed .nav-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 2px);
+  margin: 0;
+}
+/* ---- end H-832 ---- */

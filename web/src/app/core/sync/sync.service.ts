@@ -10,6 +10,7 @@ import { DeleteAccountResult, SyncEngine } from '../../shared/sync/sync-engine';
 import { statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
+import type { FriendsRemote } from '../../shared/friends/friends';
 import { AppStores } from '../storage/app-stores';
 import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
@@ -20,7 +21,8 @@ import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
-export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore }>;
+/** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends). */
+export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore; friends?: FriendsRemote }>;
 
 /**
  * Lazy loader of the Firebase adapters (SYNC-002): a dynamic `import()`, so `firebase` lands in a
@@ -104,6 +106,10 @@ export class SyncService {
   readonly accountReady = computed(() => this.gate.state() === 'open');
   /** SYNC-096: this device's own unfinished deletion of the signed-in account (Try again, Cancel deletion). */
   readonly deletion = signal<{ canCancel: boolean } | null>(null);
+  /** H-832: the signed-in uid once the session is restored (`null` signed out or still restoring). */
+  readonly uid = signal<string | null>(null);
+  /** The adapters are loaded once and shared by the engine and the friends side (one Firebase app). */
+  private adaptersOnce: ReturnType<AdapterLoader> | null = null;
 
   private readonly engine: SyncEngine;
   private started = false;
@@ -121,7 +127,7 @@ export class SyncService {
       local: stores.raw,
       log: stores.log,
       queue: stores.queue,
-      adapters: this.loadAdapters,
+      adapters: () => this.adapters(),
       now: () => Date.now(),
       appVersion: environment.appVersion,
       isOnline: () => navigator.onLine,
@@ -136,6 +142,7 @@ export class SyncService {
         this.status.set(s);
         this.username.set(this.engine.username());
         this.deletion.set(this.engine.unfinishedDeletion());
+        this.uid.set(this.engine.signedInUid);
         this.gate.set(this.engine.gate()); // SYNC-009
         this.app.externalWrite(); // H-679: a pull, first sync or sign-out may have changed the test marker (CardData)
       },
@@ -178,6 +185,23 @@ export class SyncService {
 
   pendingCount(): number {
     return this.engine.pendingCount();
+  }
+
+  /** The adapters, loaded on first use; a failed load (a lost chunk) is retried by the next caller. */
+  private adapters(): ReturnType<AdapterLoader> {
+    this.adaptersOnce ??= this.loadAdapters().catch((e: unknown) => {
+      this.adaptersOnce = null;
+      throw e;
+    });
+    return this.adaptersOnce;
+  }
+
+  /**
+   * H-832 (SPEC-018): the friends port of the loaded adapters. Call only with a session (`uid()` set): the engine has
+   * loaded the adapters by then, so this loads nothing new. `null` when the adapters have no friends side.
+   */
+  async friendsRemote(): Promise<FriendsRemote | null> {
+    return (await this.adapters()).friends ?? null;
   }
 
   /**
@@ -280,6 +304,26 @@ export class SyncService {
     const control = controls.find((el) => el.getClientRects().length > 0) ?? controls[0];
     if (control) control.focus();
     else refocusAfterDialog(undefined);
+  }
+
+  /**
+   * H-832 (SPEC-018 FRND-004): the SYNC-155 Add username dialog, opened from the Friends page's no-username panel.
+   * Focus returns to `opener`; the page shows its content as soon as the name is saved (no reload).
+   */
+  async openAddUsername(opener?: HTMLElement): Promise<void> {
+    const data: UsernameDialogData = {
+      mode: 'add',
+      current: null,
+      online: this.online,
+      ready: this.accountReady,
+      save: (v) => this.saveUsername(v),
+    };
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(
+      UsernameDialog,
+      dialogConfig('small', { data, autoFocus: false, restoreFocus: opener ?? true }),
+    );
+    await firstValueFrom(ref.afterClosed());
+    if (!this.destroyed) refocusAfterDialog(opener);
   }
 
   deleteAccount(): Promise<DeleteAccountResult> {

@@ -215,6 +215,25 @@ service cloud.firestore {
     }
     // ---- end H-831 ----
 
+    // ---- H-832 friends (SPEC-010 v0.27 SYNC-171 (b), (c); SPEC-018 FRND-010, FRND-015, FRND-020) ----
+    // Written only by the friend callables (Admin SDK). A request is readable by its two parties: a get, or a list
+    // query that filters on `from` or `to` equal to the caller (the two FRND-015 listeners). No client write.
+    match /friendRequests/{requestId} {
+      allow get, list: if request.auth != null
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    // users/{uid}/friends/{friendUid}: the owner reads their own edges (FRND-021); no client write (SYNC-171 (c)).
+    match /users/{uid}/friends/{friendUid} {
+      allow get, list: if isOwner(uid);
+      allow create, update, delete: if false;
+    }
+    // FRND-016 send-rate counter: server-only, like usernames/.
+    match /rateLimits/{uid} {
+      allow read, write: if false;
+    }
+    // ---- end H-832 ----
+
     // Every other path is denied (no rule matches).
   }
 }

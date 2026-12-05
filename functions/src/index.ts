@@ -13,3 +13,15 @@ export const ping = onCall({ region: REGION }, (request): PingReply => pingReply
 // claimUsername: the only writer of usernames/{key} and users/{uid}.username (besides the migration script).
 export { claimUsername } from './usernames';
 // ---- end H-831 ----
+
+// ---- H-832 friends (SPEC-018 FRND-010…027, FRND-090; SPEC-010 SYNC-173) ----
+// The only writers of friendRequests/ and users/{uid}/friends/; deleteSocialData is account deletion step 2b.
+export {
+  acceptFriendRequest,
+  cancelFriendRequest,
+  declineFriendRequest,
+  deleteSocialData,
+  removeFriend,
+  sendFriendRequest,
+} from './friends';
+// ---- end H-832 ----

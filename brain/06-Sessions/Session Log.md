@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: Friends (H-832, builder, worktree `claude/nice-curie-5cb4dc`)
+
+- Built SPEC-018 FRND-001…005, 010…016, 020…027, 090…092 hooks: six callables (`functions/src/friends.ts`), rules for `friendRequests/`, `users/{uid}/friends/`, `rateLimits/`; `/friends` and `/friends/trades` (Trades = empty state until H-834), Add friend dialog, requests, friends list, Remove friend, the sidebar Friends item with the red badge, the phone account-menu item (4 dividers) and the active account tab; account deletion step 2b (`deleteSocialData`, releases the username).
+- Choices (default, proposed): spec strings over the brief where they differ (OQ 15: "Remove {name}?" / **Remove**; no notice after decline or cancel); View and Trade on friend rows hidden until H-860 / H-834 build their routes; badge and listeners run app-wide from the account menu; the phone menu item is rendered only at the 40rem query.
+- Checks: web lint pass, build pass, unit 2245 pass; `test:rules` 88 pass; `test:functions` 51 pass. UI not checked in a live browser (needs a signed-in two-user emulator session).
+
 ## 2026-12-05: Unique usernames (H-831, builder, `loop/H-829-friends-trades` worktree)
 
 - Built SPEC-010 0.27 SYNC-167…171: `shared/username.ts` (SYNC-153 check moved here, `usernameKey`, callable types), the `claimUsername` callable (transaction on `usernames/{key}`, old key freed, friend edges refreshed), the one-time migration (`functions/src/tools/`, dry run by default, `--write` to apply, `--project` required; run command in [[Cloud Functions]]), the client call via `getFunctions(app, 'us-south1')`, the "That username is taken. Try another." inline error, the "Choose a new username" prompt for released names, the v0.27 lines ("Your friends see this name.", the new prompt line), and rules: `usernames/` closed, `username` / `usernameReleased` unchangeable by clients (`validUsername` removed).

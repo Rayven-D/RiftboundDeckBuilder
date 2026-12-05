@@ -420,6 +420,8 @@ cover this subcollection for writes; SPEC-010 SYNC-171). A friendship is always 
 written and deleted together in one transaction. Cap 200 friends per user (SPEC-018 FRND-024). **Size:** ≈ 120 B each, 200
 friends ≈ 24 KB (estimate).
 
+**Built (H-832, 2026-12-05):** `friendRequests/` and `users/{uid}/friends/` as above, written only by the friend callables ([[Cloud Functions]]); rules in the H-832 block of `firestore.rules`. The list queries filter on one field and are sorted in the browser, so no composite index. The uid separator `_` is not parsed anywhere (the functions read `from` / `to`). New server-only **`rateLimits/{uid}`** = `{ sendFriendRequest: { start: ms, count } }` (FRND-016, fixed one-hour window), closed to clients, deleted by `deleteSocialData`. Each send costs 1 extra read and write for it.
+
 ### `users/{uid}/state/sharing`
 A new **state document**, owner-written like `state/folders` and `state/wishlist`: it joins the `state` subcollection, so the
 `state where syncedAt > cursor` query still covers it (a reopen stays 3 reads; a cold open reads one more document).

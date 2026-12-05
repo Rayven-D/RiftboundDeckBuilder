@@ -20,6 +20,10 @@ import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
 import { Icon, IconName } from './shared/icon';
 import { startScopedTransition } from './shared/scoped-transition';
+// ---- H-832 friends (SPEC-018 FRND-002, FRND-003) ----
+import { AttentionBadge } from './shared/attention-badge';
+import { FriendsBadge } from './core/friends/friends-badge';
+// ---- end H-832 ----
 
 /** Redesign B: the device's sidebar choice (like `device-theme`: outside the `rift.` cache, never synced). */
 export const SIDEBAR_KEY = 'device-sidebar';
@@ -34,6 +38,7 @@ const SECTIONS: Record<string, string> = {
   decks: 'Decks',
   collection: 'Collection',
   wishlist: 'Wishlist',
+  friends: 'Friends', // H-832 (FRND-001)
   tournaments: 'Tournaments',
   changelog: "What's new",
   privacy: 'Privacy notice',
@@ -46,13 +51,15 @@ interface NavItem {
   /** Redesign B: every sidebar item has an icon (outlined; `activeIcon` when active). */
   icon: IconName;
   activeIcon?: IconName;
+  /** H-832 (FRND-003): the item carries the Friends attention badge. */
+  badge?: boolean;
 }
 
 type TabItem = NavItem;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip, AttentionBadge],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' },
@@ -102,8 +109,19 @@ export class App {
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist, before Tournaments; on phones it is in the account menu instead.
+    { path: '/friends', label: 'Friends', icon: 'group', badge: true },
     { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
   ];
+
+  // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
+  protected readonly friendsBadge = inject(FriendsBadge);
+  /** FRND-002 (a): the rail tooltip ("Friends · 3 waiting" while the badge shows). */
+  protected navTooltip(item: NavItem): string {
+    const n = item.badge ? this.friendsBadge.count() : 0;
+    return n >= 1 ? `${item.label} · ${n} waiting` : item.label;
+  }
+  // ---- end H-832 ----
 
   /**
    * Phone bottom bar (RJ, 2026-11-24; SYNC-150: no Import), each an icon over its label. The fourth item, the

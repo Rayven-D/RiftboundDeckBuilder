@@ -18,8 +18,12 @@ import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, firstValueFrom } from 'rxjs';
+import { AttentionBadge } from '../../shared/attention-badge';
+import { FriendsBadge } from '../friends/friends-badge';
+import { FriendsService } from '../friends/friends.service';
 import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -70,7 +74,7 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
+  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink, AttentionBadge],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -135,15 +139,18 @@ let accountMenuSeq = 0;
       } @else {
         <!-- SYNC-150 v0.25 (R-32, RJ 2026-12-01 "keep it to the username"): the 28 px avatar in the icon slot and the
              username under it as the tab label ("Account" with no username); the accessible name is unchanged. -->
+        <!-- H-832 (SPEC-018 FRND-002 (b), FRND-003): on /friends/** the tab has the active look and aria-current;
+             the FRND-003 badge sits on the avatar and its count is in the name. -->
         <button
           type="button"
           class="account-tab signed-in"
           [matMenuTriggerFor]="menu"
           #tabButton
           #tabTrigger="matMenuTrigger"
-          [class.open]="tabTrigger.menuOpen"
+          [class.open]="tabTrigger.menuOpen || onFriends()"
+          [attr.aria-current]="onFriends() ? 'page' : null"
           (menuOpened)="menuOpened(tabButton, true)"
-          [attr.aria-label]="accessibleName()"
+          [attr.aria-label]="tabAccessibleName()"
         >
           <span class="tab-icon" aria-hidden="true">
             <span class="avatar avatar--tab">
@@ -153,6 +160,7 @@ let accountMenuSeq = 0;
                 <app-icon name="person" />
               }
             </span>
+            <span class="tab-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>
           </span>
           <span class="tab-label" aria-hidden="true">{{ sync.username() ?? 'Account' }}</span>
         </button>
@@ -186,6 +194,18 @@ let accountMenuSeq = 0;
           <p class="menu-text">{{ offline }}</p>
         }
         <mat-divider />
+        <!-- H-832 (SPEC-018 FRND-002 (b), SYNC-151 v0.27): phones only, Friends in a group of its own (4 dividers);
+             rendered only while the shell's 40rem query matches (and display: none from 40.0625rem as a backstop), so
+             on wider screens it is not in the DOM or the accessibility tree.
+             Needs the gate open; stays enabled offline (it opens a page). -->
+        @if (sync.accountReady() && phone()) {
+          <a mat-menu-item routerLink="/friends" class="phone-only friends-item">
+            <app-icon name="group" /><span class="friends-label">Friends</span
+            >@if (friendsBadge.count() > 0) {<span class="visually-hidden">, {{ friendsBadge.count() }} waiting for you</span
+              ><span class="menu-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}
+          </a>
+          <mat-divider class="phone-only" />
+        }
         @if (sync.deletion(); as deletion) {
           <!-- SYNC-096 (H-142): no Sync now while pull and push are blocked; the notice keeps "Try again". -->
           <button mat-menu-item type="button" [disabled]="!sync.online() || busy()" (click)="runDelete()">
@@ -363,6 +383,15 @@ let accountMenuSeq = 0;
     .account-tab .tab-label { display: block; width: 100%; text-align: center; }
     .avatar--tab { font-size: var(--font-size-xs); }
     .avatar--tab app-icon { font-size: 20px; }
+    /* H-832 (FRND-003, Brief H-830 §2.2): the badge on the 28 px avatar's top-right corner, ringed in the bar colour;
+       Friends in the menu with the badge at the item's end, ringed in the menu colour. Phones only. */
+    .account-tab .tab-icon { position: relative; }
+    .tab-badge { position: absolute; top: -6px; left: calc(50% + 6px); display: inline-flex; --badge-ring: var(--color-sidebar); }
+    .friends-item app-icon { margin-inline-end: var(--space-3); font-size: 20px; vertical-align: middle; }
+    .menu-badge { display: inline-flex; margin-inline-start: var(--space-3); vertical-align: middle; --badge-ring: var(--color-surface-raised); }
+    @media (min-width: 40.0625rem) {
+      .phone-only { display: none; }
+    }
   `,
 })
 export class AccountMenu {
@@ -399,6 +428,19 @@ export class AccountMenu {
 
   /** SYNC-150 (b): first grapheme, upper-cased where the script has case; '' = the person icon. */
   protected readonly initial = computed(() => usernameInitial(this.sync.username()));
+  // ---- H-832 friends (SPEC-018 FRND-002 (b), FRND-003) ----
+  /** Started here (this component loads on every page), so the badge follows the request listeners everywhere. */
+  private readonly friendsService = inject(FriendsService);
+  protected readonly friendsBadge = inject(FriendsBadge);
+  /** FRND-002 (b): the route is under /friends, so the phone account tab is the active tab. */
+  protected readonly onFriends = signal(false);
+  /** FRND-003 (c): "Account: {username}, 3 waiting in Friends" while the badge shows. */
+  protected readonly tabAccessibleName = computed(() => {
+    const n = this.friendsBadge.count();
+    return n >= 1 ? `${this.accessibleName()}, ${n} waiting in Friends` : this.accessibleName();
+  });
+  // ---- end H-832 ----
+
   /** SYNC-150 (d): contains the visible text and the full name, also when the visible name is cut. */
   protected readonly accessibleName = computed(() => {
     const name = this.sync.username();
@@ -413,6 +455,17 @@ export class AccountMenu {
     this.phone.set(media?.matches ?? false);
     const onMedia = (e: MediaQueryListEvent) => this.phone.set(e.matches);
     media?.addEventListener?.('change', onMedia);
+    // H-832 (FRND-002 (b)): follow the route for the phone account tab's active state.
+    const router = inject(Router);
+    const isFriends = (url: string) => /^\/friends(\/|$|\?|#)/.test(url);
+    this.onFriends.set(isFriends(router.url));
+    router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => this.onFriends.set(isFriends((e as NavigationEnd).urlAfterRedirects)));
+    void this.friendsService;
     const tab = inject(AccountTab);
     afterNextRender(() => tab.template.set(this.tabTemplate()));
     inject(DestroyRef).onDestroy(() => {

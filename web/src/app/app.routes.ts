@@ -49,6 +49,22 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/deck-detail/deck-detail-page').then((m) => m.DeckDetailPage),
   },
+  // ---- H-832 friends (SPEC-018 FRND-001, FRND-005): /friends with two tabs, gated like Collection. The friend pages
+  // (/friends/:uid/…) are H-860; the Trades tab's content is H-834 (SPEC-019). ----
+  {
+    path: 'friends',
+    pathMatch: 'full',
+    title: 'Friends · Rift Builder',
+    data: { friendsTab: 'friends' },
+    loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
+  },
+  {
+    path: 'friends/trades',
+    title: 'Trades · Rift Builder',
+    data: { friendsTab: 'trades' },
+    loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
+  },
+  // ---- end H-832 ----
   {
     path: 'tournaments',
     title: 'Tournaments · Rift Builder',

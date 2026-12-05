@@ -51,6 +51,9 @@ import {
   type ClaimUsernameReply,
   type ClaimUsernameRequest,
 } from '@shared/username';
+import { DELETE_SOCIAL_DATA } from '@shared/friends';
+import type { FriendsRemote } from '../../../shared/friends/friends';
+import { FirestoreFriendsRemote } from './friends-adapter';
 import type {
   AccountCheck,
   AuthProviderId,
@@ -106,7 +109,7 @@ const RECENT_SIGN_IN_MS = 5 * 60_000;
 export function createFirebaseAdapters(
   config: FirebaseWebConfig,
   providers: readonly AuthProviderId[],
-): { auth: AuthService; remote: RemoteStore } {
+): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote } {
   const app = initializeApp({
     apiKey: config.apiKey,
     authDomain: config.authDomain,
@@ -138,8 +141,22 @@ export function createFirebaseAdapters(
       return claimErrorCode(typeof err.code === 'string' ? err.code : undefined, err.details);
     }
   };
-  return { auth: new FirebaseAuthService(auth, providers), remote: new FirestoreRemoteStore(db, claim) };
+  // SPEC-010 SYNC-173 step 2b (H-832): `deleteSocialData` after the documents and before the Auth user.
+  const callDeleteSocial = httpsCallable<Record<string, never>, unknown>(functions, DELETE_SOCIAL_DATA, {
+    timeout: WRITE_TIMEOUT_MS,
+  });
+  const deleteSocial: DeleteSocial = async () => {
+    await callDeleteSocial({});
+  };
+  return {
+    auth: new FirebaseAuthService(auth, providers),
+    remote: new FirestoreRemoteStore(db, claim, deleteSocial),
+    friends: new FirestoreFriendsRemote(db, functions),
+  };
 }
+
+/** SYNC-173 step 2b: one `deleteSocialData` call; throws on failure. */
+export type DeleteSocial = () => Promise<void>;
 
 /** SYNC-168: one `claimUsername` call; never throws. */
 export type ClaimUsername = (username: string) => Promise<'ok' | 'name-taken' | RemoteErrorCode>;
@@ -488,6 +505,8 @@ export class FirestoreRemoteStore implements RemoteStore {
   constructor(
     private readonly db: Firestore,
     private readonly claim: ClaimUsername = noClaim,
+    /** SYNC-173 step 2b (H-832). Without the Functions SDK (rules tests) there is nothing to call. */
+    private readonly deleteSocial: DeleteSocial = async () => undefined,
   ) {}
 
   async getAccount(uid: string): Promise<AccountDoc | null> {
@@ -595,10 +614,20 @@ export class FirestoreRemoteStore implements RemoteStore {
       return { remaining: STATE_DOCS.length + 1, removedAny: false }; // the list is read before the first delete: nothing removed
     }
     for (const s of STATE_DOCS) paths.push(['users', uid, 'state', s]);
-    return deleteInOrder(paths.length, (i) => {
+    const docs = await deleteInOrder(paths.length, (i) => {
       const [first, ...rest] = paths[i];
       return withTimeout(deleteDoc(doc(this.db, first, ...rest)));
     });
+    if (docs !== 'ok') return docs;
+    // SYNC-173 step 2b (H-832): friend edges on both sides, requests, the username claim. A failure leaves the
+    // deletion unfinished (the documents are gone, so removedAny); Try deleting again reruns step 2 (nothing left,
+    // no error) and then this call, which is idempotent.
+    try {
+      await withTimeout(this.deleteSocial());
+    } catch {
+      return { remaining: 1, removedAny: true };
+    }
+    return 'ok';
   }
 
   /** One operation per document, in push order: decks before locks (SYNC-076). */

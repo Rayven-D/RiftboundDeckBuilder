@@ -21,14 +21,20 @@
         <li>
           <!-- Brief H-733 S10: the active marker is a real element, so a route change can move it to the new item. -->
           <a [routerLink]="item.path" routerLinkActive="active" #navActive="routerLinkActive" ariaCurrentWhenActive="page"
-            [matTooltip]="item.label"
+            [matTooltip]="navTooltip(item)"
             matTooltipPosition="right"
             [matTooltipShowDelay]="300"
             [matTooltipDisabled]="!railed()"
             ><app-icon class="nav-icon" [name]="navActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /><span
               class="nav-label"
               >{{ item.label }}</span
-            ><span class="nav-indicator" aria-hidden="true"></span
+            ><!-- H-832 (FRND-003): the name becomes "Friends, 3 waiting for you"; the badge itself is aria-hidden. -->@if (
+              item.badge && friendsBadge.count() > 0
+            ) {<span class="visually-hidden">, {{ friendsBadge.count() }} waiting for you</span
+              ><span class="nav-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}<span
+              class="nav-indicator"
+              aria-hidden="true"
+            ></span
           ></a>
         </li>
       }
