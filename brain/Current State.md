@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -8,7 +8,7 @@ updated: 2026-12-03
 
 ## Product (ADR-0006)
 
-Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**, and a home page at `/`. Account menu top right: username with Change username, Theme per device, Delete account and data, Sign out.
+Product name: **Rift Builder**. Tabs: **Decks**, **Collection**, **Tournaments**, and a home page at `/`. Account menu: username with Change username, Theme per device, Delete account and data, Sign out; on desktop it sits at the foot of the left sidebar with the theme toggle (RJ 2026-12-04, [[ADR-0011 Workspace Redesign]]), on phones in the bottom tab bar.
 Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]]): collection import is **"Add to your collection"** (FAB on Collection), deck import is **"Import deck"** (Decks); `/import` is removed. Username 20 characters, no emoji. RJ to confirm the defaults in **H-185**.
 - **Collection:** cards the user owns, from **Owned Cards Import**. Every printing is its own entry with a count badge. Tags go on printings, and a tag can be marked "exclude from decks". Default order is set → collector number.
 - **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards are grouped by name and expand to show owned printings. Decks and Collection folders hold **physical copies** (SPEC-015, replaced the shared pool 2026-11-28); a lock freezes a deck's cards (per-deck locks).
@@ -21,7 +21,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Built
 | Area | State |
 |---|---|
-| `web/` | Direction A ([[Design Direction]]): teal, Archivo headlines, Angular Material, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
+| `web/` | Workspace redesign (RJ 2026-12-04, [[Design Direction]], ADR-0011 `proposed`, build H-820): left sidebar + breadcrumbs on desktop, 10 px control corners, uniform borders, on Direction A's teal, Archivo, Angular Material, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
 | Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, live build `web-prod-8b46226`. Every Actions deploy of `main` removes `riot.txt` (H-056). |
 | Firebase | Project `riftbound-deckbuilder`, Spark (free). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
@@ -50,6 +50,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 
 ## Waiting on RJ
+- **Redesign (2026-12-04):** accept [[ADR-0011 Workspace Redesign]] (H-827); check the signed-in account menu in the sidebar, Safari, Firefox and a phone keyboard (H-826); answer phone notice position (H-822, conflicts with H-671) and the narrow-window gutter strip (H-825).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
@@ -64,6 +65,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
+**Redesign B (2026-12-04, orchestrator, PR into `dev`, RJ merges):** H-820 build and H-821 spec pass done. Next: H-823 (filled nav icons, spec-writer), H-824 ("Search cards" on phones, spec-writer).
 **Board run 2026-12-04 (`loop/board-2026-12-03-2337`, PR into `dev`, RJ merges):** H-815, H-816, H-819 (SPEC-005 0.34, SPEC-016 0.1.8) and H-817, H-818 (card-sheet e2e cause found and fixed; long-username tab test) done. No actionable agent items are left: the rest wait on RJ or on H-020 (live Riot payload).
 
 ## Biggest unknowns

@@ -43,21 +43,22 @@ html {
     )
   );
 
-  /* Slightly rounded corners (RJ, 2026-11-23): 4px small controls, 6px buttons, 8px cards and
-     dialogs. Always give units: Material puts these in max(16px, …), where a unitless 0 breaks. */
+  /* Rounded corners. Redesign B round 2 (2026-12-04): option C's scale (was RJ 2026-11-23, 4-8px); full is a true
+     pill, so Material buttons match .button. Always give units: Material puts these in max(16px, …), where a unitless
+     0 breaks. */
   @include mat.theme-overrides(
     (
-      corner-extra-small: 4px,
-      corner-extra-small-top: 4px 4px 0 0,
-      corner-small: 6px,
-      corner-medium: 8px,
-      corner-large: 8px,
-      corner-large-top: 8px 8px 0 0,
-      corner-large-end: 0 8px 8px 0,
-      corner-large-start: 8px 0 0 8px,
-      corner-extra-large: 8px,
-      corner-extra-large-top: 8px 8px 0 0,
-      corner-full: 6px,
+      corner-extra-small: 6px,
+      corner-extra-small-top: 6px 6px 0 0,
+      corner-small: 10px,
+      corner-medium: 12px,
+      corner-large: 16px,
+      corner-large-top: 16px 16px 0 0,
+      corner-large-end: 0 16px 16px 0,
+      corner-large-start: 16px 0 0 16px,
+      corner-extra-large: 20px,
+      corner-extra-large-top: 20px 20px 0 0,
+      corner-full: 999px,
     )
   );
 
@@ -66,6 +67,7 @@ html {
   @include mat.menu-overrides(
     (
       divider-color: var(--color-border),
+      container-shape: var(--radius-lg),
     )
   );
 
@@ -77,6 +79,7 @@ html {
      (checked by the ui-engineer, kept). */
   @include mat.dialog-overrides(
     (
+      container-shape: var(--radius-xl),
       container-color: var(--color-surface-dialog),
       container-elevation-shadow: var(--shadow-lift),
       subhead-color: var(--color-text),
@@ -98,6 +101,7 @@ html {
      red rather than Material's on-error-container tone. */
   @include mat.form-field-overrides(
     (
+      outlined-container-shape: var(--radius-control),
       error-text-color: var(--color-danger),
       error-trailing-icon-color: var(--color-danger),
       error-focus-trailing-icon-color: var(--color-danger),
@@ -125,6 +129,11 @@ html {
       filled-container-color: var(--color-accent),
       filled-label-text-color: var(--color-accent-contrast),
       filled-label-text-weight: 600,
+      filled-container-shape: var(--radius-control),
+      outlined-container-shape: var(--radius-control),
+      text-container-shape: var(--radius-control),
+      tonal-container-shape: var(--radius-control),
+      protected-container-shape: var(--radius-control),
       outlined-label-text-color: var(--color-text),
       outlined-outline-color: var(--color-border),
       text-label-text-color: var(--color-accent-text),
@@ -206,21 +215,28 @@ html {
 
 :root {
   /* Colors: dark slate (default) */
-  --color-bg: #1b1f24;
-  --color-surface: #242a31;
-  --color-surface-raised: #2d343c;
+  /* Redesign B (2026-12-04, "Enterprise workspace"): a deeper graphite with four clear steps, sidebar < canvas <
+     surface < raised. Ratios (WCAG): text #e8eaed on sidebar 15.46, canvas 14.77, surface 13.43, raised 11.83; muted
+     #9ca5af 7.47 / 7.14 / 6.48 / 5.72; control edge #6f7a86 4.26 / 4.07 / 3.70 / 3.26. */
+  --color-sidebar: #101316;
+  --color-sidebar-hover: #1a1e23;
+  /* The active sidebar item: a faint teal wash; text on it 10.10. */
+  --color-sidebar-active: #17302f;
+  --color-bg: #15181c;
+  --color-surface: #1d2126;
+  --color-surface-raised: #262b31;
   /* H-088: missing-card-art placeholder; white name text on it 9.8 (WCAG). */
   --color-art-placeholder: #3b4651;
-  --color-border: #343c45;
+  --color-border: #2b3138;
   /* Control edges (H-086, brain/04-UI/Collection Components.md): bg 3.95, surface 3.45, raised
      3.00. --color-border is only 1.29:1 on the surface and fails WCAG 1.4.11 for controls. */
-  --color-border-strong: #727d89;
+  --color-border-strong: #6f7a86;
   /* H-113: dialogs sit on the raised surface (vs page behind the scrim 1.46; text 10.26, muted 4.93, danger 5.66).
      --color-border is only 1.13:1 there, so hairlines inside a dialog use --color-border-dialog (1.44). */
   --color-surface-dialog: var(--color-surface-raised);
-  --color-border-dialog: #434c56;
-  --color-text: #e6e8eb;
-  --color-text-muted: #9aa3ad;
+  --color-border-dialog: #3a424b;
+  --color-text: #e8eaed;
+  --color-text-muted: #9ca5af;
   /* Teal accent (RJ, 2026-11-24). Ratios (WCAG): fill on bg 6.65, on surface 5.82; label
      #042f2e on the fill 5.81; accent text #2dd4bf on bg 8.90, on surface 7.78. */
   --color-accent: #14b8a6;
@@ -259,23 +275,33 @@ html {
   --space-6: 2rem;
   --space-7: 3rem;
 
-  /* Radius (RJ, 2026-11-23: "slight 4-8px"): sm chips and inputs, md buttons and card art, lg panels. */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  /* Radius. Redesign B round 2 (2026-12-04, RJ: "i like the "roundness" of the 3rd"), the scale from option C: sm chips
+     and inputs, md card art and small controls, lg panels, tiles, menus and alerts, xl dialogs, sheets and empty states,
+     pill for buttons, the nav's active item and segmented controls. (Was RJ 2026-11-23 "slight 4-8px".) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  /* Round 3 (RJ 2026-12-04: "not so fully round, but between what's already on the search/dropdown and the signin
+     buttons"): one corner for every interactive control (buttons, inputs, selects, filter buttons, segmented tracks,
+     section links, sidebar and place rows, menu items). Inner is for a segment nested 3px inside a control track. */
+  --radius-control: 10px;
+  --radius-control-inner: 7px;
 
   /* Type */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   /* Headlines: Archivo, semi-expanded and heavy (--display-stretch / --display-weight). */
   --font-display: 'Archivo Variable', var(--font-sans);
-  --display-stretch: 112%;
-  --display-weight: 800;
+  /* Redesign B: Archivo at its normal width and 700, a product-UI grotesk rather than a poster face. */
+  --display-stretch: 100%;
+  --display-weight: 700;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
+  --font-size-xl: 1.625rem;
   /* H-788 (R-05): the page h1 on phones (28 px from 40rem). */
   --font-size-h1-phone: 1.5rem;
 
@@ -286,7 +312,10 @@ html {
   /* Side padding shared by the header row, <main> and the footer, so all start and end on the same edges; 2rem from
      64rem (H-788). */
   --content-gutter: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
-  --header-height: 4rem;
+  --header-height: 3.5rem;
+  /* Redesign B: the sidebar (from 64rem) and its icon rail (40rem to 64rem, or collapsed). */
+  --sidebar-width: 15rem;
+  --sidebar-rail: 4.25rem;
   /* Phone bottom tab bar (below 40rem), without the safe-area inset. */
   --tabbar-height: 4rem;
   /* Its top hairline, drawn on top of --tabbar-height (H-101: offsets above the bar must add it). */
@@ -300,13 +329,17 @@ html {
   --dur-fast: 120ms;
   --dur-med: 220ms;
   --dur-slow: 600ms;
+  /* Redesign B: panels and the sidebar (slides, morphs) take a touch longer than a control; still no bounce. */
+  --dur-panel: 260ms;
   /* Brief H-733: motion distances. The route rise, enters and notices; the direction cue for Previous / Next. */
   --move-rise: 6px;
   --move-shift: 12px;
   /* Dialogs and notices: how far they travel in (from below for dialogs, from the header for notices). */
   --move-enter: 8px;
-  --shadow-rest: 0 1px 2px rgb(0 0 0 / 20%);
-  --shadow-lift: 0 6px 18px rgb(0 0 0 / 28%);
+  --shadow-rest: 0 1px 2px rgb(0 0 0 / 24%);
+  --shadow-lift: 0 8px 24px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 24%);
+  /* The top bar once the page scrolls under it. */
+  --shadow-bar: 0 1px 0 rgb(0 0 0 / 20%), 0 4px 12px rgb(0 0 0 / 18%);
 
   /* Card images: placeholder ratio (standard TCG card 63x88mm). Confirm against the API's images. */
   --card-aspect-ratio: 63 / 88;
@@ -340,20 +373,25 @@ html {
  * script in index.html (device-theme key); no attribute = nothing stored, the device decides (SYNC-157 a).
  */
 @mixin light-tokens {
-  --color-bg: #f4f6f8;
+  /* Redesign B light: text #161a1f on sidebar 15.42, canvas 16.30, surface 17.48; muted 5.65 / 5.97 / 6.40;
+     accent #0f766e 4.83 / 5.11 / 5.47. */
+  --color-sidebar: #eef1f4;
+  --color-sidebar-hover: #e3e7ec;
+  --color-sidebar-active: #d9efec;
+  --color-bg: #f6f7f9;
   --color-surface: #ffffff;
   --color-surface-raised: #e9edf1;
   --skeleton-edge: #d3d9e0;
   /* H-088: white name text on the placeholder 6.40. */
   --color-art-placeholder: #56606b;
-  --color-border: #d3d9e0;
+  --color-border: #dde1e6;
   /* Light control edges: white 3.55, bg 3.28, raised 3.02. */
   --color-border-strong: #7f8994;
   /* H-113: in light mode raised (#e9edf1) is darker than the page, so the lifted dialog is white (as the card
      dialog): text 16.60, muted 6.40, danger 7.07; hairlines 1.42. */
   --color-surface-dialog: var(--color-surface);
   --color-border-dialog: #d3d9e0;
-  --color-text: #1a1f24;
+  --color-text: #161a1f;
   --color-text-muted: #56606b;
   /* Light teal: fill #0f766e on bg 5.05, on surface 5.47; white label on it 5.47. */
   --color-accent: #0f766e;
@@ -379,8 +417,9 @@ html {
   --chart-none: #6b7580;
   --chart-unknown: #8a939d;
   --chart-unmapped: #6b7580;
-  --shadow-rest: 0 1px 2px rgb(15 23 42 / 10%);
-  --shadow-lift: 0 6px 18px rgb(15 23 42 / 14%);
+  --shadow-rest: 0 1px 2px rgb(15 23 42 / 8%);
+  --shadow-lift: 0 10px 28px rgb(15 23 42 / 12%), 0 1px 3px rgb(15 23 42 / 8%);
+  --shadow-bar: 0 1px 0 rgb(15 23 42 / 4%), 0 4px 12px rgb(15 23 42 / 6%);
 }
 
 @media (prefers-color-scheme: light) {
@@ -558,10 +597,11 @@ h1 {
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  /* Redesign B: a sans section label (was mono), as in a workspace tool's group headings. */
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-accent-text);
 }
@@ -731,7 +771,7 @@ h1 {
   border: 0;
   font: inherit;
   cursor: pointer;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   font-weight: 600;
@@ -836,6 +876,7 @@ h1 {
 }
 
 ::view-transition-group(site-header),
+::view-transition-group(sidebar),
 ::view-transition-group(tab-bar) {
   animation: none;
   z-index: 1;
@@ -869,6 +910,32 @@ h1 {
 ::view-transition-old(tab-indicator),
 ::view-transition-new(tab-indicator) {
   animation-duration: var(--dur-med);
+  animation-timing-function: var(--ease-out);
+}
+
+/* Round 6 (RM-01, RM-07): the sidebar's and the phone tab bar's icons and labels are their own layer, drawn ABOVE the
+ * sliding pill (so the pill never covers the label it moves to), which is above the still bar background. The layer
+ * itself does not move; its old and new pictures cross-fade on --dur-fast (the browser's own cross-fade, duration
+ * only, so nothing dips). Under vt-sidebar the html.vt-sidebar rules below make it glide like the other parts. */
+::view-transition-group(sidebar-nav),
+::view-transition-group(tab-items) {
+  animation: none;
+  z-index: 3;
+}
+
+::view-transition-old(sidebar-nav),
+::view-transition-new(sidebar-nav),
+::view-transition-old(tab-items),
+::view-transition-new(tab-items) {
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-out);
+}
+
+/* Round 6 (RM-08): the breadcrumb swaps on the page's exit timing, not the browser's 250 ms. Duration only, so the
+ * parts of the bar that don't change don't flicker. */
+::view-transition-old(site-header),
+::view-transition-new(site-header) {
+  animation-duration: var(--dur-fast);
   animation-timing-function: var(--ease-out);
 }
 
@@ -1019,6 +1086,34 @@ html.vt-theme::view-transition-new(*) {
   animation: fade-in var(--dur-med) var(--ease-out) both;
 }
 
+/* Redesign B: the sidebar collapses and expands in one view transition (app.ts toggleSidebar). Every part keeps its
+ * natural size (no stretched snapshots): the groups glide to their new place and width on --dur-panel / --ease-out,
+ * the old picture fades out on --dur-fast and the new one fades in. Reduced motion: no transition at all
+ * (startScopedTransition). */
+html.vt-sidebar::view-transition-group(*) {
+  animation: revert;
+  animation-duration: var(--dur-panel);
+  animation-timing-function: var(--ease-out);
+}
+
+html.vt-sidebar::view-transition-old(*),
+html.vt-sidebar::view-transition-new(*) {
+  inline-size: auto;
+  block-size: auto;
+  object-fit: none;
+  object-position: left top;
+}
+
+/* Round 6 (RM-04): the contents swap with the browser's own cross-fade (it keeps the plus-lighter blend, so nothing
+ * dips through the canvas), only faster, while the groups glide on --dur-panel. With RB-06 the icons are identical in
+ * both pictures, so only the labels fade. */
+html.vt-sidebar::view-transition-old(*),
+html.vt-sidebar::view-transition-new(*) {
+  animation: revert;
+  animation-duration: var(--dur-fast);
+  animation-timing-function: var(--ease-out);
+}
+
 @keyframes tile-in {
   from {
     opacity: 0;
@@ -1058,6 +1153,19 @@ html.vt-theme::view-transition-new(*) {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Redesign B round 7 (H-733 check 16): the sidebar and the phone tab bar change their active link as the page loads;
+   * with 0.01 ms every icon's colour change still starts a transition, so here none starts at all. */
+  .sidebar,
+  .sidebar *,
+  .sidebar *::before,
+  .sidebar *::after,
+  .tab-bar,
+  .tab-bar *,
+  .tab-bar *::before,
+  .tab-bar *::after {
+    transition-duration: 0s !important;
   }
 
   /* H-788 (R-06): the skeleton's 200 ms reveal is a step, not motion; keep its delay. */
@@ -1102,7 +1210,7 @@ html.vt-theme::view-transition-new(*) {
 /* Card dialog panel (brain/04-UI/Collection Components.md §6; the deck card dialog shares it): radius lg, our
  * surface. Size comes from the MatDialog config (shared/card-sheet/card-sheet.ts `cardDialogConfig`). */
 .card-dialog-panel {
-  --mat-dialog-container-shape: var(--radius-lg);
+  --mat-dialog-container-shape: var(--radius-xl);
   --mat-dialog-container-color: var(--color-surface);
   --mat-dialog-container-max-width: 100vw;
 }
@@ -1115,9 +1223,14 @@ html.vt-theme::view-transition-new(*) {
 .card-sheet-panel {
   animation: card-sheet-in var(--dur-med) var(--ease-enter);
   will-change: transform;
+  /* Redesign B round 6 (RP-01, RP-08): above an overlaying on-screen keyboard (--kb-inset, app.ts), and as wide as the overlay
+     in a narrow desktop window too (classic scrollbars). `translate` composes with the sheet's own transform. */
+  translate: 0 calc(-1 * var(--kb-inset, 0px));
+  width: 100% !important; /* Round 7 (RP-08): the overlay's width (a narrow desktop window keeps its H-095 scrollbar gutter beside it) */
+  max-width: 100% !important;
 
   .mat-mdc-dialog-surface {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     overflow: hidden;
   }
 }
@@ -1130,12 +1243,16 @@ html.vt-theme::view-transition-new(*) {
  * `DialogSheet`): full width at the bottom, as tall as its content up to the card sheet's height, top corners rounded,
  * a handle on top. The handle strip and the title are the drag zone; the content drags the sheet once at its top. */
 .dialog-sheet-panel {
-  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3)) !important;
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3) - var(--kb-inset, 0px)) !important;
   animation: card-sheet-in var(--dur-med) var(--ease-enter);
   will-change: transform;
+  /* Round 6 (RP-01, RP-08): see .card-sheet-panel. */
+  translate: 0 calc(-1 * var(--kb-inset, 0px));
+  width: 100% !important; /* Round 7 (RP-08): the overlay's width (a narrow desktop window keeps its H-095 scrollbar gutter beside it) */
+  max-width: 100% !important;
 
   .mat-mdc-dialog-surface {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -1310,4 +1427,191 @@ html.vt-theme::view-transition-new(*) {
     --mat-dialog-container-shape: 0;
     --mat-dialog-container-small-max-width: 100vw;
   }
+}
+
+/* =====================================================================================================================
+ * Redesign option B (2026-12-04), "Enterprise workspace": global pieces of the workspace look. Page headers are a band
+ * ruled off from the content; controls are a touch denser on a fine pointer; overlays (menus, dialogs, notices) share
+ * one raised, bordered surface. Contrast values are in the token comments above.
+ * ===================================================================================================================== */
+
+/* The page header band: title row, lede and count, ruled off from the content below. */
+@media (min-width: 40.0625rem) {
+  .page-header {
+    margin-bottom: var(--space-5);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+.page-title-row > h1,
+.page-header > h1 {
+  letter-spacing: -0.02em;
+}
+
+.page-lede {
+  font-size: var(--font-size-sm);
+}
+
+/* Denser controls on a mouse: 40 px buttons (touch keeps 44 px). */
+.button {
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.005em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button {
+    min-height: 40px;
+  }
+}
+
+.button--outlined {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-rest);
+}
+
+/* Overlays: one raised surface with a hairline edge and the lift shadow. */
+.mat-mdc-menu-panel.mat-mdc-menu-panel {
+  border: 1px solid var(--color-border-dialog);
+  box-shadow: var(--shadow-lift);
+}
+
+.cdk-overlay-pane:not(.card-dialog-panel):not(.card-sheet-panel):not(.dialog-sheet-panel) .mat-mdc-dialog-surface {
+  border: 1px solid var(--color-border-dialog);
+}
+
+/* Dialog footer bar: the actions sit on their own ruled strip, as in a workspace tool. */
+.cdk-overlay-pane:not(.card-dialog-panel) .mat-mdc-dialog-actions {
+  border-top: 1px solid var(--color-border-dialog);
+  padding: var(--space-3) var(--space-5);
+}
+
+/* The backdrop is a cool, slightly deeper scrim that fades on --dur-med. */
+.cdk-overlay-dark-backdrop {
+  background: rgb(6 8 10 / 56%);
+}
+
+/* Round 6 (RM-02): the scrim fades in on --dur-med but out on --dur-fast, so it reaches 0 with the dialog's 120 ms
+ * exit (DIALOG_MOTION) instead of being cut off half-way when the overlay is removed. */
+.cdk-overlay-backdrop {
+  transition: opacity var(--dur-fast) var(--ease-out) !important;
+}
+
+.cdk-overlay-backdrop.cdk-overlay-backdrop-showing {
+  transition-duration: var(--dur-med) !important;
+}
+
+/* Notices: a raised, bordered toast in the theme's own colours instead of Material's inverted bar. */
+html {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--color-surface-dialog),
+      supporting-text-color: var(--color-text),
+      button-color: var(--color-accent-text),
+      container-shape: var(--radius-lg),
+    )
+  );
+}
+
+.mat-mdc-snack-bar-container .mdc-snackbar__surface {
+  /* Round 2 (RJ: "keep it uniform"): one even hairline all round, no accent stripe on the left. */
+  border: 1px solid var(--color-border-dialog);
+  box-shadow: var(--shadow-lift) !important;
+}
+
+/* Round 2: menu items are rounded rows inset from the panel edge, like option C (round 3: the control corner). */
+.mat-mdc-menu-item {
+  margin-inline: var(--space-1);
+  border-radius: var(--radius-control);
+  width: calc(100% - 2 * var(--space-1));
+}
+
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel {
+  border-radius: var(--radius-lg) !important;
+}
+
+/* Round 6 (RB-04): the sidebar's current width is known at the root, so overlays can centre on the workspace. */
+html {
+  --sidebar-current: var(--sidebar-width);
+}
+
+html:has(.sidebar.collapsed) {
+  --sidebar-current: var(--sidebar-rail);
+}
+
+/* RP-02: on a touch screen the rail shows captions under its icons, so it is wider (5.5rem fits "Tournaments"). */
+@media (pointer: coarse) {
+  html:has(.sidebar.collapsed) {
+    --sidebar-current: 5.5rem;
+  }
+}
+
+/* RB-04: notices centre on the workspace column, not the window. */
+@media (min-width: 40.0625rem) {
+  .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .mat-mdc-snack-bar-container) {
+    padding-inline-start: var(--sidebar-current);
+  }
+}
+
+/* Round 6 (RB-02): when the desktop Decks toolbar can't hold everything on one row (its content box under about
+ * 75rem: 1440 with the sidebar expanded, or 1024), it becomes two full rows in reading order: search, then the
+ * ownership chips at the end of row 1; Lock and Filters, then Sort at the end of row 2. Both rows end on the content
+ * edges and nothing sits alone. The widths are the viewport minus the sidebar (15rem expanded, rail about 4.25rem) and
+ * the two gutters. Global, because the rule depends on the sidebar's state. */
+@mixin deck-toolbar-two-rows {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+
+  > mat-menu {
+    display: none;
+  }
+
+  > .search {
+    grid-column: 1 / 4;
+    max-width: none;
+  }
+
+  > .own-chips {
+    grid-row: 1;
+    grid-column: 4;
+    justify-self: end;
+  }
+
+  > .control:not(.sort) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  > .menu-control {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  > .sort {
+    grid-row: 2;
+    grid-column: 4;
+    justify-self: end;
+    margin-left: 0;
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 94rem) {
+  html:has(.sidebar:not(.collapsed)) .deck-toolbar {
+    @include deck-toolbar-two-rows;
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 84rem) {
+  html:has(.sidebar.collapsed) .deck-toolbar {
+    @include deck-toolbar-two-rows;
+  }
+}
+
+/* Scrollbars: thin and quiet. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
 }

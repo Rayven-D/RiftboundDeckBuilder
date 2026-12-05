@@ -70,6 +70,14 @@
 /* "Free account": a quiet note beside the buttons. */
 .hero-note {
   margin: 0 0 0 var(--space-2);
+
+  /* Redesign B round 6 (RP-06): on phones the note sits on the content edge, under the buttons' left edge; round 7: on
+     its own row there, never squeezed beside Import deck at 360 to 390 px. */
+  @media (max-width: 40rem) {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -144,7 +152,7 @@
   gap: var(--space-1);
   padding: var(--space-5);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-rest);
   color: var(--color-text);
@@ -268,7 +276,7 @@
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-lift);
 }
@@ -276,9 +284,11 @@
 .panel-bar {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.12em;
+  /* Redesign B round 6 (RB-12): the .eyebrow type (sans 11px / 700, 0.08em), not the old mono label. */
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-accent-text);
 }

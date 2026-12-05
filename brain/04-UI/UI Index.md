@@ -20,6 +20,8 @@ Owner: **builder** with RJ. Record agreed screens and design decisions here.
 ## Reviews
 | Date | Note | Scope |
 |---|---|---|
+| 2026-12-04 | [[Redesign Option B 2026-12-04]] | **Workspace redesign, RJ's pick** ([[ADR-0011 Workspace Redesign]], [[Design Direction]] "Workspace redesign"): left sidebar + breadcrumbs, C's roundness at a 10 px control corner, uniform borders, Sign in and theme at the foot of the sidebar; seven rounds, build H-820. Options A and C stay on their own branches |
+| 2026-12-04 | [[Critique Redesign B 2026-12-04]] | ui-engineer audit of the redesign, desktop, motion and phone (RB / RM / RP, 0 blocker, 8 major, 28 minor); 32 fixed in round 6, four left for RJ / spec-writer (H-822…H-825) |
 | 2026-11-24 | [[UI Review 2026-11-24]] | `loop/SPEC-010-v0.9-build`: sign-in gate, account menu, sign-in / sign-out / delete dialogs, notices, header and phone tab bar. 23 findings; top three: invisible keyboard focus on Material buttons, snack bars over the phone tab bar, Delete account styled as primary |
 | 2026-11-24 | [[Brief H-139]] | Brief for finding #1: focus ring on Material buttons (2px outside) and menu items (inset), plain CSS in `styles.scss`, contrast table, Playwright accept list |
 | 2026-11-24 | [[Brief H-101]] | Brief for finding #2: phone snack bars sit above the tab bar (bottom margin = bar + `--tabbar-border` + safe area + `--space-2`), overlay pane click-through via `:has()`, plain CSS in `styles.scss`; two Playwright passes |

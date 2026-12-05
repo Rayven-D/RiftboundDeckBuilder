@@ -28,4 +28,4 @@ export function toggledTheme(effective: ThemeChoice): ThemeChoice {
 }
 
 /** Page background per explicit choice, for the `theme-color` meta tags (Brief H-175 T2). */
-export const THEME_BG: Readonly<Record<ThemeChoice, string>> = { light: '#f4f6f8', dark: '#1b1f24' };
+export const THEME_BG: Readonly<Record<ThemeChoice, string>> = { light: '#f6f7f9', dark: '#15181c' };

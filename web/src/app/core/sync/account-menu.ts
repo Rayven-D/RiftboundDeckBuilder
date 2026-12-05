@@ -8,6 +8,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
+import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { usernameInitial } from '../../shared/account/username';
@@ -68,17 +70,35 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
+  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
-      <button matButton="outlined" type="button" class="header-account" aria-haspopup="dialog" (click)="openSignIn($event)">
-        Sign in
+      <!-- Round 4: at the foot of the sidebar; in the rail an icon button with the same name (the label is visually
+           hidden, so the accessible name stays "Sign in") and a tooltip. -->
+      <button
+        matButton="outlined"
+        type="button"
+        class="header-account"
+        [class.rail]="rail()"
+        matTooltip="Sign in"
+        matTooltipPosition="right"
+        [matTooltipShowDelay]="300"
+        [matTooltipDisabled]="!rail()"
+        aria-haspopup="dialog"
+        (click)="openSignIn($event)"
+      >
+        <app-icon class="sign-in-icon" name="person" /><span class="sign-in-label">Sign in</span>
       </button>
     } @else {
       <button
         type="button"
         class="account-trigger"
+        [class.rail]="rail()"
+        [matTooltip]="accessibleName()"
+        matTooltipPosition="right"
+        [matTooltipShowDelay]="300"
+        [matTooltipDisabled]="!rail()"
         [matMenuTriggerFor]="menu"
         #headerButton
         #menuTrigger="matMenuTrigger"
@@ -143,8 +163,8 @@ let accountMenuSeq = 0;
          [Account Information, Privacy notice, What's new] / [Sign out]. Always 3 dividers, never first or last. -->
     <mat-menu
       #menu="matMenu"
-      xPosition="before"
-      [yPosition]="phone() ? 'above' : 'below'"
+      [xPosition]="phone() ? 'before' : 'after'"
+      yPosition="above"
       class="account-menu-panel"
       [aria-describedby]="describedBy()"
     >
@@ -191,10 +211,30 @@ let accountMenuSeq = 0;
   `,
   styles: `
     :host { display: contents; }
-    /* H-123: the header Sign in matches the 44px tabs, and its edge is the control-edge token. */
+    /* H-123: the Sign in edge is the control-edge token. Round 4: it fills the sidebar's width at the foot of the
+       sidebar (40px on a mouse, 44px on touch); in the rail it is a 44px icon button. */
     .header-account {
       --mat-button-outlined-container-height: 44px;
       --mat-button-outlined-outline-color: var(--color-border-strong);
+      width: 100%;
+    }
+    @media (pointer: fine) {
+      .header-account { --mat-button-outlined-container-height: 40px; }
+    }
+    .sign-in-icon { display: none; font-size: 20px; }
+    .header-account.rail {
+      width: 44px;
+      min-width: 0;
+      padding: 0;
+    }
+    .header-account.rail .sign-in-icon { display: inline-block; }
+    .header-account.rail .sign-in-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     /* SYNC-150 (b) / Brief H-175 H1, H2: a ghost button (no fill, no border), 44px; the name gives way first
        (at most 14rem wide); the initial and the chevron never shrink. */
@@ -207,7 +247,7 @@ let accountMenuSeq = 0;
       height: 44px;
       padding: 0 var(--space-2) 0 var(--space-1);
       border: 0;
-      border-radius: var(--radius-md);
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--color-text);
       font: inherit;
@@ -233,9 +273,17 @@ let accountMenuSeq = 0;
       line-height: 1;
     }
     .avatar app-icon { font-size: 20px; }
+    /* Round 4: at the foot of the sidebar the trigger fills its width; the name takes the room, the chevron (pointing
+       up, as the menu opens upward) sits at the end. In the rail only the avatar shows. */
+    .account-trigger { width: 100%; }
+    .account-trigger .name { flex: 1; text-align: start; }
+    .account-trigger .chevron { transform: rotate(180deg); }
+    .account-trigger.open .chevron { transform: none; }
+    .account-trigger.rail { width: 44px; justify-content: center; padding: 0; }
+    .account-trigger.rail .name,
+    .account-trigger.rail .chevron { display: none; }
     .name { min-width: 0; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .chevron { flex: none; font-size: 20px; transition: transform var(--dur-fast) var(--ease-out); }
-    .account-trigger.open .chevron { transform: rotate(180deg); }
     @media (prefers-reduced-motion: reduce) {
       .chevron { transition: none; }
     }
@@ -276,6 +324,8 @@ let accountMenuSeq = 0;
       min-height: var(--tabbar-height);
       padding: var(--space-1) 2px;
       border: 0;
+      /* Round 6 (RP-09): the focus ring follows the control corner. */
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--color-text-muted);
       font: inherit;
@@ -283,34 +333,21 @@ let accountMenuSeq = 0;
       transition: color var(--dur-fast) var(--ease-out);
       -webkit-tap-highlight-color: transparent;
     }
-    .account-tab::before {
-      content: '';
-      position: absolute;
-      top: -1px;
-      left: 50%;
-      width: 2rem;
-      height: 2px;
-      margin-left: -1rem;
-      border-radius: 0 0 2px 2px;
-      background: var(--color-accent);
-      opacity: 0;
-      transform: scaleX(0.4);
-      transition:
-        opacity var(--dur-med) var(--ease-out),
-        transform var(--dur-med) var(--ease-out);
-    }
     .account-tab.open { color: var(--color-accent-text); }
-    .account-tab.open::before { opacity: 1; transform: none; }
     .account-tab:focus-visible { outline-offset: -4px; }
+    /* Round 6 (RP-03): like the other tabs, the open look is the pill behind the icon (no line on top). */
     .account-tab .tab-icon {
       display: grid;
       place-items: center;
-      width: 2.75rem;
+      width: 3rem;
       height: 1.75rem;
-      border-radius: var(--radius-md);
+      border-radius: 999px;
       font-size: 22px;
-      transition: transform 90ms var(--ease-out);
+      transition:
+        background-color var(--dur-med) var(--ease-out),
+        transform 90ms var(--ease-out);
     }
+    .account-tab.open .tab-icon { background: var(--color-sidebar-active); }
     .account-tab:active .tab-icon { transform: scale(0.94); }
     .account-tab .tab-label {
       max-width: 100%;
@@ -348,7 +385,11 @@ export class AccountMenu {
    */
   private openedFrom: HTMLElement | undefined;
   private readonly headerButton = viewChild<ElementRef<HTMLElement>>('headerButton');
-  /** SYNC-150 (g): below 40rem (the app shell's phone breakpoint) the menu opens upward from the tab. */
+  /** Round 4: true while the sidebar is the icon rail; the controls show icons only, with tooltips. */
+  readonly rail = input(false);
+
+  /** SYNC-150 (g): below 40rem (the app shell's phone breakpoint) the menu opens upward from the tab. Round 4: from
+   * 40rem it also opens upward (the control is at the foot of the sidebar), aligned to its left edge. */
   protected readonly phone = signal(false);
   /** SYNC-150 (g): the tab shows the active-tab look while the sign-in dialog it opened is open. */
   protected readonly signInOpen = signal(false);

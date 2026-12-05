@@ -96,6 +96,16 @@
     min-width: 0;
   }
 
+  // Redesign B round 7 (WISH-005, RJ 2026-12-02 "6 columns at 1440"): the 240px workspace sidebar leaves a 750px grid
+  // at 1440, where the 9rem minimum gives 4 columns. From 80rem (sidebar open by default) the minimum is a sixth of the
+  // grid, held between 6.75rem and the 9rem default, so 6 fit beside the sidebar and wider screens still add columns.
+  @media (min-width: 80rem) {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(6.75rem, (100% - 5 * var(--space-4)) / 6.05, var(--tile-min, 9rem)), 1fr)
+    );
+  }
+
   @media (max-width: 40rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);

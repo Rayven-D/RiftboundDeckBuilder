@@ -1,7 +1,15 @@
+/*
+ * Redesign option B (2026-12-04), "Enterprise workspace": an app shell. From 40rem a left sidebar (brand, main
+ * navigation, account, theme and collapse controls) and a workspace column (a slim top bar with breadcrumbs, then
+ * <main>, then the footer). Round 6 (RB-01): below 80rem the sidebar starts as the icon rail and from 80rem expanded;
+ * a stored choice (Collapse / Expand, at any width) wins.
+ * Below 40rem: no sidebar; the header keeps the wordmark and the fixed bottom tab bar is the navigation (unchanged).
+ */
 :host {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--sidebar-current) minmax(0, 1fr);
   min-height: 100dvh;
+  /* --sidebar-current is set on html (styles.scss, RB-04), so overlays can use it too. */
 }
 
 .skip-link {
@@ -18,123 +26,134 @@
   }
 }
 
-/* ---- Header (RJ, 2026-11-24): sticky, translucent slate; the border appears once scrolled ---- */
-.site-header {
+/* ---- Sidebar ---- */
+.sidebar {
   position: sticky;
   top: 0;
-  z-index: 20;
-  border-bottom: 1px solid transparent;
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-  backdrop-filter: blur(12px) saturate(1.2);
-  transition:
-    border-color var(--dur-med) var(--ease-out),
-    background-color var(--dur-med) var(--ease-out);
-  /* Stays still during route transitions (styles.scss). */
-  view-transition-name: site-header;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100dvh;
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  overflow: hidden auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+  /* Stays still during route changes; morphs on collapse (styles.scss, vt-sidebar). */
+  view-transition-name: sidebar;
+}
 
-  &.scrolled {
-    border-bottom-color: var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+/* Round 6 (RB-11): the brand row is exactly as tall as the top bar and carries the same hairline, so the bar's rule
+   runs the full window width and the brand and the breadcrumbs share a centre line. */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--header-height) + 1px);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+  padding: 0 calc(var(--space-3) + var(--space-2));
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline-offset: -3px;
   }
 }
 
-/* H-788 (R-01): --content-max-width is the content's width; the side gutters come on top of it.
-   Same width and side padding as <main>: the wordmark lines up with the page's left edge and
-   the account control with its right edge at every width (SYNC-150 f). */
-.header-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-  max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
-  min-height: var(--header-height);
-  margin: 0 auto;
-  padding: 0 var(--content-gutter);
-}
-
-.wordmark {
-  font-family: var(--font-display);
-  font-stretch: var(--display-stretch);
-  font-weight: var(--display-weight);
-  letter-spacing: -0.01em;
-  font-size: var(--font-size-lg);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-/* SYNC-150 (b) / Brief H-175 H2: the wordmark and tabs never shrink; the account control's name gives way first. */
-.wordmark,
-.site-nav {
+.brand-mark {
   flex: none;
+  width: 28px;
+  height: 28px;
 }
 
-.site-nav {
-  /* Pushes the theme toggle and the account control to the far right. */
-  margin-right: auto;
+.brand-name {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: 750;
+  letter-spacing: -0.01em;
 }
 
-/* SYNC-158 (a) / SYNC-150: the theme toggle, then the account control, 8px apart (Brief H-246 T3). The group may
-   shrink so the account control's name gives way first; the toggle never shrinks. */
-.header-actions {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+.nav-eyebrow {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .site-nav ul {
+  /* Round 6 (RM-01): the icons and labels are their own view-transition layer, above the sliding pill. */
+  view-transition-name: sidebar-nav;
   display: flex;
-  gap: var(--space-1);
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.site-nav a {
+.site-nav a,
+.sidebar-toggle {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  /* Rounded top only, so the active tab's 2px underline stays straight (RJ, 2026-11-23). */
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  border-bottom: 2px solid transparent;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  isolation: isolate;
+  background: transparent;
   color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast) var(--ease-out);
 
   &:hover {
     color: var(--color-text);
-    background: var(--color-surface-raised);
+    background: var(--color-sidebar-hover);
   }
 
-  &.active {
-    color: var(--color-text);
-    background: var(--color-surface-raised);
+  &:focus-visible {
+    outline-offset: -2px;
   }
+}
 
-  /* WISH-002: the Wishlist tab's bookmark, before its label; filled and accent when active. */
+.site-nav a.active {
+  color: var(--color-text);
+  font-weight: 600;
+
   .nav-icon {
-    margin-right: var(--space-1);
-    font-size: 18px;
-  }
-
-  &.active .nav-icon {
     color: var(--color-accent-text);
   }
 }
 
-/* Brief H-733 S10: the active tab's 2px accent underline, drawn over the link's (transparent) bottom border. Only the
- * active one is visible and named, so a route change moves it from the old tab to the new one (styles.scss); without
- * view transitions it fades out and in on the spot, as before. */
+.nav-icon,
+.sidebar-toggle app-icon {
+  flex: none;
+  font-size: 20px;
+}
+
+/* Brief H-733 S10: the active item's marker; a route change moves it to the new item. Round 2 (RJ 2026-12-04: "keep it
+   uniform"): the marker is the filled rounded pill behind the active item itself, with no stripe at the window edge.
+   It sits under the label (z-index -1 inside the link's own stacking context). */
 .nav-indicator {
   position: absolute;
-  inset: auto 0 -2px;
-  height: 2px;
-  background: var(--color-accent);
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-sidebar-active);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -145,40 +164,226 @@
   }
 }
 
+/* Round 4 / 5: the foot of the sidebar. A hairline, the account control, then the icon row: theme toggle on the
+   left, Collapse on the right. */
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+/* Round 5: an icon button the size and look of the theme toggle (44 x 44, muted, 22px icon). */
+.sidebar-toggle {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-control);
+
+  app-icon {
+    font-size: 22px;
+  }
+
+  /* RB-07: an icon button's ring sits outside it, like the theme toggle's beside it. */
+  &:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+/* The account control fills the sidebar's width (its own styles: core/sync/account-menu.ts). */
+.sidebar-account {
+  display: flex;
+  flex-direction: column;
+  min-height: 40px;
+}
+
+/* The rail: icons only, labels kept for assistive tech (visually hidden). */
+.sidebar.collapsed {
+  padding-inline: var(--space-2);
+
+  .sidebar-brand,
+  .site-nav a,
+  .sidebar-toggle {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .brand-name,
+  .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* RB-06: the hidden eyebrow keeps its height, so the nav icons stay at the same height in both states. */
+  .nav-eyebrow {
+    visibility: hidden;
+  }
+
+  .sidebar-brand {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+
+  /* Round 4: in the rail the toggle, Expand and the account stack as centred icon buttons. */
+  .sidebar-tools {
+    flex-direction: column;
+  }
+
+  .sidebar-account {
+    align-items: center;
+  }
+}
+
+/* ---- Workspace column ---- */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The top bar: breadcrumbs (phones: the wordmark and the theme toggle). Always a hairline below. Round 6 (RB-16,
+   default, proposed): opaque from 40rem, so scrolled card art doesn't tint it; phones keep the translucent blur. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+  transition:
+    box-shadow var(--dur-med) var(--ease-out),
+    background-color var(--dur-med) var(--ease-out);
+  view-transition-name: site-header;
+
+  &.scrolled {
+    box-shadow: var(--shadow-bar);
+  }
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
+  min-height: var(--header-height);
+  margin: 0 auto;
+  padding: 0 var(--content-gutter);
+}
+
+/* Phones only (the sidebar holds the brand from 40rem). RP-07: a 44px-tall tap target. */
+.wordmark {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-display);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  font-size: var(--font-size-md);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.breadcrumbs {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  ol {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    /* RB-10: the first crumb's text starts on the content edge (the crumb has 4px padding for its hover area). */
+    margin: 0 0 0 calc(-1 * var(--space-1));
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  li:last-child {
+    flex: 0 1 auto;
+  }
+}
+
+.crumb {
+  overflow: hidden;
+  padding: var(--space-1) var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.crumb--current {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.crumb-sep {
+  flex: none;
+  margin-inline: 2px;
+  font-size: 16px;
+  color: var(--color-text-muted);
+}
+
+/* SYNC-158 (a): phones only; from 40rem the theme toggle is at the foot of the sidebar (round 4). */
+.header-actions {
+  display: none;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .site-main {
   flex: 1;
   width: 100%;
   max-width: calc(var(--content-max-width) + 2 * var(--content-gutter));
   margin: 0 auto;
-  padding: var(--space-5) var(--content-gutter);
+  padding: var(--space-5) var(--content-gutter) var(--space-6);
   view-transition-name: main;
 
   &:focus {
     outline: none;
   }
 
-  /* Brief H-733 S14: the very first page. While its lazy chunk loads, <main> keeps a screen of height so the footer
-   * never shows mid-screen; the page then fades in once (no rise). Home keeps its own entrance. Reduced motion: the
-   * global block ends the fade at once. */
+  /* Brief H-733 S14: the very first page keeps a screen of height while its chunk loads (fade in styles.scss). */
   &.cold {
     min-height: calc(100svh - var(--header-height));
   }
-
-  /* The fade itself is in styles.scss (".site-main.cold > router-outlet + *"): this stylesheet is encapsulated and
-   * can't reach the routed component's host element. */
 }
 
-/* ---- Footer (Brief H-247 F1, SYNC-104 e, LOG-010): slim, one row on the header's content edges ---- */
+/* ---- Footer (Brief H-247 F1, SYNC-104 e, LOG-010): slim, one row on the content edges ---- */
 .site-footer {
-  /* 12px top and bottom: also the room the links' 44px hit areas overflow into (below). */
   padding: var(--space-3) 0;
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  /* Brief H-733 S4: fades with a route change instead of jumping (styles.scss). */
   view-transition-name: site-footer;
 }
 
-/* Same width and side padding as the header row. Above 40rem: the legal notice left, the links right. */
 .footer-row {
   display: flex;
   align-items: center;
@@ -212,13 +417,11 @@
   list-style: none;
 }
 
-/* A flex item's margins don't collapse, so each item is exactly the link's 20px layout height (no line-box strut). */
 .footer-links li {
   display: flex;
 }
 
-/* LOG-071 / SYNC-158: a 44px tall hit area (20px line + 12px above and below) that takes only 20px of layout,
-   so the footer stays slim; the footer's 12px padding holds the overflow. H-222: side padding clears the focus ring. */
+/* LOG-071 / SYNC-158: a 44px tall hit area that takes only 20px of layout. */
 .footer-links a {
   display: block;
   padding: 12px var(--space-1);
@@ -233,22 +436,48 @@
 }
 
 @media (max-width: 40rem) {
-  /* The footer (and so the page) ends above the fixed bar, including the bar's top hairline (H-247: without
-     --tabbar-border that hairline covered the footer's last pixel). */
   :host {
+    display: flex;
+    flex-direction: column;
     padding-bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
   }
 
-  /* Brief H-247 F1: links on top, the legal notice under them, centred. CSS order only; the DOM (and reading order)
-     stays legal, then links. */
+  .sidebar,
+  .breadcrumbs {
+    display: none;
+  }
+
+  .workspace {
+    flex: 1;
+  }
+
+  .wordmark {
+    display: inline-flex;
+    margin-right: auto;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .site-header {
+    border-bottom-color: transparent;
+    background: color-mix(in srgb, var(--color-bg) 86%, transparent);
+    backdrop-filter: blur(12px) saturate(1.2);
+
+    &.scrolled {
+      border-bottom-color: var(--color-border);
+    }
+  }
+
   .footer-row {
     flex-direction: column;
     gap: var(--space-2);
     text-align: center;
   }
 
-  /* Positioned, so the links' hit areas paint over the legal text 8px below them (order: -1 would otherwise paint
-     them first, under the notice, and the lower 4px of each 44px target would hit the notice instead). */
   .footer-links {
     position: relative;
     order: -1;
@@ -259,20 +488,6 @@
     text-wrap: balance;
   }
 
-  .wordmark {
-    font-size: var(--font-size-md);
-  }
-
-  /* The tabs move to the bottom bar; the header keeps the wordmark and the theme toggle (SYNC-150 g). */
-  .site-nav {
-    display: none;
-  }
-
-  /* The theme toggle sits alone at the header's right edge (SYNC-158 a); the wordmark does the pushing. */
-  .wordmark {
-    margin-right: auto;
-  }
-
   .tab-bar {
     position: fixed;
     inset: auto 0 0;
@@ -280,11 +495,13 @@
     display: block;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: var(--tabbar-border) solid var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    background: color-mix(in srgb, var(--color-sidebar) 94%, transparent);
     backdrop-filter: blur(12px) saturate(1.2);
     view-transition-name: tab-bar;
 
     ul {
+      /* Round 6 (RM-07): the icons and labels are their own layer, above the sliding pill. */
+      view-transition-name: tab-items;
       display: grid;
       /* SYNC-150 (g, h) / WISH-001: Decks, Collection, Wishlist, Events, then the account. */
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -304,26 +521,22 @@
       padding: var(--space-1) 2px;
       color: var(--color-text-muted);
       text-decoration: none;
+      /* RP-09: the focus ring follows the control corner. */
+      border-radius: var(--radius-control);
       transition: color var(--dur-fast) var(--ease-out);
       -webkit-tap-highlight-color: transparent;
 
-      /* Active marker: a short accent bar on the top edge, plus the accent color (and aria-current). Brief H-733 S10:
-         a real element (a pseudo-element can't carry a view-transition-name), moved between tabs on a route change. */
+      /* Round 6 (RP-03, RM-07): the active marker is one pill behind the active tab's icon (no line on top); a tab
+         change slides it to the new tab under the icons. */
       .tab-indicator {
         position: absolute;
-        top: -1px;
-        left: 50%;
-        width: 2rem;
-        height: 2px;
-        margin-left: -1rem;
-        border-radius: 0 0 2px 2px;
-        background: var(--color-accent);
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--color-sidebar-active);
         opacity: 0;
-        transform: scaleX(0.4);
         pointer-events: none;
-        transition:
-          opacity var(--dur-med) var(--ease-out),
-          transform var(--dur-med) var(--ease-out);
+        transition: opacity var(--dur-med) var(--ease-out);
       }
 
       &.active {
@@ -331,7 +544,6 @@
 
         .tab-indicator {
           opacity: 1;
-          transform: none;
           view-transition-name: tab-indicator;
         }
       }
@@ -343,14 +555,16 @@
   }
 
   .tab-icon {
+    position: relative;
+    isolation: isolate;
     display: grid;
     place-items: center;
-    width: 2.75rem;
+    width: 3rem;
     height: 1.75rem;
-    border-radius: var(--radius-md);
+    border-radius: 999px;
     font-size: 22px;
     transition:
-      background-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-med) var(--ease-out),
       transform 90ms var(--ease-out);
   }
 
@@ -366,5 +580,30 @@
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* Round 6 (RP-02): on a touch screen the rail's items show their label under the icon, as the phone tab bar does
+   (hover tooltips never show on touch). The rail is 5.5rem wide there (styles.scss) and each item 56px tall. */
+@media (pointer: coarse) and (min-width: 40.0625rem) {
+  .sidebar.collapsed {
+    .site-nav a {
+      flex-direction: column;
+      gap: 2px;
+      min-height: 56px;
+    }
+
+    .nav-label {
+      position: static;
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      overflow: hidden;
+      clip-path: none;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      line-height: 1.2;
+      text-overflow: ellipsis;
+    }
   }
 }

@@ -581,7 +581,11 @@ export class CollectionPage {
       if (!loaded) return;
       untracked(() => {
         const r = parsePlace(raw, loaded.folders);
-        if (!samePlaceSel(r.place, this.place())) this.place.set(r.place);
+        if (!samePlaceSel(r.place, this.place())) {
+          this.place.set(r.place);
+          // Redesign B round 6 (RM-06 b): the new place's cards fade in (the grid only, Brief H-733 S12's pattern).
+          this.fadeInPlaceGrid();
+        }
         if (r.ignored) {
           this.showIgnored(r.ignored);
           this.rawPlace.set(null);
@@ -908,6 +912,14 @@ export class CollectionPage {
     this.sort.set(sort);
     this.urlNotice.set(null);
     // Brief H-733 S12: the new order fades in (the grid only; toolbar and count stay still). Nothing under reduced motion.
+    afterNextRender(
+      () => playEnter(this.gridHost()?.nativeElement, { dur: '--dur-fast', ease: '--ease-out' }),
+      { injector: this.injector },
+    );
+  }
+
+  /** RM-06 (b): after a place change, the grid fades in over --dur-fast; nothing under reduced motion (playEnter). */
+  private fadeInPlaceGrid(): void {
     afterNextRender(
       () => playEnter(this.gridHost()?.nativeElement, { dur: '--dur-fast', ease: '--ease-out' }),
       { injector: this.injector },

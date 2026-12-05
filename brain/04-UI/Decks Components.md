@@ -35,6 +35,8 @@ Reuse everything in [[Collection Components]] §0 (surfaces, text, `--color-bord
 `--color-danger`, `--color-warning`, `--color-accent*`, spacing, radii, type, layout, motion,
 `--tile-min` 9rem, `--card-aspect-ratio`).
 
+> **Redesign B update (2026-12-04; every value *default, proposed*, from [[Redesign Option B 2026-12-04]] §2, §7, §8, §11, §12).** (1) Radii: the values in [[Collection Components]] §0 are the new ones (panel, tile and menu 14px, dialogs 20px, controls 10px); the `--radius-lg` and `--radius-md` names in this note now resolve to 14px and 10px. Deck section links, ownership chips, the Card / List track (chosen segment 7px), "Clear filters", "Rule check", "More" and "Expand" (Deck stats) use the 10px control corner; the ownership meter stays a pill. (2) The deck header (name, meta line, ownership meter, Edit cards, Deck stats card) is the page header band, with a rule under it; the test-data banner comes after it. (3) The right panel (§11) is a raised panel with **no entrance animation of its own** ([[Brief H-733 Motion Fluidity]] §10 rule 5). (4) Deck detail's card grid at **1440 with the sidebar open shows 6 tiles across**: from 80rem the tile minimum is a sixth of the grid, held between 6.75rem and `--tile-min`; phones keep 3 across with an 8px gap. (5) The section links fade at an overflowing edge (a scroll-driven mask, snap on proximity), and the fade is removed under reduced motion. (6) The Decks toolbar wraps into two full rows in reading order (search and chips; then Lock, Filters and Sort) when it is narrower than one row.
+
 **New (add to `:root`; same in light):**
 | Token | Value | Use |
 |---|---|---|

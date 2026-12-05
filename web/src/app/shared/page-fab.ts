@@ -56,7 +56,8 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       padding: 0 var(--space-5) 0 var(--space-4);
       overflow: hidden;
       border: 0;
-      border-radius: var(--radius-lg);
+      /* Redesign B round 6 (RP-10, default, proposed): the 10px control corner, like every other control. */
+      border-radius: var(--radius-control);
       background: var(--color-accent);
       color: var(--color-accent-contrast);
       font: inherit;

@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-04: Workspace redesign, three options to Redesign B (orchestrator, `loop/H-820-workspace-redesign`)
+
+- RJ asked for a professional enterprise look with smooth ease-out motion; three sessions built A (crisp), B (workspace) and C (premium) on their own branches. RJ picked B's sidebar and breadcrumbs with C's roundness, then iterated: uniform borders, a 10 px control corner, Sign in and theme at the foot of the sidebar, icon-only Collapse.
+- ui-engineer audit (desktop, motion, phone): 36 findings, 32 fixed in round 6; validator FAIL on round 6 (stale e2e, Wishlist columns, small checks), PASS on round 7 (e2e 167/0 failed). spec-writer aligned SPEC-010, 005, 016, 017, 012, 013, 014 and the UI notes (H-821). [[ADR-0011 Workspace Redesign]] `proposed` (H-827); open items H-822 to H-826.
+
 ## 2026-12-04: /board run, operator mode (`loop/board-2026-12-03-2337`)
 
 - H-815, H-816 (spec text after the fade build; SPEC-005 0.34, SPEC-016 0.1.8) PASS on try 2 (one stale pin, H-819, fixed); H-817, H-818 PASS on try 1. The first H-815 / H-816 worker stopped before writing anything and was resumed by message. PR: [#171](https://github.com/Rayven-D/RiftboundDeckBuilder/pull/171), RJ merges.

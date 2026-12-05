@@ -102,7 +102,8 @@ test('AC 1 / AC 2 / AC 3 / AC 7 / AC 16: Collection on a phone opens a bottom sh
   });
   expect(m.top).toBe(12); // no top inset in the test browser: the 12 px strip
   expect(m.bottom).toBe(PHONE.height);
-  expect(m.radius).toBe('8px 8px 0px 0px');
+  // Redesign B round 2 (option C roundness, kept in round 6): the sheet's top corners are --radius-xl, 20 px (was 8 px).
+  expect(m.radius).toBe('20px 20px 0px 0px');
   expect(m.handle).toEqual([8, 36, 4, 'true']);
   expect(m.headButtons).toEqual(['Close']);
   expect(m.headHeight).toBeGreaterThanOrEqual(60);
@@ -270,7 +271,11 @@ test('AC 20 / S7: at 1440 the Collection dialog is the centred dialog as before 
   await expect.poll(() => head.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Previous card', 'Next card', 'Close']);
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Close');
   const box = (await pane.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - (720 - 7.5))).toBeLessThanOrEqual(1); // centred in the viewport minus the page scrollbar
+  // Centred in the viewport minus the page scrollbar. Redesign B (round 1 "thin and quiet" scrollbars, checked in round 7):
+  // the scrollbar is 10 px, not 15, so the overlay is 1430 px and the centre 715, not 712.5; read from the overlay.
+  const room = await pane.evaluate((p) => p.parentElement!.getBoundingClientRect().width);
+  expect(Math.abs(box.x + box.width / 2 - room / 2)).toBeLessThanOrEqual(1);
+  expect(room).toBeLessThan(1440);
   await page.goBack();
   await expect(anyDialog(page)).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe('/collection');

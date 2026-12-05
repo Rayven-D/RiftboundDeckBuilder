@@ -66,7 +66,7 @@ const ROW_STYLES = `
     gap: var(--space-2);
     min-height: 44px;
     padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-control);
     color: var(--color-text);
     font-size: var(--font-size-sm);
     text-decoration: none;
@@ -74,19 +74,11 @@ const ROW_STYLES = `
   .place-link:hover {
     background: color-mix(in srgb, var(--color-surface-raised) 60%, transparent);
   }
+  /* Redesign B round 2 (RJ 2026-12-04: "keep it uniform"): the current place is a filled rounded row, like the
+     sidebar's active item; no accent stripe on its left edge. */
   .place-link[aria-current='page'] {
-    background: var(--color-surface-raised);
+    background: var(--color-sidebar-active);
     font-weight: 600;
-  }
-  .place-link[aria-current='page']::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    bottom: 8px;
-    left: 0;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--color-accent);
   }
   .eyebrow {
     margin: var(--space-3) 0 var(--space-1);
@@ -203,18 +195,28 @@ const ROW_STYLES = `
     }
     /* H-753 (Brief H-707 section 13): the active bar is one element that slides between rows. Reduced motion: the
        global block removes the transition, so it jumps. */
-    .rail .place-link[aria-current='page']::before {
-      display: none;
+    /* Redesign B round 6 (RM-06 a): the H-753 bar is back as the filled row itself, behind the row's text, and slides
+       to the new place. The script still places it 8 px inside the row (barTarget); the negative margin and the
+       padding give it the row's full height. Reduced motion: the global block removes the transition. */
+    .rail {
+      isolation: isolate;
     }
     .bar {
       position: absolute;
       left: 0;
+      right: 0;
       top: 0;
-      width: 3px;
-      border-radius: 2px;
-      background: var(--color-accent);
+      z-index: -1;
+      box-sizing: content-box;
+      margin-top: -8px;
+      padding-block: 8px;
+      border-radius: var(--radius-control);
+      background: var(--color-sidebar-active);
       opacity: 0;
       pointer-events: none;
+    }
+    .rail:has(.bar--on) .place-link[aria-current='page'] {
+      background: transparent;
     }
     .bar--on {
       opacity: 1;
