@@ -158,3 +158,12 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
   const cards = deckCards(v as unknown as Parameters<typeof deckCards>[0]);
   return cards.length <= LIMITS.maxDeckEntries && cards.reduce((s, c) => s + c.qty, 0) <= LIMITS.maxDeckCopies;
 }
+
+/**
+ * SYNC-047 / SYNC-172 (H-833): an entry of a `state/sharing` map: exactly `{ h: boolean, t: ms }`, under a key of the
+ * map's kind (a deck UUID, a folder id, or a non-empty cardKey of at most 500 characters).
+ */
+export function validHiddenEntry(kind: 'd' | 'f' | 'c', key: string, v: unknown): v is { h: boolean; t: number } {
+  const keyOk = kind === 'd' ? DECK_ID_PATTERN.test(key) : kind === 'f' ? validFolderId(key) : isStr(key, 1, 500);
+  return keyOk && isObj(v) && Object.keys(v).length === 2 && typeof v['h'] === 'boolean' && isTime(v['t']);
+}

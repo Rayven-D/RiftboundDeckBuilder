@@ -57,6 +57,24 @@
     },
     {
       "collectionGroup": "state",
+      "fieldPath": "hiddenDecks",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "hiddenFolders",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "hiddenCards",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
       "fieldPath": "updatedAt",
       "ttl": false,
       "indexes": []

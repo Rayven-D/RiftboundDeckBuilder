@@ -13,7 +13,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { CardData, CatalogResult } from '../../core/cards/card-data';
 import { makeCatalog, makeDeck } from '../../core/decks/engine-fixtures';
-import { createBrowserStores } from '../../core/storage/browser-stores';
+import { type BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 
@@ -23,12 +23,13 @@ const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace
 const dialogTitle = () => text(document.querySelector('mat-dialog-container h2')) || null;
 
 /** `phone`: the BreakpointObserver reports the 40rem phone query as matching (OWN-157 (b)). */
-async function setup(url: string, decks = 0, phone = false) {
+async function setup(url: string, decks = 0, phone = false, before?: (stores: BrowserStores) => Promise<void>) {
   const backend = new MemoryBackend();
   const stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (let i = 0; i < decks; i++) {
     await stores.raw.decks.put(makeDeck(`00000000-0000-4000-9000-${String(i).padStart(12, '0')}`, `Deck ${i}`, { main: [['Gust', 1]] }));
   }
+  await before?.(stores);
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }),
@@ -200,5 +201,25 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     await settle(harness);
     expect(document.querySelector('mat-dialog-container')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/decks?import=yes');
+  });
+});
+
+describe('DecksPage hidden mark (SPEC-018 FRND-041; H-833)', () => {
+  it("FRND-041: a hidden deck's tile shows 'Hidden from friends' (the owner's view); the others show nothing", async () => {
+    const hiddenId = '00000000-0000-4000-9000-000000000001';
+    const { el } = await setup('/decks', 2, false, async (stores) => {
+      await stores.sharing.save({
+        schemaVersion: 1,
+        updatedAt: '2026-12-05T10:00:00.000Z',
+        hiddenDecks: { [hiddenId]: { h: true, t: Date.UTC(2026, 11, 5, 10) } },
+        hiddenFolders: {},
+        hiddenCards: {},
+      });
+    });
+    const tiles = Array.from(el.querySelectorAll('app-deck-tile'));
+    expect(tiles).toHaveLength(2);
+    const marks = tiles.map((t) => text(t.querySelector('app-hidden-badge')) || null);
+    expect(marks.filter(Boolean)).toEqual(['Hidden from friends']);
+    expect(text(tiles[marks.findIndex(Boolean)])).toContain('Deck 1');
   });
 });

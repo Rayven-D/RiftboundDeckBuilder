@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -22,6 +23,7 @@ import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
 import { KEYWORD_INDEX, KeywordList } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
+import { HiddenBadge } from '../deck/hidden-badge';
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -41,6 +43,10 @@ export interface CardDialogData {
   onRemove?(entryId: string, count: number): void;
   /** Delete from collection (COPY-073). */
   onDelete?(entryId: string): void;
+  /** H-833 SPEC-018 FRND-043: whether the card (by cardKey, every printing) is hidden from friends; absent = no control. */
+  hidden?(cardKey: string): boolean;
+  /** H-833 FRND-043: Hide from friends / Show to friends for the whole card. */
+  onHide?(cardKey: string, hide: boolean): void;
 }
 
 /** Closed result: the tile to return focus to, and whether the card left the collection. */
@@ -64,7 +70,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink],
+  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet],
   template: `
     @if (detail(); as d) {
       <div
@@ -127,6 +133,10 @@ export const CARD_DIALOG_KIND = 'collection-card';
         <div class="info">
           <div class="section">
             <p #printingLine class="printing" tabindex="-1">{{ d.printingLine }}</p>
+            @if (cardHidden()) {
+              <!-- H-833 FRND-043 (brief H-830 §6.4): the mark shows without scrolling. -->
+              <p class="hidden-mark"><app-hidden-badge /></p>
+            }
             @if (d.details) {
               <p class="muted">{{ d.details }}</p>
             }
@@ -247,6 +257,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                 </ul>
               </section>
             }
+            <ng-container [ngTemplateOutlet]="friends" [ngTemplateOutletContext]="{ $implicit: d }" />
             <section class="section">
               <h3>Decks that need this card</h3>
               @if (d.decksUnreadable) {
@@ -265,6 +276,9 @@ export const CARD_DIALOG_KIND = 'collection-card';
               }
             </section>
           }
+          @if (!placeDetail()) {
+            <ng-container [ngTemplateOutlet]="friends" [ngTemplateOutletContext]="{ $implicit: d }" />
+          }
           @if (keywordRows().length > 0) {
             <section class="section">
               <h3>Keywords</h3>
@@ -275,6 +289,26 @@ export const CARD_DIALOG_KIND = 'collection-card';
       </div>
       </div>
     }
+    <!-- H-833 FRND-043 (brief H-830 §6.4): card-level hiding, after "Where your copies are" (shown even when the
+         places can't be read: hiding needs no places). Hide is not a lock (FRND-044): nothing moves, locks or unlocks. -->
+    <ng-template #friends let-d>
+      @if (data.onHide) {
+        <section class="section friends" aria-labelledby="card-friends-heading">
+          <h3 id="card-friends-heading">Friends</h3>
+          @if (cardHidden()) {
+            <p class="muted">Friends don't see any printing of {{ d.card.name }}.</p>
+            <button matButton="outlined" type="button" (click)="toggleHidden(false)">
+              <app-icon name="visibility" />Show to friends
+            </button>
+          } @else {
+            <p class="muted" id="card-hide-line">Hides every printing of {{ d.card.name }} from friends.</p>
+            <button matButton="outlined" type="button" aria-describedby="card-hide-line" (click)="toggleHidden(true)">
+              <app-icon name="visibility_off" />Hide from friends
+            </button>
+          }
+        </section>
+      }
+    </ng-template>
   `,
   styleUrl: './card-dialog.scss',
 })
@@ -305,6 +339,11 @@ export class CardDialog {
   );
   /** H-723: the place block and sections, read from the page (so they refresh after a move). */
   protected readonly placeDetail = computed(() => this.data.places?.(this.entryId()) ?? null);
+  /** H-833 FRND-043: the opened card is hidden from friends (read from the page, so it follows a hide or Undo). */
+  protected readonly cardHidden = computed(() => {
+    const d = this.detail();
+    return !!d && !!this.data.hidden?.(d.tile.cardKey);
+  });
   protected readonly removing = signal(false);
   protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
@@ -365,6 +404,11 @@ export class CardDialog {
   protected remove(n: number): void {
     this.removing.set(false);
     this.data.onRemove?.(this.entryId(), n);
+  }
+
+  protected toggleHidden(hide: boolean): void {
+    const d = this.detail();
+    if (d) this.data.onHide?.(d.tile.cardKey, hide);
   }
 
   protected deleteCopies(): void {

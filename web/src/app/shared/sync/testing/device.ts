@@ -13,6 +13,7 @@ import type {
   StoredFolders,
   StoredTags,
   StoredWishlist,
+  StoredSharing,
   UserDeck,
 } from '../../storage/records';
 import { emptySyncLog } from '../sync-log';
@@ -337,6 +338,24 @@ export class Device {
   async saveWishlist(w: StoredWishlist): Promise<void> {
     await this.stores.wishlist.save({ ...w, updatedAt: new Date(this.now).toISOString() });
   }
+  // ---- SPEC-018 sharing (SYNC-172, H-833) ----
+  async sharing(): Promise<StoredSharing> {
+    return (
+      (await this.stores.sharing.load()) ?? {
+        schemaVersion: 1,
+        updatedAt: new Date(this.now).toISOString(),
+        hiddenDecks: {},
+        hiddenFolders: {},
+        hiddenCards: {},
+      }
+    );
+  }
+
+  /** A user save of the hide settings (one action), stamped at this device's clock. */
+  async saveSharing(s: StoredSharing): Promise<void> {
+    await this.stores.sharing.save({ ...s, updatedAt: new Date(this.now).toISOString() });
+  }
+
 
   async deckNames(): Promise<string[]> {
     return (await this.stores.decks.list()).map((d) => d.name).sort();

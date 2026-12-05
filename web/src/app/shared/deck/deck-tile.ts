@@ -7,6 +7,7 @@ import { CardArt } from './card-art';
 import { localDateText } from './local-date';
 import { DeckStatusChip } from './deck-status-chip';
 import { LockBadge } from './lock-badge';
+import { HiddenBadge } from './hidden-badge';
 import type { OwnershipState } from './ownership';
 
 let nextId = 0;
@@ -48,7 +49,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
  */
 @Component({
   selector: 'app-deck-tile',
-  imports: [RouterLink, CardArt, DeckMark, DeckStatusChip, LockBadge, Icon],
+  imports: [RouterLink, CardArt, DeckMark, DeckStatusChip, LockBadge, HiddenBadge, Icon],
   template: `
     @let s = summary();
     <a
@@ -100,6 +101,10 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             <!-- RJ 2026-11-25: the lock is its own badge next to the ownership chip (no date on the tile). -->
             <app-deck-status-chip [filter]="s.ownershipFilter" />
             <app-lock-badge [label]="s.lockBadge" />
+            @if (hiddenFromFriends()) {
+              <!-- H-833 FRND-041 (brief H-830 §6.2): after the lock badge; read in the link's description. -->
+              <app-hidden-badge />
+            }
             <span class="copies">{{ s.ownershipLine }}</span>
           </p>
           @if (freeHint(); as hint) {
@@ -261,7 +266,8 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       gap: var(--space-1) var(--space-2);
       padding-top: var(--space-1);
     }
-    .ownership app-lock-badge {
+    .ownership app-lock-badge,
+    .ownership app-hidden-badge {
       --lock-badge-font-size: var(--font-size-xs);
       --lock-badge-icon-size: 14px;
       line-height: 1.4;
@@ -331,6 +337,8 @@ export class DeckTile {
   readonly summary = input.required<DeckTileSummary>();
   /** OWN-145: the muted "<f> free copies can fill this" line; null = none. */
   readonly freeHint = input<string | null | undefined>(null);
+  /** H-833 FRND-041: the deck is hidden from friends (the owner's mark; independent of the lock). */
+  readonly hiddenFromFriends = input(false, { transform: booleanAttribute });
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

@@ -370,9 +370,11 @@ cdk-virtual-scroll-viewport {
   }
 }
 
+/* COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): the action bar sticks to the bottom of the view, above the tab bar on
+   phones (H-101: the offset adds the bar's hairline). */
 .selection-bar {
   position: sticky;
-  top: var(--header-height);
+  bottom: var(--space-3);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -390,7 +392,41 @@ cdk-virtual-scroll-viewport {
 
 .selection-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
+
+  app-icon {
+    font-size: 20px;
+    margin-inline-end: var(--space-1);
+  }
+
+  .bar-icon app-icon {
+    margin: 0;
+  }
+
+  .danger {
+    color: var(--color-danger);
+  }
+
+}
+
+.selection-bar--phone {
+  bottom: calc(var(--tabbar-height) + var(--tabbar-border, 1px) + env(safe-area-inset-bottom) + var(--space-2));
+
+  .selection-count {
+    flex: 1 0 100%;
+  }
+
+  .selection-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bar-icon {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .menu-row {

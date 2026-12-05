@@ -28,6 +28,8 @@ import { CardData } from '../../core/cards/card-data';
 import type { FormatName, StoredPrintingCodes, StoredTags, UserDeck } from '../../core/decks';
 import { CollectionImport } from '../../core/import/collection-import';
 import { DeckImport } from '../../core/import/deck-import';
+import { Sharing } from '../../core/sharing/sharing.service';
+import { hiddenSets } from '@shared/sharing';
 import { AppStores } from '../../core/storage/app-stores';
 import { GuestBanner } from '../collection/guest-banner';
 import { GuestLoad } from '../collection/guest-load';
@@ -191,6 +193,13 @@ export class DecksPage {
   private readonly injector = inject(Injector);
   private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
+  /** H-833 (SPEC-018 FRND-041): the hidden deck ids (H_D) for the tiles' mark. */
+  private readonly sharing = inject(Sharing);
+  protected readonly hiddenDecks = signal<ReadonlySet<string>>(new Set());
+  private async readSharing(): Promise<void> {
+    const s = await this.sharing.load();
+    this.hiddenDecks.set(hiddenSets(s === 'unreadable' ? null : s).decks);
+  }
   /** A dialog can close after the page is gone (navigation, test teardown): then nothing is focused. */
   private destroyed = false;
 
@@ -299,9 +308,14 @@ export class DecksPage {
     merge(this.deckImport.saved, this.locks.changed, this.collectionImport.written, this.cardData.sourceChanged, inject(GuestTestData).changed, inject(Copies).changed)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.scheduleReload());
+    // H-833 FRND-041: the tiles' Hidden mark follows the hide settings (this tab, a pull, another tab).
+    merge(this.sharing.changed, inject(AppStores).written).pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    void this.readSharing();
     // OWN-071 / SHARE-064: another tab changed the stores → recompute in place (scroll and focus stay).
     const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.sharing) return void this.readSharing();
       if (e.key === null || (e.key.startsWith(KEY_PREFIX) && e.key !== STORAGE_KEYS.viewState)) this.scheduleReload();
+      if (e.key === null) void this.readSharing();
     };
     // OWN-072 (SHOULD): a new day updates ban status and legality on the next visibility change.
     const onVisible = () => {

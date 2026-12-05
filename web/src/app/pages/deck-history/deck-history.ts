@@ -29,6 +29,8 @@ import { openVersionDialog } from '../../shared/deck-history/version-dialog';
 import { localDateText } from '../../shared/deck/local-date';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { Sharing } from '../../core/sharing/sharing.service';
+import { isDeckHidden } from '@shared/sharing';
 import { BackLink } from '../../shared/back-link';
 import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
@@ -83,6 +85,7 @@ export class DeckHistory {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
   private readonly fillNotices = inject(FillNotices);
+  private readonly sharing = inject(Sharing);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly newId = inject(NEW_DECK_ID);
@@ -317,6 +320,9 @@ export class DeckHistory {
         return;
       }
       await this.stores.decks.create(deck);
+      // H-833 FRND-045 (d): a fork of a hidden deck starts hidden.
+      const sharing = await this.sharing.load();
+      if (sharing !== 'unreadable' && isDeckHidden(sharing, latest.id)) await this.sharing.set('deck', [deck.id], true);
       // COPY-030 (c) / DECK-140: the new deck takes free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
       const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', deck.id]) };
       await this.fillNotices.afterWrite(deck.id, HISTORY_TEXT.forked(r.n), open);

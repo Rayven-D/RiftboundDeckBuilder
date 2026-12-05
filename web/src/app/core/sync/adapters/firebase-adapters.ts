@@ -66,6 +66,7 @@ import type {
   PushOutcome,
   RemoteErrorCode,
   RemoteStore,
+  SharingDoc,
   StoredSyncLog,
   TagsDoc,
   WishlistDoc,
@@ -424,10 +425,10 @@ function writeDeck(d: DeckDoc): DocumentData {
 }
 
 /**
- * SYNC-010: the state documents (v0.22: `folders`; v0.23: `wishlist`), in SYNC-096 deletion order after the account and
- * the decks.
+ * SYNC-010: the state documents (v0.22: `folders`; v0.23: `wishlist`; H-833: `sharing`, SYNC-172), in SYNC-096 deletion
+ * order after the account and the decks.
  */
-export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders', 'wishlist'] as const;
+export const STATE_DOCS = ['collection', 'tags', 'locks', 'folders', 'wishlist', 'sharing'] as const;
 
 export class FirestoreRemoteStore implements RemoteStore {
   constructor(private readonly db: Firestore) {}
@@ -510,6 +511,15 @@ export class FirestoreRemoteStore implements RemoteStore {
           const entries: WishlistDoc['entries'] = {};
           for (const [k, v] of Object.entries((d['entries'] ?? {}) as Record<string, DocumentData>)) entries[k] = readWishlistEntry(v);
           result.wishlist = { ...meta, entries };
+        } else if (s.id === 'sharing') {
+          // SYNC-172 (H-833): the three maps hold plain `{ h, t }` values (t in ms).
+          const map = (v: unknown) => (v && typeof v === 'object' ? (v as SharingDoc['hiddenDecks']) : {});
+          result.sharing = {
+            ...meta,
+            hiddenDecks: map(d['hiddenDecks']),
+            hiddenFolders: map(d['hiddenFolders']),
+            hiddenCards: map(d['hiddenCards']),
+          };
         }
       }
       for (const s of decks.docs) {
@@ -641,6 +651,15 @@ export class FirestoreRemoteStore implements RemoteStore {
       const w = ch.wishlist;
       const entries = Object.fromEntries(Object.entries(w.entries).map(([k, v]) => [k, writeWishlistEntry(v)]));
       mapWrite('wishlist', 'wishlist', w.replace, meta(w.updatedAt), [['entries', entries, w.purge]]);
+    }
+    if (ch.sharing) {
+      // SYNC-172 (H-833): one FieldPath per changed hide setting (card names hold spaces and apostrophes, SYNC-014).
+      const s = ch.sharing;
+      mapWrite('sharing', 'sharing', s.replace, meta(s.updatedAt), [
+        ['hiddenDecks', s.hiddenDecks as Record<string, DocumentData>, s.purgeDecks],
+        ['hiddenFolders', s.hiddenFolders as Record<string, DocumentData>, s.purgeFolders],
+        ['hiddenCards', s.hiddenCards as Record<string, DocumentData>, s.purgeCards],
+      ]);
     }
     if (ch.account && !ch.account.create) {
       // SYNC-012: updated with update(), never set().

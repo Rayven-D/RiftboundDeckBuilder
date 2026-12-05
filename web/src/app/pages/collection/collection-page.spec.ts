@@ -18,6 +18,7 @@ import type { SampleData } from '../../shared/collection/sample-data';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -28,6 +29,8 @@ interface Setup {
   bans?: BanListFile | null;
   /** Phone width (below 40rem): the BreakpointObserver reports the phone query as matching. */
   phone?: boolean;
+  /** H-833: folders saved before the page loads (empty ones; every copy stays in Card Inbox). */
+  folders?: boolean;
 }
 
 let backend: MemoryBackend;
@@ -51,6 +54,7 @@ async function setup(url: string, s: Setup = {}) {
       STORAGE_KEYS.locks,
       JSON.stringify({ schemaVersion: 99, updatedAt: '', locks: [] }),
     );
+  if (s.folders) await stores.raw.folders.save(ionFolders({}));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
   const catalog = sample?.catalog ?? generateLargeSample(30).catalog;
   const cardData: Partial<CardData> = {
@@ -814,5 +818,133 @@ describe('Add to your collection: commit landing and Undo (SPEC-003 IMP-072…07
     });
     expect(Object.keys((await stores.collection.load())!.cards)).toEqual([]);
     expect(TestBed.inject(Location).path()).toBe('/decks');
+  });
+});
+
+describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-118 v0.24, SPEC-015 COPY-024, SPEC-018 FRND-047; H-833)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  const snackText = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const barButton = (h: RouterTestingHarness, label: string) =>
+    Array.from(el(h).querySelectorAll<HTMLButtonElement>('.selection-bar button')).find(
+      (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+    ) ?? null;
+  const tiles = (h: RouterTestingHarness) => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile'));
+  const selectButton = (h: RouterTestingHarness) => el(h).querySelector<HTMLButtonElement>('button.select-button');
+
+  async function startSelecting(h: RouterTestingHarness, n: number) {
+    selectButton(h)!.click();
+    await settle(h);
+    for (const t of tiles(h).slice(0, n)) {
+      t.click();
+      await settle(h);
+    }
+  }
+
+  it('COLL-118 (a) / (b): Select turns tiles into checkboxes; a press toggles one; Done leaves Select mode and clears it', async () => {
+    const h = await setup('/collection?in=none');
+    expect(selectButton(h)!.textContent?.trim()).toBe('Select');
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    await startSelecting(h, 1);
+    const [first, second] = tiles(h);
+    expect([first.getAttribute('role'), first.getAttribute('aria-checked'), second.getAttribute('aria-checked')]).toEqual(['checkbox', 'true', 'false']);
+    expect(first.getAttribute('aria-label')).toMatch(/^Select /);
+    expect(el(h).querySelector('app-page-fab')).toBeNull(); // the floating button steps aside for the bar
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected · \d+ cop(y|ies)$/);
+    expect(document.querySelector('mat-dialog-container')).toBeNull(); // no card dialog in Select mode
+    selectButton(h)!.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(tiles(h)[0].getAttribute('role')).toBeNull();
+  });
+
+  it('COLL-118 (e): with nothing selected the actions are aria-disabled with the reason, never silent', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 0);
+    for (const label of ['Hide from friends', 'Move to…', 'Remove from collection']) {
+      const b = barButton(h, label)!;
+      expect([label, b.getAttribute('aria-disabled'), b.getAttribute('title')]).toEqual([label, 'true', 'Select at least one card.']);
+    }
+    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies');
+  });
+
+  it('COLL-118 (f): in Master collection Hide works, Move to… and Remove from collection ask for Card Inbox or a folder', async () => {
+    const h = await setup('/collection');
+    await startSelecting(h, 1);
+    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
+    expect(barButton(h, 'Move to…')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to move cards.');
+    expect(barButton(h, 'Remove from collection')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to remove cards.');
+  });
+
+  it('FRND-047 AC 22 / (b) (f) (g): Hide on two cards writes both cardKeys, says "2 cards hidden from friends.", turns into Show and keeps the selection', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    barButton(h, 'Hide from friends')!.click();
+    await settle(h, 10);
+    // K is the distinct cardKeys (two printings of one card are one key): the notice counts K, the store holds K.
+    const n = Number(/^(\d+) cards? hidden from friends\.$/.exec(snackText() ?? '')?.[1]);
+    expect([1, 2]).toContain(n);
+    const hidden = Object.values((await stores.sharing.load())!.hiddenCards);
+    expect(hidden).toHaveLength(n);
+    expect(hidden.every((e) => e.h === true)).toBe(true);
+    expect(barButton(h, 'Show to friends')).not.toBeNull();
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    selectButton(h)!.click();
+    await settle(h);
+    expect(el(h).querySelectorAll('app-collection-tile .hidden-dot').length).toBeGreaterThanOrEqual(1);
+    expect(tiles(h)[0].getAttribute('aria-label')).toMatch(/, hidden from friends$/);
+  });
+
+  it('COPY-024 (b) / COLL-118 (i): Remove from collection confirms, removes every selected copy in one go, ends Select mode and says how many', async () => {
+    const h = await setup('/collection?in=none');
+    const before = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    await startSelecting(h, 1);
+    const copies = Number(/· (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 1 card from your collection?');
+    expect(dlg.textContent).toContain(`will be deleted from Card Inbox. This can't be undone.`);
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Remove '))!.click();
+    await settle(h, 10);
+    const after = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    expect(before - after).toBe(copies);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(snackText()).toBe(`${copies} ${copies === 1 ? 'copy' : 'copies'} removed.`);
+  });
+
+  it('FRND-042 / FRND-046 (H-833): a folder’s ⋮ → Hide from friends marks the folder status line, with Undo', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    el(h).querySelector<HTMLButtonElement>('button[aria-label="Folder actions for Main binder"]')!.click();
+    await settle(h);
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find(
+      (b) => b.textContent?.trim() === 'Hide from friends',
+    )!;
+    expect(item.getAttribute('title')).toBe("Friends won't see this folder or the cards in it.");
+    item.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenFolders[MAIN_BINDER]).toMatchObject({ h: true });
+    expect(snackText()).toBe('Hidden from friends.');
+    expect(el(h).textContent).toContain('Hidden from friends');
+    expect(Array.from(el(h).querySelectorAll('.deck-status')).map((e) => e.textContent?.trim())).toContain('Hidden from friends');
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
+  });
+
+  it('COLL-118 (e) phone: the count reads "<n> selected · <c> copies"; Hide and Remove are 44 px icon buttons with names', async () => {
+    const h = await setup('/collection?in=none', { phone: true });
+    expect(selectButton(h)!.getAttribute('aria-label')).toBe('Select cards');
+    await startSelecting(h, 1);
+    expect(text(h, '.selection-count')).toMatch(/^1 selected · /);
+    expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
+    expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
+    expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
   });
 });

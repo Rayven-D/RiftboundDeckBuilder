@@ -17,7 +17,7 @@ const exempt = (group: string) =>
 describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
   it('SYNC-115 exempts every state field except syncedAt', () => {
     expect([...exempt('state')].sort()).toEqual(
-      ['assignments', 'cards', 'catalogVersion', 'locks', 'folders', 'placements', 'copiesMigratedAt', 'entries', 'schemaVersion', 'tags', 'updatedAt'].sort(),
+      ['assignments', 'cards', 'catalogVersion', 'locks', 'folders', 'placements', 'copiesMigratedAt', 'entries', 'hiddenCards', 'hiddenDecks', 'hiddenFolders', 'schemaVersion', 'tags', 'updatedAt'].sort(),
     );
   });
 
@@ -42,6 +42,10 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
 
   it('SYNC-115 v0.23 (H-727) exempts the wishlist entries map', () => {
     expect(exempt('state').has('entries')).toBe(true);
+  });
+
+  it('SYNC-171 (d) / SYNC-115 (H-833) exempts the three sharing maps', () => {
+    for (const f of ['hiddenDecks', 'hiddenFolders', 'hiddenCards']) expect(exempt('state').has(f)).toBe(true);
   });
 
   it('SYNC-115 keeps syncedAt indexed and needs no composite index', () => {
