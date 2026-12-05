@@ -37,7 +37,7 @@ import { type DeckBand, deckBandText } from './places-view';
       [tabIndex]="focusable() ? 0 : -1"
       (click)="open.emit()"
       (keydown.space)="onSpace($event)"
-      (keyup.space)="selecting() && $event.preventDefault()"
+      (keyup.space)="onSpaceUp($event)"
     >
       <div class="frame">
         <app-card-art
@@ -176,6 +176,13 @@ export class CollectionTile {
     if (!this.selecting()) return;
     e.preventDefault();
     if (!(e as KeyboardEvent).repeat) this.open.emit();
+  }
+  /**
+   * H-872: cancels the button's own Space click only in Select mode. Returns nothing: a listener that returns `false`
+   * makes Angular cancel the event, which stopped Space opening the card dialog outside Select mode.
+   */
+  protected onSpaceUp(e: Event): void {
+    if (this.selecting()) e.preventDefault();
   }
   protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}`);
   protected readonly bandText = computed(() => {

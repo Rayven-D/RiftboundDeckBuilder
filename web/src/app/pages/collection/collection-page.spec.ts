@@ -954,6 +954,28 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h)[0].getAttribute('aria-checked')).toBe('false');
   });
 
+  it('H-872 / COLL-118 (b): outside Select mode a key-up Space on a tile is not cancelled (the button still opens the card dialog); in Select mode it is', async () => {
+    const h = await setup('/collection?in=none');
+    const space = (type: string) => new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    const down = space('keydown');
+    const up = space('keyup');
+    tiles(h)[0].dispatchEvent(down);
+    tiles(h)[0].dispatchEvent(up);
+    expect([down.defaultPrevented, up.defaultPrevented]).toEqual([false, false]);
+    selectButton(h)!.click();
+    await settle(h);
+    selectButton(h)!.click(); // Done: back out of Select mode
+    await settle(h);
+    const again = space('keyup');
+    tiles(h)[0].dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+    selectButton(h)!.click();
+    await settle(h);
+    const inSelect = space('keyup');
+    tiles(h)[0].dispatchEvent(inSelect);
+    expect(inSelect.defaultPrevented).toBe(true);
+  });
+
   it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
     const h = await setup('/collection?in=none', { desktop: true });
     await startSelecting(h, 2);
