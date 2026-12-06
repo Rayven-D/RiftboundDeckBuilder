@@ -25,3 +25,8 @@ export {
   sendFriendRequest,
 } from './friends';
 // ---- end H-832 ----
+
+// ---- H-860 friend view (SPEC-018 FRND-060…066) ----
+// getFriendView: the only way a friend's data reaches a viewer, stripped of hidden items on the server.
+export { getFriendView } from './friend-view';
+// ---- end H-860 ----
