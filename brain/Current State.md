@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -23,7 +23,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 |---|---|
 | `web/` | Workspace redesign (RJ 2026-12-04, [[Design Direction]], ADR-0011 `proposed`, build H-820): left sidebar + breadcrumbs on desktop, 10 px control corners, uniform borders, on Direction A's teal, Archivo, Angular Material, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
 | Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, live build `web-prod-8b46226`. Every Actions deploy of `main` removes `riot.txt` (H-056). |
-| Firebase | Project `riftbound-deckbuilder`, Spark (free). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
+| Friends and trades | Built on `loop/H-829-friends-trades` (PR into `dev`, not deployed): unique usernames, friend requests, hide decks / folders / cards from friends, friend pages (collection, decks, wishlist with "X owned by you"), physical trades with counters and one-sided trades, Cloud Functions in `functions/` ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
+| Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04; Cloud Functions in `us-south1` for friends and trades, not deployed yet). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): card ingest pipeline from the Riot API, `/api/health`, `/api/sets`, `/api/cards`. Tested on the fixture only. Not hosted: proposed to ship card data as a static snapshot built in CI instead of a server (ADR-0004 still open). |
 | `data/` | No live card snapshot yet (RJ runs `npm run ingest:cards` on his PC). |
@@ -40,7 +41,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.25 `review` | email-link sign-in, Firestore sync, account menu (phone tab shows the username), privacy notice, dialog frame and sizes |
+| SPEC-010 [[Accounts and Sync]] | 0.28 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; RJ to approve), unique usernames, trade receipts in the pull |
 | SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
@@ -48,8 +49,11 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.8 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25 |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
+| SPEC-018 [[Friends and Visibility]] | 0.2 draft | requests, friends list, hide from friends, the friend view (`getFriendView`) |
+| SPEC-019 [[Trades]] | 0.1.5 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase |
 
 ## Waiting on RJ
+- **Friends and trades (2026-12-06):** merge the `loop/H-829-friends-trades` PR into `dev`; approve the privacy notice text (SPEC-010, Privacy Notice Draft 0.6.1); SPEC-018 / SPEC-019 open questions (SPEC-019 Open question 17: decline and cancel skip the friendship check); 6 + 9 UI defaults in [[Friend Pages Build H-860]] and [[Trade Screens Build H-834]]; H-846, H-863 (H-884 duplicate) agent-file lines. **On release:** `firebase deploy --only functions,firestore`, then run the username migration against production.
 - **Redesign (2026-12-04):** accept [[ADR-0011 Workspace Redesign]] (H-827); check the signed-in account menu in the sidebar, Safari, Firefox and a phone keyboard (H-826); answer phone notice position (H-822, conflicts with H-671) and the narrow-window gutter strip (H-825).
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
@@ -65,6 +69,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
+**Friends and trades (2026-12-04 to 2026-12-06, `loop/H-829-friends-trades`, one PR into `dev`, RJ merges):** H-829…H-888 done (specs, ADR-0012, functions, usernames, friends, hiding, friend view, trades back end, trade screens, receipts rebase, H-865 cold-load fix). Next: H-864 (trade picker uses the full card search, P2), H-845 (pin sweep, P3).
 **Redesign B (2026-12-04):** merged into `dev` (PR #172); H-820 build, H-821 spec pass and H-828 brain sync after the merge done. Next: H-823 (filled nav icons, spec-writer), H-824 ("Search cards" on phones, spec-writer).
 **Board run 2026-12-04 (`loop/board-2026-12-03-2337`, PR into `dev`, RJ merges):** H-815, H-816, H-819 (SPEC-005 0.34, SPEC-016 0.1.8) and H-817, H-818 (card-sheet e2e cause found and fixed; long-username tab test) done. No actionable agent items are left: the rest wait on RJ or on H-020 (live Riot payload).
 
