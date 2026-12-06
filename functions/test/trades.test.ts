@@ -680,3 +680,33 @@ describe('TRADE-162 one copy of the logic', () => {
     }
   });
 });
+
+describe('SPEC-019 AC 26 / TRADE-001 / TRADE-060 (8) closing a trade needs no friendship', () => {
+  it('AC 26 one edge gone: accept and counter fail NOT_FRIENDS (trade unchanged); decline succeeds; the proposer cancels byProposer', async () => {
+    const { a, b } = await example();
+    const one = await ac2(a, b);
+    await db().collection('users').doc(a.uid).collection('friends').doc(b.uid).delete(); // users/a/friends/b gone, users/b/friends/a stays
+    const pending = await trade(one);
+    refused(await accept(b, one, 1), 'FAILED_PRECONDITION', { reason: 'NOT_FRIENDS' });
+    refused(
+      await counter(b, { tradeId: one, expectedRevision: 1, sending: [line(RUSH, 'OGN-030', 1)], receiving: [line(ION, 'OGN-012', 1)], emptySide: 'none' }),
+      'FAILED_PRECONDITION',
+      { reason: 'NOT_FRIENDS' },
+    );
+    expect(await trade(one)).toEqual(pending);
+
+    expect((await decline(b, one, 1)).body.result).toEqual({ tradeId: one, revision: 1, status: 'declined' });
+    const closed = await trade(one);
+    expect(closed).toMatchObject({ status: 'declined', awaiting: null });
+    expect(closed?.['closedAt']).toBeInstanceOf(Timestamp);
+    expect(closed?.['expireAt']).toBeInstanceOf(Timestamp);
+    expect(closed?.['history'].at(-1)).toEqual({ revision: 1, by: b.uid, action: 'declined', at: expect.any(Timestamp) });
+
+    // A second pending trade with the same missing edge: the proposer cancels.
+    await befriend(a, b);
+    const two = await ac2(a, b);
+    await db().collection('users').doc(a.uid).collection('friends').doc(b.uid).delete();
+    expect((await cancel(a, two, 1)).body.result).toEqual({ tradeId: two, revision: 1, status: 'cancelled' });
+    expect(await trade(two)).toMatchObject({ status: 'cancelled', cancelReason: 'byProposer', awaiting: null });
+  });
+});
