@@ -153,7 +153,7 @@ beforeEach(async () => {
 });
 
 describe('TRADE-061 / TRADE-031 / TRADE-050 propose (AC 2)', () => {
-  it('AC 2 revision 1 pending, proposer = initiator = a, awaiting b, one proposed entry; no collection document changes', async () => {
+  it('AC 2 / TRADE-054 / TRADE-055 / TRADE-068 revision 1 pending, partyNames, one full proposed entry, updatedAt; no collection document changes', async () => {
     const { a, b } = await example();
     const before = [await dump(a.uid), await dump(b.uid)];
     const id = await ac2(a, b);
@@ -175,8 +175,19 @@ describe('TRADE-061 / TRADE-031 / TRADE-050 propose (AC 2)', () => {
       expireAt: null,
     });
     expect(t?.['history']).toHaveLength(1);
-    expect(t?.['history'][0]).toMatchObject({ revision: 1, by: a.uid, action: 'proposed', emptySide: 'none' });
+    // TRADE-055: { revision, by, action, at, sending, receiving, emptySide }, lines relative to `by`; `at` is a timestamp.
+    expect(t?.['history'][0]).toEqual({
+      revision: 1,
+      by: a.uid,
+      action: 'proposed',
+      at: expect.any(Timestamp),
+      sending: [line(ION, 'OGN-012', 2)],
+      receiving: [line(RUSH, 'OGN-030', 1)],
+      emptySide: 'none',
+    });
+    // TRADE-068: updatedAt is server time; an open trade has no closedAt / expireAt.
     expect(t?.['updatedAt']).toBeInstanceOf(Timestamp);
+    expect(Math.abs(t?.['updatedAt'].toMillis() - Date.now())).toBeLessThan(60_000);
     expect([await dump(a.uid), await dump(b.uid)]).toEqual(before); // TRADE-035
   });
 
@@ -251,10 +262,23 @@ describe('TRADE-014 / TRADE-034 one-sided trades go both ways (AC 4)', () => {
 });
 
 describe('TRADE-019 / TRADE-030 / TRADE-062 counters swap roles (AC 5)', () => {
-  it('AC 5 Bea counters: revision 2, proposer b, awaiting a, history proposed + countered', async () => {
+  it('AC 5 / TRADE-055 / TRADE-068 / TRADE-054 Bea counters: revision 2, proposer b, awaiting a, history proposed + countered, updatedAt moves', async () => {
     const { a, b } = await example();
-    const id = await ac5(a, b);
+    const id = await ac2(a, b);
+    const first = (await trade(id))?.['updatedAt'].toMillis();
+    await db().collection('users').doc(b.uid).update({ username: 'Bea2' }); // TRADE-054: names as of the latest action
+    expect((await counter(b, { tradeId: id, expectedRevision: 1, sending: [line(RUSH, 'OGN-030', 1)], receiving: [line(ION, 'OGN-012', 4)], emptySide: 'none' })).status).toBe(200);
     const t = await trade(id);
+    expect(t?.['updatedAt'].toMillis()).toBeGreaterThanOrEqual(first);
+    expect(t?.['history'][1]).toEqual({
+      revision: 2,
+      by: b.uid,
+      action: 'countered',
+      at: expect.any(Timestamp),
+      sending: [line(RUSH, 'OGN-030', 1)],
+      receiving: [line(ION, 'OGN-012', 4)],
+      emptySide: 'none',
+    });
     expect(t).toMatchObject({
       revision: 2,
       status: 'pending',
@@ -264,6 +288,7 @@ describe('TRADE-019 / TRADE-030 / TRADE-062 counters swap roles (AC 5)', () => {
       receiving: [line(ION, 'OGN-012', 4)],
       emptySide: 'none',
     });
+    expect(t?.['partyNames']).toEqual({ [a.uid]: 'Ari', [b.uid]: 'Bea2' });
     expect(t?.['history'].map((h: { action: string; by: string }) => [h.action, h.by])).toEqual([
       ['proposed', a.uid],
       ['countered', b.uid],
@@ -332,7 +357,7 @@ describe('TRADE-060 / TRADE-032 turn and revision checks (AC 6)', () => {
 });
 
 describe('TRADE-090…097 accept moves the copies atomically for both users (AC 7)', () => {
-  it('AC 7 Ari accepts revision 2: both collections, Ari’s folders and Jinx Aggro, Bea’s wishlist, one stamp S, receipts', async () => {
+  it('AC 7 / TRADE-093 / TRADE-068 Ari accepts revision 2: both collections, Ari’s folders and Jinx Aggro, Bea’s wishlist, one stamp S, receipts', async () => {
     const { a, b } = await example();
     const id = await ac5(a, b);
     const kennenBefore = (await deckRef(a.uid, KENNEN).get()).data();
@@ -387,6 +412,7 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     expect(t?.['closedAt']).toBeInstanceOf(Timestamp);
     expect(t?.['expireAt'].toMillis() - t?.['closedAt'].toMillis()).toBeGreaterThan(364 * DAY);
     expect(t?.['history'].at(-1)).toMatchObject({ action: 'accepted', by: a.uid, revision: 2 });
+    expect(t?.['updatedAt'].toMillis()).toBe(t?.['closedAt'].toMillis()); // TRADE-068
     for (const u of [a, b]) {
       const receipt = (await db().collection('users').doc(u.uid).collection('tradeReceipts').doc(id).get()).data();
       expect(receipt).toMatchObject({ schemaVersion: 1, tradeId: id, revision: 2, stamp: S });
@@ -407,6 +433,24 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     expect(again.body.result?.receipt.stamp).toBe(first.body.result?.receipt.stamp);
     expect(again.body.result?.receipt.taken).toEqual(first.body.result?.receipt.taken);
     expect([await dump(a.uid), await dump(b.uid), await trade(id)]).toEqual(after);
+  });
+});
+
+describe('TRADE-093 removals before additions', () => {
+  it('TRADE-093 copies received in a trade cannot be sent in the same trade: Bea owns 0 Ion Arc, sends ×1 and receives ×1, ACCEPT_UNAVAILABLE, nothing changes', async () => {
+    const { a, b } = await example();
+    // Bea owned 1 Ion Arc when Ari proposed Ion Arc ×1 for Ion Arc ×1, then let it go before accepting.
+    await state(b.uid, 'collection').update({ [`cards.${ION}`]: { q: 1, t: T0, p: { 'OGN-012': 1 } } });
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', 1)], receiving: [line(ION, 'OGN-012', 1)], emptySide: 'none' })).status).toBe(200);
+    await state(b.uid, 'collection').update({ [`cards.${ION}`]: { q: 0, t: T0 + 1, p: {} } });
+    const before = [await dump(a.uid), await dump(b.uid), await trade(id)];
+    refused(await accept(b, id, 1), 'FAILED_PRECONDITION', {
+      reason: 'ACCEPT_UNAVAILABLE',
+      lines: [{ side: 'self', cardKey: ION, copyKey: 'OGN-012', available: 0 }],
+    });
+    expect([await dump(a.uid), await dump(b.uid), await trade(id)]).toEqual(before);
+    expect(await trade(id)).toMatchObject({ status: 'pending', revision: 1, awaiting: b.uid });
   });
 });
 
@@ -506,26 +550,32 @@ describe('TRADE-130 removing a friend cancels open trades (AC 10)', () => {
 });
 
 describe('TRADE-033 / TRADE-064 / TRADE-065 decline and cancel (AC 15)', () => {
-  it('AC 15 Bea declines (retry succeeds); Ari cancels his own (byProposer, retry succeeds); nothing moves', async () => {
+  it('AC 15 / TRADE-068 / TRADE-055 Bea declines (retry succeeds); Ari cancels his own (byProposer, retry succeeds); closedAt / expireAt set; nothing moves', async () => {
     const { a, b } = await example();
     const before = [await dump(a.uid), await dump(b.uid)];
     const one = await ac2(a, b);
     refused(await decline(a, one, 1), 'FAILED_PRECONDITION', { reason: 'NOT_YOUR_TURN' });
     expect((await decline(b, one, 1)).body.result).toEqual({ tradeId: one, revision: 1, status: 'declined' });
     expect(await trade(one)).toMatchObject({ status: 'declined', awaiting: null, cancelReason: null });
-    expect((await trade(one))?.['history'].at(-1)).toMatchObject({ action: 'declined', by: b.uid });
+    expect((await trade(one))?.['history'].at(-1)).toEqual({ revision: 1, by: b.uid, action: 'declined', at: expect.any(Timestamp) });
+    const closed = await trade(one);
+    expect(closed?.['closedAt']).toBeInstanceOf(Timestamp);
+    expect(closed?.['updatedAt'].toMillis()).toBe(closed?.['closedAt'].toMillis());
+    expect(closed?.['expireAt'].toMillis() - closed?.['closedAt'].toMillis()).toBeGreaterThan(364 * DAY);
     expect((await decline(b, one, 1)).status).toBe(200); // retry
     const two = await ac2(a, b);
     expect((await cancel(a, two, 1)).body.result).toEqual({ tradeId: two, revision: 1, status: 'cancelled' });
     expect(await trade(two)).toMatchObject({ status: 'cancelled', cancelReason: 'byProposer', awaiting: null });
+    expect((await trade(two))?.['closedAt']).toBeInstanceOf(Timestamp);
+    expect((await trade(two))?.['expireAt']).toBeInstanceOf(Timestamp);
     expect((await cancel(a, two, 1)).status).toBe(200); // retry
     refused(await accept(b, two, 1), 'FAILED_PRECONDITION', { reason: 'TRADE_CLOSED', status: 'cancelled' });
     expect([await dump(a.uid), await dump(b.uid)]).toEqual(before);
   });
 });
 
-describe('TRADE-140 limits (AC 16)', () => {
-  it('AC 16 a 6th open trade between the same two users: TOO_MANY_OPEN_PAIR; 51 lines; a count of 100', async () => {
+describe('TRADE-140 / TRADE-141 limits enforced by the server (AC 16)', () => {
+  it('AC 16 / TRADE-141 the callable refuses a raw request over the limits: a 6th open trade between the same two users: TOO_MANY_OPEN_PAIR; 51 lines; a count of 100', async () => {
     const { a, b } = await example();
     for (let i = 0; i < 5; i++) await ac2(a, b);
     refused(

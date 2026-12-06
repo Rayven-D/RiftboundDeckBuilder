@@ -229,6 +229,31 @@ describe('SPEC-019 planTradeAccept (TRADE-090…098, AC 7)', () => {
     });
   });
 
+  it('TRADE-093 removals before additions: copies received in the trade cannot be sent in it (Bea owns 0, sends ×1, receives ×1)', () => {
+    const plan = planTradeAccept({
+      proposer: 'a',
+      awaiting: 'b',
+      sending: [line(ION, 'OGN-012', 1)],
+      receiving: [line(ION, 'OGN-012', 1)],
+      users: { a: ari(), b: bea() },
+      now: NOW,
+    });
+    expect(plan).toEqual({ ok: false, reason: 'ACCEPT_UNAVAILABLE', lines: [{ side: 'self', cardKey: ION, copyKey: 'OGN-012', available: 0 }] });
+  });
+
+  it('TRADE-093 removals before additions: a party that gives and gets one card nets out (Ari 5 Ion Arc, gives OGN-012 ×4, gets ×1)', () => {
+    const plan = planTradeAccept({
+      proposer: 'b',
+      awaiting: 'a',
+      sending: [line(ION, 'OGN-012', 1)],
+      receiving: [line(ION, 'OGN-012', 4)],
+      users: { a: ari(), b: { ...bea(), collection: { [ION]: { q: 1, t: T0, p: { 'OGN-012': 1 } } } } },
+      now: NOW,
+    });
+    expect(plan.ok).toBe(true);
+    if (plan.ok) expect(plan.writes['a'].cards[ION]).toEqual({ q: 2, t: plan.stamp, p: { 'OGN-012': 2 } });
+  });
+
   it('TRADE-090 / TRADE-083 accept re-checks available(), not visibility: a card hidden since the proposal still moves', () => {
     const users = { a: ari(), b: bea() };
     users.b.sharing = { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: { [RUSH]: { h: true, t: 1 } } };
