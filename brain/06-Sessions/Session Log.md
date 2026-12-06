@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: H-883, H-886, H-887 trade sync in the specs (spec-writer, `claude/vibrant-bose-1ced42`)
+
+- [[Trades]] 0.1.5 (H-883): TRADE-001 and TRADE-060 (8) agree: the friendship check runs on propose, counter and accept only; decline and cancel can always close a pending trade (as built in H-880, *default, proposed*, Open question 17, new AC 26). Impacts list now says where each item stands.
+- [[Accounts and Sync]] 0.28 (H-886, H-887): the receipts query and cursor (SYNC-040, 045, 116, 120: a pull that returned a document is 1 read more, a pull with no changes stays 2; first sign-in 4, was 3; ACs 3, 4, 83, 84, 87, 94), `acceptTrade` server exceptions (SYNC-011, SYNC-018 (g)), receipt bookkeeping in the sync log (SYNC-030, Data contract), trade rebase in SYNC-041, SYNC-173 / 174 (a), new SYNC-175. Counts match `sync-engine-major.spec.ts` (3), `sync-engine-first-sign-in.spec.ts` (4, ≤ 16) and `test-data-ops.spec.ts` (9); tests not re-run here.
+- Same pass (L-014 gaps): [[Test Data]] 0.3.10 (Remove 9 reads), [[Wishlist]] 0.1.13 (trade arrival in WISH-070 / 075), [[Privacy Notice Draft]] 0.6.1 (trade retention sentence, needs RJ), ADR-0012 text sync; pins moved in SPEC-005, 015, 017, 018, 019, the Spec Index and ADR-0012. Builder item H-888 (a test for AC 26). Rows set to `verify`.
+
 ## 2026-12-06: H-881 trade sync safety (builder, `claude/vibrant-bose-1ced42`)
 
 - SPEC-019 section H: the receipts pull with its own `receipts` cursor, after the state and deck queries and only when they returned a document (TRADE-105); `shared/trade-rebase.ts` `rebaseOnReceipt()` with cases (a) to (d) for cards, placements, deck copies and wishlist entries, run by `web/src/app/shared/sync/rebase.ts` before the per-item merge (TRADE-106); a locked deck a trade left short is unlocked and named in the COPY-065 notice (TRADE-107). [[API Contracts]] 1.53, [[Firestore Data Shape]] cost note.

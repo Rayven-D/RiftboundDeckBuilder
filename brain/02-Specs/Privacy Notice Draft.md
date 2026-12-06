@@ -1,11 +1,11 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.6
-status: review   # 0.6 (H-829, friends) NEEDS RJ APPROVAL; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
-spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.27)"
+version: 0.6.1
+status: review   # 0.6 / 0.6.1 (H-829, H-887, friends and trades) NEEDS RJ APPROVAL; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.28)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249, H-829
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887
 as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
@@ -16,6 +16,10 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.6.1 (2026-12-06, H-887; NEEDS RJ APPROVAL with the rest of 0.6):** the proposed "How long we keep it" block gains
+  one sentence: a finished trade stays in both histories for one year, and after an account is deleted the other person
+  keeps it as "Deleted account" until then ([[Trades]] TRADE-057, TRADE-131; [[Accounts and Sync]] SYNC-174 (a) v0.28).
+  Wording *default, proposed*. The "Not decided here" note is struck. Not built: the built notice has no friends text yet.
 - **0.6 (2026-12-04, H-829; NEEDS RJ APPROVAL, not approved):** friends, unique usernames and server functions
   ([[Accounts and Sync]] SYNC-174, [[Friends and Visibility]], [[ADR-0012 Cloud Functions and Friends]]). The changed
   paragraphs are in **"Proposed 0.6 changes"** below; the approved 0.5 page text above them is left as it is until RJ
@@ -237,6 +241,10 @@ the friends you accept, so there is nothing to opt out of.
 
 **How long we keep it**, add:
 A friendship ends when either of you removes the other or deletes their account; then neither sees the other's data.
+A finished trade stays in your trade history and your friend's for one year after it ends, then it is deleted. If one of
+you deletes their account, the other keeps the trade in their history, shown as "Deleted account" without your username,
+until that year is over. (v0.6.1, H-887, *default, proposed*: follows [[Trades]] TRADE-057 and TRADE-131, which are
+themselves *default, proposed*, Open questions 2 and 3; needs RJ's approval with the rest of 0.6.)
 
 **Your choices**, replace the list:
 - Change what you store in the app at any time.
@@ -246,8 +254,10 @@ A friendship ends when either of you removes the other or deletes their account;
   saved in it, on every device, and cancels your open trades.
 - For anything else, write to `riftbuilder.support@gmail.com`.
 
-**Not decided here, check with [[Trades]] (SPEC-019) before RJ's read:** whether a finished trade stays in the other
-friend's trade history after one of you deletes the account; if it does, "How long we keep it" needs one sentence saying so.
+~~**Not decided here, check with [[Trades]] (SPEC-019) before RJ's read:** whether a finished trade stays in the other
+friend's trade history after one of you deletes the account; if it does, "How long we keep it" needs one sentence saying so.~~
+**v0.6.1 (H-887):** checked against [[Trades]] 0.1.5: it does stay (TRADE-131, anonymised, until TRADE-057's 365 days), so
+"How long we keep it" above now has that sentence ([[Accounts and Sync]] SYNC-174 (a) v0.28).
 
 ## Sign-in dialog age line (SYNC-104 f)
 "For ages 16 and over." and the link "Privacy notice" under the form.
