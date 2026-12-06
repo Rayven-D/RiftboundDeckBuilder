@@ -7,7 +7,7 @@ brief: "[[Brief H-830 Friends and Trades]]"
 ---
 # Trade screens build (H-834)
 
-Built from SPEC-019 0.1.4 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150) and the H-830 brief §7, on top of the H-880 back end (`TradesService`, the callables, `viewerSides`, `swappedRevision`, `tradeErrorText`). Needs RJ's review (`needs-RJ`). Contract: [[API Contracts]] "Trade screens". The two-user e2e: [[Browser Tests]] "On the emulators".
+Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150) and the H-830 brief §7, on top of the H-880 back end (`TradesService`, the callables, `viewerSides`, `swappedRevision`, `tradeErrorText`). Needs RJ's review (`needs-RJ`). Contract: [[API Contracts]] "Trade screens". The two-user e2e: [[Browser Tests]] "On the emulators".
 
 ## What is where
 - **Routes:** `/friends/trades/new` (`with`, plus `card` + `ask` or `card` + `printing` + `count` from H-860's links), `/friends/trades/:id/counter` and `/friends/trades/:id`, with a "Trades" breadcrumb. The H-860 placeholder is gone; the Friends list's **Trade** button is on (`TRADES_BUILT`).

@@ -792,7 +792,7 @@ Not an endpoint: how the browser sync pulls and merges `users/{uid}/tradeReceipt
 - **Unlock (TRADE-107):** after the merge, a locked deck (v3 locks) that a receipt handled in this pull took copies from and that now holds less than it needs is unlocked (a pending unlock stamp). `MergeResult.rebaseUnlocked?: string[]` (deck names); the engine adds "'<deck name>' is no longer locked." to the COPY-065 repair notice, or shows those lines as their own info notice when the repair had nothing to say. Then the COPY-065 repair runs as before.
 - **Flush before, sync after** (TRADE-101…103): unchanged from H-880 (`TradesService`).
 
-## Trade screens (SPEC-019 0.1.4 TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150; H-834)
+## Trade screens (SPEC-019 0.1.5 TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150; H-834)
 No endpoint change. The screens use the H-880 callables and port, plus three port reads added here.
 - **`TradesRemote` additions** (`web/src/app/shared/trades/trades.ts`, adapter `core/sync/adapters/trades-adapter.ts`):
   - `watchTrade(id, next)` (TRADE-115): `onSnapshot` on `trades/{id}`; `next(null)` when it is gone or can't be read (permission-denied after an unfriend). Returns the unsubscribe.
@@ -1546,5 +1546,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.53 (2026-12-06, H-881, SPEC-019 section H): no endpoint change. New "Trade receipts in the sync" section: the receipts
   pull and its `receipts` cursor (`PullResult.receipts`, `StoredSyncLog.cursors.receipts`), the device-local receipt
   bookkeeping, `shared/trade-rebase.ts` (`rebaseOnReceipt()` and the delta rules), the TRADE-107 unlock and notice.
-- v1.54 (2026-12-06, H-834, SPEC-019 0.1.4): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
+- v1.54 (2026-12-06, H-834, SPEC-019 0.1.5): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
   `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.
