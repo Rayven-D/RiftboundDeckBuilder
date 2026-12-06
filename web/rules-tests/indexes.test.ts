@@ -14,7 +14,7 @@ const file = JSON.parse(readFileSync(fileURLToPath(new URL('../../firestore.inde
 const exempt = (group: string) =>
   new Set(file.fieldOverrides.filter((o) => o.collectionGroup === group && o.indexes.length === 0).map((o) => o.fieldPath));
 
-describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
+describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
   it('SYNC-115 exempts every state field except syncedAt', () => {
     expect([...exempt('state')].sort()).toEqual(
       ['assignments', 'cards', 'catalogVersion', 'locks', 'folders', 'placements', 'copiesMigratedAt', 'entries', 'hiddenCards', 'hiddenDecks', 'hiddenFolders', 'schemaVersion', 'tags', 'updatedAt'].sort(),

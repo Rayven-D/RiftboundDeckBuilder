@@ -15,6 +15,8 @@ import { SyncService } from '../sync/sync.service';
 import { TradesService } from './trades.service';
 
 const settle = () => new Promise((r) => setTimeout(r));
+/** The order of flushes and callable calls (TRADE-085). */
+let log: string[] = [];
 
 class FakeTradesRemote implements TradesRemote {
   readonly listeners: { uid: string; next: (rows: TradeRow[]) => void }[] = [];
@@ -33,6 +35,7 @@ class FakeTradesRemote implements TradesRemote {
   }
   private async call<T>(name: string, input: unknown, value: T): Promise<TradeCallResult<T>> {
     this.calls.push({ name, input });
+    log.push(name);
     return { ok: true, value };
   }
   propose(input: { tradeId: string }) {
@@ -84,6 +87,7 @@ describe('TradesService (SPEC-019, H-880)', () => {
     remote = new FakeTradesRemote();
     flush = 'ok';
     syncs = 0;
+    log = [];
     const sync = {
       username: signal<string | null>(opts.username === undefined ? 'RJ Smith' : opts.username),
       uid: signal<string | null>('uA'),
@@ -91,7 +95,10 @@ describe('TradesService (SPEC-019, H-880)', () => {
       accountReady: signal(true),
       friendsRemote: async () => null,
       tradesRemote: async () => remote,
-      flushForTrade: async () => flush,
+      flushForTrade: async () => {
+        log.push('flush');
+        return flush;
+      },
       syncNow: async () => {
         syncs += 1;
       },
@@ -167,6 +174,14 @@ describe('TradesService (SPEC-019, H-880)', () => {
     });
     expect(await service.accept({ tradeId: 't1', expectedRevision: 1 })).toMatchObject({ ok: false, client: 'NOT_SYNCED' });
     expect(remote.calls).toEqual([]);
+  });
+
+  it('TRADE-085 the client flushes before proposeTrade, counterTrade and acceptTrade, and only then calls the server', async () => {
+    const { service } = setup();
+    await service.propose({ friendUid: 'uB', sending: [], receiving: [{ cardKey: 'x', copyKey: 'u', count: 1 }], emptySide: 'sending' });
+    await service.counter({ tradeId: 't1', expectedRevision: 1 }, { sending: [], receiving: [{ cardKey: 'x', copyKey: 'u', count: 2 }], emptySide: 'sending' });
+    await service.accept({ tradeId: 't1', expectedRevision: 2 });
+    expect(log).toEqual(['flush', 'propose', 'flush', 'counter', 'flush', 'accept']);
   });
 
   it('TRADE-061 propose makes a 20-character trade id and keeps a given one for a retry', async () => {

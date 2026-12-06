@@ -254,6 +254,16 @@ describe('SPEC-019 planTradeAccept (TRADE-090…098, AC 7)', () => {
     if (plan.ok) expect(plan.writes['a'].cards[ION]).toEqual({ q: 2, t: plan.stamp, p: { 'OGN-012': 2 } });
   });
 
+  it('TRADE-162 planTradeAccept and tradeAvailability are pure: same inputs, same output, inputs unchanged, no card data', () => {
+    const users = { a: ari(), b: bea() };
+    const snapshot = structuredClone(users);
+    const first = rev2(users);
+    expect(rev2(users)).toEqual(first);
+    expect(users).toEqual(snapshot);
+    expect(rev2({ a: ari(), b: bea() })).toEqual(first);
+    expect(tradeAvailability(users.a, ION, 'OGN-012')).toEqual(tradeAvailability(ari(), ION, 'OGN-012'));
+  });
+
   it('TRADE-090 / TRADE-083 accept re-checks available(), not visibility: a card hidden since the proposal still moves', () => {
     const users = { a: ari(), b: bea() };
     users.b.sharing = { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: { [RUSH]: { h: true, t: 1 } } };
@@ -402,7 +412,7 @@ describe('SPEC-019 revisions (TRADE-019, TRADE-051, TRADE-056, TRADE-062, TRADE-
     expect(history[0].receiving).toBeDefined(); // input unchanged
   });
 
-  it('TRADE-110 the badge counts pending trades awaiting me only', () => {
+  it('TRADE-110 / AC 14 the badge counts pending trades awaiting me only', () => {
     const rows = [
       { status: 'pending', awaiting: 'b' },
       { status: 'pending', awaiting: 'b' },

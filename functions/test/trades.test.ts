@@ -3,6 +3,7 @@
 // Card Inbox, 1 in Main binder (used for decks), 1 in Trade binder (not used for decks), 1 in Jinx Aggro (unlocked,
 // needs 2) and 1 in Kennen Tempo (locked). Bea owns 2 Lightning Rush OGN-030 in Card Inbox and wants 2 Ion Arc (Any).
 import { Timestamp, type DocumentData } from 'firebase-admin/firestore';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
 import type { AcceptTradeResult, TradeErrorDetails, TradeLine, TradeResult } from '../../shared/trades';
@@ -357,7 +358,7 @@ describe('TRADE-060 / TRADE-032 turn and revision checks (AC 6)', () => {
 });
 
 describe('TRADE-090…097 accept moves the copies atomically for both users (AC 7)', () => {
-  it('AC 7 / TRADE-093 / TRADE-068 Ari accepts revision 2: both collections, Ari’s folders and Jinx Aggro, Bea’s wishlist, one stamp S, receipts', async () => {
+  it('AC 7 / TRADE-093 / TRADE-068 / TRADE-114 Ari accepts revision 2: both collections, Ari’s folders and Jinx Aggro, Bea’s wishlist, one stamp S, receipts', async () => {
     const { a, b } = await example();
     const id = await ac5(a, b);
     const kennenBefore = (await deckRef(a.uid, KENNEN).get()).data();
@@ -421,6 +422,8 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     const bReceipt = (await db().collection('users').doc(b.uid).collection('tradeReceipts').doc(id).get()).data();
     expect(bReceipt?.['deltas']['cards'][ION]).toEqual({ q: 4, p: { 'OGN-012': 4 } });
     expect(bReceipt?.['wishlistRemoved']).toBe(1);
+    // TRADE-114: each receipt holds its owner's places only; Ari's folders and decks never reach Bea.
+    for (const ariPlace of ['f_trade1', 'f_mainbd', JINX, 'Jinx Aggro']) expect(JSON.stringify(bReceipt)).not.toContain(ariPlace);
   });
 
   it('AC 17 / TRADE-063 an accept retried after success returns the same result and writes nothing again', async () => {
@@ -642,5 +645,38 @@ describe('TRADE-131 account deletion (AC 21)', () => {
     expect((await db().collection('users').doc(a.uid).collection('tradeReceipts').get()).size).toBe(0);
     expect((await db().collection('users').doc(b.uid).collection('tradeReceipts').get()).size).toBe(1);
     expect((await call<FriendCallReply>('deleteSocialData', {}, a.idToken)).status).toBe(200); // idempotent
+  });
+});
+
+describe('TRADE-066 errors are HttpsErrors with details', () => {
+  it('TRADE-066 the error carries the TRADE-150 code and details (reason, lines, status), and no display text', async () => {
+    const { a, b } = await example();
+    const r = await propose(a, { tradeId: tid(), friendUid: b.uid, sending: [line(ION, 'OGN-012', 5)], receiving: [], emptySide: 'receiving' });
+    expect(r.status).toBe(400); // FAILED_PRECONDITION over the callable protocol
+    expect(r.body.error).toEqual({
+      status: 'FAILED_PRECONDITION',
+      message: 'SENDING_UNAVAILABLE', // the reason only: the server has no card names
+      details: { reason: 'SENDING_UNAVAILABLE', lines: [{ side: 'self', cardKey: ION, copyKey: 'OGN-012', available: 4 }] },
+    });
+    const id = await ac2(a, b);
+    expect((await cancel(a, id, 1)).status).toBe(200);
+    const closed = await accept(b, id, 1);
+    expect(closed.body.error).toEqual({ status: 'FAILED_PRECONDITION', message: 'TRADE_CLOSED', details: { reason: 'TRADE_CLOSED', status: 'cancelled' } });
+    expect(JSON.stringify(closed.body)).not.toContain(ION);
+  });
+});
+
+describe('TRADE-162 one copy of the logic', () => {
+  it('TRADE-162 the callables import tradeAvailability, visibleAvailability and planTradeAccept from the repo-root shared/ and define none of them', () => {
+    const src = new URL('../src/', import.meta.url);
+    const trades = readFileSync(new URL('trades.ts', src), 'utf8');
+    expect(trades).toMatch(/import \{[^}]*\bplanTradeAccept\b[^}]*\} from '\.\.\/\.\.\/shared\/trade-plan'/);
+    expect(trades).toMatch(/import \{[^}]*\btradeAvailability\b[^}]*\} from '\.\.\/\.\.\/shared\/trade-plan'/);
+    expect(trades).toMatch(/import \{[^}]*\bvisibleAvailability\b[^}]*\} from '\.\.\/\.\.\/shared\/trade-plan'/);
+    expect(trades).toMatch(/import \{[^}]*\ballowedReceive\b[^}]*\} from '\.\.\/\.\.\/shared\/trades'/);
+    for (const f of readdirSync(src).filter((n) => n.endsWith('.ts'))) {
+      const text = readFileSync(new URL(f, src), 'utf8');
+      expect(text, f).not.toMatch(/function (tradeAvailability|visibleAvailability|allowedReceive|planTradeAccept)\b/);
+    }
   });
 });
