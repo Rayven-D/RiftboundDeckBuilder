@@ -53,6 +53,16 @@ class FakeTradesRemote implements TradesRemote {
   cancel(input: { tradeId: string }) {
     return this.call<TradeResult>('cancel', input, { tradeId: input.tradeId, revision: 2, status: 'cancelled' });
   }
+  // H-834 additions to the port (not used by these tests).
+  watchTrade(): Unsubscribe {
+    return () => undefined;
+  }
+  async history() {
+    return { rows: [], cursor: null };
+  }
+  async getReceipt() {
+    return null;
+  }
 }
 
 function row(id: string, awaiting: string, other = 'uB', status: TradeRow['status'] = 'pending'): TradeRow {

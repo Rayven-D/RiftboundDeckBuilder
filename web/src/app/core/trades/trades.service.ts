@@ -4,7 +4,9 @@ import type {
   EmptySide,
   TradeCallFailure,
   TradeCallResult,
+  TradeHistoryCursor,
   TradeLine,
+  TradeReceiptView,
   TradeResult,
   TradeRow,
   TradesRemote,
@@ -155,6 +157,27 @@ export class TradesService {
   async get(tradeId: string): Promise<TradeRow | null> {
     const remote = await this.remote();
     return remote ? remote.getTrade(tradeId) : null;
+  }
+
+  // ---- H-834 (the trade screens) ----
+
+  /** TRADE-115: watches one trade (the trade screen); the returned function stops it. */
+  watch(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): () => void {
+    return this.listen((remote) => [remote.watchTrade(tradeId, next, error)]);
+  }
+
+  /** TRADE-111 History: one page of 20 closed trades after `cursor` (null = the newest); null when the read failed. */
+  async history(cursor: TradeHistoryCursor | null, limit = 20): Promise<{ rows: TradeRow[]; cursor: TradeHistoryCursor | null } | null> {
+    const uid = this.me();
+    const remote = await this.remote();
+    return uid && remote ? remote.history(uid, cursor, limit) : null;
+  }
+
+  /** TRADE-114: my receipt of an accepted trade (own places only). */
+  async receipt(tradeId: string): Promise<TradeReceiptView | null> {
+    const uid = this.me();
+    const remote = await this.remote();
+    return uid && remote ? remote.getReceipt(uid, tradeId) : null;
   }
 
   private async withFlush<T>(run: (remote: TradesRemote) => Promise<TradeCallResult<T>>): Promise<TradeCallResult<T>> {

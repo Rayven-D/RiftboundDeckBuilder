@@ -1,0 +1,466 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatCheckbox } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom, map } from 'rxjs';
+import { FriendViews } from '../../core/friends/friend-view.service';
+import { FriendsService } from '../../core/friends/friends.service';
+import { SignInGate } from '../../core/sync/sign-in-gate';
+import { SignInPanel } from '../../core/sync/sign-in-panel';
+import { SyncService } from '../../core/sync/sync.service';
+import { TradesService } from '../../core/trades/trades.service';
+import { BackLink } from '../../shared/back-link';
+import { CardArt } from '../../shared/deck/card-art';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { EmptyState } from '../../shared/empty-state';
+import { FRIENDS_TEXT } from '../../shared/friends/friends';
+import { Icon } from '../../shared/icon';
+import { noticeOptions } from '../../shared/sync/notice';
+import {
+  TRADE_TEXT,
+  addCopy,
+  clampLines,
+  counterDraft,
+  draftChanged,
+  draftOffer,
+  draftTotals,
+  emptyDraft,
+  friendCounts,
+  friendName,
+  friendOf,
+  lineTag,
+  liveChange,
+  myCopyKeys,
+  myCountText,
+  myCounts,
+  friendCountText,
+  nothingDisabled,
+  oneSidedSentence,
+  pickBlocked,
+  prefillFromQuery,
+  removeLine,
+  reviewBlock,
+  setCount,
+  shownLines,
+  sourceNote,
+  stepMax,
+  takeSources,
+  toggleNothing,
+  type Side,
+  type TradeDraft,
+  type TradeQuery,
+} from '../../shared/trades/trade-screen';
+import { offeredBefore } from '@shared/trades';
+import { TRADE_MAX_LINES, copiesOf, tradeErrorText, type TradeCallFailure, type TradeLine, type TradeRow } from '../../shared/trades/trades';
+import { TradeCards } from './trade-cards';
+import { TradePicker, type PickRow, type TradePickerData } from './trade-picker';
+import { TradeReview, type TradeReviewData } from './trade-review';
+
+/** TRADE-019 after TRADE-099: counters opened from a failed accept start with the amounts reduced to what can be sent now. */
+export const REDUCE_ON_COUNTER = new Set<string>();
+
+/** One line as the editor shows it. */
+interface EditorLine {
+  readonly line: TradeLine;
+  readonly name: string;
+  readonly printing: string;
+  readonly thumb: string | null;
+  readonly max: number;
+  readonly countText: string;
+  readonly note: { text: string; warning: boolean } | null;
+  readonly tag: 'changed' | 'new' | null;
+  readonly short: boolean;
+}
+
+/**
+ * SPEC-019 TRADE-004, 005, 010…017, 019, 101, 113, 115, 140 (H-834; layout brief H-830 §7.1…7.4, §7.6): the trade
+ * screen at `/friends/trades/new?with=<uid>` (Ask for this card adds `&card=&ask=`, a wishlist Trade `&card=&printing=
+ * &count=`) and `/friends/trades/<id>/counter`. Two columns from the viewer's side (Sending = your copies except locked
+ * decks; Receiving = the friend's visible collection from `getFriendView`), a "sends nothing" box on each (only one
+ * ticked; RJ: "a trade can always be completely one sided. it just has to be clear to both parties"), Review trade with
+ * the TRADE-015 rule, the Review dialog, then propose / counter (flush first, TRADE-101). Leaving with unsent changes
+ * asks first (TRADE-017).
+ */
+@Component({
+  selector: 'app-trade-editor',
+  providers: [TradeCards],
+  imports: [BackLink, CardArt, EmptyState, Icon, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  templateUrl: './trade-editor.html',
+  styleUrl: './trade-page.scss',
+})
+export class TradeEditorPage {
+  protected readonly gate = inject(SignInGate);
+  protected readonly sync = inject(SyncService);
+  private readonly trades = inject(TradesService);
+  private readonly friends = inject(FriendsService);
+  private readonly views = inject(FriendViews);
+  protected readonly cards = inject(TradeCards);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly title = inject(Title);
+
+  protected readonly text = TRADE_TEXT;
+  protected readonly friendsText = FRIENDS_TEXT;
+  protected readonly maxLines = TRADE_MAX_LINES;
+
+  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly data = toSignal(this.route.data.pipe(map((d) => d['tradeMode'] as 'new' | 'counter' | undefined)));
+  protected readonly mode = computed(() => (this.data() === 'counter' ? 'counter' : 'new'));
+  protected readonly tradeId = computed(() => this.params().get('tradeId'));
+  protected readonly me = computed(() => this.sync.uid() ?? '');
+  protected readonly hasUsername = computed(() => !!this.sync.username());
+
+  /** Counter: the trade as it stands (undefined while loading, null when it can't be read). */
+  protected readonly trade = signal<TradeRow | null | undefined>(undefined);
+  /** TRADE-115: what changed under the screen (actions become `aria-disabled`). */
+  protected readonly change = signal<{ text: string; showIt: boolean } | null>(null);
+
+  protected readonly friendUid = computed(() => {
+    if (this.mode() === 'new') return this.query().get('with') ?? '';
+    const t = this.trade();
+    return t ? friendOf(t, this.me()) : '';
+  });
+  protected readonly friendState = computed(() => this.views.state(this.friendUid())());
+  protected readonly view = computed(() => this.friendState().view);
+  protected readonly name = computed(() => {
+    const uid = this.friendUid();
+    const current = this.friends.friends().find((f) => f.uid === uid)?.username ?? this.view()?.username ?? null;
+    const t = this.trade();
+    return t ? friendName(t, this.me(), current) : (current ?? 'this player');
+  });
+  /** Counter: the trade can be countered by me (pending, awaiting me). */
+  protected readonly counterable = computed(() => {
+    const t = this.trade();
+    return !!t && t.status === 'pending' && t.awaiting === this.me();
+  });
+
+  protected readonly draft = signal<TradeDraft>(emptyDraft());
+  private readonly start = signal<TradeDraft>(emptyDraft());
+  /** Counter: the offer as the viewer saw it (for the "changed" / "new" tags, TRADE-019). */
+  private readonly original = signal<{ give: TradeLine[]; get: TradeLine[] } | null>(null);
+  private readonly ready = signal(false);
+  protected readonly reviewMsg = signal<string | null>(null);
+  /** Lines the server said are short (brief §7.4: Back returns to the screen with those lines marked). */
+  private readonly shortKeys = signal<ReadonlySet<string>>(new Set());
+  private sent = false;
+  private tradeIdForRetry: string | undefined;
+
+  protected readonly heading = computed(() => (this.mode() === 'counter' ? TRADE_TEXT.counterTitle(this.name()) : TRADE_TEXT.newTitle(this.name())));
+  protected readonly lede = computed(() => (this.mode() === 'counter' ? TRADE_TEXT.counterLede(this.name()) : TRADE_TEXT.newLede(this.name())));
+  protected readonly totals = computed(() => draftTotals(this.draft()));
+  protected readonly giveCount = computed(() => copiesOf(shownLines(this.draft(), 'give')));
+  protected readonly getCount = computed(() => copiesOf(shownLines(this.draft(), 'get')));
+
+  protected readonly giveLines = computed(() => this.lines('give'));
+  protected readonly getLines = computed(() => this.lines('get'));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.friends.watchList());
+    // The friend's visible collection (FRND-068: cached 10 minutes; Refresh forces).
+    // Opened again when the view is emptied while nothing is loading: on a cold load FriendViews clears every view once
+    // the account's uid arrives (FRND-068), which can land after this page's first open.
+    effect(() => {
+      const uid = this.friendUid();
+      if (!this.gate.open() || !this.me() || !uid) return;
+      const s = this.friendState();
+      if (s.view || s.loading || s.error) return;
+      untracked(() => void this.views.open(uid));
+    });
+    // Counter: load and watch the trade (TRADE-115).
+    effect((onCleanup) => {
+      const id = this.tradeId();
+      if (this.mode() !== 'counter' || !id || !this.gate.open() || !this.me()) return;
+      let first = true;
+      onCleanup(
+        this.trades.watch(
+          id,
+          (row) => {
+            if (first) {
+              first = false;
+              this.trade.set(row);
+              return;
+            }
+            const shown = untracked(() => this.trade());
+            if (shown && !this.sent) {
+              const c = liveChange(shown, row, this.me(), untracked(() => this.name()));
+              if (c) this.change.set(c);
+            }
+          },
+          () => this.trade.set(untracked(() => this.trade()) ?? null),
+        ),
+      );
+    });
+    // The pre-fill, once the data it needs is there.
+    effect(() => {
+      if (this.ready()) return;
+      const mode = this.mode();
+      if (mode === 'new') {
+        const q = this.tradeQuery();
+        if (q.printing && !this.cards.places()) return;
+        const places = this.cards.places();
+        const d = prefillFromQuery(q, places ? myCopyKeys(places, q.card ?? '') : [], (c) => myCounts(places, q.card ?? '', c).available);
+        untracked(() => this.begin(d, null));
+        return;
+      }
+      const t = this.trade();
+      if (!t || !this.me()) return;
+      const d = counterDraft(t, this.me());
+      if (REDUCE_ON_COUNTER.has(t.id)) {
+        // TRADE-019 / TRADE-099: reduced to what can be sent now; empty lines dropped.
+        if (!this.cards.places() || !this.view()) return;
+        REDUCE_ON_COUNTER.delete(t.id);
+        const reduced = { ...d, give: clampLines(d.give, (l) => this.maxOf('give', l)), get: clampLines(d.get, (l) => this.maxOf('get', l)) };
+        untracked(() => this.begin(reduced, { give: [...d.give], get: [...d.get] }));
+        return;
+      }
+      untracked(() => this.begin(d, { give: [...d.give], get: [...d.get] }));
+    });
+    effect(() => this.title.setTitle(`${this.mode() === 'counter' ? 'Counter-offer' : TRADE_TEXT.newTrade} · Rift Builder`));
+    // Browser leave (reload, close): the native prompt while there are unsent changes (TRADE-017).
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (this.dirty()) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('beforeunload', beforeUnload));
+  }
+
+  private tradeQuery(): TradeQuery {
+    const q = this.query();
+    return { with: q.get('with'), card: q.get('card'), ask: q.get('ask'), printing: q.get('printing'), count: q.get('count') };
+  }
+
+  private begin(d: TradeDraft, original: { give: TradeLine[]; get: TradeLine[] } | null): void {
+    this.draft.set(d);
+    this.start.set(d);
+    this.original.set(original);
+    this.ready.set(true);
+  }
+
+  /** TRADE-013: a line's maximum: available (yours), visibleAvailable (theirs) or allowedReceive in a counter (TRADE-019). */
+  private maxOf(side: Side, l: Pick<TradeLine, 'cardKey' | 'copyKey'>): number {
+    if (side === 'give') return myCounts(this.cards.places(), l.cardKey, l.copyKey).available;
+    const v = friendCounts(this.view(), l.cardKey, l.copyKey).available;
+    const t = this.trade();
+    // allowedReceive without the friend's true `available` (the server checks it, TRADE-081).
+    return t ? Math.max(v, offeredBefore(t, this.friendUid(), l.cardKey, l.copyKey)) : v;
+  }
+
+  private lines(side: Side): EditorLine[] {
+    const d = this.draft();
+    const f = this.name();
+    const original = this.original();
+    const short = this.shortKeys();
+    const info = this.cards.info();
+    const places = this.cards.places();
+    return d[side].map((line) => {
+      const max = this.maxOf(side, line);
+      const counts = side === 'give' ? myCounts(places, line.cardKey, line.copyKey) : friendCounts(this.view(), line.cardKey, line.copyKey);
+      const rows = places?.byCard[line.cardKey]?.rows ?? [];
+      return {
+        line,
+        name: this.cards.name(line.cardKey),
+        printing: this.cards.printing(line.copyKey),
+        thumb: this.cards.thumb(line.cardKey, line.copyKey),
+        max,
+        countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }, f),
+        note: side === 'give' ? sourceNote(takeSources(rows, line.copyKey, line.count, info), info) : null,
+        tag: original ? lineTag(original[side], line) : null,
+        short: short.has(`${side}|${line.cardKey}|${line.copyKey}`),
+      };
+    });
+  }
+
+  /** TRADE-017: changes nobody has sent. */
+  private dirty(): boolean {
+    return !this.sent && this.ready() && draftChanged(this.start(), this.draft());
+  }
+
+  // ---- the boxes and lines ----
+
+  protected nothingDisabled(side: Side): boolean {
+    return nothingDisabled(this.draft(), side);
+  }
+
+  protected toggle(side: Side): void {
+    if (this.blocked()) return;
+    this.draft.update((d) => toggleNothing(d, side));
+    this.reviewMsg.set(null);
+  }
+
+  protected step(side: Side, l: EditorLine, by: number): void {
+    if (this.blocked()) return;
+    if (by > 0 && l.line.count >= stepMax(l.max)) return;
+    if (by < 0 && l.line.count <= 1) return;
+    this.draft.update((d) => setCount(d, side, l.line.cardKey, l.line.copyKey, l.line.count + by, Math.max(l.max, l.line.count)));
+  }
+
+  protected remove(side: Side, l: EditorLine): void {
+    if (this.blocked()) return;
+    this.draft.update((d) => removeLine(d, side, l.line.cardKey, l.line.copyKey));
+  }
+
+  protected atMax(l: EditorLine): boolean {
+    return l.line.count >= stepMax(l.max);
+  }
+
+  /** TRADE-115 / offline / not friends: the screen's actions are `aria-disabled`. */
+  protected readonly blocked = computed(() => !!this.change() || !this.sync.online() || this.friendState().error === 'not-friends');
+
+  // ---- pickers (TRADE-011, TRADE-012) ----
+
+  private readonly pickRows = (side: Side) =>
+    computed((): PickRow[] => {
+      const d = this.draft();
+      const f = this.name();
+      const out: PickRow[] = [];
+      const push = (cardKey: string, copyKey: string) => {
+        const counts = side === 'give' ? myCounts(this.cards.places(), cardKey, copyKey) : friendCounts(this.view(), cardKey, copyKey);
+        if (counts.owned < 1) return;
+        const max = side === 'give' ? counts.available : this.maxOf('get', { cardKey, copyKey });
+        const onTrade = d[side].find((l) => l.cardKey === cardKey && l.copyKey === copyKey)?.count ?? 0;
+        const atLimit = onTrade === 0 && d[side].length >= TRADE_MAX_LINES;
+        out.push({
+          cardKey,
+          copyKey,
+          name: this.cards.name(cardKey),
+          printing: this.cards.printing(copyKey),
+          thumb: this.cards.thumb(cardKey, copyKey),
+          countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }, f),
+          blocked: pickBlocked({ ...counts, available: max }, side, f),
+          onTrade,
+          full: atLimit ? TRADE_TEXT.tooManyLines : onTrade >= 1 && onTrade >= stepMax(max) ? (side === 'give' ? TRADE_TEXT.maxMine : TRADE_TEXT.maxTheirs(f)) : null,
+        });
+      };
+      if (side === 'give') {
+        const places = this.cards.places();
+        for (const k of Object.keys(places?.byCard ?? {})) for (const c of myCopyKeys(places, k)) push(k, c);
+      } else {
+        for (const [k, byKey] of Object.entries(this.view()?.collection ?? {})) for (const c of Object.keys(byKey)) push(k, c);
+      }
+      return out.sort((a, b) => a.name.localeCompare(b.name) || a.printing.localeCompare(b.printing));
+    });
+  private readonly giveRows = this.pickRows('give');
+  private readonly getRows = this.pickRows('get');
+
+  protected async openPicker(side: Side, e: Event): Promise<void> {
+    if (this.blocked()) return;
+    const opener = e.currentTarget as HTMLElement;
+    const f = this.name();
+    const data: TradePickerData = {
+      title: side === 'give' ? TRADE_TEXT.addMine : TRADE_TEXT.addTheirs(f),
+      rows: side === 'give' ? this.giveRows : this.getRows,
+      add: (r) => {
+        this.draft.update((d) => addCopy(d, side, r.cardKey, r.copyKey, side === 'give' ? myCounts(this.cards.places(), r.cardKey, r.copyKey).available : this.maxOf('get', r)));
+        this.reviewMsg.set(null);
+      },
+      none: side === 'give' ? "You don't have any cards to trade yet." : `${f} has no cards to trade right now.`,
+    };
+    const ref = this.dialog.open(TradePicker, dialogConfig('medium', { data, restoreFocus: opener, autoFocus: 'first-tabbable' }));
+    await firstValueFrom(ref.afterClosed());
+    if (opener.isConnected && document.activeElement !== opener) opener.focus();
+  }
+
+  /** TRADE-012: Refresh reloads the friend's view (the server checks again anyway). */
+  protected refresh(): void {
+    void this.views.open(this.friendUid(), true);
+  }
+
+  // ---- review and send (TRADE-015, TRADE-101, TRADE-113) ----
+
+  protected async review(): Promise<void> {
+    if (this.blocked()) return;
+    const d = this.draft();
+    const f = this.name();
+    const msg = reviewBlock(d, f);
+    this.reviewMsg.set(msg);
+    if (msg) return;
+    const offer = draftOffer(d);
+    const info = this.cards.info();
+    const places = this.cards.places();
+    const counter = this.mode() === 'counter';
+    const lineText = (l: TradeLine) => `${l.count} × ${this.cards.name(l.cardKey)} · ${this.cards.printing(l.copyKey)}`;
+    const data: TradeReviewData = {
+      title: counter ? TRADE_TEXT.reviewCounterTitle(f) : TRADE_TEXT.reviewTitle(f),
+      oneSided: oneSidedSentence('review', offer.emptySide, true, this.sync.username() ?? '', f, copiesOf(offer.sending) || copiesOf(offer.receiving)),
+      give: offer.sending.map((l) => {
+        const decks = takeSources(places?.byCard[l.cardKey]?.rows ?? [], l.copyKey, l.count, info).filter((s) => s.place.kind === 'deck');
+        const names = decks.map((s) => (s.place.kind === 'deck' ? (info.decks[s.place.deckId]?.name ?? '') : ''));
+        return { text: lineText(l), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
+      }),
+      get: offer.receiving.map((l) => ({ text: lineText(l), deckNote: null })),
+      giveCount: copiesOf(offer.sending),
+      getCount: copiesOf(offer.receiving),
+      giveEmpty: TRADE_TEXT.youGiveNothing,
+      getEmpty: TRADE_TEXT.youGetNothingGift,
+      footer: TRADE_TEXT.reviewFooter(f),
+      confirm: counter ? TRADE_TEXT.sendCounter : TRADE_TEXT.sendTrade,
+      send: () => this.send(),
+    };
+    const ref = this.dialog.open<TradeReview, TradeReviewData, boolean>(TradeReview, dialogConfig('medium', { data }));
+    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    this.sent = true;
+    const notice = counter ? TRADE_TEXT.counterSent(f) : TRADE_TEXT.sent(f);
+    const id = this.sentId;
+    const n = this.snackBar.open(notice, TRADE_TEXT.view, noticeOptions('success'));
+    n.onAction().subscribe(() => void this.router.navigate(['/friends', 'trades', id]));
+    await this.router.navigate(['/friends', 'trades']);
+    // Brief §7.4: focus moves to the h1 of the page you land on.
+    document.querySelector<HTMLElement>('main h1, h1')?.focus();
+  }
+
+  private sentId = '';
+
+  /** The Review dialog's Send: the callable (after the flush); null on success, else the TRADE-150 message. */
+  private async send(): Promise<string | null> {
+    const offer = draftOffer(this.draft());
+    const f = this.name();
+    let r: { ok: true } | TradeCallFailure;
+    if (this.mode() === 'counter') {
+      const t = this.trade();
+      if (!t) return TRADE_TEXT.sendFailed;
+      r = await this.trades.counter({ tradeId: t.id, expectedRevision: t.revision }, offer);
+      this.sentId = t.id;
+    } else {
+      const res = await this.trades.propose({ friendUid: this.friendUid(), ...offer, tradeId: this.tradeIdForRetry });
+      this.tradeIdForRetry = res.tradeId; // TRADE-061: a retry reuses the id, so a lost response never makes two trades
+      this.sentId = res.tradeId;
+      r = res;
+    }
+    if (r.ok) return null;
+    // Brief §7.4: the lines the server found short are marked on the screen.
+    const lines = r.details?.lines ?? [];
+    this.shortKeys.set(new Set(lines.map((l) => `${l.side === 'self' ? 'give' : 'get'}|${l.cardKey}|${l.copyKey}`)));
+    if (r.details?.reason === 'RECEIVING_UNAVAILABLE') this.refresh();
+    return tradeErrorText(r, { friend: f, cardLabel: (k, c) => this.cards.label(k, c) });
+  }
+
+  /** TRADE-017: the route guard. */
+  canLeave(): Promise<boolean> | boolean {
+    if (!this.dirty()) return true;
+    const ref = openConfirmDialog(this.dialog, { title: TRADE_TEXT.discardTitle, confirm: TRADE_TEXT.discard, cancel: TRADE_TEXT.keepEditing, danger: true });
+    return firstValueFrom(ref.afterClosed()).then((v) => v === true);
+  }
+
+  protected cancel(): void {
+    void this.router.navigate(this.mode() === 'counter' && this.tradeId() ? ['/friends', 'trades', this.tradeId()] : ['/friends', 'trades']);
+  }
+
+  /** TRADE-115: "Show it" opens the trade as it is now. */
+  protected showIt(): void {
+    this.sent = true; // nothing to keep: the trade changed under this draft
+    void this.router.navigate(['/friends', 'trades', this.tradeId()]);
+  }
+
+  protected addUsername(e: Event): void {
+    void this.sync.openAddUsername(e.currentTarget as HTMLElement);
+  }
+}

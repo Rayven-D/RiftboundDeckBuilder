@@ -25,6 +25,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT, type FriendRequestRow, type FriendRow } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { TradesList } from '../trades/trades-list';
 import { AddFriendDialog, type AddFriendDialogData } from './add-friend-dialog';
 
 export type FriendsTab = 'friends' | 'trades';
@@ -44,7 +45,7 @@ interface PendingFocus {
  * View and Trade actions stay hidden until those routes exist (a link to a missing route would land on Home).
  */
 export const FRIEND_PAGES_BUILT = true;
-export const TRADES_BUILT = false;
+export const TRADES_BUILT = true;
 
 /**
  * SPEC-018 FRND-004, FRND-005 (H-832; layout Brief H-830 §4): the Friends page. Header with Add friend and "Your
@@ -54,7 +55,7 @@ export const TRADES_BUILT = false;
  */
 @Component({
   selector: 'app-friends-page',
-  imports: [EmptyState, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
+  imports: [EmptyState, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, TradesList],
   templateUrl: './friends-page.html',
   styleUrl: './friends-page.scss',
 })

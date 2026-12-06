@@ -34,7 +34,7 @@
       >{{ text.friends }}@if (friendsCount() > 0) {<span class="tab-count" aria-hidden="true">{{ friendsCount() }}</span
         ><span class="visually-hidden">, {{ friendsCount() }} waiting</span>}</a
     >
-    <a routerLink="/friends/trades" class="friends-tab" [class.active]="tab() === 'trades'" [attr.aria-current]="tab() === 'trades' ? 'page' : null"
+    <a routerLink="/friends/trades" id="trades-tab" class="friends-tab" [class.active]="tab() === 'trades'" [attr.aria-current]="tab() === 'trades' ? 'page' : null"
       >{{ text.trades }}@if (tradesCount() > 0) {<span class="tab-count" aria-hidden="true">{{ tradesCount() }}</span
         ><span class="visually-hidden">, {{ tradesCount() }} waiting</span>}</a
     >
@@ -157,7 +157,12 @@
                     <a class="button button--outlined" [routerLink]="['/friends', f.uid, 'collection']">{{ text.view }}</a>
                   }
                   @if (tradesBuilt) {
-                    <a class="button button--outlined" routerLink="/friends/trades"
+                    <!-- SPEC-019 TRADE-004 (a) (H-834): an empty new trade with this friend. -->
+                    <a
+                      class="button button--outlined trade"
+                      [routerLink]="['/friends', 'trades', 'new']"
+                      [queryParams]="{ with: f.uid }"
+                      [attr.aria-label]="'Trade with ' + f.username"
                       ><app-icon name="swap_horiz" />{{ text.trade }}</a
                     >
                   }
@@ -189,7 +194,7 @@
       }
     </section>
   } @else {
-    <!-- FRND-005 (e): the Trades tab is SPEC-019 (H-834); until then its empty state (Brief H-830 §9). -->
-    <app-empty-state [heading]="text.noTrades" [message]="text.noTradesLine" />
+    <!-- FRND-005 (e): the Trades tab, SPEC-019 TRADE-111 (H-834). -->
+    <app-trades-list />
   }
 }

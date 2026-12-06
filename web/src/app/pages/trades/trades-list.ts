@@ -1,0 +1,166 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { FriendsService } from '../../core/friends/friends.service';
+import { SyncService } from '../../core/sync/sync.service';
+import { TradesService } from '../../core/trades/trades.service';
+import { usernameInitial } from '../../shared/account/username';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { EmptyState } from '../../shared/empty-state';
+import { Icon } from '../../shared/icon';
+import { noticeOptions } from '../../shared/sync/notice';
+import {
+  TRADE_TEXT,
+  closedStatus,
+  friendName,
+  friendOf,
+  relativeTime,
+  roundText,
+  rowSummary,
+} from '../../shared/trades/trade-screen';
+import { tradeErrorText, type TradeHistoryCursor, type TradeRow } from '../../shared/trades/trades';
+
+/** One Trades row (TRADE-111), from the viewer's side. */
+interface TradeListRow {
+  readonly id: string;
+  readonly name: string;
+  readonly initial: string;
+  readonly round: string;
+  readonly summary: string;
+  readonly oneSided: boolean;
+  readonly time: string;
+  readonly iso: string;
+  readonly full: string;
+  readonly status: { text: string; icon: 'check_circle' | 'block' | 'close' } | null;
+  readonly trade: TradeRow;
+}
+
+/**
+ * SPEC-019 TRADE-110, TRADE-111 (H-834; brief H-830 §4.5, §9): the Trades tab. "Waiting for you" (Review) and "Waiting
+ * for friends" (View, Cancel trade) come from the TRADE-110 listener (`TradesService.open`); "History" is read once
+ * each time the tab opens (newest `closedAt` first, 20 at a time, **Show older trades**). Empty groups are left out;
+ * all empty shows "No trades yet".
+ */
+@Component({
+  selector: 'app-trades-list',
+  imports: [EmptyState, Icon, MatButton, NgTemplateOutlet, RouterLink],
+  templateUrl: './trades-list.html',
+  styleUrls: ['../friends/friends-page.scss', './trades-list.scss'],
+})
+export class TradesList {
+  protected readonly trades = inject(TradesService);
+  private readonly friends = inject(FriendsService);
+  protected readonly sync = inject(SyncService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+
+  protected readonly text = TRADE_TEXT;
+  private readonly now = signal(Date.now());
+  private readonly historyRows = signal<TradeRow[]>([]);
+  private cursor: TradeHistoryCursor | null = null;
+  /** undefined while the first page loads; false when it failed. */
+  protected readonly historyLoaded = signal<boolean | undefined>(undefined);
+  protected readonly hasOlder = signal(false);
+  protected readonly loadingOlder = signal(false);
+  protected readonly busy = signal<string | null>(null);
+  protected readonly rowError = signal<{ id: string; text: string } | null>(null);
+
+  protected readonly waitingForYou = computed(() => this.trades.awaitingMe().map((t) => this.row(t)));
+  protected readonly waitingForFriends = computed(() => this.trades.awaitingFriends().map((t) => this.row(t)));
+  protected readonly history = computed(() => {
+    const open = new Set(this.trades.open().map((t) => t.id));
+    return this.historyRows()
+      .filter((t) => !open.has(t.id))
+      .map((t) => this.row(t));
+  });
+  protected readonly loading = computed(() => !this.trades.loaded() && !this.trades.loadFailed());
+  protected readonly allEmpty = computed(
+    () => this.trades.loaded() && this.historyLoaded() !== undefined && !this.waitingForYou().length && !this.waitingForFriends().length && !this.history().length,
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.friends.watchList());
+    const tick = setInterval(() => this.now.set(Date.now()), 60_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    // History is read once the account is known (a cold load restores the session first), and again for another account.
+    effect(() => {
+      const me = this.trades.me();
+      untracked(() => {
+        this.historyRows.set([]);
+        this.cursor = null;
+        this.hasOlder.set(false);
+        this.historyLoaded.set(undefined);
+        if (me) void this.loadHistory(true);
+      });
+    });
+  }
+
+  private row(t: TradeRow): TradeListRow {
+    const me = this.trades.me() ?? '';
+    const uid = friendOf(t, me);
+    const name = friendName(t, me, this.friends.friends().find((f) => f.uid === uid)?.username ?? null);
+    const at = t.status === 'pending' ? t.updatedAt : (t.closedAt ?? t.updatedAt);
+    return {
+      id: t.id,
+      name,
+      initial: usernameInitial(name) || '?',
+      round: roundText(t.revision, true),
+      summary: rowSummary(t, me),
+      oneSided: t.emptySide !== 'none',
+      time: relativeTime(at, this.now()),
+      iso: new Date(at).toISOString(),
+      full: new Date(at).toLocaleString(),
+      status: t.status === 'pending' ? null : closedStatus(t, me, name),
+      trade: t,
+    };
+  }
+
+  /** TRADE-111: History, 20 at a time (Show older trades for the next 20). */
+  protected async loadHistory(first = false): Promise<void> {
+    if (!first && (this.loadingOlder() || !this.cursor)) return;
+    this.loadingOlder.set(!first);
+    const page = await this.trades.history(first ? null : this.cursor);
+    this.loadingOlder.set(false);
+    if (!page) {
+      if (first) this.historyLoaded.set(false);
+      return;
+    }
+    this.cursor = page.cursor;
+    this.hasOlder.set(page.cursor !== null);
+    this.historyRows.update((rows) => (first ? page.rows : [...rows, ...page.rows]));
+    this.historyLoaded.set(true);
+  }
+
+  /** TRADE-111: Cancel trade on a "Waiting for friends" row, with TRADE-018's confirm. */
+  protected async cancel(r: TradeListRow): Promise<void> {
+    if (this.busy() || !this.sync.online()) return;
+    const ref = openConfirmDialog(this.dialog, {
+      title: TRADE_TEXT.cancelTitle,
+      body: TRADE_TEXT.cancelBody(r.name),
+      cancel: TRADE_TEXT.keepTrade,
+      confirm: TRADE_TEXT.cancelTrade,
+      danger: true,
+    });
+    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    if (this.busy()) return;
+    this.busy.set(r.id);
+    this.rowError.set(null);
+    const res = await this.trades.cancel({ tradeId: r.id, expectedRevision: r.trade.revision });
+    this.busy.set(null);
+    if (res.ok) {
+      this.snackBar.open(TRADE_TEXT.cancelled, 'OK', noticeOptions('success'));
+      void this.loadHistory(true);
+    } else {
+      this.rowError.set({ id: r.id, text: tradeErrorText(res, { friend: r.name }) });
+    }
+  }
+
+  protected retry(): void {
+    this.trades.retry();
+    if (this.historyLoaded() === false) void this.loadHistory(true);
+  }
+}

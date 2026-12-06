@@ -9,11 +9,15 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
+  limit as limitTo,
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   where,
   type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { httpsCallable, type Functions } from 'firebase/functions';
 import {
@@ -30,7 +34,15 @@ import {
   type TradeHistoryEntry,
   type TradeResult,
 } from '@shared/trades';
-import type { TradeCallFailure, TradeCallResult, TradeRow, TradesRemote, Unsubscribe } from '../../../shared/trades/trades';
+import type {
+  TradeCallFailure,
+  TradeCallResult,
+  TradeHistoryCursor,
+  TradeReceiptView,
+  TradeRow,
+  TradesRemote,
+  Unsubscribe,
+} from '../../../shared/trades/trades';
 
 /** The accept transaction reads both users' data; give it more time than a single write. */
 const CALL_TIMEOUT_MS = 30_000;
@@ -95,6 +107,59 @@ export class FirestoreTradesRemote implements TradesRemote {
     try {
       const snap = await getDoc(doc(this.db, 'trades', tradeId));
       return snap.exists() ? tradeRow(snap.id, snap.data()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // ---- H-834 (the trade screens) ----
+
+  /** TRADE-115: the trade screen watches its trade; a read the rules refuse (no longer a party) reports null. */
+  watchTrade(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): Unsubscribe {
+    return onSnapshot(
+      doc(this.db, 'trades', tradeId),
+      (snap) => next(snap.exists() ? tradeRow(snap.id, snap.data()) : null),
+      (e) => ((e as { code?: string }).code === 'permission-denied' ? next(null) : error()),
+    );
+  }
+
+  /** TRADE-111 History, served by the index `parties CONTAINS, status ASC, closedAt DESC` (TRADE-161). */
+  async history(uid: string, cursor: TradeHistoryCursor | null, limit: number): Promise<{ rows: TradeRow[]; cursor: TradeHistoryCursor | null } | null> {
+    try {
+      const after = cursor as unknown as QueryDocumentSnapshot | null;
+      const snap = await getDocs(
+        query(
+          collection(this.db, 'trades'),
+          where('parties', 'array-contains', uid),
+          where('status', 'in', ['accepted', 'declined', 'cancelled']),
+          orderBy('closedAt', 'desc'),
+          ...(after ? [startAfter(after)] : []),
+          limitTo(limit),
+        ),
+      );
+      const last = snap.docs.length === limit ? snap.docs[snap.docs.length - 1] : null;
+      return { rows: snap.docs.map((d) => tradeRow(d.id, d.data())), cursor: last as unknown as TradeHistoryCursor | null };
+    } catch {
+      return null;
+    }
+  }
+
+  /** TRADE-114: `users/{uid}/tradeReceipts/{tradeId}` (owner-only, TRADE-160); the display part only. */
+  async getReceipt(uid: string, tradeId: string): Promise<TradeReceiptView | null> {
+    try {
+      const snap = await getDoc(doc(this.db, 'users', uid, 'tradeReceipts', tradeId));
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      return {
+        tradeId,
+        revision: d['revision'] ?? 0,
+        stamp: d['stamp'] ?? 0,
+        sent: d['sent'] ?? [],
+        received: d['received'] ?? [],
+        taken: d['taken'] ?? [],
+        wishlistRemoved: d['wishlistRemoved'] ?? 0,
+        decksShort: d['decksShort'] ?? [],
+      };
     } catch {
       return null;
     }

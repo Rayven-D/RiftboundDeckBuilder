@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.52
+version: 1.53
 ---
 # API Contracts
 
@@ -784,6 +784,17 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 - **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)` and `(parties CONTAINS, status ASC, closedAt DESC)`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057).
 - **Not built here** (follow-up H-881): the receipts pull and the rebase rule in the merge (TRADE-104…107, `rebaseOnReceipt()`). Until then a pending local edit to an item a trade changed can lose one of the two changes (SPEC-019 section H).
 
+## Trade screens (SPEC-019 0.1.4 TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150; H-834)
+No endpoint change. The screens use the H-880 callables and port, plus three port reads added here.
+- **`TradesRemote` additions** (`web/src/app/shared/trades/trades.ts`, adapter `core/sync/adapters/trades-adapter.ts`):
+  - `watchTrade(id, next)` (TRADE-115): `onSnapshot` on `trades/{id}`; `next(null)` when it is gone or can't be read (permission-denied after an unfriend). Returns the unsubscribe.
+  - `history(uid, cursor, limit)` (TRADE-111): `trades` where `parties` array-contains uid, `status in ['accepted','declined','cancelled']`, `orderBy closedAt desc`, `startAfter(cursor)`, `limit` (the H-880 index `(parties, status, closedAt)`). Returns `{ rows, cursor }` (`cursor` = the last document when the page was full, else null; opaque `TradeHistoryCursor`), or **null** when the read failed (never throws).
+  - `getReceipt(uid, tradeId)` (TRADE-114): `users/{uid}/tradeReceipts/{tradeId}` (owner-only), the display part `TradeReceiptView` = `TradeReceiptSummary & { tradeId, revision, stamp }` (stamp in ms), or null.
+- **`TradesService` additions:** `watch(id, next)`, `history(cursor, limit = 20)` (null while the account isn't known yet, so callers wait for `me()`), `receipt(id)`.
+- **`TradeNotices`** (`core/trades/trade-notices.ts`, root, started by the account menu next to `TradesService`): the TRADE-110a sign-in notice (`TradeNoticeBody` via `MatSnackBar.openFromComponent`: icon, text, **View trades** → `/friends/trades` with focus to `#trades-tab`, **Dismiss**), once per signed-in session, and the TRADE-113 notices for the other party's accept / decline / counter / cancel (with **View** → the trade).
+- **Routes:** `/friends/trades/new` (query `with`, plus `card` + `ask` or `card` + `printing` + `count`, as H-860 wrote them), `/friends/trades/:tradeId/counter`, `/friends/trades/:tradeId`, all before `/friends/:uid`. The editor routes have a leave guard (TRADE-017).
+- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery`, `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
+
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure
 Collection view model. TypeScript source of truth: `web/src/app/shared/collection/`.
@@ -1524,3 +1535,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   their errors and check order, `trades/` and `tradeReceipts/`, `shared/trades.ts` and `shared/trade-plan.ts`, the
   `TradesRemote` port, `SyncService.flushForTrade()`, `TradesService`, the rules, indexes and TTL. Friends: remove friend
   and `deleteSocialData` now close trades (TRADE-130, TRADE-131).
+- v1.53 (2026-12-06, H-834, SPEC-019 0.1.4): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
+  `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.

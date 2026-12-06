@@ -65,14 +65,27 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
   },
   // ---- end H-832 ----
-  // ---- H-860 friend pages (SPEC-018 FRND-001, FRND-058): a friend's read-only space. The document title is set by the
-  // page (the friend's username, never the uid), so these routes carry no `title`. `friends/trades/new` is a
-  // placeholder until H-834 (SPEC-019) builds the trade screen; it sits before `friends/:uid…` so "trades" is no uid.
+  // ---- H-834 trade screens (SPEC-019 TRADE-005): before `friends/:uid…`, so "trades" is never read as a uid. The
+  // pages set their own document title (the friend's username). `new` before `:tradeId`, so "new" is no trade id.
   {
     path: 'friends/trades/new',
-    title: 'New trade · Rift Builder',
-    loadComponent: () => import('./pages/friend/trade-new-placeholder').then((m) => m.TradeNewPlaceholder),
+    data: { tradeMode: 'new' },
+    loadComponent: () => import('./pages/trades/trade-editor').then((m) => m.TradeEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
   },
+  {
+    path: 'friends/trades/:tradeId/counter',
+    data: { tradeMode: 'counter' },
+    loadComponent: () => import('./pages/trades/trade-editor').then((m) => m.TradeEditorPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
+  },
+  {
+    path: 'friends/trades/:tradeId',
+    loadComponent: () => import('./pages/trades/trade-detail').then((m) => m.TradeDetailPage),
+  },
+  // ---- end H-834 ----
+  // ---- H-860 friend pages (SPEC-018 FRND-001, FRND-058): a friend's read-only space. The document title is set by the
+  // page (the friend's username, never the uid), so these routes carry no `title`.
   { path: 'friends/:uid', pathMatch: 'full', redirectTo: 'friends/:uid/collection' },
   {
     path: 'friends/:uid/collection',

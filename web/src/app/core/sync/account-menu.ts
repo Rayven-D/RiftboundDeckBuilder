@@ -25,6 +25,7 @@ import { AttentionBadge } from '../../shared/attention-badge';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
 import { TradesService } from '../trades/trades.service'; // H-880
+import { TradeNotices } from '../trades/trade-notices'; // H-834
 import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -445,6 +446,9 @@ export class AccountMenu {
   /** Started here too, so the trades listener feeds the Friends badge on every page. */
   private readonly tradesService = inject(TradesService);
   // ---- end H-880 ----
+  // ---- H-834 (SPEC-019 TRADE-110a, TRADE-113): the sign-in trades notice and the other party's trade notices. ----
+  private readonly tradeNotices = inject(TradeNotices);
+  // ---- end H-834 ----
 
   /** SYNC-150 (d): contains the visible text and the full name, also when the visible name is cut. */
   protected readonly accessibleName = computed(() => {

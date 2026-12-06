@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: H-834 trade screens (builder, `claude/wizardly-bassi-41c318`)
+
+- Built the trade screen (new and counter), the trade page, the Trades tab and the trade notices on the H-880 back end; `TradesRemote` gains `watchTrade`, `history`, `getReceipt`. Notes: [[Trade Screens Build H-834]], [[API Contracts]] v1.53.
+- First emulator e2e: `npm run e2e:emulators` (`web/playwright.emulators.config.ts`, `e2e/trades-two-user.emu.ts`) runs SPEC-019 AC 23 with two fresh accounts; passed. [[Browser Tests]] explains the setup.
+- Fixed on the way: History waited for nothing on a cold load; the trade screen re-opens an emptied friend view. Filed H-864 (picker filters) and H-865 (friend pages on a cold load).
+
 ## 2026-12-06: H-862 friend view tests (builder, `claude/wizardly-bassi-41c318`)
 
 - Tests only, no code change: `friend-space.spec.ts` gains FRND-068 / FRND-023 removal from the Friends list row and from the friend page's More actions (cache dropped, the next open calls `getFriendView` again), FRND-070 (f) `DECK_LIMIT` and failed write (DECK-092 / DECK-093 messages, nothing created, pressable again) and FRND-070 (d) one write while saving.

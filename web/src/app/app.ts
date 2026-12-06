@@ -178,6 +178,10 @@ export class App {
         return crumbs;
       }
     }
+    // H-834 (brief H-830 §3): the trade screens read "Home › Friends › Trades › New trade" (or "Trade with Ana").
+    if (segments[0] === 'friends' && segments[1] === 'trades' && segments.length > 2) {
+      crumbs.push({ label: 'Trades', path: '/friends/trades' });
+    }
     if (segments.length > 1) {
       const page = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').trim();
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });

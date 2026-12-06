@@ -13,6 +13,7 @@ import type {
   TradeErrorDetails,
   TradeErrorReason,
   TradeResult,
+  TradeReceiptSummary,
   TradeShortLine,
 } from '@shared/trades';
 
@@ -69,7 +70,25 @@ export interface TradesRemote {
   accept(input: TradeActionInput): Promise<TradeCallResult<AcceptTradeResult>>;
   decline(input: TradeActionInput): Promise<TradeCallResult<TradeResult>>;
   cancel(input: TradeActionInput): Promise<TradeCallResult<TradeResult>>;
+  // ---- H-834 (the trade screens) ----
+  /** TRADE-115: one trade, live; `null` when it is gone or can no longer be read. */
+  watchTrade(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): Unsubscribe;
+  /**
+   * TRADE-111 History: `parties` array-contains uid, `status` in accepted / declined / cancelled, `closedAt` descending,
+   * `limit` rows after `cursor` (null = the first page). Null when the read failed.
+   */
+  history(uid: string, cursor: TradeHistoryCursor | null, limit: number): Promise<{ rows: TradeRow[]; cursor: TradeHistoryCursor | null } | null>;
+  /** TRADE-114: my receipt of an accepted trade (own places only), or null. */
+  getReceipt(uid: string, tradeId: string): Promise<TradeReceiptView | null>;
 }
+
+/** An opaque "after this row" cursor for the History query (the adapter's last document). */
+export interface TradeHistoryCursor {
+  readonly __tradeHistoryCursor: true;
+}
+
+/** The display part of a receipt (TRADE-104, TRADE-114), times in ms. */
+export type TradeReceiptView = TradeReceiptSummary & { tradeId: string; revision: number; stamp: number };
 
 const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 

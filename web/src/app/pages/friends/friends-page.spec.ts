@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { FriendsBadge } from '../../core/friends/friends-badge';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, settle, type FakeSync } from '../../core/friends/testing/fake-friends';
+import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
 import { FriendsGate } from './friends-gate';
 import { FriendsPage, type FriendsTab } from './friends-page';
 
@@ -15,10 +16,12 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
   let remote: FakeFriendsRemote;
   let sync: FakeSync;
   let notices: string[];
+  let tradesRemote: FakeTradesRemote;
 
   async function render(opts: { username?: string | null; tab?: FriendsTab } = {}) {
     remote = new FakeFriendsRemote();
-    sync = fakeSync(remote, { username: opts.username });
+    tradesRemote = new FakeTradesRemote();
+    sync = withTrades(fakeSync(remote, { username: opts.username }), tradesRemote); // H-834: the Trades tab lists trades
     notices = [];
     TestBed.configureTestingModule({
       imports: [FriendsPage],
@@ -196,8 +199,22 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(remote.calls).toEqual([]); // Cancel: nothing removed
   });
 
-  it('FRND-005 (e) the Trades tab shows its empty state (SPEC-019 is H-834) and marks Trades current', async () => {
-    const { el } = await render({ tab: 'trades' });
+  it('TRADE-004 (a) / TRADE-111 (H-834) each friend row has "Trade" (aria-label "Trade with {name}") opening /friends/trades/new?with=<uid>', async () => {
+    const { fixture, el } = await render();
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    const trade = el.querySelector('[data-list="friends"] li a.trade')!;
+    expect(text(trade)).toBe('Trade');
+    expect(trade.getAttribute('aria-label')).toBe('Trade with Zoë');
+    expect(trade.getAttribute('href')).toBe('/friends/trades/new?with=uB');
+  });
+
+  it('FRND-005 (e) / TRADE-111 (H-834) the Trades tab shows the trades list (its empty state when there are none) and marks Trades current; the tab has id trades-tab (TRADE-110a focus)', async () => {
+    const { fixture, el } = await render({ tab: 'trades' });
+    tradesRemote.emitOpen([]);
+    await update(fixture);
+    expect(el.querySelector('app-trades-list')).not.toBeNull();
+    expect(el.querySelector('.friends-tab#trades-tab')).not.toBeNull();
     const tabs = Array.from(el.querySelectorAll('.friends-tab'));
     expect(tabs[1].getAttribute('aria-current')).toBe('page');
     expect(text(el.querySelector('app-empty-state'))).toContain('No trades yet');

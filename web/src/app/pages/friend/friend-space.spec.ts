@@ -16,6 +16,7 @@ import { routes } from '../../app.routes';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
+import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
 import { DECK_SAVE_TEXT } from '../../core/import/deck-import';
 import { DeckStoreError } from '../../core/storage/local-stores';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
@@ -103,7 +104,7 @@ async function setup(path: string, opts: { reply?: FakeFriendsRemote['viewReply'
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
   remote.emitFriends([]);
-  sync = fakeSync(remote, { username: 'RJ Smith', uid: 'uA' });
+  sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: 'uA' }), new FakeTradesRemote()); // H-834: the trade screen reads trades
   stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   if (opts.mine) {
     // The viewer owns 2 of A (any printing) and none of C.
@@ -467,11 +468,11 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(el(h).querySelector('app-collection-tile')).toBeNull();
   });
 
-  it('FRND-001 /friends/:uid redirects to the collection; /friends/trades/new is the H-834 placeholder', async () => {
+  it('FRND-001 /friends/:uid redirects to the collection; /friends/trades/new?with=uB opens the H-834 trade screen with Zoë', async () => {
     const h = await setup('/friends/uB');
     expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Collection · Rift Builder');
     await h.navigateByUrl('/friends/trades/new?with=uB');
     await settle(h);
-    expect(txt(el(h).querySelector('h1'))).toBe('New trade');
+    expect(txt(el(h).querySelector('h1'))).toBe('Trade with Zoë');
   });
 });
