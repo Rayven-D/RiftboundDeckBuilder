@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.52
+version: 1.53
 ---
 # API Contracts
 
@@ -782,7 +782,15 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 - **Browser port** `TradesRemote` (`web/src/app/shared/trades/trades.ts`, implemented by `core/sync/adapters/trades-adapter.ts`): `watchOpen(uid)` (`trades` where `parties` array-contains uid, `status == 'pending'`, `orderBy updatedAt desc`), `getTrade(id)`, and `propose / counter / accept / decline / cancel`, which never throw (`TradeCallResult<T> = { ok: true, value } | { ok: false, code, details, client? }`). `TradeRow` = `TradeDoc<number> & { id }` (times in ms). `createFirebaseAdapters` returns `{ auth, remote, friends, trades }`; `SyncService.tradesRemote()`; `SyncService.flushForTrade()` → `'ok' | 'offline' | 'not-synced'` (TRADE-101: flush, then nothing pending).
 - **`TradesService`** (`web/src/app/core/trades/trades.service.ts`, started by the account menu): `open`, `awaitingMe`, `awaitingFriends`, `loaded`, `loadFailed`, `me` signals; `propose(NewTrade)` (returns `tradeId` for a retry), `counter(ref, offer)`, `accept(ref)` (flush, call, then `syncNow()`), `decline(ref)`, `cancel(ref)`, `get(id)`, `retry()`. Client failures: `{ ok: false, code: 'client', client: 'OFFLINE' | 'NOT_SYNCED' }`. Feeds `FriendsBadge.trades` (pending, awaiting me) and `FriendsService.openTrades`; runs one `syncNow()` when a trade leaves the open list as `accepted` and this device didn't accept it (TRADE-103).
 - **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)` and `(parties CONTAINS, status ASC, closedAt DESC)`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057).
-- **Not built here** (follow-up H-881): the receipts pull and the rebase rule in the merge (TRADE-104…107, `rebaseOnReceipt()`). Until then a pending local edit to an item a trade changed can lose one of the two changes (SPEC-019 section H).
+- **Sync safety** (H-881, SPEC-019 section H, TRADE-104…109): see "Trade receipts in the sync" below.
+
+## Trade receipts in the sync (SPEC-019 TRADE-104…109; H-881)
+Not an endpoint: how the browser sync pulls and merges `users/{uid}/tradeReceipts`, so a trade's server write and an unpushed (or blindly pushed) edit to the same item both survive.
+- **Pull (TRADE-105):** `RemoteStore.pull()` runs the `state` and `decks` cursor queries first; only when they returned at least one document (or on a full read) does it query `users/{uid}/tradeReceipts` where `syncedAt > cursors.receipts` (no cursor, or a full read: every receipt). `PullResult.receipts?: PulledReceipt[]` (`{ tradeId, stamp, syncedAt, docs, deltas }`, times in ms; absent when skipped) and `PullResult.cursors.receipts`. The sync log keeps the third cursor (`StoredSyncLog.cursors.receipts`, absent in an older log). Cost: a pull that returned a document is 1 read more (the receipts query, at least 1 billed read); a pull with no changes stays 2 reads.
+- **Bookkeeping** (device-local, never synced): `StoredSyncLog.receipts = { pending: Record<tradeId, PulledReceipt & { left: string[] }>, merged: Record<tradeId, stamp> }`. A receipt document (`'collection' | 'folders' | 'wishlist' | 'deck:<id>'`) is handled once a pull returned it with `syncedAt` ≥ the receipt's (same commit, same server time); the receipt is merged when every document is handled. A document whose cursor had already passed the receipt's write before this pull (a log from before H-881) gets no delta. A full read prunes merged ids the cloud no longer has; entries older than 365 days are dropped (TRADE-108 (b)). An invalid receipt shape is ignored.
+- **Rebase (TRADE-106)**, pure, before the per-item merge (`web/src/app/shared/sync/rebase.ts` → `shared/trade-rebase.ts`): `rebaseOnReceipt(local, cloud, log, receipt, now)` → `{ rebased: { cards, placements, decks, wishlist }: Record<key, { value | null, t }>, cases: Record<'<kind>:<key>', 'a' | 'b' | 'c' | 'd'> }`. (a) pending on this device, or (c) the cloud equals this device's last push (stamp and hash; a deck: change time = `knownDecks[id]`): the device's value ⊕ the delta, stamped `max(now, max(local t, cloud t) + 1)` and left pending (a deck gets it as `copiesUpdatedAt`, its `updatedAt` stays); (b) the cloud carries S, (d) another device wrote after S: the normal merge. Delta rules: counts add, below 0 → 0, `q` raised to Σ`p`, a card at 0 / an empty placement / a wishlist `want` ≤ 0 is a tombstone, `fromDecks` capped by WISH-043, a deck or entry deleted on this device stays deleted. Helpers: `applyCardDelta`, `applyCopiesDelta`, `applyDeckCopiesDelta`, `applyWishDelta`, `rebaseCase`. `shared/trade-plan.ts` now exports `capFromDecks`.
+- **Unlock (TRADE-107):** after the merge, a locked deck (v3 locks) that a receipt handled in this pull took copies from and that now holds less than it needs is unlocked (a pending unlock stamp). `MergeResult.rebaseUnlocked?: string[]` (deck names); the engine adds "'<deck name>' is no longer locked." to the COPY-065 repair notice, or shows those lines as their own info notice when the repair had nothing to say. Then the COPY-065 repair runs as before.
+- **Flush before, sync after** (TRADE-101…103): unchanged from H-880 (`TradesService`).
 
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure
@@ -1524,3 +1532,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   their errors and check order, `trades/` and `tradeReceipts/`, `shared/trades.ts` and `shared/trade-plan.ts`, the
   `TradesRemote` port, `SyncService.flushForTrade()`, `TradesService`, the rules, indexes and TTL. Friends: remove friend
   and `deleteSocialData` now close trades (TRADE-130, TRADE-131).
+- v1.53 (2026-12-06, H-881, SPEC-019 section H): no endpoint change. New "Trade receipts in the sync" section: the receipts
+  pull and its `receipts` cursor (`PullResult.receipts`, `StoredSyncLog.cursors.receipts`), the device-local receipt
+  bookkeeping, `shared/trade-rebase.ts` (`rebaseOnReceipt()` and the delta rules), the TRADE-107 unlock and notice.

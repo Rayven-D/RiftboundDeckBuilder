@@ -115,7 +115,8 @@ export class FakeRemote implements RemoteStore {
       this.db.reads += Math.max(1, hits.length);
       return hits.map(([p, d]) => [p.slice(prefix.length), structuredClone(d)] as const);
     };
-    for (const [name, d] of query(`users/${uid}/state/`, cursors?.state ?? null)) {
+    const stateHits = query(`users/${uid}/state/`, cursors?.state ?? null);
+    for (const [name, d] of stateHits) {
       if (name === 'collection') result.collection = d as unknown as CollectionDoc;
       if (name === 'tags') result.tags = d as unknown as TagsDoc;
       if (name === 'locks') result.locks = d as unknown as LocksDoc;
@@ -124,9 +125,21 @@ export class FakeRemote implements RemoteStore {
       if (name === 'sharing') result.sharing = d as unknown as SharingDoc;
       result.cursors.state = Math.max(result.cursors.state ?? 0, d.syncedAt);
     }
-    for (const [id, d] of query(`users/${uid}/decks/`, cursors?.decks ?? null)) {
+    const deckHits = query(`users/${uid}/decks/`, cursors?.decks ?? null);
+    for (const [id, d] of deckHits) {
       result.decks[id] = d as unknown as DeckDoc;
       result.cursors.decks = Math.max(result.cursors.decks ?? 0, d.syncedAt);
+    }
+    // H-881 (SPEC-019 TRADE-105): the receipts query runs after the state and deck queries, only when they returned a
+    // document (every receipt on a full read), as the Firestore adapter does.
+    if (cursors === null || stateHits.length || deckHits.length) {
+      const since = cursors === null ? null : (cursors.receipts ?? null);
+      result.receipts = [];
+      result.cursors.receipts = since ?? 0;
+      for (const [id, d] of query(`users/${uid}/tradeReceipts/`, since)) {
+        result.receipts.push({ tradeId: d['tradeId'] ?? id, stamp: d['stamp'], syncedAt: d.syncedAt, docs: d['docs'] ?? [], deltas: d['deltas'] });
+        result.cursors.receipts = Math.max(result.cursors.receipts ?? 0, d.syncedAt);
+      }
     }
     if (cursors === null) {
       result.cursors.state ??= 0;

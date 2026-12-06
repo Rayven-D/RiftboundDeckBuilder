@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: H-881 trade sync safety (builder, `claude/vibrant-bose-1ced42`)
+
+- SPEC-019 section H: the receipts pull with its own `receipts` cursor, after the state and deck queries and only when they returned a document (TRADE-105); `shared/trade-rebase.ts` `rebaseOnReceipt()` with cases (a) to (d) for cards, placements, deck copies and wishlist entries, run by `web/src/app/shared/sync/rebase.ts` before the per-item merge (TRADE-106); a locked deck a trade left short is unlocked and named in the COPY-065 notice (TRADE-107). [[API Contracts]] 1.53, [[Firestore Data Shape]] cost note.
+- Defaults, proposed: a document counts as handled only when the pull returns it with `syncedAt` at or after the receipt's; a document whose cursor had already passed the write (a log from before H-881) gets no delta; the `removed` flag is display data; TRADE-107 checks every deck a handled receipt took copies from, case (b) included.
+- Checks: web unit 2452/2452 (63 new), lint, build; `test:functions` 9 files, 98/98; `test:rules` 13 files, 115/115 (JDK 21). Three read-count pins moved by +1 for the receipts query (SPEC-010 AC 83 and SYNC-116 say 2 queries: a spec-writer follow-up).
+
 ## 2026-12-06: H-862 friend view tests (builder, `claude/wizardly-bassi-41c318`)
 
 - Tests only, no code change: `friend-space.spec.ts` gains FRND-068 / FRND-023 removal from the Friends list row and from the friend page's More actions (cache dropped, the next open calls `getFriendView` again), FRND-070 (f) `DECK_LIMIT` and failed write (DECK-092 / DECK-093 messages, nothing created, pressable again) and FRND-070 (d) one write while saving.

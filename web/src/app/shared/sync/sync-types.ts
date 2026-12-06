@@ -27,6 +27,7 @@ import type {
   WishlistEntryId,
 } from '../storage/records';
 import type { HiddenEntry } from '@shared/sharing';
+import type { TradeReceipt } from '@shared/trades';
 
 export type Ms = number;
 
@@ -243,7 +244,11 @@ export interface StoredSyncLog {
   };
   knownDecks: Record<string, Ms>;
   rejected: string[];
-  cursors: { state: Ms | null; decks: Ms | null };
+  /**
+   * SYNC-040 cursors. SPEC-019 TRADE-105 (H-881): `receipts`, the third cursor, for `users/{uid}/tradeReceipts`
+   * (absent in a log written before it: the next receipts query reads every receipt).
+   */
+  cursors: { state: Ms | null; decks: Ms | null; receipts?: Ms | null };
   lastFullSyncAt: Ms | null;
   lastSyncAt: Ms | null;
   clockOffsetMs: number | null;
@@ -269,6 +274,12 @@ export interface StoredSyncLog {
    */
   sharing?: Record<string, ItemStamp>;
   deckTombstones: Record<string, DeckTombstoneEntry>;
+  /**
+   * SPEC-019 TRADE-106 (H-881): device-local trade receipt bookkeeping, never synced. `pending`: receipts pulled but not
+   * merged yet (`left` = the receipt's documents no pull has returned after its write yet); `merged`: tradeId → the
+   * receipt's stamp S, so a receipt read again (a full read) is not applied twice. Absent in a log written before H-881.
+   */
+  receipts?: { pending: Record<string, PendingReceipt>; merged: Record<string, Ms> };
   pending: {
     account: boolean;
     cards: CardKey[];
@@ -322,6 +333,13 @@ export interface StoredSyncLog {
    * `null` (or absent) = no username.
    */
   username?: string | null;
+}
+
+/** SPEC-019 TRADE-104 / TRADE-105 (H-881): a receipt as the pull returns it (times in ms). */
+export type PulledReceipt = Pick<TradeReceipt<Ms>, 'tradeId' | 'stamp' | 'syncedAt' | 'docs' | 'deltas'>;
+/** A pulled receipt not merged yet, with the documents still to be handled (TRADE-106). */
+export interface PendingReceipt extends PulledReceipt {
+  left: string[];
 }
 
 export interface SyncLogStore {
@@ -420,6 +438,12 @@ export interface PullResult {
   /** SYNC-172 (H-833). */
   sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
+  /**
+   * SPEC-019 TRADE-105 (H-881): the trade receipts with `syncedAt` after the `receipts` cursor (every receipt on a full
+   * read), queried only after the state and deck queries returned, and only when they returned a document. Absent when
+   * the query was skipped.
+   */
+  receipts?: PulledReceipt[];
   cursors: StoredSyncLog['cursors'];
 }
 

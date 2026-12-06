@@ -181,7 +181,9 @@ describe('SPEC-013 test data through sync (H-205)', () => {
     expect(db.writeLog.length).toBe(6);
     // SYNC-126 (a) 4 (H-667): the one pull when the Undo window ends (its 2 queries, plus this device's own writes
     // since its cursor that they return); it was 0 before the immediate pull.
-    expect(db.reads).toBe(8); // 7 before H-726; the folders document is now one more own write the pull returns
+    // 7 before H-726 (the folders document is one more own write the pull returns); 8 before H-881, whose receipts
+    // query (SPEC-019 TRADE-105, empty: 1 read) follows a pull that returned a document.
+    expect(db.reads).toBe(9);
     console.log(`H-205 measured: Remove writes = ${db.writeLog.length} (3 at once, 3 after the Undo window), reads = ${db.reads}`);
 
     // AC 10a: catalogVersion "" and no live cards, locally and in the cloud
