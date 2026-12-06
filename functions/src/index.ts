@@ -25,3 +25,8 @@ export {
   sendFriendRequest,
 } from './friends';
 // ---- end H-832 ----
+
+// ---- H-880 trades (SPEC-019 TRADE-060…068, TRADE-090…099) ----
+// The only writers of trades/ and users/{uid}/tradeReceipts/ (besides the TRADE-130 / TRADE-131 hooks in friends.ts).
+export { acceptTrade, cancelTrade, counterTrade, declineTrade, proposeTrade } from './trades';
+// ---- end H-880 ----

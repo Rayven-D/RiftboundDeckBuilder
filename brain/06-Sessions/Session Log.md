@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: Trades back end (H-880, builder, `claude/vibrant-bose-1ced42`)
+
+- Built SPEC-019 0.1.4 without screens: the five trade callables (`functions/src/trades.ts`, `trade-data.ts`), one accept transaction over both users' documents with S stamps and server `syncedAt`, receipts with deltas, remove friend cancelling open trades in its own transaction (TRADE-130) and account deletion cancelling and anonymising trades (TRADE-131); pure logic in repo-root `shared/trades.ts` and `shared/trade-plan.ts` (availability, visibility, move plan, `applyArrivals` port); `trades/` and `tradeReceipts/` rules, two composite indexes, TTL; web `TradesRemote` adapter, `SyncService.flushForTrade()`, `TradesService` feeding the Friends badge.
+- Choices (default, proposed, listed in the report): decline and cancel need no friendship; old lock keys ignored once copies are migrated; a missing `state/collection` is created with `catalogVersion: ''`; TTL chosen over a scheduled function. The rebase merge (TRADE-104…107) is split out as H-881.
+- Checks: functions build pass, `test:functions` 78/78; web lint pass, build pass, unit 2342/2342 (first full run had 2 timing failures in decks-list and collection-search, both pass alone and on the rerun); `test:rules` 111/111 (JDK 21). Not pushed; H-880 set to `verify`.
+
 ## 2026-12-05: H-833 owner-side hiding and Collection Select mode (builder, `claude/competent-neumann-676854`)
 
 - Built `users/{uid}/state/sharing` end to end (store, sync area with tombstones, merge, push by FieldPath, rules in a separate H-833 block, index exemptions), pure helpers in repo-root `shared/sharing.ts`, Hide from friends on decks, folders and cards (card dialog, card-level) with Undo and owner marks, and Collection Select mode (Hide / Show, Move to…, Remove from collection as one write set).

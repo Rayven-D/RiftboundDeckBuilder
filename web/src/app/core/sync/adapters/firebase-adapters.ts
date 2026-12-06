@@ -54,6 +54,9 @@ import {
 import { DELETE_SOCIAL_DATA } from '@shared/friends';
 import type { FriendsRemote } from '../../../shared/friends/friends';
 import { FirestoreFriendsRemote } from './friends-adapter';
+// H-880 (SPEC-019): the trades port.
+import type { TradesRemote } from '../../../shared/trades/trades';
+import { FirestoreTradesRemote } from './trades-adapter';
 import type {
   AccountCheck,
   AuthProviderId,
@@ -110,7 +113,7 @@ const RECENT_SIGN_IN_MS = 5 * 60_000;
 export function createFirebaseAdapters(
   config: FirebaseWebConfig,
   providers: readonly AuthProviderId[],
-): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote } {
+): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote } {
   const app = initializeApp({
     apiKey: config.apiKey,
     authDomain: config.authDomain,
@@ -153,6 +156,7 @@ export function createFirebaseAdapters(
     auth: new FirebaseAuthService(auth, providers),
     remote: new FirestoreRemoteStore(db, claim, deleteSocial),
     friends: new FirestoreFriendsRemote(db, functions),
+    trades: new FirestoreTradesRemote(db, functions), // H-880
   };
 }
 
