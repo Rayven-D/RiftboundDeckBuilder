@@ -355,13 +355,14 @@ export class TradeEditorPage {
     const data: TradePickerData = {
       title: side === 'give' ? TRADE_TEXT.addMine : TRADE_TEXT.addTheirs(f),
       rows: side === 'give' ? this.giveRows : this.getRows,
+      catalog: this.cards.catalog,
       add: (r) => {
         this.draft.update((d) => addCopy(d, side, r.cardKey, r.copyKey, side === 'give' ? myCounts(this.cards.places(), r.cardKey, r.copyKey).available : this.maxOf('get', r)));
         this.reviewMsg.set(null);
       },
       none: side === 'give' ? "You don't have any cards to trade yet." : `${f} has no cards to trade right now.`,
     };
-    const ref = this.dialog.open(TradePicker, dialogConfig('medium', { data, restoreFocus: opener, autoFocus: 'first-tabbable' }));
+    const ref = this.dialog.open(TradePicker, dialogConfig('large', { data, restoreFocus: opener, autoFocus: 'first-tabbable' }));
     await firstValueFrom(ref.afterClosed());
     if (opener.isConnected && document.activeElement !== opener) opener.focus();
   }

@@ -2,6 +2,7 @@
 // Bea `uB`; Ion Arc OGN-012, Lightning Rush OGN-030).
 import type { PlacesView } from '../../core/copies/types';
 import type { FriendView } from '../friends/friend-view';
+import { catalogOf, fixtureCard } from '../search/search-fixtures';
 import {
   acceptBody,
   acceptDoneText,
@@ -26,6 +27,8 @@ import {
   nothingDisabled,
   oneSidedSentence,
   pickBlocked,
+  pickId,
+  pickSearchItems,
   prefillFromQuery,
   relativeTime,
   removeLine,
@@ -473,5 +476,41 @@ describe('SPEC-019 notices (TRADE-110a, TRADE-113, TRADE-115)', () => {
     expect(liveChange(shown, countered, 'uA', 'Bea')).toEqual({ text: 'Bea sent a counter-offer.', showIt: true });
     expect(liveChange(shown, countered, 'uB', 'Ari')).toBeNull();
     expect(liveChange(shown, null, 'uB', 'Ari')).toEqual({ text: 'Ari cancelled this trade.', showIt: false });
+  });
+});
+
+describe('H-864 the pickers\' search items (TRADE-011, TRADE-012; SEARCH-002, SEARCH-005)', () => {
+  const ion = fixtureCard('Ion Arc', { domains: ['Fury'] }, [{ set: 'OGN', number: '012' }, { set: 'SFD', number: '040' }]);
+  const catalog = catalogOf([ion]);
+  const [ogn, sfd] = ion.printings;
+
+  it('TRADE-011 / SEARCH-002 one search item per printing, holding only that printing (id "cardKey|copyKey")', () => {
+    const items = pickSearchItems(
+      [
+        { cardKey: ion.card.cardKey, copyKey: ogn.printingId, name: 'Ion Arc' },
+        { cardKey: ion.card.cardKey, copyKey: sfd.printingId, name: 'Ion Arc' },
+      ],
+      catalog,
+    );
+    expect(items.map((i) => i.id)).toEqual([pickId({ cardKey: ion.card.cardKey, copyKey: ogn.printingId }), `${ion.card.cardKey}|${sfd.printingId}`]);
+    expect(items.map((i) => i.printings.map((p) => p.setCode))).toEqual([['OGN'], ['SFD']]);
+    expect(items[0].card).toBe(ion.card);
+  });
+
+  it('TRADE-012 / SEARCH-005 "u" (no printing) and an unknown printing have no printing (Set is Unknown); a card the card data doesn\'t know keeps its name with every field Unknown', () => {
+    const items = pickSearchItems(
+      [
+        { cardKey: ion.card.cardKey, copyKey: 'u', name: 'Ion Arc' },
+        { cardKey: ion.card.cardKey, copyKey: 'XYZ-999', name: 'Ion Arc' },
+        { cardKey: 'Mystery', copyKey: 'u', name: 'Mystery Card' },
+      ],
+      catalog,
+    );
+    expect(items.map((i) => i.printings)).toEqual([[], [], []]);
+    expect(items[2].card.name).toBe('Mystery Card');
+    expect(items[2].card.cardKey).toBe('mystery card');
+    expect(items[2].card.domains).toBeNull();
+    expect(items[2].card.category).toBe('unknown');
+    expect(pickSearchItems([{ cardKey: 'Mystery', copyKey: 'u', name: 'Mystery Card' }], null)[0].card.name).toBe('Mystery Card');
   });
 });

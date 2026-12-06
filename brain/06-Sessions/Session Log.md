@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: H-864 trade pickers as the card search (builder, `claude/wizardly-bassi-41c318`)
+
+- The trade pickers (TRADE-011 / TRADE-012) are now the brief H-830 §7.2 `app-card-search` add mode: new SPEC-014 host `trade` (`HOST_GROUPS.trade`: Domain, Type, Set; Owned off), results still one per printing (`pickSearchItems`), same counts, locked-deck reasons and Add with the polite status. `TradePickerData.catalog` added; the shared search bar itself is unchanged. [[Trade Screens Build H-834]] "Pickers (H-864)" lists the choices (*default, proposed*).
+- Tests: 6 in the new `trade-picker.spec.ts`, 2 in `trade-screen.spec.ts`, 2 in `card-search.spec.ts`; the H-834 picker tests pass unchanged. Lint clean, build clean, unit 2606/2606, rules 115/115, functions 99/99, e2e on the emulators passed (its picker selectors still fit).
+- Filed H-866 (spec-writer): name the trade host in SPEC-014 and the pickers' filters in SPEC-019. Screenshots: `brain/04-UI/screenshots/H-864/`.
+
 ## 2026-12-06: Friends and trades run, orchestrator (`loop/H-829-friends-trades`)
 
 - Orchestrated parallel sub-sessions (RJ 2026-12-04): specs H-829 / H-835, UI brief H-830, builds H-836, H-831 / H-832, H-833, H-860, H-880, H-881, H-834, H-865, with the follow-ups they filed. Each branch was merged into the run branch as it passed validation; conflicts were in brain notes and `functions/src/index.ts` only (both sides kept; H-884 marked a duplicate of H-863).

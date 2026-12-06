@@ -434,3 +434,29 @@ describe('H-744 a filter value with a comma survives the URL and the remembered 
     expect(pruneFilters(f, groups).filters.kw.values).toEqual(['Fury, Fire', 'Shield']);
   });
 });
+
+describe('H-864 the trade host (TRADE-011, TRADE-012 pickers; brief H-830 §7.2)', () => {
+  const cards = [
+    fixtureCard('Ion Arc', { domains: ['Fury'], category: 'unit', stats: { energy: 2 }, keywords: ['Swift'] }, [
+      { set: 'OGN', number: '012', rarity: 'Rare' },
+    ]),
+    fixtureCard('Lone Card', { domains: ['Calm'], category: 'spell' }, [{ set: 'SFD', number: '001', rarity: 'Common' }]),
+  ];
+
+  it('SEARCH-001 / SEARCH-034 the trade host shows only Domain, Type and Set (Owned is off: everything listed is owned)', () => {
+    const groups = buildGroups({ ...input(cards), host: 'trade', ownedQuantity: () => 1 });
+    expect(groups.map((g) => g.id)).toEqual(['domain', 'cat', 'set']);
+    expect(groups.map((g) => g.label)).toEqual(['Domain', 'Type', 'Set']);
+    expect(searchButtons(groups).map((b) => b.label)).toEqual(['Domain', 'Type', 'Set', 'More']);
+  });
+
+  it('SEARCH-020 / SEARCH-023 / SEARCH-027 / SEARCH-040 the trade host matches Domain, Type and Set, AND across groups', () => {
+    const inp = { ...input(cards), host: 'trade' as const };
+    expect(names(inp, { domain: { values: ['Calm'], mode: 'any' } })).toEqual(['Lone Card']);
+    expect(names(inp, { cat: ['unit'] })).toEqual(['Ion Arc']);
+    expect(names(inp, { set: ['SFD'] })).toEqual(['Lone Card']);
+    expect(names(inp, { set: ['SFD'], cat: ['unit'] })).toEqual([]);
+    // Groups the host doesn't show are ignored (SEARCH-063), e.g. a Rarity left in the query.
+    expect(names(inp, { rarity: ['Rare'] })).toEqual(['Ion Arc', 'Lone Card']);
+  });
+});

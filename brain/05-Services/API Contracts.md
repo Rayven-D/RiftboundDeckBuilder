@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.55
+version: 1.56
 ---
 # API Contracts
 
@@ -802,6 +802,7 @@ No endpoint change. The screens use the H-880 callables and port, plus three por
 - **`TradeNotices`** (`core/trades/trade-notices.ts`, root, started by the account menu next to `TradesService`): the TRADE-110a sign-in notice (`TradeNoticeBody` via `MatSnackBar.openFromComponent`: icon, text, **View trades** → `/friends/trades` with focus to `#trades-tab`, **Dismiss**), once per signed-in session, and the TRADE-113 notices for the other party's accept / decline / counter / cancel (with **View** → the trade).
 - **Routes:** `/friends/trades/new` (query `with`, plus `card` + `ask` or `card` + `printing` + `count`, as H-860 wrote them), `/friends/trades/:tradeId/counter`, `/friends/trades/:tradeId`, all before `/friends/:uid`. The editor routes have a leave guard (TRADE-017).
 - **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery`, `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
+- **Pickers (H-864, TRADE-011, TRADE-012):** `TradePicker` (`pages/trades/trade-picker.ts`) is the `app-card-search` add mode with host `trade` over the side's results, one `SearchItem` per printing: `pickSearchItems(rows, catalog)` (id `pickId(r)` = `cardKey|copyKey`; `printings` = the result's own printing, empty for `u` or a printing the card data doesn't know; a card the card data doesn't know becomes an all-Unknown card with its name, so the name search still finds it). `TradePickerData` gained `catalog: Signal<CollectionCatalogView | null>` (the filters' data). The rows (`PickRow`), counts, locked-deck reasons and Add are unchanged; the polite "Added `<card>`." status is the first element in the dialog's content (`.pick-status`). `TRADE_TEXT.pickerSearch` / `pickerEmpty` are gone (the search's own label and empty states replace them).
 
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure
@@ -841,6 +842,10 @@ Not an endpoint: the pure query model every search host uses, and the `app-card-
 `web/src/app/shared/search/` (`card-search.ts` model, `search-sections.ts` layout, `card-search-bar.*` component,
 `card-filters-sheet.*` phone sheet). Built on the Collection host only; the deck editor (H-711) and the Wishlist add
 mode (H-728) reuse it unchanged.
+- **Hosts (`CardSearchHost`):** `collection`, `deck-editor`, `wishlist`, and **`trade`** (H-864, the SPEC-019 trade
+  pickers, brief H-830 §7.2; *default, proposed*, not yet named in SPEC-014): `HOST_GROUPS.trade = ['domain', 'cat',
+  'set']` (name search, Domain, Type, Set; no Owned, since everything listed is owned). The component's More button
+  still holds "Include rules text".
 - **Shapes (as built, differs from the SPEC-014 data contract in three places):** `CardFilters` is the filter part of
   `CardSearchQuery`; `CardSearchQuery = CardFilters & { text }` (the sort is the host's). (1) Every multi-select value is
   a **string token**, numbers too (`'2'`, `'7plus'`, `'_unknown'`), so one path reads, matches, chips and writes them.
@@ -1550,3 +1555,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.
 - v1.55 (2026-12-06, H-865, SPEC-018 FRND-068): no endpoint change. `FriendViews.clear()` runs on sign-out or an account
   switch only, not on the session restoring (null → uid); answers to calls made before a clear are dropped.
+- v1.56 (2026-12-06, H-864, SPEC-019 TRADE-011/012, SPEC-014): no endpoint change. Card search host `trade`
+  (`HOST_GROUPS.trade`: Domain, Type, Set); the trade pickers use it (`pickSearchItems`, `pickId`, `TradePickerData.catalog`).

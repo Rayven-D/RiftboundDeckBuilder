@@ -17,7 +17,7 @@ Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 
 - **Notices** (`core/trades/trade-notices.ts`): the sign-in notice with **View trades** and **Dismiss** (TRADE-110a) and the other party's accept / decline / counter / cancel notices with **View** (TRADE-113).
 
 ## Choices to confirm (default, proposed)
-1. The pickers are a name-search dialog (per printing, counts, locked reason, up to 60 shown, search narrows), not the brief's `app-card-search` add mode with filters (follow-up H-864).
+1. ~~The pickers are a name-search dialog~~ Replaced in **H-864**: the pickers are now the brief §7.2 `app-card-search` add mode (host `trade`: name search, Domain, Type, Set; Owned off) over the same per-printing rows (counts, locked-deck reason, Add keeps it open with the polite status). See "Pickers (H-864)" below.
 2. A Receiving line's maximum is the larger of what the friend's view shows and what the friend offered in this trade (`allowedReceive`); the server checks the real count.
 3. The sign-in notice is decided once, at the listener's first result; if the user is on `/friends/trades` then, it isn't shown later in that session.
 4. After a failed accept, **Counter** opens the counter screen with both sides cut to what can be sent now (a line at 0 dropped).
@@ -26,6 +26,16 @@ Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 
 7. The giver's lines on the trade page read "N available" (or "You have N available" when short).
 8. A round closed by the system reads e.g. "Round 1 · cancelled (you're no longer friends)".
 9. The One-sided tag uses the `redeem` (gift) icon.
+
+## Pickers (H-864)
+`pages/trades/trade-picker.ts` reuses `app-card-search` (`shared/search/card-search-bar.*`) and the SPEC-014 model (`buildGroups`, `matchItems`, `cardCountLine`) with a new host `trade` (`HOST_GROUPS.trade = ['domain', 'cat', 'set']`); nothing else in the shared search changed. Results stay one per printing (`pickSearchItems` in `shared/trades/trade-screen.ts`: a result's Set is its own printing; `u` is Unknown). Choices, *default, proposed*:
+1. The dialog is `large` (40rem) instead of `medium`, so the Domain / Type / Set / More buttons sit on one row; on phones `AppDialog` makes it the sheet and the filters are the search's Filters sheet.
+2. **More** stays (the shared bar always has it) and holds only "Include rules text".
+3. The name search is the SPEC-014 name match (CARD-038) only; the old picker also matched the printing text ("OGN-012"), which the Set filter now covers.
+4. 60 results at first and **Show more cards** for the next 60 (as the Wishlist add mode), instead of "Search to narrow the list".
+5. No sort control (the results keep name, then printing order).
+6. With no card data yet, the filter groups are hidden (SEARCH-004) and results are still listed and found by name.
+Screenshots: `brain/04-UI/screenshots/H-864/` (emulators, two accounts with the Small test set; `picker-sending-*` with a Set filter, the name search and an all-locked row, `picker-receiving-*` with a Set filter; 1440 and 390). The generated test catalog has no domains, so Domain is hidden there (SEARCH-004); it shows with real card data. The count line counts results, one per printing, with the word "cards" ("Showing 27 of 150 cards").
 
 ## Found while building
 - A cold load of a friend page could stay on the skeleton (FriendViews cleared views when the uid arrived late): fixed in H-865 at the cause. The trade screen's workaround (opening an emptied view again) is gone; it opens the friend's view once the uid is known and again after an account switch.

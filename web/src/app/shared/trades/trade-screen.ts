@@ -10,7 +10,10 @@
  * Wording is the spec's (*default, proposed* unless SPEC-019 says RJ approved it, e.g. the One-sided sentences).
  */
 import { TRADE_MAX_COUNT, TRADE_MAX_LINES, sortLines, swapEmptySide } from '@shared/trades';
+import { nameKey } from '../../core/cards/name-key';
 import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types';
+import type { CollectionCatalogView, PlayableCard } from '../../core/decks';
+import type { SearchItem } from '../search/card-search';
 import type { FriendView } from '../friends/friend-view';
 import { copiesOf, viewerSides, type EmptySide, type TradeLine, type TradeRow } from './trades';
 
@@ -126,8 +129,6 @@ export const TRADE_TEXT = {
   dismiss: 'Dismiss',
   deletedAccount: 'Deleted account',
   offline: "You're offline.",
-  pickerSearch: 'Search cards',
-  pickerEmpty: 'No cards match your search.',
   pickerNone: (whose: string) => `${whose} no cards to trade.`,
   add: 'Add',
   added: (card: string) => `Added ${card}.`,
@@ -377,6 +378,47 @@ export function friendCountText(c: PickCounts, friend: string): string {
 export function pickBlocked(c: PickCounts, side: Side, friend: string): string | null {
   if (c.available >= 1) return null;
   return side === 'give' ? `All ${c.owned} are in locked decks.` : `All in ${friend}'s locked decks.`;
+}
+
+/**
+ * H-864 (brief H-830 §7.2): a picker's results as the SPEC-014 search's base set, one item per printing (id
+ * `cardKey|copyKey`). The printing-level Set group reads the result's own printing; `u` (no printing) and a printing the
+ * card data doesn't know are Unknown (SEARCH-002, SEARCH-005). A card the card data doesn't know is kept with every
+ * field Unknown, so the name search still finds it by its name (*default, proposed*).
+ */
+export function pickSearchItems(
+  rows: readonly { cardKey: string; copyKey: string; name: string }[],
+  catalog: CollectionCatalogView | null,
+): SearchItem[] {
+  return rows.map((r) => {
+    const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
+    const printing = r.copyKey === 'u' ? undefined : catalog?.printings[r.copyKey];
+    return { id: pickId(r), card, printings: printing ? [printing] : [] };
+  });
+}
+
+/** The search item id of a picker result. */
+export const pickId = (r: { cardKey: string; copyKey: string }): string => `${r.cardKey}|${r.copyKey}`;
+
+function unknownCard(name: string): PlayableCard {
+  return {
+    cardKey: nameKey(name),
+    name,
+    type: '',
+    category: 'unknown',
+    domains: null,
+    isChampionUnit: null,
+    championTag: null,
+    isSignature: null,
+    isPreview: null,
+    stats: { energy: null, might: null, cost: null, power: null },
+    keywords: [],
+    tags: [],
+    text: '',
+    flavorText: null,
+    printingIds: [],
+    defaultPrintingId: '',
+  };
 }
 
 /** What the take order needs to know about your folders and decks (TRADE-091). */

@@ -12,9 +12,11 @@ import { provideRouter, type Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
 import type { PlacesView } from '../../../core/copies/types';
+import type { CollectionCatalogView, Printing } from '../../../core/decks';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../../core/friends/testing/fake-friends';
 import { FakeTradesRemote, withTrades } from '../../../core/trades/testing/fake-trades';
 import type { FriendView } from '../../../shared/friends/friend-view';
+import { fixtureCard } from '../../../shared/search/search-fixtures';
 import type { TakeOrderInfo } from '../../../shared/trades/trade-screen';
 import { TradeCards } from '../trade-cards';
 import { TradeDetailPage } from '../trade-detail';
@@ -117,6 +119,41 @@ export function ariView(): FriendView {
   } as unknown as FriendView;
 }
 
+const EMPTY_CATALOG: CollectionCatalogView = { catalogVersion: '', sets: [], cards: {}, printings: {} };
+
+/**
+ * H-864: card data for the harness's cards, so the pickers' Domain / Type / Set filters have values. Keyed as the
+ * harness keys them (`cardKey` = the name, copy key = the printing id); every attribute is an invented test value
+ * (SEARCH-007): Ion Arc Fury unit OGN, Lone Card Calm spell LON, Storm Caller Mind unit SGP, Lightning Rush Fury spell OGN.
+ */
+export function tradeCatalog(): CollectionCatalogView {
+  const cards = [
+    ['Ion Arc', 'OGN', '012', 'Fury', 'unit'],
+    ['Lone Card', 'LON', '001', 'Calm', 'spell'],
+    ['Storm Caller', 'SGP', '007', 'Mind', 'unit'],
+    ['Lightning Rush', 'OGN', '030', 'Fury', 'spell'],
+  ] as const;
+  const out: CollectionCatalogView = {
+    catalogVersion: 'fixture-trade-1',
+    sets: [
+      { code: 'OGN', name: 'Origins', setOrder: 1, releaseStatus: 'released', printingCount: 300 },
+      { code: 'SGP', name: 'Sample Grounds', setOrder: 2, releaseStatus: 'released', printingCount: 100 },
+      { code: 'LON', name: 'Lone Set', setOrder: 3, releaseStatus: 'released', printingCount: 10 },
+    ],
+    cards: {},
+    printings: {},
+  };
+  for (const [name, set, number, domain, category] of cards) {
+    const f = fixtureCard(name, { domains: [domain], category, type: category === 'unit' ? 'Unit' : 'Spell' }, [{ set, number }]);
+    const id = `${set}-${number}`;
+    const printing: Printing = { ...f.printings[0], printingId: id };
+    // Keyed by the harness's key; the card keeps its real `cardKey` (the name key), which the name search reads (CARD-038).
+    out.cards[name] = { ...f.card, printingIds: [id], defaultPrintingId: id };
+    out.printings[id] = printing;
+  }
+  return out;
+}
+
 export interface TradeTest {
   h: RouterTestingHarness;
   sync: FakeSync & ReturnType<typeof withTrades>;
@@ -137,6 +174,8 @@ export async function openTrade(
     prepare?: (t: { trades: FakeTradesRemote; friendsRemote: FakeFriendsRemote }) => void;
     /** H-865: a cold load: the gate is open from the sync log but the session (the uid) isn't restored yet. */
     coldLoad?: boolean;
+    /** H-864: the card data (default: none, so the pickers show no filter groups). */
+    catalog?: CollectionCatalogView;
   } = {},
 ): Promise<TradeTest> {
   const me = opts.me ?? 'uA';
@@ -150,7 +189,7 @@ export async function openTrade(
   const mine = opts.mine ?? (me === 'uA' ? ariMine() : beaMine());
   const cards = { places: signal<PlacesView | null>(mine.places), info: signal(mine.info) };
   const fakeCards = {
-    catalog: signal({}),
+    catalog: signal<CollectionCatalogView | null>(opts.catalog ?? EMPTY_CATALOG),
     catalogFailed: signal(false),
     mineLoaded: signal(true),
     places: cards.places,
