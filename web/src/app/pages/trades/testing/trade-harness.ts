@@ -130,7 +130,14 @@ export interface TradeTest {
 /** Sets up and opens `url` as `me` (uA = Ari, uB = Bea). */
 export async function openTrade(
   url: string,
-  opts: { me?: 'uA' | 'uB'; mine?: Mine; view?: FriendView; prepare?: (t: { trades: FakeTradesRemote; friendsRemote: FakeFriendsRemote }) => void } = {},
+  opts: {
+    me?: 'uA' | 'uB';
+    mine?: Mine;
+    view?: FriendView;
+    prepare?: (t: { trades: FakeTradesRemote; friendsRemote: FakeFriendsRemote }) => void;
+    /** H-865: a cold load: the gate is open from the sync log but the session (the uid) isn't restored yet. */
+    coldLoad?: boolean;
+  } = {},
 ): Promise<TradeTest> {
   const me = opts.me ?? 'uA';
   const friendsRemote = new FakeFriendsRemote();
@@ -138,7 +145,7 @@ export async function openTrade(
   friendsRemote.viewReply = () => ({ ok: true, view });
   const trades = new FakeTradesRemote();
   const log: string[] = [];
-  const sync = withTrades(fakeSync(friendsRemote, { username: me === 'uA' ? 'Ari' : 'Bea', uid: me }), trades, log);
+  const sync = withTrades(fakeSync(friendsRemote, { username: me === 'uA' ? 'Ari' : 'Bea', uid: opts.coldLoad ? null : me }), trades, log);
   opts.prepare?.({ trades, friendsRemote });
   const mine = opts.mine ?? (me === 'uA' ? ariMine() : beaMine());
   const cards = { places: signal<PlacesView | null>(mine.places), info: signal(mine.info) };

@@ -28,7 +28,7 @@ Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 
 9. The One-sided tag uses the `redeem` (gift) icon.
 
 ## Found while building
-- A cold load of a friend page can stay on the skeleton (FriendViews clears views when the uid arrives late): H-865. The trade screen opens an emptied view again, so it isn't affected.
+- A cold load of a friend page could stay on the skeleton (FriendViews cleared views when the uid arrived late): fixed in H-865 at the cause. The trade screen's workaround (opening an emptied view again) is gone; it opens the friend's view once the uid is known and again after an account switch.
 - On a cold load `TradesService.me()` is null at first, so the History read waits for it (it showed "Couldn't load your trade history" before).
 
 ## Screenshots

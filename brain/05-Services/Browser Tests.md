@@ -55,9 +55,12 @@ Name the test by its requirement ID.
 For flows that need real accounts and the server (friends, trades), there is a second config,
 `web/playwright.emulators.config.ts`, for files named `e2e/*.emu.ts` (the plain `npm run e2e` never picks them up).
 - **Run:** `cd web; npm run e2e:emulators` (JDK 21 first on PATH for the Firestore emulator). It builds `functions/`,
-  starts the Auth (9099), Firestore (8080) and Functions (5001) emulators with `emulators:exec` for the dev config's
-  project (`riftbound-deckbuilder`, so the dev build talks to them as it is), runs the tests and stops everything.
-  Playwright starts `ng serve --port 4320` (E2E_PORT); set E2E_BASE_URL to use a server already running instead.
+  starts the Auth (9099), Firestore (8080) and Functions (5001) emulators with `emulators:exec` for the project
+  `demo-rift-builder` (as `test:rules` and `test:functions`; a `demo-` id never reaches a real project), runs the tests
+  and stops everything. Playwright starts `ng serve --configuration emulators --port 4320` (E2E_PORT): the dev build
+  with `src/environments/environment.emulators.ts`, which only changes the project id to `demo-rift-builder`, so the
+  app's Auth email link, Firestore and Functions calls match the emulators (H-865). The test reads the same file.
+  Set E2E_BASE_URL to use a server already running instead (it must be built with that configuration).
   The emulator ports are shared with other sessions: if they are busy, wait.
 - **Browser:** Chromium's full browser (`channel: 'chromium'`). The default headless shell crashed the page right after
   the first sign-in sync on this PC (5 of 6 runs, 2026-12-06); the full browser never did.
@@ -66,8 +69,8 @@ For flows that need real accounts and the server (friends, trades), there is a s
   `oobCode`. Usernames, the Small test set, friend requests, the wishlist and the trade all go through the UI.
 - **Checks on the server:** the Firestore emulator REST API with `Authorization: Bearer owner` (rules skipped) reads
   `usernames/<name>` for the uid and `users/<uid>/state/collection` (`cards[cardKey].p[copyKey]`) for the counts.
-- **Navigate in the app, don't reload,** on friend pages: a cold load of `/friends/<uid>/…` can show an empty page,
-  because `FriendViews` clears its views when the session's uid arrives after the first load (H-865).
+- **Cold loads of friend pages work** since H-865: the test opens A's wishlist with a deep link
+  (`/friends/<uidA>/wishlist`), which checks FRND-068 on a real session restore.
 
 | Test (file in `web/e2e/`) | Checks |
 |---|---|

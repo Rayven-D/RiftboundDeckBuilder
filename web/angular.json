@@ -64,6 +64,17 @@
                 }
               ]
             },
+            "emulators": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.emulators.ts"
+                }
+              ]
+            },
             "preview": {
               "outputPath": "dist/web-preview",
               "budgets": [
@@ -94,6 +105,9 @@
             },
             "development": {
               "buildTarget": "web:build:development"
+            },
+            "emulators": {
+              "buildTarget": "web:build:emulators"
             }
           },
           "defaultConfiguration": "development"

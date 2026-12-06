@@ -3,6 +3,7 @@
  * the generated test catalog with the gate open and a fake `getFriendView`.
  */
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -99,12 +100,28 @@ let sync: FakeSync;
 let stores: BrowserStores;
 let notices: string[];
 let clipboard: string[];
+/** The sign-in gate (open from the sync log on a cold load; closed on sign-out). */
+let gateOpen: WritableSignal<boolean>;
 
-async function setup(path: string, opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean } = {}): Promise<RouterTestingHarness> {
+async function setup(
+  path: string,
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void> } = {},
+): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
+  if (opts.held) {
+    // The getFriendView answer waits for `held`.
+    const held = opts.held;
+    const answer = remote.friendView.bind(remote);
+    remote.friendView = async (u: string) => {
+      const r = answer(u);
+      await held;
+      return r;
+    };
+  }
   remote.emitFriends([]);
-  sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: 'uA' }), new FakeTradesRemote()); // H-834: the trade screen reads trades
+  // H-834: the trade screen reads trades. `uid: null` is a cold load: the gate is open from the sync log, the session not restored yet.
+  sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: opts.uid === undefined ? 'uA' : opts.uid }), new FakeTradesRemote());
   stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   if (opts.mine) {
     // The viewer owns 2 of A (any printing) and none of C.
@@ -125,7 +142,7 @@ async function setup(path: string, opts: { reply?: FakeFriendsRemote['viewReply'
       provideRouter(routes),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       provideTestStores(stores),
-      ...provideFakeFriends(sync),
+      ...provideFakeFriends(sync, (gateOpen = signal(true))),
       { provide: CardData, useValue: cardData },
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }), isMatched: () => false } },
     ],
@@ -256,7 +273,87 @@ describe('Friend space (SPEC-018, H-860)', () => {
     await settle(h);
     expect(viewCalls()).toBe(2);
     sync.uid.set(null);
+    gateOpen.set(false);
     await settle(h);
+    expect(views.state('uB')().view).toBeNull();
+  });
+
+  it('FRND-068 / H-865 cold load: the first getFriendView answer arrives, then the uid goes null → uid; the view stays and the page shows the cards of Zoë', async () => {
+    const h = await setup('/friends/uB/collection', { uid: null });
+    expect(viewCalls()).toBe(1);
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    sync.uid.set('uA'); // the session restores after the answer
+    await settle(h);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Zoë');
+    expect(txt(el(h).querySelector('h1'))).toContain('Zoë');
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    expect(el(h).querySelector('.friend-skeleton')).toBeNull();
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-068 / H-865 cold load: the uid goes null → uid while the first getFriendView call is in flight; its answer is kept and shown', async () => {
+    let release!: () => void;
+    const h = await setup('/friends/uB/collection', { uid: null, held: new Promise<void>((r) => (release = r)) });
+    const views = TestBed.inject(FriendViews);
+    expect(views.state('uB')().loading).toBe(true);
+    sync.uid.set('uA'); // the session restores while the call runs
+    await settle(h);
+    release();
+    await settle(h);
+    expect(views.state('uB')().view?.username).toBe('Zoë');
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-068 an account switch (uid A → B) clears every view; the page opens the view again for the new account', async () => {
+    const h = await setup('/friends/uB/collection');
+    expect(viewCalls()).toBe(1);
+    const views = TestBed.inject(FriendViews);
+    const seen: (string | null)[] = [];
+    remote.viewReply = () => {
+      seen.push(sync.uid());
+      return { ok: true, view: zoe() };
+    };
+    sync.uid.set('uC');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+    expect(seen).toEqual(['uC']);
+    expect(views.state('uB')().view?.username).toBe('Zoë');
+  });
+
+  it('FRND-068 an account switch (uid A → B) while a call is in flight: the answer for the old account is never stored under the new one', async () => {
+    const h = await setup('/friends/uB/collection');
+    const views = TestBed.inject(FriendViews);
+    const holds: (() => void)[] = [];
+    const answers = [{ ...zoe(), username: 'For A' }, { ...zoe(), username: 'For C' }];
+    let n = 0;
+    vi.spyOn(remote, 'friendView').mockImplementation(async () => {
+      const answer = answers[n++];
+      await new Promise<void>((r) => holds.push(r));
+      return { ok: true, view: answer };
+    });
+    void views.open('uB', true); // A's Refresh, held
+    await settle(h);
+    sync.uid.set('uC'); // the switch clears; the page opens again for C (held)
+    await settle(h);
+    expect(holds).toHaveLength(2);
+    holds[0](); // A's answer lands after the switch
+    await settle(h);
+    expect(views.state('uB')().view).toBeNull();
+    holds[1]();
+    await settle(h);
+    expect(views.state('uB')().view?.username).toBe('For C');
+    expect(txt(el(h).querySelector('h1'))).toContain('For C');
+  });
+
+  it('FRND-068 sign-out (uid → null) clears every view', async () => {
+    const h = await setup('/friends/uB/collection');
+    const views = TestBed.inject(FriendViews);
+    expect(views.state('uB')().view).not.toBeNull();
+    sync.uid.set(null);
+    gateOpen.set(false);
+    await settle(h);
+    expect(viewCalls()).toBe(1);
     expect(views.state('uB')().view).toBeNull();
   });
 

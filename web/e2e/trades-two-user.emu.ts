@@ -6,7 +6,7 @@
  * TRADE-113). Run with `npm run e2e:emulators` (playwright.emulators.config.ts); see brain/05-Services/Browser Tests.md.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { environment } from '../src/environments/environment.development';
+import { environment } from '../src/environments/environment.emulators';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -113,9 +113,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
     bAsked: await owned(uidB, ASKED.key, ASKED.copy),
   };
 
-  // TRADE-004 (b): B offers the card from A's wishlist (in-app navigation, so the friend view is open).
-  await b.locator('[data-list="friends"]').getByRole('link', { name: 'View' }).first().click();
-  await b.locator('.friend-tabs').getByRole('link', { name: 'Wishlist' }).click();
+  // TRADE-004 (b): B offers the card from A's wishlist. FRND-068 / H-865: a cold load (a deep link) of A's wishlist
+  // shows A's data once the session restores.
+  await b.goto(`/friends/${uidA}/wishlist`);
   await b.getByRole('link', { name: `Offer ${WISHED.name} to ${A.name}` }).click();
   await expect(b.getByRole('heading', { level: 1 })).toHaveText(`Trade with ${A.name}`);
   const sending = b.locator('.column').first();

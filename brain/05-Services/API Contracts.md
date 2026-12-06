@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.54
+version: 1.55
 ---
 # API Contracts
 
@@ -765,7 +765,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   - `wishlist: { id, cardKey, printingId, anyPrinting, want }[]`: entries of cards not hidden, newest first (`createdAt` desc, id). No `fromDecks`.
   - `partial`: a state document had another schema or didn't parse and was left out (FRND-064). `asOf`: server time, ISO.
 - **Hidden rules** reuse `shared/sharing.ts` (`hiddenSets`); `readSharing` fails closed (an entry that isn't exactly `{ h: false }` counts as hidden).
-- **Browser:** `FriendsRemote.friendView(uid)` → `FriendViewResult` (`{ ok: true, view }` | `FriendCallFailure` with `reason: FriendViewError | …`), never throws. `FriendViews` (`core/friends/friend-view.service.ts`, root): `state(uid)` signal `{ view, loading, error }`, `open(uid, force?)` (cached in memory 10 minutes, `FRIEND_VIEW_MAX_AGE_MS`; Refresh forces), `drop(uid)` (Remove friend; H-834 calls it after an accepted trade), `clear()` on sign-out or an account switch. Never stored in browser storage.
+- **Browser:** `FriendsRemote.friendView(uid)` → `FriendViewResult` (`{ ok: true, view }` | `FriendCallFailure` with `reason: FriendViewError | …`), never throws. `FriendViews` (`core/friends/friend-view.service.ts`, root): `state(uid)` signal `{ view, loading, error }`, `open(uid, force?)` (cached in memory 10 minutes, `FRIEND_VIEW_MAX_AGE_MS`; Refresh forces), `drop(uid)` (Remove friend; H-834 calls it after an accepted trade), `clear()` on sign-out (uid → null) or an account switch (uid A → B), not when the session restores on a cold load (null → uid, H-865); an answer to a call made before a `clear()` is never stored. Never stored in browser storage.
 - **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null)` → `{ count, first, owned }` (skips locked decks); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
 - **Routes:** `/friends/:uid` → `/friends/:uid/collection`; `/friends/:uid/collection`, `/decks`, `/decks/:deckId`, `/wishlist`; `/friends/trades/new` is a placeholder until H-834 (declared before `friends/:uid…`).
 - **Trade links** (for H-834's screen, `TRADE_NEW_PATH` = `/friends/trades/new`): header Trade `?with={uid}` (`tradeQuery`); card dialog Ask for this card `?with={uid}&card={cardKey}&ask={copyKey}` (`askQuery`); wishlist Trade `?with={uid}&card={cardKey}&printing={printingId}&count={n}` (`offerQuery`, n = min(want, your sendable copies)).
@@ -1548,3 +1548,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   bookkeeping, `shared/trade-rebase.ts` (`rebaseOnReceipt()` and the delta rules), the TRADE-107 unlock and notice.
 - v1.54 (2026-12-06, H-834, SPEC-019 0.1.5): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
   `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.
+- v1.55 (2026-12-06, H-865, SPEC-018 FRND-068): no endpoint change. `FriendViews.clear()` runs on sign-out or an account
+  switch only, not on the session restoring (null → uid); answers to calls made before a clear are dropped.

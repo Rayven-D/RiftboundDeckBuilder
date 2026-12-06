@@ -118,9 +118,12 @@ export class FriendSpacePage {
   constructor() {
     // FRND-021: the friends list gives the name before the view arrives and for "no longer friends".
     inject(DestroyRef).onDestroy(this.friends.watchList());
-    // FRND-068: open the view (cached for 10 minutes) whenever the friend changes and the gate is open.
+    // FRND-068: open the view (cached for 10 minutes) whenever the friend changes and the gate is open. The gate opens
+    // from the sync log before the session restores (H-865), so this runs with `sync.uid()` still null; it reads the uid
+    // too, so an account switch (which clears every view) opens the view again for the new account.
     effect(() => {
       const uid = this.uid();
+      this.sync.uid();
       if (!this.gate.open() || !this.hasUsername() || !uid) return;
       untracked(() => void this.views.open(uid));
     });

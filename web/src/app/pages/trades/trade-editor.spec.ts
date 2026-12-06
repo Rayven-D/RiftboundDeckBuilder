@@ -4,6 +4,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
 import type { TradeLine } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
@@ -365,6 +366,27 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     const before = t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
     await click(t, '.column-head .refresh');
     expect(t.friendsRemote.calls.filter((c) => c.name === 'friendView').length).toBe(before + 1);
+  });
+
+  it('FRND-068 / H-865 cold load: the friend view is opened once the session restores (uid null → uid) and kept; one getFriendView call', async () => {
+    const t = await openTrade(WISH_URL, { coldLoad: true });
+    const calls = () => t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
+    expect(calls()).toBe(0);
+    t.sync.uid.set('uA');
+    await settle(t.h);
+    expect(calls()).toBe(1);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Bea');
+    expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Bea');
+  });
+
+  it('FRND-068 an account switch on the trade screen opens the friend view again for the new account', async () => {
+    const t = await openTrade(WISH_URL);
+    const calls = () => t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
+    expect(calls()).toBe(1);
+    t.sync.uid.set('uC');
+    await settle(t.h);
+    expect(calls()).toBe(2);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Bea');
   });
 
   it('TRADE-003 no username: the username panel instead of the trade screen', async () => {

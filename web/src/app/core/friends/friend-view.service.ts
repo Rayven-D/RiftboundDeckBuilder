@@ -28,6 +28,9 @@ export function failureOf(r: Exclude<FriendViewResult, { ok: true }>): FriendVie
  * written to browser storage (not part of the SYNC-141 cache). Cleared on sign-out or an account switch, dropped on a
  * removal (FRND-023) and on `not-friends`; a reload starts empty. A view older than 10 minutes is fetched again when a
  * friend page opens; Refresh always fetches.
+ *
+ * H-865: the session restoring on a cold load (`sync.uid()` going from `null` to the uid) is not an account switch and
+ * keeps every view and any call in flight; only uid A → another uid, or uid → `null`, clears.
  */
 @Injectable({ providedIn: 'root' })
 export class FriendViews {
@@ -35,16 +38,19 @@ export class FriendViews {
   private readonly cache = new Map<string, { view: FriendView; at: number }>();
   private readonly states = new Map<string, WritableSignal<FriendViewState>>();
   private readonly running = new Map<string, Promise<void>>();
+  /** Bumped by every `clear()`: an answer to a call made before it belongs to the account before and is not kept. */
+  private epoch = 0;
   /** For tests: the clock. */
   now: () => number = () => Date.now();
 
   constructor() {
-    // FRND-068: sign-out (or another account signing in) clears every view.
-    let owner: string | null | undefined;
+    // FRND-068: sign-out (uid → null) or another account signing in (uid A → uid B) clears every view. The first uid
+    // arriving when the session restores (null → uid, H-865) is the same account the page has been loading for.
+    let owner: string | null = null;
     effect(() => {
       const uid = this.sync.uid();
       untracked(() => {
-        if (owner !== undefined && owner !== uid) this.clear();
+        if (owner !== null && owner !== uid) this.clear();
         owner = uid;
       });
     });
@@ -67,7 +73,9 @@ export class FriendViews {
     }
     const busy = this.running.get(uid);
     if (busy) return busy;
-    const run = this.fetch(uid).finally(() => this.running.delete(uid));
+    const run = this.fetch(uid).finally(() => {
+      if (this.running.get(uid) === run) this.running.delete(uid);
+    });
     this.running.set(uid, run);
     return run;
   }
@@ -78,8 +86,10 @@ export class FriendViews {
     this.states.get(uid)?.set(EMPTY);
   }
 
-  /** FRND-068: sign-out. */
+  /** FRND-068: sign-out or an account switch. */
   clear(): void {
+    this.epoch++;
+    this.running.clear(); // a call for the account before is not shared with the next one
     this.cache.clear();
     for (const s of this.states.values()) s.set(EMPTY);
   }
@@ -103,7 +113,7 @@ export class FriendViews {
       return;
     }
     s.set({ view: kept, loading: true, error: null });
-    const owner = this.sync.uid();
+    const epoch = this.epoch;
     let r: FriendViewResult;
     try {
       const remote = await this.sync.friendsRemote();
@@ -111,7 +121,8 @@ export class FriendViews {
     } catch {
       r = { ok: false, code: 'unknown' };
     }
-    if (this.sync.uid() !== owner) return; // signed out or switched while waiting: the answer is not for this user
+    // Signed out or switched account while waiting (`clear()` ran): the answer is not for this user, never stored.
+    if (this.epoch !== epoch) return;
     if (r.ok) {
       this.cache.set(uid, { view: r.view, at: this.now() });
       s.set({ view: r.view, loading: false, error: null });

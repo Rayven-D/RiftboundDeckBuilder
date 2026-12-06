@@ -25,5 +25,8 @@ Built from SPEC-018 FRND-050…070, SPEC-006 DECK-148 and the H-830 brief §5. N
 5. "N cards hidden" uses the spec text (FRND-053), not the brief's "by Ana".
 6. The Trade button on Friends-list rows stays hidden (`TRADES_BUILT` false) until H-834.
 
+## Later fixes
+- **H-865 (2026-12-06):** a cold load or deep link to `/friends/<uid>/…` could stay on the skeleton: `FriendViews` cleared every view when `sync.uid()` went from `null` (session not restored yet) to the uid, after the page's first `getFriendView` answer. Now only a real account switch (uid A → B) or sign-out (uid → `null`) clears (FRND-068); an answer to a call made before a clear is never stored, and the page also opens the view again after a switch.
+
 ## Screenshots
 `brain/04-UI/screenshots/H-860/`: `friend-collection-1440.png`, `friend-collection-390.png`, `friend-deck-detail-1440.png`, `friend-deck-detail-390.png`, `friend-wishlist-1440.png`, `friend-wishlist-390.png` (generated test data, the friend view faked in the browser, Firebase blocked).

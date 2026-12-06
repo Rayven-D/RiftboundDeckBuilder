@@ -165,14 +165,11 @@ export class TradeEditorPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(this.friends.watchList());
-    // The friend's visible collection (FRND-068: cached 10 minutes; Refresh forces).
-    // Opened again when the view is emptied while nothing is loading: on a cold load FriendViews clears every view once
-    // the account's uid arrives (FRND-068), which can land after this page's first open.
+    // The friend's visible collection (FRND-068: cached 10 minutes; Refresh forces). Opened once the account is known
+    // and again after an account switch (`me()` changes; FriendViews clears every view then).
     effect(() => {
       const uid = this.friendUid();
       if (!this.gate.open() || !this.me() || !uid) return;
-      const s = this.friendState();
-      if (s.view || s.loading || s.error) return;
       untracked(() => void this.views.open(uid));
     });
     // Counter: load and watch the trade (TRADE-115).
