@@ -227,7 +227,7 @@ describe('FRND-050…057 / FRND-062 what a friend sees', () => {
     expect(v.collection['kennen']).toBeUndefined();
   });
 
-  it('FRND-065 / AC 19 writes nothing; a shown-again tombstone (h: false) hides nothing', async () => {
+  it('FRND-065 writes nothing; a shown-again tombstone (h: false) hides nothing', async () => {
     const { a, b } = await pair();
     await seedB(b.uid);
     await db().collection('users').doc(b.uid).collection('state').doc('sharing').update({ hiddenDecks: { [JINX]: { h: false, t: 2 } } });

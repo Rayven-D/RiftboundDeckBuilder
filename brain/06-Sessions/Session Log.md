@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: H-862 friend view tests (builder, `claude/wizardly-bassi-41c318`)
+
+- Tests only, no code change: `friend-space.spec.ts` gains FRND-068 / FRND-023 removal from the Friends list row and from the friend page's More actions (cache dropped, the next open calls `getFriendView` again), FRND-070 (f) `DECK_LIMIT` and failed write (DECK-092 / DECK-093 messages, nothing created, pressable again) and FRND-070 (d) one write while saving.
+- `friend-view.test.ts`: "FRND-065 / AC 19 writes nothing…" renamed to "FRND-065 writes nothing…"; [[Cloud Functions]] says AC 19 / FRND-066 (read count, 8 + max(1, N)) is unchecked. [[Friend Pages Build H-860]] partial line fixed to "couldn't be shown."
+- Checks: lint pass; build OK; unit 160 files 2339/2339; test:functions 7 files 67/67 (JDK 21). Not pushed; board statuses untouched.
+
 ## 2026-12-05: H-860 the friend view (builder, `claude/wizardly-bassi-41c318`)
 
 - Built `buildFriendView()` / `readFriendViewInput()` in repo-root `shared/friend-view.ts` (reuses `shared/sharing.ts`), the `getFriendView` callable (own H-860 block in `functions/src/index.ts`), the `FriendViews` session cache, and read-only friend Collection, Decks, deck detail and Wishlist pages with Copy deck list, Add to my decks (DECK-148), Ask for this card, wishlist Trade links and a `/friends/trades/new` placeholder for H-834.

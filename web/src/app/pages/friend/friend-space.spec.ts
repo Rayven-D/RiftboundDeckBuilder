@@ -5,9 +5,10 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
 import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/friend-view';
@@ -15,6 +16,8 @@ import { routes } from '../../app.routes';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
+import { DECK_SAVE_TEXT } from '../../core/import/deck-import';
+import { DeckStoreError } from '../../core/storage/local-stores';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
@@ -147,6 +150,24 @@ const el = (h: RouterTestingHarness) => h.routeNativeElement as HTMLElement;
 const txt = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const viewCalls = () => remote.calls.filter((c) => c.name === 'friendView').length;
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement | null;
+
+/** Opens the deck's More actions menu and returns its Add to my decks item. */
+async function openAdd(h: RouterTestingHarness): Promise<HTMLButtonElement> {
+  document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  (el(h).querySelector('.deck-title-row button.more') as HTMLButtonElement).click();
+  await settle(h);
+  return Array.from(overlay()!.querySelectorAll('[mat-menu-item]'))[1] as HTMLButtonElement;
+}
+
+async function pressAdd(h: RouterTestingHarness): Promise<void> {
+  (await openAdd(h)).click();
+  await settle(h);
+}
+
+/** The confirmation dialog answers `answer` (Remove / Cancel). */
+function confirmDialogs(answer: boolean): void {
+  vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((() => ({ afterClosed: () => of(answer) })) as never);
+}
 
 /** FRND-058 / AC 15: none of the owner's edit controls. */
 function expectReadOnly(root: HTMLElement): void {
@@ -303,6 +324,104 @@ describe('Friend space (SPEC-018, H-860)', () => {
     add.click();
     await settle(h);
     expect(await stores.decks.list()).toHaveLength(0);
+  });
+
+  it('FRND-070 (f) / DECK-092 Add to my decks at the 200-deck limit: the DECK_LIMIT message, nothing created, pressable again', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new DeckStoreError('DECK_LIMIT'));
+    await pressAdd(h);
+    expect(notices).toEqual([DECK_SAVE_TEXT.limit]);
+    expect(notices[0]).toBe('You already have 200 decks, the most you can keep. Delete a deck to save this one.');
+    expect(await stores.decks.list()).toHaveLength(0);
+    // Pressable again: not aria-disabled or busy, and a second press writes.
+    const again = await openAdd(h);
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    expect(again.getAttribute('aria-busy')).toBeNull();
+    again.click();
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(await stores.decks.list()).toHaveLength(1);
+  });
+
+  it('FRND-070 (f) / DECK-093 Add to my decks when the write fails: "Couldn\'t save the deck. Nothing was saved. Try again.", nothing created, pressable again', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new Error('write failed'));
+    await pressAdd(h);
+    expect(notices).toEqual(["Couldn't save the deck. Nothing was saved. Try again."]);
+    expect(await stores.decks.list()).toHaveLength(0);
+    const again = await openAdd(h);
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    again.click();
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect((await stores.decks.list()).map((d) => d.name)).toEqual(['Open Deck (from Zoë)']);
+  });
+
+  it('FRND-070 (d) Add to my decks can\'t be pressed twice: one write while saving, the item busy and aria-disabled', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const real = stores.decks.create.bind(stores.decks);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const create = vi.spyOn(stores.decks, 'create').mockImplementation(async (d) => {
+      await gate;
+      return real(d);
+    });
+    const add = await openAdd(h);
+    add.click();
+    add.click(); // a double press on the same item
+    await settle(h);
+    const busy = await openAdd(h);
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+    busy.click(); // pressed again while the first write runs
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(1);
+    release();
+    await settle(h);
+    expect(await stores.decks.list()).toHaveLength(1);
+    expect(notices.filter((n) => n.startsWith('Added to your decks.'))).toHaveLength(1);
+    const after = await openAdd(h);
+    expect(after.getAttribute('aria-busy')).toBeNull();
+    expect(after.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('FRND-068 / FRND-023 removing the friend from the Friends list row drops the cached view; the next open calls getFriendView again', async () => {
+    const h = await setup('/friends/uB/collection');
+    expect(viewCalls()).toBe(1);
+    confirmDialogs(true);
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await h.navigateByUrl('/friends');
+    await settle(h);
+    // The Friends page sits inside FriendsGate; its row action is FriendsPage.remove(row, index).
+    const page = h.fixture.debugElement.query((d) => d.name === 'app-friends-page')?.componentInstance as {
+      remove(f: unknown, i: number): Promise<void>;
+    };
+    await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
+    await settle(h);
+    expect(remote.calls.filter((c) => c.name === 'remove')).toEqual([{ name: 'remove', arg: 'uB' }]);
+    expect(TestBed.inject(FriendViews).state('uB')().view).toBeNull();
+    expect(viewCalls()).toBe(1);
+    await h.navigateByUrl('/friends/uB/collection');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+  });
+
+  it('FRND-068 / FRND-023 / FRND-025 removing the friend from the friend page (More actions, Remove friend) drops the cached view; the next open calls getFriendView again', async () => {
+    const h = await setup('/friends/uB/decks');
+    expect(viewCalls()).toBe(1);
+    confirmDialogs(true);
+    (el(h).querySelector('.page-actions button.more') as HTMLButtonElement).click();
+    await settle(h);
+    const item = Array.from(overlay()!.querySelectorAll('[mat-menu-item]')).find((b) => txt(b) === 'Remove friend') as HTMLButtonElement;
+    item.click();
+    await settle(h);
+    expect(remote.calls.filter((c) => c.name === 'remove')).toEqual([{ name: 'remove', arg: 'uB' }]);
+    expect(TestBed.inject(FriendViews).state('uB')().view).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/friends');
+    expect(viewCalls()).toBe(1);
+    await h.navigateByUrl('/friends/uB/decks');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
   });
 
   it('FRND-055 / FRND-056 / AC 14 wishlist: Want N, "2 Owned by you" and Trade only where the viewer owns a sendable copy', async () => {
