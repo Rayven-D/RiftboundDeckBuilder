@@ -75,6 +75,7 @@ import type {
   LocksDoc,
   Ms,
   PullResult,
+  PulledReceipt,
   PushChanges,
   PushOutcome,
   RemoteErrorCode,
@@ -501,6 +502,20 @@ function writeDeck(d: DeckDoc): DocumentData {
 }
 
 /**
+ * H-881 (SPEC-019 TRADE-104 / TRADE-105): a trade receipt as the merge needs it (times in ms). The display fields stay
+ * in Firestore; the merge checks the shape (`validReceipt`).
+ */
+export function readReceipt(id: string, d: DocumentData): PulledReceipt {
+  return {
+    tradeId: typeof d['tradeId'] === 'string' ? d['tradeId'] : id,
+    stamp: d['stamp'],
+    syncedAt: fromTs(d['syncedAt']),
+    docs: Array.isArray(d['docs']) ? d['docs'] : [],
+    deltas: d['deltas'],
+  };
+}
+
+/**
  * SYNC-010: the state documents (v0.22: `folders`; v0.23: `wishlist`; H-833: `sharing`, SYNC-172), in SYNC-096 deletion
  * order after the account and the decks.
  */
@@ -596,6 +611,21 @@ export class FirestoreRemoteStore implements RemoteStore {
         result.decks[s.id] = deck;
         result.cursors.decks = Math.max(result.cursors.decks ?? 0, deck.syncedAt);
       }
+      // ---- H-881 (SPEC-019 TRADE-105): the receipts query, only after the state and deck queries returned, and only
+      // when they returned a document (no trade wrote since the cursors otherwise). A full read reads every receipt.
+      if (cursors === null || state.docs.length || decks.docs.length) {
+        const since = cursors === null ? null : (cursors.receipts ?? null);
+        const receiptCol = collection(this.db, 'users', uid, 'tradeReceipts');
+        const receipts = await getDocs(since !== null ? query(receiptCol, where('syncedAt', '>', toTs(since))) : receiptCol);
+        result.receipts = [];
+        result.cursors.receipts = since ?? 0;
+        for (const s of receipts.docs) {
+          const r = readReceipt(s.id, s.data());
+          result.receipts.push(r);
+          result.cursors.receipts = Math.max(result.cursors.receipts ?? 0, r.syncedAt);
+        }
+      }
+      // ---- end H-881 ----
       return result;
     } catch (e) {
       throw new RemoteError(remoteCode(e));

@@ -401,7 +401,7 @@ const olderFirst = (a: [string, PlanWishLive], b: [string, PlanWishLive]) =>
   a[1].createdAt - b[1].createdAt || cmp(a[0], b[0]);
 
 /** WISH-043: lowers `fromDecks` until Σ ≤ want, starting with the least recently updated deck; gone decks are dropped. */
-function capFromDecks(e: PlanWishLive, order: readonly string[], existing: ReadonlySet<string>): PlanWishLive {
+export function capFromDecks(e: PlanWishLive, order: readonly string[], existing: ReadonlySet<string>): PlanWishLive {
   const fromDecks: Record<string, number> = {};
   for (const [id, n] of Object.entries(e.fromDecks)) if (existing.has(id)) fromDecks[id] = n;
   let over = Object.values(fromDecks).reduce((s, n) => s + n, 0) - e.want;

@@ -2,7 +2,7 @@
 tags: [services, data, firestore, design]
 status: proposed
 as_of: 2026-12-04
-board: H-061, H-070, H-732, H-829
+board: H-061, H-070, H-732, H-829, H-881
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -236,6 +236,11 @@ counted as up to 1 read per created document (billing of `existsAfter()` is unve
 | +/− on collection entries | 0 | 1 per debounce window | |
 | Delete account and data | N + 4 | N + 4 deletes | well inside 20,000 deletes/day |
 
+**Trade receipts (H-881, SPEC-019 TRADE-105):** a pull whose `state` or `decks` query returned at least one document then
+queries `users/{uid}/tradeReceipts where syncedAt > receipts cursor` (every receipt on a full read): 1 read more (at least 1
+billed read, plus 1 per receipt). A pull that returned nothing stays at 2 reads. So the reopen and major-action rows above
+are 1 read higher whenever something changed, and a first sign-in is 4 reads (account, `state`, `decks`, receipts).
+
 Offline: the browser stores stay the source of truth. Each keeps a "not yet pushed" set and the last `syncedAt` cursor,
 so a closed tab with unsent changes pushes them on the next open. Firestore's persistent cache can queue writes as well,
 but correctness does not depend on it.
@@ -452,7 +457,9 @@ Owned by [[Trades]] (SPEC-019, written in parallel, H-835): shape, rules (readab
 functions) and the **composite index** for the "trades awaiting me" listener are specified there and go in
 `firestore.indexes.json` with that build. This note does not repeat them. Built in H-880: `trades/` and
 `users/{uid}/tradeReceipts/` rules, the two `trades` composite indexes, `history` and receipt `deltas` exempt from indexing,
-and TTL on `expireAt` for both (TRADE-057 picks TTL over a scheduled function).
+and TTL on `expireAt` for both (TRADE-057 picks TTL over a scheduled function). H-881: clients read their own receipts with
+the single-field `syncedAt` range query (TRADE-105, TRADE-161: no composite index) and rebase their pending edits on them
+(TRADE-106); see [[API Contracts]] "Trade receipts in the sync".
 
 ### Cost of the friend view (SPEC-018 FRND-066)
 `getFriendView` reads, per call: the caller's friend edge (1), the friend's account document (1), the friend's

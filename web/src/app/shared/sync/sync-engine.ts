@@ -13,6 +13,7 @@ import type {
 } from '../storage/records';
 import { GateState, gateState } from './gate';
 import { LocalSnapshot, MergeResult, mergePulled } from './merge';
+import { rebaseUnlockedLine } from './rebase';
 import type { NoticeKind } from './notice';
 import { COLLECTION_WARN_BYTES, PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
 import {
@@ -794,6 +795,8 @@ export class SyncEngine {
       result.log.cursors = {
         state: maxCursor(snap.log.cursors.state, pulled.cursors.state),
         decks: maxCursor(snap.log.cursors.decks, pulled.cursors.decks),
+        // SPEC-019 TRADE-105 (H-881): the receipts cursor moves only when the receipts query ran.
+        receipts: maxCursor(snap.log.cursors.receipts ?? null, pulled.cursors.receipts ?? null),
       };
       result.log.lastSyncAt = now;
       if (full) result.log.lastFullSyncAt = now;
@@ -1132,15 +1135,25 @@ export class SyncEngine {
    * lock record), when an area is unreadable (SYNC-033, COPY-104) or shown read-only (SYNC-046).
    */
   private async repairMerged(r: MergeResult, now: Ms): Promise<void> {
+    const notice = await this.runRepair(r, now);
+    // SPEC-019 TRADE-107 (H-881): the locked decks a trade left short, unlocked by the merge, are named in the COPY-065
+    // notice (or in a notice of their own when the repair had nothing to say).
+    const lines = (r.rebaseUnlocked ?? []).map(rebaseUnlockedLine).filter((l) => !notice?.includes(l));
+    const text = [notice, ...lines].filter((x): x is string => !!x).join(' ');
+    if (text) r.notices.push(text);
+  }
+
+  /** The COPY-065 repair itself; returns its notice. */
+  private async runRepair(r: MergeResult, now: Ms): Promise<string | null> {
     const hook = this.deps.repairAfterPull;
-    if (!hook) return;
+    if (!hook) return null;
     const readOnly = new Set([...this.readOnlyAreas, ...r.newerSchema]);
-    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return;
+    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return null;
     let input: RepairInput;
     try {
       const locks = await this.deps.local.locks.loadRaw();
-      if (locks && locks.schemaVersion !== 3) return;
-      if ((await this.deps.local.decks.unreadableIds()).length) return;
+      if (locks && locks.schemaVersion !== 3) return null;
+      if ((await this.deps.local.decks.unreadableIds()).length) return null;
       input = {
         collection: await this.deps.local.collection.load(),
         folders: await this.deps.local.folders.load(),
@@ -1148,11 +1161,11 @@ export class SyncEngine {
         locks: (locks as StoredDeckLocks | null) ?? null,
       };
     } catch {
-      return;
+      return null;
     }
     const out = await hook(input);
-    if (!out) return;
-    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return;
+    if (!out) return null;
+    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return null;
     let log = await this.loadLog();
     if (out.folders) {
       log = stampFolders(log, out.folders, now);
@@ -1168,7 +1181,7 @@ export class SyncEngine {
       await this.deps.local.locks.putRaw(out.locks);
     }
     await this.saveLog(log);
-    if (out.notice) r.notices.push(out.notice);
+    return out.notice ?? null;
   }
 
   private afterMerge(r: MergeResult): void {

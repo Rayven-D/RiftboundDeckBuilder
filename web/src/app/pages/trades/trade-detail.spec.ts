@@ -201,6 +201,24 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(t.notices.map((n) => n.text)).toEqual(['Trade declined.']);
   });
 
+  it('SPEC-019 AC 26 / TRADE-060 (8) / TRADE-064 a friendship edge gone: Accept is refused with "You can only trade with friends." and nothing changes, but Decline still closes the trade', async () => {
+    const t = await open(ac2(), 'uB');
+    t.trades.reply = (name, input) =>
+      name === 'accept'
+        ? { ok: false, code: 'failed-precondition', details: { reason: 'NOT_FRIENDS' } }
+        : { ok: true, value: { tradeId: input['tradeId'], revision: 1, status: 'declined' } };
+    await click(t, '.accept');
+    await click(t, 'app-confirm-dialog .confirm', true);
+    expect(txt(root(t.h).querySelector('.alert p'))).toBe('You can only trade with friends.');
+    expect(t.notices).toEqual([]);
+    expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
+    await click(t, '.decline');
+    await click(t, 'app-confirm-dialog .confirm', true);
+    expect(t.trades.calls.map((c) => c.name)).toEqual(['accept', 'decline']);
+    expect(t.trades.calls[1].input).toEqual({ tradeId: 'tradeAC2', expectedRevision: 1 });
+    expect(t.notices.map((n) => n.text)).toEqual(['Trade declined.']);
+  });
+
   it('TRADE-033 Decline\'s Cancel sends nothing', async () => {
     const t = await open(ac2(), 'uB');
     await click(t, '.decline');

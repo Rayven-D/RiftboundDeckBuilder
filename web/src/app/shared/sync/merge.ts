@@ -48,6 +48,7 @@ import {
   KNOWN_DOC_SCHEMA,
   LocksDoc,
   Ms,
+  PulledReceipt,
   SharingDoc,
   StoredSyncLog,
   TagsDoc,
@@ -74,6 +75,7 @@ import {
   validWishlistEntryId,
 } from './validate';
 import { combineDuplicates } from '../storage/wishlist-entries';
+import { finishRebase, rebasePulled } from './rebase';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
@@ -111,6 +113,8 @@ export interface PulledDocs {
   wishlist?: WishlistDoc;
   sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
+  /** SPEC-019 TRADE-105 (H-881): the trade receipts this pull read (absent: the receipts query didn't run). */
+  receipts?: PulledReceipt[];
   /** Every `decks` document was read (SYNC-045), so a missing one was purged (SYNC-044). */
   fullRead: boolean;
 }
@@ -141,6 +145,11 @@ export interface MergeResult {
   invalid: boolean;
   /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>'). */
   newerSchema: string[];
+  /**
+   * SPEC-019 TRADE-107 (H-881): names of the locked decks a trade left short, unlocked by this merge; the engine names
+   * them in the COPY-065 notice.
+   */
+  rebaseUnlocked?: string[];
 }
 
 export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
@@ -214,7 +223,20 @@ const sameDeck = (a: UserDeck, b: UserDeck) => {
   return canonicalJson(norm(a)) === canonicalJson(norm(b));
 };
 
+/**
+ * SPEC-019 TRADE-106 / TRADE-107 (H-881): the trade receipts are rebased first (`rebasePulled`: the device's value plus
+ * the trade's delta, stamped and pending, for every item a trade wrote that this device also changed), then the normal
+ * per-item merge runs on the rebased records, then the rebased records are written and the locked decks a trade left
+ * short are unlocked (`finishRebase`).
+ */
 export function mergePulled(input: MergeInput): MergeResult {
+  const pre = rebasePulled(input);
+  const result = mergeDocs({ ...input, local: pre.local, log: pre.log });
+  finishRebase(result, pre, input);
+  return result;
+}
+
+function mergeDocs(input: MergeInput): MergeResult {
   const { local, pulled, now, absentMeansDeleted } = input;
   const log = cloneLog(input.log);
   const result: MergeResult = { decksPut: [], decksDelete: [], log, notices: [], invalid: false, newerSchema: [] };

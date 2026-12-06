@@ -9,9 +9,21 @@ Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-3
 
 ## 2026-12-06: H-834 trade screens (builder, `claude/wizardly-bassi-41c318`)
 
-- Built the trade screen (new and counter), the trade page, the Trades tab and the trade notices on the H-880 back end; `TradesRemote` gains `watchTrade`, `history`, `getReceipt`. Notes: [[Trade Screens Build H-834]], [[API Contracts]] v1.53.
+- Built the trade screen (new and counter), the trade page, the Trades tab and the trade notices on the H-880 back end; `TradesRemote` gains `watchTrade`, `history`, `getReceipt`. Notes: [[Trade Screens Build H-834]], [[API Contracts]] v1.54.
 - First emulator e2e: `npm run e2e:emulators` (`web/playwright.emulators.config.ts`, `e2e/trades-two-user.emu.ts`) runs SPEC-019 AC 23 with two fresh accounts; passed. [[Browser Tests]] explains the setup.
 - Fixed on the way: History waited for nothing on a cold load; the trade screen re-opens an emptied friend view. Filed H-864 (picker filters) and H-865 (friend pages on a cold load).
+
+## 2026-12-06: H-883, H-886, H-887 trade sync in the specs (spec-writer, `claude/vibrant-bose-1ced42`)
+
+- [[Trades]] 0.1.5 (H-883): TRADE-001 and TRADE-060 (8) agree: the friendship check runs on propose, counter and accept only; decline and cancel can always close a pending trade (as built in H-880, *default, proposed*, Open question 17, new AC 26). Impacts list now says where each item stands.
+- [[Accounts and Sync]] 0.28 (H-886, H-887): the receipts query and cursor (SYNC-040, 045, 116, 120: a pull that returned a document is 1 read more, a pull with no changes stays 2; first sign-in 4, was 3; ACs 3, 4, 83, 84, 87, 94), `acceptTrade` server exceptions (SYNC-011, SYNC-018 (g)), receipt bookkeeping in the sync log (SYNC-030, Data contract), trade rebase in SYNC-041, SYNC-173 / 174 (a), new SYNC-175. Counts match `sync-engine-major.spec.ts` (3), `sync-engine-first-sign-in.spec.ts` (4, ≤ 16) and `test-data-ops.spec.ts` (9); tests not re-run here.
+- Same pass (L-014 gaps): [[Test Data]] 0.3.10 (Remove 9 reads), [[Wishlist]] 0.1.13 (trade arrival in WISH-070 / 075), [[Privacy Notice Draft]] 0.6.1 (trade retention sentence, needs RJ), ADR-0012 text sync; pins moved in SPEC-005, 015, 017, 018, 019, the Spec Index and ADR-0012. Builder item H-888 (a test for AC 26). Rows set to `verify`.
+
+## 2026-12-06: H-881 trade sync safety (builder, `claude/vibrant-bose-1ced42`)
+
+- SPEC-019 section H: the receipts pull with its own `receipts` cursor, after the state and deck queries and only when they returned a document (TRADE-105); `shared/trade-rebase.ts` `rebaseOnReceipt()` with cases (a) to (d) for cards, placements, deck copies and wishlist entries, run by `web/src/app/shared/sync/rebase.ts` before the per-item merge (TRADE-106); a locked deck a trade left short is unlocked and named in the COPY-065 notice (TRADE-107). [[API Contracts]] 1.53, [[Firestore Data Shape]] cost note.
+- Defaults, proposed: a document counts as handled only when the pull returns it with `syncedAt` at or after the receipt's; a document whose cursor had already passed the write (a log from before H-881) gets no delta; the `removed` flag is display data; TRADE-107 checks every deck a handled receipt took copies from, case (b) included.
+- Checks: web unit 2452/2452 (63 new), lint, build; `test:functions` 9 files, 98/98; `test:rules` 13 files, 115/115 (JDK 21). Three read-count pins moved by +1 for the receipts query (SPEC-010 AC 83 and SYNC-116 say 2 queries: a spec-writer follow-up).
 
 ## 2026-12-06: H-862 friend view tests (builder, `claude/wizardly-bassi-41c318`)
 

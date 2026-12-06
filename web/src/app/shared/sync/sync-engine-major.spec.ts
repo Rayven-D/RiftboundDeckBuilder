@@ -44,14 +44,15 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     db.resetCounts();
   });
 
-  it('SYNC-126 / SYNC-043 / SYNC-121 AC 83 a deck import save: local first, then with no timer an immediate pull (2 reads) before one deck set()', async () => {
+  it('SYNC-126 / SYNC-043 / SYNC-121 AC 83 a deck import save: local first, then with no timer an immediate pull (2 reads, plus the TRADE-105 receipts query) before one deck set()', async () => {
     const calls = spyRemote(d);
     const deck = await d.createDeck('Kennen Tempo', [card('hextech ray', 3)]);
     expect(await d.stores.decks.get(deck.id)).not.toBeNull(); // saved locally first
     d.engine.majorAction();
     await d.settle(); // no clock advance: no debounce timer involved
     expect(calls).toEqual(['pull', 'push']);
-    expect(db.reads).toBe(2);
+    // 2 before H-881: the pull returned a document, so SPEC-019 TRADE-105's receipts query (empty: 1 read) follows.
+    expect(db.reads).toBe(3);
     expect(db.writeLog).toEqual([[`users/uA/decks/${deck.id}`, 'set']]);
     expect(statusText(d.status)).toMatch(/^Synced · /);
     expect(d.engine.pendingCount()).toBe(0);

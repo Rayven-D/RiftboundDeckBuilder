@@ -74,7 +74,8 @@ describe('SyncEngine first sign-in, sign-out and the gate (SPEC-010 SYNC-009, H-
       expect(db.writes).toBe(1);
       expect(pushKeys(db)).toEqual([['account']]); // no batch flag, no state or decks change
       expect(db.pushLog[0].account?.create).toBe(true);
-      expect(db.reads).toBe(3);
+      // 3 before H-881: a full read also reads every trade receipt (SPEC-019 TRADE-105; empty: 1 read).
+      expect(db.reads).toBe(4);
       expect([...db.docs.keys()]).toEqual(['users/uA']);
       expect(laptop.notices).toEqual([MESSAGES.signedIn]); // H-145 only; no Combine, no upload notice
       const log = await laptop.log();
