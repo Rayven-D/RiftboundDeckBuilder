@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-05: H-860 the friend view (builder, `claude/wizardly-bassi-41c318`)
+
+- Built `buildFriendView()` / `readFriendViewInput()` in repo-root `shared/friend-view.ts` (reuses `shared/sharing.ts`), the `getFriendView` callable (own H-860 block in `functions/src/index.ts`), the `FriendViews` session cache, and read-only friend Collection, Decks, deck detail and Wishlist pages with Copy deck list, Add to my decks (DECK-148), Ask for this card, wishlist Trade links and a `/friends/trades/new` placeholder for H-834.
+- Choices (default, proposed): see [[Friend Pages Build H-860]]; getFriendView reads 8 + N documents (spec 7 + N, plus the caller's username check).
+- Checks: see the H-860 report (lint, build, unit, functions on the emulators with JDK 21). Screenshots: `brain/04-UI/screenshots/H-860/`. Not pushed; H-860 not set to done.
+
 ## 2026-12-05: H-833 owner-side hiding and Collection Select mode (builder, `claude/competent-neumann-676854`)
 
 - Built `users/{uid}/state/sharing` end to end (store, sync area with tombstones, merge, push by FieldPath, rules in a separate H-833 block, index exemptions), pure helpers in repo-root `shared/sharing.ts`, Hide from friends on decks, folders and cards (card dialog, card-level) with Undo and owner marks, and Collection Select mode (Hide / Show, Move to…, Remove from collection as one write set).

@@ -46,6 +46,11 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Tests:** `functions/test/friends.test.ts` (17 cases by FRND id: ACs 1 to 6, 8, 20; limits seeded with the Admin SDK). Rules and the browser listeners: `web/rules-tests/friends.test.ts`.
 - **Deploy order:** `firebase deploy --only functions,firestore:rules`, then the web build. SYNC-174: no build that lets users send a request may reach production until RJ approves the privacy notice 0.6 text.
 
+## Friend view (H-860, SPEC-018 FRND-060…066)
+- **Callable** `getFriendView` in `functions/src/friend-view.ts`, exported from `index.ts` in its own H-860 block. It reads the caller's account, the edge, the friend's account and five state documents in one `getAll`, plus one `where('deletedAt', '==', null)` query on the friend's decks; then `readFriendViewInput` and `buildFriendView` from repo-root `shared/friend-view.ts`. Read-only; contract in [[API Contracts]] "Friend view".
+- `plain()` turns Firestore `Timestamp`s into ms before the shared reader runs. An unreadable sharing document refuses the call (`unavailable` / `sharing-unreadable`) instead of sending anything.
+- **Tests:** `functions/test/friend-view.test.ts` (16 cases by FRND id: the checks and codes, hidden decks / folders / cards never in the response body, lock state, wishlist, partial, Remove friend then `not-friends`).
+
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
 - The emulator warns when the global Node differs from 22 and runs on the host Node; fine for tests.

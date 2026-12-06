@@ -73,4 +73,5 @@ checks, shortfalls, `computeDeckOwnership()` and `summarizeDeck()`. Types and no
 - [[Collection Import Review H-270]]: review of the owned-cards import review step, confirmations and Undo (code-level; visual pass H-697).
 - [[Scrolling Guidance H-173]]: scrolling rules, targets and acceptance points for every card and deck list (measurements H-696).
 - [[Friends Page Build H-832]]: the Friends nav item, badge, phone menu entry and the /friends page as built (needs RJ's review).
+- [[Friend Pages Build H-860]]: a friend's read-only Collection, Decks, deck detail and Wishlist pages as built (needs RJ's review).
 - [[Critique H-685]]: quick look at the H-188 Collection changes and H-753 rail motion (1440 and 390).
