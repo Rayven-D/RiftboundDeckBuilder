@@ -20,6 +20,10 @@ import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
 import { Icon, IconName } from './shared/icon';
 import { startScopedTransition } from './shared/scoped-transition';
+// ---- H-832 friends (SPEC-018 FRND-002, FRND-003) ----
+import { AttentionBadge } from './shared/attention-badge';
+import { FriendsBadge } from './core/friends/friends-badge';
+// ---- end H-832 ----
 
 /** Redesign B: the device's sidebar choice (like `device-theme`: outside the `rift.` cache, never synced). */
 export const SIDEBAR_KEY = 'device-sidebar';
@@ -34,6 +38,7 @@ const SECTIONS: Record<string, string> = {
   decks: 'Decks',
   collection: 'Collection',
   wishlist: 'Wishlist',
+  friends: 'Friends', // H-832 (FRND-001)
   tournaments: 'Tournaments',
   changelog: "What's new",
   privacy: 'Privacy notice',
@@ -46,13 +51,15 @@ interface NavItem {
   /** Redesign B: every sidebar item has an icon (outlined; `activeIcon` when active). */
   icon: IconName;
   activeIcon?: IconName;
+  /** H-832 (FRND-003): the item carries the Friends attention badge. */
+  badge?: boolean;
 }
 
 type TabItem = NavItem;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip, AttentionBadge],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' },
@@ -102,8 +109,19 @@ export class App {
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist, before Tournaments; on phones it is in the account menu instead.
+    { path: '/friends', label: 'Friends', icon: 'group', badge: true },
     { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
   ];
+
+  // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
+  protected readonly friendsBadge = inject(FriendsBadge);
+  /** FRND-002 (a): the rail tooltip ("Friends · 3 waiting" while the badge shows). */
+  protected navTooltip(item: NavItem): string {
+    const n = item.badge ? this.friendsBadge.count() : 0;
+    return n >= 1 ? `${item.label} · ${n} waiting` : item.label;
+  }
+  // ---- end H-832 ----
 
   /**
    * Phone bottom bar (RJ, 2026-11-24; SYNC-150: no Import), each an icon over its label. The fourth item, the
@@ -150,6 +168,20 @@ export class App {
     const section = SECTIONS[segments[0]];
     if (!section) return [home];
     const crumbs = [home, { label: section, path: '/' + segments[0] }];
+    // H-860 FRND-001: a friend's pages read "Home › Friends › {name} › Collection" (or the deck's name); the title is
+    // "{name} · {page} · Rift Builder", so its parts are the trail (the uid never shows).
+    if (segments[0] === 'friends' && segments.length > 2 && segments[1] !== 'trades') {
+      const parts = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').split(' · ').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        crumbs.push({ label: parts[0], path: `/friends/${segments[1]}/collection` });
+        crumbs.push({ label: parts.slice(1).join(' · '), path: this.url() });
+        return crumbs;
+      }
+    }
+    // H-834 (brief H-830 §3): the trade screens read "Home › Friends › Trades › New trade" (or "Trade with Ana").
+    if (segments[0] === 'friends' && segments[1] === 'trades' && segments.length > 2) {
+      crumbs.push({ label: 'Trades', path: '/friends/trades' });
+    }
     if (segments.length > 1) {
       const page = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').trim();
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });

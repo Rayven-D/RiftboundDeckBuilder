@@ -1,0 +1,289 @@
+// SPEC-019 (H-834), Brief H-830 §7: the trade screen and the trade page. Existing tokens only.
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+
+  @media (min-width: 64rem) {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-5);
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-self: stretch;
+  min-height: 40px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+}
+
+.help,
+.empty-col,
+.nothing-line {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.nothing-line,
+.offline-line,
+.live-alert p,
+.review-msg,
+.alert p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  app-icon {
+    flex: none;
+    font-size: 20px;
+  }
+}
+
+.nothing-line {
+  align-self: stretch;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-md);
+
+  app-icon {
+    color: var(--color-accent-text);
+  }
+}
+
+.add-cards app-icon {
+  font-size: 18px;
+  margin-inline-end: var(--space-1);
+}
+
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+button[aria-disabled='true'],
+a[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+.lines {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .art {
+    flex: none;
+    width: 40px;
+  }
+
+  &.short .name {
+    color: var(--color-warning-text, var(--color-warning));
+  }
+}
+
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  .name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .meta,
+  .help {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    &.warn {
+      color: var(--color-warning-text, var(--color-warning));
+    }
+  }
+}
+
+.short-icon {
+  margin-inline-end: var(--space-1);
+  color: var(--color-warning-text, var(--color-warning));
+  vertical-align: -0.15em;
+}
+
+.change-tag {
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+
+  output {
+    min-width: 2ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+}
+
+.trade-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+
+  // Brief §7.1: below 64rem a sticky bar above the tab bar.
+  @media (max-width: 63.99rem) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-inline: calc(-1 * var(--content-gutter));
+    padding: var(--space-3) var(--content-gutter);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+  }
+
+  // Phones: above the tab bar.
+  @media (max-width: 40rem) {
+    bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
+  }
+}
+
+.bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+
+  .totals {
+    margin-inline-end: auto;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.review-msg {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.offline-line {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+
+  app-icon {
+    color: var(--color-warning, var(--color-text-muted));
+  }
+}
+
+.live-alert,
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warning, var(--color-border-strong));
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+
+  p {
+    flex: 1 1 16rem;
+    margin: 0;
+  }
+
+  app-icon {
+    color: var(--color-warning-text, var(--color-warning));
+  }
+
+  &:focus {
+    outline: 2px solid var(--color-focus, var(--color-accent));
+    outline-offset: 2px;
+  }
+}
+
+.loading {
+  color: var(--color-text-muted);
+}
+
+// TRADE-014a: the One-sided tag (gift icon + text, never colour alone).
+.one-sided-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+
+  app-icon {
+    color: var(--color-accent-text);
+  }
+}

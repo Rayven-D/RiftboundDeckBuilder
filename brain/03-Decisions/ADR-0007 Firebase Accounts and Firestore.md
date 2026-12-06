@@ -2,7 +2,7 @@
 tags: [adr, hosting, data]
 status: accepted
 date: 2026-11-23
-amendment: "2026-11-24 account required to import: accepted by RJ 2026-11-24 (H-080); 2026-11-24 account-only, local-only mode dropped: accepted by RJ 2026-11-24 (H-171)"
+amendment: "2026-11-24 account required to import: accepted by RJ 2026-11-24 (H-080); 2026-11-24 account-only, local-only mode dropped: accepted by RJ 2026-11-24 (H-171); 2026-12-04 Blaze and Cloud Functions: see ADR-0012 (H-829)"
 ---
 # ADR-0007: Firebase for Accounts and Saved Data (Firestore)
 
@@ -17,6 +17,9 @@ counts, tags, deck lists); card images stay as URLs to Riot's CDN, so no file st
 ## Options
 1. **Firebase Auth + Cloud Firestore**, called straight from the browser, with security rules for
    per-user access. No server; fits the free Spark plan at our size.
+   *(Amended 2026-12-04 by [[ADR-0012 Cloud Functions and Friends]]: the project is on Blaze and uses callable
+   Cloud Functions for usernames, friends, the friend view and trades; the "no server, Spark" part no longer holds.
+   The text here is kept as the 2026-11-23 record.)*
 2. **AWS Cognito + DynamoDB** behind AppSync or Lambda: more pieces, a second account and bill,
    same cost at our size.
 3. **Keep browser storage only**: no accounts, no sync.

@@ -118,6 +118,10 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/sharing.service';
+import { HiddenBadge } from '../../shared/deck/hidden-badge';
+import { isDeckHidden } from '@shared/sharing';
+import type { StoredSharing } from '../../shared/storage/records';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
@@ -233,6 +237,7 @@ function localToday(): string {
     MatMenuTrigger,
     MatDivider,
     DeckStatsCompact,
+    HiddenBadge,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
@@ -273,6 +278,15 @@ export class DeckDetail {
   private readonly copiesService = inject(Copies);
   private readonly fillNotices = inject(FillNotices);
   private readonly wishlist = inject(Wishlist);
+  /** H-833 (SPEC-018 FRND-041): the owner's hide settings; null until read (or unreadable: nothing shown as hidden). */
+  private readonly sharingService = inject(Sharing);
+  private readonly sharing = signal<StoredSharing | null>(null);
+  protected readonly sharingText = SHARING_TEXT;
+  /** FRND-041: this deck is hidden from friends (independent of the lock, FRND-044). */
+  protected readonly deckHidden = computed(() => {
+    const d = this.loaded();
+    return !!d && isDeckHidden(this.sharing(), d.deck.id);
+  });
   /** A second press while the write runs does nothing. */
   private wishlistBusy = false;
 
@@ -459,7 +473,13 @@ export class DeckDetail {
     this.deckLocks.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     // H-722: an auto-fill, Fill, Move here or Undo this tab wrote (COPY-025: the fill changes at once, OWN-070).
     this.copiesService.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
+    // H-833: a hide or show (this tab) or a pull / another tab (storage event) re-reads the hide settings.
+    this.sharingService.changed.pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    addEventListener('storage', this.onSharingStorage);
+    this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    void this.readSharing();
     this.destroyRef.onDestroy(() => {
+      removeEventListener('storage', this.onSharingStorage);
       this.destroyed = true;
       this.stopHold();
       clearTimeout(this.jumpTimer);
@@ -1119,6 +1139,8 @@ export class DeckDetail {
       return;
     }
     this.scheduleReload(); // the shared lines of this deck change too
+    // H-833 FRND-045 (d): a Duplicate of a hidden deck starts hidden (no notice of its own).
+    if (this.deckHidden()) await this.sharingService.set('deck', [copy.id], true);
     // COPY-038 / OWN-146: the copy holds no placements and takes its own free copies; the notice keeps Open, adds Undo.
     const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', copy.id]) };
     await this.fillNotices.afterWrite(copy.id, DETAIL_TEXT.duplicated, open);
@@ -1224,9 +1246,13 @@ export class DeckDetail {
     const ref = this.snackBar.open(DETAIL_TEXT.deleted, DETAIL_TEXT.undo, { duration: DELETE_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo and closes its notice.
     const ended = pin.ended.subscribe(() => ref.dismiss());
-    ref.afterDismissed().subscribe(() => {
+    const sharing = this.sharingService;
+    ref.afterDismissed().subscribe(({ dismissedByAction }) => {
       ended.unsubscribe();
       copies.releaseDeleted(removed.id);
+      // H-833 FRND-045 (a): the delete is final once the Undo window ends: the deck's hide entry becomes a tombstone,
+      // pushed with the deck tombstone (both wait for the window); an Undo keeps it hidden.
+      if (!dismissedByAction && pin.valid()) void sharing.forget('deck', removed.id, pin.stores);
     });
     ref.onAction().subscribe(async () => {
       if (!pin.valid()) return;
@@ -1238,6 +1264,34 @@ export class DeckDetail {
         this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
       }
     });
+  }
+
+  // ---- H-833 Hide from friends (SPEC-018 FRND-041, FRND-044…046)
+  private readonly onSharingStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === STORAGE_KEYS.sharing) void this.readSharing();
+  };
+
+  private async readSharing(): Promise<void> {
+    const s = await this.sharingService.load();
+    if (!this.destroyed) this.sharing.set(s === 'unreadable' ? null : s);
+  }
+
+  /**
+   * FRND-041: More actions → Hide from friends / Show to friends, on every deck (locked, read-only and tournament decks
+   * too). Never locks, unlocks or moves anything (FRND-044). Notice with Undo, 6 s (FRND-046).
+   */
+  protected async toggleHidden(): Promise<void> {
+    const d = this.loaded();
+    if (!d) return;
+    const r = await this.sharingService.set('deck', [d.deck.id], !this.deckHidden());
+    if (r.status === 'unavailable') return void this.snackBar.open(r.reason, 'OK', noticeOptions('error'));
+    if (r.status !== 'done' || !r.changed.length) return;
+    const ref = this.snackBar.open(this.sharingService.notice(r, false), SHARING_TEXT.undo, {
+      duration: SHARING_UNDO_MS,
+      politeness: 'polite',
+      ...NOTICE_POSITION,
+    });
+    ref.onAction().subscribe(() => void this.sharingService.undo(r.undo));
   }
 
   /** `app-lock-actions` saved a change: recompute (DeckLocks.changed does the same; the reload is coalesced). */

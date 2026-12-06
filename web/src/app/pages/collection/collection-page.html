@@ -21,6 +21,9 @@
         <span class="phone-tools">
           @if (place().kind !== 'master') {
             <ng-container [ngTemplateOutlet]="placeTools" />
+          } @else {
+            <!-- H-833 COLL-118 (d): Select mode in Master collection too. -->
+            <ng-container [ngTemplateOutlet]="selectButton" />
           }
           <!-- COLL-094 (j): with COLL-074 withdrawn the phone More menu held only Export CSV; one icon button now. -->
           <button matIconButton type="button" class="more" aria-label="Export CSV" (click)="exportCsv()">
@@ -28,6 +31,10 @@
           </button>
         </span>
       } @else {
+        @if (place().kind === 'master') {
+          <!-- H-833 COLL-118 (d): Master has no place header, so its Select sits with Export CSV. -->
+          <ng-container [ngTemplateOutlet]="selectButton" />
+        }
         <button
           type="button"
           class="button button--outlined"
@@ -80,12 +87,23 @@
 
 <!-- COLL-113 / COLL-118: a place's tools (Select, the folder's ⋮) and its status lines; the place header shows them
      from 40rem, the phone heading row and count line below 40rem (COLL-121). -->
-<ng-template #placeTools>
+<!-- COLL-118 (a) v0.24 (H-833): Select / Done; on phones the icon alone while off, "Done" while on. -->
+<ng-template #selectButton>
   @if (canSelect()) {
-    <button matButton type="button" class="select-button" [attr.aria-pressed]="selecting()" [attr.aria-label]="isPhone() ? 'Select cards' : null" (click)="toggleSelecting()">
-      <app-icon name="checklist" />@if (!isPhone()) {Select}
+    <button
+      matButton
+      type="button"
+      class="select-button"
+      [attr.aria-pressed]="selecting()"
+      [attr.aria-label]="isPhone() && !selecting() ? 'Select cards' : null"
+      (click)="toggleSelecting()"
+    >
+      <app-icon name="checklist" />@if (!isPhone() || selecting()) {<span>{{ selecting() ? selectText.done : selectText.select }}</span>}
     </button>
   }
+</ng-template>
+<ng-template #placeTools>
+  <ng-container [ngTemplateOutlet]="selectButton" />
   @if (currentFolder(); as f) {
     <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
       <app-icon name="more_vert" />
@@ -95,6 +113,10 @@
       <button mat-menu-item type="button" (click)="editFolder()">Change icon</button>
       <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="f.useForDecks" (click)="toggleUseForDecks()">
         <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
+      </button>
+      <!-- H-833 FRND-042: Hide from friends / Show to friends (Card Inbox has no ⋮, so it can't be hidden). -->
+      <button mat-menu-item type="button" [attr.title]="folderHidden() ? null : sharingText.folderHelp" (click)="toggleFolderHidden()">
+        <span class="menu-row"><app-icon [name]="folderHidden() ? 'visibility' : 'visibility_off'" class="menu-icon" />{{ folderHidden() ? sharingText.showAction : sharingText.hideAction }}</span>
       </button>
       <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>
     </mat-menu>
@@ -110,6 +132,10 @@
       } @else {
         <span class="deck-status"><app-icon name="block" />Not used for decks</span>
       }
+      @if (folderHidden()) {
+        <!-- H-833 FRND-042: the place header shows the hidden mark too. -->
+        · <span class="deck-status"><app-icon name="visibility_off" />Hidden from friends</span>
+      }
     }
   </p>
   @if (tagLine(); as line) {
@@ -122,7 +148,7 @@
 
 <!-- COLL-094 (a), (b), (f): only with the list shown (not loading, empty or on a banner); right after the header, so
      Tab reaches it before the toolbar. -->
-@if (phase() === 'ready' && !guest()) {
+@if (phase() === 'ready' && !guest() && !selecting()) {
   <!-- H-679: imports stay sign-in only, so no floating button with guest test data. -->
   <app-page-fab label="Add to your collection" icon="add" (pressed)="openImport()" />
 }
@@ -314,16 +340,6 @@
       </button>
     </div>
   }
-  @if (selecting()) {
-    <!-- COLL-118 (Brief H-707 §10): the selection bar. -->
-    <div class="selection-bar">
-      <span role="status" aria-live="polite">{{ selectionText() }}</span>
-      <span class="selection-actions">
-        <button matButton type="button" (click)="toggleSelecting()">Cancel</button>
-        <button matButton="filled" type="button" [attr.aria-disabled]="selected().size === 0 ? 'true' : null" (click)="selected().size > 0 && openMoveMany()">Move to…</button>
-      </span>
-    </div>
-  }
 
   @if (phase() === 'loading') {
     <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts). -->
@@ -395,6 +411,7 @@
                 [band]="bandOf(tile.entryId)"
                 [selecting]="selecting()"
                 [selected]="selected().has(tile.entryId)"
+                [hiddenFromFriends]="hidden().cards.has(tile.cardKey)"
                 (open)="onTile(tile.entryId)"
               />
             }
@@ -402,6 +419,88 @@
         </cdk-virtual-scroll-viewport>
       }
     </div>
+
+    @if (selecting()) {
+      <!-- COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): sticky at the bottom (above the tab bar on phones). Disabled
+           actions are disabledInteractive (focusable, aria-disabled) with the reason as tooltip and description, never silent. -->
+      <div class="selection-bar" [class.selection-bar--phone]="isPhone()">
+        <span class="selection-count" role="status" aria-live="polite">{{ selectionText() }}</span>
+        <span class="selection-actions">
+          <button matButton type="button" (click)="toggleSelecting()">{{ selectText.cancel }}</button>
+          @if (isPhone()) {
+            <button
+              matIconButton
+              type="button"
+              class="bar-icon"
+              [attr.aria-label]="bulkHideAction() === 'hide' ? sharingText.hideAction : sharingText.showAction"
+              [disabled]="!!hideReason() || selectBusy()"
+              disabledInteractive
+              [attr.aria-describedby]="hideReason() ? 'sel-hide-reason' : null"
+              [attr.title]="hideReason()"
+              (click)="bulkHide()"
+            >
+              <app-icon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />
+            </button>
+          } @else {
+            <button
+              matButton="outlined"
+              type="button"
+              [disabled]="!!hideReason() || selectBusy()"
+              disabledInteractive
+              [attr.aria-describedby]="hideReason() ? 'sel-hide-reason' : null"
+              [attr.title]="hideReason()"
+              (click)="bulkHide()"
+            >
+              <app-icon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />{{
+                bulkHideAction() === 'hide' ? sharingText.hideAction : sharingText.showAction
+              }}
+            </button>
+          }
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="!!moveReason() || selectBusy()"
+              disabledInteractive
+            [attr.aria-describedby]="moveReason() ? 'sel-move-reason' : null"
+            [attr.title]="moveReason()"
+            (click)="openMoveMany()"
+          >
+            {{ selectText.moveTo }}
+          </button>
+          @if (isPhone()) {
+            <button
+              matIconButton
+              type="button"
+              class="bar-icon danger"
+              [attr.aria-label]="selectText.remove"
+              [disabled]="!!removeReason() || selectBusy()"
+              disabledInteractive
+              [attr.aria-describedby]="removeReason() ? 'sel-remove-reason' : null"
+              [attr.title]="removeReason()"
+              (click)="removeMany()"
+            >
+              <app-icon name="delete" />
+            </button>
+          } @else {
+            <button
+              matButton
+              type="button"
+              class="danger"
+              [disabled]="!!removeReason() || selectBusy()"
+              disabledInteractive
+              [attr.aria-describedby]="removeReason() ? 'sel-remove-reason' : null"
+              [attr.title]="removeReason()"
+              (click)="removeMany()"
+            >
+              <app-icon name="delete" />{{ selectText.remove }}
+            </button>
+          }
+        </span>
+        <span id="sel-hide-reason" hidden>{{ hideReason() }}</span>
+        <span id="sel-move-reason" hidden>{{ moveReason() }}</span>
+        <span id="sel-remove-reason" hidden>{{ removeReason() }}</span>
+      </div>
+    }
 
     @if (unresolved().length > 0 && place().kind === 'master') {
       <section class="unresolved" aria-labelledby="unresolved-heading">

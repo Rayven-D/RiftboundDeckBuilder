@@ -143,6 +143,11 @@ import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/mo
 import { DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult } from '../../shared/collection/delete-copies-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { afterPaint, skeletonSlots } from '../../shared/skeleton';
+import { SHARING_TEXT, SHARING_UNDO_MS, Sharing, type SharingResult } from '../../core/sharing/sharing.service';
+import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@shared/sharing';
+import type { StoredSharing } from '../../shared/storage/records';
+import { confirmDialog } from '../../shared/dialog/confirm-dialog';
+import { COLLECTION_SELECT_TEXT, removeManyText } from './collection-select';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -268,6 +273,11 @@ export class CollectionPage {
   private readonly copies = inject(Copies);
   private readonly fillNotices = inject(FillNotices);
   private readonly title = inject(Title);
+  /** H-833 (SPEC-018 FRND-041…047): the owner's hide settings; null until read or while unreadable. */
+  private readonly sharingService = inject(Sharing);
+  protected readonly sharing = signal<StoredSharing | null>(null);
+  protected readonly sharingText = SHARING_TEXT;
+  protected readonly hidden = computed(() => hiddenSets(this.sharing()));
 
   protected readonly sorts = SORTS;
   protected readonly phase = signal<Phase>('loading');
@@ -358,7 +368,12 @@ export class CollectionPage {
   protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
   protected readonly railRows = computed(() => {
     const v = this.view();
-    return v ? railRows(v.totals.copies, this.places(), this.folders()) : [];
+    return v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders) : [];
+  });
+  /** H-833 FRND-042: the open folder is hidden from friends. */
+  protected readonly folderHidden = computed(() => {
+    const f = this.currentFolder();
+    return !!f && isFolderHidden(this.sharing(), f.id);
   });
   protected readonly atFolderLimit = computed(() => (this.folders()?.length ?? 0) >= MAX_FOLDERS);
   protected readonly placeTilesAll = computed(() => {
@@ -407,19 +422,42 @@ export class CollectionPage {
       printingLabel: (cardKey, ck) => labels.get(ck === 'u' ? `u:${cardKey}` : `p:${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
     };
   });
-  /** Select mode (COLL-118): only in Card Inbox and folders, where the From place is clear. */
+  /**
+   * Select mode (COLL-118 v0.24, H-833): in every place (§11.27). Hide works by card everywhere; Move to… and Remove from
+   * collection need a clear From place (Card Inbox or a folder) and readable folders (COPY-024, COPY-026).
+   */
   protected readonly selecting = signal(false);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
-  protected readonly canSelect = computed(() => {
-    const k = this.place().kind;
-    return (k === 'none' || k === 'folder') && !!this.places() && this.placeTilesAll().length > 0;
-  });
-  protected readonly selectionText = computed(() => {
+  protected readonly selectText = COLLECTION_SELECT_TEXT;
+  protected readonly canSelect = computed(() => this.placeTilesAll().length > 0);
+  protected readonly selectedTiles = computed(() => {
     const ids = this.selected();
-    const tiles = this.placeTilesAll().filter((t) => ids.has(t.entryId));
-    const copies = tiles.reduce((s, t) => s + t.count, 0);
-    return `${tiles.length} ${tiles.length === 1 ? 'card' : 'cards'} selected · ${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+    return this.placeTilesAll().filter((t) => ids.has(t.entryId));
   });
+  /** COLL-118 (e): "`<n>` cards selected · `<c>` copies" (phones: "`<n>` selected · `<c>` copies"). */
+  protected readonly selectionText = computed(() => {
+    const tiles = this.selectedTiles();
+    const copies = tiles.reduce((s, t) => s + t.count, 0);
+    const c = `${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+    if (this.isPhone()) return `${tiles.length} selected · ${c}`;
+    return `${tiles.length} ${tiles.length === 1 ? 'card' : 'cards'} selected · ${c}`;
+  });
+  /** FRND-047 (a): K, the distinct cardKeys of the selection. */
+  protected readonly selectedKeys = computed(() => distinctCardKeys(this.selectedTiles()));
+  /** FRND-047 (b): Show when every key in K is hidden, else Hide (a mix gets hidden). */
+  protected readonly bulkHideAction = computed(() => this.sharingService.bulkAction(this.sharing(), this.selectedKeys()));
+  /** COLL-118 (e), (f): why an action is `aria-disabled` (null = it works). */
+  protected readonly hideReason = computed(() => (this.selectedTiles().length ? null : COLLECTION_SELECT_TEXT.none));
+  protected readonly moveReason = computed(() => this.placeReason(COLLECTION_SELECT_TEXT.pickMove));
+  protected readonly removeReason = computed(() => this.placeReason(COLLECTION_SELECT_TEXT.pickRemove));
+  private placeReason(pick: string): string | null {
+    if (!this.selectedTiles().length) return COLLECTION_SELECT_TEXT.none;
+    const k = this.place().kind;
+    if (k !== 'none' && k !== 'folder') return pick;
+    return this.places() ? null : COPIES_UNREADABLE;
+  }
+  /** Hide is card-level, so a write is busy for the whole bar (a second press does nothing). */
+  protected readonly selectBusy = signal(false);
   private placeChanges = 0;
   /** Set by an in-app place pick: only then does focus move to the place heading (not on a direct load, H-723 critique). */
   private focusPlace = false;
@@ -614,6 +652,12 @@ export class CollectionPage {
         );
       });
     });
+    // COLL-118 (a): a tile that a search or filter hides is deselected (no action touches a card the user can't see).
+    effect(() => {
+      const shown = new Set(this.results().map((t) => t.entryId));
+      const sel = untracked(this.selected);
+      if ([...sel].some((id) => !shown.has(id))) this.selected.set(new Set([...sel].filter((id) => shown.has(id))));
+    });
     // Keep the roving tab stop on a tile that exists.
     effect(() => {
       const n = this.results().length;
@@ -639,6 +683,8 @@ export class CollectionPage {
 
     // COLL-073: another tab changed the stores → refresh in place (scroll and dialog stay).
     const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.sharing || e.key === null) void this.readSharing();
+      if (e.key === STORAGE_KEYS.sharing) return;
       if (e.key === null || (e.key.startsWith(KEY_PREFIX) && e.key !== STORAGE_KEYS.viewState))
         this.scheduleReload();
     };
@@ -647,6 +693,11 @@ export class CollectionPage {
     this.importer.written.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.scheduleReload());
     // H-723: a move, a folder edit, a delete, an Undo, a migration or a repair changed places.
     this.copies.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.scheduleReload());
+    // H-833: a hide or show here, a pull (AppStores.written) or another tab (storage) re-reads the hide settings.
+    merge(this.sharingService.changed, inject(AppStores).written)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.readSharing());
+    void this.readSharing();
     // H-679 TEST-070: the catalog source changed (a first sync or pull brought test data) or a guest Change set
     // wrote: read again, so a "Card data couldn't load" or an empty state shown before it never needs a reload.
     merge(this.cardData.sourceChanged, this.guestData.changed)
@@ -1021,6 +1072,9 @@ export class CollectionPage {
       onMove: (id, from) => this.openMove(id, from),
       onRemove: (id, n) => void this.removeFromFolder(id, n),
       onDelete: (id) => this.openDelete(id),
+      // H-833 FRND-043: card-level Hide from friends / Show to friends (reads the page's signal, so it follows Undo).
+      hidden: (cardKey) => isCardHidden(this.sharing(), cardKey),
+      onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
@@ -1160,6 +1214,8 @@ export class CollectionPage {
       return this.unavailable();
     }
     if (!snap) return;
+    // H-833 FRND-045 (b): the deleted folder's hide entry becomes a tombstone; its Undo restores the entry.
+    const wasHidden = await this.sharingService.forget('folder', f.id);
     await this.load(false);
     this.selectPlace({ kind: 'none' });
     const ref = this.snackBar.open(FOLDER_TEXT.deleted, 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
@@ -1167,6 +1223,7 @@ export class CollectionPage {
       try {
         const r = await this.copies.restoreFolder(snap);
         if (r === 'unavailable') return this.unavailable();
+        if (wasHidden) await this.sharingService.set('folder', [snap.folder.id], true);
         if (r.partial) this.snackBar.open(PARTIAL_UNDO_NOTICE, undefined, noticeOptions('info'));
       } catch {
         this.unavailable();
@@ -1283,11 +1340,89 @@ export class CollectionPage {
     });
   }
 
-  // ---- Select and Move to… (COLL-118 SHOULD, COPY-024)
+  // ---- H-833 Hide from friends (SPEC-018 FRND-041…047)
+
+  private async readSharing(): Promise<void> {
+    const s = await this.sharingService.load();
+    if (!this.destroyed) this.sharing.set(s === 'unreadable' ? null : s);
+  }
+
+  /** FRND-042: the folder's ⋮ → Hide from friends / Show to friends (Card Inbox has no ⋮, so it can't be hidden). */
+  protected toggleFolderHidden(): void {
+    const f = this.currentFolder();
+    if (f) void this.runHide('folder', [f.id], !this.folderHidden(), false);
+  }
+
+  /**
+   * FRND-041…047: one hide or show, then its notice with Undo (6 s, FRND-046). `bulk` = the Select bar (FRND-047 (f):
+   * "{n} cards hidden from friends.", n = the size of K).
+   */
+  private async runHide(kind: 'card' | 'folder', keys: string[], hide: boolean, bulk: boolean): Promise<SharingResult> {
+    const r = await this.sharingService.set(kind, keys, hide);
+    if (r.status === 'too-many') this.snackBar.open(SHARING_TEXT.tooMany, 'OK', noticeOptions('error'));
+    else if (r.status === 'unavailable') this.snackBar.open(r.reason, 'OK', noticeOptions('error'));
+    else if (r.changed.length || bulk) {
+      const text = this.sharingService.notice(r, bulk, keys.length);
+      const ref = this.snackBar.open(text, SHARING_TEXT.undo, { duration: SHARING_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
+      ref.onAction().subscribe(() => void this.sharingService.undo(r.undo));
+    }
+    return r;
+  }
+
+  // ---- Select mode: Hide, Move to…, Remove from collection (COLL-118 v0.24, COPY-024, FRND-047)
 
   protected toggleSelecting(): void {
     this.selecting.update((v) => !v);
     this.selected.set(new Set());
+  }
+
+  private endSelecting(): void {
+    this.selecting.set(false);
+    this.selected.set(new Set());
+  }
+
+  /** FRND-047: Hide from friends / Show to friends on K; Select mode stays on with the same selection (g). */
+  protected async bulkHide(): Promise<void> {
+    if (this.hideReason() || this.selectBusy()) return;
+    const keys = this.selectedKeys();
+    this.selectBusy.set(true);
+    try {
+      await this.runHide('card', keys, this.bulkHideAction() === 'hide', true);
+    } finally {
+      this.selectBusy.set(false);
+    }
+  }
+
+  /**
+   * COLL-118 (i) / COPY-024 (b): confirm, then every copy of each selected printing in this place leaves the collection
+   * as one write set; "`<c>` copies removed." with no Undo (§11.28); Select mode ends. Cancel keeps the selection.
+   */
+  protected async removeMany(): Promise<void> {
+    if (this.removeReason() || this.selectBusy()) return;
+    const sel = this.place();
+    const from = sel.kind === 'none' ? NONE : sel.kind === 'folder' ? ({ kind: 'folder', folderId: sel.folderId } as const) : null;
+    const tiles = this.selectedTiles();
+    if (!from || !tiles.length) return;
+    const copies = tiles.reduce((s, t) => s + t.count, 0);
+    const where = sel.kind === 'folder' ? (this.currentFolder()?.name ?? '') : CARD_INBOX;
+    const text = removeManyText(tiles.length, copies, where);
+    const ok = await confirmDialog(this.dialog, { title: text.title, body: text.body, confirm: text.confirm, danger: true });
+    if (!ok) return;
+    this.selectBusy.set(true);
+    let r;
+    try {
+      r = await this.copies.deleteManyFromCollection(
+        tiles.map((t) => ({ cardKey: t.cardKey, ck: copyKeyOf(t.entryId), n: t.count })),
+        from,
+      );
+    } catch {
+      r = 'unavailable' as const;
+    } finally {
+      this.selectBusy.set(false);
+    }
+    if (r === 'unavailable') return this.unavailable();
+    this.endSelecting();
+    if (r.count > 0) this.snackBar.open(text.done(r.count), undefined, noticeOptions('success'));
   }
 
   protected onTile(entryId: string): void {
@@ -1299,6 +1434,7 @@ export class CollectionPage {
   }
 
   protected openMoveMany(): void {
+    if (this.moveReason()) return;
     const loaded = this.loaded();
     const names = this.placeNames();
     const sel = this.place();
@@ -1324,8 +1460,7 @@ export class CollectionPage {
     ref.afterClosed().subscribe(async (moves) => {
       if (!moves?.length) return;
       await this.runMove(moves, items.length === 1 ? (this.view()?.cards.get(items[0].cardKey)?.name ?? null) : null);
-      this.selecting.set(false);
-      this.selected.set(new Set());
+      this.endSelecting();
     });
   }
 

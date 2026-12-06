@@ -18,6 +18,10 @@ import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } fr
     @if (row().notForDecks) {
       <app-icon name="block" class="row-block" />
     }
+    @if (row().hidden) {
+      <!-- H-833 FRND-042 (brief H-830 §6.3): beside the block glyph; the label says it. -->
+      <app-icon name="visibility_off" class="row-block row-hidden" />
+    }
     <span class="row-count">{{ row().count.toLocaleString('en-US') }}</span>
   `,
   styles: `

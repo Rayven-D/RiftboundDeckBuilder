@@ -97,6 +97,14 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
     expect(rows[4].label).toBe('Showcase, 1 copy, not used for decks');
   });
 
+  it("FRND-042 (H-833): a hidden folder's rail row is marked and its name says 'hidden from friends'", () => {
+    const input = SEC_L();
+    const rows = railRows(4, computePlaces(input), input.folders.folders, new Set([MAIN_BINDER]));
+    const main = rows.find((r) => r.name === 'Main binder')!;
+    expect([main.hidden, main.label]).toEqual([true, 'Main binder, 2 copies, hidden from friends']);
+    expect(rows.find((r) => r.name === 'Showcase')!.hidden).toBe(false);
+  });
+
   it('SPEC-007 AC 46 / COLL-112: `in=<id>` selects the folder; `in=nope` falls back to Master with one ignored value', () => {
     const folders = SEC_L().folders.folders;
     expect(parsePlace(MAIN_BINDER, folders)).toEqual({ place: { kind: 'folder', folderId: MAIN_BINDER }, ignored: 0 });

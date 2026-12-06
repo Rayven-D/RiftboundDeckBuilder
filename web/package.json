@@ -13,6 +13,7 @@
     "test": "ng test",
     "lint": "ng lint",
     "e2e": "playwright test",
+    "e2e:emulators": "npm --prefix ../functions run build && firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder \"npx playwright test --config playwright.emulators.config.ts\"",
     "test:rules": "firebase --config ../firebase.json emulators:exec --only firestore,auth --project demo-rift-builder \"npx vitest run --config rules-tests/vitest.config.mts\""
   },
   "private": true,

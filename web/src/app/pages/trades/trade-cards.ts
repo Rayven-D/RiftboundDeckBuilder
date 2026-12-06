@@ -1,0 +1,113 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { CardData } from '../../core/cards/card-data';
+import { computePlaces } from '../../core/copies/copies';
+import type { PlacesView } from '../../core/copies/types';
+import { deckLocksFrom, type AnyLock, type CollectionCatalogView } from '../../core/decks';
+import { AppStores } from '../../core/storage/app-stores';
+import { printingLabelOf } from '../../core/wishlist/wishlist';
+import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../../shared/storage/records';
+import { TRADE_TEXT, type TakeOrderInfo } from '../../shared/trades/trade-screen';
+
+const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
+
+interface Mine {
+  collection: StoredCollection | null;
+  folders: StoredFolders | null;
+  decks: UserDeck[];
+  locks: readonly AnyLock[];
+}
+
+/**
+ * H-834: what the trade screens need from the viewer's own data and the card data: the catalog (names, printing labels,
+ * art), the viewer's places (TRADE-011's counts, TRADE-013's source note) and the folder / deck facts of the TRADE-091
+ * take order. Provided per page; read again after every local write (a sync pull after an accept, TRADE-102).
+ * Tags are left out on purpose: "exclude from decks" doesn't limit trading (TRADE-011, TRADE-080).
+ */
+@Injectable()
+export class TradeCards {
+  private readonly app = inject(AppStores);
+  private readonly cardData = inject(CardData);
+
+  readonly catalog = signal<CollectionCatalogView | null>(null);
+  readonly catalogFailed = signal(false);
+  private readonly mine = signal<Mine | null>(null);
+  /** The viewer's records have been read once. */
+  readonly mineLoaded = computed(() => this.mine() !== null);
+
+  readonly places = computed((): PlacesView | null => {
+    const m = this.mine();
+    const catalog = this.catalog();
+    if (!m || !catalog) return null;
+    return computePlaces({
+      collection: m.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },
+      tags: EMPTY_TAGS,
+      folders: m.folders ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null },
+      decks: m.decks,
+      locks: { schemaVersion: 3, updatedAt: '', locks: deckLocksFrom(m.locks, m.decks) },
+      catalog,
+    });
+  });
+
+  /** TRADE-091: folder and deck facts for the take order and the place names. */
+  readonly info = computed((): TakeOrderInfo => {
+    const m = this.mine();
+    const places = this.places();
+    const folders: TakeOrderInfo['folders'] = {};
+    for (const f of m?.folders?.folders ?? []) folders[f.id] = { name: f.name, useForDecks: f.useForDecks, createdAt: f.createdAt };
+    const decks: TakeOrderInfo['decks'] = {};
+    for (const d of m?.decks ?? []) {
+      decks[d.id] = { name: d.name, createdAt: d.createdAt, updatedAt: d.updatedAt, copiesUpdatedAt: d.copiesUpdatedAt, locked: !!places?.byDeck[d.id]?.locked };
+    }
+    return { folders, decks };
+  });
+
+  constructor() {
+    void this.loadCatalog();
+    void this.readMine();
+    const sub = this.app.written.subscribe(() => void this.readMine());
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
+
+  private async loadCatalog(): Promise<void> {
+    const r = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
+    if (r.status === 'ok') this.catalog.set(r.catalog);
+    else this.catalogFailed.set(true);
+  }
+
+  /** Reads the viewer's records again (also after an accept's sync). */
+  async readMine(): Promise<void> {
+    const s = this.app.stores;
+    const [collection, folders, decks, locks] = await Promise.all([
+      s.collection.load().catch(() => null),
+      s.folders.load().catch(() => null),
+      s.decks.list().catch(() => []),
+      s.locks.load().catch(() => null),
+    ]);
+    this.mine.set({ collection, folders, decks, locks: locks?.locks ?? [] });
+  }
+
+  /** The card's name (the cardKey when the card data doesn't know it). */
+  name(cardKey: string): string {
+    return this.catalog()?.cards[cardKey]?.name ?? cardKey;
+  }
+
+  /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */
+  printing(copyKey: string): string {
+    if (copyKey === 'u') return TRADE_TEXT.printingNotSpecified;
+    const catalog = this.catalog();
+    return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey;
+  }
+
+  /** TRADE-150: "`<card name>` · `<printing label>`" ("· no printing" for `u`). */
+  label(cardKey: string, copyKey: string): string {
+    return `${this.name(cardKey)} · ${copyKey === 'u' ? 'no printing' : this.printing(copyKey)}`;
+  }
+
+  /** The art of the printing (or the card's default printing for `u`). */
+  thumb(cardKey: string, copyKey: string): string | null {
+    const catalog = this.catalog();
+    if (!catalog) return null;
+    const id = copyKey === 'u' ? catalog.cards[cardKey]?.defaultPrintingId : copyKey;
+    return (id && catalog.printings[id]?.art.thumbnailUrl) || null;
+  }
+}

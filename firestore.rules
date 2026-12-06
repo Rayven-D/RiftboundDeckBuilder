@@ -11,6 +11,7 @@ rules_version = '2';
 //   users/{uid}/state/locks        { locks: map }
 //   users/{uid}/state/folders      { folders: map, placements: map, copiesMigratedAt } (v0.22, SYNC-020)
 //   users/{uid}/state/wishlist     { entries: map } (v0.23, SYNC-021)
+//   users/{uid}/state/sharing      { hiddenDecks, hiddenFolders, hiddenCards: map } (SYNC-171 (d), SYNC-172; H-833)
 //   users/{uid}/decks/{deckId}     one UserDeck, or a deck tombstone
 // Every document: schemaVersion (int 1), updatedAt (timestamp, client clock),
 // syncedAt (== request.time, i.e. serverTimestamp()).
@@ -61,33 +62,26 @@ service cloud.firestore {
         && shortString(d.lastClientVersion, 40);
     }
 
-    // Username (SPEC-010 v0.16 SYNC-160, SYNC-153, SYNC-112; H-212 / H-213). Checked only when the request changes it.
-    // In order, cheapest first: a string; size() 1 to 80 (a bound that keeps long strings away from the pattern, not
-    // the user limit; 20 code points is at most 80 in any unit size() may count); the allowed pattern, which is the
-    // SYNC-153 (4) set (letters, digits and marks of any script, the space and . _ ' ’ -, first a letter or digit)
-    // and 1 to 20 code points (RE2 repetitions count code points, so {0,19} is exact); no variation selector (they
-    // are Mn, so the class admits them); no trailing space; no two spaces in a row. matches() takes the whole string.
-    // The rules cannot check NFC (SYNC-160 (f)): the client always sends the NFC form. The pattern is in double quotes
-    // because the rules compiler refuses \' inside a single-quoted string (H-213: "Unexpected ']'"); SYNC-160 (c)
-    // allows either.
-    function validUsername(u) {
-      return u is string && u.size() >= 1 && u.size() <= 80
-        && u.matches("^[\\p{L}\\p{Nd}][\\p{L}\\p{Mn}\\p{Mc}\\p{Nd} ._'’-]{0,19}$")
-        && !u.matches('.*[\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}].*')
-        && !u.matches('.* $')
-        && !u.matches('.*  .*');
+    // Update: the same keys plus the optional username (v0.14, SYNC-156) and usernameReleased (v0.27, SYNC-170).
+    // ---- H-831 unique usernames (SPEC-010 v0.27 SYNC-171 (f)) ----
+    // Clients can no longer change either field: `claimUsername` and the migration write them with the Admin SDK,
+    // which these rules do not apply to. An update that adds, changes or removes `username` or `usernameReleased` is
+    // denied; one that leaves both as they are passes (the per-build lastClientVersion update, SYNC-012). This
+    // replaces the v0.16 client username check (SYNC-160; validUsername is gone with it). A create with either field
+    // is denied by validAccount's exact keys.
+    function sameField(d, before, name) {
+      return d.get(name, null) == before.get(name, null);
     }
 
-    // Update: the same keys plus the optional username (v0.14, SYNC-156; v0.16, SYNC-160). The username is tested only
-    // when the request sets a different one: an absent or unchanged name (e.g. one saved under v0.14 limits) never
-    // blocks another update of the account document, such as the per-build lastClientVersion (SYNC-112, SYNC-012).
     function validAccountUpdate(d, before) {
-      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username'])
+      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased'])
         && validMeta(d)
         && d.createdAt is timestamp
         && shortString(d.lastClientVersion, 40)
-        && (!('username' in d) || before.get('username', null) == d.username || validUsername(d.username));
+        && sameField(d, before, 'username')
+        && sameField(d, before, 'usernameReleased');
     }
+    // ---- end H-831 (account fields) ----
 
     // ---- state documents (SYNC-013, SYNC-015, SYNC-017; caps: design decision 7) ----
     function validState(name, d) {
@@ -117,6 +111,19 @@ service cloud.firestore {
           && d.entries is map && d.entries.size() <= 2000)
       );
     }
+
+    // ---- H-833 sharing: users/{uid}/state/sharing (SPEC-010 SYNC-171 (d), SYNC-172; SPEC-018 FRND-040) ----
+    // Owner-written like every state document: exactly the six keys, schemaVersion 1, syncedAt == request.time, and
+    // the map caps (tombstones included): hiddenDecks <= 400, hiddenFolders <= 200, hiddenCards <= 6000. The entries
+    // ({ h, t }) are the client's check (SYNC-047). A create needs the account document after the write (SYNC-113).
+    function validSharing(d) {
+      return validMeta(d)
+        && exactKeys(d, ['schemaVersion', 'updatedAt', 'syncedAt', 'hiddenDecks', 'hiddenFolders', 'hiddenCards'], [])
+        && d.hiddenDecks is map && d.hiddenDecks.size() <= 400
+        && d.hiddenFolders is map && d.hiddenFolders.size() <= 200
+        && d.hiddenCards is map && d.hiddenCards.size() <= 6000;
+    }
+    // ---- end H-833 sharing ----
 
     // ---- decks (SYNC-018; DECK-070…073, DECK-084, DECK-092) ----
     function cardList(v) {
@@ -198,6 +205,11 @@ service cloud.firestore {
         allow get, delete: if isOwner(uid) && name in ['collection', 'tags', 'locks', 'folders', 'wishlist'];
         allow create: if isOwner(uid) && validState(name, request.resource.data) && accountExistsAfter(uid);
         allow update: if isOwner(uid) && validState(name, request.resource.data);
+        // H-833 sharing (SYNC-171 (d), SYNC-111): the sixth known state document, written only by its owner.
+        allow get, delete: if isOwner(uid) && name == 'sharing';
+        allow create: if isOwner(uid) && name == 'sharing' && validSharing(request.resource.data) && accountExistsAfter(uid);
+        allow update: if isOwner(uid) && name == 'sharing' && validSharing(request.resource.data);
+        // end H-833 sharing
       }
 
       match /decks/{deckId} {
@@ -212,6 +224,49 @@ service cloud.firestore {
           && validDeck(request.resource.data);
       }
     }
+
+    // ---- H-831 unique usernames (SPEC-010 v0.27 SYNC-171 (a)) ----
+    // usernames/{key} = { uid, name, claimedAt }: the uniqueness index, written only by claimUsername and the
+    // migration (Admin SDK). No client get, list, create, update or delete: a readable index would let anyone list or
+    // probe names. Written out although the default already denies it, so a later wildcard cannot open it by accident.
+    match /usernames/{key} {
+      allow read, write: if false;
+    }
+    // ---- end H-831 ----
+
+    // ---- H-832 friends (SPEC-010 v0.27 SYNC-171 (b), (c); SPEC-018 FRND-010, FRND-015, FRND-020) ----
+    // Written only by the friend callables (Admin SDK). A request is readable by its two parties: a get, or a list
+    // query that filters on `from` or `to` equal to the caller (the two FRND-015 listeners). No client write.
+    match /friendRequests/{requestId} {
+      allow get, list: if request.auth != null
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    // users/{uid}/friends/{friendUid}: the owner reads their own edges (FRND-021); no client write (SYNC-171 (c)).
+    match /users/{uid}/friends/{friendUid} {
+      allow get, list: if isOwner(uid);
+      allow create, update, delete: if false;
+    }
+    // FRND-016 send-rate counter: server-only, like usernames/.
+    match /rateLimits/{uid} {
+      allow read, write: if false;
+    }
+    // ---- end H-832 ----
+
+    // ---- H-880 trades (SPEC-019 TRADE-052, TRADE-058, TRADE-160) ----
+    // trades/{tradeId}: written only by the trade callables and the TRADE-130 / TRADE-131 hooks (Admin SDK). Both
+    // parties can get it, and list it with a query that filters on `parties` array-contains the caller (the TRADE-110
+    // listener and the TRADE-111 History query). Nobody else reads it; no client creates, updates or deletes it.
+    match /trades/{tradeId} {
+      allow get, list: if request.auth != null && request.auth.uid in resource.data.parties;
+      allow create, update, delete: if false;
+    }
+    // users/{uid}/tradeReceipts/{tradeId}: the owner reads their own receipts (TRADE-105); written only by acceptTrade.
+    match /users/{uid}/tradeReceipts/{tradeId} {
+      allow get, list: if isOwner(uid);
+      allow create, update, delete: if false;
+    }
+    // ---- end H-880 ----
 
     // Every other path is denied (no rule matches).
   }

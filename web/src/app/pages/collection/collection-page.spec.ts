@@ -18,6 +18,7 @@ import type { SampleData } from '../../shared/collection/sample-data';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -28,6 +29,10 @@ interface Setup {
   bans?: BanListFile | null;
   /** Phone width (below 40rem): the BreakpointObserver reports the phone query as matching. */
   phone?: boolean;
+  /** H-833: folders saved before the page loads (empty ones; every copy stays in Card Inbox). */
+  folders?: boolean;
+  /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
+  desktop?: boolean;
 }
 
 let backend: MemoryBackend;
@@ -51,6 +56,7 @@ async function setup(url: string, s: Setup = {}) {
       STORAGE_KEYS.locks,
       JSON.stringify({ schemaVersion: 99, updatedAt: '', locks: [] }),
     );
+  if (s.folders) await stores.raw.folders.save(ionFolders({}));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
   const catalog = sample?.catalog ?? generateLargeSample(30).catalog;
   const cardData: Partial<CardData> = {
@@ -71,6 +77,17 @@ async function setup(url: string, s: Setup = {}) {
       { provide: CardData, useValue: cardData },
       // Signed in and synced: the gate is open (SPEC-010 SYNC-009). The gate is covered in pages/gated-pages.spec.ts.
       provideOpenGate(),
+      ...(s.desktop
+        ? [
+            {
+              provide: BreakpointObserver,
+              useValue: {
+                observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }),
+                isMatched: (q: string) => q.includes('min-width'),
+              },
+            },
+          ]
+        : []),
       ...(s.phone
         ? [
             {
@@ -814,5 +831,290 @@ describe('Add to your collection: commit landing and Undo (SPEC-003 IMP-072…07
     });
     expect(Object.keys((await stores.collection.load())!.cards)).toEqual([]);
     expect(TestBed.inject(Location).path()).toBe('/decks');
+  });
+});
+
+describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-118 v0.24, SPEC-015 COPY-024, SPEC-018 FRND-047; H-833)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  const snackText = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const barButton = (h: RouterTestingHarness, label: string) =>
+    Array.from(el(h).querySelectorAll<HTMLButtonElement>('.selection-bar button')).find(
+      (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+    ) ?? null;
+  const tiles = (h: RouterTestingHarness) => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile'));
+  const selectButton = (h: RouterTestingHarness) => el(h).querySelector<HTMLButtonElement>('button.select-button');
+
+  async function startSelecting(h: RouterTestingHarness, n: number) {
+    selectButton(h)!.click();
+    await settle(h);
+    for (const t of tiles(h).slice(0, n)) {
+      t.click();
+      await settle(h);
+    }
+  }
+
+  it('COLL-118 (a) / (b): Select turns tiles into checkboxes; a press toggles one; Done leaves Select mode and clears it', async () => {
+    const h = await setup('/collection?in=none');
+    expect(selectButton(h)!.textContent?.trim()).toBe('Select');
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    await startSelecting(h, 1);
+    const [first, second] = tiles(h);
+    expect([first.getAttribute('role'), first.getAttribute('aria-checked'), second.getAttribute('aria-checked')]).toEqual(['checkbox', 'true', 'false']);
+    expect(first.getAttribute('aria-label')).toMatch(/^Select /);
+    expect(el(h).querySelector('app-page-fab')).toBeNull(); // the floating button steps aside for the bar
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected · \d+ cop(y|ies)$/);
+    expect(document.querySelector('mat-dialog-container')).toBeNull(); // no card dialog in Select mode
+    selectButton(h)!.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(tiles(h)[0].getAttribute('role')).toBeNull();
+  });
+
+  it('COLL-118 (e): with nothing selected the actions are aria-disabled with the reason, never silent', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 0);
+    for (const label of ['Hide from friends', 'Move to…', 'Remove from collection']) {
+      const b = barButton(h, label)!;
+      expect([label, b.getAttribute('aria-disabled'), b.getAttribute('title')]).toEqual([label, 'true', 'Select at least one card.']);
+    }
+    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies');
+  });
+
+  it('COLL-118 (f): in Master collection Hide works, Move to… and Remove from collection ask for Card Inbox or a folder', async () => {
+    const h = await setup('/collection');
+    await startSelecting(h, 1);
+    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
+    expect(barButton(h, 'Move to…')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to move cards.');
+    expect(barButton(h, 'Remove from collection')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to remove cards.');
+  });
+
+  it('FRND-047 AC 22 / (b) (f) (g): Hide on two cards writes both cardKeys, says "2 cards hidden from friends.", turns into Show and keeps the selection', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    barButton(h, 'Hide from friends')!.click();
+    await settle(h, 10);
+    // K is the distinct cardKeys (two printings of one card are one key): the notice counts K, the store holds K.
+    const n = Number(/^(\d+) cards? hidden from friends\.$/.exec(snackText() ?? '')?.[1]);
+    expect([1, 2]).toContain(n);
+    const hidden = Object.values((await stores.sharing.load())!.hiddenCards);
+    expect(hidden).toHaveLength(n);
+    expect(hidden.every((e) => e.h === true)).toBe(true);
+    expect(barButton(h, 'Show to friends')).not.toBeNull();
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    selectButton(h)!.click();
+    await settle(h);
+    expect(el(h).querySelectorAll('app-collection-tile .hidden-dot').length).toBeGreaterThanOrEqual(1);
+    expect(tiles(h)[0].getAttribute('aria-label')).toMatch(/, hidden from friends$/);
+  });
+
+  it('SPEC-015 AC 23 / COPY-024 (b) / COLL-118 (i): Remove from collection confirms, removes every selected copy in one go, ends Select mode and says how many', async () => {
+    const h = await setup('/collection?in=none');
+    const before = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    await startSelecting(h, 1);
+    const copies = Number(/· (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 1 card from your collection?');
+    expect(dlg.textContent).toContain(`will be deleted from Card Inbox. This can't be undone.`);
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Remove '))!.click();
+    await settle(h, 10);
+    const after = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    expect(before - after).toBe(copies);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(snackText()).toBe(`${copies} ${copies === 1 ? 'copy' : 'copies'} removed.`);
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (a) (b): Select reads Done with aria-pressed="true"; each tile is a check box named "Select <name>, <printing code>"; Space toggles the focused tile', async () => {
+    const h = await setup('/collection?in=none');
+    const normal = tiles(h)[0].getAttribute('aria-label')!; // "<name>, <printing>, <copies>…"
+    const [name, printing] = normal.split(', ');
+    expect(selectButton(h)!.getAttribute('aria-pressed')).toBe('false');
+    selectButton(h)!.click();
+    await settle(h);
+    expect([selectButton(h)!.textContent?.trim(), selectButton(h)!.getAttribute('aria-pressed')]).toEqual(['Done', 'true']);
+    const first = tiles(h)[0];
+    expect(first.getAttribute('aria-label')).toBe(`Select ${name}, ${printing}`);
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    await settle(h);
+    expect(tiles(h)[0].getAttribute('aria-checked')).toBe('true');
+    const up = new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    tiles(h)[0].dispatchEvent(up);
+    expect(up.defaultPrevented).toBe(true); // the button's own key-up click is cancelled: one toggle per press
+    tiles(h)[0].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    await settle(h);
+    expect(tiles(h)[0].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('H-872 / COLL-118 (b): outside Select mode a key-up Space on a tile is not cancelled (the button still opens the card dialog); in Select mode it is', async () => {
+    const h = await setup('/collection?in=none');
+    const space = (type: string) => new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    const down = space('keydown');
+    const up = space('keyup');
+    tiles(h)[0].dispatchEvent(down);
+    tiles(h)[0].dispatchEvent(up);
+    expect([down.defaultPrevented, up.defaultPrevented]).toEqual([false, false]);
+    selectButton(h)!.click();
+    await settle(h);
+    selectButton(h)!.click(); // Done: back out of Select mode
+    await settle(h);
+    const again = space('keyup');
+    tiles(h)[0].dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+    selectButton(h)!.click();
+    await settle(h);
+    const inSelect = space('keyup');
+    tiles(h)[0].dispatchEvent(inSelect);
+    expect(inSelect.defaultPrevented).toBe(true);
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
+    const h = await setup('/collection?in=none', { desktop: true });
+    await startSelecting(h, 2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    selectButton(h)!.click();
+    await settle(h);
+    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies'); // the old selection is gone
+
+    tiles(h)[0].click();
+    await settle(h);
+    barButton(h, 'Cancel')!.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+
+    await startSelecting(h, 1);
+    const master = Array.from(el(h).querySelectorAll<HTMLElement>('app-place-rail a')).find((a) =>
+      a.getAttribute('aria-label')?.startsWith('Master collection'),
+    )!;
+    master.click();
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(tiles(h)[0].getAttribute('role')).toBeNull();
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (a): a selected tile that a search hides is deselected', async () => {
+    const h = await setup('/collection?in=none');
+    const names = tiles(h).map((t) => t.getAttribute('aria-label')!.split(', ')[0]);
+    const other = names.findIndex((n) => n !== names[0]);
+    selectButton(h)!.click();
+    await settle(h);
+    tiles(h)[0].click();
+    tiles(h)[other].click();
+    await settle(h);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = names[other];
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    const shown = tiles(h).map((t) => t.getAttribute('aria-label'));
+    expect(shown.every((l) => l?.includes(names[other]))).toBe(true);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+  });
+
+  it('SPEC-007 AC 55 / COLL-118 (i): Cancel in the Remove confirmation writes nothing and keeps the selection', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    const saves = [vi.spyOn(stores.collection, 'save'), vi.spyOn(stores.folders, 'save')];
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 2 cards from your collection?');
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
+    await settle(h, 10);
+    expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+  });
+
+  it('SPEC-007 AC 56 / COLL-118 (f): In decks offers Hide; Move to… and Remove from collection are aria-disabled with the reason', async () => {
+    const h = await setup('/collection?in=decks');
+    expect(tiles(h).length).toBeGreaterThan(0);
+    await startSelecting(h, 1);
+    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
+    const move = barButton(h, 'Move to…')!;
+    const remove = barButton(h, 'Remove from collection')!;
+    expect([move.getAttribute('aria-disabled'), move.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to move cards.']);
+    expect([remove.getAttribute('aria-disabled'), remove.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to remove cards.']);
+    remove.click();
+    await settle(h);
+    expect(document.querySelector('mat-dialog-container')).toBeNull(); // a press does nothing
+  });
+
+  it('SPEC-007 AC 54 / COLL-118 (h) / COPY-024 (a): Move to… moves the selection into a folder and ends Select mode', async () => {
+    const h = await setup('/collection?in=none', { folders: true });
+    await startSelecting(h, 1);
+    barButton(h, 'Move to…')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    const dest = Array.from(dlg.querySelectorAll<HTMLLabelElement>('label.dest')).find(
+      (l) => l.querySelector('.dest-name')?.textContent?.trim() === 'Main binder',
+    )!;
+    const radio = dest.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(h);
+    const buttons = Array.from(dlg.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    await settle(h, 20);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+    expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
+  });
+
+  it('FRND-045 (b) (H-833): deleting a hidden folder tombstones its entry; the folder Undo restores the folder and hides it again', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    await stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: {}, hiddenFolders: { [MAIN_BINDER]: { h: true, t: Date.now() - 1000 } }, hiddenCards: {} });
+    el(h).querySelector<HTMLButtonElement>('button[aria-label="Folder actions for Main binder"]')!.click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find((b) => b.textContent?.trim() === 'Delete folder')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Delete folder')!.click();
+    await settle(h, 10);
+    expect((await stores.folders.load())!.folders.some((f) => f.id === MAIN_BINDER)).toBe(false);
+    expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
+    expect((await stores.log.load())!.sharing![`f:${MAIN_BINDER}`]).toMatchObject({ deleted: true });
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button')).find((b) => b.textContent?.trim() === 'Undo')!.click();
+    await settle(h, 10);
+    expect((await stores.folders.load())!.folders.some((f) => f.id === MAIN_BINDER)).toBe(true);
+    expect((await stores.sharing.load())!.hiddenFolders[MAIN_BINDER]).toMatchObject({ h: true });
+  });
+
+  it('FRND-042 / FRND-046 (H-833): a folder’s ⋮ → Hide from friends marks the folder status line, with Undo', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    el(h).querySelector<HTMLButtonElement>('button[aria-label="Folder actions for Main binder"]')!.click();
+    await settle(h);
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find(
+      (b) => b.textContent?.trim() === 'Hide from friends',
+    )!;
+    expect(item.getAttribute('title')).toBe("Friends won't see this folder or the cards in it.");
+    item.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenFolders[MAIN_BINDER]).toMatchObject({ h: true });
+    expect(snackText()).toBe('Hidden from friends.');
+    expect(el(h).textContent).toContain('Hidden from friends');
+    expect(Array.from(el(h).querySelectorAll('.deck-status')).map((e) => e.textContent?.trim())).toContain('Hidden from friends');
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
+  });
+
+  it('COLL-118 (e) phone: the count reads "<n> selected · <c> copies"; Hide and Remove are 44 px icon buttons with names', async () => {
+    const h = await setup('/collection?in=none', { phone: true });
+    expect(selectButton(h)!.getAttribute('aria-label')).toBe('Select cards');
+    await startSelecting(h, 1);
+    expect(text(h, '.selection-count')).toMatch(/^1 selected · /);
+    expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
+    expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
+    expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
   });
 });

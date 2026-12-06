@@ -1,5 +1,42 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "trades",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "parties",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "trades",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "parties",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "closedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
   "fieldOverrides": [
     {
       "collectionGroup": "state",
@@ -52,6 +89,24 @@
     {
       "collectionGroup": "state",
       "fieldPath": "entries",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "hiddenDecks",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "hiddenFolders",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "hiddenCards",
       "ttl": false,
       "indexes": []
     },
@@ -203,6 +258,30 @@
       "collectionGroup": "decks",
       "fieldPath": "schemaVersion",
       "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "trades",
+      "fieldPath": "history",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "trades",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tradeReceipts",
+      "fieldPath": "deltas",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tradeReceipts",
+      "fieldPath": "expireAt",
+      "ttl": true,
       "indexes": []
     }
   ]

@@ -384,7 +384,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect('offerDeleteLocalData' in TestBed.inject(SignInGate)).toBe(false);
       // No browser-only delete in the stores either: sign-out and account deletion are the only clears (SYNC-142).
       expect(Object.keys(TestBed.inject(AppStores).stores).sort()).toEqual(
-        ['collection', 'decks', 'folders', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'tags', 'viewState', 'wishlist'],
+        ['collection', 'decks', 'folders', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'sharing', 'tags', 'viewState', 'wishlist'],
       );
     });
 
@@ -396,7 +396,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const el = fixture.nativeElement as HTMLElement;
       const hrefs = (selector: string) =>
         Array.from(el.querySelectorAll(selector)).map((a) => a.getAttribute('href'));
-      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
       // The phone tab bar (H-085) has the same four tabs (SYNC-150: no Import tab; WISH-001: Wishlist), then the account (SYNC-150 g).
       expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
       expect(el.querySelector('header .import-action')).toBeNull();

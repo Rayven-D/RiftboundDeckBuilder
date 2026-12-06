@@ -1,0 +1,575 @@
+/**
+ * H-860 SPEC-018 FRND-001, FRND-025, FRND-050…059, FRND-067…070 (ACs 15, 18, 21, 24 in the page): a friend's space on
+ * the generated test catalog with the gate open and a fake `getFriendView`.
+ */
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Title } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject, of } from 'rxjs';
+import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/friend-view';
+import { routes } from '../../app.routes';
+import { CardData, type CatalogResult } from '../../core/cards/card-data';
+import { FriendViews } from '../../core/friends/friend-view.service';
+import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
+import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
+import { DECK_SAVE_TEXT } from '../../core/import/deck-import';
+import { DeckStoreError } from '../../core/storage/local-stores';
+import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
+import { MemoryBackend } from '../../core/storage/kv-backend';
+import { provideTestStores } from '../../core/storage/testing/test-stores';
+import { generateLargeSample } from '../../shared/collection/sample-data';
+
+const sample = generateLargeSample(30);
+const keys = Object.keys(sample.catalog.cards);
+const [kA, kB, kC, kD] = keys;
+const pA = sample.catalog.cards[kA].defaultPrintingId;
+const pB = sample.catalog.cards[kB].defaultPrintingId;
+const pC = sample.catalog.cards[kC].defaultPrintingId;
+const nameOf = (k: string) => sample.catalog.cards[k].name;
+const DECK = '11111111-1111-4111-8111-111111111111';
+const LOCKED = '22222222-2222-4222-8222-222222222222';
+const ASOF = '2026-12-05T14:32:00.000Z';
+
+/** Zoë: A ×3 (1 Card Inbox, 2 in "Open Deck"), B ×2 in the locked deck, C ×1 (Card Inbox); D hidden (listed ×2). */
+function zoe(): FriendView {
+  const input: FriendViewInput = {
+    uid: 'uB',
+    username: 'Zoë',
+    collection: {
+      cards: {
+        [kA]: { quantity: 3, byPrinting: { [pA]: 3 } },
+        [kB]: { quantity: 2, byPrinting: { [pB]: 2 } },
+        [kC]: { quantity: 1, byPrinting: { [pC]: 1 } },
+        [kD]: { quantity: 1, byPrinting: {} },
+      },
+    },
+    folders: { folders: [], placements: {} },
+    decks: [
+      {
+        id: DECK,
+        name: 'Open Deck',
+        format: 'standard',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-03T00:00:00.000Z',
+        legend: null,
+        champion: null,
+        main: [
+          { cardKey: kA, name: nameOf(kA), qty: 3 },
+          { cardKey: kD, name: nameOf(kD), qty: 2 },
+        ],
+        sideboard: [],
+        runes: [],
+        battlefields: [],
+        copies: { [kA]: { [pA]: 2 }, [kD]: { u: 1 } },
+      },
+      {
+        id: LOCKED,
+        name: 'Locked Deck',
+        format: 'standard',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        legend: null,
+        champion: null,
+        main: [{ cardKey: kB, name: nameOf(kB), qty: 2 }],
+        sideboard: [],
+        runes: [],
+        battlefields: [],
+        copies: { [kB]: { [pB]: 2 } },
+      },
+    ],
+    locks: { locks: [{ deckId: LOCKED }] },
+    wishlist: {
+      entries: [
+        { id: 'w_aaaaaa', cardKey: kA, printingId: pA, anyPrinting: true, want: 2, createdAt: '2026-12-02T00:00:00.000Z' },
+        { id: 'w_bbbbbb', cardKey: kC, printingId: pC, anyPrinting: true, want: 1, createdAt: '2026-12-01T00:00:00.000Z' },
+      ],
+    },
+    sharing: { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: { [kD]: { h: true, t: 1 } } },
+  };
+  return buildFriendView(input, ASOF);
+}
+
+let remote: FakeFriendsRemote;
+let sync: FakeSync;
+let stores: BrowserStores;
+let notices: string[];
+let clipboard: string[];
+/** The sign-in gate (open from the sync log on a cold load; closed on sign-out). */
+let gateOpen: WritableSignal<boolean>;
+
+async function setup(
+  path: string,
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void> } = {},
+): Promise<RouterTestingHarness> {
+  remote = new FakeFriendsRemote();
+  remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
+  if (opts.held) {
+    // The getFriendView answer waits for `held`.
+    const held = opts.held;
+    const answer = remote.friendView.bind(remote);
+    remote.friendView = async (u: string) => {
+      const r = answer(u);
+      await held;
+      return r;
+    };
+  }
+  remote.emitFriends([]);
+  // H-834: the trade screen reads trades. `uid: null` is a cold load: the gate is open from the sync log, the session not restored yet.
+  sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: opts.uid === undefined ? 'uA' : opts.uid }), new FakeTradesRemote());
+  stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+  if (opts.mine) {
+    // The viewer owns 2 of A (any printing) and none of C.
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
+  }
+  notices = [];
+  clipboard = [];
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void clipboard.push(t) }, configurable: true });
+  const cardData: Partial<CardData> = {
+    sourceChanged: new Subject<void>(),
+    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
+    loadBans: async () => null,
+    loadLegalityData: async () => null,
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes),
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      provideTestStores(stores),
+      ...provideFakeFriends(sync, (gateOpen = signal(true))),
+      { provide: CardData, useValue: cardData },
+      { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }), isMatched: () => false } },
+    ],
+  });
+  vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
+    notices.push(m);
+    return { onAction: () => of(), afterDismissed: () => of(), dismiss: () => undefined } as never;
+  });
+  const h = await RouterTestingHarness.create(path);
+  await settle(h);
+  return h;
+}
+
+async function settle(h: RouterTestingHarness) {
+  for (let i = 0; i < 5; i++) {
+    await h.fixture.whenStable();
+    h.fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+const el = (h: RouterTestingHarness) => h.routeNativeElement as HTMLElement;
+const txt = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const viewCalls = () => remote.calls.filter((c) => c.name === 'friendView').length;
+const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement | null;
+
+/** Opens the deck's More actions menu and returns its Add to my decks item. */
+async function openAdd(h: RouterTestingHarness): Promise<HTMLButtonElement> {
+  document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  (el(h).querySelector('.deck-title-row button.more') as HTMLButtonElement).click();
+  await settle(h);
+  return Array.from(overlay()!.querySelectorAll('[mat-menu-item]'))[1] as HTMLButtonElement;
+}
+
+async function pressAdd(h: RouterTestingHarness): Promise<void> {
+  (await openAdd(h)).click();
+  await settle(h);
+}
+
+/** The confirmation dialog answers `answer` (Remove / Cancel). */
+function confirmDialogs(answer: boolean): void {
+  vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((() => ({ afterClosed: () => of(answer) })) as never);
+}
+
+/** FRND-058 / AC 15: none of the owner's edit controls. */
+function expectReadOnly(root: HTMLElement): void {
+  const labels = Array.from(root.querySelectorAll('button, a')).map((b) => `${txt(b)} ${b.getAttribute('aria-label') ?? ''}`.trim());
+  for (const banned of ['Move', 'Remove from folder', 'Delete', 'Lock', 'Hide', 'Edit cards', 'Rename', 'Add to wishlist', 'Fill', 'Select', 'Import', 'Download', 'New folder']) {
+    expect(labels.filter((l) => l.split(' ').includes(banned.split(' ')[0]) && l.includes(banned))).toEqual([]);
+  }
+}
+
+describe('Friend space (SPEC-018, H-860)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  it('FRND-001 / FRND-025 / FRND-069 the collection: friend name as h1, read-only line, As of with Refresh, Trade, sub-nav; title by name', async () => {
+    const h = await setup('/friends/uB/collection');
+    const e = el(h);
+    expect(txt(e.querySelector('h1'))).toContain('Zoë');
+    expect(txt(e.querySelector('.read-only'))).toBe('Friend · read-only');
+    expect(txt(e.querySelector('.as-of'))).toMatch(/^As of \d/);
+    expect(e.querySelector('button.refresh')?.getAttribute('aria-label')).toBe("Refresh Zoë's cards");
+    expect(e.querySelector('a.trade')?.getAttribute('href')).toBe('/friends/trades/new?with=uB');
+    expect(Array.from(e.querySelectorAll('.friend-tab')).map(txt)).toEqual(['Collection', 'Decks', 'Wishlist']);
+    expect(e.querySelector('.friend-tab[aria-current="page"]')?.textContent?.trim()).toBe('Collection');
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Collection · Rift Builder');
+    expect(e.textContent).not.toContain('uB ');
+  });
+
+  it('FRND-050 / FRND-054 / AC 15 tiles of visible cards with the deck band; the hidden card is nowhere; no edit control', async () => {
+    const h = await setup('/friends/uB/collection');
+    const e = el(h);
+    expect(e.querySelectorAll('app-collection-tile')).toHaveLength(3);
+    expect(e.textContent).not.toContain(nameOf(kD));
+    expect(txt(e.querySelector('.count-line'))).toBe('Zoë has 6 copies of 3 cards');
+    expect(e.textContent).toContain('2 in Open Deck');
+    expectReadOnly(e);
+  });
+
+  it('FRND-054 / FRND-058 the card dialog is read-only: Where Zoë\'s copies are, a locked row, no Move; Ask only for a sendable copy', async () => {
+    const h = await setup('/friends/uB/collection', { mine: true });
+    const tileOf = (k: string) =>
+      Array.from(el(h).querySelectorAll('app-collection-tile button')).find((b) => (b.getAttribute('aria-label') ?? '').startsWith(nameOf(k))) as HTMLButtonElement;
+    tileOf(kA).click();
+    await settle(h);
+    let dlg = overlay()!;
+    expect(dlg.textContent).toContain("Where Zoë's copies are");
+    expect(dlg.textContent).toContain('You own 2 of this card');
+    expect(dlg.textContent).not.toContain('Decks that need this card');
+    const ask = dlg.querySelector('a.ask') as HTMLAnchorElement;
+    expect(ask.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&ask=${encodeURIComponent(pA)}`);
+    expect(ask.textContent).toContain('Ask for this card');
+    expect(dlg.querySelector('a.deck-link')?.getAttribute('href')).toBe(`/friends/uB/decks/${DECK}`);
+    expectReadOnly(dlg);
+    (dlg.querySelector('.close-button') as HTMLButtonElement).click();
+    await settle(h);
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    tileOf(kB).click();
+    await settle(h);
+    dlg = overlay()!;
+    expect(dlg.textContent).toContain("Zoë's copies are all in locked decks.");
+    expect(dlg.textContent).toContain('Locked');
+    expect(dlg.textContent).toContain("You don't own this card");
+    expect(dlg.querySelector('a.ask')).toBeNull();
+  });
+
+  it('FRND-068 / AC 18 Collection, Decks, a deck and Wishlist make one call; Refresh makes a second; nothing in browser storage', async () => {
+    const h = await setup('/friends/uB/collection');
+    for (const path of ['/friends/uB/decks', `/friends/uB/decks/${DECK}`, '/friends/uB/wishlist']) {
+      await h.navigateByUrl(path);
+      await settle(h);
+      expect(txt(el(h).querySelector('.as-of'))).toMatch(/^As of/);
+    }
+    expect(viewCalls()).toBe(1);
+    (el(h).querySelector('button.refresh') as HTMLButtonElement).click();
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+    const stored = [...Object.values(localStorage), ...Object.values(sessionStorage)].join('|');
+    expect(stored).not.toContain('Open Deck');
+  });
+
+  it('FRND-068 a view older than 10 minutes is fetched again; sign-out clears it', async () => {
+    const h = await setup('/friends/uB/collection');
+    const views = TestBed.inject(FriendViews);
+    const t0 = Date.now();
+    views.now = () => t0 + 11 * 60 * 1000;
+    await h.navigateByUrl('/friends/uB/decks');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+    sync.uid.set(null);
+    gateOpen.set(false);
+    await settle(h);
+    expect(views.state('uB')().view).toBeNull();
+  });
+
+  it('FRND-068 / H-865 cold load: the first getFriendView answer arrives, then the uid goes null → uid; the view stays and the page shows the cards of Zoë', async () => {
+    const h = await setup('/friends/uB/collection', { uid: null });
+    expect(viewCalls()).toBe(1);
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    sync.uid.set('uA'); // the session restores after the answer
+    await settle(h);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Zoë');
+    expect(txt(el(h).querySelector('h1'))).toContain('Zoë');
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    expect(el(h).querySelector('.friend-skeleton')).toBeNull();
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-068 / H-865 cold load: the uid goes null → uid while the first getFriendView call is in flight; its answer is kept and shown', async () => {
+    let release!: () => void;
+    const h = await setup('/friends/uB/collection', { uid: null, held: new Promise<void>((r) => (release = r)) });
+    const views = TestBed.inject(FriendViews);
+    expect(views.state('uB')().loading).toBe(true);
+    sync.uid.set('uA'); // the session restores while the call runs
+    await settle(h);
+    release();
+    await settle(h);
+    expect(views.state('uB')().view?.username).toBe('Zoë');
+    expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-068 an account switch (uid A → B) clears every view; the page opens the view again for the new account', async () => {
+    const h = await setup('/friends/uB/collection');
+    expect(viewCalls()).toBe(1);
+    const views = TestBed.inject(FriendViews);
+    const seen: (string | null)[] = [];
+    remote.viewReply = () => {
+      seen.push(sync.uid());
+      return { ok: true, view: zoe() };
+    };
+    sync.uid.set('uC');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+    expect(seen).toEqual(['uC']);
+    expect(views.state('uB')().view?.username).toBe('Zoë');
+  });
+
+  it('FRND-068 an account switch (uid A → B) while a call is in flight: the answer for the old account is never stored under the new one', async () => {
+    const h = await setup('/friends/uB/collection');
+    const views = TestBed.inject(FriendViews);
+    const holds: (() => void)[] = [];
+    const answers = [{ ...zoe(), username: 'For A' }, { ...zoe(), username: 'For C' }];
+    let n = 0;
+    vi.spyOn(remote, 'friendView').mockImplementation(async () => {
+      const answer = answers[n++];
+      await new Promise<void>((r) => holds.push(r));
+      return { ok: true, view: answer };
+    });
+    void views.open('uB', true); // A's Refresh, held
+    await settle(h);
+    sync.uid.set('uC'); // the switch clears; the page opens again for C (held)
+    await settle(h);
+    expect(holds).toHaveLength(2);
+    holds[0](); // A's answer lands after the switch
+    await settle(h);
+    expect(views.state('uB')().view).toBeNull();
+    holds[1]();
+    await settle(h);
+    expect(views.state('uB')().view?.username).toBe('For C');
+    expect(txt(el(h).querySelector('h1'))).toContain('For C');
+  });
+
+  it('FRND-068 sign-out (uid → null) clears every view', async () => {
+    const h = await setup('/friends/uB/collection');
+    const views = TestBed.inject(FriendViews);
+    expect(views.state('uB')().view).not.toBeNull();
+    sync.uid.set(null);
+    gateOpen.set(false);
+    await settle(h);
+    expect(viewCalls()).toBe(1);
+    expect(views.state('uB')().view).toBeNull();
+  });
+
+  it('FRND-052 / FRND-053 decks: tiles link to the friend deck, the lock badge, "2 cards hidden", no source or Updated line', async () => {
+    const h = await setup('/friends/uB/decks');
+    const e = el(h);
+    const tiles = Array.from(e.querySelectorAll('app-deck-tile'));
+    expect(tiles.map((t) => txt(t.querySelector('.name-text')))).toEqual(['Open Deck', 'Locked Deck']);
+    expect(tiles[0].querySelector('a')?.getAttribute('href')).toBe(`/friends/uB/decks/${DECK}`);
+    expect(txt(tiles[0].querySelector('.hidden-cards'))).toBe('2 cards hidden');
+    expect(tiles[1].querySelector('.hidden-cards')).toBeNull();
+    expect(txt(tiles[1])).toContain('Locked');
+    expect(e.querySelector('.updated')).toBeNull();
+    expect(e.querySelector('.source')).toBeNull();
+    expect(e.textContent).not.toContain(nameOf(kD));
+  });
+
+  it('FRND-052 / FRND-053 / AC 15 a deck: name, the friend own copies line, hidden line, card tiles; no Edit cards or lock toggle', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const e = el(h);
+    expect(txt(e.querySelector('.deck-name'))).toBe('Open Deck');
+    expect(txt(e.querySelector('.hidden-cards'))).toBe('2 cards hidden');
+    expect(txt(e.querySelector('.deck-copies'))).toContain('2 of 3 copies');
+    expect(e.querySelectorAll('app-card-tile')).toHaveLength(1);
+    expect(e.textContent).not.toContain(nameOf(kD));
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Open Deck · Rift Builder');
+    expectReadOnly(e);
+  });
+
+  it('FRND-059 / AC 21 Copy deck list: the visible cards, the hidden-cards notice, no call', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    (el(h).querySelector('.deck-title-row button.more') as HTMLButtonElement).click();
+    await settle(h);
+    const items = Array.from(overlay()!.querySelectorAll('[mat-menu-item]'));
+    expect(items.map(txt)).toEqual(['Copy deck list', 'Add to my decks']);
+    (items[0] as HTMLButtonElement).click();
+    await settle(h);
+    expect(clipboard).toEqual([`Main Deck:\n3 ${nameOf(kA)}`]);
+    expect(notices).toEqual(["Deck list copied. 2 hidden cards aren't in it."]);
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-070 / DECK-148 / AC 24 Add to my decks: one new deck of mine, visible cards only, the notice; Zoë untouched', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    (el(h).querySelector('.deck-title-row button.more') as HTMLButtonElement).click();
+    await settle(h);
+    (Array.from(overlay()!.querySelectorAll('[mat-menu-item]'))[1] as HTMLButtonElement).click();
+    await settle(h);
+    const mine = await stores.decks.list();
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ name: 'Open Deck (from Zoë)', source: { kind: 'user', text: 'Copied from Zoë', url: null }, sourceFormat: 'manual', notes: '' });
+    expect(mine[0].main.map((c) => c.cardKey)).toEqual([kA]);
+    expect(notices[0]).toContain("Added to your decks. 2 hidden cards weren't copied.");
+    expect(viewCalls()).toBe(1);
+  });
+
+  it('FRND-070 (f) offline: Add to my decks is aria-disabled with "You\'re offline." and writes nothing', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    sync.online.set(false);
+    await settle(h);
+    (el(h).querySelector('.deck-title-row button.more') as HTMLButtonElement).click();
+    await settle(h);
+    const add = Array.from(overlay()!.querySelectorAll('[mat-menu-item]'))[1] as HTMLButtonElement;
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.textContent).toContain("You're offline.");
+    add.click();
+    await settle(h);
+    expect(await stores.decks.list()).toHaveLength(0);
+  });
+
+  it('FRND-070 (f) / DECK-092 Add to my decks at the 200-deck limit: the DECK_LIMIT message, nothing created, pressable again', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new DeckStoreError('DECK_LIMIT'));
+    await pressAdd(h);
+    expect(notices).toEqual([DECK_SAVE_TEXT.limit]);
+    expect(notices[0]).toBe('You already have 200 decks, the most you can keep. Delete a deck to save this one.');
+    expect(await stores.decks.list()).toHaveLength(0);
+    // Pressable again: not aria-disabled or busy, and a second press writes.
+    const again = await openAdd(h);
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    expect(again.getAttribute('aria-busy')).toBeNull();
+    again.click();
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(await stores.decks.list()).toHaveLength(1);
+  });
+
+  it('FRND-070 (f) / DECK-093 Add to my decks when the write fails: "Couldn\'t save the deck. Nothing was saved. Try again.", nothing created, pressable again', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new Error('write failed'));
+    await pressAdd(h);
+    expect(notices).toEqual(["Couldn't save the deck. Nothing was saved. Try again."]);
+    expect(await stores.decks.list()).toHaveLength(0);
+    const again = await openAdd(h);
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    again.click();
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect((await stores.decks.list()).map((d) => d.name)).toEqual(['Open Deck (from Zoë)']);
+  });
+
+  it('FRND-070 (d) Add to my decks can\'t be pressed twice: one write while saving, the item busy and aria-disabled', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const real = stores.decks.create.bind(stores.decks);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const create = vi.spyOn(stores.decks, 'create').mockImplementation(async (d) => {
+      await gate;
+      return real(d);
+    });
+    const add = await openAdd(h);
+    add.click();
+    add.click(); // a double press on the same item
+    await settle(h);
+    const busy = await openAdd(h);
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+    busy.click(); // pressed again while the first write runs
+    await settle(h);
+    expect(create).toHaveBeenCalledTimes(1);
+    release();
+    await settle(h);
+    expect(await stores.decks.list()).toHaveLength(1);
+    expect(notices.filter((n) => n.startsWith('Added to your decks.'))).toHaveLength(1);
+    const after = await openAdd(h);
+    expect(after.getAttribute('aria-busy')).toBeNull();
+    expect(after.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('FRND-068 / FRND-023 removing the friend from the Friends list row drops the cached view; the next open calls getFriendView again', async () => {
+    const h = await setup('/friends/uB/collection');
+    expect(viewCalls()).toBe(1);
+    confirmDialogs(true);
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await h.navigateByUrl('/friends');
+    await settle(h);
+    // The Friends page sits inside FriendsGate; its row action is FriendsPage.remove(row, index).
+    const page = h.fixture.debugElement.query((d) => d.name === 'app-friends-page')?.componentInstance as {
+      remove(f: unknown, i: number): Promise<void>;
+    };
+    await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
+    await settle(h);
+    expect(remote.calls.filter((c) => c.name === 'remove')).toEqual([{ name: 'remove', arg: 'uB' }]);
+    expect(TestBed.inject(FriendViews).state('uB')().view).toBeNull();
+    expect(viewCalls()).toBe(1);
+    await h.navigateByUrl('/friends/uB/collection');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+  });
+
+  it('FRND-068 / FRND-023 / FRND-025 removing the friend from the friend page (More actions, Remove friend) drops the cached view; the next open calls getFriendView again', async () => {
+    const h = await setup('/friends/uB/decks');
+    expect(viewCalls()).toBe(1);
+    confirmDialogs(true);
+    (el(h).querySelector('.page-actions button.more') as HTMLButtonElement).click();
+    await settle(h);
+    const item = Array.from(overlay()!.querySelectorAll('[mat-menu-item]')).find((b) => txt(b) === 'Remove friend') as HTMLButtonElement;
+    item.click();
+    await settle(h);
+    expect(remote.calls.filter((c) => c.name === 'remove')).toEqual([{ name: 'remove', arg: 'uB' }]);
+    expect(TestBed.inject(FriendViews).state('uB')().view).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/friends');
+    expect(viewCalls()).toBe(1);
+    await h.navigateByUrl('/friends/uB/decks');
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+  });
+
+  it('FRND-055 / FRND-056 / AC 14 wishlist: Want N, "2 Owned by you" and Trade only where the viewer owns a sendable copy', async () => {
+    const h = await setup('/friends/uB/wishlist', { mine: true });
+    const cells = Array.from(el(h).querySelectorAll('.wish-cell'));
+    expect(cells).toHaveLength(2);
+    expect(txt(cells[0].querySelector('.owned-chip'))).toBe('2 Owned by you');
+    const trade = cells[0].querySelector('a.trade');
+    expect(trade?.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&printing=${encodeURIComponent(pA)}&count=2`);
+    expect(trade?.getAttribute('aria-label')).toBe(`Offer ${nameOf(kA)} to Zoë`);
+    expect(cells[1].querySelector('.owned-chip')).toBeNull();
+    expect(cells[1].querySelector('a.trade')).toBeNull();
+    expect(el(h).querySelector('app-needed-for-chip')).toBeNull();
+  });
+
+  it('FRND-067 (b) / FRND-091 not friends: "You\'re no longer friends with …" and Back to Friends; the cache is dropped', async () => {
+    const h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' }) });
+    const e = el(h);
+    expect(e.textContent).toContain("You're no longer friends with this player.");
+    expect(Array.from(e.querySelectorAll('a')).find((a) => txt(a) === 'Back to Friends')?.getAttribute('href')).toBe('/friends');
+    expect(e.querySelector('app-collection-tile')).toBeNull();
+  });
+
+  it('FRND-067 (c), (d) / FRND-064 a failed call offers Try again; sharing-unreadable shows its own line', async () => {
+    let h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable' }) });
+    expect(txt(el(h).querySelector('.load-failed'))).toContain("Couldn't load this player's collection. Check your connection and try again.");
+    TestBed.resetTestingModule();
+    h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable', reason: 'sharing-unreadable' }) });
+    expect(el(h).textContent).toContain("this player's collection can't be shown right now.");
+  });
+
+  it('FRND-064 a partial view says so', async () => {
+    const h = await setup('/friends/uB/collection', { reply: () => ({ ok: true, view: { ...zoe(), partial: true } }) });
+    expect(txt(el(h).querySelector('.partial'))).toBe("Some of Zoë's data couldn't be shown.");
+  });
+
+  it('FRND-004 no username: the panel instead of the friend data, and no call', async () => {
+    remote = new FakeFriendsRemote();
+    const h = await setup('/friends/uB/collection');
+    sync.username.set(null);
+    await settle(h);
+    expect(el(h).textContent).toContain('Choose a username so friends can find you.');
+    expect(el(h).querySelector('app-collection-tile')).toBeNull();
+  });
+
+  it('FRND-001 /friends/:uid redirects to the collection; /friends/trades/new?with=uB opens the H-834 trade screen with Zoë', async () => {
+    const h = await setup('/friends/uB');
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Collection · Rift Builder');
+    await h.navigateByUrl('/friends/trades/new?with=uB');
+    await settle(h);
+    expect(txt(el(h).querySelector('h1'))).toBe('Trade with Zoë');
+  });
+});

@@ -1,9 +1,9 @@
 ---
 tags: [services, data, firestore, design]
 status: proposed
-as_of: 2026-12-01
-board: H-061, H-070, H-732
-decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]"]
+as_of: 2026-12-04
+board: H-061, H-070, H-732, H-829, H-881
+decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
     tier: official
@@ -50,6 +50,10 @@ sources:
   upper-bound account is **≈ 220 KB (realistic) to ≈ 2.1 MB (heavy)** (estimates) and the free 1 GiB holds **≈ 2,600 to 2,700 accounts** at the 90 / 10 mix
   (estimate; SPEC-010's figure, reproduced). The size figures above this bullet do not count these four. An index exemption on a map field
   **does cover its subfields** (official, index-overview page, 2026-12-01).
+- **Friends (2026-12-04, H-829, see "Friends, usernames and sharing" below):** the project is on Blaze with callable Cloud
+  Functions ([[ADR-0012 Cloud Functions and Friends]]); new `usernames/`, `friendRequests/`, `users/{uid}/friends/`,
+  `users/{uid}/state/sharing` (the only one clients write) and `trades/` (shape in [[Trades]]). A friend view costs about
+  7 + N reads.
 - **Decisions for RJ:** see the end of this note.
 
 ## Free-tier facts used (Cloud Firestore Standard, Spark plan)
@@ -232,6 +236,11 @@ counted as up to 1 read per created document (billing of `existsAfter()` is unve
 | +/− on collection entries | 0 | 1 per debounce window | |
 | Delete account and data | N + 4 | N + 4 deletes | well inside 20,000 deletes/day |
 
+**Trade receipts (H-881, SPEC-019 TRADE-105):** a pull whose `state` or `decks` query returned at least one document then
+queries `users/{uid}/tradeReceipts where syncedAt > receipts cursor` (every receipt on a full read): 1 read more (at least 1
+billed read, plus 1 per receipt). A pull that returned nothing stays at 2 reads. So the reopen and major-action rows above
+are 1 read higher whenever something changed, and a first sign-in is 4 reads (account, `state`, `decks`, receipts).
+
 Offline: the browser stores stay the source of truth. Each keeps a "not yet pushed" set and the last `syncedAt` cursor,
 so a closed tab with unsent changes pushes them on the next open. Firestore's persistent cache can queue writes as well,
 but correctness does not depend on it.
@@ -349,6 +358,117 @@ The indexing page (https://firebase.google.com/docs/firestore/query-data/indexin
 **Still `unverified` after this refresh:** the builder's measured size of `state/folders` and `state/wishlist`; the realistic and heavy folder and wishlist inputs
 above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
+## Friends, usernames and sharing (H-829, 2026-12-04)
+From [[ADR-0012 Cloud Functions and Friends]] (accepted, RJ 2026-12-04), [[Accounts and Sync]] 0.27 (SYNC-167…174) and
+[[Friends and Visibility]] (SPEC-018). The project is on **Blaze** (RJ: "Our firebase plan is already on blaze... Functions are
+available."), so Decision 1 below is superseded. Every field shape, cap and rule below is **default, proposed** unless it
+quotes RJ; the sizes are **estimates** by the item rules of "Bytes per item", not measured.
+
+**Who writes what.** Clients write only `users/{uid}/state/sharing`. Everything else in this section is written by callable
+Cloud Functions with the Admin SDK, which bypasses security rules ("The server client libraries bypass all Cloud Firestore
+Security Rules", firebase.google.com/docs/firestore/security/get-started, read 2026-12-04), so the functions check the
+caller themselves and the rules below are only what **clients** may do. Reads and writes made by functions are assumed to be
+billed like any other (the pricing page states billing per document without separating server clients; `unverified` as a
+stated fact, read 2026-12-04).
+
+### Layout additions
+```
+usernames/{normalizedName}            the uniqueness index        1 per claimed name      functions only
+friendRequests/{fromUid}_{toUid}      a pending friend request    1 per pending request   functions only
+users/{uid}/friends/{friendUid}       one friendship edge         1 per friend, per side  functions only
+users/{uid}/state/sharing             hide settings               1 per user              owner's client
+trades/{tradeId}                      a trade                     see [[Trades]]          functions only
+```
+
+### `usernames/{normalizedName}`
+The document id is the **username key** of SPEC-010 SYNC-167 (the display name after SYNC-153, lower-cased, NFC again, `’` as
+`'`). A key is always a valid document id: the SYNC-153 set has no `/`, its first character is a letter or digit (so never `.`,
+`..` or `__…__`), and 20 code points is at most 80 UTF-8 bytes, far under the 1,500-byte id limit (fact 3).
+| Field | Type | Notes |
+|---|---|---|
+| `uid` | string | the owner |
+| `name` | string | the display form as the owner typed it (case kept), the same as `users/{uid}.username` |
+| `claimedAt` | timestamp | server time |
+
+**Built (H-831, 2026-12-05):** written by `claimUsername` and the migration script ([[Cloud Functions]]); the migration also sets `users/{uid}.usernameReleased` (string, the released old name; removed by `claimUsername`, SPEC-010 SYNC-170).
+
+**Rules:** no client read, list or write (**default, proposed**). Reason: a readable index lets anyone enumerate who uses
+which name; the only questions clients need answered ("is this name taken?", "who is this name?") are answered by
+`claimUsername` and `sendFriendRequest`, which do not return another user's uid. **Cost:** a claim is 1 transaction (2 to 3
+reads, 2 to 3 writes: the new key, the old key's delete, the account document).
+
+### `friendRequests/{fromUid}_{toUid}`
+The id is the two uids joined by `_`. That a Firebase Auth uid never holds `_` is **`unverified`** (this note's sizing
+assumes 28-character uids); the functions never parse the id (they read `from` and `to`), so a `_` inside a uid would only
+matter if two different pairs could make the same id, which needs a fixed-length or `_`-free uid. To check at build; if in
+doubt, use a separator outside the uid alphabet. One id per direction makes a duplicate request impossible.
+| Field | Type | Notes |
+|---|---|---|
+| `from`, `to` | string | uids |
+| `fromName`, `toName` | string | usernames at the time of the request (display form), so the lists need no extra read |
+| `status` | `'pending'` | kept for a later state; a request that is accepted, declined or cancelled is **deleted** (SPEC-018 FRND-014) |
+| `createdAt` | timestamp | server time |
+
+**Rules:** a client may `get` or `list` a request only when `request.auth.uid` equals `resource.data.from` or `resource.data.to`;
+the two listeners query `where('to', '==', uid)` and `where('from', '==', uid)` (the automatic single-field indexes cover them).
+No client write. **Cost:** the two listeners are billed per document returned and, after a disconnect of more than 30
+minutes, re-read their documents (fact 9); pending requests are few (SPEC-018 caps outgoing at 50).
+
+### `users/{uid}/friends/{friendUid}`
+| Field | Type | Notes |
+|---|---|---|
+| `username` | string | the friend's display name, refreshed by the friend's `claimUsername` (SPEC-018 FRND-021) |
+| `since` | timestamp | server time of the accept |
+
+**Rules:** the owner may `get` and `list`; no client write (the existing `match /users/{uid}/{doc=**}` owner rule must not
+cover this subcollection for writes; SPEC-010 SYNC-171). A friendship is always **two** documents, one under each user,
+written and deleted together in one transaction. Cap 200 friends per user (SPEC-018 FRND-024). **Size:** ≈ 120 B each, 200
+friends ≈ 24 KB (estimate).
+
+**Built (H-832, 2026-12-05):** `friendRequests/` and `users/{uid}/friends/` as above, written only by the friend callables ([[Cloud Functions]]); rules in the H-832 block of `firestore.rules`. The list queries filter on one field and are sorted in the browser, so no composite index. The uid separator `_` is not parsed anywhere (the functions read `from` / `to`). New server-only **`rateLimits/{uid}`** = `{ sendFriendRequest: { start: ms, count } }` (FRND-016, fixed one-hour window), closed to clients, deleted by `deleteSocialData`. Each send costs 1 extra read and write for it.
+
+### `users/{uid}/state/sharing`
+A new **state document**, owner-written like `state/folders` and `state/wishlist`: it joins the `state` subcollection, so the
+`state where syncedAt > cursor` query still covers it (a reopen stays 3 reads; a cold open reads one more document).
+| Field | Type | Notes |
+|---|---|---|
+| `schemaVersion` | int | 1 |
+| `updatedAt`, `syncedAt` | timestamp | as every state document (SYNC-011) |
+| `hiddenDecks` | map `deckId` → `{ h: bool, t: int }` | `h: true` hidden; `h: false` is the "shown again" tombstone, kept 30 days; `t` = change time (ms, client) |
+| `hiddenFolders` | map `FolderId` → `{ h, t }` | as above |
+| `hiddenCards` | map `cardKey` → `{ h, t }` | as above; **card-level** (every printing of the name, SPEC-018 FRND-043) |
+
+Writes use one `FieldPath` per changed entry (never a dotted path, card names hold spaces and apostrophes, as SYNC-014).
+**Rules:** owner only; exact keys; `schemaVersion` 1; `syncedAt == request.time`; caps `hiddenDecks` ≤ 400, `hiddenFolders` ≤ 200,
+`hiddenCards` ≤ 6,000 (twice the live maximum, tombstones included, as design decision 7); a create uses the one
+`existsAfter()` on `users/{uid}` like every state document (SYNC-113). **Indexes:** exempt `hiddenDecks`, `hiddenFolders`,
+`hiddenCards` (a map exemption covers its subfields, see above). **Size:** ≈ 80 B per deck or folder entry, ≈ 65 B per card
+entry; realistic (3 decks, 1 folder, 10 cards) ≈ 1 KB; worst case at the caps ≈ 32 + 16 + 390 KB ≈ 440 KB (estimate, under
+1 MiB). **Cost:** 1 debounced write per hide or show (SPEC-018 FRND-045).
+**Implementation (H-833, 2026-12-05):** built as above. The browser keeps only hidden entries (`rift.sharing`); a show is a
+deleted stamp in the sync log (area `sharing`, keys `d:` / `f:` / `c:` + id) that the push writes as `{ h: false, t }` and
+purges with `deleteField()` after 30 days. Rules sit in their own `// ---- H-833 sharing` block of `firestore.rules`
+(`validSharing`), tested in `web/rules-tests/sharing.test.ts` (caps at 400 / 200 / 6,000 pass, one more fails). A bulk hide
+of n cards is one `update()` with n FieldPaths. Code and types: [[API Contracts]] "Hide from friends and Collection Select
+mode".
+
+### `trades/{tradeId}`
+Owned by [[Trades]] (SPEC-019, written in parallel, H-835): shape, rules (readable by the two parties, written only by
+functions) and the **composite index** for the "trades awaiting me" listener are specified there and go in
+`firestore.indexes.json` with that build. This note does not repeat them. Built in H-880: `trades/` and
+`users/{uid}/tradeReceipts/` rules, the two `trades` composite indexes, `history` and receipt `deltas` exempt from indexing,
+and TTL on `expireAt` for both (TRADE-057 picks TTL over a scheduled function). H-881: clients read their own receipts with
+the single-field `syncedAt` range query (TRADE-105, TRADE-161: no composite index) and rebase their pending edits on them
+(TRADE-106); see [[API Contracts]] "Trade receipts in the sync".
+
+### Cost of the friend view (SPEC-018 FRND-066)
+`getFriendView` reads, per call: the caller's friend edge (1), the friend's account document (1), the friend's
+`state/collection`, `state/folders`, `state/locks`, `state/wishlist`, `state/sharing` (5) and the friend's live decks (one
+query: at least 1, else 1 per deck), so **about 7 + max(1, N) reads** for a friend with N decks (realistic 17, heavy 107). It
+writes nothing. The viewer's client caches the result in memory for the session (FRND-068). Outbound data is the reduced
+view: no deck `history`, notes or tags, so a heavy friend is roughly the collection (≈ 177 KB) + folders (≈ 300 KB) + decks
+without history (≈ 100 × 3.7 KB) ≈ 850 KB, a realistic one ≈ 100 KB (estimates).
+
 ## For SPEC-010 SYNC-113 (H-070, as of 2026-11-26)
 - **Can be resolved, point (b):** replace "whether repeated identical lookups in one batch are billed once" with: "Firebase bills one read per
   dependent document even if the rules refer to it more than once (pricing page, 2026-11-26)." Caveat: that sentence is about
@@ -369,6 +489,9 @@ above (my assumptions where marked); the share of accounts that will actually ca
    is full, writes fail). Browser storage keeps working, so nothing is lost locally. Recommended: stay on Spark, show
    "Sync paused, your changes are saved on this device", and set a usage alert. Move to Blaze with a budget cap
    when daily use passes about 60 % (≈ 800 DAU or ≈ 4,000 accounts).
+   *(Superseded 2026-12-04 by [[ADR-0012 Cloud Functions and Friends]]: RJ, "Our firebase plan is already on blaze...
+   Functions are available." The project is on Blaze; the no-cost quotas still apply per project, use above them is
+   billed. The budget alert stays recommended (ADR-0012 Open question 1). The text above is kept as history.)*
 2. **Don't sync printing-code memory or view state** (recommended). The cost: a printing that vanished from the catalog
    shows "(id …)" instead of its old code on a device that never saw it.
 3. **Tombstones kept 30 days** (recommended). A device that stays offline longer can bring back a deleted deck or card count.

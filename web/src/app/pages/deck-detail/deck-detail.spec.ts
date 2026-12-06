@@ -1,3 +1,4 @@
+import { MatSnackBar } from '@angular/material/snack-bar';
 /**
  * Deck detail `/decks/:id` end to end over real tracked stores and a fixed catalog (SPEC-005 OWN-010, OWN-011,
  * OWN-050…053, OWN-110…119; ACs 7, 8, 17, 27…31, 33; SPEC-006 DECK-081…085, ACs 27…29; SPEC-008 SHARE-025, AC 22).
@@ -167,7 +168,7 @@ describe('Deck detail (H-254)', () => {
       await openMissing(h);
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Hide from friends', 'Version history', 'Delete']);
       // DECK-080 active again (v0.19); OWN-156 (H-788): Edit cards is on the ownership row.
       expect(text(q(h, '.ownership-row button.edit-cards'))).toBe('Edit cards');
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
@@ -673,7 +674,7 @@ describe('Deck detail (H-254)', () => {
       const size = cssRules((s) => s.trim() === '.more');
       expect(size.map((r) => [r.media, r.style.getPropertyValue('width'), r.style.getPropertyValue('height')])).toEqual([[null, '44px', '44px']]);
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Hide from friends', 'Version history', 'Delete']);
     });
 
     describe('H-668 long names: two lines, then an ellipsis; a clamped name can be expanded', () => {
@@ -886,6 +887,7 @@ describe('Deck detail (H-254)', () => {
         ['Download .txt', false],
         ['Duplicate', true],
         ['Rename', true],
+        ['Hide from friends', false], // H-833 FRND-044: hiding is not an edit of the deck
         ['Version history', undefined], // OWN-127 / DECK-139: a link, open on a read-only deck too
         ['Delete', true],
       ]);
@@ -1699,5 +1701,89 @@ describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; he
     const full = await expand(h);
     expect(full.querySelectorAll('.chart .col').length).toBe(8);
     expect(text(full.querySelector('.list-head'))).toBe('11 cards');
+  });
+});
+
+describe('Deck detail: Hide from friends (SPEC-018 FRND-041, FRND-044…046; H-833)', () => {
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('FRND-041 / FRND-046: More → Hide from friends hides the deck, shows the mark and "Hidden from friends." with Undo; Undo shows it again', async () => {
+    const h = await setup(URL_);
+    expect(q(h, 'app-hidden-badge')).toBeNull();
+    await openMore(h);
+    const item = menuItem('Hide from friends');
+    expect(item.getAttribute('title')).toBe("Friends won't see this deck or the cards in it.");
+    item.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true });
+    expect(text(q(h, 'app-hidden-badge'))).toBe('Hidden from friends');
+    expect(snack()).toBe('Hidden from friends.');
+    snackAction()!.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenDecks).toEqual({});
+    expect(q(h, 'app-hidden-badge')).toBeNull();
+    await openMore(h);
+    expect(menuItem('Hide from friends')).toBeTruthy();
+  });
+
+  it('FRND-044: hide is not a lock: a locked deck stays locked, and Show to friends works on it', async () => {
+    const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
+    await openMore(h);
+    menuItem('Hide from friends').click();
+    await settle(h, 10);
+    expect((await stores.locks.load())!.locks.map((l) => l.deckId)).toContain(DETAIL_DECK_ID);
+    await openMore(h);
+    const show = menuItem('Show to friends');
+    expect(show.disabled).toBeFalsy();
+    show.click();
+    await settle(h, 10);
+    expect(snack()).toBe('Shown to friends.');
+    expect((await stores.sharing.load())!.hiddenDecks).toEqual({});
+  });
+
+  const hideFirst = async () =>
+    stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: { [DETAIL_DECK_ID]: { h: true, t: Date.now() - 1000 } }, hiddenFolders: {}, hiddenCards: {} });
+  async function deleteDeck(h: RouterTestingHarness): Promise<void> {
+    await openMore(h);
+    menuItem('Delete').click();
+    await settle(h);
+    Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+    await settle(h, 10);
+  }
+
+  it('FRND-045 (a) / SPEC-018 AC 13: deleting a hidden deck keeps hiddenDecks[id] during the Undo window and tombstones it only when the window ends', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true }); // window still open
+    TestBed.inject(MatSnackBar).dismiss(); // the 10 s window ends without Undo
+    await settle(h, 10);
+    await vi.waitFor(async () => expect((await stores.sharing.load())!.hiddenDecks).toEqual({}));
+    expect((await stores.log.load())!.sharing![`d:${DETAIL_DECK_ID}`]).toMatchObject({ deleted: true });
+  });
+
+  it('FRND-045 (a) / SPEC-018 AC 13: Undo of a hidden deck\'s delete brings it back still hidden', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    snackAction()!.click();
+    await settle(h, 10);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).not.toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true });
+  });
+
+  it('FRND-045 (d): Duplicate of a hidden deck starts hidden', async () => {
+    const h = await setup(URL_);
+    await openMore(h);
+    menuItem('Hide from friends').click();
+    await settle(h, 10);
+    await openMore(h);
+    menuItem('Duplicate').click();
+    await settle(h, 10);
+    const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;
+    expect(Object.keys((await stores.sharing.load())!.hiddenDecks).sort()).toEqual([DETAIL_DECK_ID, copy.id].sort());
   });
 });

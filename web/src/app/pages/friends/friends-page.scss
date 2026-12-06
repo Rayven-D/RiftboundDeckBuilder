@@ -1,0 +1,279 @@
+// SPEC-018 FRND-005 (H-832), Brief H-830 §4.1: existing tokens only.
+
+.add-friend app-icon {
+  font-size: 20px;
+  margin-inline-end: var(--space-1);
+}
+
+// Phones: Add friend is icon-only, 44 × 44; the label stays as the accessible name.
+@media (max-width: 40rem) {
+  .add-friend {
+    min-width: 44px;
+    padding-inline: 0;
+
+    app-icon {
+      margin: 0;
+    }
+  }
+
+  .add-friend-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.your-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+
+  .own-name {
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  .copy app-icon {
+    font-size: 18px;
+    margin-inline-end: var(--space-1);
+  }
+}
+
+// FRND-005 (c): the tab links, styled like the Card / List segmented track.
+.friends-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: var(--space-5);
+  padding: 3px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+
+  @media (max-width: 40rem) {
+    display: flex;
+
+    .friends-tab {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
+
+.friends-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control-inner);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &.active {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-rest);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse), (max-width: 39.99rem) {
+    min-height: 44px;
+  }
+}
+
+.tab-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--color-accent-text);
+}
+
+.offline-alert,
+.load-failed p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+
+  app-icon {
+    flex: none;
+    font-size: 20px;
+    color: var(--color-warning, var(--color-text-muted));
+  }
+}
+
+.load-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+
+  p {
+    margin: 0;
+  }
+}
+
+.friends-section {
+  margin-bottom: var(--space-6);
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-lg);
+
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus, var(--color-accent));
+      outline-offset: 2px;
+    }
+  }
+}
+
+// Brief §4.1: one row look on a 14 px panel, rows 56 px, a hairline between rows.
+.panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+// A neutral avatar, so a friend never looks like "you" (your avatar is teal).
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.who {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+
+  .name {
+    overflow: hidden;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .line {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+
+  .button app-icon {
+    font-size: 18px;
+  }
+}
+
+// Phones: an incoming request's two buttons go on a second line, side by side.
+@media (max-width: 40rem) {
+  [data-list='incoming'] .actions {
+    flex-basis: 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+.row-error {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+
+  app-icon {
+    flex: none;
+    margin-top: 0.15em;
+  }
+}
+
+.empty-line {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.skeleton-row {
+  .avatar {
+    background: var(--color-surface-raised);
+  }
+}
+
+.skeleton-bars {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+
+  .bar {
+    height: 12px;
+    width: 40%;
+  }
+
+  .short {
+    width: 25%;
+  }
+}

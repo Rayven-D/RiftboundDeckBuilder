@@ -15,7 +15,8 @@ import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printi
 
 // ---------------------------------------------------------------- shapes
 
-export type CardSearchHost = 'deck-editor' | 'collection' | 'wishlist';
+/** `trade`: the SPEC-019 trade pickers' add mode (H-864, brief H-830 §7.2; *default, proposed*, not yet in SPEC-014). */
+export type CardSearchHost = 'deck-editor' | 'collection' | 'wishlist' | 'trade';
 
 /** Multi-select groups: OR within the group (SEARCH-040), values are string tokens. */
 export type MultiGroupId =
@@ -137,6 +138,8 @@ export const HOST_GROUPS: Readonly<Record<CardSearchHost, readonly FilterGroupId
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
     'owned', 'ban', 'champ', 'sig', 'preview', 'ctag', 'variant', 'artist', 'ctags', 'type',
   ],
+  // Brief H-830 §7.2: name search, Domain, Type and Set; Owned is off (everything listed is owned).
+  trade: ['domain', 'cat', 'set'],
 };
 
 const MAIN: ReadonlySet<FilterGroupId> = new Set(['domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw']);

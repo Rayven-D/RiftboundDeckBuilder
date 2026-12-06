@@ -13,6 +13,7 @@ import type {
   StoredFolders,
   StoredTags,
   StoredWishlist,
+  StoredSharing,
   UserDeck,
 } from '../../storage/records';
 import { emptySyncLog } from '../sync-log';
@@ -52,6 +53,8 @@ export class Device {
   adapterError: unknown = null;
   /** SYNC-154 (H-176): how often the engine asked for the username prompt: a first sign-in that created the account. */
   accountCreated = 0;
+  /** SYNC-170 (g) (H-831): each "Choose a new username" prompt the engine asked for, with the released name. */
+  readonly releasedPrompts: string[] = [];
   /** SYNC-123: developer warnings the engine logged (instead of the console). */
   readonly warnings: string[] = [];
   /** SYNC-068 / COPY-065: the repair the engine runs after each merge (the app wires SPEC-015's `repairPlacements`). */
@@ -89,6 +92,7 @@ export class Device {
       },
       onStatus: (s) => (this.status = s),
       onAccountCreated: () => this.accountCreated++,
+      onUsernameReleased: (old) => this.releasedPrompts.push(old),
       warn: (m) => this.warnings.push(m),
       repairAfterPull: (input) => this.repair?.(input) ?? null,
       leaveSignInLink: () => {
@@ -337,6 +341,24 @@ export class Device {
   async saveWishlist(w: StoredWishlist): Promise<void> {
     await this.stores.wishlist.save({ ...w, updatedAt: new Date(this.now).toISOString() });
   }
+  // ---- SPEC-018 sharing (SYNC-172, H-833) ----
+  async sharing(): Promise<StoredSharing> {
+    return (
+      (await this.stores.sharing.load()) ?? {
+        schemaVersion: 1,
+        updatedAt: new Date(this.now).toISOString(),
+        hiddenDecks: {},
+        hiddenFolders: {},
+        hiddenCards: {},
+      }
+    );
+  }
+
+  /** A user save of the hide settings (one action), stamped at this device's clock. */
+  async saveSharing(s: StoredSharing): Promise<void> {
+    await this.stores.sharing.save({ ...s, updatedAt: new Date(this.now).toISOString() });
+  }
+
 
   async deckNames(): Promise<string[]> {
     return (await this.stores.decks.list()).map((d) => d.name).sort();

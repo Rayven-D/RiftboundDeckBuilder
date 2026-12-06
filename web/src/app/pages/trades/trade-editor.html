@@ -1,0 +1,209 @@
+<!-- SPEC-019 TRADE-010…017, 019, 115 (H-834). Layout: Brief H-830 §7.1…7.4, §7.6; strings: the spec. -->
+<header class="page-header">
+  <app-back-link to="/friends/trades" [label]="text.trades" />
+  <div class="page-title-row">
+    <h1 tabindex="-1">{{ heading() }}</h1>
+  </div>
+  @if (gate.open() && hasUsername()) {
+    <p class="page-lede">{{ lede() }}</p>
+  }
+</header>
+
+@if (!gate.open()) {
+  <app-sign-in-panel />
+} @else if (!hasUsername()) {
+  <app-empty-state [message]="friendsText.noUsername">
+    <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
+  </app-empty-state>
+} @else if (mode() === 'new' && !friendUid()) {
+  <app-empty-state heading="Pick a friend to trade with" message="Open a friend in your list and press Trade.">
+    <a class="button button--outlined" routerLink="/friends">{{ friendsText.title }}</a>
+  </app-empty-state>
+} @else if (mode() === 'counter' && trade() === undefined) {
+  <p class="loading" role="status">Loading the trade…</p>
+} @else if (mode() === 'counter' && trade() === null) {
+  <app-empty-state [heading]="text.notFoundHeading" [message]="text.notFoundLine">
+    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
+  </app-empty-state>
+} @else if (mode() === 'counter' && !counterable() && !change()) {
+  <app-empty-state heading="This trade can't be countered" message="Only the person it's waiting for can counter it, while it's open.">
+    <a class="button button--outlined" [routerLink]="['/friends', 'trades', tradeId()]">{{ text.view }}</a>
+  </app-empty-state>
+} @else if (friendState().error === 'not-friends') {
+  <app-empty-state [heading]="'You\'re no longer friends with ' + name() + '.'" message="You can only trade with friends.">
+    <a class="button button--outlined" routerLink="/friends">{{ friendsText.title }}</a>
+  </app-empty-state>
+} @else {
+  @if (change(); as c) {
+    <!-- TRADE-115: what changed under the screen; the actions are aria-disabled until the user acts. -->
+    <div class="live-alert" role="status">
+      <p><app-icon name="warning" />{{ c.text }}</p>
+      @if (c.showIt) {
+        <button matButton="outlined" type="button" (click)="showIt()">{{ text.showIt }}</button>
+      }
+    </div>
+  }
+  @if (!sync.online()) {
+    <p class="offline-line" role="status"><app-icon name="warning" />{{ text.offline }}</p>
+  }
+
+  <div class="columns">
+    <!-- TRADE-011: Sending = your copies (anything but a locked deck). -->
+    <section class="column" aria-labelledby="sending-heading">
+      <div class="column-head">
+        <h2 id="sending-heading">{{ text.sending }}<span class="count">{{ text.headingCount(giveCount()) }}</span></h2>
+      </div>
+      <mat-checkbox
+        class="nothing-box"
+        [checked]="draft().giveNothing"
+        [disabled]="nothingDisabled('give') || blocked()"
+        disabledInteractive
+        [aria-describedby]="nothingDisabled('give') ? 'give-box-why' : ''"
+        (change)="toggle('give')"
+        >{{ text.iSendNothing }}</mat-checkbox
+      >
+      @if (nothingDisabled('give')) {
+        <p id="give-box-why" class="help">{{ text.oneBoxOnly }}</p>
+      }
+      @if (draft().giveNothing) {
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.youSendNothing }}</p>
+      } @else {
+        <button
+          matButton="outlined"
+          type="button"
+          class="add-cards"
+          aria-haspopup="dialog"
+          [disabled]="blocked() || !cards.places()" disabledInteractive
+          (click)="openPicker('give', $event)"
+        >
+          <app-icon name="add" />{{ text.addMine }}
+        </button>
+        <ng-container *ngTemplateOutlet="lineList; context: { side: 'give', lines: giveLines() }" />
+        @if (!giveLines().length) {
+          <p class="empty-col">{{ text.noLinesMine }}</p>
+        }
+      }
+    </section>
+
+    <!-- TRADE-012: Receiving = only what the friend lets you see (getFriendView). -->
+    <section class="column" aria-labelledby="receiving-heading">
+      <div class="column-head">
+        <h2 id="receiving-heading">{{ text.receiving }}<span class="count">{{ text.headingCount(getCount()) }}</span></h2>
+        <button
+          matIconButton
+          type="button"
+          class="refresh"
+          [attr.aria-label]="'Refresh ' + name() + '’s cards'"
+          [attr.aria-busy]="friendState().loading ? 'true' : null"
+          [disabled]="friendState().loading"
+          (click)="refresh()"
+        >
+          <app-icon name="refresh" />
+        </button>
+      </div>
+      <mat-checkbox
+        class="nothing-box"
+        [checked]="draft().getNothing"
+        [disabled]="nothingDisabled('get') || blocked()"
+        disabledInteractive
+        [aria-describedby]="nothingDisabled('get') ? 'get-box-why' : ''"
+        (change)="toggle('get')"
+        >{{ text.theySendNothing(name()) }}</mat-checkbox
+      >
+      @if (nothingDisabled('get')) {
+        <p id="get-box-why" class="help">{{ text.oneBoxOnly }}</p>
+      }
+      @if (draft().getNothing) {
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.theySendNothingLine(name()) }}</p>
+      } @else {
+        <button
+          matButton="outlined"
+          type="button"
+          class="add-cards"
+          aria-haspopup="dialog"
+          [disabled]="blocked() || !view()" disabledInteractive
+          (click)="openPicker('get', $event)"
+        >
+          <app-icon name="add" />{{ text.addTheirs(name()) }}
+        </button>
+        <ng-container *ngTemplateOutlet="lineList; context: { side: 'get', lines: getLines() }" />
+        @if (!getLines().length) {
+          <p class="empty-col">{{ text.noLinesTheirs(name()) }}</p>
+        }
+      }
+    </section>
+  </div>
+
+  <!-- TRADE-016: totals and the actions; a sticky bar below 64rem (brief §7.1). -->
+  <div class="trade-bar">
+    @if (reviewMsg(); as m) {
+      <p class="review-msg" role="alert"><app-icon name="error" />{{ m }}</p>
+    }
+    <div class="bar-row">
+      <span class="totals">{{ totals() }}</span>
+      <span class="bar-actions">
+        <button matButton type="button" class="cancel" (click)="cancel()">{{ text.cancel }}</button>
+        <button matButton="filled" type="button" class="review" aria-haspopup="dialog" [disabled]="blocked()" disabledInteractive (click)="review()">
+          {{ text.reviewTrade }}
+        </button>
+      </span>
+    </div>
+  </div>
+}
+
+<ng-template #lineList let-side="side" let-lines="lines">
+  @if (lines.length) {
+    <ul class="lines">
+      @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey; let i = $index) {
+        <li class="line" [class.short]="l.short">
+          <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
+          <span class="info">
+            <span class="name"
+              >@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}@if (l.tag) {&ngsp;
+                <span class="change-tag">{{ l.tag }}</span>
+              }</span
+            >
+            <span class="meta">{{ l.printing }} · {{ l.countText }}</span>
+            @if (l.note; as note) {
+              <span class="note" [class.warn]="note.warning">
+                @if (note.warning) {
+                  <app-icon name="warning" />
+                }{{ note.text }}</span
+              >
+            }
+            @if (atMax(l)) {
+              <span class="help" [id]="side + '-max-' + i">{{ side === 'give' ? text.maxMine : text.maxTheirs(name()) }}</span>
+            }
+          </span>
+          <span class="stepper">
+            <button
+              matIconButton
+              type="button"
+              class="fewer"
+              [attr.aria-label]="text.fewer(l.name)"
+              [disabled]="l.line.count <= 1 || blocked()" disabledInteractive
+              (click)="step(side, l, -1)"
+            >
+              <app-icon name="remove" />
+            </button>
+            <output [attr.aria-label]="l.name + ' copies'">{{ l.line.count }}</output>
+            <button
+              matIconButton
+              type="button"
+              class="more"
+              [attr.aria-label]="text.more(l.name)"
+              [disabled]="atMax(l) || blocked()" disabledInteractive
+              [attr.aria-describedby]="atMax(l) ? side + '-max-' + i : null"
+              (click)="step(side, l, 1)"
+            >
+              <app-icon name="add" />
+            </button>
+          </span>
+          <button matIconButton type="button" class="remove" [attr.aria-label]="text.remove(l.name)" (click)="remove(side, l)">
+            <app-icon name="close" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

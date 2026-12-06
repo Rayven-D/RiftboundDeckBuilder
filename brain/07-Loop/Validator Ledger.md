@@ -92,3 +92,43 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-04 | H-816 | spec-writer | sonnet | PASS | try 2 | — | — |
 | 2026-12-04 | H-817 | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-04 | H-818 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-04 | H-829 | spec-writer | sonnet | FAIL | try 1 | spec-drift | L-004 |
+| 2026-12-04 | H-836 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-04 | H-829 | spec-writer | sonnet | FAIL | try 2 | spec-drift, pins | L-001, L-004 |
+| 2026-12-04 | H-837 | spec-writer | sonnet | FAIL | try 1 | spec-drift | — |
+| 2026-12-04 | H-829 | spec-writer | sonnet | PASS | try 3 | — | — |
+| 2026-12-04 | H-837 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-04 | H-843 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-04 | H-844 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-04 | H-835 | spec-writer | opus | FAIL | try 1 | spec-drift, over-claim | — |
+| 2026-12-04 | H-835 | spec-writer | opus | FAIL | try 2 | over-claim | — |
+| 2026-12-04 | H-835 | spec-writer | opus | FAIL | try 3 | over-claim, spec-drift | L-011 |
+| 2026-12-04 | H-835 | spec-writer | opus | PASS | try 4 | — | — |
+| 2026-12-05 | H-831 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-05 | H-832 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-05 | H-831 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-05 | H-832 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-05 | H-861 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-05 | H-833 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-05 | H-833 | builder | opus | FAIL | try 2 | runtime | — |
+| 2026-12-05 | H-870 | builder | opus | FAIL | try 1 | runtime | — |
+| 2026-12-05 | H-871 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-05 | H-833 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-05 | H-870 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-05 | H-872 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-860 | builder | opus | FAIL | try 1 | traceability | L-007, L-003 |
+| 2026-12-06 | H-860 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-06 | H-862 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-05 | H-880 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-06 | H-880 | builder | opus | FAIL | try 2 | traceability | L-007 |
+| 2026-12-06 | H-882 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-880 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-06 | H-885 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-881 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-883 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-886 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-887 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-888 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-834 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-865 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-864 | builder | sonnet | PASS | try 1 | — | — |

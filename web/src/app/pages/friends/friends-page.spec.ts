@@ -1,0 +1,240 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { FriendsBadge } from '../../core/friends/friends-badge';
+import { FakeFriendsRemote, fakeSync, provideFakeFriends, settle, type FakeSync } from '../../core/friends/testing/fake-friends';
+import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
+import { FriendsGate } from './friends-gate';
+import { FriendsPage, type FriendsTab } from './friends-page';
+
+const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
+  let remote: FakeFriendsRemote;
+  let sync: FakeSync;
+  let notices: string[];
+  let tradesRemote: FakeTradesRemote;
+
+  async function render(opts: { username?: string | null; tab?: FriendsTab } = {}) {
+    remote = new FakeFriendsRemote();
+    tradesRemote = new FakeTradesRemote();
+    sync = withTrades(fakeSync(remote, { username: opts.username }), tradesRemote); // H-834: the Trades tab lists trades
+    notices = [];
+    TestBed.configureTestingModule({
+      imports: [FriendsPage],
+      providers: [provideRouter([]), ...provideFakeFriends(sync)],
+    });
+    vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
+      notices.push(m);
+      return {} as never;
+    });
+    const fixture = TestBed.createComponent(FriendsPage);
+    fixture.componentRef.setInput('tab', opts.tab ?? 'friends');
+    await fixture.whenStable();
+    await settle();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  async function update(fixture: { whenStable(): Promise<unknown> }) {
+    await settle();
+    await fixture.whenStable();
+  }
+
+  it('FRND-004 / AC 6 no username: only the line and Add username under the header; no listener runs', async () => {
+    const { el } = await render({ username: null });
+    expect(text(el.querySelector('h1'))).toBe('Friends');
+    expect(text(el.querySelector('app-empty-state'))).toContain('Choose a username so friends can find you.');
+    expect(Array.from(el.querySelectorAll('button')).map(text)).toEqual(['Add username']);
+    expect(el.querySelector('.friends-tabs')).toBeNull();
+    expect(remote.incoming.length + remote.outgoing.length + remote.friendLists.length).toBe(0);
+  });
+
+  it('FRND-004 / AC 6 when a name is saved the page shows its sections without a reload', async () => {
+    const { fixture, el } = await render({ username: null });
+    sync.username.set('Dee');
+    await update(fixture);
+    expect(el.querySelector('.friends-tabs')).not.toBeNull();
+    expect(text(el.querySelector('.your-name'))).toContain('Your username: Dee');
+  });
+
+  it('FRND-005 (a), (b), (c) / AC 23 header: Add friend, your username with Copy, tab links with counts', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([
+      { uid: 'uB', name: 'Zoë', createdAt: 1 },
+      { uid: 'uC', name: 'Kai', createdAt: 2 },
+    ]);
+    remote.emitOutgoing([]);
+    TestBed.inject(FriendsBadge).trades.set(1);
+    await update(fixture);
+    expect(text(el.querySelector('.add-friend'))).toBe('Add friend');
+    expect(text(el.querySelector('.your-name strong'))).toBe('RJ Smith');
+    expect(el.querySelector('.copy')?.getAttribute('aria-label')).toBe('Copy your username');
+    const tabs = Array.from(el.querySelectorAll<HTMLAnchorElement>('.friends-tab'));
+    expect(tabs.map((t) => text(t.querySelector('.tab-count')))).toEqual(['2', '1']);
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/friends', '/friends/trades']);
+    expect(tabs[0].getAttribute('aria-current')).toBe('page');
+    expect(tabs[1].getAttribute('aria-current')).toBeNull();
+    expect(text(tabs[0])).toBe('Friends2, 2 waiting'); // visible "Friends 2" (gap), name "Friends, 2 waiting"
+  });
+
+  it('FRND-005 (c) / AC 23 no counts at 0', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    await update(fixture);
+    expect(Array.from(el.querySelectorAll('.friends-tab')).map(text)).toEqual(['Friends', 'Trades']);
+  });
+
+  it('FRND-005 (b) / AC 23 Copy puts the display name on the clipboard: "Username copied."', async () => {
+    const { el } = await render();
+    const write = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+    el.querySelector<HTMLButtonElement>('.copy')?.click();
+    await settle();
+    expect(write).toHaveBeenCalledWith('RJ Smith');
+    expect(notices).toEqual(['Username copied.']);
+  });
+
+  it('FRND-005 (d) / AC 1 requests: incoming with Decline and Accept, then outgoing "Waiting for {name}" with Cancel request', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([{ uid: 'uA', name: 'RJ Smith', createdAt: 1 }]);
+    remote.emitOutgoing([{ uid: 'uC', name: 'Kai', createdAt: 2 }]);
+    await update(fixture);
+    expect(text(el.querySelector('#requests-heading'))).toBe('Requests');
+    const incoming = el.querySelector('[data-list="incoming"] li');
+    expect(text(incoming?.querySelector('.who'))).toBe('RJ Smithwants to be friends');
+    expect(Array.from(incoming!.querySelectorAll('button')).map(text)).toEqual(['Decline', 'Accept']);
+    expect(incoming!.querySelector('[data-action="accept"]')?.getAttribute('aria-label')).toBe('Accept RJ Smith’s request');
+    const outgoing = el.querySelector('[data-list="outgoing"] li');
+    expect(text(outgoing)).toContain('Waiting for Kai');
+    expect(Array.from(outgoing!.querySelectorAll('button')).map(text)).toEqual(['Cancel request']);
+  });
+
+  it('FRND-005 (d) the Requests section is left out when both lists are empty; the empty friends line shows', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([]);
+    await update(fixture);
+    expect(el.querySelector('#requests-heading')).toBeNull();
+    expect(text(el.querySelector('.empty-line'))).toBe('No friends yet. Send a request with their exact username.');
+  });
+
+  it('FRND-005 (d) / FRND-021 friends sorted by name, each with a ⋮ "More for {name}"', async () => {
+    const { fixture, el } = await render();
+    remote.emitFriends([
+      { uid: 'uB', username: 'Zoë' },
+      { uid: 'uC', username: 'Kai' },
+    ]);
+    await update(fixture);
+    const rows = Array.from(el.querySelectorAll('[data-list="friends"] li'));
+    expect(rows.map((r) => text(r.querySelector('.name')))).toEqual(['Kai', 'Zoë']);
+    expect(rows[0].querySelector('.more')?.getAttribute('aria-label')).toBe('More for Kai');
+  });
+
+  it('FRND-013 Accept calls acceptFriendRequest with the sender uid', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([{ uid: 'uA', name: 'RJ Smith', createdAt: 1 }]);
+    remote.emitOutgoing([]);
+    await update(fixture);
+    remote.reply = () => ({ ok: true, name: 'RJ Smith' });
+    el.querySelector<HTMLButtonElement>('[data-action="accept"]')?.click();
+    await update(fixture);
+    expect(remote.calls).toEqual([{ name: 'accept', arg: 'uA' }]);
+    expect(notices).toEqual(["You're now friends with RJ Smith."]);
+  });
+
+  it('FRND-013 a failed call keeps the row with an inline error', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([{ uid: 'uA', name: 'RJ Smith', createdAt: 1 }]);
+    remote.emitOutgoing([]);
+    await update(fixture);
+    remote.reply = () => ({ ok: false, code: 'internal' });
+    el.querySelector<HTMLButtonElement>('[data-action="decline"]')?.click();
+    await update(fixture);
+    expect(text(el.querySelector('.row-error'))).toBe("Couldn't decline the request. Check your connection and try again.");
+  });
+
+  it('FRND-022 / AC 8 Remove friend asks "Remove {name}?" with the spec text, then removes', async () => {
+    const { fixture } = await render();
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    const dialog = TestBed.inject(MatDialog);
+    let data: Record<string, unknown> | undefined;
+    vi.spyOn(dialog, 'open').mockImplementation(((_c: unknown, config: { data: Record<string, unknown> }) => {
+      data = config.data;
+      return { afterClosed: () => of(true) };
+    }) as never);
+    const page = fixture.componentInstance as unknown as { remove(f: unknown, i: number): Promise<void> };
+    await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
+    expect(data).toMatchObject({
+      title: 'Remove Zoë?',
+      body: "You won't see each other's collections, decks or wishlists any more.",
+      confirm: 'Remove',
+      danger: true,
+    });
+    expect(data?.['note']).toBeUndefined(); // no open trades (SPEC-019 not built yet)
+    expect(remote.calls).toEqual([{ name: 'remove', arg: 'uB' }]);
+    expect(notices).toEqual(['Zoë was removed from your friends.']);
+  });
+
+  it('FRND-022 with open trades the dialog adds "Your open trades with {name} will be cancelled."', async () => {
+    const { fixture } = await render();
+    const dialog = TestBed.inject(MatDialog);
+    let data: Record<string, unknown> | undefined;
+    vi.spyOn(dialog, 'open').mockImplementation(((_c: unknown, config: { data: Record<string, unknown> }) => {
+      data = config.data;
+      return { afterClosed: () => of(false) };
+    }) as never);
+    const page = fixture.componentInstance as unknown as {
+      friendsSvc: { openTrades: { set(v: Map<string, number>): void } };
+      remove(f: unknown, i: number): Promise<void>;
+    };
+    page.friendsSvc.openTrades.set(new Map([['uB', 1]]));
+    await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
+    expect(data?.['note']).toBe('Your open trades with Zoë will be cancelled.');
+    expect(remote.calls).toEqual([]); // Cancel: nothing removed
+  });
+
+  it('TRADE-004 (a) / TRADE-111 (H-834) each friend row has "Trade" (aria-label "Trade with {name}") opening /friends/trades/new?with=<uid>', async () => {
+    const { fixture, el } = await render();
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    const trade = el.querySelector('[data-list="friends"] li a.trade')!;
+    expect(text(trade)).toBe('Trade');
+    expect(trade.getAttribute('aria-label')).toBe('Trade with Zoë');
+    expect(trade.getAttribute('href')).toBe('/friends/trades/new?with=uB');
+  });
+
+  it('FRND-005 (e) / TRADE-111 (H-834) the Trades tab shows the trades list (its empty state when there are none) and marks Trades current; the tab has id trades-tab (TRADE-110a focus)', async () => {
+    const { fixture, el } = await render({ tab: 'trades' });
+    tradesRemote.emitOpen([]);
+    await update(fixture);
+    expect(el.querySelector('app-trades-list')).not.toBeNull();
+    expect(el.querySelector('.friends-tab#trades-tab')).not.toBeNull();
+    const tabs = Array.from(el.querySelectorAll('.friends-tab'));
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    expect(text(el.querySelector('app-empty-state'))).toContain('No trades yet');
+    expect(el.querySelector('#friends-heading')).toBeNull();
+  });
+});
+
+describe('Friends gate (SPEC-018 FRND-001, H-832)', () => {
+  it('FRND-001 / AC 7 signed out: the heading and the sign-in panel, no page and no listener', async () => {
+    const remote = new FakeFriendsRemote();
+    const sync = fakeSync(remote);
+    TestBed.configureTestingModule({
+      imports: [FriendsGate],
+      providers: [provideRouter([]), ...provideFakeFriends(sync, signal(false))],
+    });
+    const fixture = TestBed.createComponent(FriendsGate);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el.querySelector('h1'))).toBe('Friends');
+    expect(el.querySelector('app-sign-in-panel')).not.toBeNull();
+    expect(el.querySelector('app-friends-page')).toBeNull();
+  });
+});

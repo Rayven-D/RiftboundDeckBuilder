@@ -26,6 +26,8 @@ import type {
   TagTarget,
   WishlistEntryId,
 } from '../storage/records';
+import type { HiddenEntry } from '@shared/sharing';
+import type { TradeReceipt } from '@shared/trades';
 
 export type Ms = number;
 
@@ -45,8 +47,14 @@ export interface AccountDoc extends DocMeta {
    * v0.14 (SYNC-156): absent until the user chooses one; never set at creation. Normalized (SYNC-153, v0.15): NFC,
    * 1-20 code points, no emoji (allowed set in SYNC-153 (4)); the rules allow `size()` 1-80 on update only, checked
    * only when the request changes it (SYNC-112, H-206). A name saved under v0.14 may break the v0.15 client rules.
+   * v0.27 (SYNC-168, SYNC-171): written only by the `claimUsername` callable and the migration; unique by its key.
    */
   username?: string;
+  /**
+   * v0.27 (SYNC-170): the old name the one-time migration released (set only by the script, removed by
+   * `claimUsername`). With no `username` it opens the "Choose a new username" prompt at the account check.
+   */
+  usernameReleased?: string;
 }
 export interface CloudCard {
   q: number;
@@ -210,7 +218,17 @@ export interface DeckTombstoneEntry {
   /** Whether the deck was pending before the delete, so an Undo restores that (SYNC-035). */
   wasPending: boolean;
 }
-export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist';
+/**
+ * SPEC-018 FRND-040 / SYNC-172 (H-833): `state/sharing`. Each map entry is `{ h, t }` (`h: false` = shown again, a
+ * tombstone kept 30 days); the merge is per entry, newer `t` wins, ties to the cloud.
+ */
+export interface SharingDoc extends DocMeta {
+  hiddenDecks: Record<string, HiddenEntry>;
+  hiddenFolders: Record<string, HiddenEntry>;
+  hiddenCards: Record<string, HiddenEntry>;
+}
+
+export type StateDocName = 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'sharing';
 export interface StoredSyncLog {
   schemaVersion: 1;
   uid: string | null;
@@ -221,10 +239,16 @@ export interface StoredSyncLog {
     locks: string | null;
     folders?: string | null;
     wishlist?: string | null;
+    /** SYNC-172 (H-833). */
+    sharing?: string | null;
   };
   knownDecks: Record<string, Ms>;
   rejected: string[];
-  cursors: { state: Ms | null; decks: Ms | null };
+  /**
+   * SYNC-040 cursors. SPEC-019 TRADE-105 (H-881): `receipts`, the third cursor, for `users/{uid}/tradeReceipts`
+   * (absent in a log written before it: the next receipts query reads every receipt).
+   */
+  cursors: { state: Ms | null; decks: Ms | null; receipts?: Ms | null };
   lastFullSyncAt: Ms | null;
   lastSyncAt: Ms | null;
   clockOffsetMs: number | null;
@@ -243,7 +267,19 @@ export interface StoredSyncLog {
   copiesMigratedSynced?: boolean;
   /** SYNC-021 (v0.23): per wishlist entry id. Absent in a log written before v0.23 (filled by `cloneLog`). */
   wishlist?: Record<WishlistEntryId, ItemStamp>;
+  /**
+   * SYNC-172 (H-833): per hide setting, keyed `d:<deckId>`, `f:<folderId>` or `c:<cardKey>` (`sharingLogKey`). A live
+   * stamp is a hidden item; a deleted stamp is the "shown again" tombstone (`{ h: false, t }` in the cloud). Absent in a
+   * log written before H-833 (filled by `cloneLog`).
+   */
+  sharing?: Record<string, ItemStamp>;
   deckTombstones: Record<string, DeckTombstoneEntry>;
+  /**
+   * SPEC-019 TRADE-106 (H-881): device-local trade receipt bookkeeping, never synced. `pending`: receipts pulled but not
+   * merged yet (`left` = the receipt's documents no pull has returned after its write yet); `merged`: tradeId → the
+   * receipt's stamp S, so a receipt read again (a full read) is not applied twice. Absent in a log written before H-881.
+   */
+  receipts?: { pending: Record<string, PendingReceipt>; merged: Record<string, Ms> };
   pending: {
     account: boolean;
     cards: CardKey[];
@@ -258,6 +294,8 @@ export interface StoredSyncLog {
     copiesMigrated?: boolean;
     /** SYNC-021 (v0.23). Absent in a log written before v0.23 (filled by `cloneLog`). */
     wishlist?: string[];
+    /** SYNC-172 (H-833). Absent in a log written before it (filled by `cloneLog`). */
+    sharing?: string[];
     /** The next collection write is a Replace import: one `set()` of the whole map (SYNC-014). */
     collectionReplace?: boolean;
   };
@@ -295,6 +333,13 @@ export interface StoredSyncLog {
    * `null` (or absent) = no username.
    */
   username?: string | null;
+}
+
+/** SPEC-019 TRADE-104 / TRADE-105 (H-881): a receipt as the pull returns it (times in ms). */
+export type PulledReceipt = Pick<TradeReceipt<Ms>, 'tradeId' | 'stamp' | 'syncedAt' | 'docs' | 'deltas'>;
+/** A pulled receipt not merged yet, with the documents still to be handled (TRADE-106). */
+export interface PendingReceipt extends PulledReceipt {
+  left: string[];
 }
 
 export interface SyncLogStore {
@@ -390,7 +435,15 @@ export interface PullResult {
   locks?: LocksDoc;
   folders?: FoldersDoc;
   wishlist?: WishlistDoc;
+  /** SYNC-172 (H-833). */
+  sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
+  /**
+   * SPEC-019 TRADE-105 (H-881): the trade receipts with `syncedAt` after the `receipts` cursor (every receipt on a full
+   * read), queried only after the state and deck queries returned, and only when they returned a document. Absent when
+   * the query was skipped.
+   */
+  receipts?: PulledReceipt[];
   cursors: StoredSyncLog['cursors'];
 }
 
@@ -432,6 +485,20 @@ export interface PushChanges {
     entries: WishlistDoc['entries'];
     purge: string[];
   };
+  /**
+   * SYNC-172 (H-833): one `update()` with one FieldPath per changed entry of the three maps (or one `set()` of all
+   * three for the first write); expired tombstones are removed with `deleteField()`.
+   */
+  sharing?: {
+    replace: boolean;
+    updatedAt: Ms;
+    hiddenDecks: SharingDoc['hiddenDecks'];
+    hiddenFolders: SharingDoc['hiddenFolders'];
+    hiddenCards: SharingDoc['hiddenCards'];
+    purgeDecks: string[];
+    purgeFolders: string[];
+    purgeCards: string[];
+  };
   /** One `set()` each, without merge (SYNC-018). */
   decks?: Record<string, DeckDoc>;
   hardDelete?: string[];
@@ -456,10 +523,11 @@ export interface RemoteStore {
   /** The account check alone (`get users/{uid}`, 1 read, SYNC-053). Throws `RemoteError`. */
   getAccount(uid: string): Promise<AccountDoc | null>;
   /**
-   * v0.14 (SYNC-155): one `update()` of `users/{uid}` setting `username`, `updatedAt` and `syncedAt` (server time);
-   * never a `set()`. Needs the network: not a pending item. Never throws: failures come back as a code.
+   * v0.27 (SYNC-168): one call of the `claimUsername` callable, which claims the name's key and writes `username` on
+   * `users/{uid}` (v0.14 to v0.26: a client `update()`). `'name-taken'` = another account holds the key. Needs the
+   * network: not a pending item. Never throws: failures come back as a code.
    */
-  setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode>;
+  setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode>;
   /** Never throws for a single document: each document's result is in the outcome (SYNC-043, SYNC-118). */
   push(uid: string, changes: PushChanges): Promise<PushOutcome>;
   /** SYNC-096 step 2: account document first, then every deck, then the state documents (v0.22: `folders`; v0.23: `wishlist`). */

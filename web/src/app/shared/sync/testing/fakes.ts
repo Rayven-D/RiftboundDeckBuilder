@@ -14,6 +14,7 @@ import {
   DeleteAllResult,
   FoldersDoc,
   WishlistDoc,
+  SharingDoc,
   LocksDoc,
   Ms,
   PullResult,
@@ -26,6 +27,7 @@ import {
   TagsDoc,
   enabledProviders,
 } from '../sync-types';
+import { checkUsername, usernameKey } from '@shared/username';
 
 // Test documents are loosely typed so specs can read any field.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -113,17 +115,31 @@ export class FakeRemote implements RemoteStore {
       this.db.reads += Math.max(1, hits.length);
       return hits.map(([p, d]) => [p.slice(prefix.length), structuredClone(d)] as const);
     };
-    for (const [name, d] of query(`users/${uid}/state/`, cursors?.state ?? null)) {
+    const stateHits = query(`users/${uid}/state/`, cursors?.state ?? null);
+    for (const [name, d] of stateHits) {
       if (name === 'collection') result.collection = d as unknown as CollectionDoc;
       if (name === 'tags') result.tags = d as unknown as TagsDoc;
       if (name === 'locks') result.locks = d as unknown as LocksDoc;
       if (name === 'folders') result.folders = { copiesMigratedAt: null, ...d } as unknown as FoldersDoc;
       if (name === 'wishlist') result.wishlist = d as unknown as WishlistDoc;
+      if (name === 'sharing') result.sharing = d as unknown as SharingDoc;
       result.cursors.state = Math.max(result.cursors.state ?? 0, d.syncedAt);
     }
-    for (const [id, d] of query(`users/${uid}/decks/`, cursors?.decks ?? null)) {
+    const deckHits = query(`users/${uid}/decks/`, cursors?.decks ?? null);
+    for (const [id, d] of deckHits) {
       result.decks[id] = d as unknown as DeckDoc;
       result.cursors.decks = Math.max(result.cursors.decks ?? 0, d.syncedAt);
+    }
+    // H-881 (SPEC-019 TRADE-105): the receipts query runs after the state and deck queries, only when they returned a
+    // document (every receipt on a full read), as the Firestore adapter does.
+    if (cursors === null || stateHits.length || deckHits.length) {
+      const since = cursors === null ? null : (cursors.receipts ?? null);
+      result.receipts = [];
+      result.cursors.receipts = since ?? 0;
+      for (const [id, d] of query(`users/${uid}/tradeReceipts/`, since)) {
+        result.receipts.push({ tradeId: d['tradeId'] ?? id, stamp: d['stamp'], syncedAt: d.syncedAt, docs: d['docs'] ?? [], deltas: d['deltas'] });
+        result.cursors.receipts = Math.max(result.cursors.receipts ?? 0, d.syncedAt);
+      }
     }
     if (cursors === null) {
       result.cursors.state ??= 0;
@@ -157,7 +173,7 @@ export class FakeRemote implements RemoteStore {
       const path = `${base}/decks/${id}`;
       ops.push({ ref: `deck:${id}`, path, create: !exists(path), apply: () => this.set(path, { ...d }) });
     }
-    const mapDoc = (name: 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist', replace: boolean, full: Record<string, unknown>, maps: Record<string, [Record<string, unknown>, string[]]>) => {
+    const mapDoc = (name: 'collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'sharing', replace: boolean, full: Record<string, unknown>, maps: Record<string, [Record<string, unknown>, string[]]>) => {
       const path = `${base}/state/${name}`;
       ops.push({
         ref: name,
@@ -213,6 +229,14 @@ export class FakeRemote implements RemoteStore {
       const w = ch.wishlist;
       mapDoc('wishlist', w.replace, meta(w.updatedAt), { entries: [w.entries, w.purge] });
     }
+    if (ch.sharing) {
+      const s = ch.sharing;
+      mapDoc('sharing', s.replace, meta(s.updatedAt), {
+        hiddenDecks: [s.hiddenDecks, s.purgeDecks],
+        hiddenFolders: [s.hiddenFolders, s.purgeFolders],
+        hiddenCards: [s.hiddenCards, s.purgeCards],
+      });
+    }
     for (const id of ch.hardDelete ?? []) {
       const path = `${base}/decks/${id}`;
       ops.push({ ref: `delete:${id}`, path, create: false, apply: () => this.del(path) });
@@ -247,22 +271,42 @@ export class FakeRemote implements RemoteStore {
     return outcome;
   }
 
-  /** SYNC-155: one update() of users/{uid}; a missing account is not-found (never a set()). Fail rules use ref 'username'. */
-  async setUsername(uid: string, username: string): Promise<'ok' | RemoteErrorCode> {
+  /** SYNC-168: every `claimUsername` call this device made (the value sent). */
+  readonly claimCalls: string[] = [];
+
+  /**
+   * SYNC-168: the `claimUsername` callable, done "on the server": the key's index document `usernames/{key}`, the old
+   * key freed, `username` written and `usernameReleased` removed on `users/{uid}`. Server writes are not counted as
+   * client writes. A missing account is not-found. Fail rules use ref 'username'.
+   */
+  async setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode> {
     if (this.offline) return 'offline';
     if (this.quota) return 'quota';
+    this.claimCalls.push(username);
     for (const r of this.failRules) {
       if (r.ref === '*' || r.ref === 'username') {
         if (r.once) this.failRules = this.failRules.filter((x) => x !== r);
         return r.code;
       }
     }
-    try {
-      this.update(`users/${uid}`, { username, updatedAt: this.db.serverTime });
-      return 'ok';
-    } catch (e) {
-      return e instanceof RemoteError ? e.code : 'unknown';
+    const docs = this.db.docs;
+    const account = docs.get(`users/${uid}`);
+    if (!account) return 'not-found';
+    const key = usernameKey(username);
+    const held = docs.get(`usernames/${key}`);
+    if (held && held['uid'] !== uid) return 'name-taken';
+    const old = account['username'];
+    if (typeof old === 'string') {
+      const check = checkUsername(old);
+      const oldKey = check.ok ? usernameKey(check.value) : null;
+      if (oldKey && oldKey !== key && docs.get(`usernames/${oldKey}`)?.['uid'] === uid) docs.delete(`usernames/${oldKey}`);
     }
+    const t = this.db.serverTime;
+    docs.set(`usernames/${key}`, { uid, name: username, claimedAt: t, syncedAt: t });
+    const next: Doc = { ...account, username, updatedAt: t, syncedAt: t };
+    delete next['usernameReleased'];
+    docs.set(`users/${uid}`, next);
+    return 'ok';
   }
 
   async deleteAll(uid: string): Promise<DeleteAllResult> {
@@ -280,6 +324,7 @@ export class FakeRemote implements RemoteStore {
       `${base}/state/locks`,
       `${base}/state/folders`,
       `${base}/state/wishlist`,
+      `${base}/state/sharing`,
     ];
     this.db.reads += 1; // the decks listing
     for (let i = 0; i < order.length; i++) {

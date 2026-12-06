@@ -1,66 +1,33 @@
 /**
  * SPEC-010 SYNC-153 username rules (v0.15, H-206 / H-207). Pure: no Angular, no storage, no Firebase.
  *
- * A username is a display name only its owner sees (not unique, SYNC-153). It is normalized (NFC, trim, collapse
- * inner runs of spaces), then checked: not empty, at most 20 code points (combining marks count), and only the
- * SYNC-153 (4) allowed set (letters, digits and marks of any script, the space and `. _ - ' ’`), with no variation
- * selector. No emoji, symbols, invisible or format characters, controls or line breaks.
+ * v0.27 (H-831): the rules themselves (normalize, check, the SYNC-167 username key) live in the repo-root `shared/`
+ * folder, so the `claimUsername` callable runs the very same code; this file re-exports them and keeps the UI strings
+ * and the header initial. Usernames are unique by their key (SYNC-167), checked by `claimUsername` (SYNC-168).
  */
+import type { UsernameError } from '@shared/username';
 
-/** SYNC-153 (3): the limit, in Unicode code points of the normalized value. */
-export const USERNAME_MAX = 20;
+export {
+  USERNAME_MAX,
+  checkUsername,
+  normalizeUsername,
+  usernameKey,
+  usernameLength,
+  type UsernameCheck,
+  type UsernameError,
+} from '@shared/username';
 
-/** SYNC-153 / SYNC-155 strings. */
+/** SYNC-153 / SYNC-155 / SYNC-168 strings. */
 export const USERNAME_TEXT = {
   empty: 'Enter a username.',
   tooLong: 'Use 20 characters or fewer.',
   notAllowed: "Use letters, numbers, spaces and . _ - ' only. No emoji.",
   saveFailed: "Couldn't save your username. Check your connection and try again.",
+  /** SYNC-168 (f): the inline error when `claimUsername` answers `name-taken`. */
+  taken: 'That username is taken. Try another.',
   saved: 'Username saved.',
   preparing: 'Getting your account ready…',
 } as const;
-
-export type UsernameError = 'empty' | 'too-long' | 'not-allowed';
-export type UsernameCheck = { ok: true; value: string } | { ok: false; error: UsernameError };
-
-/**
- * SYNC-153 (2): every inner run of `\p{Zs}` (space, no-break space and the other space separators) becomes one
- * U+0020. Line breaks are not collapsed: they are not allowed and must show the not-allowed error (5).
- */
-const INNER_SPACES = /\p{Zs}+/gu;
-
-/** SYNC-153 (4): the only characters accepted; the first must be a letter or a digit. */
-const ALLOWED = /^[\p{L}\p{Nd}][\p{L}\p{Mn}\p{Mc}\p{Nd} ._'\u2019-]*$/u;
-
-/**
- * SYNC-153 (4), second test: no variation selector (U+FE00-U+FE0F, U+E0100-U+E01EF). They are `\p{Mn}`, so the
- * class above lets them through; U+FE0F would turn text into emoji presentation.
- */
-const VARIATION_SELECTOR = /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
-
-/** SYNC-153 (0), (1), (2): NFC, trim, then collapse every inner run of spaces to one space. */
-export function normalizeUsername(raw: string): string {
-  return raw.normalize('NFC').trim().replace(INNER_SPACES, ' ');
-}
-
-/** SYNC-153 (3): code points, the same in every browser (no `Intl.Segmenter`). */
-function codePoints(s: string): number {
-  return [...s].length;
-}
-
-/** The `n / 20` counter (SYNC-153): code points of the normalized value (a trailing space does not count). */
-export function usernameLength(raw: string): number {
-  return codePoints(normalizeUsername(raw));
-}
-
-/** SYNC-153: normalize, then check. Order: empty, too long, not allowed (the length error shows first). */
-export function checkUsername(raw: string): UsernameCheck {
-  const value = normalizeUsername(raw);
-  if (!value) return { ok: false, error: 'empty' };
-  if (codePoints(value) > USERNAME_MAX) return { ok: false, error: 'too-long' };
-  if (!ALLOWED.test(value) || VARIATION_SELECTOR.test(value)) return { ok: false, error: 'not-allowed' };
-  return { ok: true, value };
-}
 
 export function usernameErrorText(e: UsernameError): string {
   return e === 'empty' ? USERNAME_TEXT.empty : e === 'too-long' ? USERNAME_TEXT.tooLong : USERNAME_TEXT.notAllowed;

@@ -1,0 +1,501 @@
+/**
+ * H-834 SPEC-019 the trade screen (`/friends/trades/new`, `/friends/trades/:id/counter`): TRADE-004, 010…019, 061, 085,
+ * 101, 113, 115, 140, 150 and ACs 1, 2, 3, 4, 5, 24 on the screen. Ari = uA, Bea = uB (the spec's example data).
+ */
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { FriendViews } from '../../core/friends/friend-view.service';
+import { tradeRow } from '../../core/trades/testing/fake-trades';
+import type { TradeLine } from '../../shared/trades/trades';
+import { REDUCE_ON_COUNTER } from './trade-editor';
+import { ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
+
+const ION = 'Ion Arc';
+const RUSH = 'Lightning Rush';
+const line = (cardKey: string, copyKey: string, count: number): TradeLine => ({ cardKey, copyKey, count });
+const WISH_URL = `/friends/trades/new?with=uB&card=${encodeURIComponent(ION)}&printing=OGN-012&count=2`;
+
+const columns = (t: TradeTest) => Array.from(root(t.h).querySelectorAll<HTMLElement>('.column'));
+const lineEls = (t: TradeTest, col: 0 | 1) => Array.from(columns(t)[col].querySelectorAll<HTMLElement>('.line'));
+const boxes = (t: TradeTest) => Array.from(root(t.h).querySelectorAll<HTMLInputElement>('.nothing-box input[type="checkbox"]'));
+const review = () => (overlay()?.querySelector('app-trade-review') ?? null) as HTMLElement | null;
+
+/** Lets a guard's dialog render while the navigation waits (whenStable would wait for the navigation). */
+async function pause(t: TradeTest): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    t.h.fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+async function tickBox(t: TradeTest, i: 0 | 1): Promise<void> {
+  boxes(t)[i].click();
+  await settle(t.h);
+}
+
+/** Opens a picker and presses Add on the result named `name`. */
+async function addFromPicker(t: TradeTest, col: 0 | 1, name: string): Promise<void> {
+  (columns(t)[col].querySelector('.add-cards') as HTMLElement).click();
+  await settle(t.h);
+  const result = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === name)!;
+  (result.querySelector('.add') as HTMLElement).click();
+  await settle(t.h);
+  await closePicker(t);
+}
+
+async function closePicker(t: TradeTest): Promise<void> {
+  (Array.from(overlay()!.querySelectorAll<HTMLElement>('app-trade-picker button')).find((b) => txt(b) === 'Close') as HTMLElement).click();
+  await settle(t.h);
+}
+
+beforeEach(() => {
+  clearOverlay();
+  REDUCE_ON_COUNTER.clear();
+});
+
+describe('SPEC-019 the trade screen (H-834)', () => {
+  it('TRADE-004 (b) / TRADE-011 / TRADE-014 / AC 1 from a wishlist Trade: Sending "Ion Arc · OGN-012" ×2 with "4 of 5 can be sent · 1 in locked decks", Receiving empty, both boxes unticked', async () => {
+    const t = await openTrade(WISH_URL);
+    expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Bea');
+    const [give] = lineEls(t, 0);
+    expect(lineEls(t, 0)).toHaveLength(1);
+    expect(txt(give.querySelector('.name'))).toBe(ION);
+    expect(txt(give.querySelector('output'))).toBe('2');
+    expect(txt(give.querySelector('.meta'))).toBe('OGN-012 · 4 of 5 can be sent · 1 in locked decks');
+    expect(lineEls(t, 1)).toHaveLength(0);
+    expect(boxes(t).map((b) => b.checked)).toEqual([false, false]);
+    expect(txt(columns(t)[1].querySelector('.nothing-box'))).toBe('Bea sends nothing (a gift)');
+  });
+
+  it('TRADE-015 / AC 1 Review trade with Receiving empty: no dialog, and "Add a card from Bea, or tick \'Bea sends nothing\'." shows above the buttons', async () => {
+    const t = await openTrade(WISH_URL);
+    await click(t, '.review');
+    expect(review()).toBeNull();
+    const msg = root(t.h).querySelector('.trade-bar .review-msg')!;
+    expect(txt(msg)).toBe("Add a card from Bea, or tick 'Bea sends nothing'.");
+    expect(msg.getAttribute('role')).toBe('alert');
+    expect(t.trades.calls).toHaveLength(0);
+  });
+
+  it('TRADE-013 / AC 1 the ×2 line has no deck warning (Card Inbox and Trade binder); at ×4 it reads "1 comes from Jinx Aggro" with the warning icon and + is aria-disabled with "That\'s all you can send."', async () => {
+    const t = await openTrade(WISH_URL);
+    const note = () => lineEls(t, 0)[0].querySelector('.note')!;
+    expect(txt(note())).toBe('From Card Inbox and Trade binder');
+    expect(note().classList).not.toContain('warn');
+    expect(note().querySelector('app-icon')).toBeNull();
+    await click(t, '.line .more');
+    await click(t, '.line .more');
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('4');
+    expect(txt(note())).toBe('1 comes from Jinx Aggro');
+    expect(note().classList).toContain('warn');
+    expect(note().querySelector('app-icon')).not.toBeNull();
+    const more = lineEls(t, 0)[0].querySelector('.more')!;
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    const help = root(t.h).querySelector(`#${more.getAttribute('aria-describedby')}`);
+    expect(txt(help)).toBe("That's all you can send.");
+    await click(t, '.line .more');
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('4');
+  });
+
+  it('TRADE-013 − stops at 1 and ✕ removes the line', async () => {
+    const t = await openTrade(WISH_URL);
+    await click(t, '.line .fewer');
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('1');
+    expect(lineEls(t, 0)[0].querySelector('.fewer')!.getAttribute('aria-disabled')).toBe('true');
+    await click(t, '.line .fewer');
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('1');
+    expect(lineEls(t, 0)[0].querySelector('.remove')!.getAttribute('aria-label')).toBe('Remove Ion Arc');
+    await click(t, '.line .remove');
+    expect(lineEls(t, 0)).toHaveLength(0);
+  });
+
+  it('TRADE-004 (c) / AC 24 Ask for this card: Receiving "Ion Arc · OGN-012" ×1, Sending empty, "I send nothing" unticked; Review shows "Add a card to send, or tick \'I send nothing\'."', async () => {
+    const t = await openTrade(`/friends/trades/new?with=uA&card=${encodeURIComponent(ION)}&ask=OGN-012`, { me: 'uB' });
+    expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Ari');
+    expect(lineEls(t, 0)).toHaveLength(0);
+    const [get] = lineEls(t, 1);
+    expect(txt(get.querySelector('.name'))).toBe(ION);
+    expect(txt(get.querySelector('output'))).toBe('1');
+    expect(txt(get.querySelector('.meta'))).toBe('OGN-012 · Ari can send 4 · 1 in locked decks');
+    expect(boxes(t)[0].checked).toBe(false);
+    await click(t, '.review');
+    expect(review()).toBeNull();
+    expect(txt(root(t.h).querySelector('.review-msg'))).toBe("Add a card to send, or tick 'I send nothing'.");
+  });
+
+  it('TRADE-004 (c) / AC 24 adding Lightning Rush ×1 to Sending and sending gives sending [Lightning Rush ×1], receiving [Ion Arc ×1], emptySide "none"', async () => {
+    const t = await openTrade(`/friends/trades/new?with=uA&card=${encodeURIComponent(ION)}&ask=OGN-012`, { me: 'uB' });
+    await addFromPicker(t, 0, RUSH);
+    await click(t, '.review');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls[0].name).toBe('propose');
+    expect(t.trades.calls[0].input).toMatchObject({ friendUid: 'uA', sending: [line(RUSH, 'OGN-030', 1)], receiving: [line(ION, 'OGN-012', 1)], emptySide: 'none' });
+  });
+
+  it('TRADE-004 (c) / TRADE-014a / AC 24 ticking "I send nothing" instead sends sending [] with emptySide "sending" and the Review dialog says so', async () => {
+    const t = await openTrade(`/friends/trades/new?with=uA&card=${encodeURIComponent(ION)}&ask=OGN-012`, { me: 'uB' });
+    await tickBox(t, 0);
+    expect(txt(columns(t)[0].querySelector('.nothing-line'))).toBe('You send nothing.');
+    await click(t, '.review');
+    expect(txt(review()!.querySelector('.one-sided'))).toBe("One-sided You're asking Ari for these cards and sending nothing back.");
+    expect(txt(review()!.querySelector('.empty'))).toBe('You give nothing.');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls[0].input).toMatchObject({ sending: [], receiving: [line(ION, 'OGN-012', 1)], emptySide: 'sending' });
+  });
+
+  it('TRADE-014 / AC 4 boxes: ticking Bea\'s box shows only "Bea sends nothing. This is a gift."; unticking brings Lightning Rush ×1 back with no confirm', async () => {
+    const t = await openTrade(WISH_URL);
+    await addFromPicker(t, 1, RUSH);
+    expect(lineEls(t, 1)).toHaveLength(1);
+    await tickBox(t, 1);
+    expect(lineEls(t, 1)).toHaveLength(0);
+    expect(columns(t)[1].querySelector('.add-cards')).toBeNull();
+    const nothing = columns(t)[1].querySelector('.nothing-line')!;
+    expect(txt(nothing)).toBe('Bea sends nothing. This is a gift.');
+    expect(nothing.querySelector('app-icon')).not.toBeNull(); // the gift icon leads the line
+    await tickBox(t, 1);
+    expect(overlay()?.querySelector('app-confirm-dialog') ?? null).toBeNull();
+    expect(lineEls(t, 1)).toHaveLength(1);
+    expect(txt(lineEls(t, 1)[0].querySelector('.name'))).toBe(RUSH);
+  });
+
+  it('TRADE-014 / AC 4 while one box is ticked the other is aria-disabled with "A trade needs cards on at least one side." and pressing it changes nothing', async () => {
+    const t = await openTrade(WISH_URL);
+    await tickBox(t, 1);
+    const other = boxes(t)[0];
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    expect(txt(root(t.h).querySelector(`#${'give-box-why'}`))).toBe('A trade needs cards on at least one side.');
+    expect(other.getAttribute('aria-describedby')).toContain('give-box-why');
+    await tickBox(t, 0);
+    expect(boxes(t)[0].checked).toBe(false);
+    expect(columns(t)[0].querySelector('.nothing-line')).toBeNull();
+  });
+
+  it('TRADE-015 / AC 4 Sending empty with "Bea sends nothing (a gift)" ticked: "Add a card to send. A trade needs cards on at least one side." and no dialog', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB');
+    await tickBox(t, 1);
+    await click(t, '.review');
+    expect(review()).toBeNull();
+    expect(txt(root(t.h).querySelector('.review-msg'))).toBe('Add a card to send. A trade needs cards on at least one side.');
+  });
+
+  it('TRADE-015 / TRADE-014a / TRADE-101 / TRADE-113 / AC 4 a gift: the Review dialog\'s One-sided tag and sentence, then flush → proposeTrade (receiving [], emptySide "receiving"), "Trade sent to Bea." with View, and the Trades tab', async () => {
+    const t = await openTrade(`/friends/trades/new?with=uB&card=${encodeURIComponent(ION)}&printing=OGN-012&count=1`);
+    await tickBox(t, 1);
+    await click(t, '.review');
+    const d = review()!;
+    expect(txt(d.querySelector('h2'))).toBe('Send this trade to Bea?');
+    expect(txt(d.querySelector('.one-sided .tag'))).toBe('One-sided');
+    expect(txt(d.querySelector('.one-sided'))).toBe("One-sided You're giving these cards to Bea. You get nothing back.");
+    const heads = Array.from(d.querySelectorAll('h3')).map(txt);
+    expect(heads).toEqual(['You give (1)', 'You get (0)']);
+    expect(txt(d.querySelector('ul li'))).toBe('1 × Ion Arc · OGN-012');
+    expect(txt(d.querySelector('.empty'))).toBe('You get nothing. This is a gift.');
+    expect(txt(d.querySelector('.footer'))).toBe(
+      'Nothing changes until Bea accepts. When they do, both collections update and your new cards go to your Card Inbox.',
+    );
+    expect(txt(d.querySelector('.send'))).toBe('Send trade');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.log).toEqual(['flush']);
+    expect(t.trades.calls.map((c) => c.name)).toEqual(['propose']);
+    expect(t.trades.calls[0].input).toMatchObject({ friendUid: 'uB', sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' });
+    expect(String(t.trades.calls[0].input['tradeId'])).toMatch(/^[0-9A-Za-z]{20}$/);
+    expect(t.notices).toContainEqual({ text: 'Trade sent to Bea.', action: 'View' });
+    expect(TestBed.inject(Router).url).toBe('/friends/trades');
+  });
+
+  it('TRADE-010 / TRADE-015 / TRADE-016 / AC 2 two-sided: the bar reads "You give 2 · You get 1", the Review lists "You give (2)" / "You get (1)", and proposeTrade gets both sides with emptySide "none"', async () => {
+    const t = await openTrade(WISH_URL);
+    await addFromPicker(t, 1, RUSH);
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2 · You get 1');
+    expect(txt(root(t.h).querySelector('#sending-heading'))).toBe('Sending · 2 cards');
+    expect(txt(root(t.h).querySelector('#receiving-heading'))).toBe('Receiving · 1 card');
+    await click(t, '.review');
+    expect(Array.from(review()!.querySelectorAll('h3')).map(txt)).toEqual(['You give (2)', 'You get (1)']);
+    expect(review()!.querySelector('.one-sided')).toBeNull();
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls[0].input).toMatchObject({ sending: [line(ION, 'OGN-012', 2)], receiving: [line(RUSH, 'OGN-030', 1)], emptySide: 'none' });
+  });
+
+  it('TRADE-016 a gift reads "You give 2 · You get 0 (gift)"', async () => {
+    const t = await openTrade(WISH_URL);
+    await tickBox(t, 1);
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2 · You get 0 (gift)');
+  });
+
+  it('TRADE-016 a request reads "You give 0 · You get 1 (one-sided)"', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB');
+    await addFromPicker(t, 1, RUSH);
+    await tickBox(t, 0);
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 0 · You get 1 (one-sided)');
+  });
+
+  it('TRADE-011 / TRADE-012 pickers: "Add your cards" lists Ion Arc "4 of 5 can be sent · 1 in locked decks" and an all-locked card with Add aria-disabled ("All 1 are in locked decks."); "Add Bea\'s cards" shows "Bea can send 1 · 2 in locked decks"', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB');
+    (columns(t)[0].querySelector('.add-cards') as HTMLElement).click();
+    await settle(t.h);
+    const mine = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result'));
+    expect(txt(overlay()!.querySelector('app-trade-picker h2'))).toBe('Add your cards');
+    const ion = mine.find((r) => txt(r.querySelector('.name')) === ION)!;
+    expect(txt(ion.querySelector('.line'))).toBe('OGN-012 · 4 of 5 can be sent · 1 in locked decks');
+    const lone = mine.find((r) => txt(r.querySelector('.name')) === 'Lone Card')!;
+    const add = lone.querySelector('.add')!;
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(txt(overlay()!.querySelector(`#${add.getAttribute('aria-describedby')}`))).toBe('All 1 are in locked decks.');
+    (add as HTMLElement).click();
+    await settle(t.h);
+    expect(lineEls(t, 0)).toHaveLength(0);
+    await closePicker(t);
+    (columns(t)[1].querySelector('.add-cards') as HTMLElement).click();
+    await settle(t.h);
+    expect(txt(overlay()!.querySelector('app-trade-picker h2'))).toBe("Add Bea's cards");
+    const storm = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === 'Storm Caller')!;
+    expect(txt(storm.querySelector('.line'))).toBe('SGP-007 · Bea can send 1 · 2 in locked decks');
+    await closePicker(t);
+  });
+
+  it('TRADE-011 the picker\'s Add adds one copy, keeps the picker open with a polite "Added Ion Arc." and shows "On trade: 1"', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB');
+    (columns(t)[0].querySelector('.add-cards') as HTMLElement).click();
+    await settle(t.h);
+    const ion = () => Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === ION)!;
+    (ion().querySelector('.add') as HTMLElement).click();
+    await settle(t.h);
+    expect(overlay()!.querySelector('app-trade-picker')).not.toBeNull();
+    expect(txt(overlay()!.querySelector('app-trade-picker [role="status"]'))).toBe('Added Ion Arc.');
+    expect(txt(ion().querySelector('.on-trade'))).toBe('On trade: 1');
+    expect(lineEls(t, 0)).toHaveLength(1);
+    await closePicker(t);
+  });
+
+  it('TRADE-150 / TRADE-061 / AC 3 a refused send keeps the dialog open with "You don\'t have enough copies to send: Ion Arc · OGN-012 (you can send 4).", marks the line, and a retry reuses the trade id', async () => {
+    const t = await openTrade(WISH_URL);
+    await tickBox(t, 1);
+    t.trades.reply = () => ({
+      ok: false,
+      code: 'failed-precondition',
+      details: { reason: 'SENDING_UNAVAILABLE', lines: [{ side: 'self', cardKey: ION, copyKey: 'OGN-012', available: 4 }] },
+    });
+    await click(t, '.review');
+    await click(t, 'app-trade-review .send', true);
+    expect(review()).not.toBeNull();
+    const err = review()!.querySelector('.error')!;
+    expect(err.getAttribute('role')).toBe('alert');
+    expect(txt(err)).toBe("You don't have enough copies to send: Ion Arc · OGN-012 (you can send 4).");
+    expect(t.notices).toEqual([]);
+    await click(t, 'app-trade-review .back', true);
+    expect(lineEls(t, 0)[0].classList).toContain('short');
+    t.trades.reply = (_n, input) => ({ ok: true, value: { tradeId: input['tradeId'], revision: 1, status: 'pending' } });
+    await click(t, '.review');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls).toHaveLength(2);
+    expect(t.trades.calls[1].input['tradeId']).toBe(t.trades.calls[0].input['tradeId']);
+  });
+
+  it('TRADE-101 / TRADE-150 a flush that fails sends nothing: "Your latest changes haven\'t synced yet, so nothing was sent. Try again in a moment."', async () => {
+    const t = await openTrade(WISH_URL);
+    t.sync.flushForTrade = async () => 'not-synced';
+    await tickBox(t, 1);
+    await click(t, '.review');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls).toHaveLength(0);
+    expect(txt(review()!.querySelector('.error'))).toBe("Your latest changes haven't synced yet, so nothing was sent. Try again in a moment.");
+  });
+
+  it('TRADE-101 offline: a line "You\'re offline.", Review trade and the Add buttons are aria-disabled, and pressing them sends nothing', async () => {
+    const t = await openTrade(WISH_URL);
+    t.sync.online.set(false);
+    await settle(t.h);
+    expect(txt(root(t.h).querySelector('.offline-line'))).toBe("You're offline.");
+    expect(root(t.h).querySelector('.review')!.getAttribute('aria-disabled')).toBe('true');
+    expect(columns(t)[0].querySelector('.add-cards')!.getAttribute('aria-disabled')).toBe('true');
+    await click(t, '.review');
+    await click(t, '.add-cards');
+    expect(review()).toBeNull();
+    expect(overlay()?.querySelector('app-trade-picker') ?? null).toBeNull();
+    expect(t.trades.calls).toHaveLength(0);
+  });
+
+  it('TRADE-101 double press: Send trade pressed twice while it runs reads "Sending…" and sends one proposeTrade', async () => {
+    const t = await openTrade(WISH_URL);
+    await tickBox(t, 1);
+    let release!: () => void;
+    t.trades.hold = new Promise<void>((r) => (release = r));
+    await click(t, '.review');
+    await click(t, 'app-trade-review .send', true);
+    expect(txt(review()!.querySelector('.send'))).toBe('Sending…');
+    await click(t, 'app-trade-review .send', true);
+    release();
+    await settle(t.h);
+    expect(t.trades.calls).toHaveLength(1);
+  });
+
+  it('TRADE-017 leaving with unsent changes asks "Discard this trade?"; Keep editing stays on the screen', async () => {
+    const t = await openTrade(WISH_URL);
+    await click(t, '.line .more');
+    const left = TestBed.inject(Router).navigateByUrl('/friends');
+    await pause(t);
+    const dlg = overlay()!.querySelector('app-confirm-dialog')!;
+    expect(txt(dlg.querySelector('h2'))).toBe('Discard this trade?');
+    expect(txt(dlg.querySelector('.cancel'))).toBe('Keep editing');
+    expect(txt(dlg.querySelector('.confirm'))).toBe('Discard');
+    (dlg.querySelector('.cancel') as HTMLElement).click();
+    expect(await left).toBe(false);
+    expect(TestBed.inject(Router).url).toBe(WISH_URL);
+  });
+
+  it('TRADE-017 Discard leaves the screen', async () => {
+    const t = await openTrade(WISH_URL);
+    await click(t, '.line .more');
+    const left = TestBed.inject(Router).navigateByUrl('/friends');
+    await pause(t);
+    (overlay()!.querySelector('app-confirm-dialog .confirm') as HTMLElement).click();
+    expect(await left).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/friends');
+  });
+
+  it('TRADE-017 an unchanged screen leaves without asking', async () => {
+    const t = await openTrade(WISH_URL);
+    expect(await TestBed.inject(Router).navigateByUrl('/friends')).toBe(true);
+    await settle(t.h);
+    expect(overlay()?.querySelector('app-confirm-dialog') ?? null).toBeNull();
+  });
+
+  it('TRADE-012 Refresh reloads the friend\'s view', async () => {
+    const t = await openTrade(WISH_URL);
+    const before = t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
+    await click(t, '.column-head .refresh');
+    expect(t.friendsRemote.calls.filter((c) => c.name === 'friendView').length).toBe(before + 1);
+  });
+
+  it('FRND-068 / H-865 cold load: the friend view is opened once the session restores (uid null → uid) and kept; one getFriendView call', async () => {
+    const t = await openTrade(WISH_URL, { coldLoad: true });
+    const calls = () => t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
+    expect(calls()).toBe(0);
+    t.sync.uid.set('uA');
+    await settle(t.h);
+    expect(calls()).toBe(1);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Bea');
+    expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Bea');
+  });
+
+  it('FRND-068 an account switch on the trade screen opens the friend view again for the new account', async () => {
+    const t = await openTrade(WISH_URL);
+    const calls = () => t.friendsRemote.calls.filter((c) => c.name === 'friendView').length;
+    expect(calls()).toBe(1);
+    t.sync.uid.set('uC');
+    await settle(t.h);
+    expect(calls()).toBe(2);
+    expect(TestBed.inject(FriendViews).state('uB')().view?.username).toBe('Bea');
+  });
+
+  it('TRADE-003 no username: the username panel instead of the trade screen', async () => {
+    const t = await openTrade(WISH_URL);
+    t.sync.username.set(null);
+    await settle(t.h);
+    expect(root(t.h).querySelector('.columns')).toBeNull();
+    expect(txt(root(t.h))).toContain('Choose a username so friends can find you.');
+  });
+});
+
+describe('SPEC-019 the counter screen (H-834)', () => {
+  const ac2 = () => tradeRow({ id: 'tradeAC2', sending: [line(ION, 'OGN-012', 2)], receiving: [line(RUSH, 'OGN-030', 1)] });
+
+  it('TRADE-019 / AC 5 Counter: titled "Counter Ari\'s trade", Sending Lightning Rush ×1, Receiving Ion Arc ×2; ×4 gets the "changed" tag; Send counter-offer → counterTrade at revision 1 and "Counter-offer sent to Ari."', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    expect(txt(root(t.h).querySelector('h1'))).toBe("Counter Ari's trade");
+    expect(txt(root(t.h).querySelector('.page-lede'))).toBe('Change what you send or what you get, then send it back to Ari.');
+    expect(lineEls(t, 0).map((l) => `${txt(l.querySelector('.name'))} ×${txt(l.querySelector('output'))}`)).toEqual([`${RUSH} ×1`]);
+    expect(lineEls(t, 1).map((l) => `${txt(l.querySelector('.name'))} ×${txt(l.querySelector('output'))}`)).toEqual([`${ION} ×2`]);
+    expect(root(t.h).querySelector('.change-tag')).toBeNull();
+    const more = lineEls(t, 1)[0].querySelector('.more') as HTMLElement;
+    more.click();
+    await settle(t.h);
+    (lineEls(t, 1)[0].querySelector('.more') as HTMLElement).click();
+    await settle(t.h);
+    expect(txt(lineEls(t, 1)[0].querySelector('output'))).toBe('4');
+    expect(txt(lineEls(t, 1)[0].querySelector('.change-tag'))).toBe('changed');
+    await click(t, '.review');
+    expect(txt(review()!.querySelector('h2'))).toBe('Send this counter-offer to Ari?');
+    expect(txt(review()!.querySelector('.send'))).toBe('Send counter-offer');
+    await click(t, 'app-trade-review .send', true);
+    expect(t.log).toEqual(['flush']);
+    expect(t.trades.calls[0]).toMatchObject({
+      name: 'counter',
+      input: { tradeId: 'tradeAC2', expectedRevision: 1, sending: [line(RUSH, 'OGN-030', 1)], receiving: [line(ION, 'OGN-012', 4)], emptySide: 'none' },
+    });
+    expect(t.notices).toContainEqual({ text: 'Counter-offer sent to Ari.', action: 'View' });
+  });
+
+  it('TRADE-019 a card added to the counter gets the "new" tag', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', mine: beaMine(3), prepare: ({ trades }) => trades.stored.set('tradeAC2', tradeRow({ id: 'tradeAC2', sending: [line(ION, 'OGN-012', 2)], receiving: [] , emptySide: 'receiving' })) });
+    expect(boxes(t)[0].checked).toBe(true);
+    await tickBox(t, 0);
+    await addFromPicker(t, 0, RUSH);
+    expect(txt(lineEls(t, 0)[0].querySelector('.change-tag'))).toBe('new');
+  });
+
+  it('TRADE-019 / AC 5 countering a gift: "I send nothing" starts ticked and Receiving holds Ion Arc ×1; adding one more sends sending [], receiving ×2, emptySide "sending"', async () => {
+    const gift = tradeRow({ id: 'gift0000000000000001', sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' });
+    const t = await openTrade('/friends/trades/gift0000000000000001/counter', { me: 'uB', prepare: ({ trades }) => trades.stored.set(gift.id, gift) });
+    expect(boxes(t).map((b) => b.checked)).toEqual([true, false]);
+    expect(txt(columns(t)[0].querySelector('.nothing-line'))).toBe('You send nothing.');
+    expect(lineEls(t, 1).map((l) => txt(l.querySelector('output')))).toEqual(['1']);
+    await click(t, '.column:nth-child(2) .line .more');
+    await click(t, '.review');
+    expect(txt(review()!.querySelector('.one-sided'))).toBe("One-sided You're asking Ari for these cards and sending nothing back.");
+    await click(t, 'app-trade-review .send', true);
+    expect(t.trades.calls[0].input).toMatchObject({ sending: [], receiving: [line(ION, 'OGN-012', 2)], emptySide: 'sending' });
+  });
+
+  it('TRADE-019 / TRADE-099 a counter after a failed accept starts with the amounts reduced to what can be sent now (a line at 0 dropped)', async () => {
+    REDUCE_ON_COUNTER.add('tradeAC2');
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', mine: beaMine(0), prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    expect(lineEls(t, 0)).toHaveLength(0);
+    expect(lineEls(t, 1).map((l) => txt(l.querySelector('output')))).toEqual(['2']);
+    expect(REDUCE_ON_COUNTER.has('tradeAC2')).toBe(false);
+  });
+
+  it('TRADE-019 a Receiving line may go up to what the friend offered in this trade even past what the view shows (allowedReceive)', async () => {
+    const view = ariView();
+    view.collection['Ion Arc']['OGN-012'] = 1; // hidden since: the view shows 1 (0 after the locked copy)
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', view, prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    const l = lineEls(t, 1)[0];
+    expect(txt(l.querySelector('output'))).toBe('2');
+    expect(l.querySelector('.more')!.getAttribute('aria-disabled')).toBe('true');
+    expect(txt(l.querySelector('.help'))).toBe("That's all Ari can send.");
+  });
+
+  it('TRADE-115 the friend cancels while the counter screen is open: "Ari cancelled this trade." (role status) and the actions are aria-disabled', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    t.trades.emitTrade({ ...ac2(), status: 'cancelled', cancelReason: 'byProposer', awaiting: null, history: [...ac2().history, { revision: 1, by: 'uA', action: 'cancelled', at: 2_000 }] });
+    await settle(t.h);
+    const alert = root(t.h).querySelector('.live-alert')!;
+    expect(alert.getAttribute('role')).toBe('status');
+    expect(txt(alert)).toBe('Ari cancelled this trade.');
+    expect(root(t.h).querySelector('.review')!.getAttribute('aria-disabled')).toBe('true');
+    await click(t, '.review');
+    expect(review()).toBeNull();
+  });
+
+  it('TRADE-115 a newer counter arrives: "Ari sent a counter-offer." with Show it, which opens the trade', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    t.trades.emitTrade({ ...ac2(), revision: 3, history: [...ac2().history, { revision: 3, by: 'uA', action: 'countered', at: 3_000 }] });
+    await settle(t.h);
+    expect(txt(root(t.h).querySelector('.live-alert p'))).toBe('Ari sent a counter-offer.');
+    await click(t, '.live-alert button');
+    expect(TestBed.inject(Router).url).toBe('/friends/trades/tradeAC2');
+  });
+
+  it('TRADE-032 a trade that isn\'t waiting for me can\'t be countered', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uA', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+    expect(root(t.h).querySelector('.columns')).toBeNull();
+    expect(txt(root(t.h))).toContain("This trade can't be countered");
+  });
+
+  it('TRADE-060 (4) a trade that can\'t be read shows "Trade not found"', async () => {
+    const t = await openTrade('/friends/trades/nope/counter', { me: 'uB' });
+    expect(txt(root(t.h))).toContain('Trade not found');
+  });
+});
+

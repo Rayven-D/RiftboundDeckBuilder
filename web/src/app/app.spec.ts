@@ -10,6 +10,7 @@ import { SYNC_ADAPTERS } from './core/sync/sync.service';
 import { FakeAuth, FakeFirestore, FakeRemote } from './shared/sync/testing/fakes';
 import { STORAGE_KEYS } from './core/storage/local-stores';
 import { emptySyncLog } from './shared/sync/sync-log';
+import { FriendsBadge } from './core/friends/friends-badge';
 
 /**
  * H-486: the App renders the deferred account control, whose SyncService starts the sync engine. The Angular
@@ -62,22 +63,53 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render the text wordmark and main navigation (WISH-001: Decks, Collection, Wishlist, Tournaments)', async () => {
+  it('should render the text wordmark and main navigation (WISH-001; SPEC-018 FRND-002 (a) / AC 7: Decks, Collection, Wishlist, Friends, Tournaments)', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.wordmark')?.textContent).toContain('Rift Builder');
     const links = Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
     expect(Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
       'Wishlist',
+      'Friends',
       'Tournaments',
     ]);
     // Redesign B (2026-12-04): every sidebar item has an icon (WISH-002's bookmark is still the Wishlist one).
-    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(4);
+    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(5);
     expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
+  });
+
+  it('FRND-003 / AC 7 the sidebar Friends item carries the red badge and the name "Friends, 3 waiting for you"; none at 0', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const friends = () => el.querySelector<HTMLAnchorElement>('.site-nav a[href="/friends"]')!;
+    expect(friends().querySelector('.attention-badge')).toBeNull();
+    expect(friends().textContent?.trim()).toBe('Friends');
+    const badge = TestBed.inject(FriendsBadge);
+    badge.active.set(true);
+    badge.requests.set(2);
+    badge.trades.set(1);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('3');
+    expect(friends().querySelector('.nav-label')?.textContent).toBe('Friends');
+    expect(friends().querySelector('.visually-hidden')?.textContent).toBe(', 3 waiting for you');
+    badge.requests.set(11);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('9+');
+    badge.active.set(false);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')).toBeNull();
+  });
+
+  it('FRND-002 (b) Friends is not a phone tab: the bottom bar keeps its four links and the account column', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
+    expect(bar.querySelector('a[href="/friends"]')).toBeNull();
   });
 
   it('SYNC-150 / AC 71 the header has no Import button: the account control (deferred) is the only item after the tabs', async () => {
