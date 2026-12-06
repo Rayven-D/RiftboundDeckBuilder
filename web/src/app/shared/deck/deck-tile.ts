@@ -54,7 +54,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
     @let s = summary();
     <a
       class="deck-tile lift"
-      [routerLink]="['/decks', s.deckId]"
+      [routerLink]="link() ?? ['/decks', s.deckId]"
       [attr.aria-labelledby]="nameId"
       [attr.aria-describedby]="detailsId"
     >
@@ -87,6 +87,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
           }
         </h3>
         <div class="details" [id]="detailsId">
+          @if (!friend()) {
           <p class="source" [title]="s.sourceLine">
             <span class="source-text">{{ s.sourceLine }}</span>
             @if (s.edited) {
@@ -94,6 +95,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
               <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
             }
           </p>
+          }
           @if (s.pilot) {
             <p class="pilot">{{ s.pilot }}</p>
           }
@@ -107,6 +109,10 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             }
             <span class="copies">{{ s.ownershipLine }}</span>
           </p>
+          @if (hiddenCardsLine(); as hidden) {
+            <!-- H-860 SPEC-018 FRND-053 (brief H-830 §5.3): a friend's deck that lists hidden cards; in the description. -->
+            <p class="hidden-cards"><app-icon name="visibility_off" /><span>{{ hidden }}</span></p>
+          }
           @if (freeHint(); as hint) {
             <!-- OWN-145 / COPY-081 (H-722): muted, under the copies line. -->
             <p class="free-hint">{{ hint }}</p>
@@ -130,7 +136,10 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
               <app-icon [name]="b.kind === 'banned' ? 'block' : 'schedule'" /><span>{{ b.text }}</span>
             </p>
           }
-          <p class="updated">Updated {{ updated() }}</p>
+          @if (!friend()) {
+            <!-- H-860 FRND-057: a friend's view carries no times. -->
+            <p class="updated">Updated {{ updated() }}</p>
+          }
         </div>
       </div>
     </a>
@@ -273,6 +282,18 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       line-height: 1.4;
       white-space: nowrap;
     }
+    .hidden-cards {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      margin: 0;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      app-icon {
+        flex: none;
+        font-size: 14px;
+      }
+    }
     .free-hint {
       margin: 0;
       font-size: var(--font-size-xs);
@@ -339,6 +360,12 @@ export class DeckTile {
   readonly freeHint = input<string | null | undefined>(null);
   /** H-833 FRND-041: the deck is hidden from friends (the owner's mark; independent of the lock). */
   readonly hiddenFromFriends = input(false, { transform: booleanAttribute });
+  /** H-860 (brief H-830 §5.3): the link's router commands; null = `/decks/:id`. */
+  readonly link = input<readonly unknown[] | null>(null);
+  /** H-860 FRND-057: a friend's deck tile has no source and no "Updated" line (the view sends neither). */
+  readonly friend = input(false, { transform: booleanAttribute });
+  /** H-860 FRND-053: "1 card hidden" / "N cards hidden" on a friend's deck; null = none. */
+  readonly hiddenCardsLine = input<string | null>(null);
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

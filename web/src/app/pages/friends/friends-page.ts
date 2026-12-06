@@ -43,7 +43,7 @@ interface PendingFocus {
  * H-832: the friend pages (`/friends/:uid/…`, H-860) and trades (SPEC-019, H-834) are not built yet, so the rows'
  * View and Trade actions stay hidden until those routes exist (a link to a missing route would land on Home).
  */
-export const FRIEND_PAGES_BUILT = false;
+export const FRIEND_PAGES_BUILT = true;
 export const TRADES_BUILT = false;
 
 /**

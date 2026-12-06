@@ -390,3 +390,17 @@ p {
     font-size: 18px;
   }
 }
+
+// H-860 (brief H-830 §5.2): friend mode, the viewer's own count and Ask for this card under the printing line.
+.own-line {
+  margin-top: var(--space-1);
+}
+
+.ask {
+  margin-top: var(--space-3);
+
+  app-icon {
+    margin-inline-end: var(--space-2);
+    font-size: 18px;
+  }
+}

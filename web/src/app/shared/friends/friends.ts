@@ -5,6 +5,7 @@
  */
 import type { FriendCallReason, FriendCallReply, FriendRequestRow, FriendRow } from '@shared/friends';
 import { FRIEND_LIMIT, OUTGOING_REQUEST_LIMIT } from '@shared/friends';
+import type { FriendView, FriendViewError } from '@shared/friend-view';
 import { usernameErrorText } from '../account/username';
 
 export {
@@ -21,12 +22,16 @@ export {
 export interface FriendCallFailure {
   ok: false;
   code: string;
-  reason?: FriendCallReason;
+  /** H-860: `getFriendView` adds its own reasons (FRND-061, FRND-064). */
+  reason?: FriendCallReason | FriendViewError;
   /** The other user's display name, where the server named them (FRND-011 (d), (e), (h)). */
   name?: string;
 }
 
 export type FriendCallResult = FriendCallReply | FriendCallFailure;
+
+/** H-860 FRND-062: a `getFriendView` answer, or the failure (never thrown). */
+export type FriendViewResult = { ok: true; view: FriendView } | FriendCallFailure;
 
 /** Stops a listener. */
 export type Unsubscribe = () => void;
@@ -47,6 +52,8 @@ export interface FriendsRemote {
   decline(fromUid: string): Promise<FriendCallResult>;
   cancel(toUid: string): Promise<FriendCallResult>;
   remove(friendUid: string): Promise<FriendCallResult>;
+  /** H-860 FRND-060…064: `getFriendView({ friendUid })`, the friend's data with hidden items stripped on the server. */
+  friendView(friendUid: string): Promise<FriendViewResult>;
 }
 
 /** SPEC-018 strings (FRND-004, 005, 010…014, 022; spec copy wins over the brief where they differ, Open question 15). */

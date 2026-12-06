@@ -5,6 +5,7 @@ import type {
   FriendRequestRow,
   FriendRow,
   FriendsRemote,
+  FriendViewResult,
   Unsubscribe,
 } from '../../../shared/friends/friends';
 import { SignInGate } from '../../sync/sign-in-gate';
@@ -70,6 +71,12 @@ export class FakeFriendsRemote implements FriendsRemote {
   }
   remove(friendUid: string) {
     return this.call('remove', friendUid);
+  }
+  /** H-860: answered by `viewReply` (recorded in `calls` as 'friendView'). */
+  viewReply: (friendUid: string) => FriendViewResult = () => ({ ok: false, code: 'unknown' });
+  async friendView(friendUid: string): Promise<FriendViewResult> {
+    this.calls.push({ name: 'friendView', arg: friendUid });
+    return this.viewReply(friendUid);
   }
 }
 

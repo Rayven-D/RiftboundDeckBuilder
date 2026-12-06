@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, effect, inject, signal } from '@angular/core';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions, type NoticeKind } from '../../shared/sync/notice';
 import {
@@ -14,6 +14,7 @@ import {
 import { SignInGate } from '../sync/sign-in-gate';
 import { SyncService } from '../sync/sync.service';
 import { FriendsBadge } from './friends-badge';
+import { FriendViews } from './friend-view.service';
 
 /** The outcome of a row action, for the page's focus and inline error (brief §4.2). */
 export type RowActionResult = 'ok' | 'gone' | 'offline' | 'failed';
@@ -33,6 +34,8 @@ export class FriendsService {
   private readonly gate = inject(SignInGate);
   private readonly badge = inject(FriendsBadge);
   private readonly notices = injectNotices();
+  /** H-860 FRND-023: a removal drops the cached view of that friend (resolved lazily: only friend pages need it). */
+  private readonly injector = inject(Injector);
 
   readonly incoming = signal<FriendRequestRow[]>([]);
   readonly outgoing = signal<FriendRequestRow[]>([]);
@@ -162,8 +165,10 @@ export class FriendsService {
   }
 
   /** FRND-022: remove both edges; notice "{name} was removed from your friends.". Idempotent on the server. */
-  remove(friend: FriendRow): Promise<RowActionResult> {
-    return this.rowAction((remote) => remote.remove(friend.uid), () => FRIENDS_TEXT.removed(friend.username));
+  async remove(friend: FriendRow): Promise<RowActionResult> {
+    const r = await this.rowAction((remote) => remote.remove(friend.uid), () => FRIENDS_TEXT.removed(friend.username));
+    if (r === 'ok') this.injector.get(FriendViews).drop(friend.uid); // H-860 FRND-023
+    return r;
   }
 
   private async rowAction(

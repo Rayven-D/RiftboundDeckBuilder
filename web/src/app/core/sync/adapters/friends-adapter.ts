@@ -16,7 +16,8 @@ import {
   type FriendRequestRow,
   type FriendRow,
 } from '@shared/friends';
-import type { FriendCallFailure, FriendCallResult, FriendsRemote, Unsubscribe } from '../../../shared/friends/friends';
+import { GET_FRIEND_VIEW, type FriendView } from '@shared/friend-view';
+import type { FriendCallFailure, FriendCallResult, FriendsRemote, FriendViewResult, Unsubscribe } from '../../../shared/friends/friends';
 
 const CALL_TIMEOUT_MS = 20_000;
 
@@ -92,6 +93,17 @@ export class FirestoreFriendsRemote implements FriendsRemote {
 
   remove(friendUid: string): Promise<FriendCallResult> {
     return this.call(REMOVE_FRIEND, { friendUid });
+  }
+
+  /** H-860 FRND-060: the friend view; a refusal comes back as a failure with its `reason` (FRND-061, FRND-064). */
+  async friendView(friendUid: string): Promise<FriendViewResult> {
+    if (!this.functions) return { ok: false, code: 'unknown' };
+    try {
+      const fn = httpsCallable<unknown, FriendView>(this.functions, GET_FRIEND_VIEW, { timeout: CALL_TIMEOUT_MS });
+      return { ok: true, view: (await fn({ friendUid })).data };
+    } catch (e) {
+      return friendCallFailure(e);
+    }
   }
 
   private async call(name: string, data: unknown): Promise<FriendCallResult> {

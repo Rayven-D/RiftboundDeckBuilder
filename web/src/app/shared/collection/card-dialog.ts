@@ -47,6 +47,24 @@ export interface CardDialogData {
   hidden?(cardKey: string): boolean;
   /** H-833 FRND-043: Hide from friends / Show to friends for the whole card. */
   onHide?(cardKey: string, hide: boolean): void;
+  /**
+   * H-860 SPEC-018 FRND-054 / FRND-058 (brief H-830 §5.2): the read-only dialog on a friend's collection. Rows read
+   * "Where {name}'s copies are" with no Move, deck rows link to the friend's deck, "Decks that need this card" is left
+   * out, and the lead block shows the viewer's own count and Ask for this card (SPEC-019).
+   */
+  friend?: CardDialogFriend;
+}
+
+/** H-860: what the friend mode of the card dialog needs. */
+export interface CardDialogFriend {
+  readonly uid: string;
+  readonly name: string;
+  /** "You own 2 of this card" / "You don't own this card" (the viewer's own collection, every printing). */
+  ownLine(cardKey: string): string;
+  /** Ask for this card for the opened entry: the trade link, or the "all in locked decks" line, or nothing. */
+  ask(entryId: string): { query: Record<string, string>; label: string } | { locked: string } | null;
+  readonly askText: string;
+  readonly whereHeading: string;
 }
 
 /** Closed result: the tile to return focus to, and whether the card left the collection. */
@@ -140,6 +158,19 @@ export const CARD_DIALOG_KIND = 'collection-card';
             @if (d.details) {
               <p class="muted">{{ d.details }}</p>
             }
+            @if (data.friend; as f) {
+              <!-- H-860 (brief H-830 §5.2): your own count, then Ask for this card (SPEC-019; the dialog only, §11.24). -->
+              <p class="muted own-line">{{ f.ownLine(d.tile.cardKey) }}</p>
+              @if (askFor(); as a) {
+                @if ('query' in a) {
+                  <a matButton="filled" class="ask" [routerLink]="tradeNew" [queryParams]="a.query" [attr.aria-label]="a.label" (click)="leave()"
+                    ><app-icon name="swap_horiz" />{{ f.askText }}</a
+                  >
+                } @else {
+                  <p class="muted note"><app-icon name="lock" class="inline-icon" />{{ a.locked }}</p>
+                }
+              }
+            }
           </div>
           @if (placeDetail(); as p) {
             <!-- COLL-116 / COPY-071 (Brief H-707 §7.3): the place block. -->
@@ -216,7 +247,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
               <section class="section">
-                <h3>Where your copies are</h3>
+                <h3>{{ data.friend?.whereHeading ?? 'Where your copies are' }}</h3>
                 <ul class="plain where">
                   @for (row of p.where; track row.key) {
                     <li>
@@ -224,7 +255,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                         <app-icon [name]="row.icon" class="place-icon" />
                         <span class="where-name">
                           @if (row.deckId) {
-                            <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.name }}<app-icon name="chevron_right" class="inline-icon" /></a>
+                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()">{{ row.name }}<app-icon name="chevron_right" class="inline-icon" /></a>
                           } @else {
                             {{ row.name }}
                           }
@@ -237,7 +268,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                           <span class="locked"><app-icon name="lock" class="inline-icon" />Locked</span>
                         } @else if (row.readOnly) {
                           <span class="locked">Read-only</span>
-                        } @else if (!p.unavailable) {
+                        } @else if (!p.unavailable && !data.friend) {
                           <button
                             matButton
                             type="button"
@@ -258,6 +289,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               </section>
             }
             <ng-container [ngTemplateOutlet]="friends" [ngTemplateOutletContext]="{ $implicit: d }" />
+            @if (!data.friend) {
             <section class="section">
               <h3>Decks that need this card</h3>
               @if (d.decksUnreadable) {
@@ -275,6 +307,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                 <p class="muted">{{ noDecksNeed }}</p>
               }
             </section>
+            }
           }
           @if (!placeDetail()) {
             <ng-container [ngTemplateOutlet]="friends" [ngTemplateOutletContext]="{ $implicit: d }" />
@@ -344,6 +377,14 @@ export class CardDialog {
     const d = this.detail();
     return !!d && !!this.data.hidden?.(d.tile.cardKey);
   });
+  /** H-860: Ask for this card for the opened entry (follows the printing switch). */
+  protected readonly askFor = computed(() => this.data.friend?.ask(this.entryId()) ?? null);
+  protected readonly tradeNew = ['/friends', 'trades', 'new'];
+  /** H-860: deck rows open the friend's deck in friend mode. */
+  protected deckLink(deckId: string): unknown[] {
+    const f = this.data.friend;
+    return f ? ['/friends', f.uid, 'decks', deckId] : ['/decks', deckId];
+  }
   protected readonly removing = signal(false);
   protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));

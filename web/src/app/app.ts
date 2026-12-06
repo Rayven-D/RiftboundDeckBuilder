@@ -168,6 +168,16 @@ export class App {
     const section = SECTIONS[segments[0]];
     if (!section) return [home];
     const crumbs = [home, { label: section, path: '/' + segments[0] }];
+    // H-860 FRND-001: a friend's pages read "Home › Friends › {name} › Collection" (or the deck's name); the title is
+    // "{name} · {page} · Rift Builder", so its parts are the trail (the uid never shows).
+    if (segments[0] === 'friends' && segments.length > 2 && segments[1] !== 'trades') {
+      const parts = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').split(' · ').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        crumbs.push({ label: parts[0], path: `/friends/${segments[1]}/collection` });
+        crumbs.push({ label: parts.slice(1).join(' · '), path: this.url() });
+        return crumbs;
+      }
+    }
     if (segments.length > 1) {
       const page = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').trim();
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });

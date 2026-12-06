@@ -65,6 +65,36 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
   },
   // ---- end H-832 ----
+  // ---- H-860 friend pages (SPEC-018 FRND-001, FRND-058): a friend's read-only space. The document title is set by the
+  // page (the friend's username, never the uid), so these routes carry no `title`. `friends/trades/new` is a
+  // placeholder until H-834 (SPEC-019) builds the trade screen; it sits before `friends/:uid…` so "trades" is no uid.
+  {
+    path: 'friends/trades/new',
+    title: 'New trade · Rift Builder',
+    loadComponent: () => import('./pages/friend/trade-new-placeholder').then((m) => m.TradeNewPlaceholder),
+  },
+  { path: 'friends/:uid', pathMatch: 'full', redirectTo: 'friends/:uid/collection' },
+  {
+    path: 'friends/:uid/collection',
+    data: { friendSection: 'collection' },
+    loadComponent: () => import('./pages/friend/friend-space').then((m) => m.FriendSpacePage),
+  },
+  {
+    path: 'friends/:uid/decks',
+    data: { friendSection: 'decks' },
+    loadComponent: () => import('./pages/friend/friend-space').then((m) => m.FriendSpacePage),
+  },
+  {
+    path: 'friends/:uid/decks/:deckId',
+    data: { friendSection: 'deck' },
+    loadComponent: () => import('./pages/friend/friend-space').then((m) => m.FriendSpacePage),
+  },
+  {
+    path: 'friends/:uid/wishlist',
+    data: { friendSection: 'wishlist' },
+    loadComponent: () => import('./pages/friend/friend-space').then((m) => m.FriendSpacePage),
+  },
+  // ---- end H-860 ----
   {
     path: 'tournaments',
     title: 'Tournaments · Rift Builder',
