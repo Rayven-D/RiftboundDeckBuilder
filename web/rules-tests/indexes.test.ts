@@ -14,7 +14,7 @@ const file = JSON.parse(readFileSync(fileURLToPath(new URL('../../firestore.inde
 const exempt = (group: string) =>
   new Set(file.fieldOverrides.filter((o) => o.collectionGroup === group && o.indexes.length === 0).map((o) => o.fieldPath));
 
-describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
+describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
   it('SYNC-115 exempts every state field except syncedAt', () => {
     expect([...exempt('state')].sort()).toEqual(
       ['assignments', 'cards', 'catalogVersion', 'locks', 'folders', 'placements', 'copiesMigratedAt', 'entries', 'hiddenCards', 'hiddenDecks', 'hiddenFolders', 'schemaVersion', 'tags', 'updatedAt'].sort(),
@@ -48,8 +48,30 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, AC 23)', () => {
     for (const f of ['hiddenDecks', 'hiddenFolders', 'hiddenCards']) expect(exempt('state').has(f)).toBe(true);
   });
 
-  it('SYNC-115 keeps syncedAt indexed and needs no composite index', () => {
+  it('SYNC-115 keeps syncedAt indexed and needs no composite index on state or decks', () => {
     expect(file.fieldOverrides.some((o) => o.fieldPath === 'syncedAt')).toBe(false);
-    expect(file.indexes).toEqual([]);
+    const groups = (file.indexes as { collectionGroup: string }[]).map((i) => i.collectionGroup);
+    expect(groups.filter((g) => g === 'state' || g === 'decks')).toEqual([]);
   });
+
+  // ---- H-880 trades (SPEC-019 TRADE-161, TRADE-057) ----
+  it('TRADE-161 has exactly the two trades composite indexes (listener and History)', () => {
+    const fields = (i: unknown) =>
+      (i as { fields: { fieldPath: string; order?: string; arrayConfig?: string }[] }).fields.map(
+        (f) => `${f.fieldPath}:${f.arrayConfig ?? f.order}`,
+      );
+    expect(file.indexes.map((i) => [(i as { collectionGroup: string }).collectionGroup, ...fields(i)])).toEqual([
+      ['trades', 'parties:CONTAINS', 'status:ASCENDING', 'updatedAt:DESCENDING'],
+      ['trades', 'parties:CONTAINS', 'status:ASCENDING', 'closedAt:DESCENDING'],
+    ]);
+  });
+
+  it('TRADE-161 exempts the trade history (and the receipt deltas) from indexing; TRADE-057 TTL on expireAt', () => {
+    expect(exempt('trades').has('history')).toBe(true);
+    expect(exempt('tradeReceipts').has('deltas')).toBe(true);
+    const ttl = file.fieldOverrides.filter((o) => (o as Override & { ttl?: boolean }).ttl === true);
+    expect(ttl.map((o) => `${o.collectionGroup}.${o.fieldPath}`).sort()).toEqual(['trades.expireAt', 'tradeReceipts.expireAt'].sort());
+    expect(file.fieldOverrides.some((o) => o.collectionGroup === 'tradeReceipts' && o.fieldPath === 'syncedAt')).toBe(false);
+  });
+  // ---- end H-880 ----
 });

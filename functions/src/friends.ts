@@ -26,7 +26,7 @@ import {
 import { checkUsername, usernameKey } from '../../shared/username';
 import { REGION } from './config';
 import { fail, requireAuth, type ErrorCode } from './guards';
-import { cancelOpenTradesBetween, cancelOpenTradesOf } from './trade-hooks';
+import { cancelOpenTradesOf, cancelTradesInTx, readOpenTradesBetween } from './trade-hooks';
 
 /** FRND-011 / FRND-026: an HttpsError with `details.reason` (and the other user's name where the message has it). */
 function refuse(code: ErrorCode, message: string, reason: FriendCallReason, name?: string): never {
@@ -203,18 +203,21 @@ async function deleteRequest(me: string, from: string, to: string): Promise<Frie
 
 /**
  * FRND-022: `removeFriend({ friendUid })` deletes both edges in one transaction (idempotent: an edge already gone is
- * fine), then cancels every open trade between the two (FRND-092; the trade part is H-834's, see trade-hooks.ts).
+ * fine) and, in the same transaction, cancels every open trade between the two (FRND-092; SPEC-019 TRADE-130, H-880).
  */
 export async function removeFriendship(me: string, friend: string): Promise<FriendCallReply> {
   const db = getFirestore();
   const name = await db.runTransaction(async (tx) => {
     await callerName(tx, db, me);
     const [mine, theirs] = await tx.getAll(edgeRef(db, me, friend), edgeRef(db, friend, me));
+    // ---- H-880 trades (TRADE-130) ----
+    const open = await readOpenTradesBetween(tx, db, me, friend);
+    // ---- end H-880 ----
     tx.delete(mine.ref);
     tx.delete(theirs.ref);
+    cancelTradesInTx(tx, open); // H-880 TRADE-130
     return nameOf(mine.get('username'));
   });
-  await cancelOpenTradesBetween(me, friend);
   return name ? { ok: true, name } : { ok: true };
 }
 
@@ -230,8 +233,9 @@ async function deleteAll(db: Firestore, refs: DocumentReference[]): Promise<void
 /**
  * FRND-090 / SPEC-010 SYNC-173 step 2b: removes both edges of every friendship of `uid`, every request from or to
  * `uid`, the `usernames/` claim held by `uid` (the name is free afterwards), the FRND-016 rate document, and cancels
- * open trades (H-834). Needs no username and no account document (step 2 already deleted it). Idempotent: a second
- * call after a partial failure finishes the rest. Returns the counts it removed (for tests; nothing is logged but counts).
+ * open trades and anonymises the rest (SPEC-019 TRADE-131, H-880). Needs no username and no account document (step 2
+ * already deleted it). Idempotent: a second call after a partial failure finishes the rest. Returns the counts it
+ * removed (for tests; nothing is logged but counts).
  */
 export async function deleteSocial(uid: string): Promise<{ edges: number; requests: number; claims: number }> {
   const db = getFirestore();

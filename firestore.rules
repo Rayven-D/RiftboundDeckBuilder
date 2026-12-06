@@ -253,6 +253,21 @@ service cloud.firestore {
     }
     // ---- end H-832 ----
 
+    // ---- H-880 trades (SPEC-019 TRADE-052, TRADE-058, TRADE-160) ----
+    // trades/{tradeId}: written only by the trade callables and the TRADE-130 / TRADE-131 hooks (Admin SDK). Both
+    // parties can get it, and list it with a query that filters on `parties` array-contains the caller (the TRADE-110
+    // listener and the TRADE-111 History query). Nobody else reads it; no client creates, updates or deletes it.
+    match /trades/{tradeId} {
+      allow get, list: if request.auth != null && request.auth.uid in resource.data.parties;
+      allow create, update, delete: if false;
+    }
+    // users/{uid}/tradeReceipts/{tradeId}: the owner reads their own receipts (TRADE-105); written only by acceptTrade.
+    match /users/{uid}/tradeReceipts/{tradeId} {
+      allow get, list: if isOwner(uid);
+      allow create, update, delete: if false;
+    }
+    // ---- end H-880 ----
+
     // Every other path is denied (no rule matches).
   }
 }

@@ -30,3 +30,8 @@ export {
 // getFriendView: the only way a friend's data reaches a viewer, stripped of hidden items on the server.
 export { getFriendView } from './friend-view';
 // ---- end H-860 ----
+
+// ---- H-880 trades (SPEC-019 TRADE-060…068, TRADE-090…099) ----
+// The only writers of trades/ and users/{uid}/tradeReceipts/ (besides the TRADE-130 / TRADE-131 hooks in friends.ts).
+export { acceptTrade, cancelTrade, counterTrade, declineTrade, proposeTrade } from './trades';
+// ---- end H-880 ----

@@ -24,6 +24,7 @@ import { filter, firstValueFrom } from 'rxjs';
 import { AttentionBadge } from '../../shared/attention-badge';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
+import { TradesService } from '../trades/trades.service'; // H-880
 import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -440,6 +441,10 @@ export class AccountMenu {
     return n >= 1 ? `${this.accessibleName()}, ${n} waiting in Friends` : this.accessibleName();
   });
   // ---- end H-832 ----
+  // ---- H-880 trades (SPEC-019 TRADE-110) ----
+  /** Started here too, so the trades listener feeds the Friends badge on every page. */
+  private readonly tradesService = inject(TradesService);
+  // ---- end H-880 ----
 
   /** SYNC-150 (d): contains the visible text and the full name, also when the visible name is cut. */
   protected readonly accessibleName = computed(() => {
@@ -466,6 +471,7 @@ export class AccountMenu {
       )
       .subscribe((e) => this.onFriends.set(isFriends((e as NavigationEnd).urlAfterRedirects)));
     void this.friendsService;
+    void this.tradesService; // H-880
     const tab = inject(AccountTab);
     afterNextRender(() => tab.template.set(this.tabTemplate()));
     inject(DestroyRef).onDestroy(() => {

@@ -18,6 +18,11 @@ Older entries: [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-3
 - Built `buildFriendView()` / `readFriendViewInput()` in repo-root `shared/friend-view.ts` (reuses `shared/sharing.ts`), the `getFriendView` callable (own H-860 block in `functions/src/index.ts`), the `FriendViews` session cache, and read-only friend Collection, Decks, deck detail and Wishlist pages with Copy deck list, Add to my decks (DECK-148), Ask for this card, wishlist Trade links and a `/friends/trades/new` placeholder for H-834.
 - Choices (default, proposed): see [[Friend Pages Build H-860]]; getFriendView reads 8 + N documents (spec 7 + N, plus the caller's username check).
 - Checks: see the H-860 report (lint, build, unit, functions on the emulators with JDK 21). Screenshots: `brain/04-UI/screenshots/H-860/`. Not pushed; H-860 not set to done.
+## 2026-12-05: Trades back end (H-880, builder, `claude/vibrant-bose-1ced42`)
+
+- Built SPEC-019 0.1.4 without screens: the five trade callables (`functions/src/trades.ts`, `trade-data.ts`), one accept transaction over both users' documents with S stamps and server `syncedAt`, receipts with deltas, remove friend cancelling open trades in its own transaction (TRADE-130) and account deletion cancelling and anonymising trades (TRADE-131); pure logic in repo-root `shared/trades.ts` and `shared/trade-plan.ts` (availability, visibility, move plan, `applyArrivals` port); `trades/` and `tradeReceipts/` rules, two composite indexes, TTL; web `TradesRemote` adapter, `SyncService.flushForTrade()`, `TradesService` feeding the Friends badge.
+- Choices (default, proposed, listed in the report): decline and cancel need no friendship; old lock keys ignored once copies are migrated; a missing `state/collection` is created with `catalogVersion: ''`; TTL chosen over a scheduled function. The rebase merge (TRADE-104…107) is split out as H-881.
+- Checks: functions build pass, `test:functions` 78/78; web lint pass, build pass, unit 2342/2342 (first full run had 2 timing failures in decks-list and collection-search, both pass alone and on the rerun); `test:rules` 111/111 (JDK 21). Not pushed; H-880 set to `verify`.
 
 ## 2026-12-05: H-833 owner-side hiding and Collection Select mode (builder, `claude/competent-neumann-676854`)
 

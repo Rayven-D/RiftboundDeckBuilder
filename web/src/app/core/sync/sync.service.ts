@@ -11,6 +11,7 @@ import { statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import type { FriendsRemote } from '../../shared/friends/friends';
+import type { TradesRemote } from '../../shared/trades/trades';
 import { AppStores } from '../storage/app-stores';
 import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
@@ -21,8 +22,13 @@ import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
-/** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends). */
-export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore; friends?: FriendsRemote }>;
+/** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends); H-880: `trades` is the SPEC-019 port. */
+export type AdapterLoader = () => Promise<{
+  auth: AuthService;
+  remote: RemoteStore;
+  friends?: FriendsRemote;
+  trades?: TradesRemote;
+}>;
 
 /**
  * Lazy loader of the Firebase adapters (SYNC-002): a dynamic `import()`, so `firebase` lands in a
@@ -203,6 +209,31 @@ export class SyncService {
   async friendsRemote(): Promise<FriendsRemote | null> {
     return (await this.adapters()).friends ?? null;
   }
+
+  // ---- H-880 trades (SPEC-019 TRADE-101, TRADE-102) ----
+  /** The trades port of the loaded adapters (as `friendsRemote`); `null` when the adapters have no trades side. */
+  async tradesRemote(): Promise<TradesRemote | null> {
+    return (await this.adapters()).trades ?? null;
+  }
+
+  /**
+   * TRADE-101: push every local change now (pulling first when the last pull is over 60 s old) and report whether it
+   * all reached the cloud: `'offline'`, or `'not-synced'` when the gate is closed or anything is still pending after
+   * the flush (a failed write, or a deck deletion still inside its 10 s Undo window, SYNC-035). The trade call is sent
+   * only on `'ok'`.
+   */
+  async flushForTrade(): Promise<'ok' | 'offline' | 'not-synced'> {
+    if (!this.online()) return 'offline';
+    if (!this.accountReady()) return 'not-synced';
+    try {
+      await this.engine.flush();
+    } catch {
+      return 'not-synced';
+    }
+    if (!this.online()) return 'offline';
+    return this.engine.pendingCount() === 0 && this.status().kind !== 'error' ? 'ok' : 'not-synced';
+  }
+  // ---- end H-880 ----
 
   /**
    * SYNC-003 / SYNC-100 (H-141): the signed-in address for the account menu's identity line, read from Auth on

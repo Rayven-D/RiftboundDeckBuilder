@@ -1,6 +1,6 @@
 # Cloud Functions
 
-Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831), the friend callables and `deleteSocialData` (H-832).
+Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831), the friend callables and `deleteSocialData` (H-832), the trade callables (H-880).
 
 ## Layout
 - `functions/`: TypeScript, `firebase-functions` v2 (callable `onCall`), `firebase-admin`, Node 22. Own `package.json` and lockfile.
@@ -42,7 +42,7 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 ## Friends (H-832, SPEC-018 FRND-010…027, FRND-090; SPEC-010 SYNC-173)
 - **Callables** in `functions/src/friends.ts`, exported from `index.ts` in its own H-832 block: `sendFriendRequest`, `acceptFriendRequest`, `declineFriendRequest`, `cancelFriendRequest`, `removeFriend`, `deleteSocialData`. Shapes and limits in `shared/friends.ts`; contract in [[API Contracts]] "Friends".
 - Every change to requests and edges runs in one transaction; friend counts use `tx.get(query.count())` (one aggregate read). The send rate counter (`rateLimits/{uid}`) is its own small transaction before the send, so refused sends count too.
-- **Trade hooks:** `functions/src/trade-hooks.ts` has `cancelOpenTradesBetween(a, b)` (called after `removeFriend`) and `cancelOpenTradesOf(uid)` (called by `deleteSocialData`). Both do nothing until H-834 fills them in with SPEC-019's "cancelled".
+- **Trade hooks:** `functions/src/trade-hooks.ts` (H-880): `readOpenTradesBetween` + `cancelTradesInTx` run inside the `removeFriend` transaction (TRADE-130, `unfriended`); `cancelOpenTradesOf(uid)` (called by `deleteSocialData`) cancels open trades (`accountDeleted`), deletes the user's receipts and anonymises every trade naming them (TRADE-131), in batches of 400.
 - **Tests:** `functions/test/friends.test.ts` (17 cases by FRND id: ACs 1 to 6, 8, 20; limits seeded with the Admin SDK). Rules and the browser listeners: `web/rules-tests/friends.test.ts`.
 - **Deploy order:** `firebase deploy --only functions,firestore:rules`, then the web build. SYNC-174: no build that lets users send a request may reach production until RJ approves the privacy notice 0.6 text.
 
@@ -50,6 +50,12 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Callable** `getFriendView` in `functions/src/friend-view.ts`, exported from `index.ts` in its own H-860 block. It reads the caller's account, the edge, the friend's account and five state documents in one `getAll`, plus one `where('deletedAt', '==', null)` query on the friend's decks; then `readFriendViewInput` and `buildFriendView` from repo-root `shared/friend-view.ts`. Read-only; contract in [[API Contracts]] "Friend view".
 - `plain()` turns Firestore `Timestamp`s into ms before the shared reader runs. An unreadable sharing document refuses the call (`unavailable` / `sharing-unreadable`) instead of sending anything.
 - **Tests:** `functions/test/friend-view.test.ts` (16 cases by FRND id: the checks and codes, hidden decks / folders / cards never in the response body, lock state, wishlist, partial, Remove friend then `not-friends`). **AC 19 / FRND-066 (read count) is unchecked:** no test counts document reads, so the `friend-view.test.ts` titles do not name AC 19; by the code a call makes 8 + max(1, N) reads (the caller's account, the edge, the friend's account, five state documents, and the decks query: N decks, at least 1 read), one more than FRND-066's 7 + max(1, N) estimate because of the caller's username check (FRND-004).
+## Trades (H-880, SPEC-019 TRADE-060…068, TRADE-090…099)
+- **Callables** in `functions/src/trades.ts`, exported from `index.ts` in its own H-880 block: `proposeTrade`, `counterTrade`, `acceptTrade`, `declineTrade`, `cancelTrade`. Contract: [[API Contracts]] "Trades back end". Errors go through `refuseTrade(reason, details)` (code from `TRADE_ERROR_CODE`).
+- `functions/src/trade-data.ts` reads one user's `state/*` documents and every deck in the transaction and turns them into `TradeUserData` (times in ms) for the shared plan; `ready` is false for a newer `schemaVersion`, a wrong shape, owned cards without `copiesMigratedAt`, or an unreadable `state/sharing` (propose and counter read the friend's sharing).
+- **Accept** is one transaction: reads the trade, the caller's account, both edges, both users' data, then `planTradeAccept()`; on success writes both users' changed documents, both receipts and the trade; on any refusal it writes nothing. Old lock keys (not `d|…`) are ignored once copies are migrated.
+- **Tests:** `functions/test/trades.test.ts` (27 cases by TRADE id, ACs 2 to 10, 15 to 18, 21, 22, on the AC example data); shared logic in `web/src/app/shared/trades/trade-plan.spec.ts`; rules and the listener in `web/rules-tests/trades.test.ts`.
+- **Deploy order:** `firebase deploy --only functions,firestore` (rules, indexes and TTL), then the web build.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.

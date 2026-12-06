@@ -450,7 +450,9 @@ mode".
 ### `trades/{tradeId}`
 Owned by [[Trades]] (SPEC-019, written in parallel, H-835): shape, rules (readable by the two parties, written only by
 functions) and the **composite index** for the "trades awaiting me" listener are specified there and go in
-`firestore.indexes.json` with that build (H-834). This note does not repeat them.
+`firestore.indexes.json` with that build. This note does not repeat them. Built in H-880: `trades/` and
+`users/{uid}/tradeReceipts/` rules, the two `trades` composite indexes, `history` and receipt `deltas` exempt from indexing,
+and TTL on `expireAt` for both (TRADE-057 picks TTL over a scheduled function).
 
 ### Cost of the friend view (SPEC-018 FRND-066)
 `getFriendView` reads, per call: the caller's friend edge (1), the friend's account document (1), the friend's
