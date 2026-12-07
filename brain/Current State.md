@@ -45,17 +45,16 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.9 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (default, proposed, H-894) |
+| SPEC-014 [[Card Search and Filters]] | 0.4.10 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.1 draft | requests, friends list, hide from friends, the friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.9 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase |
+| SPEC-018 [[Friends and Visibility]] | 0.2.2 draft | requests (never expire, RJ 2026-12-06), friends list, hide from friends, the friend view (`getFriendView`) |
+| SPEC-019 [[Trades]] | 0.1.10 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice and badge to the other party (RJ 2026-12-06) |
 
 ## Waiting on RJ
-- **Friends and trades (2026-12-06):** merge `loop/H-829-friends-trades` into `dev`; SPEC-018 Open question 8 (requests never expire) is half open; builder H-891 puts the approved privacy notice into the built page. **On release:** `firebase deploy --only functions,firestore`, then the username migration in production.
+- **Friends and trades (2026-12-06):** merge `loop/H-829-friends-trades` into `dev`; builder H-891 puts the approved privacy notice into the built page. **On release:** `firebase deploy --only functions,firestore`, then the username migration in production.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
-- **Two open for RJ (default, proposed):** [[Trades]] Open question 13 (live notices vs badge only; left out of the 2026-12-06 answers); [[Card Search and Filters]] Open question 7 (trade and Wishlist search label "Search by name" vs "Search cards by name").
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
@@ -69,7 +68,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-06 (`loop/board-2026-12-06-1740`, PR into `dev`):** H-845, H-866, H-890…H-897 done; RJ's 2026-12-06 answers recorded; H-891…H-893, H-895 built. No actionable agent items left: the rest wait on RJ (SPEC-019 Open question 13, SPEC-014 Open question 7, SPEC-018 Open question 8) or on H-020.
+**Board run 2026-12-06 (`loop/board-2026-12-06-1740`, PR into `dev`):** H-845, H-866, H-890…H-897 done; RJ's 2026-12-06 answers recorded; H-891…H-893, H-895 built. No actionable agent items left: the rest wait on H-020 (RJ answered SPEC-019 Open question 13, SPEC-014 Open question 7 and SPEC-018 Open question 8 on 2026-12-06).
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and
