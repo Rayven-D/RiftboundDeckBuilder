@@ -60,7 +60,7 @@ function importOf(byPrinting: Record<string, number>): PreparedOk {
   return {
     status: 'ok',
     catalog: ION_CATALOG,
-    resolved: { cards: { [ION]: { quantity, byPrinting } }, copies: quantity, cardCount: 1, leftOut: [], notes: [], catalogVersion: 'test' },
+    resolved: { cards: { [ION]: { quantity, byPrinting } }, copies: quantity, cardCount: 1, leftOut: [], notes: [], toPick: [], catalogVersion: 'test' },
   };
 }
 

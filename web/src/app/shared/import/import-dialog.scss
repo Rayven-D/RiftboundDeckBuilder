@@ -453,3 +453,40 @@
     color: var(--color-text-muted);
   }
 }
+
+/* H-272: the Owned Cards pick list (IMP-026…030, IMP-067, IMP-068 b). It grows with the dialog (one scroll), and
+   each choice is a 44px radio row, as the Add / Replace rows (H-762). */
+.issues.to-pick {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.pick-all {
+  min-height: 44px;
+  margin-bottom: var(--space-2);
+}
+
+.pick-choices {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+
+  .mat-mdc-radio-button,
+  .mdc-form-field {
+    min-height: 44px;
+  }
+
+  .mat-mdc-radio-touch-target {
+    display: none;
+  }
+}
+
+.best-match,
+.more-cards {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.more-cards {
+  display: block;
+}

@@ -148,3 +148,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-06 | H-895 | builder | sonnet | PASS | try 2 | — | — |
 | 2026-12-06 | H-896 | spec-writer | sonnet | FAIL | try 1 | over-claim | L-011 |
 | 2026-12-06 | H-897 | orchestrator | — | PASS | try 1 (grep) | — | — |
+| 2026-12-06 | H-272 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-421 | builder | sonnet | PASS | try 1 | — | — |
