@@ -2,7 +2,7 @@
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
 version: 0.6.1
-status: review   # 0.6 / 0.6.1 (H-829, H-887, friends and trades) NEEDS RJ APPROVAL; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+status: review   # 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.28)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
 board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887
@@ -16,11 +16,12 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
-- **0.6.1 (2026-12-06, H-887; NEEDS RJ APPROVAL with the rest of 0.6):** the proposed "How long we keep it" block gains
+- **Approved by RJ (2026-12-06):** "All defaults good", confirmed by selecting "Privacy notice 0.6.1". The text of 0.6 and 0.6.1 is approved as written; no wording was changed, so the version stays 0.6.1. Not yet in the built notice (builder item H-891).
+- **0.6.1 (2026-12-06, H-887; approved by RJ 2026-12-06 with the rest of 0.6):** the proposed "How long we keep it" block gains
   one sentence: a finished trade stays in both histories for one year, and after an account is deleted the other person
   keeps it as "Deleted account" until then ([[Trades]] TRADE-057, TRADE-131; [[Accounts and Sync]] SYNC-174 (a) v0.28).
   Wording *default, proposed*. The "Not decided here" note is struck. Not built: the built notice has no friends text yet.
-- **0.6 (2026-12-04, H-829; NEEDS RJ APPROVAL, not approved):** friends, unique usernames and server functions
+- **0.6 (2026-12-04, H-829; approved by RJ 2026-12-06):** friends, unique usernames and server functions
   ([[Accounts and Sync]] SYNC-174, [[Friends and Visibility]], [[ADR-0012 Cloud Functions and Friends]]). The changed
   paragraphs are in **"Proposed 0.6 changes"** below; the approved 0.5 page text above them is left as it is until RJ
   approves, then the builder swaps the paragraphs in. Every wording is *default, proposed*. The trades sentences follow
@@ -67,7 +68,7 @@ as_of: 2026-12-04
 | Item | State |
 |---|---|
 | Text approved by RJ | **approved 2026-11-25** (version 0.4; RJ in chat: "yes, mark the privacy notice approved"; recorded by the orchestrator at his request, H-182) |
-| **0.6 friends text (H-829)** | **needs RJ approval** (not approved). No build that lets users send friend requests, view friends or trade goes to production before RJ approves it and the built notice carries it (SPEC-010 SYNC-174). No script checks this approval: `check:privacy-release` only fails while `[set on release` is in the built notice file, and the build check only fails on `[RJ` or `[builder` |
+| **0.6 friends text (H-829)** | **approved by RJ 2026-12-06** (0.6 and 0.6.1: "All defaults good", confirmed by selecting "Privacy notice 0.6.1"); the built notice does not carry it yet (builder item H-891). No build that lets users send friend requests, view friends or trade goes to production before RJ approves it and the built notice carries it (SPEC-010 SYNC-174). No script checks this approval: `check:privacy-release` only fails while `[set on release` is in the built notice file, and the build check only fails on `[RJ` or `[builder` |
 | RJ-supplied blanks | **none left** (H-182 answers applied, 0.3); the page text has no image-host blank either (H-208): that line is added only if a build loads card images from a third-party host (SYNC-103 item 9, release condition below) |
 | Card-image host line | **not in the text; a manual release step, no automated check** (AC 70, SYNC-103 item 9). If any card image is loaded from a host other than Rift Builder's own hosting, the notice must name that host (see "Not in this text on purpose") and RJ re-approves before that build ships; the source is undecided until H-020 |
 | Release-day date | `[set on release: date dev → main ships sign-in]` stays until the release step replaces it with the real date (effective and last-updated) |
@@ -203,7 +204,7 @@ new page).
 
 ---
 
-## Proposed 0.6 changes (H-829, friends; NEEDS RJ APPROVAL)
+## Proposed 0.6 changes (H-829, friends; approved by RJ 2026-12-06)
 Each block replaces or adds to the named section of the page text above. Unchanged sections are not repeated. No Google
 product is named (SYNC-103 v0.17.2; AC 66). When the builder applies it, "Last updated" becomes
 `[set on release: date dev → main ships friends]` (SYNC-174 (c)); "Effective" stays.
@@ -244,7 +245,7 @@ A friendship ends when either of you removes the other or deletes their account;
 A finished trade stays in your trade history and your friend's for one year after it ends, then it is deleted. If one of
 you deletes their account, the other keeps the trade in their history, shown as "Deleted account" without your username,
 until that year is over. (v0.6.1, H-887, *default, proposed*: follows [[Trades]] TRADE-057 and TRADE-131, which are
-themselves *default, proposed*, Open questions 2 and 3; needs RJ's approval with the rest of 0.6.)
+themselves *default, proposed*, Open questions 2 and 3; approved by RJ 2026-12-06 with the rest of 0.6.)
 
 **Your choices**, replace the list:
 - Change what you store in the app at any time.

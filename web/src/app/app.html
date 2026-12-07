@@ -20,12 +20,12 @@
       @for (item of nav; track item.path) {
         <li>
           <!-- Brief H-733 S10: the active marker is a real element, so a route change can move it to the new item. -->
-          <a [routerLink]="item.path" routerLinkActive="active" #navActive="routerLinkActive" ariaCurrentWhenActive="page"
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
             [matTooltip]="navTooltip(item)"
             matTooltipPosition="right"
             [matTooltipShowDelay]="300"
             [matTooltipDisabled]="!railed()"
-            ><app-icon class="nav-icon" [name]="navActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /><span
+            ><app-icon class="nav-icon" [name]="item.icon" /><span
               class="nav-label"
               >{{ item.label }}</span
             ><!-- H-832 (FRND-003): the name becomes "Friends, 3 waiting for you"; the badge itself is aria-hidden. -->@if (
@@ -142,9 +142,9 @@
   <ul>
     @for (item of tabs; track item.path) {
       <li>
-        <a [routerLink]="item.path" routerLinkActive="active" #tabActive="routerLinkActive" ariaCurrentWhenActive="page"
+        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
           [attr.title]="item.path === '/tournaments' ? 'Tournaments' : null">
-          <span class="tab-icon"><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="tabActive.isActive && item.activeIcon ? item.activeIcon : item.icon" /></span>
+          <span class="tab-icon"><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="item.icon" /></span>
           <span class="tab-label">{{ item.label }}</span>
         </a>
       </li>

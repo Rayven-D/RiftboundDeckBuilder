@@ -17,5 +17,5 @@ RJ approves all ADRs. Status: `proposed` · `accepted` · `deferred` · `superse
 | ADR-0008 | [[ADR-0008 Keyword Glossary Source]] | proposed (H-090; recommends A + ask Riot) |
 | ADR-0009 | [[ADR-0009 RiftHunt Card Data]] | deferred (RJ 2026-11-27: compare with the Riot API once approved; Riot stays the only source) |
 | ADR-0010 | [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] | accepted (RJ 2026-11-28, chat: deck editor + New deck, shared search, physical copies in folders and decks, wishlist; H-700…H-708; RJ answers parts 1–3 the same day: per-deck locks, deck version history) |
-| ADR-0011 | [[ADR-0011 Workspace Redesign]] | proposed (RJ 2026-12-04 chose Redesign B with C's roundness, uniform borders, Sign in + theme at the foot of the sidebar; RJ to accept, H-827) |
+| ADR-0011 | [[ADR-0011 Workspace Redesign]] | accepted (RJ 2026-12-06: "All defaults good", confirmed by selecting "Accept ADR-0011"; RJ 2026-12-04 chose Redesign B with C's roundness, uniform borders, Sign in + theme at the foot of the sidebar; H-827) |
 | ADR-0012 | [[ADR-0012 Cloud Functions and Friends]] | accepted (RJ 2026-12-04, chat, plan approved, [[Plan Friends and Trades]]: Blaze is active, Cloud Functions for usernames, friends, the friend view and trades; lifts the Spark-only constraint of ADR-0007 and [[Firestore Data Shape]] decision 1; H-829) |

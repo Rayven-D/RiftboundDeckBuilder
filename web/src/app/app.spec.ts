@@ -82,6 +82,27 @@ describe('App', () => {
     expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
   });
 
+  it('WISH-002 (0.1.15) / SYNC-150 (h) no nav item swaps to a filled icon: the sidebar and the tab bar draw the same glyphs when Wishlist is active as when it is not', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const glyphs = () =>
+      Array.from(el.querySelectorAll('.site-nav a app-icon path, nav.tab-bar a app-icon path')).map((p) => p.getAttribute('d'));
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/decks');
+    await fixture.whenStable();
+    const idle = glyphs();
+    expect(idle.length).toBeGreaterThanOrEqual(9);
+    await router.navigateByUrl('/wishlist');
+    await fixture.whenStable();
+    expect(el.querySelector('.site-nav a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('nav.tab-bar a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
+    expect(glyphs()).toEqual(idle);
+    await router.navigateByUrl('/collection');
+    await fixture.whenStable();
+    expect(glyphs()).toEqual(idle);
+  });
+
   it('FRND-003 / AC 7 the sidebar Friends item carries the red badge and the name "Friends, 3 waiting for you"; none at 0', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

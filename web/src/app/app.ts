@@ -48,9 +48,8 @@ const SECTIONS: Record<string, string> = {
 interface NavItem {
   path: string;
   label: string;
-  /** Redesign B: every sidebar item has an icon (outlined; `activeIcon` when active). */
+  /** Redesign B: every sidebar item has an icon (outlined, never swapped for a filled glyph: WISH-002). */
   icon: IconName;
-  activeIcon?: IconName;
   /** H-832 (FRND-003): the item carries the Friends attention badge. */
   badge?: boolean;
 }
@@ -108,7 +107,7 @@ export class App {
   protected readonly nav: NavItem[] = [
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
-    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
     // H-832 (SPEC-018 FRND-002 (a)): after Wishlist, before Tournaments; on phones it is in the account menu instead.
     { path: '/friends', label: 'Friends', icon: 'group', badge: true },
     { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
@@ -131,7 +130,7 @@ export class App {
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h): five tabs; "Events" is Tournaments' phone label only.
-    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
     { path: '/tournaments', label: 'Events', icon: 'trophy' },
   ];
 

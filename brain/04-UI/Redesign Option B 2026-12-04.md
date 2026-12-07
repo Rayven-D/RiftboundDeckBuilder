@@ -1,7 +1,7 @@
 ---
 tags: [ui, redesign, exploration]
 date: 2026-12-04
-status: rj-picked (2026-12-04; ADR-0011 proposed, H-827)
+status: rj-picked (2026-12-04; ADR-0011 accepted 2026-12-06, H-827)
 owner: builder (redesign session B)
 branch: claude/redesign-b-workspace-e9224f
 ---

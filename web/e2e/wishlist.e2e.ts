@@ -47,7 +47,7 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; E
     expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 5 - 0.5));
     const cut = await bar.locator('.tab-label').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
     expect(cut, `labels truncated at ${width}`).toBe(0);
-    // The active Wishlist tab: aria-current and the filled bookmark.
+    // The active Wishlist tab: aria-current; the icon stays outlined (WISH-002).
     await expect(bar.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
   }
   await page.locator('nav.tab-bar').getByRole('link', { name: 'Events' }).click();

@@ -132,3 +132,19 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-06 | H-834 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-06 | H-865 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-06 | H-864 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-866 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-845 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-823 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-824 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-890 (from H-866 group) | spec-writer | sonnet | FAIL | try 1 | pins | L-001, L-004 |
+| 2026-12-06 | H-890 | spec-writer | sonnet | PASS | try 1 | — | L-001, L-004 |
+| 2026-12-06 | H-891 | builder | sonnet | PASS | try 1 | — | L-001, L-004 |
+| 2026-12-06 | H-892 | builder | sonnet | PASS | try 1 | — | L-001, L-004 |
+| 2026-12-06 | H-893 | builder | sonnet | FAIL | try 1 | traceability, | L-001, L-004 |
+| 2026-12-06 | spec-drift |  | sonnet |  | try 1 |  | L-001, L-004 |
+| 2026-12-06 | H-890 (RJ-answer recording) | spec-writer | sonnet | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-06 | H-893 | builder | sonnet | PASS | try 2 | — | — |
+| 2026-12-06 | H-894 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-06 | H-895 | builder | sonnet | PASS | try 2 | — | — |
+| 2026-12-06 | H-896 | spec-writer | sonnet | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-06 | H-897 | orchestrator | — | PASS | try 1 (grep) | — | — |

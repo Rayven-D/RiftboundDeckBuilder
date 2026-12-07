@@ -22,6 +22,9 @@ import {
 } from './card-search';
 import { buttonCount, searchButtons } from './search-sections';
 import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { CardSearchBar } from './card-search-bar';
 
 const cardItems = (cards: readonly FixtureCard[]): SearchItem[] =>
   cards.map((c) => ({ id: c.card.cardKey, card: c.card, printings: c.printings }));
@@ -458,5 +461,34 @@ describe('H-864 the trade host (TRADE-011, TRADE-012 pickers; brief H-830 §7.2)
     expect(names(inp, { set: ['SFD'], cat: ['unit'] })).toEqual([]);
     // Groups the host doesn't show are ignored (SEARCH-063), e.g. a Rarity left in the query.
     expect(names(inp, { rarity: ['Rare'] })).toEqual(['Ion Arc', 'Lone Card']);
+  });
+});
+
+describe('H-893 phone placeholder (SEARCH-010, SPEC-014 0.4.8)', () => {
+  async function field(phone: boolean, label?: string) {
+    TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+    const fixture = TestBed.createComponent(CardSearchBar);
+    fixture.componentRef.setInput('phone', phone);
+    if (label) fixture.componentRef.setInput('label', label);
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')!;
+  }
+
+  it('SEARCH-010: at 40rem and below the card-level placeholder is "Search cards" and the accessible name stays "Search cards by name"', async () => {
+    const input = await field(true);
+    expect(input.placeholder).toBe('Search cards');
+    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
+  });
+
+  it('SEARCH-010: above 40rem the placeholder is unchanged, "Search cards by name"', async () => {
+    const input = await field(false);
+    expect(input.placeholder).toBe('Search cards by name');
+    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
+  });
+
+  it('SEARCH-010 / COLL-108 (a): Collection keeps "Search by name" at every width', async () => {
+    const input = await field(true, 'Search by name');
+    expect(input.placeholder).toBe('Search by name');
+    expect(input.getAttribute('aria-label')).toBe('Search by name');
   });
 });

@@ -1,6 +1,6 @@
 # Privacy notice
 
-Effective 2026-11-25 · Last updated 2026-12-01
+Effective 2026-11-25 · Last updated [set on release: date dev → main ships friends]
 
 ## Who we are
 
@@ -11,10 +11,14 @@ Rift Builder, an independent fan project, is responsible for your data. It is fr
 You can use Home and Tournaments without an account; Rift Builder stores nothing in the cloud for that. To import cards or decks you create an account with your email address. We store:
 
 - your email address and a user ID;
-- your username, the display name you choose (it is shown only to you, at the top of the page; you can leave it out);
+- your username, the name you choose. Each username belongs to one account. Your friends see it, and so does anyone
+you send a friend request to or who sends you one;
 - your collection: card identifiers, counts and printing identifiers;
 - your tags: labels, colours and settings;
 - your decks: names, where each came from, notes and card lists;
+- your friends list and your friend requests (who you asked, and who asked you);
+- what you chose to hide from friends (decks, folders and cards);
+- trades you propose, receive, accept or decline with a friend: the cards in them and their status.
 - the times you locked decks, timestamps of changes, and the version of the app that last wrote your data.
 
 Your username, tag labels, deck names and notes are free text that you control. Please do not put personal information in them.
@@ -32,7 +36,7 @@ Our hosting and database provider is Google (Firebase). When you sign in, Google
 
 ## Why we use it
 
-To run your account, keep your collection, tags, decks and locks in sync across your devices, keep the service secure, and delete your data when you ask. We do not use it for marketing and we do not sell or share it.
+To run your account, keep your collection, tags, decks and locks in sync across your devices, show your collection, decks and wishlist to the friends you accept, carry out the trades you and a friend agree to, keep the service secure, and delete your data when you ask. We do not use it for marketing and we do not sell it.
 
 ## Legal basis (for people in the EU and UK)
 
@@ -40,7 +44,7 @@ We use your data to give you the service you ask for, and, for security logs, be
 
 ## Who receives it
 
-Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. No one else receives it, and no one buys it.
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". No one else receives it, and no one buys it.
 
 ## Where it is stored
 
@@ -48,7 +52,7 @@ Your data is stored by Google Firebase in the United States. If you are outside 
 
 ## Who can read it
 
-Only you, signed in, can read your data through the app, and we do not look at anyone's collection or decks. The project owner can technically open the database as an administrator; we only do so to fix a problem or when you ask.
+You can read all of your data through the app. **Your friends can see your collection, your decks (with which copies each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.** Everything is visible to your friends until you hide it. Friends never see your email address, your tags, your deck notes or your deck history. People who are not your friends see none of your collection, decks or wishlist; someone who types your exact username can send you a friend request, and you decide whether to accept it. We do not look at anyone's collection or decks. The project owner can technically open the database as an administrator; we only do so to fix a problem or when you ask.
 
 ## What your browser keeps
 
@@ -56,16 +60,17 @@ While you are signed in, your browser keeps a copy of your account's data (so pa
 
 ## Do Not Track and Global Privacy Control
 
-We do not track you across websites or over time, and we do not sell or share your data, so there is nothing to opt out of. Do Not Track and Global Privacy Control signals therefore change nothing. No other party tracks you on this site through us.
+We do not track you across websites or over time, and we do not sell your data or share it, other than showing it to the friends you accept, so there is nothing to opt out of. Do Not Track and Global Privacy Control signals therefore change nothing. No other party tracks you on this site through us.
 
 ## How long we keep it
 
-Until you delete your account. When you sign out, the copy on your device is cleared. After you delete your account, Google removes the data from its systems within about 180 days. Sign-in IP logs are kept for a few weeks.
+Until you delete your account. When you sign out, the copy on your device is cleared. After you delete your account, Google removes the data from its systems within about 180 days. Sign-in IP logs are kept for a few weeks. A friendship ends when either of you removes the other or deletes their account; then neither sees the other's data. A finished trade stays in your trade history and your friend's for one year after it ends, then it is deleted. If one of you deletes their account, the other keeps the trade in their history, shown as "Deleted account" without your username, until that year is over.
 
 ## Your choices
 
 - Change what you store in the app at any time.
-- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.
+- Hide decks, folders or single cards from your friends, and remove a friend, at any time.
+- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.
 - For anything else, write to [riftbuilder.support@gmail.com](mailto:riftbuilder.support@gmail.com).
 
 ## Your rights (people in the EU and UK)

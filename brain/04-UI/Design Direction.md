@@ -14,7 +14,7 @@ centrepiece. The Legal Jibber Jabber notice always sits in the footer.
 
 ## Workspace redesign (RJ, 2026-12-04, Redesign B)
 **This section wins over the older sections below where they disagree** (header tabs, account top right, corners,
-accent left-edge bars). ADR: [[ADR-0011 Workspace Redesign]] (`proposed`, RJ to accept, H-827). Full build record,
+accent left-edge bars). ADR: [[ADR-0011 Workspace Redesign]] (`accepted`, RJ 2026-12-06, H-827). Full build record,
 tokens and the seven rounds: [[Redesign Option B 2026-12-04]]; audit: [[Critique Redesign B 2026-12-04]];
 checks: [[Validation Redesign B 2026-12-04]]. Build H-820.
 
