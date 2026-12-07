@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: Friends and Trades design review (ui-engineer)
+
+- RJ: "Run the ui builder on it for any improvement". Saw it running on the emulators (port 4330, `demo-rift-builder`) with 4 seeded accounts, at 1440 and 390 in light and dark: [[Critique Friends and Trades 2026-12-06]].
+- Filed builder H-900…H-914 and H-919, RJ proposals H-915 (legality on a friend's deck with hidden cards) and H-916 (trade notice timing and placement), and spec-writer H-917 and H-918. No code changed. Servers stopped.
+
 ## 2026-12-06: Board run `loop/board-2026-12-06-1740` (after PR #174)
 
 - Trimmed 32 done rows. Spec pass H-866 (SPEC-014 trade host), H-845 (pin sweep), H-823 / H-824 proposals; H-890 Trades pins.
