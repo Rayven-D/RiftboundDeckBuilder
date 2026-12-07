@@ -7,6 +7,17 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: Board run `loop/board-2026-12-06-1740` (after PR #174)
+
+- Trimmed 32 done rows. Spec pass H-866 (SPEC-014 trade host), H-845 (pin sweep), H-823 / H-824 proposals; H-890 Trades pins.
+- RJ answers 2026-12-06 recorded with his words ("All defaults good" + the four options he selected; "Those 3 open are good on those" for H-823, H-824, H-826): SPEC-018 / SPEC-019 / SPEC-014 open questions, the friend and trade UI choices, privacy notice 0.6.1, ADR-0011 accepted, H-822, H-825. Agent-file sentences H-863 / H-846 added. SPEC-019 Open question 13 reopened (H-896: RJ wasn't told its default).
+- Built H-891 (approved privacy notice text), H-892 (outlined nav icons, WISH-002), H-893 + H-895 ("Search cards" phone placeholder, SEARCH-010, unit + e2e). Validation: unit 2611/2611, e2e search-placeholder 3/3, lint, build.
+
+## 2026-12-06: H-891, H-892, H-893 privacy text, outlined nav icons, phone placeholder (builder)
+
+- H-891: `privacy-notice.md` now holds the approved 0.6 / 0.6.1 friends and trades text word for word; "Last updated" is `[set on release: date dev → main ships friends]`, "Effective" unchanged. H-892: no nav item swaps to a filled icon (removed `activeIcon`, `bookmark_filled`, the active-state binding in `app.html`). H-893: `CardSearchBar` placeholder is "Search cards" when `phone()` and the label is the card-level default; aria-label unchanged; Collection keeps "Search by name".
+- Tests: new WISH-002 (app.spec), 3 SEARCH-010 (card-search.spec), SYNC-174 (privacy-page.spec); privacy page and release-check specs updated to the friends marker. Lint clean, build clean, unit 2611/2611. No screenshots, no e2e run (only a comment in wishlist.e2e.ts changed).
+
 ## 2026-12-06: H-864 trade pickers as the card search (builder, `claude/wizardly-bassi-41c318`)
 
 - The trade pickers (TRADE-011 / TRADE-012) are now the brief H-830 §7.2 `app-card-search` add mode: new SPEC-014 host `trade` (`HOST_GROUPS.trade`: Domain, Type, Set; Owned off), results still one per printing (`pickSearchItems`), same counts, locked-deck reasons and Add with the polite status. `TradePickerData.catalog` added; the shared search bar itself is unchanged. [[Trade Screens Build H-834]] "Pickers (H-864)" lists the choices (*default, proposed*).

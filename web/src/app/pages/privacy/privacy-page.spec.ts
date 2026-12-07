@@ -6,8 +6,9 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** Effective since the sign-in release (2026-11-25); last updated with the H-749 delete line (2026-12-01). */
-const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-01';
+/** H-891 (SYNC-174 b, c): the friends text is approved; "Last updated" waits for the release date, "Effective" stays. */
+const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
+const SHIPPED_LINE = `Effective 2026-11-25 · Last updated ${FRIENDS_MARKER}`;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -29,24 +30,39 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('h1')).map(text)).toEqual(['Privacy notice']);
     const dates = el.querySelector('h1 + p.dates');
-    expect(text(dates)).toBe(RELEASED_LINE);
+    expect(text(dates)).toBe(SHIPPED_LINE);
   });
 
   it('SYNC-103 / AC 66 a notice still holding the release-day date marker shows it as written, nothing invented', async () => {
     const real = TestBed.inject(PRIVACY_NOTICE_TEXT);
     TestBed.resetTestingModule();
-    expect(real).toContain(RELEASED_LINE);
-    const el = await render(real.replace(RELEASED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`));
+    expect(real).toContain(SHIPPED_LINE);
+    const el = await render(real.replace(SHIPPED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`));
     expect(text(el).split(DATE_MARKER)).toHaveLength(3); // exactly twice
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it("SYNC-101 / AC 66 the release step replaced the marker with the day's date: the shipped page shows effective 2026-11-25, last updated 2026-12-01 and no marker", async () => {
+  it('SYNC-174 (b, c) / AC 66 (H-891) the shipped page keeps "Effective 2026-11-25" and shows the friends release-date marker once, as written', async () => {
     const el = await render();
-    expect(text(el.querySelector('p.dates'))).toBe(RELEASED_LINE);
+    expect(text(el.querySelector('p.dates'))).toBe(SHIPPED_LINE);
     expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
-    expect(text(el).split('2026-12-01')).toHaveLength(2); // last updated (H-749)
-    expect(text(el)).not.toContain('[set on release');
+    expect(text(el).split('[set on release')).toHaveLength(2); // only the Last updated marker
+  });
+
+  it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
+    const all = text(await render());
+    for (const s of [
+      'your friends list and your friend requests (who you asked, and who asked you);',
+      'what you chose to hide from friends (decks, folders and cards);',
+      'trades you propose, receive, accept or decline with a friend: the cards in them and their status.',
+      'Your friends can see your collection, your decks (with which copies each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.',
+      'other than showing it to the friends you accept, so there is nothing to opt out of.',
+      "A finished trade stays in your trade history and your friend's for one year after it ends, then it is deleted.",
+      'shown as "Deleted account" without your username, until that year is over.',
+      'Hide decks, folders or single cards from your friends, and remove a friend, at any time.',
+    ]) {
+      expect(all, s).toContain(s);
+    }
   });
 
   it('SYNC-101 / SYNC-103 / AC 66 the page states every checklist string the AC names', async () => {
@@ -75,7 +91,7 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
 
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
     expect(text(await render())).toContain(
-      'This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.',
+      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.',
     );
   });
 

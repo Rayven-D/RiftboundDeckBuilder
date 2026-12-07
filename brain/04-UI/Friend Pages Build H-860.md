@@ -18,12 +18,12 @@ Built from SPEC-018 FRND-050…070, SPEC-006 DECK-148 and the H-830 brief §5. N
 - **Wishlist:** `WishlistTile` with "Want N", "{n} Owned by you" chip, **Trade** (your copy in Sending) or "All in locked decks"; pressing a tile opens read-only details.
 
 ## Choices to confirm (default, proposed)
-1. The chosen place in a friend's collection isn't in the URL (the owner's Collection keeps it in `?place=`).
-2. No grid virtualization on friend pages (the owner's Collection has it); fine for typical sizes, check with a large collection.
-3. Friend Decks has search only (no format / status filters).
-4. Wishlist details are a simple read-only dialog, not the owner's full sheet.
-5. "N cards hidden" uses the spec text (FRND-053), not the brief's "by Ana".
-6. The Trade button on Friends-list rows stays hidden (`TRADES_BUILT` false) until H-834.
+1. The chosen place in a friend's collection isn't in the URL (the owner's Collection keeps it in `?place=`). Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+2. No grid virtualization on friend pages (the owner's Collection has it); fine for typical sizes, check with a large collection. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+3. Friend Decks has search only (no format / status filters). Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+4. Wishlist details are a simple read-only dialog, not the owner's full sheet. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+5. "N cards hidden" uses the spec text (FRND-053), not the brief's "by Ana". Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+6. The Trade button on Friends-list rows stays hidden (`TRADES_BUILT` false) until H-834. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
 
 ## Later fixes
 - **H-865 (2026-12-06):** a cold load or deep link to `/friends/<uid>/…` could stay on the skeleton: `FriendViews` cleared every view when `sync.uid()` went from `null` (session not restored yet) to the uid, after the page's first `getFriendView` answer. Now only a real account switch (uid A → B) or sign-out (uid → `null`) clears (FRND-068); an answer to a call made before a clear is never stored, and the page also opens the view again after a switch.

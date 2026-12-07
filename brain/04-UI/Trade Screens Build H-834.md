@@ -18,23 +18,23 @@ Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 
 
 ## Choices to confirm (default, proposed)
 1. ~~The pickers are a name-search dialog~~ Replaced in **H-864**: the pickers are now the brief §7.2 `app-card-search` add mode (host `trade`: name search, Domain, Type, Set; Owned off) over the same per-printing rows (counts, locked-deck reason, Add keeps it open with the polite status). See "Pickers (H-864)" below.
-2. A Receiving line's maximum is the larger of what the friend's view shows and what the friend offered in this trade (`allowedReceive`); the server checks the real count.
-3. The sign-in notice is decided once, at the listener's first result; if the user is on `/friends/trades` then, it isn't shown later in that session.
-4. After a failed accept, **Counter** opens the counter screen with both sides cut to what can be sent now (a line at 0 dropped).
-5. Live-change texts I added beyond the spec's list: "`<friend>` accepted this trade." and "`<friend>` declined this trade.".
-6. The accept notice's action is **OK** (no Undo, TRADE-036), not View.
-7. The giver's lines on the trade page read "N available" (or "You have N available" when short).
-8. A round closed by the system reads e.g. "Round 1 · cancelled (you're no longer friends)".
-9. The One-sided tag uses the `redeem` (gift) icon.
+2. A Receiving line's maximum is the larger of what the friend's view shows and what the friend offered in this trade (`allowedReceive`); the server checks the real count. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+3. The sign-in notice is decided once, at the listener's first result; if the user is on `/friends/trades` then, it isn't shown later in that session. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+4. After a failed accept, **Counter** opens the counter screen with both sides cut to what can be sent now (a line at 0 dropped). Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+5. Live-change texts I added beyond the spec's list: "`<friend>` accepted this trade." and "`<friend>` declined this trade.". Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+6. The accept notice's action is **OK** (no Undo, TRADE-036), not View. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+7. The giver's lines on the trade page read "N available" (or "You have N available" when short). Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+8. A round closed by the system reads e.g. "Round 1 · cancelled (you're no longer friends)". Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+9. The One-sided tag uses the `redeem` (gift) icon. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
 
 ## Pickers (H-864)
 `pages/trades/trade-picker.ts` reuses `app-card-search` (`shared/search/card-search-bar.*`) and the SPEC-014 model (`buildGroups`, `matchItems`, `cardCountLine`) with a new host `trade` (`HOST_GROUPS.trade = ['domain', 'cat', 'set']`); nothing else in the shared search changed. Results stay one per printing (`pickSearchItems` in `shared/trades/trade-screen.ts`: a result's Set is its own printing; `u` is Unknown). Choices, *default, proposed*:
-1. The dialog is `large` (40rem) instead of `medium`, so the Domain / Type / Set / More buttons sit on one row; on phones `AppDialog` makes it the sheet and the filters are the search's Filters sheet.
-2. **More** stays (the shared bar always has it) and holds only "Include rules text".
-3. The name search is the SPEC-014 name match (CARD-038) only; the old picker also matched the printing text ("OGN-012"), which the Set filter now covers.
-4. 60 results at first and **Show more cards** for the next 60 (as the Wishlist add mode), instead of "Search to narrow the list".
-5. No sort control (the results keep name, then printing order).
-6. With no card data yet, the filter groups are hidden (SEARCH-004) and results are still listed and found by name.
+1. The dialog is `large` (40rem) instead of `medium`, so the Domain / Type / Set / More buttons sit on one row; on phones `AppDialog` makes it the sheet and the filters are the search's Filters sheet. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+2. **More** stays (the shared bar always has it) and holds only "Include rules text". Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+3. The name search is the SPEC-014 name match (CARD-038) only; the old picker also matched the printing text ("OGN-012"), which the Set filter now covers. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+4. 60 results at first and **Show more cards** for the next 60 (as the Wishlist add mode), instead of "Search to narrow the list". Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+5. No sort control (the results keep name, then printing order). Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
+6. With no card data yet, the filter groups are hidden (SEARCH-004) and results are still listed and found by name. Answered by RJ (2026-12-06): "All defaults good", confirmed by selecting "Friends/trades defaults"; the default stands.
 Screenshots: `brain/04-UI/screenshots/H-864/` (emulators, two accounts with the Small test set; `picker-sending-*` with a Set filter, the name search and an all-locked row, `picker-receiving-*` with a Set filter; 1440 and 390). The generated test catalog has no domains, so Domain is hidden there (SEARCH-004); it shows with real card data. The count line counts results, one per printing, with the word "cards" ("Showing 27 of 150 cards").
 
 ## Found while building

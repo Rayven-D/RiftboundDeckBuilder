@@ -1,6 +1,6 @@
 ---
 tags: [adr, ui, design]
-status: proposed
+status: accepted
 date: 2026-12-04
 supersedes_part_of: "[[Design Direction]] (Direction A's header tabs, account control top right, 4 / 6 / 8 px corners, accent left-edge bars); [[ADR-0006 Two Imports - Collection and Decks]] (account control in the header, desktop only)"
 board: H-820, H-827
@@ -51,8 +51,8 @@ desktop top bar, the Wishlist tile minimum at 1440, and the round-6 motion rules
   (spec-writer pass, H-821).
 - The 2026-11-23 corner sizes and the accent left-edge bars in [[Design Direction]] are superseded.
 - Four audit findings need RJ or spec-writer first and are on the board: RP-05 phone notice over the header (conflicts
-  with H-671), RB-14 filled active nav icons, RP-04 "Search cards" wording on phones, RP-08 the 10 px gutter strip in
+  with H-671), RB-14 filled active nav icons (RJ 2026-12-06, "Those 3 open are good on those": all nav icons outlined, WISH-002 0.1.15), RP-04 "Search cards" wording on phones (same answer: "Search cards" at 40rem and below, SEARCH-010 0.4.8), RP-08 the 10 px gutter strip in
   narrow desktop windows.
 - Not yet seen: the signed-in account menu in the sidebar, Safari, Firefox and a real phone keyboard (board rows).
-- **RJ to accept** (H-827). RJ approves all ADRs; until then the status stays `proposed`, even though the build is on
+- **Accepted by RJ (2026-12-06):** "All defaults good", confirmed by selecting "Accept ADR-0011" (H-827). The build is on
   `dev` (merged 2026-12-04, PR #172).

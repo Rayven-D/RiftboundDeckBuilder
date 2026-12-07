@@ -92,6 +92,10 @@ export class CardSearchBar {
   /** Id the host's list can point `aria-describedby` at. */
   readonly countId = input('search-count');
 
+  /** SEARCH-010 (v0.4.8): at 40rem and below the card-level placeholder is "Search cards"; the accessible name keeps `label()`. */
+  protected readonly placeholder = computed(() =>
+    this.phone() && this.label() === 'Search cards by name' ? 'Search cards' : this.label(),
+  );
   /** What the field shows (before the debounce commits it). */
   protected readonly draft = signal('');
   private debounce: ReturnType<typeof setTimeout> | undefined;
