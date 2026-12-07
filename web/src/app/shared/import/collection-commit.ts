@@ -89,7 +89,7 @@ export interface ImportCommitter<P extends { readonly status: 'ok' } = PreparedO
 }
 
 export type PrintingLookup =
-  | { status: 'found'; cardKey: CardKey; printingId: PrintingId }
+  | { status: 'found'; cardKey: CardKey; printingId: PrintingId; variantUnmapped?: true }
   | { status: 'not-found' }
   | { status: 'ambiguous'; choices: readonly { cardKey: CardKey; printingId: PrintingId }[] };
 
@@ -110,8 +110,12 @@ export function printingLookup(
     const matches = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
     if (matches.length === 0) return { status: 'not-found' };
     const suffix = (p: Printing) => collectorKey(p.collectorNumber).suffix;
+    // IMP-067 `VARIANT_UNMAPPED`: a suffix no printing has falls back to the base printing.
+    const unmapped = wanted.suffix !== null && !matches.some((p) => suffix(p) === wanted.suffix);
     const rank = (p: Printing) =>
-      wanted.suffix !== null ? (suffix(p) === wanted.suffix ? 0 : 1) : suffix(p) === null || p.variant.kind === 'base' ? 0 : 1;
+      wanted.suffix !== null && !unmapped
+        ? suffix(p) === wanted.suffix ? 0 : 1
+        : suffix(p) === null || p.variant.kind === 'base' ? 0 : 1;
     const sorted = [...matches].sort((a, b) => rank(a) - rank(b) || compare(a, b));
     // IMP-067 `ambiguous`: each card with its first printing for this code, in card key order.
     const firstByCard = new Map<CardKey, PrintingId>();
@@ -120,7 +124,8 @@ export function printingLookup(
       const choices = [...firstByCard].map(([cardKey, printingId]) => ({ cardKey, printingId })).sort((a, b) => (a.cardKey < b.cardKey ? -1 : 1));
       return { status: 'ambiguous', choices };
     }
-    return { status: 'found', cardKey: sorted[0].cardKey, printingId: sorted[0].printingId };
+    const hit = { status: 'found' as const, cardKey: sorted[0].cardKey, printingId: sorted[0].printingId };
+    return unmapped ? { ...hit, variantUnmapped: true } : hit;
   };
 }
 
@@ -142,6 +147,8 @@ export const PICK_TEXT = {
     `${code} is ${codeCard}; ${quoted(input)} isn't a card name, so the code was used.`,
   /** IMP-067 `AMBIGUOUS_PRINTING` (spec wording). */
   ambiguousCode: (code: string) => `${code} matches more than one card. Pick one.`,
+  /** IMP-067 `VARIANT_UNMAPPED` (H-899 wording, default, proposed). */
+  variantUnmapped: (code: string) => `${code} isn't in the card data, so the base printing was used.`,
   /** IMP-069 (a) (spec wording). */
   unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-069 (b) (spec wording). */
@@ -224,6 +231,7 @@ export function resolveCollectionImport(
     }
     const code = e.printing.text;
     const found = lookup(e.printing.setCode, e.printing.collectorNumber);
+    if (found.status === 'found' && found.variantUnmapped) notes.push({ line: e.line, message: PICK_TEXT.variantUnmapped(code) });
     if (found.status === 'found') {
       if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId);
       const named = exact(e.name);
