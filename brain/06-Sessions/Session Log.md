@@ -40,3 +40,10 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Root cause fixed in `FriendViews`: it clears every view only on a real account switch (uid A → B) or sign-out (uid → null), not when the first uid arrives at session restore (null → uid). Each clear bumps an epoch and drops calls in flight, so an answer for the old account is never stored under the new one. Friend pages also open the view again after a switch; the trade editor's re-open-an-emptied-view workaround is removed. [[Friend Pages Build H-860]], [[Trade Screens Build H-834]].
 - Tests (FRND-068): 5 new in `friend-space.spec.ts` (answer then uid, uid while in flight, switch re-opens, switch in flight never stores the old answer, sign-out clears), 2 in `trade-editor.spec.ts`; the 3 race tests fail on the old code.
 - e2e on the emulators now uses `demo-rift-builder` (new `emulators` Angular configuration, `environment.emulators.ts`) and deep-links B into A's wishlist (a real cold load); passed. [[Browser Tests]].
+
+## 2026-12-06: Friends critique fixes H-900, H-901, H-905…H-908, H-912…H-914 (builder, `loop/board-2026-12-06-2100`)
+
+- H-900: the TRADE-113 live notices open as `TradeNoticeBody` (View + 44 px Dismiss); Dismiss puts focus back where it came from, else the dialog or `#main`. Timing unchanged (H-916 is RJ's).
+- H-901: `NoticeLayer` keeps notices above dialogs (H-189, RJ) but, while one is open, opens them below its header (`html.notice-below-dialog-head`, `--notice-dialog-top`); layering them under the dialog would undo H-189.
+- H-905 danger label token on `.danger-text`; H-906 History chevron; H-907 phone line grid; H-908 picker bar bleeds by the dialog's 24 px padding; H-912 bar shows `tradeTotals()`; H-913 "Added to Card Inbox" link in Receiving, "Taken from" (`.taken`) under Sending; H-914 one-row phone bar without Cancel.
+- Checks: lint clean, build clean, unit 2657/2657, e2e:emulators 1/1 with the new layout and notice checks in `trades-two-user.emu.ts`.

@@ -1,10 +1,5 @@
 // SPEC-018 FRND-005 (H-832), Brief H-830 §4.1: existing tokens only.
 
-.add-friend app-icon {
-  font-size: 20px;
-  margin-inline-end: var(--space-1);
-}
-
 // Phones: Add friend is icon-only, 44 × 44; the label stays as the accessible name.
 @media (max-width: 40rem) {
   .add-friend {
@@ -35,11 +30,6 @@
   .own-name {
     color: var(--color-text);
     overflow-wrap: anywhere;
-  }
-
-  .copy app-icon {
-    font-size: 18px;
-    margin-inline-end: var(--space-1);
   }
 }
 
@@ -84,7 +74,10 @@
 
   &.active {
     background: var(--color-surface);
-    box-shadow: var(--shadow-rest);
+    /* H-909: a 1px edge (3.26:1 dark, 3.02:1 light on the track) marks the active segment (WCAG 1.4.11), the same in all three segmented controls. */
+    box-shadow:
+      inset 0 0 0 1px var(--color-border-strong),
+      var(--shadow-rest);
     color: var(--color-text);
     font-weight: 600;
   }

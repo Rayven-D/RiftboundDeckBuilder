@@ -76,7 +76,7 @@
           [disabled]="blocked() || !cards.places()" disabledInteractive
           (click)="openPicker('give', $event)"
         >
-          <app-icon name="add" />{{ text.addMine }}
+          <app-icon matButtonIcon name="add" />{{ text.addMine }}
         </button>
         <ng-container *ngTemplateOutlet="lineList; context: { side: 'give', lines: giveLines() }" />
         @if (!giveLines().length) {
@@ -124,7 +124,7 @@
           [disabled]="blocked() || !view()" disabledInteractive
           (click)="openPicker('get', $event)"
         >
-          <app-icon name="add" />{{ text.addTheirs(name()) }}
+          <app-icon matButtonIcon name="add" />{{ text.addTheirs(name()) }}
         </button>
         <ng-container *ngTemplateOutlet="lineList; context: { side: 'get', lines: getLines() }" />
         @if (!getLines().length) {
@@ -142,6 +142,7 @@
     <div class="bar-row">
       <span class="totals">{{ totals() }}</span>
       <span class="bar-actions">
+        <!-- H-914: not on phones (the back link and the TRADE-017 discard confirm cover it). -->
         <button matButton type="button" class="cancel" (click)="cancel()">{{ text.cancel }}</button>
         <button matButton="filled" type="button" class="review" aria-haspopup="dialog" [disabled]="blocked()" disabledInteractive (click)="review()">
           {{ text.reviewTrade }}
@@ -155,7 +156,7 @@
   @if (lines.length) {
     <ul class="lines">
       @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey; let i = $index) {
-        <li class="line" [class.short]="l.short">
+        <li class="line edit-line" [class.short]="l.short">
           <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
           <span class="info">
             <span class="name"

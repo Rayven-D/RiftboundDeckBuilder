@@ -32,7 +32,7 @@ sources:
 - A friend's data reaches the viewer only through **`getFriendView`**, which strips hidden decks, folders and cards **on the server**. Hidden items never reach the viewer's browser.
 - Visibility, copy add and remove, and the trade move plan are **pure TypeScript written once**, imported by `web/` and `functions/`.
 - Account deletion also removes friend edges, requests, the username claim and open trades.
-- Specs: [[Accounts and Sync]] (SPEC-010 0.28.2: 0.27 unique usernames; 0.28 the trade sync, H-886, H-887; 0.28.2 only SYNC-150 (h)'s nav icon, H-823), [[Friends and Visibility]] (SPEC-018), [[Trades]] (SPEC-019 0.1.5, H-835). Data shapes: [[Firestore Data Shape]].
+- Specs: [[Accounts and Sync]] (SPEC-010 0.28.3: 0.27 unique usernames; 0.28 the trade sync, H-886, H-887; 0.28.3 only SYNC-161 (the banner exception and notices over dialogs, H-935); 0.28.2 only SYNC-150 (h)'s nav icon, H-823), [[Friends and Visibility]] (SPEC-018), [[Trades]] (SPEC-019 0.1.5, H-835). Data shapes: [[Firestore Data Shape]].
 
 ## Context
 Rift Builder runs client-only: the browser reads and writes its own user's documents under `users/{uid}`, and the rules allow only the owner ([[ADR-0007 Firebase Accounts and Firestore]], SPEC-010 SYNC-110…119). RJ wants the app to become social: unique usernames, friends who can see each other's collection, decks and wishlist except what each person hides, and physical trades that update both collections once the other person accepts ([[Plan Friends and Trades]]).
@@ -110,7 +110,7 @@ SPEC-010 SYNC-096 gains a step: after the client has deleted its own documents a
 - **Usernames are now visible to others** (friends, and the person a request is sent to), so the SPEC-010 lines "Only you can see it" change (SYNC-152, SYNC-154).
 - **Deploys.** `firebase deploy` gains `--only functions`; the CI deploy of `main` must deploy functions before the web build that calls them. Rules for the new paths ship with the functions that write them.
 - **Testing.** Functions are tested on the emulators (`firebase emulators:exec --only functions,firestore,auth`), plus a two-user end-to-end test (plan, Verification).
-- Specs: SPEC-010 0.28.2 (was 0.27; H-886, H-887; 0.28.2: H-823), SPEC-018 0.2.3 (was 0.2.2; FRND-053 (b), the legality line of a deck with hidden cards, H-931; 0.2.2: text only), SPEC-019 0.1.5 (H-835; H-883), [[Firestore Data Shape]] (new collections). Builds: H-831 (usernames), H-832 (friends), H-833 (visibility and friend view), H-834 (trades), H-836 (scaffold).
+- Specs: SPEC-010 0.28.3 (was 0.27; H-886, H-887; 0.28.2: H-823; 0.28.3: H-935), SPEC-018 0.2.3 (was 0.2.2; FRND-053 (b), the legality line of a deck with hidden cards, H-931; 0.2.2: text only), SPEC-019 0.1.5 (H-835; H-883), [[Firestore Data Shape]] (new collections). Builds: H-831 (usernames), H-832 (friends), H-833 (visibility and friend view), H-834 (trades), H-836 (scaffold).
 
 ## Open questions for RJ (default, proposed)
 1. A **budget alert** on the Blaze project (amount is yours to set). Default, proposed: yes, set one.

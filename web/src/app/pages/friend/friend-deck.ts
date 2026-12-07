@@ -22,6 +22,7 @@ import {
   deckListCopiedText,
   friendDeckListText,
   hiddenCardsText,
+  legalityNotShownText,
   type FriendStores,
   type FriendView,
 } from '../../shared/friends/friend-view';
@@ -86,7 +87,7 @@ function addFailedText(err: unknown): string {
           </mat-menu>
         </div>
         <p class="deck-meta">
-          <span>{{ e.summary.legalityShown ? e.summary.legalityLabel : formatName(d.format) }}</span>
+          <span>{{ legalityNote() ?? (e.summary.legalityShown ? e.summary.legalityLabel : formatName(d.format)) }}</span>
           <app-lock-badge [label]="e.summary.lockBadge" />
         </p>
         <p class="deck-copies">{{ header().copies }}@if (header().percent !== null) {<span> · {{ header().percent }}%</span>}</p>
@@ -144,6 +145,7 @@ export class FriendDeck {
   private readonly model = computed(() => friendDeckList(this.stores(), this.catalog(), this.banData(), this.legality()));
   protected readonly entry = computed(() => this.model()?.entries.find((e) => e.deck.id === this.deckId()) ?? null);
   protected readonly header = computed(() => headerSummary(this.entry()!.view));
+  protected readonly legalityNote = computed(() => legalityNotShownText(this.deck()?.hiddenCount ?? 0));
   protected readonly hiddenLine = computed(() => hiddenCardsText(this.deck()?.hiddenCount ?? 0));
 
   protected formatName(f: string): string {

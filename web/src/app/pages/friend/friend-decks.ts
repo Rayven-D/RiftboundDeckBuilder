@@ -4,7 +4,7 @@ import type { LegalityData } from '../../core/legality/types';
 import { buildDeckList, foldName, type DeckListModel } from '../../shared/deck/deck-list';
 import { DeckTile } from '../../shared/deck/deck-tile';
 import { EmptyState } from '../../shared/empty-state';
-import { FRIEND_TEXT, hiddenCardsText, type FriendStores, type FriendView } from '../../shared/friends/friend-view';
+import { FRIEND_TEXT, hiddenCardsText, legalityNotShownText, type FriendStores, type FriendView } from '../../shared/friends/friend-view';
 import type { StoredPrintingCodes, StoredTags } from '../../shared/storage/records';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
@@ -69,6 +69,7 @@ export function friendDeckList(
               [summary]="e.summary"
               [link]="['/friends', uid(), 'decks', e.deck.id]"
               [hiddenCardsLine]="hiddenLine(e.deck.id)"
+              [legalityNote]="legalityNote(e.deck.id)"
               [eager]="i < 4"
               friend
             />
@@ -101,6 +102,11 @@ export class FriendDecks {
     return `${n} ${n === 1 ? 'deck' : 'decks'}`;
   });
   private readonly hidden = computed(() => new Map(this.view().decks.map((d) => [d.id, d.hiddenCount] as const)));
+
+  /** FRND-053 (b): replaces the legality verdict when the deck lists hidden cards. */
+  protected legalityNote(deckId: string): string | null {
+    return legalityNotShownText(this.hidden().get(deckId) ?? 0);
+  }
 
   protected hiddenLine(deckId: string): string | null {
     return hiddenCardsText(this.hidden().get(deckId) ?? 0);

@@ -56,7 +56,8 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; E
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/wishlist');
-  await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Tournaments']);
+  // WISH-001 v0.1.12 / AC 1 (H-829, H-832, H-934): Friends sits right after Wishlist in the desktop sidebar; the phone bar keeps five tabs.
+  await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Friends', 'Tournaments']);
   await expect(page.locator('nav.site-nav').getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);

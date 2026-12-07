@@ -68,8 +68,8 @@ export const FRIEND_TEXT = {
   ownsAll: (name: string, n: number) => `${name} owns ${n} across all printings`,
   youOwn: (n: number) => `You own ${n} of this card`,
   youDontOwn: "You don't own this card",
-  ask: 'Ask for this card',
-  askName: (name: string, card: string, printing: string) => `Ask ${name} for ${card} (${printing})`,
+  ask: (name: string) => `Ask ${name} for this card`,
+  askName: (name: string, card: string, printing: string) => `Ask ${name} for this card, ${card} (${printing})`,
   allLocked: (name: string) => `${name}'s copies are all in locked decks.`,
   // Decks (brief §5.3, §5.4)
   noDecks: (name: string) => `${name} hasn't shared any decks yet.`,
@@ -82,7 +82,7 @@ export const FRIEND_TEXT = {
   // Wishlist (brief §5.5)
   emptyWishlist: (name: string) => `${name}'s wishlist is empty.`,
   wants: (name: string, n: number) => `${name} wants ${n}`,
-  offer: (card: string, name: string) => `Offer ${card} to ${name}`,
+  offer: (card: string, name: string) => `Trade: offer ${card} to ${name}`,
   allInLockedDecks: 'All in locked decks',
 } as const;
 
@@ -90,6 +90,12 @@ export const FRIEND_TEXT = {
 export function hiddenCardsText(x: number): string | null {
   if (x <= 0) return null;
   return x === 1 ? '1 card hidden' : `${x} cards hidden`;
+}
+
+/** FRND-053 (b) (H-931): the legality line of a friend's deck that lists hidden cards; null when X = 0 (the normal line stays). */
+export function legalityNotShownText(x: number): string | null {
+  if (x <= 0) return null;
+  return x === 1 ? 'Legality not shown: 1 card hidden' : `Legality not shown: ${x} cards hidden`;
 }
 
 /** FRND-059 (d): the Copy deck list notice. */
@@ -111,7 +117,7 @@ export const ownedByYouText = (x: number): string | null => (x >= 1 ? `${x} Owne
 export function asOfTime(iso: string, locale?: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 // ---------------------------------------------------------------- the view as owner-shaped records

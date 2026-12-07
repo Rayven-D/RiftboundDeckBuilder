@@ -164,7 +164,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               @if (askFor(); as a) {
                 @if ('query' in a) {
                   <a matButton="filled" class="ask" [routerLink]="tradeNew" [queryParams]="a.query" [attr.aria-label]="a.label" (click)="leave()"
-                    ><app-icon name="swap_horiz" />{{ f.askText }}</a
+                    ><app-icon matButtonIcon name="swap_horiz" />{{ f.askText }}</a
                   >
                 } @else {
                   <p class="muted note"><app-icon name="lock" class="inline-icon" />{{ a.locked }}</p>
@@ -331,12 +331,12 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (cardHidden()) {
             <p class="muted">Friends don't see any printing of {{ d.card.name }}.</p>
             <button matButton="outlined" type="button" (click)="toggleHidden(false)">
-              <app-icon name="visibility" />Show to friends
+              <app-icon matButtonIcon name="visibility" />Show to friends
             </button>
           } @else {
             <p class="muted" id="card-hide-line">Hides every printing of {{ d.card.name }} from friends.</p>
             <button matButton="outlined" type="button" aria-describedby="card-hide-line" (click)="toggleHidden(true)">
-              <app-icon name="visibility_off" />Hide from friends
+              <app-icon matButtonIcon name="visibility_off" />Hide from friends
             </button>
           }
         </section>

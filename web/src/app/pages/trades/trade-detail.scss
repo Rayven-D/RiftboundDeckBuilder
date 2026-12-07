@@ -33,12 +33,29 @@
   font-weight: 600;
 }
 
+// TRADE-114: "Taken from: …" under Sending (.taken) and "Added to Card Inbox" under Receiving (.receipt, H-913).
+.taken,
 .receipt {
-  margin-bottom: var(--space-4);
+  margin: 0;
   color: var(--color-text-muted);
+}
 
-  p {
-    margin: 0;
+// H-913: "Added to Card Inbox" sits in the Receiving panel, under its lines, and opens Card Inbox.
+.receipt-inbox {
+  margin: 0;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    color: var(--color-accent-text);
+    font-weight: 600;
+  }
+
+  app-icon {
+    flex: none;
+    font-size: 20px;
   }
 }
 
@@ -47,7 +64,10 @@
   gap: var(--space-2);
 }
 
+// Brief §7.5 "outlined, danger text" (H-905): Material's outlined label colour comes from its own token and beat a
+// plain `color`, so the token is set here (Decline, the alert's Decline, Cancel trade).
 .danger-text {
+  --mat-button-outlined-label-text-color: var(--color-danger);
   color: var(--color-danger);
 }
 
@@ -88,6 +108,25 @@
     gap: var(--space-1) var(--space-2);
     min-height: 44px;
     cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  // H-906: a chevron at the row's end turns 180° when the round is open (motion tokens; the global reduced-motion
+  // block makes it instant). Only rounds with lines are a <details>, so compacted rounds get none.
+  .chevron {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 24px;
+    color: var(--color-text-muted);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  details[open] > summary .chevron {
+    transform: rotate(180deg);
   }
 
   time,

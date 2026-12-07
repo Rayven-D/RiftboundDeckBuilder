@@ -25,6 +25,10 @@ async function start(page: Page, path: string, size = PHONE): Promise<void> {
   // The app nav link (header or tab bar): a router navigation, without Playwright scrolling anything.
   await page.locator(`a[href="${path}"]:visible`).first().dispatchEvent('click');
   await page.waitForURL((u) => u.pathname === path.split('?')[0]);
+  // These tests measure the sheet's own geometry and drags. The unreachable sync raises "Couldn't sync." at an
+  // unpredictable moment, and since SYNC-161 (c) / H-936 an open sheet moves below a notice, so notices are hidden
+  // here (a hidden notice has no box, so nothing moves); notice-dialog.e2e.ts covers the sheet with a notice.
+  await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' });
 }
 
 async function openCollectionCard(page: Page, nth = 4): Promise<string> {

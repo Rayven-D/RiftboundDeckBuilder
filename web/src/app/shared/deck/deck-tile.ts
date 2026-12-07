@@ -121,7 +121,10 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
             <!-- H-465 (2): the % in words, inside the link's description, after the copies line. -->
             <p class="visually-hidden percent-text">{{ percentText() }}</p>
           }
-          @if (s.legalityShown) {
+          @if (legalityNote(); as note) {
+            <!-- H-931 FRND-053 (b): no verdict is computed from the visible cards. -->
+            <p class="legality legality--note"><span>{{ note }}</span></p>
+          } @else if (s.legalityShown) {
             <p class="legality" [class]="'legality legality--' + s.legalityVerdict">
               @if (s.legalityVerdict === 'illegal') {
                 <app-icon name="block" />
@@ -366,6 +369,8 @@ export class DeckTile {
   readonly friend = input(false, { transform: booleanAttribute });
   /** H-860 FRND-053: "1 card hidden" / "N cards hidden" on a friend's deck; null = none. */
   readonly hiddenCardsLine = input<string | null>(null);
+  /** H-931 FRND-053 (b): "Legality not shown: N cards hidden" replaces the legality line; null = the normal line. */
+  readonly legalityNote = input<string | null>(null);
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

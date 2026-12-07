@@ -78,11 +78,6 @@
   }
 }
 
-.add-cards app-icon {
-  font-size: 18px;
-  margin-inline-end: var(--space-1);
-}
-
 [aria-disabled='true'] {
   cursor: not-allowed;
 }
@@ -153,6 +148,39 @@ a[aria-disabled='true'] {
   }
 }
 
+// H-907 (Friends critique P1): below 40rem a trade screen line puts the stepper and ✕ on a second row under the text
+// (stepper left, ✕ right), so the name and the meta use the full width. The art spans both rows.
+@media (max-width: 40rem) {
+  .edit-line {
+    display: grid;
+    grid-template-areas:
+      'art info info'
+      'art stepper remove';
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+
+    .art {
+      grid-area: art;
+      align-self: start;
+    }
+
+    .info {
+      grid-area: info;
+    }
+
+    .stepper {
+      grid-area: stepper;
+      justify-self: start;
+    }
+
+    .remove {
+      grid-area: remove;
+      justify-self: end;
+    }
+  }
+}
+
 .short-icon {
   margin-inline-end: var(--space-1);
   color: var(--color-warning-text, var(--color-warning));
@@ -199,9 +227,10 @@ a[aria-disabled='true'] {
     background: var(--color-surface-raised);
   }
 
-  // Phones: above the tab bar.
+  // Phones: above the tab bar. H-914 (brief §7.1): one row at most 64 px tall (8 px padding, 40 px buttons).
   @media (max-width: 40rem) {
     bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
+    padding-block: var(--space-2);
   }
 }
 
@@ -223,6 +252,27 @@ a[aria-disabled='true'] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+// H-914 (brief §7.1): on phones the trade screen's bar is one row, the totals on the left and Review trade on the
+// right; Cancel is left out (the back link and the TRADE-017 discard confirm cover it).
+@media (max-width: 40rem) {
+  .bar-row:has(> .bar-actions > .review) {
+    flex-wrap: nowrap;
+
+    // A long total ("… (one-sided)") wraps inside its own box instead of pushing Review trade to a second row.
+    .totals {
+      min-width: 0;
+    }
+
+    .bar-actions {
+      flex: none;
+    }
+  }
+
+  .bar-actions > .cancel {
+    display: none;
+  }
 }
 
 .review-msg {

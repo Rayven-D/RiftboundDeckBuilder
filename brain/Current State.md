@@ -41,7 +41,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.28.2 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull |
+| SPEC-010 [[Accounts and Sync]] | 0.28.3 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
 | SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
@@ -50,7 +50,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests (never expire, RJ 2026-12-06); a deck with hidden cards shows "Legality not shown: N cards hidden" (RJ 2026-12-06, H-931), friends list, hide from friends, the friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.11 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
+| SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
 
 ## Waiting on RJ
 - **Friends and trades (2026-12-06):** merge `loop/H-829-friends-trades` into `dev`; builder H-891 puts the approved privacy notice into the built page. **On release:** `firebase deploy --only functions,firestore`, then the username migration in production.

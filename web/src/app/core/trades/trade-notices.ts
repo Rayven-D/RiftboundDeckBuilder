@@ -1,4 +1,4 @@
-import { Component, Injectable, effect, inject, untracked } from '@angular/core';
+import { Component, ElementRef, Injectable, effect, inject, untracked } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_SNACK_BAR_DATA, MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { NavigationEnd, Router } from '@angular/router';
@@ -17,28 +17,36 @@ import {
 import type { TradeRow } from '../../shared/trades/trades';
 import { FriendsService } from '../friends/friends.service';
 import { SyncService } from '../sync/sync.service';
+import { TradeBanner } from './trade-banner';
 import { TradesService } from './trades.service';
 
 export interface TradeNoticeData {
   readonly text: string;
+  /** The text button's label: **View trades** (TRADE-110a, the default) or **View** (TRADE-113). */
+  readonly action?: string;
   readonly view: () => void;
 }
 
 /**
  * SPEC-019 TRADE-110a (H-834; brief H-830 §2.4): the trades notice body. The `swap_horiz` icon, the text, **View trades**
  * (a text button in the notice's action style) and **Dismiss** (a 44 px icon button). Material's snack bar has one
- * action, so this small body is opened with `openFromComponent` and the usual notice options.
+ * action, so this small body is opened with `openFromComponent` and the usual notice options. H-900: the TRADE-113
+ * notices use it too, with **View** as the text button, so every trade notice can be closed.
+ *
+ * H-900 "focus isn't lost": Dismiss removes the focused button, so focus goes back to where it was before it entered
+ * the notice; if that element is gone, to the open dialog (H-198's `keepDialogFocus` puts it inside) or else to `#main`
+ * (*default, proposed*).
  */
 @Component({
   selector: 'app-trade-notice',
   imports: [Icon, MatButton, MatIconButton],
   template: `
-    <div class="trade-notice">
+    <div class="trade-notice" (focusin)="entered($event)">
       <app-icon name="swap_horiz" class="lead" />
       <span class="text">{{ data.text }}</span>
       <span class="actions">
-        <button matButton type="button" class="view-trades" (click)="view()">{{ text.viewTrades }}</button>
-        <button matIconButton type="button" class="dismiss" [attr.aria-label]="text.dismiss" (click)="ref.dismiss()">
+        <button matButton type="button" class="view-trades" (click)="view()">{{ data.action ?? text.viewTrades }}</button>
+        <button matIconButton type="button" class="dismiss" [attr.aria-label]="text.dismiss" (click)="dismiss()">
           <app-icon name="close" />
         </button>
       </span>
@@ -75,11 +83,34 @@ export class TradeNoticeBody {
   protected readonly ref = inject<MatSnackBarRef<TradeNoticeBody>>(MatSnackBarRef);
   protected readonly text = TRADE_TEXT;
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The element focus came from when it entered the notice (H-900). */
+  private from: HTMLElement | null = null;
+
+  protected entered(e: FocusEvent): void {
+    const from = e.relatedTarget as HTMLElement | null;
+    if (from && !this.host.nativeElement.contains(from)) this.from = from;
+  }
+
   protected view(): void {
     this.ref.dismiss();
     this.data.view();
   }
+
+  /** H-900: close it, and keep focus on the page when it was on the notice. */
+  protected dismiss(): void {
+    const doc = this.host.nativeElement.ownerDocument;
+    const active = doc.activeElement;
+    const hadFocus = !active || active === doc.body || this.host.nativeElement.contains(active);
+    this.ref.dismiss();
+    if (!hadFocus) return;
+    if (this.from?.isConnected) this.from.focus({ preventScroll: true });
+    else if (!doc.querySelector('mat-dialog-container')) doc.getElementById('main')?.focus({ preventScroll: true });
+  }
 }
+
+/** TRADE-113 (v0.1.11): a live notice closes after 10 s (SYNC-161). */
+export const LIVE_NOTICE_MS = 10_000;
 
 /** The Trades tab's address (TRADE-110a: View trades goes there; the notice isn't shown while the user is on it). */
 export const TRADES_PATH = '/friends/trades';
@@ -103,10 +134,10 @@ export class TradeNotices {
   private readonly friends = inject(FriendsService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly banner = inject(TradeBanner);
 
   /** The uid this session's sign-in notice was decided for (shown or not); null after a sign-out. */
   private decidedFor: string | null = null;
-  private notice: MatSnackBarRef<TradeNoticeBody> | null = null;
 
   constructor() {
     // TRADE-110a (b): wait for the listener's first result, at most once per session.
@@ -142,7 +173,7 @@ export class TradeNotices {
     });
     // TRADE-110a (c): not while on /friends/trades.
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
-      if (this.notice && onTradesTab(e.urlAfterRedirects)) this.notice.dismiss();
+      if (this.banner.current() && onTradesTab(e.urlAfterRedirects)) this.banner.dismiss();
     });
   }
 
@@ -152,14 +183,8 @@ export class TradeNotices {
     if (!this.sync.online() || onTradesTab(this.router.url)) return;
     const text = signInNoticeText(this.trades.awaitingMe(), me, this.nameOf);
     if (!text) return;
-    const ref = this.snackBar.openFromComponent(TradeNoticeBody, {
-      ...noticeOptions('info'),
-      data: { text, view: () => void this.viewTrades() } satisfies TradeNoticeData,
-    });
-    this.notice = ref;
-    ref.afterDismissed().subscribe(() => {
-      if (this.notice === ref) this.notice = null;
-    });
+    // H-932: a banner above the page, not a floating notice (no timer; polite; no focus).
+    this.banner.show({ text, view: () => void this.viewTrades() });
   }
 
   /** TRADE-110a (f): View trades moves focus to the Trades tab. */
@@ -190,8 +215,12 @@ export class TradeNotices {
       const receipt = await this.trades.receipt(after.id).catch(() => null);
       if (receipt) text += deckShortText(receipt.decksShort) + wishlistSentence(receipt.wishlistRemoved);
     }
-    const ref = this.snackBar.open(text, TRADE_TEXT.view, noticeOptions('info'));
-    ref.onAction().subscribe(() => void this.router.navigate(['/friends', 'trades', after.id]));
+    // H-900: **Dismiss** too. H-932 (TRADE-113): closes after 10 s like other notices with an action (SYNC-161); the badge stays.
+    this.snackBar.openFromComponent(TradeNoticeBody, {
+      ...noticeOptions('info'),
+      duration: LIVE_NOTICE_MS,
+      data: { text, action: TRADE_TEXT.view, view: () => void this.router.navigate(['/friends', 'trades', after.id]) } satisfies TradeNoticeData,
+    });
   }
 }
 

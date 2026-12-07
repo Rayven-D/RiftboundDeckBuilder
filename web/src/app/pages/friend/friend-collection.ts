@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { computePlaces } from '../../core/copies/copies';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks';
@@ -18,7 +19,8 @@ import { CollectionTile } from '../../shared/collection/collection-tile';
 import { buildCollectionView, cardDetail } from '../../shared/collection/collection-view';
 import { PlaceRail } from '../../shared/collection/place-rail';
 import {
-  MASTER,
+  parsePlace,
+  placeParam,
   cardPlaceDetail,
   copyKeyOf,
   deckBandOf,
@@ -69,7 +71,7 @@ const samePlace = (a: PlaceSel, b: PlaceSel): boolean =>
     } @else {
       <div class="layout" [class.layout--rail]="wide()">
         @if (wide()) {
-          <app-place-rail class="rail" [rows]="rows()" [active]="place()" [showFolders]="false" (picked)="pick($event)" />
+          <app-place-rail class="rail" [rows]="rows()" [active]="place()" [showFolders]="false" [baseHref]="'/friends/' + uid() + '/collection'" (picked)="pick($event)" />
         }
         <div class="main">
           <div class="toolbar">
@@ -126,7 +128,11 @@ export class FriendCollection {
   private readonly appStores = inject(AppStores);
   protected readonly text = FRIEND_TEXT;
   protected readonly wide = toSignal(this.breakpoints.observe('(min-width: 64rem)').pipe(map((s) => s.matches)), { initialValue: false });
-  protected readonly place = signal<PlaceSel>(MASTER);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly rawPlace = toSignal(this.route.queryParamMap.pipe(map((p) => p.get('in'))), { initialValue: null });
+  /** H-902: the place is the `in` of the address (as on your own Collection), so Back, a new tab and a copied link work. */
+  protected readonly place = computed<PlaceSel>(() => parsePlace(this.rawPlace(), this.stores().folders.folders).place);
   protected readonly query = signal('');
   /** The viewer's own collection, for "You own N of this card" (never sent anywhere, FRND-056). */
   private readonly mine = signal<StoredCollection | null>(null);
@@ -197,12 +203,13 @@ export class FriendCollection {
   }
 
   protected pick(sel: PlaceSel): void {
-    this.place.set(sel);
+    if (samePlace(sel, this.place())) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { in: placeParam(sel) }, queryParamsHandling: 'merge' });
   }
 
   protected pickIndex(i: string): void {
     const r = this.rows()[Number(i)];
-    if (r) this.place.set(r.sel);
+    if (r) this.pick(r.sel);
   }
 
   /** FRND-054 / FRND-058: the read-only card dialog (brief §5.2): no Move, Remove, Delete or Hide. */
@@ -232,7 +239,7 @@ export class FriendCollection {
       friend: {
         uid,
         name,
-        askText: FRIEND_TEXT.ask,
+        askText: FRIEND_TEXT.ask(name),
         whereHeading: FRIEND_TEXT.whereHeading(name),
         ownLine: (cardKey) => {
           const n = this.mine()?.cards[cardKey]?.quantity ?? 0;

@@ -6,7 +6,7 @@
       <div class="page-actions">
         <!-- FRND-005 (a): filled, person_add; icon-only on phones (the label stays as its accessible name). -->
         <button matButton="filled" type="button" class="add-friend" aria-haspopup="dialog" (click)="openAdd($event)">
-          <app-icon name="person_add" /><span class="add-friend-label">{{ text.addFriend }}</span>
+          <app-icon matButtonIcon name="person_add" /><span class="add-friend-label">{{ text.addFriend }}</span>
         </button>
       </div>
     }
@@ -16,7 +16,7 @@
     <p class="page-lede your-name">
       <span>{{ text.yourUsername }} <strong class="own-name">{{ name }}</strong></span>
       <button matButton type="button" class="copy" [attr.aria-label]="text.copyName" (click)="copy()">
-        <app-icon name="content_copy" />{{ text.copy }}
+        <app-icon matButtonIcon name="content_copy" />{{ text.copy }}
       </button>
     </p>
   }
