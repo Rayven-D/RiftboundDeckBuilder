@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -53,7 +53,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
 
 ## Waiting on RJ
-- **Friends and trades (2026-12-06):** merge `loop/H-829-friends-trades` into `dev`; builder H-891 puts the approved privacy notice into the built page. **On release:** `firebase deploy --only functions,firestore`, then the username migration in production.
+- **Friends and trades:** merged into `dev` (PR #174, #175). **On release:** `firebase deploy --only functions,firestore`, then the username migration in production. Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); look at the card dialog with "Couldn't sync." showing at 1440 and 390 (dialogs now make room under a notice, H-936 / H-938).
+- **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
@@ -68,7 +69,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-06 (`loop/board-2026-12-06-1740`, PR into `dev`):** H-845, H-866, H-890…H-897 done; RJ's 2026-12-06 answers recorded; H-891…H-893, H-895 built. No actionable agent items left: the rest wait on H-020 (RJ answered SPEC-019 Open question 13, SPEC-014 Open question 7 and SPEC-018 Open question 8 on 2026-12-06).
+**Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and

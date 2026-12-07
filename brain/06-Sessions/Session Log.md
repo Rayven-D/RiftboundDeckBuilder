@@ -47,3 +47,10 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - H-901: `NoticeLayer` keeps notices above dialogs (H-189, RJ) but, while one is open, opens them below its header (`html.notice-below-dialog-head`, `--notice-dialog-top`); layering them under the dialog would undo H-189.
 - H-905 danger label token on `.danger-text`; H-906 History chevron; H-907 phone line grid; H-908 picker bar bleeds by the dialog's 24 px padding; H-912 bar shows `tradeTotals()`; H-913 "Added to Card Inbox" link in Receiving, "Taken from" (`.taken`) under Sending; H-914 one-row phone bar without Cancel.
 - Checks: lint clean, build clean, unit 2657/2657, e2e:emulators 1/1 with the new layout and notice checks in `trades-two-user.emu.ts`.
+
+## 2026-12-07: Board run 2026-12-06-2100, orchestrator (`loop/board-2026-12-06-2100`)
+
+- RJ answers recorded (PR #176, merged): Trades OQ 13 "Live notice and badge too", Search OQ 7 "Just search by name", Friends OQ 8 "Never expire"; H-915 / H-916 "Both (a)".
+- Built and validated: H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note; specs H-898, H-899, H-935, H-937. ui-engineer critique of Friends and Trades filed H-900…H-919; built H-900…H-914, H-919, H-931…H-938. The notice-over-dialog fix took 4 validation rounds (H-901 → H-933 → H-936 → H-938); new lesson L-015 (probe short viewports).
+- Final checks: lint, build, unit 2672/2672, full Playwright 176 passed / 1 skipped, e2e:emulators 1/1.
+- Left: H-917, H-918 (spec-writer, P3); RJ items in [[Current State]].
