@@ -22,6 +22,7 @@ import { Icon, IconName } from './shared/icon';
 import { startScopedTransition } from './shared/scoped-transition';
 // ---- H-832 friends (SPEC-018 FRND-002, FRND-003) ----
 import { AttentionBadge } from './shared/attention-badge';
+import { TradeBannerView } from './core/trades/trade-banner';
 import { FriendsBadge } from './core/friends/friends-badge';
 // ---- end H-832 ----
 
@@ -58,7 +59,7 @@ type TabItem = NavItem;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip, AttentionBadge],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip, AttentionBadge, TradeBannerView],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' },

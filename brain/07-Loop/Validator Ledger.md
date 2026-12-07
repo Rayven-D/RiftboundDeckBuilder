@@ -148,3 +148,36 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-06 | H-895 | builder | sonnet | PASS | try 2 | — | — |
 | 2026-12-06 | H-896 | spec-writer | sonnet | FAIL | try 1 | over-claim | L-011 |
 | 2026-12-06 | H-897 | orchestrator | — | PASS | try 1 (grep) | — | — |
+| 2026-12-06 | H-272 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-421 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-898 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-899 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-06 | H-930 | builder | sonnet | PASS | try 1 | — | L-001, L-002, L-003, L-004, L-007 |
+| 2026-12-06 | H-900 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-902 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-903 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-904 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-905 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-906 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-907 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-908 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-909 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-910 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-911 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-912 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-913 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-914 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-919 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-931 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-932 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-901 | builder | opus | FAIL | try 1 | test-fail, spec-drift | L-014 |
+| 2026-12-06 | H-901 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-06 | H-934 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-933 | builder | opus | FAIL | try 1 | a11y | — |
+| 2026-12-06 | H-935 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-06 | H-933 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-06 | H-935 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-06 | H-937 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-06 | H-936 | builder | opus | FAIL | try 1 | a11y | — |
+| 2026-12-07 | H-936 | builder | opus | PASS | try 2 | — | L-015 |
+| 2026-12-07 | H-938 | builder | opus | PASS | try 1 | — | L-015 |

@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-06: Friends and Trades design review (ui-engineer)
+
+- RJ: "Run the ui builder on it for any improvement". Saw it running on the emulators (port 4330, `demo-rift-builder`) with 4 seeded accounts, at 1440 and 390 in light and dark: [[Critique Friends and Trades 2026-12-06]].
+- Filed builder H-900…H-914 and H-919, RJ proposals H-915 (legality on a friend's deck with hidden cards) and H-916 (trade notice timing and placement), and spec-writer H-917 and H-918. No code changed. Servers stopped.
+
 ## 2026-12-06: Board run `loop/board-2026-12-06-1740` (after PR #174)
 
 - Trimmed 32 done rows. Spec pass H-866 (SPEC-014 trade host), H-845 (pin sweep), H-823 / H-824 proposals; H-890 Trades pins.
@@ -35,3 +40,17 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Root cause fixed in `FriendViews`: it clears every view only on a real account switch (uid A → B) or sign-out (uid → null), not when the first uid arrives at session restore (null → uid). Each clear bumps an epoch and drops calls in flight, so an answer for the old account is never stored under the new one. Friend pages also open the view again after a switch; the trade editor's re-open-an-emptied-view workaround is removed. [[Friend Pages Build H-860]], [[Trade Screens Build H-834]].
 - Tests (FRND-068): 5 new in `friend-space.spec.ts` (answer then uid, uid while in flight, switch re-opens, switch in flight never stores the old answer, sign-out clears), 2 in `trade-editor.spec.ts`; the 3 race tests fail on the old code.
 - e2e on the emulators now uses `demo-rift-builder` (new `emulators` Angular configuration, `environment.emulators.ts`) and deep-links B into A's wishlist (a real cold load); passed. [[Browser Tests]].
+
+## 2026-12-06: Friends critique fixes H-900, H-901, H-905…H-908, H-912…H-914 (builder, `loop/board-2026-12-06-2100`)
+
+- H-900: the TRADE-113 live notices open as `TradeNoticeBody` (View + 44 px Dismiss); Dismiss puts focus back where it came from, else the dialog or `#main`. Timing unchanged (H-916 is RJ's).
+- H-901: `NoticeLayer` keeps notices above dialogs (H-189, RJ) but, while one is open, opens them below its header (`html.notice-below-dialog-head`, `--notice-dialog-top`); layering them under the dialog would undo H-189.
+- H-905 danger label token on `.danger-text`; H-906 History chevron; H-907 phone line grid; H-908 picker bar bleeds by the dialog's 24 px padding; H-912 bar shows `tradeTotals()`; H-913 "Added to Card Inbox" link in Receiving, "Taken from" (`.taken`) under Sending; H-914 one-row phone bar without Cancel.
+- Checks: lint clean, build clean, unit 2657/2657, e2e:emulators 1/1 with the new layout and notice checks in `trades-two-user.emu.ts`.
+
+## 2026-12-07: Board run 2026-12-06-2100, orchestrator (`loop/board-2026-12-06-2100`)
+
+- RJ answers recorded (PR #176, merged): Trades OQ 13 "Live notice and badge too", Search OQ 7 "Just search by name", Friends OQ 8 "Never expire"; H-915 / H-916 "Both (a)".
+- Built and validated: H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note; specs H-898, H-899, H-935, H-937. ui-engineer critique of Friends and Trades filed H-900…H-919; built H-900…H-914, H-919, H-931…H-938. The notice-over-dialog fix took 4 validation rounds (H-901 → H-933 → H-936 → H-938); new lesson L-015 (probe short viewports).
+- Final checks: lint, build, unit 2672/2672, full Playwright 176 passed / 1 skipped, e2e:emulators 1/1.
+- Left: H-917, H-918 (spec-writer, P3); RJ items in [[Current State]].

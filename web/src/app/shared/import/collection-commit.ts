@@ -4,9 +4,10 @@
  * (IMP-075, COLL-058). Pure: no Angular, no storage; `core/import/collection-import.ts` does the writes.
  *
  * Resolution: a name through the SPEC-001 name lookup (IMP-025: exact `nameKey`, then the optional leading "a" /
- * "the" of CARD-034), a printing code through `lookupPrinting` (CARD-036, IMP-067…069). Anything that would need the
- * user's pick (a name several cards share under CARD-034; IMP-068 b) or the fuzzy review of IMP-026…030 is not
- * imported and is listed as left out (IMP-027: needs-review entries are not imported until the user picks).
+ * "the" of CARD-034), a printing code through `lookupPrinting` (CARD-036, IMP-067…069). H-272: a line that needs the
+ * user's pick (a name several cards share, IMP-025 / IMP-029; a near-miss name, IMP-026 / IMP-028; a code and a name
+ * that name two cards, IMP-068 (b); a code several cards share, IMP-067) is listed in `toPick` with its suggestions and
+ * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
 import { nameKey, nameLookup } from '../../core/cards/name-key';
@@ -14,7 +15,10 @@ import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
 import type { CardKey, CollectionCard, PrintingId, StoredCollection } from '../storage/records';
+import { type CatalogName, MAX_SUGGESTIONS, type Suggestion, fuzzySuggestions, sharedPrefixCards } from './fuzzy-match';
 import type { ParseResult, ParsedEntry } from './parse-card-list';
+
+export type { Suggestion } from './fuzzy-match';
 
 export type CommitMode = 'add' | 'replace';
 
@@ -24,6 +28,24 @@ export interface ReviewLine {
   readonly message: string;
 }
 
+/** Why a line waits for the user's pick (SPEC-003 `IssueCode`). */
+export type PickReason = 'FUZZY_MATCH' | 'AMBIGUOUS_NAME' | 'PRINTING_NAME_MISMATCH' | 'AMBIGUOUS_PRINTING';
+
+/** A `needs-review` line (IMP-027): not counted until the user picks one of its suggestions. */
+export interface PickLine {
+  readonly line: number;
+  readonly quantity: number;
+  readonly code: PickReason;
+  readonly message: string;
+  /** At most 3 (IMP-026, IMP-029); IMP-068 (b) lists the code's card first, then the name's card. */
+  readonly suggestions: readonly Suggestion[];
+  /** IMP-029: how many more cards share the name than the suggestions show ("+N more"). */
+  readonly more: number;
+}
+
+/** The user's picks: index in `toPick` → the picked suggestion's `cardKey`. */
+export type Picks = ReadonlyMap<number, CardKey>;
+
 export interface ResolvedCollectionImport {
   /** The import merged by `cardKey` (IMP-047), with per-printing counts where a code resolved (IMP-048). */
   readonly cards: Readonly<Record<CardKey, CollectionCard>>;
@@ -31,8 +53,10 @@ export interface ResolvedCollectionImport {
   readonly copies: number;
   /** Distinct `cardKey`s in the import (IMP-073 `<cards>`). */
   readonly cardCount: number;
-  /** Lines not imported (no name match, a name several cards share, code not found, code and name disagree). */
+  /** Lines not imported (no card name close enough, IMP-030; code-only line with an unknown code, IMP-069 b). */
   readonly leftOut: readonly ReviewLine[];
+  /** H-272: lines that wait for the user's pick (IMP-027); `cards` above holds none of them. */
+  readonly toPick: readonly PickLine[];
   /** Lines imported with a warning (IMP-068 c, IMP-069 a). */
   readonly notes: readonly ReviewLine[];
   readonly catalogVersion: string;
@@ -65,9 +89,9 @@ export interface ImportCommitter<P extends { readonly status: 'ok' } = PreparedO
 }
 
 export type PrintingLookup =
-  | { status: 'found'; cardKey: CardKey; printingId: PrintingId }
+  | { status: 'found'; cardKey: CardKey; printingId: PrintingId; variantUnmapped?: true }
   | { status: 'not-found' }
-  | { status: 'ambiguous' };
+  | { status: 'ambiguous'; choices: readonly { cardKey: CardKey; printingId: PrintingId }[] };
 
 /** CARD-036 `lookupPrinting` over the browser catalog view (same rules as `services/src/domain/lookup.ts`). */
 export function printingLookup(
@@ -85,29 +109,74 @@ export function printingLookup(
     const wanted = collectorKey(collectorNumber.replace(/\s*\/\s*/gu, '/'));
     const matches = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
     if (matches.length === 0) return { status: 'not-found' };
-    const keys = new Set(matches.map((p) => p.cardKey));
-    if (keys.size > 1) return { status: 'ambiguous' };
     const suffix = (p: Printing) => collectorKey(p.collectorNumber).suffix;
+    // IMP-067 `VARIANT_UNMAPPED`: a suffix no printing has falls back to the base printing.
+    const unmapped = wanted.suffix !== null && !matches.some((p) => suffix(p) === wanted.suffix);
     const rank = (p: Printing) =>
-      wanted.suffix !== null ? (suffix(p) === wanted.suffix ? 0 : 1) : suffix(p) === null || p.variant.kind === 'base' ? 0 : 1;
-    const first = [...matches].sort((a, b) => rank(a) - rank(b) || compare(a, b))[0];
-    return { status: 'found', cardKey: first.cardKey, printingId: first.printingId };
+      wanted.suffix !== null && !unmapped
+        ? suffix(p) === wanted.suffix ? 0 : 1
+        : suffix(p) === null || p.variant.kind === 'base' ? 0 : 1;
+    const sorted = [...matches].sort((a, b) => rank(a) - rank(b) || compare(a, b));
+    // IMP-067 `ambiguous`: each card with its first printing for this code, in card key order.
+    const firstByCard = new Map<CardKey, PrintingId>();
+    for (const p of sorted) if (!firstByCard.has(p.cardKey)) firstByCard.set(p.cardKey, p.printingId);
+    if (firstByCard.size > 1) {
+      const choices = [...firstByCard].map(([cardKey, printingId]) => ({ cardKey, printingId })).sort((a, b) => (a.cardKey < b.cardKey ? -1 : 1));
+      return { status: 'ambiguous', choices };
+    }
+    const hit = { status: 'found' as const, cardKey: sorted[0].cardKey, printingId: sorted[0].printingId };
+    return unmapped ? { ...hit, variantUnmapped: true } : hit;
   };
 }
 
 const quoted = (s: string) => `"${s}"`;
 
-/** IMP-025 (exact and article, CARD-034), IMP-067…069 and IMP-047 / IMP-048 merge. */
+/** REVIEW_TEXT-style strings of the H-272 pick lines (SPEC-003 words them where it can; see each). */
+export const PICK_TEXT = {
+  /** IMP-025 / IMP-029 `AMBIGUOUS_NAME` (spec wording). */
+  ambiguousName: (input: string) => `${quoted(input)} matches more than one card. Pick one.`,
+  /** IMP-026 `FUZZY_MATCH`: the spec gives no wording (default, proposed). */
+  fuzzy: (input: string) => `No card is named ${quoted(input)}. Pick the card you meant.`,
+  /** IMP-030 `UNKNOWN_CARD` (H-158 wording). */
+  unknown: (input: string) => `No card named ${quoted(input)} in the card data.`,
+  /** IMP-068 (b) (spec wording). */
+  mismatch: (code: string, codeCard: string, nameCard: string) =>
+    `${code} is ${codeCard}, but the line says ${nameCard}. Pick one.`,
+  /** IMP-068 (c) (spec wording, AC 31). */
+  codeUsed: (code: string, codeCard: string, input: string) =>
+    `${code} is ${codeCard}; ${quoted(input)} isn't a card name, so the code was used.`,
+  /** IMP-067 `AMBIGUOUS_PRINTING` (spec wording). */
+  ambiguousCode: (code: string) => `${code} matches more than one card. Pick one.`,
+  /** IMP-067 `VARIANT_UNMAPPED` (H-899 wording, default, proposed). */
+  variantUnmapped: (code: string) => `${code} isn't in the card data, so the base printing was used.`,
+  /** IMP-069 (a) (spec wording). */
+  unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
+  /** IMP-069 (b) (spec wording). */
+  unknownCode: (code: string) => `${code} isn't in the card data. Add the card name or fix the code.`,
+} as const;
+
+/** IMP-025 (exact and article, CARD-034), IMP-026…030, IMP-067…069 and IMP-047 / IMP-048 merge. */
 export function resolveCollectionImport(
   result: ParseResult,
   catalog: CollectionCatalogView,
 ): ResolvedCollectionImport {
   const lookup = printingLookup(catalog);
   const byName = nameLookup(Object.keys(catalog.cards));
+  const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
   const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
   const leftOut: ReviewLine[] = [];
   const notes: ReviewLine[] = [];
+  const toPick: PickLine[] = [];
   const nameOf = (key: CardKey) => catalog.cards[key]?.name ?? key;
+  /** A "pick one" suggestion: an exact identification, so similarity 1 and `high`, never pre-selected. */
+  const exactChoice = (cardKey: CardKey, printingId: PrintingId | null = null): Suggestion => ({
+    cardKey,
+    displayName: nameOf(cardKey),
+    similarity: 1,
+    confidence: 'high',
+    preselected: false,
+    printingId,
+  });
 
   const add = (key: CardKey, qty: number, printingId: PrintingId | null) => {
     const c = (cards[key] ??= { quantity: 0, byPrinting: {} });
@@ -118,21 +187,38 @@ export function resolveCollectionImport(
     const key = nameKey(name);
     return key && catalog.cards[key] ? key : null;
   };
+  const ask = (e: ParsedEntry, code: PickReason, message: string, all: readonly Suggestion[]) =>
+    toPick.push({
+      line: e.line,
+      quantity: e.quantity,
+      code,
+      message,
+      suggestions: all.slice(0, MAX_SUGGESTIONS),
+      more: Math.max(0, all.length - MAX_SUGGESTIONS),
+    });
 
-  /** IMP-025 / CARD-034: counts the named card, or lists the line as left out (several cards, or none). */
-  const addByName = (e: ParsedEntry, note: string | null = null): void => {
+  /**
+   * IMP-025 (exact, then CARD-034), IMP-029 (shared prefix), IMP-026 (fuzzy), IMP-030 (nothing close). `before` is
+   * a sentence about the line's code put in front of the message (IMP-069 a).
+   */
+  const addByName = (e: ParsedEntry, before: string | null = null): void => {
+    const lead = (m: string) => (before ? `${before} ${m}` : m);
     const found = byName(e.name);
     if (found.status === 'found') {
-      if (note) notes.push({ line: e.line, message: note });
+      if (before) notes.push({ line: e.line, message: before });
       return add(found.cardKey, e.quantity, null);
     }
-    leftOut.push({
-      line: e.line,
-      message:
-        found.status === 'ambiguous'
-          ? `${quoted(e.name)} matches more than one card: ${found.cardKeys.map(nameOf).join(', ')}.`
-          : `No card named ${quoted(e.name)} in the card data.`,
-    });
+    if (found.status === 'ambiguous') {
+      const all = [...found.cardKeys].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => exactChoice(k));
+      return void ask(e, 'AMBIGUOUS_NAME', lead(PICK_TEXT.ambiguousName(e.name)), all);
+    }
+    const shared = sharedPrefixCards(e.name, names);
+    if (shared.length > 1) {
+      return void ask(e, 'AMBIGUOUS_NAME', lead(PICK_TEXT.ambiguousName(e.name)), shared.map((c) => exactChoice(c.cardKey)));
+    }
+    const fuzzy = fuzzySuggestions(e.name, names);
+    if (fuzzy.length) return void ask(e, 'FUZZY_MATCH', lead(PICK_TEXT.fuzzy(e.name)), fuzzy);
+    leftOut.push({ line: e.line, message: lead(PICK_TEXT.unknown(e.name)) });
   };
 
   const resolve = (e: ParsedEntry): void => {
@@ -145,43 +231,77 @@ export function resolveCollectionImport(
     }
     const code = e.printing.text;
     const found = lookup(e.printing.setCode, e.printing.collectorNumber);
+    if (found.status === 'found' && found.variantUnmapped) notes.push({ line: e.line, message: PICK_TEXT.variantUnmapped(code) });
     if (found.status === 'found') {
       if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId);
       const named = exact(e.name);
       if (named) {
-        // IMP-068 (b): needs the user's pick, which this dialog doesn't offer yet; nothing is counted.
-        leftOut.push({
-          line: e.line,
-          message: `${code} is ${nameOf(found.cardKey)}, but the line says ${nameOf(named)}.`,
-        });
-        return;
+        // IMP-068 (b): the user picks the code's card (its printing) or the name's card; nothing counts until then.
+        return void ask(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.mismatch(code, nameOf(found.cardKey), nameOf(named)), [
+          exactChoice(found.cardKey, found.printingId),
+          exactChoice(named),
+        ]);
       }
       // IMP-068 (c): the code's card, with a warning.
-      notes.push({ line: e.line, message: `${code} is ${nameOf(found.cardKey)}, so that card was used.` });
+      notes.push({ line: e.line, message: PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name) });
       return add(found.cardKey, e.quantity, found.printingId);
     }
     if (found.status === 'ambiguous') {
-      leftOut.push({ line: e.line, message: `${code} matches more than one card in the card data.` });
-      return;
+      // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
+      const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
+      if (named) return add(named.cardKey, e.quantity, named.printingId);
+      const all = [...found.choices]
+        .sort((a, b) => nameOf(a.cardKey).localeCompare(nameOf(b.cardKey)))
+        .map((c) => exactChoice(c.cardKey, c.printingId));
+      return void ask(e, 'AMBIGUOUS_PRINTING', PICK_TEXT.ambiguousCode(code), all);
     }
     // IMP-069
-    if (!e.name) {
-      leftOut.push({ line: e.line, message: `${code} isn't in the card data. Add the card name or fix the code.` });
-      return;
-    }
-    addByName(e, `${code} isn't in the card data, so the card name was used.`);
+    if (!e.name) return void leftOut.push({ line: e.line, message: PICK_TEXT.unknownCode(code) });
+    addByName(e, PICK_TEXT.unknownCodeNameUsed(code));
   };
 
   for (const e of result.entries) resolve(e);
+  return totals(cards, { leftOut, notes, toPick, catalogVersion: catalog.catalogVersion });
+}
+
+function totals(
+  cards: Record<CardKey, CollectionCard>,
+  rest: Pick<ResolvedCollectionImport, 'leftOut' | 'notes' | 'toPick' | 'catalogVersion'>,
+): ResolvedCollectionImport {
   const copies = Object.values(cards).reduce((s, c) => s + c.quantity, 0);
-  return {
-    cards,
-    copies,
-    cardCount: Object.keys(cards).length,
-    leftOut,
-    notes,
-    catalogVersion: catalog.catalogVersion,
-  };
+  const { leftOut, notes, toPick, catalogVersion } = rest;
+  return { cards, copies, cardCount: Object.keys(cards).length, leftOut, notes, toPick, catalogVersion };
+}
+
+/**
+ * IMP-027 / AC 5: the import with the user's picks counted. A picked line adds its quantity to the picked card, on
+ * the suggestion's printing when it has one (IMP-068 b, AC 31; IMP-067 `ambiguous`). A pick that names no suggestion
+ * of its line is ignored; unpicked lines stay out. Pure: `resolved` is not changed.
+ */
+export function applyPicks(resolved: ResolvedCollectionImport, picks: Picks): ResolvedCollectionImport {
+  const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
+  for (const [k, c] of Object.entries(resolved.cards)) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  resolved.toPick.forEach((l, i) => {
+    const chosen = l.suggestions.find((s) => s.cardKey === picks.get(i));
+    if (!chosen) return;
+    const c = (cards[chosen.cardKey] ??= { quantity: 0, byPrinting: {} });
+    c.quantity += l.quantity;
+    if (chosen.printingId) c.byPrinting[chosen.printingId] = (c.byPrinting[chosen.printingId] ?? 0) + l.quantity;
+  });
+  return totals(cards, resolved);
+}
+
+/**
+ * IMP-028 "Accept all pre-selected", one explicit action: every line with a pre-selected suggestion and no pick yet
+ * gets that suggestion; picks the user already made are kept.
+ */
+export function pickAllPreselected(toPick: readonly PickLine[], picks: Picks): Map<number, CardKey> {
+  const next = new Map(picks);
+  toPick.forEach((l, i) => {
+    const top = l.suggestions.find((s) => s.preselected);
+    if (top && !next.has(i)) next.set(i, top.cardKey);
+  });
+  return next;
 }
 
 /** An ISO time later than `previous` (DECK-074-style monotonic `updatedAt`, so a later write never looks older). */

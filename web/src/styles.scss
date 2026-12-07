@@ -481,6 +481,29 @@ html {
   pointer-events: auto;
 }
 
+/* SYNC-161 (c), H-901 / H-933 / H-936: notices stay above an open dialog (H-189) but never cover any of its controls.
+ * When a notice overlaps the topmost dialog, NoticeLayer puts this class and --notice-clear (px from the viewport top,
+ * just below the notice) on the dialog's overlay wrapper: the dialog then starts below the notice and is capped to the
+ * height left (its body scrolls inside), so no part of it is under the notice. No overlap, or no dialog: nothing changes. */
+.cdk-global-overlay-wrapper.notice-clear {
+  box-sizing: border-box;
+  padding-top: var(--notice-clear, 0px);
+
+  /* H-938: an absolute cap (not 100%), so the dialog container and surface, which inherit the pane's max-height,
+   * shrink with it and the dialog's body scrolls inside; it also beats the pane's inline height (the phone sheet).
+   * Centred dialogs keep a --space-4 margin at the bottom; the bottom sheets sit on the bottom edge (default, proposed, H-938). */
+  > .cdk-overlay-pane {
+    --notice-clear-bottom: var(--space-4);
+
+    max-height: calc(100dvh - var(--notice-clear, 0px) - var(--notice-clear-bottom)) !important;
+  }
+
+  > .cdk-overlay-pane.card-sheet-panel,
+  > .cdk-overlay-pane.dialog-sheet-panel {
+    --notice-clear-bottom: 0px;
+  }
+}
+
 /* SPEC-010 SYNC-150 (g), H-246: on phones the account menu opens upward from the tab bar's account tab. Its right
  * edge sits on the content gutter (the tab's own edge is the viewport's) and it scrolls on its own when the screen
  * is short, never under the header or the tab bar. */

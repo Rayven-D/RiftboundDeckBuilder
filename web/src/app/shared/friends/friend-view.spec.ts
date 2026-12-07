@@ -9,12 +9,15 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import type { StoredCollection } from '../storage/records';
 import {
   addedToMyDecksText,
+  asOfTime,
+  FRIEND_TEXT,
   askQuery,
   deckFromFriend,
   deckListCopiedText,
   friendDeckListText,
   friendViewToStores,
   hiddenCardsText,
+  legalityNotShownText,
   offerQuery,
   ownedByYou,
   ownedByYouText,
@@ -316,5 +319,22 @@ describe('SPEC-018 friend pages, browser helpers (H-860)', () => {
   it('SPEC-019 entry points (brief §7.8): Ask and Offer query parameters', () => {
     expect(askQuery('uB', 'ion arc', 'OGN-012')).toEqual({ with: 'uB', card: 'ion arc', ask: 'OGN-012' });
     expect(offerQuery('uB', 'gust', 'OGN-020', 2)).toEqual({ with: 'uB', card: 'gust', printing: 'OGN-020', count: '2' });
+  });
+  it('FRND-053 (b) / AC 11 legality line of a deck with hidden cards: X = 3, X = 1, X = 0 keeps the normal line', () => {
+    expect(legalityNotShownText(3)).toBe('Legality not shown: 3 cards hidden');
+    expect(legalityNotShownText(1)).toBe('Legality not shown: 1 card hidden');
+    expect(legalityNotShownText(0)).toBeNull();
+  });
+
+  it('H-911 the friend header time has no leading zero: "8:15 PM" in en-US', () => {
+    const iso = new Date(2026, 11, 5, 20, 15).toISOString();
+    expect(asOfTime(iso, 'en-US')).toBe('8:15 PM');
+    expect(FRIEND_TEXT.asOf(asOfTime(iso, 'en-US'))).toContain('8:15 PM');
+  });
+
+  it('H-903 / H-904 labels start with the visible text (WCAG 2.5.3)', () => {
+    expect(FRIEND_TEXT.ask('Zoë')).toBe('Ask Zoë for this card');
+    expect(FRIEND_TEXT.askName('Zoë', 'Ion Arc', 'OGN-012').startsWith(FRIEND_TEXT.ask('Zoë'))).toBe(true);
+    expect(FRIEND_TEXT.offer('Gust', 'Zoë').startsWith('Trade')).toBe(true);
   });
 });

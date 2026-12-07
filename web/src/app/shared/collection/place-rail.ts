@@ -282,13 +282,15 @@ export class PlaceRail {
   /** False while the folders can't be read (Master only, no New folder, COLL-119). */
   readonly showFolders = input(true);
   readonly atLimit = input(false);
+  /** H-902: the page the links point to (a friend's Collection keeps the friend's space in the address). */
+  readonly baseHref = input('/collection');
   readonly newFolder = output<void>();
   readonly picked = output<PlaceSel>();
   protected readonly text = FOLDER_TEXT;
   /** A plain link (middle-click opens the place); a click is handled by the page, which keeps the search keys. */
   protected href(sel: PlaceSel): string {
     const v = placeParam(sel);
-    return v ? `/collection?in=${encodeURIComponent(v)}` : '/collection';
+    return v ? `${this.baseHref()}?in=${encodeURIComponent(v)}` : this.baseHref();
   }
   protected fixed(): RailRow[] {
     return this.rows().filter((r) => !r.folder);

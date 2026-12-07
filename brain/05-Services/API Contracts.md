@@ -747,7 +747,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 - **Client:** `RemoteStore.setUsername(uid, value)` → `'ok' | 'name-taken' | RemoteErrorCode` (one callable call, no Firestore write); `SyncEngine.setUsername` → `'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed'`; `UsernameSaveResult` adds `'name-taken'` (inline "That username is taken. Try another."). `AccountDoc.usernameReleased?: string` (SYNC-170) is read by `getAccount`; `EngineDeps.onUsernameReleased(old)` fires once per uid per page load (and again on each sign-in) when the account check reads `usernameReleased` and no `username`; `SyncService.promptUsername(old)` opens the `released` mode of `UsernameDialog` ("Choose a new username").
 - Run command for the one-time migration and the deploy order: [[Cloud Functions]].
 
-## Friends: requests, friends list, social clean-up (SPEC-018 0.2.1 FRND-001…027, FRND-090; SPEC-010 SYNC-171, SYNC-173; H-832)
+## Friends: requests, friends list, social clean-up (SPEC-018 0.2.3 FRND-001…027, FRND-090; SPEC-010 SYNC-171, SYNC-173; H-832)
 - **Callables**, region `us-south1`, types in `shared/friends.ts`: `sendFriendRequest({ username })`, `acceptFriendRequest({ fromUid })`, `declineFriendRequest({ fromUid })`, `cancelFriendRequest({ toUid })`, `removeFriend({ friendUid })`, `deleteSocialData({})`. Result `FriendCallReply { ok: true, friendsNow?, name? }` (`name` = the other user's stored display name; `friendsNow` = a crossed request, FRND-012).
 - **Errors** (`HttpsError` code / `details: { reason, name? }`): `unauthenticated`; `invalid-argument` / `empty`, `too-long`, `not-allowed` (SYNC-153; a username over 80 UTF-16 units is `too-long`), `bad-argument` (uid not a non-empty string without `/`), `self`; `failed-precondition` / `no-username` (every call except `deleteSocialData`); `not-found` / `no-such-user`, `no-request`; `already-exists` / `already-friends`, `already-sent` (with `name`); `resource-exhausted` / `friend-limit`, `their-friend-limit` (with `name`), `request-limit` (50 outgoing), `rate-limited` (30 sends per user per fixed hour, every authenticated call counts).
 - **Writes:** send creates `friendRequests/{from}_{to}` `{ from, to, fromName, toName, status: 'pending', createdAt }` or, when the other side already asked, writes both edges and deletes their request (one transaction); accept writes both `users/{x}/friends/{y}` `{ username, since }` and deletes the request (one transaction); decline / cancel delete the request; remove deletes both edges and, in the same transaction, cancels the open trades between the two (SPEC-019 TRADE-130, H-880; idempotent). `deleteSocialData` deletes the friend's edge then the user's edge for every friend, every request from or to the user, every `usernames/` doc with `uid` = caller, and `rateLimits/{uid}`, after cancelling and anonymising the user's trades (TRADE-131, H-880); idempotent; needs no account document.
@@ -913,13 +913,23 @@ production uses the empty index and the dialog never shows a Keywords section (K
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →
-  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, catalogVersion }`: names through the shared
-  name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and printing
-  codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
-  catalog: `found` with the first printing / `not-found` / `ambiguous`; IMP-067 exact-name guard, IMP-068 a/c,
-  IMP-069, the guard and IMP-068 compare names exactly). Names that would need the fuzzy review (IMP-026…030), a name
-  several cards share under CARD-034 (`"<name>" matches more than one card: <names>.`, no pick in this dialog yet),
-  IMP-068 (b) and ambiguous codes are **left out** with a line message. `addToCollection(before, imp, at)`,
+  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, catalogVersion }`: names through the
+  shared name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and
+  printing codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
+  catalog: `found` with the first printing / `not-found` / `ambiguous` with `choices: { cardKey, printingId }[]`, each
+  card's first printing for the code, by `cardKey`; IMP-067 exact-name guard, IMP-068 a/c, IMP-069, the guard and
+  IMP-068 compare names exactly). **H-272:** a line that needs the user's pick goes to `toPick: PickLine[]` (`{ line,
+  quantity, code: 'FUZZY_MATCH' | 'AMBIGUOUS_NAME' | 'PRINTING_NAME_MISMATCH' | 'AMBIGUOUS_PRINTING', message,
+  suggestions: Suggestion[] (≤ 3), more }`) and is **not** in `cards` (IMP-027): a name several cards share under
+  CARD-034 or by its comma prefix (IMP-029, "+N more" in `more`), a near-miss name (IMP-026 / IMP-028, from
+  `shared/import/fuzzy-match.ts`: `similarity` = 1 − Damerau–Levenshtein (OSA) / longer `nameKey`, `fuzzySuggestions`,
+  `sharedPrefixCards`), IMP-068 (b) (the code's card with its `printingId`, then the name's card) and an ambiguous code
+  (IMP-067, a name that is exactly one of its cards settles it). `Suggestion { cardKey, displayName, similarity,
+  confidence: 'high' | 'low', preselected, printingId | null }`. A name with no suggestion ≥ 0.60 is in `leftOut`
+  (IMP-030). `applyPicks(resolved, picks: Map<index in toPick, cardKey>)` → a new `ResolvedCollectionImport` with the
+  picked lines counted (on the suggestion's printing when it has one; a pick that is no suggestion of its line is
+  ignored); `pickAllPreselected(toPick, picks)` (IMP-028 one action, keeps existing picks). Line texts: `PICK_TEXT`.
+  The dialog passes `applyPicks(...)` as `prepared.resolved` to `commit`. `addToCollection(before, imp, at)`,
   `replaceCollection(imp, at)`, `replaceChanges` + `replaceConfirmText` (IMP-050, AC 19 form),
   `commitNotice(mode, imp, written)` (IMP-073), `changedSinceCommit`, `snapshotIsOurs`, `nextUpdatedAt(now, previous)`
   (monotonic), `UNDO_TEXT`.
@@ -1017,8 +1027,8 @@ writes nothing (DECK-003).
   null, result: LegalityResult | null }`; `null` while the draft has no card. Never in the draft (DECK-055). No data →
   `incomplete`, "Not fully checked", `notChecked = [RULE_CHECK_TEXT.noBans]`. The review shows it as a "Rule check"
   block (OWN-117 words, `RULE_CHECK_WORDS`).
-- **Not built:** fuzzy suggestions
-  (DECK-043, IMP-026…030, H-272), the optional leading article (CARD-034), deck codes / TTS (DECK-012, DECK-039, H-047).
+- **Not built:** fuzzy suggestions in Deck Import
+  (DECK-043, IMP-026…030; the Owned Cards Import has them since H-272), the optional leading article (CARD-034), deck codes / TTS (DECK-012, DECK-039, H-047).
 
 ## Decks list and shared lock pieces (SPEC-005 OWN-002…008, OWN-084, OWN-100…105; SPEC-008 SHARE-020…029, SHARE-050…063; H-060)
 Not an endpoint. `/decks` lists every deck (no pagination, OWN-084) in a 3 / 2 / 1 column grid

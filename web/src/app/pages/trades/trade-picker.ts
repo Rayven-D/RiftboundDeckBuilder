@@ -136,8 +136,11 @@ export const PICKER_LIMIT = 60;
   `,
   styles: `
     // The bar sticks to the dialog's own scroll top, not under the page header (as in the Wishlist add mode).
+    // H-908: the bar bleeds by --content-gutter to reach the edges; in this dialog the edge is Material's 24 px content
+    // padding (Dialog Conventions), not the page gutter (32 px from 64rem), which made the content scroll sideways by 8 px.
     app-card-search {
       top: 0;
+      --content-gutter: var(--space-5);
     }
 
     .results {

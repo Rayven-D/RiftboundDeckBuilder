@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -41,7 +41,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.28.2 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull |
+| SPEC-010 [[Accounts and Sync]] | 0.28.3 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
 | SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
@@ -49,11 +49,12 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.2 draft | requests (never expire, RJ 2026-12-06), friends list, hide from friends, the friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.10 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice and badge to the other party (RJ 2026-12-06) |
+| SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests (never expire, RJ 2026-12-06); a deck with hidden cards shows "Legality not shown: N cards hidden" (RJ 2026-12-06, H-931), friends list, hide from friends, the friend view (`getFriendView`) |
+| SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
 
 ## Waiting on RJ
-- **Friends and trades (2026-12-06):** merge `loop/H-829-friends-trades` into `dev`; builder H-891 puts the approved privacy notice into the built page. **On release:** `firebase deploy --only functions,firestore`, then the username migration in production.
+- **Friends and trades:** merged into `dev` (PR #174, #175). **On release:** `firebase deploy --only functions,firestore`, then the username migration in production. Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); look at the card dialog with "Couldn't sync." showing at 1440 and 390 (dialogs now make room under a notice, H-936 / H-938).
+- **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
@@ -68,7 +69,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
 ## Next for the loop
-**Board run 2026-12-06 (`loop/board-2026-12-06-1740`, PR into `dev`):** H-845, H-866, H-890…H-897 done; RJ's 2026-12-06 answers recorded; H-891…H-893, H-895 built. No actionable agent items left: the rest wait on H-020 (RJ answered SPEC-019 Open question 13, SPEC-014 Open question 7 and SPEC-018 Open question 8 on 2026-12-06).
+**Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
 
 ## Biggest unknowns
 How the live API represents variants (is a foil its own printing?), domains, champion and

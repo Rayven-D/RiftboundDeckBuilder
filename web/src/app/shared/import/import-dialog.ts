@@ -22,7 +22,15 @@ import { MatInput } from '@angular/material/input';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { countLine } from '../collection/collection-view';
 import { Icon } from '../icon';
-import { CommitMode, ImportCommitter, PreparedOk } from './collection-commit';
+import {
+  CommitMode,
+  ImportCommitter,
+  type PickLine,
+  PreparedOk,
+  applyPicks,
+  pickAllPreselected,
+} from './collection-commit';
+import type { CardKey } from '../storage/records';
 import {
   type DeckImportCommitter,
   type DeckReviewState,
@@ -80,6 +88,14 @@ export const REVIEW_TEXT = {
   check: 'Check the cards',
   /** Deck Import (H-253). */
   saveDeck: 'Save deck',
+  /** H-272 (IMP-026…030, IMP-067, IMP-068 b): the pick list. SPEC-003 gives no wording here (default, proposed). */
+  pickHeading: 'Pick the card you meant',
+  pickNote: "Lines you don't pick are left out. To type a different name, go Back and fix the line.",
+  pickAll: 'Use all best matches',
+  bestMatch: 'best match',
+  leaveOut: 'Leave it out',
+  more: (n: number) => `+${n} more. To use one of those, go Back and type its full name.`,
+  nothingYet: 'Nothing to add yet. Pick a card for a line below.',
 } as const;
 
 const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: string }>> = {
@@ -160,12 +176,54 @@ export function hasFiles(event: DragEvent): boolean {
       <mat-dialog-content class="cards-review-content">
         <!-- H-469: the review's first heading, focused after Continue (as the deck review's "Check the deck"). -->
         <h3 class="step-heading review-heading" tabindex="-1">{{ words.check }}</h3>
-        @if (r.resolved.cardCount) {
+        @let counted = withPicks()!;
+        @if (counted.cardCount) {
           <p class="totals" role="status">
-            <strong>{{ readyText(r) }}</strong>
+            <strong>{{ readyText(counted) }}</strong>
           </p>
+        } @else if (r.resolved.toPick.length) {
+          <p class="totals" role="status">{{ words.nothingYet }}</p>
         } @else {
           <p class="error" role="alert"><app-icon name="error" />{{ words.noneMatched }}</p>
+        }
+        @if (r.resolved.toPick.length) {
+          <!-- H-272: lines that count only once the user picks a card (IMP-027); nothing is picked for them. -->
+          <h3 class="step-heading pick-heading" tabindex="-1">{{ words.pickHeading }}</h3>
+          <p class="note">{{ words.pickNote }}</p>
+          @if (canPickAll()) {
+            <button matButton="outlined" type="button" class="pick-all" (click)="pickAll(r.resolved.toPick)">
+              {{ words.pickAll }}
+            </button>
+          }
+          <ul class="issues to-pick">
+            @for (l of r.resolved.toPick; track $index; let i = $index) {
+              <li class="warn" [attr.data-pick]="i">
+                <app-icon name="warning" />
+                <span class="grow">
+                  <span [id]="'pick-line-' + i"><strong>Line {{ l.line }}:</strong> {{ l.message }}</span>
+                  <mat-radio-group
+                    class="pick-choices"
+                    [attr.aria-labelledby]="'pick-line-' + i"
+                    [value]="picks().get(i) ?? ''"
+                    (change)="setPick(i, $event.value)"
+                  >
+                    @for (c of l.suggestions; track c.cardKey) {
+                      <mat-radio-button [value]="c.cardKey">
+                        {{ c.displayName }}
+                        @if (c.preselected) {
+                          <span class="best-match">({{ words.bestMatch }})</span>
+                        }
+                      </mat-radio-button>
+                    }
+                    <mat-radio-button value="" class="leave-out">{{ words.leaveOut }}</mat-radio-button>
+                  </mat-radio-group>
+                  @if (l.more) {
+                    <span class="more-cards">{{ words.more(l.more) }}</span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
         }
         @if (r.resolved.leftOut.length) {
           <p class="note">{{ words.leftOut }}</p>
@@ -190,7 +248,7 @@ export function hasFiles(event: DragEvent): boolean {
             }
           </ul>
         }
-        @if (r.resolved.cardCount) {
+        @if (counted.cardCount) {
           <mat-radio-group
             class="modes"
             [attr.aria-label]="words.modeLabel"
@@ -222,7 +280,7 @@ export function hasFiles(event: DragEvent): boolean {
       <mat-dialog-actions align="end">
         <button matButton type="button" class="back" (click)="back()">{{ words.back }}</button>
         <button matButton type="button" mat-dialog-close>Cancel</button>
-        @if (r.resolved.cardCount) {
+        @if (withPicks()?.cardCount) {
           <button
             matButton="filled"
             type="button"
@@ -350,6 +408,18 @@ export class ImportDialog {
   protected readonly maxIssues = MAX_ISSUES_SHOWN;
   /** The review step (Owned Cards Import): set by Continue once the list is resolved. */
   protected readonly review = signal<PreparedOk | null>(null);
+  /** H-272 (IMP-027): the user's picks on the review's `toPick` lines (index → card); a new review starts empty. */
+  protected readonly picks = signal<ReadonlyMap<number, CardKey>>(new Map());
+  /** The review's import with the picks counted: what the Ready line shows and the commit writes. */
+  protected readonly withPicks = computed(() => {
+    const r = this.review();
+    return r ? applyPicks(r.resolved, this.picks()) : null;
+  });
+  /** IMP-028: "Use all best matches" while a line with a pre-selected suggestion has no pick. */
+  protected readonly canPickAll = computed(() => {
+    const picks = this.picks();
+    return (this.review()?.resolved.toPick ?? []).some((l, i) => !picks.has(i) && l.suggestions.some((s) => s.preselected));
+  });
   /** The Deck Import review step (H-253): set by Continue once the list is resolved. */
   protected readonly deckReview = signal<PreparedDeck | null>(null);
   private readonly deckReviewStep = viewChild(DeckReview);
@@ -482,6 +552,7 @@ export class ImportDialog {
       if (prepared.status === 'error') this.submitError.set(prepared.message);
       else {
         this.submitError.set(null);
+        this.picks.set(new Map());
         this.review.set(prepared);
         // H-469: the Continue button is gone; focus the review's first heading, not <body>.
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), {
@@ -493,8 +564,27 @@ export class ImportDialog {
     }
   }
 
-  protected readyText(r: PreparedOk): string {
-    return REVIEW_TEXT.ready(r.resolved.copies, r.resolved.cardCount);
+  protected readyText(r: { readonly copies: number; readonly cardCount: number }): string {
+    return REVIEW_TEXT.ready(r.copies, r.cardCount);
+  }
+
+  /** IMP-027: the user picks a card for a line, or "Leave it out" (`''`) takes the pick back. Same pick twice: no change. */
+  protected setPick(index: number, cardKey: CardKey | ''): void {
+    if (this.busy() || (this.picks().get(index) ?? '') === cardKey) return;
+    const next = new Map(this.picks());
+    if (cardKey) next.set(index, cardKey);
+    else next.delete(index);
+    this.picks.set(next);
+  }
+
+  /** IMP-028 "Accept all pre-selected": one explicit action; picks already made are kept. */
+  protected pickAll(toPick: readonly PickLine[]): void {
+    if (this.busy()) return;
+    this.picks.set(pickAllPreselected(toPick, this.picks()));
+    // The button leaves; keep focus in the pick list, not on <body>.
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pick-heading')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** DECK-003: Continue resolves the list; nothing is written. */
@@ -549,6 +639,7 @@ export class ImportDialog {
     const step = this.deckReviewStep();
     if (deck && step) this.leftReview = { prepared: deck, answers: step.answers() };
     this.review.set(null);
+    this.picks.set(new Map());
     this.deckReview.set(null);
     this.submitError.set(null);
     // H-450: back on the list step, focus the Card list the user came back to fix.
@@ -567,7 +658,9 @@ export class ImportDialog {
     if (mode === 'add') this.busy.set(true);
     this.submitError.set(null);
     try {
-      const out = await committer.commit(r, mode, { confirmed: () => this.busy.set(true) });
+      // H-272: the picked lines count (IMP-027); unpicked ones stay out.
+      const prepared: PreparedOk = { ...r, resolved: applyPicks(r.resolved, this.picks()) };
+      const out = await committer.commit(prepared, mode, { confirmed: () => this.busy.set(true) });
       if (out.status === 'written') this.dialogRef.close('committed');
       else if (out.status === 'error') this.submitError.set(out.message);
     } finally {

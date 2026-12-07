@@ -199,17 +199,17 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
   it('IMP-049 / IMP-027: Continue shows what matched, the lines left out, and Add as the default; Back keeps the text', async () => {
     const commit = vi.fn();
     const { f } = withCommitter(commit);
-    type(f, '3 Lightning Rush\n2 Gust\n1 Gost');
+    type(f, '3 Lightning Rush\n2 Gust\n1 Nothing Like It');
     click(f, 'Continue');
     await settle(f);
     expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('Ready: 5 copies of 2 cards.');
-    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 3: No card named "Gost" in the card data.');
+    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 3: No card named "Nothing Like It" in the card data.');
     const radios = el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(radios[0].checked).toBe(true);
     expect(el(f).textContent).toContain('Add cards');
     click(f, 'Back');
     await settle(f);
-    expect(textarea(f).value).toBe('3 Lightning Rush\n2 Gust\n1 Gost');
+    expect(textarea(f).value).toBe('3 Lightning Rush\n2 Gust\n1 Nothing Like It');
     expect(commit).not.toHaveBeenCalled();
   });
 
@@ -350,6 +350,177 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     await settle(f);
     expect(alert(f)).toContain('None of these lines match a card.');
     expect(el(f).textContent).not.toContain('Add cards');
+  });
+});
+
+describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, IMP-068)', () => {
+  /** Lightning Rush at RAD 001/167, Kennen ×2, Gust. */
+  function pickCatalog() {
+    const c = makeCatalog(['Lightning Rush', 'Hextech Ray', 'Gust', 'Kennen, Heart of the Tempest', 'Kennen, Storm of Shuriken']);
+    c.printings = {
+      p_lr_001: {
+        printingId: 'p_lr_001',
+        cardKey: 'lightning rush',
+        setCode: 'RAD',
+        collectorNumber: '001/167',
+        publicCode: null,
+        rarity: null,
+        variant: { kind: 'unknown', label: null, evidence: null },
+        art: { thumbnailUrl: null, fullUrl: null, artist: null },
+      },
+    };
+    return c;
+  }
+  function open(commit: ImportCommitter['commit'] = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' })) {
+    const catalog = pickCatalog();
+    const close = vi.fn();
+    const committer: ImportCommitter = {
+      prepare: async (r) => ({ status: 'ok', resolved: resolveCollectionImport(r, catalog), catalog }),
+      commit,
+    };
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close, commit };
+  }
+  const buttonNamed = (f: Fixture, label: string) =>
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label);
+  async function continueWith(f: Fixture, text: string) {
+    type(f, text);
+    buttonNamed(f, 'Continue')!.click();
+    await settle(f);
+  }
+  /** The radio inputs of pick line `i`, by their label text. */
+  const choices = (f: Fixture, i: number) =>
+    Array.from(el(f).querySelectorAll<HTMLElement>(`li[data-pick="${i}"] mat-radio-button`)).map((b) => ({
+      label: b.textContent!.replace(/\s+/g, ' ').trim(),
+      input: b.querySelector<HTMLInputElement>('input[type="radio"]')!,
+    }));
+  async function choose(f: Fixture, i: number, label: string) {
+    choices(f, i)
+      .find((c) => c.label.startsWith(label))!
+      .input.click();
+    await settle(f);
+  }
+  const ready = (f: Fixture) => el(f).querySelector('.totals')!.textContent!.trim();
+
+  it('AC 5 / IMP-026 / IMP-027 / IMP-028: a typo lists its best match, nothing counts until it is picked, then Add imports it', async () => {
+    const { f, close, commit } = open();
+    await continueWith(f, '3 Lightnig Rush');
+    const line = el(f).querySelector('li[data-pick="0"]')!;
+    expect(line.textContent).toContain('Line 1: No card is named "Lightnig Rush". Pick the card you meant.');
+    expect(choices(f, 0).map((c) => c.label)).toEqual(['Lightning Rush (best match)', 'Leave it out']);
+    // pre-selected is a mark, not a pick (IMP-027): "Leave it out" is checked and nothing is counted
+    expect(choices(f, 0)[1].input.checked).toBe(true);
+    expect(ready(f)).toBe('Nothing to add yet. Pick a card for a line below.');
+    expect(buttonNamed(f, 'Add cards')).toBeUndefined();
+    await choose(f, 0, 'Lightning Rush');
+    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const [prepared, mode] = vi.mocked(commit).mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.resolved.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: {} } });
+    expect(close).toHaveBeenCalledWith('committed');
+  });
+
+  it('IMP-027: "Leave it out" takes a pick back (removal); choosing the same card twice counts once', async () => {
+    const { f, commit } = open();
+    await continueWith(f, '1 Gust\n3 Lightnig Rush');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    await choose(f, 0, 'Lightning Rush');
+    await choose(f, 0, 'Lightning Rush'); // double press
+    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    await choose(f, 0, 'Leave it out');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(vi.mocked(commit).mock.calls[0][0].resolved.cards).toEqual({ gust: { quantity: 1, byPrinting: {} } });
+  });
+
+  it('IMP-028: "Use all best matches" picks every pre-selected suggestion in one action, keeps other picks, then goes away', async () => {
+    const { f } = open();
+    await continueWith(f, '3 Lightnig Rush\n2 Hextek Rai\n1 Hextech Rayy');
+    expect(choices(f, 1).map((c) => c.label)).toEqual(['Hextech Ray', 'Leave it out']); // low: never marked
+    buttonNamed(f, 'Use all best matches')!.click();
+    await settle(f);
+    expect(choices(f, 0)[0].input.checked).toBe(true);
+    expect(choices(f, 1)[1].input.checked).toBe(true); // the low one is not picked
+    expect(choices(f, 2)[0].input.checked).toBe(true);
+    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
+    expect(document.activeElement?.classList.contains('pick-heading')).toBe(true);
+  });
+
+  it('AC 7 / IMP-029: Kennen lists both Kennen cards, none marked; the group is named by its line', async () => {
+    const { f } = open();
+    await continueWith(f, '1 Kennen');
+    expect(choices(f, 0).map((c) => c.label)).toEqual([
+      'Kennen, Heart of the Tempest',
+      'Kennen, Storm of Shuriken',
+      'Leave it out',
+    ]);
+    const group = el(f).querySelector('li[data-pick="0"] mat-radio-group')!;
+    const label = el(f).querySelector(`#${group.getAttribute('aria-labelledby')}`)!.textContent!;
+    expect(label).toContain('Line 1: "Kennen" matches more than one card. Pick one.');
+    expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
+    await choose(f, 0, 'Kennen, Storm of Shuriken');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+  });
+
+  it('AC 31 / IMP-068 (b): code and name disagree; picking the code\'s card commits its printing', async () => {
+    const { f, commit } = open();
+    await continueWith(f, '3 Hextech Ray RAD 001/167');
+    expect(el(f).querySelector('li[data-pick="0"]')!.textContent).toContain(
+      'RAD 001/167 is Lightning Rush, but the line says Hextech Ray. Pick one.',
+    );
+    expect(choices(f, 0).map((c) => c.label)).toEqual(['Lightning Rush', 'Hextech Ray', 'Leave it out']);
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(vi.mocked(commit).mock.calls[0][0].resolved.cards).toEqual({
+      'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } },
+    });
+  });
+
+  it('AC 8 / IMP-030: an unknown card has no choices and stays in the left-out list', async () => {
+    const { f } = open();
+    await continueWith(f, '1 Gust\n2 Totally Fake Card');
+    expect(el(f).querySelector('.to-pick')).toBeNull();
+    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 2: No card named "Totally Fake Card" in the card data.');
+  });
+
+  it('IMP-027: Back drops the picks; the next review starts with nothing picked', async () => {
+    const { f } = open();
+    await continueWith(f, '3 Lightnig Rush');
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Back')!.click();
+    await settle(f);
+    buttonNamed(f, 'Continue')!.click();
+    await settle(f);
+    expect(choices(f, 0)[1].input.checked).toBe(true);
+    expect(ready(f)).toBe('Nothing to add yet. Pick a card for a line below.');
+  });
+
+  it('IMP-072: while the commit runs a pick change does nothing', async () => {
+    let release!: () => void;
+    const commit = vi.fn<ImportCommitter['commit']>(() => new Promise((r) => (release = () => r({ status: 'written' }))));
+    const { f } = open(commit);
+    await continueWith(f, '3 Lightnig Rush');
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    await choose(f, 0, 'Leave it out');
+    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    release();
+    await settle(f);
   });
 });
 

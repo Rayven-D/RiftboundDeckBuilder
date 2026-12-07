@@ -17,7 +17,7 @@
           [attr.aria-label]="text.tradeWith(name())"
           [attr.aria-disabled]="sync.online() ? null : 'true'"
           [attr.title]="sync.online() ? null : text.offline"
-          ><app-icon name="swap_horiz" /><span class="trade-label">{{ text.tradeWith(name()) }}</span></a
+          ><app-icon matButtonIcon name="swap_horiz" /><span class="trade-label">{{ text.tradeWith(name()) }}</span></a
         >
         <button matIconButton type="button" class="more" [matMenuTriggerFor]="moreMenu" [attr.aria-label]="text.more(name())">
           <app-icon name="more_vert" />
@@ -92,11 +92,14 @@
   }
 } @else {
   <!-- FRND-001: Collection · Decks · Wishlist, route links like the Friends | Trades track. -->
-  <nav class="friend-tabs" aria-label="{{ text.sections }}">
-    <a class="friend-tab" [routerLink]="['/friends', uid(), 'collection']" [class.active]="navSection() === 'collection'" [attr.aria-current]="navSection() === 'collection' ? 'page' : null">{{ text.collection }}</a>
-    <a class="friend-tab" [routerLink]="['/friends', uid(), 'decks']" [class.active]="navSection() === 'decks'" [attr.aria-current]="navSection() === 'decks' ? 'page' : null">{{ text.decks }}</a>
-    <a class="friend-tab" [routerLink]="['/friends', uid(), 'wishlist']" [class.active]="navSection() === 'wishlist'" [attr.aria-current]="navSection() === 'wishlist' ? 'page' : null">{{ text.wishlist }}</a>
-  </nav>
+  @if (section() !== 'deck') {
+    <!-- H-919: a deck page drops the sub-nav; the back link and the breadcrumb cover it. -->
+    <nav class="friend-tabs" aria-label="{{ text.sections }}">
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'collection']" [class.active]="navSection() === 'collection'" [attr.aria-current]="navSection() === 'collection' ? 'page' : null">{{ text.collection }}</a>
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'decks']" [class.active]="navSection() === 'decks'" [attr.aria-current]="navSection() === 'decks' ? 'page' : null">{{ text.decks }}</a>
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'wishlist']" [class.active]="navSection() === 'wishlist'" [attr.aria-current]="navSection() === 'wishlist' ? 'page' : null">{{ text.wishlist }}</a>
+    </nav>
+  }
 
   @if (state().error === 'failed') {
     <div class="load-failed" role="alert">

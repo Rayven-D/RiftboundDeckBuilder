@@ -69,8 +69,8 @@ export interface FriendWishRow {
       <ng-container dialogActions>
         <button matButton type="button" mat-dialog-close>Close</button>
         @if (r.offer) {
-          <a matButton="filled" [routerLink]="tradeNew" [queryParams]="r.offer" [attr.aria-label]="r.offerLabel" mat-dialog-close
-            ><app-icon name="swap_horiz" />{{ trade }}</a
+          <a matButton="filled" [routerLink]="tradeNew" [queryParams]="r.offer" [aria-label]="r.offerLabel" mat-dialog-close
+            ><app-icon matButtonIcon name="swap_horiz" />{{ trade }}</a
           >
         }
       </ng-container>

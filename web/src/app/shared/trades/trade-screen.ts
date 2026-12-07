@@ -257,6 +257,16 @@ export function draftTotals(d: TradeDraft): string {
   return `You give ${copiesOf(o.sending)} · You get ${copiesOf(o.receiving)}${kind ? ` (${kind})` : ''}`;
 }
 
+/**
+ * H-912 (TRADE-016's totals on the trade page's bar): "You give a · You get b" from the viewer's side, with "(gift)" /
+ * "(one-sided)" as on the trade screen; the status stays in the meta line under the title.
+ */
+export function tradeTotals(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): string {
+  const v = viewerSides(trade, me);
+  const kind = kindOf(trade.emptySide);
+  return `You give ${copiesOf(v.give)} · You get ${copiesOf(v.get)}${kind ? ` (${kind})` : ''}`;
+}
+
 /** The "changed" / "new" tag of a counter's line against the offer it answers (TRADE-019; text, not colour). */
 export function lineTag(original: readonly TradeLine[], l: TradeLine): 'changed' | 'new' | null {
   const o = original.find((x) => sameKey(x, l.cardKey, l.copyKey));

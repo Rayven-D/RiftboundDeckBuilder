@@ -355,6 +355,25 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
   });
 
+  it('H-906 History: a round with lines shows an expand_more chevron at the end of its 44 px summary; a compacted round has none; the summary toggles the round', async () => {
+    const t0 = ac5();
+    const compacted: TradeRow = { ...t0, history: [{ revision: 1, by: 'uA', action: 'proposed', at: 1_000, emptySide: 'none' }, t0.history[1]] };
+    const t = await open(compacted, 'uA');
+    const items = Array.from(root(t.h).querySelectorAll<HTMLElement>('.rounds > li'));
+    const summary = items[0].querySelector<HTMLElement>('summary')!;
+    const chevron = summary.querySelector('app-icon.chevron')!;
+    expect(chevron.getAttribute('name')).toBe('expand_more');
+    expect(summary.lastElementChild).toBe(chevron);
+    expect(chevron.getAttribute('aria-hidden')).toBe('true');
+    expect(items[1].querySelector('details, .chevron')).toBeNull();
+    const details = items[0].querySelector('details')!;
+    expect(details.open).toBe(false);
+    summary.click(); // what Enter / Space on a focused <summary> does (the browser's own activation; the e2e presses the keys)
+    expect(details.open).toBe(true);
+    summary.click();
+    expect(details.open).toBe(false);
+  });
+
   it('TRADE-112 / AC 22 History newest first ("Round 2 · Bea countered", "Round 1 · You proposed"); a compacted round reads "Offer details not kept"', async () => {
     const t0 = ac5();
     const compacted: TradeRow = { ...t0, history: [{ revision: 1, by: 'uA', action: 'proposed', at: 1_000, emptySide: 'none' }, t0.history[1]] };
@@ -388,10 +407,61 @@ describe('SPEC-019 the trade page (H-834)', () => {
     });
     expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('Accepted');
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
-    expect(Array.from(root(t.h).querySelectorAll('.receipt p')).map(txt)).toEqual([
+    expect(Array.from(root(t.h).querySelectorAll('.taken, .receipt')).map(txt)).toEqual([
       'Taken from: Card Inbox 1, Trade binder 1, Main binder 1, Jinx Aggro 1',
       'Added to Card Inbox',
     ]);
+  });
+
+  it('H-913 / TRADE-114 the accepted trade\'s "Added to Card Inbox" sits in the Receiving panel, under its lines, as an inbox-icon link to /collection?in=none (and "Taken from" under Sending)', async () => {
+    const accepted = { ...ac5(), status: 'accepted' as const, awaiting: null, closedAt: 5_000, history: [...ac5().history, { revision: 2, by: 'uA', action: 'accepted' as const, at: 5_000 }] };
+    const t = await open(accepted, 'uA', {
+      prepare: ({ trades }) =>
+        trades.receipts.set('tradeAC2', {
+          tradeId: 'tradeAC2', revision: 2, stamp: 5_000,
+          sent: [line(ION, 'OGN-012', 4)], received: [line(RUSH, 'OGN-030', 1)],
+          taken: [{ place: { kind: 'none' }, cardKey: ION, copyKey: 'OGN-012', count: 1 }],
+          wishlistRemoved: 0, decksShort: [],
+        }),
+    });
+    const [sending, receiving] = columns(t);
+    const inbox = receiving.querySelector<HTMLAnchorElement>('.receipt-inbox a')!;
+    expect(txt(inbox)).toBe('Added to Card Inbox');
+    expect(inbox.querySelector('app-icon')!.getAttribute('name')).toBe('inbox');
+    expect(inbox.getAttribute('href')).toBe('/collection?in=none');
+    // Under the Receiving lines: the last thing in the panel, after the line list.
+    expect(receiving.lastElementChild).toBe(inbox.parentElement);
+    expect(receiving.querySelector('.lines')!.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(txt(sending.querySelector('.taken'))).toBe('Taken from: Card Inbox 1');
+    expect(root(t.h).querySelectorAll('.receipt').length).toBe(1); // the e2e's `.receipt` check finds just this one
+    // Nothing floats between the panels and History any more.
+    expect(root(t.h).querySelector(':scope > .receipt, .columns + .receipt')).toBeNull();
+    inbox.click();
+    await settle(t.h);
+    expect(TestBed.inject(Router).url).toBe('/collection?in=none');
+  });
+
+  it('H-912 / TRADE-016 waiting for me: "Waiting for you" shows once (the meta line); the bar shows "You give 1 · You get 2" from my side', async () => {
+    const t = await open(ac2(), 'uB');
+    expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('Waiting for you');
+    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 1 · You get 2');
+    expect((txt(root(t.h)).match(/Waiting for you/g) ?? []).length).toBe(1);
+  });
+
+  it('H-912 the proposer\'s bar shows the totals from his side ("You give 2 · You get 1"), and a gift adds "(gift)"', async () => {
+    const t = await open(ac2(), 'uA');
+    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 2 · You get 1');
+    expect(txt(root(t.h).querySelector('.trade-bar'))).not.toContain('Waiting for Bea');
+    TestBed.resetTestingModule();
+    clearOverlay();
+    const g = await open(gift(), 'uB');
+    expect(txt(root(g.h).querySelector('.trade-bar .totals'))).toBe('You give 0 · You get 1 (gift)');
+  });
+
+  it('H-905 Decline, the alert\'s Decline and Cancel trade carry the danger-text class (the outlined label colour token is set on it)', async () => {
+    const t = await open(ac2(), 'uB');
+    expect(root(t.h).querySelector('.bar-actions .decline')!.classList).toContain('danger-text');
+    expect(root(t.h).querySelector('.bar-actions .counter')!.classList).not.toContain('danger-text');
   });
 
   it('TRADE-005 / TRADE-060 (4) /friends/trades/<id> for a trade I can\'t read: "Trade not found" with Back to Trades', async () => {

@@ -71,6 +71,11 @@
       } @else {
         <ng-container *ngTemplateOutlet="readLines; context: { lines: giveLines() }" />
       }
+      @if (taken(); as tk) {
+        <!-- TRADE-114 (my own places only); H-913: under the Sending lines, as the inbox line sits under Receiving.
+             Default, proposed (builder): neither H-913 nor TRADE-114 places this line; RJ may move it. -->
+        <p class="taken">{{ tk }}</p>
+      }
     </section>
     <section class="column" aria-labelledby="receiving-heading">
       <div class="column-head">
@@ -81,25 +86,20 @@
       } @else {
         <ng-container *ngTemplateOutlet="readLines; context: { lines: getLines() }" />
       }
+      @if (receipt()?.received?.length) {
+        <!-- TRADE-114 / H-913: where my copies went, under the Receiving lines, as a link to Card Inbox. -->
+        <p class="receipt receipt-inbox">
+          <a routerLink="/collection" [queryParams]="{ in: 'none' }"><app-icon name="inbox" />{{ text.addedToInbox }}</a>
+        </p>
+      }
     </section>
   </div>
-
-  @if (taken() || receipt()?.received?.length) {
-    <!-- TRADE-114: my own places only. -->
-    <div class="receipt">
-      @if (taken(); as tk) {
-        <p>{{ tk }}</p>
-      }
-      @if (receipt()?.received?.length) {
-        <p>{{ text.addedToInbox }}</p>
-      }
-    </div>
-  }
 
   @if (awaitingMe() || proposerMe()) {
     <div class="trade-bar">
       <div class="bar-row">
-        <span class="totals">{{ status() }}</span>
+        <!-- H-912: the totals from the viewer's side; the status is in the meta line only. -->
+        <span class="totals">{{ totals() }}</span>
         <span class="bar-actions">
           @if (awaitingMe()) {
             <button matButton="outlined" type="button" class="decline danger-text" [disabled]="blocked()" disabledInteractive (click)="decline()">
@@ -144,6 +144,8 @@
                     <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
                   }
                   <time [attr.datetime]="iso(r.at)">{{ date(r.at) }}</time>
+                  <!-- H-906: the expand cue (summary is flex, so the native marker is gone). -->
+                  <app-icon name="expand_more" class="chevron" />
                 </summary>
                 <p class="round-side">
                   <strong>{{ r.sendsLabel }}:</strong> {{ r.sends.length ? linesText(r.sends) : text.nothing }}

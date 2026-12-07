@@ -222,6 +222,41 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expectReadOnly(e);
   });
 
+  it('H-902 the place rail links stay in the friend space; a click changes the address (a history entry), Master collection returns', async () => {
+    const h = await setup('/friends/uB/collection');
+    const links = Array.from(el(h).querySelectorAll('a.place-link')) as HTMLAnchorElement[];
+    expect(links.length).toBeGreaterThan(1);
+    for (const a of links) expect(a.getAttribute('href')!.startsWith('/friends/uB/collection')).toBe(true);
+    const inbox = links.find((a) => a.getAttribute('href') === '/friends/uB/collection?in=none')!;
+    expect(inbox).toBeTruthy();
+    inbox.click();
+    await settle(h);
+    expect(TestBed.inject(Router).url).toBe('/friends/uB/collection?in=none');
+    expect(txt(el(h).querySelector('.place-heading'))).toBe('Card Inbox');
+    (links.find((a) => a.getAttribute('href') === '/friends/uB/collection') as HTMLAnchorElement).click();
+    await settle(h);
+    expect(TestBed.inject(Router).url).toBe('/friends/uB/collection');
+    expect(txt(el(h).querySelector('.place-heading'))).toBe('Master collection');
+  });
+
+  it('H-919 a friend deck page has no Collection | Decks | Wishlist sub-nav; the name, Trade and the back link stay', async () => {
+    const h = await setup(`/friends/uB/decks/${DECK}`);
+    const e = el(h);
+    expect(e.querySelector('.friend-tabs')).toBeNull();
+    expect(txt(e.querySelector('h1'))).toContain('Zoë');
+    expect(e.querySelector('a.trade')?.getAttribute('href')).toBe('/friends/trades/new?with=uB');
+    expect(e.textContent).toContain("Zoë's decks");
+  });
+
+  it('H-904 the wishlist details panel Trade link is named "Trade: offer <card> to <friend>" too (WCAG 2.5.3)', async () => {
+    const h = await setup('/friends/uB/wishlist', { mine: true });
+    (el(h).querySelector('.wish-cell app-wishlist-tile button') as HTMLButtonElement).click();
+    await settle(h);
+    const link = overlay()!.querySelector('a[href*="/friends/trades/new"]')!;
+    expect(txt(link)).toBe('Trade');
+    expect(link.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)} to Zoë`);
+  });
+
   it('FRND-054 / FRND-058 the card dialog is read-only: Where Zoë\'s copies are, a locked row, no Move; Ask only for a sendable copy', async () => {
     const h = await setup('/friends/uB/collection', { mine: true });
     const tileOf = (k: string) =>
@@ -234,7 +269,8 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(dlg.textContent).not.toContain('Decks that need this card');
     const ask = dlg.querySelector('a.ask') as HTMLAnchorElement;
     expect(ask.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&ask=${encodeURIComponent(pA)}`);
-    expect(ask.textContent).toContain('Ask for this card');
+    expect(ask.textContent).toContain('Ask Zoë for this card');
+    expect(ask.getAttribute('aria-label')!.startsWith('Ask Zoë for this card')).toBe(true);
     expect(dlg.querySelector('a.deck-link')?.getAttribute('href')).toBe(`/friends/uB/decks/${DECK}`);
     expectReadOnly(dlg);
     (dlg.querySelector('.close-button') as HTMLButtonElement).click();
@@ -365,6 +401,10 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(tiles[0].querySelector('a')?.getAttribute('href')).toBe(`/friends/uB/decks/${DECK}`);
     expect(txt(tiles[0].querySelector('.hidden-cards'))).toBe('2 cards hidden');
     expect(tiles[1].querySelector('.hidden-cards')).toBeNull();
+    // FRND-053 (b) / AC 11 (H-931): the legality line is replaced, never "Not legal in Standard today" or "Not fully checked".
+    expect(txt(tiles[0].querySelector('.legality'))).toBe('Legality not shown: 2 cards hidden');
+    expect(txt(tiles[0])).not.toMatch(/Not legal|Not fully checked/);
+    expect(txt(tiles[1])).not.toContain('Legality not shown');
     expect(txt(tiles[1])).toContain('Locked');
     expect(e.querySelector('.updated')).toBeNull();
     expect(e.querySelector('.source')).toBeNull();
@@ -376,6 +416,9 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const e = el(h);
     expect(txt(e.querySelector('.deck-name'))).toBe('Open Deck');
     expect(txt(e.querySelector('.hidden-cards'))).toBe('2 cards hidden');
+    // FRND-053 (b) / AC 11 (H-931): the legality line of the detail.
+    expect(txt(e.querySelector('.deck-meta'))).toContain('Legality not shown: 2 cards hidden');
+    expect(txt(e.querySelector('.deck-meta'))).not.toMatch(/Not legal|Not fully checked/);
     expect(txt(e.querySelector('.deck-copies'))).toContain('2 of 3 copies');
     expect(e.querySelectorAll('app-card-tile')).toHaveLength(1);
     expect(e.textContent).not.toContain(nameOf(kD));
@@ -529,7 +572,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(txt(cells[0].querySelector('.owned-chip'))).toBe('2 Owned by you');
     const trade = cells[0].querySelector('a.trade');
     expect(trade?.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&printing=${encodeURIComponent(pA)}&count=2`);
-    expect(trade?.getAttribute('aria-label')).toBe(`Offer ${nameOf(kA)} to Zoë`);
+    expect(trade?.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)} to Zoë`);
     expect(cells[1].querySelector('.owned-chip')).toBeNull();
     expect(cells[1].querySelector('a.trade')).toBeNull();
     expect(el(h).querySelector('app-needed-for-chip')).toBeNull();

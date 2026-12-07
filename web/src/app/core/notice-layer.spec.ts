@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NoticeLayer, raiseNotices } from './notice-layer';
+import { NOTICE_CLEAR_CLASS, NOTICE_CLEAR_VAR, NoticeLayer, noticeClearance, placeNotices, raiseNotices } from './notice-layer';
 
 @Component({ template: '<input aria-label="Field" />' })
 class FieldDialog {}
@@ -82,5 +82,97 @@ describe('H-189 notices above dialogs (raiseNotices, NoticeLayer)', () => {
     (document.activeElement as HTMLElement | null)?.blur(); // the notice closing drops focus to the page
     await new Promise((r) => setTimeout(r, 20));
     expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('SYNC-161 (c) / H-901 / H-933 / H-936 a notice never covers any control of an open dialog (noticeClearance, placeNotices)', () => {
+  const rect = (top: number, height: number, left = 0, width = 400) =>
+    ({ top, bottom: top + height, height, left, right: left + width, width, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+  afterEach(() => {
+    document.querySelectorAll('.h901').forEach((n) => n.remove());
+    placeNotices(document);
+  });
+
+  /** A dialog in its overlay wrapper; the surface's box is (surfaceTop, height). */
+  function dialog(surfaceTop: number, height = 600): { wrapper: HTMLElement; container: HTMLElement } {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'h901 cdk-global-overlay-wrapper';
+    wrapper.innerHTML = '<div class="cdk-overlay-pane"><mat-dialog-container><div class="mat-mdc-dialog-surface"><div class="head"><button aria-label="Close"></button></div><button>Move…</button></div></mat-dialog-container></div>';
+    document.body.appendChild(wrapper);
+    wrapper.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!.getBoundingClientRect = () => rect(surfaceTop, height);
+    return { wrapper, container: wrapper.querySelector<HTMLElement>('mat-dialog-container')! };
+  }
+
+  /** A notice at its usual place: top 64, 70 px tall (390: "Couldn't sync."). */
+  function notice(top = 64, height = 70): void {
+    const host = document.createElement('div');
+    host.className = 'h901';
+    host.innerHTML = '<mat-snack-bar-container></mat-snack-bar-container>';
+    document.body.appendChild(host);
+    (host.firstElementChild as HTMLElement).getBoundingClientRect = () => rect(top, height);
+  }
+
+  it('SYNC-161 (c) no dialog open: nothing changes (no class, no custom property anywhere)', () => {
+    notice();
+    placeNotices(document);
+    expect(document.querySelector('.notice-clear')).toBeNull();
+  });
+
+  it('SYNC-161 (c) a full-height sheet under the notice (390: surface 12–844, notice 64–134): the dialog starts below the notice (142 px), so no control of its head or scrolling body can sit under it', () => {
+    const { wrapper } = dialog(12, 832);
+    notice();
+    placeNotices(document);
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(true);
+    expect(wrapper.style.getPropertyValue(NOTICE_CLEAR_VAR)).toBe('142px');
+  });
+
+  it('SYNC-161 (c) / H-933 a centred confirm well below the notice: nothing moves', () => {
+    const { wrapper } = dialog(380, 200);
+    notice();
+    placeNotices(document);
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(false);
+    expect(wrapper.style.getPropertyValue(NOTICE_CLEAR_VAR)).toBe('');
+  });
+
+  it('SYNC-161 (c) noticeClearance: below the lowest overlapping notice plus the 8 px gap; a notice off to one side or none: null', () => {
+    expect(noticeClearance(rect(37, 800), [rect(64, 56), rect(124, 40)])).toBe(172);
+    expect(noticeClearance(rect(37, 800), [rect(64, 56, 500, 300)])).toBeNull();
+    expect(noticeClearance(rect(37, 800), [])).toBeNull();
+  });
+
+  it('SYNC-161 (c) a dialog still running its open animation is not measured; once open it is', () => {
+    const { wrapper, container } = dialog(12, 832);
+    notice();
+    container.classList.add('mdc-dialog--opening');
+    placeNotices(document);
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(false);
+    container.classList.remove('mdc-dialog--opening');
+    placeNotices(document);
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(true);
+  });
+
+  it('SYNC-161 (c) two dialogs: only the topmost one makes room; when the notice goes, the room goes too', () => {
+    const below = dialog(12, 832);
+    const top = dialog(12, 832);
+    notice();
+    placeNotices(document);
+    expect(top.wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(true);
+    expect(below.wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(false);
+    document.querySelectorAll('mat-snack-bar-container').forEach((n) => n.parentElement!.remove());
+    placeNotices(document);
+    expect(document.querySelector('.notice-clear')).toBeNull();
+  });
+
+  it('SYNC-161 (c) NoticeLayer measures after a real dialog opens and leaves nothing behind after it closes', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+    TestBed.inject(NoticeLayer);
+    const ref = TestBed.inject(MatDialog).open(FieldDialog);
+    await new Promise((r) => setTimeout(r));
+    const wrapper = document.querySelector<HTMLElement>('mat-dialog-container')!.closest<HTMLElement>('.cdk-global-overlay-wrapper')!;
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(false); // jsdom: no notice, no layout
+    wrapper.classList.add(NOTICE_CLEAR_CLASS); // stale: measured again when it closes
+    ref.close();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector('.notice-clear')).toBeNull();
   });
 });

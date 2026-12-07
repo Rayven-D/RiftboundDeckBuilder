@@ -38,6 +38,7 @@ import {
   takeSources,
   takenText,
   tradeTitle,
+  tradeTotals,
   viewerEmpty,
 } from '../../shared/trades/trade-screen';
 import {
@@ -151,6 +152,11 @@ export class TradeDetailPage {
   protected readonly status = computed(() => {
     const t = this.shown();
     return t ? statusText(t, this.me(), this.name()) : '';
+  });
+  /** H-912: the action bar's totals from the viewer's side (TRADE-016's text). */
+  protected readonly totals = computed(() => {
+    const t = this.shown();
+    return t ? tradeTotals(t, this.me()) : '';
   });
   protected readonly statusIcon = computed(() => {
     const t = this.shown();
