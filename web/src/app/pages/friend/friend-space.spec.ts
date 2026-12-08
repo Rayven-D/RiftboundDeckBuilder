@@ -565,6 +565,33 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(viewCalls()).toBe(2);
   });
 
+  it('H-939 FRND-023 / FRND-091 the friend’s edge goes (their removal or deletion) while the page is open: the cached view is dropped and the page shows FRND-067 (b)', async () => {
+    const h = await setup('/friends/uB/collection');
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await settle(h);
+    expect(el(h).querySelectorAll('app-collection-tile').length).toBeGreaterThan(0);
+    expect(viewCalls()).toBe(1);
+    remote.viewReply = () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' });
+    remote.emitFriends([]); // Zoë removed me, or deleted the account
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+    const e = el(h);
+    expect(e.textContent).toContain("You're no longer friends with this player.");
+    expect(Array.from(e.querySelectorAll('a')).find((a) => txt(a) === 'Back to Friends')?.getAttribute('href')).toBe('/friends');
+    expect(e.querySelector('app-collection-tile')).toBeNull();
+    expect(e.textContent).not.toMatch(/As of /);
+    // Opened again afterwards (another section, then the collection): still FRND-067 (b), never the cached cards.
+    await h.navigateByUrl('/friends/uB/decks');
+    await settle(h);
+    expect(el(h).textContent).toContain("You're no longer friends with this player.");
+    await h.navigateByUrl('/friends');
+    await settle(h);
+    await h.navigateByUrl('/friends/uB/collection');
+    await settle(h);
+    expect(el(h).textContent).toContain("You're no longer friends with this player.");
+    expect(el(h).querySelector('app-collection-tile')).toBeNull();
+  });
+
   it('FRND-055 / FRND-056 / AC 14 wishlist: Want N, "2 Owned by you" and Trade only where the viewer owns a sendable copy', async () => {
     const h = await setup('/friends/uB/wishlist', { mine: true });
     const cells = Array.from(el(h).querySelectorAll('.wish-cell'));
