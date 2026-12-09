@@ -138,7 +138,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
                     </button>
                   }
                 </span>
-                <span class="badge-slot"><app-count-badge [count]="r.wanted" [min]="1" /></span>
+                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [top]="true" /></span>
               </span>
               <span class="name">{{ r.name }}</span>
               @if (!unreadable() && r.blocked; as why) {

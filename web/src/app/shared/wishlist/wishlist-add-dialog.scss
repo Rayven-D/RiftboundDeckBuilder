@@ -72,7 +72,7 @@ app-card-search {
   border-radius: var(--radius-md);
 }
 
-// The ×N count (app-count-badge positions itself top right of this slot) sits above the overlay and never takes a tap.
+// The ×N count (app-count-badge with `top` sits top right of this slot) sits above the overlay and never takes a tap.
 .badge-slot {
   position: absolute;
   inset: 0;

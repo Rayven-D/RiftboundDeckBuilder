@@ -247,7 +247,7 @@ One grid rule for all three: `grid-template-columns: repeat(3, minmax(0, 1fr)); 
 | | Deck detail (OWN-158) | Collection (COLL-123) | Editor results (DECK-147) |
 |---|---|---|---|
 | Art | full tile, `--radius-md`, ownership fill as today | full color | full color (DECK-146) |
-| Top right | `×N` badge (existing count badge) | `×N` badge | `×n` badge |
+| ~~Top right~~ | ~~`×N` badge~~ **moved by H-1200 (RJ 2026-12-09): the badge is at the bottom right of the art on every host (RJ: "Move it to the bottom right"), COLL-125 v0.25.1; nothing at the top right** | — | — |
 | Top left | ban label when banned (OWN-015), small (see below) | — | — |
 | Bottom | ownership chip, short: state icon + "1 of 3" | one-line deck band (COLL-122) | **In deck** badge (bottom-left of the art, §3.5) |
 | Below art | nothing | nothing | **Add** button: full tile width, 44 px tall, outlined, `add` icon only, accessible name unchanged |

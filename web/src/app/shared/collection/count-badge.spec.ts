@@ -1,36 +1,202 @@
+/**
+ * H-1200 (RJ 2026-12-09: "slightly bigger", "Move it to the bottom right"): the one `×N` copy-count badge (SPEC-007 COLL-125) and
+ * how each host stacks it above its bottom overlay. jsdom has no layout, so this checks the component, its rule and
+ * the DOM each host builds; the measured place and size on real card art are in e2e/count-badge-h1200.e2e.ts.
+ */
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import type { OwnershipCard } from '../../core/decks/types';
+import { DeckCardTile } from '../deck-detail/deck-card-tile';
+import { CollectionTile } from './collection-tile';
+import type { CollectionTile as TileModel } from './collection-view';
 import { CountBadge } from './count-badge';
+import { LockBand } from './lock-band';
+import type { DeckBand } from './places-view';
 
 @Component({
   imports: [CountBadge],
-  template: `<app-count-badge [count]="count()" /><app-count-badge class="from1" [count]="count()" [min]="1" />`,
+  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [top]="top()" /></div>`,
 })
-class Host {
-  readonly count = signal(0);
+class BadgeHost {
+  readonly count = signal(3);
+  readonly from = signal(2);
+  readonly bump = signal(false);
+  readonly top = signal(false);
 }
 
-describe('app-count-badge (SPEC-007 COLL-016; SPEC-016 WISH-024, H-978)', () => {
-  const render = (n: number) => {
-    const f = TestBed.createComponent(Host);
-    f.componentInstance.count.set(n);
+const TILE: TileModel = {
+  entryId: 'p:OGN-012',
+  kind: 'printing',
+  cardKey: 'ion arc',
+  name: 'Ion Arc',
+  printingId: 'OGN-012',
+  printingLabel: 'OGN-012',
+  details: null,
+  count: 3,
+  excluded: false,
+  thumbnailUrl: null,
+  fullUrl: null,
+  standIn: false,
+  order: 0,
+};
+
+@Component({
+  imports: [CollectionTile],
+  template: `<app-collection-tile [tile]="tile()" [band]="band()" />`,
+})
+class TileHost {
+  readonly tile = signal<TileModel>(TILE);
+  readonly band = signal<DeckBand | null | undefined>(null);
+}
+
+const RUSH = {
+  cardKey: 'lightning rush',
+  zone: 'main',
+  name: 'Lightning Rush',
+  required: 3,
+  allocated: 2,
+  fill: 2 / 3,
+  state: 'partial',
+  label: '2 of 3 available',
+  banStatus: { status: 'unknown' },
+  card: null,
+  imageUrl: null,
+  flags: [],
+  nameLocked: false,
+} as unknown as OwnershipCard;
+
+@Component({
+  imports: [DeckCardTile],
+  template: `<app-deck-card-tile [card]="card()" />`,
+})
+class DeckTileHost {
+  readonly card = signal<OwnershipCard>(RUSH);
+}
+
+/** A component's own CSS (Angular's compiled styles), whitespace and the custom-property namespace mark removed. */
+const stylesOf = (c: unknown) =>
+  ((c as { ɵcmp: { styles?: string[] } }).ɵcmp.styles ?? []).join('\n').replace(/\s+/g, ' ').replace(/%NS%/g, '');
+const css = () => stylesOf(CountBadge);
+/** The first top-level rule whose selector is exactly `sel` (plus Angular's scoping attribute). */
+const rule = (sel: string) => {
+  const s = css();
+  const m = new RegExp(`(^|[}\\s])${sel.replace('.', '\\.')}(\\[[^\\]]*\\])? \\{([^}]*)\\}`).exec(s);
+  return m ? m[3] : '';
+};
+
+describe('CountBadge (COLL-125)', () => {
+  it('COLL-016 / OWN-040 / SPEC-007 AC 73: ×N from 2 copies, none at 1, the text hidden from assistive technology', () => {
+    const f = TestBed.createComponent(BadgeHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
-    return {
-      plain: el.querySelector('app-count-badge:not(.from1) .badge')?.textContent ?? null,
-      from1: el.querySelector('app-count-badge.from1 .badge')?.textContent ?? null,
-    };
-  };
-
-  it('COLL-016: Collection keeps hiding the badge below 2 (default min)', () => {
-    expect(render(1).plain).toBeNull();
-    expect(render(2).plain).toBe('×2');
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×3');
+    expect(el.querySelector('.badge')!.getAttribute('aria-hidden')).toBe('true');
+    f.componentInstance.count.set(1);
+    f.detectChanges();
+    expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('WISH-024: with min 1 the badge shows from ×1 and stays hidden at 0', () => {
-    expect(render(0).from1).toBeNull();
-    expect(render(1).from1).toBe('×1');
-    expect(render(3).from1).toBe('×3');
+  it('WISH-024: Wishlist Add cards shows the badge from 1 (`from` 1), none at 0, at the top right (`top`)', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.componentInstance.from.set(1);
+    f.componentInstance.top.set(true);
+    f.componentInstance.count.set(0);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.badge')).toBeNull();
+    f.componentInstance.count.set(1);
+    f.detectChanges();
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
+    expect(el.querySelector('.badge')!.classList).toContain('top');
+    expect(css()).toMatch(/\.badge\.top(\[[^\]]*\])? \{ top: var\(--space-1\); bottom: auto; \}/);
+  });
+
+  it('DECK-125 / SPEC-006 AC 68: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.componentInstance.from.set(1);
+    f.componentInstance.count.set(1);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
+    expect(el.querySelector('.badge')!.classList).not.toContain('bump');
+    f.componentInstance.bump.set(true);
+    f.detectChanges();
+    expect(el.querySelector('.badge')!.classList).toContain('bump');
+    f.componentInstance.count.set(0);
+    f.detectChanges();
+    expect(el.querySelector('.badge')).toBeNull();
+  });
+
+  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 73: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
+    const badge = rule('.badge');
+    expect(badge).toContain('right: var(--space-1)');
+    expect(badge).not.toMatch(/inset-inline|margin-inline|\bleft:/);
+    expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))');
+    expect(badge).toContain('height: 24px');
+    expect(badge).toContain('min-width: 32px');
+    expect(badge).toContain('font-size: var(--font-size-sm)');
+    expect(badge).toContain('font-weight: 700');
+    expect(badge).toContain('font-variant-numeric: tabular-nums');
+    expect(badge).toContain('background: var(--color-surface-raised)');
+    expect(badge).not.toMatch(/\btop:|transform/);
+    expect(css().replace(/\s+/g, ' ')).toMatch(/max-width: 40rem\) \{ \.badge[^{]* \{ height: 26px;/);
+    // Only the keyframes scale it, so the bottom-right placement holds while the bump plays.
+    expect(css().match(/transform:/g)).toHaveLength(1);
+    expect(css()).toMatch(/transform: scale\(1\.15\)/);
+    // COLL-125 (d): forced colours unchanged.
+    expect(css().replace(/\s+/g, ' ')).toMatch(/forced-colors: active\) \{ \.badge[^{]* \{ border-color: CanvasText; background: Canvas;/);
+  });
+});
+
+describe('Hosts stack the badge above their bottom overlay (COLL-125 (b))', () => {
+  it('COLL-125 (b) / COLL-122 / SPEC-007 AC 73: a Collection tile with a deck band puts the badge inside the band (4 px above its top edge, any height); without a band it sits on the art', () => {
+    const f = TestBed.createComponent(TileHost);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.band')).toBeNull();
+    const plain = el.querySelector('.frame > app-count-badge .badge');
+    expect(plain!.textContent!.trim()).toBe('×3');
+
+    f.componentInstance.band.set({ copies: 2, decks: ['Jinx Aggro'] });
+    f.detectChanges();
+    expect(el.querySelectorAll('app-count-badge .badge')).toHaveLength(1);
+    expect(el.querySelector('.band app-count-badge .badge')!.textContent!.trim()).toBe('×3');
+    expect(el.querySelector('.frame > app-count-badge')).toBeNull();
+    // The band's lift is its own height (100%), so the badge stacks 4 px above a one- or two-line band.
+    expect(stylesOf(LockBand)).toMatch(/\.band[^{]* \{[^}]*--count-badge-lift: 100%;/);
+
+    // A band with no copies shows nothing, and the badge goes back to the art.
+    f.componentInstance.band.set({ copies: 0, decks: [] });
+    f.detectChanges();
+    expect(el.querySelector('.band')).toBeNull();
+    expect(el.querySelector('.frame > app-count-badge .badge')).not.toBeNull();
+
+    // COLL-016: no badge at 1 copy, with or without a band.
+    f.componentInstance.tile.set({ ...TILE, count: 1 });
+    f.componentInstance.band.set({ copies: 1, decks: ['Jinx Aggro'] });
+    f.detectChanges();
+    expect(el.querySelector('.band')).not.toBeNull();
+    expect(el.querySelector('.badge')).toBeNull();
+  });
+
+  it('OWN-158 (b) / OWN-040 / SPEC-005 AC 91: the Deck detail tile lifts the badge over the compact ownership chip (frame--chip); with ownership unavailable (no chip) it does not', () => {
+    const f = TestBed.createComponent(DeckTileHost);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.frame')!.classList).toContain('frame--chip');
+    expect(el.querySelector('.frame app-count-badge .badge')!.textContent!.trim()).toBe('×3');
+    expect(el.querySelector('.compact-chip')).not.toBeNull();
+    // Chip 20 px tall, 4 px in: lift 24 px, so the badge's bottom edge is 28 px up at 40rem and below (the chip shows only there).
+    expect(stylesOf(DeckCardTile)).toMatch(/max-width: 40rem\) \{.*\.frame--chip[^{]* \{ --count-badge-lift: 24px; \}/);
+
+    f.componentInstance.card.set({ ...RUSH, label: '' });
+    f.detectChanges();
+    expect(el.querySelector('.frame')!.classList).not.toContain('frame--chip');
+    expect(el.querySelector('.compact-chip')).toBeNull();
+    expect(el.querySelector('.frame app-count-badge .badge')).not.toBeNull();
+
+    f.componentInstance.card.set({ ...RUSH, required: 1 });
+    f.detectChanges();
+    expect(el.querySelector('.badge')).toBeNull();
   });
 });
