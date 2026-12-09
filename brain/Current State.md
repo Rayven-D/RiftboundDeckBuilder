@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -64,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
-- **H-020:** fetch the live Riot payload (or `cd services; npm install; npm run ingest:cards`). This unblocks most open card questions.
+- **Riot API key (RJ 2026-12-08):** the key works and the live payload is saved (`data/raw/`, 6 sets, 1,415 cards). **H-940:** approve [[ADR-0013 Card Data Snapshot]] (the app reads a static snapshot of Riot's data, no card server). The ingest fails on the live shape: H-021 → H-941 → H-942, then H-020 closes.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
@@ -72,8 +72,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 **Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
 
 ## Biggest unknowns
-How the live API represents variants (is a foil its own printing?), domains, champion and
-signature flags, and set order. All depend on H-020.
+The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; still open: the image base address for `media[].url`, champion and signature flags, set order (H-021).
 
 ## Where things live
 Board: [[Handoff Board]] · Decisions: [[Decision Log]] · Research: [[Research Index]] ·
