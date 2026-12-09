@@ -261,3 +261,9 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1008 | builder | opus | PASS | try 1 | — | L-020 |
 | 2026-12-09 | H-1009 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
 | 2026-12-09 | H-1010 | builder | opus | PASS | try 1 | test-fail (flaky, untouched files) | L-002 |
+| 2026-12-09 | H-1006 | spec-writer | opus | PASS | try 2 | — | L-001 |
+| 2026-12-09 | H-1012 | spec-writer | opus | PASS | try 1 | — | L-001 |
+| 2026-12-09 | H-1009 | spec-writer | opus | FAIL | try 2 | docs | L-011 |
+| 2026-12-09 | H-1011 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1013 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-09 | H-1014 | builder | opus | PASS | try 1 | — | L-002, L-020 |
