@@ -291,3 +291,16 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1027 | builder | opus | FAIL | try 1 | traceability | L-007 |
 | 2026-12-09 | H-1028 | spec-writer | opus | FAIL | try 1 | spec-drift | — |
 | 2026-12-09 | H-1029 | builder | opus | FAIL | try 1 | traceability, a11y | L-007, L-017 |
+| 2026-12-09 | H-1000 | spec-writer | opus | PASS | try 3 | — | — |
+| 2026-12-09 | H-1021 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-1027 | builder | opus | PASS | try 2 | — | L-007 |
+| 2026-12-09 | H-1028 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-1029 | builder | opus | PASS | try 2 | — | L-017 |
+| 2026-12-09 | H-1033 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1034 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-1035 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1036 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1037 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1038 | builder | opus | PASS | try 2 | — | L-016 |
+| 2026-12-09 | H-1039 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1040 | spec-writer | opus | FAIL | try 1 | spec-drift | L-016 |
