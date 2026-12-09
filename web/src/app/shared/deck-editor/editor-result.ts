@@ -1,4 +1,5 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
@@ -37,19 +38,21 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
  * (RJ, DECK-125). The body (art and name) opens Card details; Add is a separate button after it.
  *
  * H-789 (Brief H-786 §3.1, §3.5): DECK-146 an "In deck" badge (accent pill with a check, bottom-left of the art, a
- * badge and not a ribbon, apart from `×n`) while the draft holds the card; DECK-147 at 40rem and below the compact
+ * badge and not a ribbon, apart from `×n`) while the draft holds the card (H-1200: `×n` is the shared `app-count-badge`, at the
+ * bottom middle stacked above the pill, COLL-125); DECK-147 at 40rem and below the compact
  * tile: art with its badges and a full-width 44 px icon-only Add, no name or ownership line.
  */
 @Component({
   selector: 'app-editor-result',
-  imports: [CardArt, Icon, StatusLabel],
+  imports: [CardArt, CountBadge, Icon, StatusLabel],
   template: `
     @let r = result();
     <button type="button" class="body" aria-haspopup="dialog" [attr.aria-label]="label()" (click)="details.emit()">
       <span class="art">
         <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
         @if (r.inDeck > 0) {
-          <span class="badge" [class.bump]="bump()" aria-hidden="true">×{{ r.inDeck }}</span>
+          <!-- DECK-125 / COLL-125: the shared ×n badge, from 1 copy, bottom middle stacked above the pill (DECK-146). -->
+          <app-count-badge [count]="r.inDeck" [from]="1" [bump]="bump()" />
           <!-- DECK-146: appears and goes with the draft, no animation. -->
           <span class="in-deck" aria-hidden="true"><app-icon name="check" />In deck</span>
         }
@@ -85,39 +88,9 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
     .art {
       position: relative;
       display: block;
-    }
-    .badge {
-      position: absolute;
-      top: var(--space-1);
-      right: var(--space-1);
-      z-index: 2;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 20px;
-      min-width: 28px;
-      padding: 0 var(--space-1);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-sm);
-      background: var(--color-surface-raised);
-      box-shadow: var(--shadow-rest);
-      color: var(--color-text);
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .badge.bump {
-      animation: bump var(--dur-fast) var(--ease-out);
-    }
-    @keyframes bump {
-      50% {
-        transform: scale(1.15);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .badge.bump {
-        animation: none;
-      }
+      /* COLL-125 (b) / DECK-146 overlay rule: ×n shows only with the "In deck" pill (20 px, 4 px in), so its bottom
+         edge is at 28 px (24 px lift + 4 px); the pill keeps its place. */
+      --count-badge-lift: 24px;
     }
     /* DECK-146 (Brief H-786 §3.5): 20 px, 12 px weight 600, accent fill with its contrast label (5.81:1 dark, 5.47:1
        light), 4 px in from the art's bottom-left so it never covers the printed name or cost at the top. */

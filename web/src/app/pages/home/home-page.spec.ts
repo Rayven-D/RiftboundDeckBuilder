@@ -153,7 +153,9 @@ describe('HomePage (SPEC-017)', () => {
     expect(text(panel.querySelector('app-place-rail .new'))).toBe('New folder');
     const tile = panel.querySelector('app-collection-tile')!;
     expect(text(tile.querySelector('app-count-badge'))).toBe('×3');
-    expect(text(tile.querySelector('app-lock-band'))).toBe('2 in Storm Control');
+    // COLL-125 (b), H-1200: the badge is projected into the band (stacked above it), so read the band's own text.
+    expect(text(tile.querySelector('app-lock-band .text'))).toBe('2 in Storm Control');
+    expect(tile.querySelector('app-lock-band app-count-badge')).not.toBeNull();
   });
 
   it('HOME-022 / AC 5: band 5 holds two wishlist tiles: Want 2 needed for 2 decks, and Want 1 with no chip', async () => {

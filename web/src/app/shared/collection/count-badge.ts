@@ -2,15 +2,22 @@ import { Component, computed, input } from '@angular/core';
 import { copiesText } from './collection-view';
 
 /**
- * `×N` count badge (SPEC-007 COLL-016; Collection Components §3). Renders nothing below 2 copies
- * (RJ decision 3). The visible `×N` is hidden from assistive technology; outside a tile that already
- * names the count, set `announce` to add a visually hidden "3 copies".
+ * `×N` count badge (SPEC-007 COLL-016; Collection Components §3), the one copy-count badge of every host (Collection,
+ * a friend's collection, Home, Deck detail, the deck editor's results; COLL-125). Renders nothing below `from` copies
+ * (2, RJ decision 3; the editor shows it from 1, DECK-125). The visible `×N` is hidden from assistive technology;
+ * outside a tile that already names the count, set `announce` to add a visually hidden "3 copies".
+ *
+ * COLL-125 (H-1200, RJ 2026-12-09: "bottom middle", "slightly bigger"; numbers *default, proposed*): centred at the
+ * bottom of the art, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
+ * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
+ * the art's bottom edge). Centred with `inset-inline: 0` and auto margins, never a transform, so the editor's count-up
+ * bump (scale, `bump`) keeps it centred while it plays (COLL-125 (e)).
  */
 @Component({
   selector: 'app-count-badge',
   template: `
-    @if (count() >= 2) {
-      <span class="badge" aria-hidden="true">{{ text() }}</span>
+    @if (count() >= from()) {
+      <span class="badge" [class.bump]="bump()" aria-hidden="true">{{ text() }}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -22,28 +29,45 @@ import { copiesText } from './collection-view';
     }
     .badge {
       position: absolute;
-      top: var(--space-1);
-      right: var(--space-1);
+      inset-inline: 0;
+      bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
       z-index: 1;
-      display: inline-flex;
+      display: flex;
       align-items: center;
       justify-content: center;
-      height: 20px;
-      min-width: 28px;
+      width: max-content;
+      height: 24px;
+      min-width: 32px;
+      margin-inline: auto;
       padding: 0 var(--space-1);
       border: 1px solid var(--color-border-strong);
       border-radius: var(--radius-sm);
       background: var(--color-surface-raised);
       box-shadow: var(--shadow-rest);
       color: var(--color-text);
-      font-size: var(--font-size-xs);
+      font-size: var(--font-size-sm);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       line-height: 1;
+      white-space: nowrap;
     }
     @media (max-width: 40rem) {
       .badge {
-        height: 22px;
+        height: 26px;
+      }
+    }
+    /* Brief H-706 B5 / SPEC-006 AC 67: the editor's count-up bump. */
+    .badge.bump {
+      animation: count-bump var(--dur-fast) var(--ease-out);
+    }
+    @keyframes count-bump {
+      50% {
+        transform: scale(1.15);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .badge.bump {
+        animation: none;
       }
     }
     @media (forced-colors: active) {
@@ -65,6 +89,10 @@ import { copiesText } from './collection-view';
 export class CountBadge {
   readonly count = input.required<number>();
   readonly announce = input(false);
+  /** The smallest count that shows the badge: 2 (COLL-016, OWN-040), 1 in the deck editor's results (DECK-125). */
+  readonly from = input(2);
+  /** The editor's count-up bump (Brief H-706 B5): the host sets it again each time the count goes up. */
+  readonly bump = input(false);
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }

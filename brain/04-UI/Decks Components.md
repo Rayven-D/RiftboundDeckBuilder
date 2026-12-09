@@ -314,7 +314,7 @@ short for its heading to reach the bar, until the user scrolls. A jump ends on a
 <li>
   <button type="button" class="tile" aria-haspopup="dialog" [attr.aria-label]="name" tabindex=0|-1>
     <div class="frame">app-card-art [state] [fill] [imageUrl] [landscape] decorative
-         app-count-badge [count]="required" (top-right)</div>
+         app-count-badge [count]="required" (bottom middle, COLL-125; 28px up over the compact chip)</div>
     <span class="name">…</span>
     <span class="type">…</span>
     <span class="labels">app-ownership-chip [state] [label]=chipLabel</span>

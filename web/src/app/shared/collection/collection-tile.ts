@@ -13,7 +13,7 @@ import { type DeckBand, deckBandText } from './places-view';
 
 /**
  * One Collection tile = one entry (brief §4; Collection Components §5): image only, always full
- * color, `×N` badge for this printing, card-level lock band. The host is the list item; the
+ * color, `×N` badge for this printing (bottom middle, stacked above the band: COLL-125), card-level lock band. The host is the list item; the
  * button inside carries the accessible name and opens the card dialog.
  */
 @Component({
@@ -49,7 +49,10 @@ import { type DeckBand, deckBandText } from './places-view';
           [eager]="eager()"
           decorative
         />
-        <app-count-badge [count]="tile().count" />
+        @if (!bandShown()) {
+          <!-- COLL-125: bottom middle of the art; with a band it is projected into the band and stacks above it. -->
+          <app-count-badge [count]="tile().count" />
+        }
         @if (hiddenFromFriends() && !selecting()) {
           <!-- H-833 FRND-043 (brief H-830 §6.4): every printing of a hidden card; the check takes this corner in Select
                mode (COLL-118 (b)). Never dims the art (dimmed art means "missing"). -->
@@ -66,10 +69,14 @@ import { type DeckBand, deckBandText } from './places-view';
         @if (band() !== undefined) {
           <!-- COLL-115 / COPY-076: the deck band replaces the lock band (Master and In decks only); COLL-122: one line. -->
           @if (band(); as b) {
-            <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" [oneLine]="true" />
+            <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" [oneLine]="true"
+              ><app-count-badge [count]="tile().count"
+            /></app-lock-band>
           }
         } @else {
-          <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()" />
+          <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()"
+            ><app-count-badge [count]="tile().count"
+          /></app-lock-band>
         }
       </div>
     </button>
@@ -188,6 +195,11 @@ export class CollectionTile {
   protected readonly bandText = computed(() => {
     const b = this.band();
     return b ? deckBandText(b) : null;
+  });
+  /** The band the tile shows (LockBand renders nothing at 0 copies); COLL-125 (b): the badge then stacks above it. */
+  protected readonly bandShown = computed(() => {
+    const b = this.band();
+    return b === undefined ? (this.card()?.lockedCopies ?? 0) > 0 : !!b && b.copies > 0;
   });
   protected readonly landscape = computed(() => landscapeFor(this.card()?.card.category));
   protected readonly deckNames = computed(() => this.card()?.locked.map((u) => u.deckName) ?? []);
