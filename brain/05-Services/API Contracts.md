@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.65
+version: 1.66
 ---
 # API Contracts
 
@@ -958,11 +958,11 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.3.3, ADR-0008 option A2; H-1001, H-1026)
+## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
-`ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, template, cardCount, sourceCardKey,
-sourceName }`, `CardKeyword { keywordId, label, values, reminder, tier: 1|2, sourceCardKey, sourceName }`,
+`ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, objectPhrase?, template, cardCount,
+sourceCardKey, sourceName }`, `CardKeyword { keywordId, label, values, reminder, tier: 1|2, sourceCardKey, sourceName }`,
 `KeywordReportRow { code, keywordId, reason?, rawStrings, wordingCounts?, cardCount, cardKeys }`. Definitions are the
 reminder text Riot prints in the card `text` only (never `altText` / `watcherText`, KW-005); no glossary file.
 
@@ -977,16 +977,27 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
   letter right after `]`; the `(` follows `. ` and the character before that period does not close a symbol token;
   other terms and tokens may lie in between, and stay keywords of the card). A parenthesis that holds the term itself
   in brackets (same `keywordId`) is never that term's reminder, in either shape (0.3.3, Mystic Vortex). Terms inside a
-  recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation).
+  recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation). Each item may carry
+  `objectPhrase` (KW-012a, 0.3.5): when the term is first on its line, one space and a letter follow its `]`, and the
+  first `(` after it on the line follows `. ` (no symbol token before that period), the text between `]` and `. (`,
+  whitespace collapsed, trimmed, lower-case (`a card with [hidden]`); set whether or not the term took that parenthesis;
+  absent otherwise (also on a line with no `. (`, builder's choice, H-1038).
 - `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
   one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
   source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
-  Entries sorted by id, value-less first. `asOf` = date part of `source.lastUpdated`. No snapshot / no cards →
-  `EMPTY_REMINDER_INDEX`.
+  KW-012a (0.3.5): a keyword whose object-shape reminders show at least two distinct `objectPhrase`s is an **object
+  keyword**; for it the index also holds one entry per (kind, `objectPhrase`), the KW-012 winner among that phrase's
+  cards, with `objectPhrase` set. The KW-012 entry of each kind (no `objectPhrase`) stays. Entries sorted by id,
+  value-less first, the KW-012 entry first, then the phrase entries by KW-012 rank (most cards, lowest first printing
+  id). `asOf` = date part of `source.lastUpdated`. No snapshot / no cards → `EMPTY_REMINDER_INDEX`.
 - `cardKeywords(card, index, { tier2? })` → `CardKeyword[]` (KW-030…036, KW-052): `keywords[]` wins when non-empty;
   else terms with a reminder plus bare terms whose id is in the index. One row per id, first-appearance order, label
   "<spelling> <values, joined ', '>"; reminder = the first tier 1 reminder of the id on the card, else the index entry
-  of the first instance's kind with `{N}` filled (tier 2). `KEYWORD_TIER_2` (true) is the KW-003 switch.
+  of the first instance's kind with `{N}` filled (tier 2). For an object keyword (KW-012a) tier 2 uses the card's own
+  `objectPhrase` (the first one of that id in its text): (1) the phrase entry with the same phrase, (2) else the one
+  whose phrase is the longest whole-word prefix of it (equal, or followed by a space), (3) else the generic phrase's
+  entry (a whole-word prefix of the most other phrases of that kind; tie: index order), else the KW-012 entry.
+  `KEYWORD_TIER_2` (true) is the KW-003 switch. `keywordReport` reads only the KW-012 entries (unchanged).
 - `keywordReport(snapshot)` → `KeywordReportRow[]` (KW-035, KW-038): `keyword-mixed-value`, `keyword-no-reminder`
   (`no-reminder-anywhere` | `no-entry-for-kind`), `keyword-wording-variants` (`rawStrings` = wordings, the winner
   first; `wordingCounts` their card counts, same order); sorted by code then id; `cardKeys` in card order, max 20.
@@ -1694,3 +1705,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-125…129): no endpoint or stored-shape change. The Collection tag
   editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
   Your tags selections (Collection and the deck editor); header version caught up from 1.63.
+- v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
+  per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
+  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged).

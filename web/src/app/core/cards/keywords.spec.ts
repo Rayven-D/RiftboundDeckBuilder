@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations 0.3.3 (option A2, H-1001, H-1026), named by requirement ID and acceptance criterion. Real cards
+ * SPEC-011 Keyword Explanations 0.3.5 (option A2, H-1001, H-1026, H-1038), named by requirement ID and acceptance criterion. Real cards
  * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
  * such, build the cases the live data does not hold.
  */
@@ -326,20 +326,17 @@ describe('SPEC-011 0.3.2: trailing reminders by opener and object shape, one ter
     );
   });
 
-  it('AC 16f stated case: Gutter Guardian, `[Hidden]. (` is Hidden\'s direct reminder (taken first), so Hidden is tier 1 and Show Off is tier 2 with the index wording from another card', () => {
+  it('AC 16f stated case / KW-004 rule (2) / KW-034: Gutter Guardian, `[Hidden]. (` is Hidden\'s direct reminder (taken first), so Hidden shows the first tier 1 reminder and Show Off is tier 2 (KW-012a)', () => {
     const line = real('Gutter Guardian').text!.split('\n')[1];
     expect(line).toBe('[Show Off] a card with [Hidden]. (As you play me, you may reveal such a card from hand or pick another friendly one on the board.)');
     expect(textKeywords(line).map((k) => [k.keywordId, k.reminder])).toEqual([
       ['show off', null],
       ['hidden', 'As you play me, you may reveal such a card from hand or pick another friendly one on the board.'],
     ]);
-    const showOff = index.entries.find((e) => e.keywordId === 'show off')!;
-    expect(showOff.sourceName).not.toBe('Gutter Guardian');
-    // The stated case says the Hidden row shows "that text"; on the real card line 1 prints `[Hidden] (Hide now ...)`
-    // first, and KW-034 keeps the first tier 1 reminder in text order (spec conflict, reported in H-1026).
+    const showOff = index.entries.find((e) => e.keywordId === 'show off' && e.objectPhrase === 'a card')!;
     expect(rowsOf(real('Gutter Guardian')).map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([
       ['Hidden', 1, 'Hide now for [A] to react with later for [0].', 'Gutter Guardian'],
-      ['Show Off', 2, showOff.template, showOff.sourceName],
+      ['Show Off', 2, showOff.template, 'The Empyrean'],
     ]);
   });
 
@@ -663,5 +660,79 @@ describe('SPEC-011 0.3.3: real-snapshot cases (KW-004 rules 1 to 3, ACs 16j to 1
   it('AC 16l / KW-004 rule 3 / KW-031a: Carrion Dredger, [Deflect] between Deathknell and the parenthesis is still a keyword of the card (tier 2)', () => {
     const rows = rowsOf(real('Carrion Dredger'));
     expect(rows.find((r) => r.keywordId === 'deflect')).toEqual(expect.objectContaining({ label: 'Deflect', tier: 2 }));
+  });
+});
+
+describe('SPEC-011 0.3.5: tier 2 for object keywords (KW-012a, AC 16m)', () => {
+  const showOffEntries = (i = index) => i.entries.filter((e) => e.keywordId === 'show off' && e.objectPhrase !== undefined);
+
+  it('AC 16m / KW-012a / KW-034 / KW-036: Gutter Guardian on the real snapshot has exactly these rows, Show Off from The Empyrean (step 2, `a card`)', () => {
+    const rows = rowsOf(real('Gutter Guardian'));
+    expect(rows.map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([
+      ['Hidden', 1, 'Hide now for [A] to react with later for [0].', 'Gutter Guardian'],
+      ['Show Off', 2, 'As you play me, you may reveal a card from hand or pick another friendly one.', 'The Empyrean'],
+    ]);
+    expect(index.asOf).toBe('2026-12-07'); // the source line's "as of Dec 7, 2026"
+    expect(rows[1].sourceCardKey).toBe(real('The Empyrean').cardKey);
+    for (const word of ['Mech', 'gear', 'unit']) expect(rows[1].reminder).not.toContain(word);
+  });
+
+  it('KW-012a: the index records object phrases (normalised, lower-case) for Show Off, the KW-012 entry stays first without one', () => {
+    const all = index.entries.filter((e) => e.keywordId === 'show off');
+    expect(all[0].objectPhrase).toBeUndefined();
+    expect(showOffEntries().map((e) => [e.objectPhrase, e.sourceName]).sort()).toEqual(
+      [
+        ['a card', 'The Empyrean'],
+        ['a card with energy cost [7] or more', 'Rousing Display'],
+        ['a gear', 'Battle Preparations'],
+        ['a mech', 'Incorrigible Construct'],
+        ['a unit', 'Primordial Roar'],
+      ].sort(),
+    );
+    expect(textKeywords(real('Gutter Guardian').text).find((k) => k.keywordId === 'show off')!.objectPhrase).toBe('a card with [hidden]');
+  });
+
+  it('AC 16m / KW-012a: a card whose own line is `[Show Off] a Mech. (...)` keeps its own text, tier 1 (Incorrigible Construct)', () => {
+    expect(rowsOf(real('Incorrigible Construct')).find((r) => r.keywordId === 'show off')).toEqual(
+      expect.objectContaining({ tier: 1, reminder: 'As you play me, you may reveal a Mech from hand or pick another friendly Mech.', sourceName: 'Incorrigible Construct' }),
+    );
+  });
+
+  it('AC 16m / KW-012a step 3: a fixture bare [Show Off] with no object phrase takes the generic phrase `a card` (a prefix of one other phrase, the rest of none)', () => {
+    const gear = fx('[Show Off] a gear. (Reveal a gear.)');
+    const mech = fx('[Show Off] a Mech. (Reveal a Mech.)');
+    const mech2 = fx('[Show Off] a Mech. (Reveal a Mech.)'); // `a Mech` has the most cards: KW-012's plain winner
+    const card = fx('[Show Off] a card. (Reveal a card.)');
+    const big = fx('[Show Off] a card with Energy cost [7] or more. (Reveal such a card.)');
+    const i = buildReminderIndex(snap(gear, mech, mech2, card, big));
+    expect(i.entries.find((e) => e.keywordId === 'show off' && e.objectPhrase === undefined)!.template).toBe('Reveal a Mech.');
+    const bare = fx('[Show Off]\nDraw 1.');
+    expect(cardKeywords(bare, i)).toEqual([expect.objectContaining({ label: 'Show Off', tier: 2, reminder: 'Reveal a card.', sourceName: card.name })]);
+  });
+
+  it('KW-012a steps 1 and 2: the same phrase wins, else the longest whole-word prefix (not a mere string prefix)', () => {
+    const a = fx('[Show Off] a card. (Reveal a card.)');
+    const b = fx('[Show Off] a card with gold. (Reveal a gold card.)');
+    const c = fx('[Show Off] a unit. (Reveal a unit.)');
+    const i = buildReminderIndex(snap(a, b, c));
+    // Bare Show Off with an own phrase: the parenthesis names the term itself, so it is no reminder (KW-004 rule 1).
+    const same = fx('[Show Off] a unit. (A [Show Off] unit.)');
+    expect(cardKeywords(same, i).find((r) => r.keywordId === 'show off')).toEqual(expect.objectContaining({ tier: 2, reminder: 'Reveal a unit.' }));
+    const longest = fx('[Show Off] a card with gold and gems. (A [Show Off] card.)');
+    expect(cardKeywords(longest, i).find((r) => r.keywordId === 'show off')!.reminder).toBe('Reveal a gold card.');
+    const notWhole = fx('[Show Off] a cardboard box. (A [Show Off] box.)');
+    // `a card` is a string prefix of `a cardboard box` but not a whole-word one; no prefix, so step 3: `a card` is the generic phrase.
+    expect(cardKeywords(notWhole, i).find((r) => r.keywordId === 'show off')!.reminder).toBe('Reveal a card.');
+  });
+
+  it('KW-012a: a keyword with fewer than two distinct object phrases is untouched (no per-phrase entries, KW-012 wording)', () => {
+    const i = buildReminderIndex(snap(fx('[Stun] a unit. (No damage.)'), fx('[Stun] a unit. (No damage either.)'), fx('[Stun] (Stunned.)')));
+    expect(i.entries.filter((e) => e.keywordId === 'stun').map((e) => e.objectPhrase)).toEqual([undefined]);
+  });
+
+  it('KW-012a / KW-035 (d): the build report is unchanged by the per-phrase entries (one variants row for Show Off)', () => {
+    const rows = keywordReport(live).filter((r) => r.keywordId === 'show off');
+    expect(rows.map((r) => r.code)).toEqual(['keyword-wording-variants']);
+    expect(rows[0].rawStrings.length).toBe(rows[0].wordingCounts!.length);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.3.3, ADR-0008 option A2): keywords and their definitions come from the reminder
+ * SPEC-011 Keyword Explanations (0.3.5, ADR-0008 option A2): keywords and their definitions come from the reminder
  * text Riot prints in the card `text` (KW-002, KW-003). Tier 1 is the card's own reminder; tier 2 is the reminder
  * index's canonical wording for a keyword the card prints bare (KW-012, KW-013). The index is derived from the card
  * snapshot (KW-010; in the app: once, when the snapshot loads, see `KEYWORD_INDEX`), never from a hand-written file.
@@ -13,7 +13,11 @@
 export interface ReminderIndex {
   /** ISO date part of the snapshot's `lastUpdated` (KW-051); '' when unknown. */
   asOf: string;
-  /** One per `keywordId` and valued flag (KW-012), sorted by `keywordId` then value-less first. */
+  /**
+   * One per `keywordId` and valued flag (KW-012; no `objectPhrase`), and for an object keyword one per object phrase
+   * too (KW-012a). Sorted by `keywordId`, value-less first, the KW-012 entry first, then the object phrase entries by
+   * KW-012's rank (most cards, then lowest first printing id).
+   */
   entries: ReminderEntry[];
 }
 
@@ -24,6 +28,11 @@ export interface ReminderEntry {
   displayName: string;
   /** The keyword is printed with a value, e.g. Assault 2. */
   valued: boolean;
+  /**
+   * KW-012a (0.3.5): the normalised object phrase (lower-case, whitespace collapsed, e.g. "a gear") of the object-shape
+   * reminders this entry stands for. Only on an object keyword's per-phrase entries; absent otherwise.
+   */
+  objectPhrase?: string;
   /** Reminder text, outer parentheses removed; `{N}` marks the value (KW-012). */
   template: string;
   /** Cards carrying exactly this wording. */
@@ -139,6 +148,11 @@ export interface TextKeyword {
   value: number | null;
   /** The reminder text (outer parentheses removed), or null for a bare term. */
   reminder: string | null;
+  /**
+   * KW-012a (0.3.5): the term's object phrase, normalised, when its line has the object shape (first term on its line,
+   * one space and a plain word after `]`, then `. (`); absent otherwise. Set whether or not the term took the parenthesis.
+   */
+  objectPhrase?: string;
 }
 
 interface Bracket {
@@ -210,6 +224,28 @@ function trailingParen(text: string, b: Bracket, all: readonly Bracket[], tokens
   return tokens.some((t) => t.end === open - 2) ? -1 : open;
 }
 
+/** KW-012a: trimmed, whitespace collapsed, lower-case (phrases are compared case-insensitively). */
+const normalizePhrase = (s: string) => s.replace(/\s+/gu, ' ').trim().toLowerCase();
+
+/**
+ * KW-012a (0.3.5): the object phrase of `b`, read the way KW-004's object shape reads it: `b` is the first term on its
+ * line, not an opener, one space and a plain word follow its `]`, and the first `(` after it on the line follows `. `
+ * with no symbol token right before that period. The phrase is the text between `]` and the `. (`. Null otherwise
+ * (also when the line has no `. (`: builder's choice, H-1038).
+ */
+function objectPhraseOf(text: string, b: Bracket, all: readonly Bracket[], tokens: readonly Bracket[]): string | null {
+  const lineStart = text.lastIndexOf('\n', b.start - 1) + 1;
+  const nl = text.indexOf('\n', b.end);
+  const lineEnd = nl < 0 ? text.length : nl;
+  if (all.some((o) => o.start >= lineStart && o.start < b.start)) return null;
+  if (text[b.end] !== ' ' || !/\p{L}/u.test(text[b.end + 1] ?? '')) return null;
+  const open = text.indexOf('(', b.end);
+  if (open < 0 || open >= lineEnd || text.slice(open - 2, open) !== '. ') return null;
+  if (tokens.some((t) => t.end === open - 2)) return null;
+  const phrase = normalizePhrase(text.slice(b.end, open - 2));
+  return phrase || null;
+}
+
 /**
  * KW-004 rule 1 (0.3.3): a parenthesis that contains the term itself in brackets (same keyword id) is never that
  * term's reminder, in either shape (Mystic Vortex's `(Hidden cards have [Reaction].)`).
@@ -269,7 +305,8 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
         taken.add(first);
       }
     }
-    out.push({ raw: b.inner.trim(), keywordId: parsed.keywordId, value: parsed.value, reminder });
+    const objectPhrase = objectPhraseOf(text, b, all, tokens);
+    out.push({ raw: b.inner.trim(), keywordId: parsed.keywordId, value: parsed.value, reminder, ...(objectPhrase ? { objectPhrase } : {}) });
   }
   return out;
 }
@@ -289,8 +326,8 @@ const groupKey = (id: string, valued: boolean) => `${id}\u0000${valued ? 1 : 0}`
 
 interface Wording {
   template: string;
-  /** Cards carrying it, in card order, with the spelling each prints. */
-  cards: { card: KeywordCard; spelling: string }[];
+  /** Cards carrying it, in card order, with the spelling each prints and the object phrase of the reminder (KW-012a). */
+  cards: { card: KeywordCard; spelling: string; phrase: string | null }[];
   /** Lowest first printing id among those cards. */
   lowest: string;
 }
@@ -322,7 +359,9 @@ function collect(cards: readonly KeywordCard[]): Map<string, ReminderGroup> {
         w = { template, cards: [], lowest: firstPrinting(card) };
         g.wordings.push(w);
       }
-      w.cards.push({ card, spelling: spelling(k.raw) });
+      // A phrase only counts when the reminder came through the object shape: a term with a direct or opener
+      // reminder never has one (KW-004), so `objectPhrase` with a reminder means the object shape.
+      w.cards.push({ card, spelling: spelling(k.raw), phrase: k.objectPhrase ?? null });
       if (cmp(firstPrinting(card), w.lowest) < 0) w.lowest = firstPrinting(card);
     }
   }
@@ -336,18 +375,63 @@ const byRank = (a: Wording, b: Wording) => b.cards.length - a.cards.length || cm
 const usableForTier2 = (w: Wording) => !w.template.startsWith('[');
 
 function entryOf(g: ReminderGroup): ReminderEntry | null {
+  return rankedEntryOf(g)?.entry ?? null;
+}
+
+/** KW-012's winner of a group as an entry, with the wording's rank kept for ordering per-phrase entries. */
+function rankedEntryOf(g: ReminderGroup, objectPhrase?: string): { entry: ReminderEntry; win: Wording } | null {
   const win = g.wordings.filter(usableForTier2).sort(byRank)[0];
   if (!win) return null;
   const source = win.cards.reduce((a, b) => (cmp(firstPrinting(b.card), firstPrinting(a.card)) < 0 ? b : a));
-  return {
+  const entry: ReminderEntry = {
     keywordId: g.keywordId,
     displayName: source.spelling,
     valued: g.valued,
+    ...(objectPhrase !== undefined ? { objectPhrase } : {}),
     template: win.template,
     cardCount: win.cards.length,
     sourceCardKey: source.card.cardKey,
     sourceName: source.card.name,
   };
+  return { entry, win };
+}
+
+/** KW-012a: the group's reminders split by object phrase, one KW-012 winner per phrase (in rank order). */
+function phraseEntriesOf(g: ReminderGroup): ReminderEntry[] {
+  const phrases: string[] = [];
+  for (const w of g.wordings) for (const c of w.cards) if (c.phrase !== null && !phrases.includes(c.phrase)) phrases.push(c.phrase);
+  const ranked: { entry: ReminderEntry; win: Wording }[] = [];
+  for (const phrase of phrases) {
+    const wordings: Wording[] = [];
+    for (const w of g.wordings) {
+      const cards = w.cards.filter((c) => c.phrase === phrase);
+      if (cards.length) wordings.push({ template: w.template, cards, lowest: cards.map((c) => firstPrinting(c.card)).sort(cmp)[0] });
+    }
+    const r = rankedEntryOf({ ...g, wordings }, phrase);
+    if (r) ranked.push(r);
+  }
+  return ranked.sort((a, b) => byRank(a.win, b.win)).map((r) => r.entry);
+}
+
+/** KW-012 entries plus, for an object keyword (at least two distinct object phrases among its entries), KW-012a's. */
+function indexEntries(groups: Iterable<ReminderGroup>): ReminderEntry[] {
+  const plain: ReminderEntry[] = [];
+  const byPhrase = new Map<string, ReminderEntry[]>();
+  for (const g of groups) {
+    const e = entryOf(g);
+    if (e) plain.push(e);
+    const list = byPhrase.get(g.keywordId) ?? [];
+    list.push(...phraseEntriesOf(g));
+    byPhrase.set(g.keywordId, list);
+  }
+  const object = [...byPhrase.values()].filter((list) => new Set(list.map((e) => e.objectPhrase)).size >= 2).flat();
+  // Stable sort: within one keyword and kind the KW-012 entry stays first, the phrase entries keep their rank order.
+  return [...plain, ...object].sort(
+    (a, b) =>
+      cmp(a.keywordId, b.keywordId) ||
+      Number(a.valued) - Number(b.valued) ||
+      Number(a.objectPhrase !== undefined) - Number(b.objectPhrase !== undefined),
+  );
 }
 
 function cardsOf(snapshot: KeywordSnapshot | null | undefined): readonly KeywordCard[] {
@@ -361,18 +445,41 @@ function cardsOf(snapshot: KeywordSnapshot | null | undefined): readonly Keyword
 export function buildReminderIndex(snapshot: KeywordSnapshot | null | undefined): ReminderIndex {
   const cards = cardsOf(snapshot);
   if (cards.length === 0) return EMPTY_REMINDER_INDEX;
-  const entries = [...collect(cards).values()]
-    .map(entryOf)
-    .filter((e): e is ReminderEntry => e !== null)
-    .sort((a, b) => cmp(a.keywordId, b.keywordId) || Number(a.valued) - Number(b.valued));
+  const entries = indexEntries(collect(cards).values());
   const lastUpdated = snapshot?.source?.lastUpdated ?? '';
   const asOf = /^\d{4}-\d{2}-\d{2}/u.exec(lastUpdated)?.[0] ?? '';
   return { asOf, entries };
 }
 
-/** KW-013: the index entry a bare keyword of this kind takes, or undefined. */
+/** KW-013: the KW-012 index entry a bare keyword of this kind takes, or undefined. */
 function entryFor(index: ReminderIndex, keywordId: string, valued: boolean): ReminderEntry | undefined {
-  return index.entries.find((e) => e.keywordId === keywordId && e.valued === valued);
+  return index.entries.find((e) => e.keywordId === keywordId && e.valued === valued && e.objectPhrase === undefined);
+}
+
+/** KW-012a: `p` is a whole-word prefix of `q` (equal, or `q` goes on with a space right after `p`). */
+const wholeWordPrefix = (p: string, q: string) => q === p || (q.startsWith(p) && q[p.length] === ' ');
+
+/**
+ * KW-012a (0.3.5): tier 2 for a bare keyword. For an object keyword (the index holds per-phrase entries for this kind)
+ * the wording follows the card's own object phrase: (1) the entry with the same phrase; (2) else the entry whose phrase
+ * is the longest whole-word prefix of it; (3) else (no own phrase, or no prefix) the generic phrase's entry, the phrase
+ * that is a whole-word prefix of the most other phrases (tie: KW-012's rank, the index order); if no phrase is a prefix
+ * of another, KW-012's plain winner. Every other keyword takes the KW-012 entry (KW-013).
+ */
+function tier2EntryFor(index: ReminderIndex, keywordId: string, valued: boolean, ownPhrase: string | null): ReminderEntry | undefined {
+  const plain = entryFor(index, keywordId, valued);
+  const phrased = index.entries.filter((e) => e.keywordId === keywordId && e.valued === valued && e.objectPhrase !== undefined);
+  if (phrased.length === 0) return plain;
+  const phraseOf = (e: ReminderEntry) => e.objectPhrase!;
+  if (ownPhrase !== null) {
+    const same = phrased.find((e) => phraseOf(e) === ownPhrase);
+    if (same) return same;
+    const prefixes = phrased.filter((e) => wholeWordPrefix(phraseOf(e), ownPhrase));
+    if (prefixes.length) return prefixes.reduce((a, b) => (phraseOf(b).length > phraseOf(a).length ? b : a));
+  }
+  const prefixCount = (e: ReminderEntry) => phrased.filter((o) => o !== e && wholeWordPrefix(phraseOf(e), phraseOf(o))).length;
+  const generic = phrased.reduce((a, b) => (prefixCount(b) > prefixCount(a) ? b : a));
+  return prefixCount(generic) > 0 ? generic : plain;
 }
 
 // --- A card's keywords (KW-030 to KW-036)
@@ -382,6 +489,7 @@ interface Instance {
   keywordId: string;
   value: number | null;
   reminder: string | null;
+  objectPhrase?: string;
 }
 
 interface CardGroup {
@@ -394,6 +502,8 @@ interface CardGroup {
   ownReminder: string | null;
   /** The first instance's value: which tier 2 entry kind it takes (KW-013). */
   firstValue: number | null;
+  /** The first object phrase of the id in the card's text (KW-012a), or null. */
+  ownPhrase: string | null;
 }
 
 /**
@@ -411,7 +521,8 @@ function cardGroups(card: KeywordCard, known: (id: string) => boolean): CardGrou
       const p = parseKeyword(raw);
       if (!p) continue;
       const own = fromText.find((t) => t.keywordId === p.keywordId && t.reminder !== null);
-      instances.push({ raw: normalizeListed(raw), keywordId: p.keywordId, value: p.value, reminder: own?.reminder ?? null });
+      const phrase = fromText.find((t) => t.keywordId === p.keywordId && t.objectPhrase !== undefined)?.objectPhrase;
+      instances.push({ raw: normalizeListed(raw), keywordId: p.keywordId, value: p.value, reminder: own?.reminder ?? null, objectPhrase: phrase });
     }
   } else {
     instances = fromText.filter((t) => t.reminder !== null || known(t.keywordId));
@@ -420,13 +531,14 @@ function cardGroups(card: KeywordCard, known: (id: string) => boolean): CardGrou
   for (const i of instances) {
     let g = groups.get(i.keywordId);
     if (!g) {
-      g = { keywordId: i.keywordId, spelling: spelling(i.raw), values: [], hasValueless: false, raw: [], ownReminder: null, firstValue: i.value };
+      g = { keywordId: i.keywordId, spelling: spelling(i.raw), values: [], hasValueless: false, raw: [], ownReminder: null, firstValue: i.value, ownPhrase: null };
       groups.set(i.keywordId, g);
     }
     if (!g.raw.includes(i.raw)) g.raw.push(i.raw);
     if (i.value === null) g.hasValueless = true;
     else if (!g.values.includes(i.value)) g.values.push(i.value);
     if (g.ownReminder === null && i.reminder !== null) g.ownReminder = i.reminder;
+    if (g.ownPhrase === null && i.objectPhrase !== undefined) g.ownPhrase = i.objectPhrase;
   }
   return [...groups.values()];
 }
@@ -438,7 +550,7 @@ function normalizeListed(raw: string): string {
 }
 
 /**
- * KW-030 to KW-036, KW-052: the shown rows for one card. A keyword with no reminder to show is left out; an empty
+ * KW-030 to KW-036, KW-052: the shown rows for one card (tier 2 per KW-013 and KW-012a). A keyword with no reminder to show is left out; an empty
  * result hides the section and its heading (KW-053). `tier2: false` switches tier 2 off (KW-003).
  */
 export function cardKeywords(
@@ -458,7 +570,7 @@ export function cardKeywords(
       continue;
     }
     if (!tier2) continue;
-    const entry = entryFor(index, g.keywordId, g.firstValue !== null);
+    const entry = tier2EntryFor(index, g.keywordId, g.firstValue !== null, g.ownPhrase);
     if (!entry) continue;
     const reminder = g.firstValue === null ? entry.template : entry.template.replaceAll('{N}', String(g.firstValue));
     rows.push({ ...base, reminder, tier: 2, sourceCardKey: entry.sourceCardKey, sourceName: entry.sourceName });
