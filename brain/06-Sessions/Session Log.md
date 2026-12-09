@@ -59,3 +59,10 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Built and validated: H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note; specs H-898, H-899, H-935, H-937. ui-engineer critique of Friends and Trades filed H-900…H-919; built H-900…H-914, H-919, H-931…H-938. The notice-over-dialog fix took 4 validation rounds (H-901 → H-933 → H-936 → H-938); new lesson L-015 (probe short viewports).
 - Final checks: lint, build, unit 2672/2672, full Playwright 176 passed / 1 skipped, e2e:emulators 1/1.
 - Left: H-917, H-918 (spec-writer, P3); RJ items in [[Current State]].
+
+## 2026-12-08/09: Riot API key, live card snapshot, orchestrator (`loop/H-942-card-snapshot`)
+
+- RJ 2026-12-08: "we got the Riot API key"; live `riftbound-content-v1` fetched (data.version 1.5.21, lastUpdated 2026-12-07, 6 sets, 1,415 printings). RJ accepted [[ADR-0013 Card Data Snapshot]] ("Accept ADR-0013"): the app reads a committed `data/cards.json` built by our ingest, images linked to Riot, no card server. RJ gave the key's rate limits (Riot Developer Rules #12) and asked to run in parallel ("disregard usage saving") with each step in its own sub-session.
+- Done and validated: H-021 / H-945 research ([[Riot Content API Live Shape]]; official API page read in a browser), H-941 SPEC-001 0.5 + API Contracts snapshot contract + COLL-124 spec, H-942 / H-943 app reads the snapshot and ingest builds the live shape (1,108 cards; V-003 8/8), H-944 five consumer specs aligned, H-949 / H-950 traceability fixes (H-943 passed on try 3).
+- Final checks: services 120/120, web unit 2,687/2,687, e2e 176 passed / 1 skipped (try 1), V-003 0 unresolved.
+- Left: **H-948 (RJ, P0) ask Riot for the image host**, no card images until then; H-946 (COLL-124 build, F1 tests), H-947 (spec gaps), H-951 (P3 tests); RJ's open questions in [[Current State]].

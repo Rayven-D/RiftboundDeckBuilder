@@ -66,3 +66,24 @@ Fix commit `db773ea` (H-949), diffed against `0657de4`: 7 files (API Contracts 1
 ### Notes
 - Tests keep 0.4 AC numbers that now collide with 0.5 numbers (`lookup.test.ts` "AC6" article step and "AC21", `ingest-pipeline.test.ts` "CARD-002 AC13", `printing-sort.test.ts` "AC20", `name-key.test.ts` "AC5"). SPEC-001 0.5 AC 17 says unchanged rules "keep their 0.4 tests", so not a failure, but a grep for `AC6` finds two different behaviours.
 - H-949 set to `done`; H-943 stays `verify` until H-950 passes.
+
+## Retry 2
+Fix commit `a518eed` (H-950), diffed against `46322a5`: 8 test files only (`services/test/{ingest-pipeline,lookup,name-key,normalize,printing-sort}.test.ts`, `web/src/app/core/cards/name-key.spec.ts`, `web/src/app/shared/collection/{export-csv,printing-sort}.spec.ts`). Lessons applied: L-002, L-003, L-007 (sharpened form); L-001/L-004 not in scope (no spec change); L-016 not in scope (no data-loading change).
+
+2026-12-09 · H-943 H-950 · PASS · checks: V-008 services + web, V-003, L-002, L-003 AC 1-18 grep, L-007 scripted MUST grep (59 IDs), rename review · failures: none
+
+| Check | Result | Evidence |
+|---|---|---|
+| V-008 services | PASS | lint 0 (eslint + tsc), build 0, vitest 11 files / 120 tests passed (was 117). |
+| V-008 web | PASS | lint "All files pass linting", build exit 0, unit 172 files / 2,687 tests passed. L-002: 0 `NG0`, 0 unhandled (only jsdom "scrollTo not implemented"). |
+| V-003 `npm run check:decklists` | PASS | 8 decklists, 0 unresolved, against `0.3+2026-12-07T17:46:38.192749+00:00`. |
+| L-007 scripted MUST grep (all 59 `\| CARD-xxx \| MUST \|` rows of SPEC-001 0.5; title lines `it(` / `test(` / `describe(` in `services/test`, `services/src`, `web/src`, `web/e2e`; `CARD-a/b` expanded) | PASS | Unnamed: CARD-001, 003, 004, 007, 017, 023a, 051, 067 only, the accepted process-only list. CARD-035 is now named too. |
+| H-950 CARD-008 | PASS | `normalize.test.ts` "CARD-008/029": 6 sets, every `releaseStatus` null, `nullCounts.releaseStatus` 6. |
+| H-950 CARD-019 incl. `""` to `null` | PASS | `normalize.test.ts` "CARD-019": `riotName` / `subtitle` verbatim for Kai'Sa Survivor, Icathian Rain, Dark Child; loops over the 24 fixture cards with `subtitle: ""` and asserts `subtitle: null` (not vacuous); no card has `subtitle ""`. |
+| H-950 CARD-031 | PASS | `lookup.test.ts` "CARD-031": lookup of `KAI'SA,   survivor` finds the card with display name `Kai'Sa, Survivor`; no card's name equals its key. `export-csv.spec.ts` "CARD-031": collection keyed `chaos rune` exports `11,Chaos Rune` (canonical name, not key). |
+| Renamed tests still assert their names | PASS | `AC17` titles (article step, ambiguity, determinism, secrets) match SPEC-001 0.5 AC 17 "unchanged rules keep their 0.4 tests"; `CARD-070` and `CARD-030/032` renames drop stale 0.4 AC numbers; bodies unchanged. |
+| L-003 ACs 1-18 named (H-943 Accept) | PASS | AC1 to AC18 each in a `services/test` title (`normalize`, `lookup`, `ingest-pipeline`, `printing-sort`, `snapshot`). Live-run counts were verified in try 1 and by the AC18 test in retry 1. |
+
+### Notes
+- Process-only list: CARD-004 (text kept verbatim) and CARD-017 (printing keeps its own `setCode`) are testable on the fixture, and CARD-067 "one request; retry waits and gives up" is testable with a stub source; `services/src` has no retry code at all (the retry clause is *default, proposed*). Accepted out of scope by H-949 / H-950; worth a follow-up row if RJ wants them traced.
+- H-943 and H-950 set to `done`.
