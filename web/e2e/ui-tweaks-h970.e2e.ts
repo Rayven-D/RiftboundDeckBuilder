@@ -208,7 +208,9 @@ test('SEARCH-041 / SEARCH-026, SPEC-014 ACs 3b, 3c (390 sheet): no Unknown in th
   await sheet.getByRole('checkbox', { name: 'Energy 2' }).click();
   await sheet.getByRole('checkbox', { name: 'Energy 7+' }).click();
   await sheet.getByRole('checkbox', { name: 'Might 4' }).click();
-  const on = await numbers(page, 'app-card-filters-sheet .opt--num');
+  // H-1014: read the numbers only once all three presses have applied (the last one could still be pending).
+  for (const name of ['Energy 2', 'Energy 7+', 'Might 4']) await expect(sheet.getByRole('checkbox', { name })).toHaveAttribute('aria-checked', 'true');
+  const on =await numbers(page, 'app-card-filters-sheet .opt--num');
   expect(on.filter((n) => n.on).map((n) => n.text)).toEqual(['2', '7+', '4']);
   expectCentred(on, 'sheet with 2, 7+ and Might 4 on');
   await page.screenshot({ path: test.info().outputPath('numbers-390-sheet.png') });

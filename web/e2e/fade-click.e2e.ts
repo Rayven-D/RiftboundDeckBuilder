@@ -45,7 +45,10 @@ const VIEWPORTS = [
   { name: '375', viewport: { width: 375, height: 812 }, touch: true },
 ];
 
-type Pt = { x: number; y: number };
+interface Pt {
+  x: number;
+  y: number;
+}
 const centre = (b: { x: number; y: number; width: number; height: number }): Pt => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 /** A mouse click at 1440, a tap at 375. */

@@ -217,8 +217,11 @@ describe('WishlistPage (H-728)', () => {
     expect(side.getAttribute('aria-live')).toBeNull();
     const plus = el(h).querySelector('aside button[aria-label="Want one more"]') as HTMLButtonElement;
     plus.click();
-    await settle(h);
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards · 7 copies wanted');
+    // H-1014: the page reloads on the next animation frame after the write, so wait for that reload, not a fixed settle.
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards · 7 copies wanted');
+    });
     // Only the count line is a live region that changed: the sidebar holds none.
     expect(el(h).querySelector('aside [aria-live]')).toBeNull();
   });

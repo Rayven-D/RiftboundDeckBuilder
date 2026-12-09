@@ -83,6 +83,10 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     TestBed.tick();
     resetDialogHistory();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    // H-1014: removing the focused element makes jsdom schedule its focus fixup on a (fake) setInterval. Run it before
+    // switching back, or jsdom keeps that dead interval as its frame timer and requestAnimationFrame never fires again
+    // for any later spec file in this worker (isolate: false): page-fab.spec timed out, wishlist-page.spec read 6.
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
