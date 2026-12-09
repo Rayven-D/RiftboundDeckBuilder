@@ -165,6 +165,27 @@ describe('WishlistPage (H-728)', () => {
     expect(add.getAttribute('title')).toBe("Card data couldn't load, so cards can't be added right now.");
   });
 
+  it('SPEC-016 AC 28 / WISH-022 (H-995): card data not loaded → Add cards is aria-disabled with the COLL-090 reason, and pressing it shows no Add 1 / Remove 1 overlay', async () => {
+    const reason = "Card data couldn't load, so cards can't be added right now.";
+    // Both Add cards controls: the title row (with entries) and the empty state (WISH-080).
+    for (const entries of [2, 0]) {
+      const h = await setup({ entries, catalogError: true });
+      const add = el(h).querySelector<HTMLButtonElement>(entries ? 'button.add-cards' : 'app-empty-state button')!;
+      expect(add.getAttribute('aria-disabled')).toBe('true');
+      expect(add.getAttribute('title')).toBe(reason);
+      add.click();
+      await settle(h);
+      // No dialog, so no result overlay and no Add 1 / Remove 1 halves anywhere.
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      expect(document.querySelector('app-wishlist-add-dialog, li.result, .overlay, button.half--add, button.half--remove')).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Add 1|Remove 1/);
+      // The press gives the COLL-090 reason instead.
+      expect(txt(document.querySelector('.cdk-overlay-container'))).toContain(reason);
+      document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('WISH-004 / WISH-005 / WISH-032 (b) / AC 14: desktop: count line (polite status), tiles, first entry selected in the sidebar', async () => {
     const h = await setup({ entries: 3 });
     const e = el(h);
