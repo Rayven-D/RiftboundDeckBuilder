@@ -16,9 +16,11 @@ npm install
 npm run ingest:cards      # calls the Riot API with RIOT_API_KEY from ..\.env
 npm run dev               # API on http://localhost:3000/api (restarts on file changes)
 ```
-Then open `http://localhost:3000/api/health`. The web app calls the API at `/api` in dev and
-production; in dev the Angular dev server (`npm start` in `web/`) proxies `/api` to this server
-(`web/proxy.conf.json`), so `http://localhost:4200/api/health` works too. If you change `PORT` in
+Then open `http://localhost:3000/api/health`. The web app does **not** call this API: it reads the
+committed snapshot `data/cards.json` as a lazy chunk of its build (ADR-0013), so the server is for local
+use and tests only and is not hosted. The ingest rewrites `data/cards.json` (a tracked file): commit it
+only after a live ingest, never the fixture. The Angular dev server (`npm start` in `web/`) still proxies
+`/api` to this server (`web/proxy.conf.json`), so `http://localhost:4200/api/health` works too. If you change `PORT` in
 `.env`, update the proxy `target`. CORS still allows `http://localhost:4200` when `NODE_ENV` is
 `development` (the default), for direct calls.
 

@@ -29,6 +29,7 @@ as_of: 2026-11-24
 
 **Shared types:** `CardSnapshot` (the file) · `CardSet` (code, `setOrder`, `releaseStatus`) · `PlayableCard` (one card name, gameplay fields) · `Printing` (one physical version) · `CardCategory`, `VariantKind` (enums) · `CardLookup` (lookup result) · `cardKey` / `catalogVersion` (card key, snapshot id).
 **Consumers:** [[Deck Legality]], [[Collection Import]], [[Tournament Deck Catalog]], [[Your Decks Ownership View]], [[Deck Import]], [[My Collection]].
+**Pointer (H-941, 2026-12-08; text only, no version bump, no field change):** the live-payload shape update of this spec comes in H-941 part b, after the researcher's H-021 note; the snapshot file's delivery to the web app is in [[API Contracts]] ("Card snapshot in the web app", [[ADR-0013 Card Data Snapshot]]).
 **BLOCKED (needs research, mostly the live payload):**
 - API schema unverified (field names, `id` format, `faction`).
 - Variant representation: CARD-036 suffix mapping, CARD-040/041 rules.

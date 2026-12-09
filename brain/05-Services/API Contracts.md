@@ -1,11 +1,13 @@
 ---
 tags: [services, contract]
-version: 1.56
+version: 1.57
 ---
 # API Contracts
 
 Owner: **builder**. The UI builds only against this note. Update it *before* behavior
 changes, and post breaking changes to the [[Handoff Board]].
+
+**v1.57 (H-941 part a, ADR-0013): the `/api` server below is local-only (development and tests) and not hosted. The deployed web app reads the committed snapshot `data/cards.json` as a lazy chunk instead: see "Card snapshot in the web app".**
 
 Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.4.1 data
 contract ([[Card Data Model]]); the TypeScript source of truth is `services/src/domain/types.ts`.
@@ -398,6 +400,31 @@ Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or
 - **`Sharing` service** (`core/sharing/sharing.service.ts`, root): `load()` → `StoredSharing` (empty when none) or `'unreadable'`; `bulkAction(s, keys)`; `set(kind, keys, hide)` → `{ status: 'done', changed, action, undo }` | `{ status: 'too-many' }` (FRND-047 (e): live + unexpired tombstones over the cap) | `{ status: 'unavailable', reason }`; `undo(u)` → boolean (FRND-046); `forget('deck' | 'folder', id)` → was it hidden (FRND-045 (a), (b): silent tombstone); `notice(r, bulk, n?)`; `changed` emits after a write; `now` clock seam. Texts `SHARING_TEXT`, `SHARING_UNDO_MS` 6000. Every change is one save (one debounced `update()`), never a major action (FRND-044).
 - **UI:** `app-hidden-badge` (`shared/deck/hidden-badge.ts`, "Hidden from friends"); `DeckTile.hiddenFromFriends` input; Deck detail ⋮ **Hide from friends / Show to friends** (also on locked and read-only decks), the mark in the meta line, Duplicate and Fork of a hidden deck start hidden (FRND-045 (d)), a deck whose delete becomes final is forgotten (FRND-045 (a)); Decks list shows the mark only. Collection: folder ⋮ item and "Hidden from friends" status, `RailRow.hidden` and `railRows(…, hiddenFolders)` (label ends ", hidden from friends"); deleting a folder forgets it (Undo restores it). Card dialog: `CardDialogData.hidden?(cardKey)` / `onHide?(cardKey, hide)` and a **Friends** section (card-level, every printing); `CollectionTile.hiddenFromFriends` (top-left mark outside Select mode).
 - **Select mode** (`pages/collection/collection-select.ts`: `COLLECTION_SELECT_TEXT`, `removeManyText(n, c, place)`): Select / Done in every place; tiles become `role="checkbox"`; a sticky bottom bar ("`<n>` cards selected · `<c>` copies", phones "`<n>` selected · …") with Cancel, Hide from friends / Show to friends (on K, the distinct cardKeys), **Move to…** and **Remove from collection** (Card Inbox or a folder only; otherwise disabled with the reason, `disabledInteractive`). `Copies.deleteManyFromCollection(items, from)` → `{ count, removed }` | `'unavailable'`: one write set (folder, then collection; a failed collection write puts the folder back); `deleteFromCollection` now calls it.
+
+## Card snapshot in the web app (ADR-0013, accepted by RJ 2026-12-08; H-941 part a, builder item H-942)
+**Not an endpoint.** The `/api` server above is **local-only (development and tests) and not hosted** (ADR-0013 point 7,
+[[ADR-0004 Hosting (Deferred)]] stays deferred). The deployed web app reads its cards from a static file instead.
+Part a below states the delivery; the field model is unchanged until **H-941 part b** (after the researcher's H-021 live-payload note).
+- **File:** `data/cards.json`, our normalized catalog in the existing SPEC-001 format (`CardSnapshot`, [[Card Data Model]];
+  no schema change in part a), written by `npm run ingest:cards` (RJ's PC), **committed to git** (it was git-ignored; `data/raw/` stays
+  git-ignored). `data/cards.report.json` stays a local ingest output. Nothing in it is written by hand and no other source feeds it.
+- **Load:** `card-data.ts` loads it as a **lazily loaded chunk**, as it does `data/banlist.json` and `data/formats.json`
+  (`import('…/data/cards.json')`, outside the main bundle, once per session), **in place of the `/api` fetch** (`/sets` and the paged
+  `/cards`). The result is the same `CatalogResult` / `CollectionCatalogView` as today (`catalogVersion`, `sets`, `cards` by `cardKey`,
+  `printings` by `printingId`), so no page changes. Test-data mode (SPEC-013 TEST-024, `loadCatalog()` with the stored test marker) and
+  the dev `rift.dev.sample` loader are unchanged. `loadApiCatalog()` (imports resolve against the real catalog, TEST-033) now reads the snapshot.
+- **If the chunk fails to load:** reuse today's failure behaviour: `{ status: 'error' }`, remembered as failed (`apiFailed`) and forgotten on
+  `reload()` or a catalog source change (H-679), so pages show the same card-data error and retry as they do for a failed `/api` fetch.
+  No fallback to `/api`, no partial catalog.
+- **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
+  (CARD-005). **Open item:** the base address for the relative `media[].url` (e.g. `media/en/…png`) is not known; it is set by H-021 and part b.
+  Until then part b owns how `Printing.art` URLs are filled; do not hard-code a host.
+- **Date:** the snapshot's `source.lastUpdated` (Riot's `data.lastUpdated`) reaches the UI through `catalogVersion` (CARD-068) and is shown as
+  "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field.
+- **Refresh:** RJ runs `npm run ingest:cards` when Riot's `lastUpdated` changes, then commits `data/cards.json` and deploys. A scheduled CI job may
+  run it only after the production key (H-011); not before (a development key expires in 24 hours).
+- **Ending:** if Riot's agreement ends, delete `data/cards.json` and redeploy (ADR-0013 point 6).
+- **Size:** about 1,400 printings; the builder records the file and chunk size in the board note (ADR-0013 Consequences).
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in

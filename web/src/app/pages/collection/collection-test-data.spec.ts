@@ -1,7 +1,7 @@
 /**
  * SPEC-013 Test Data on the Collection page (H-205): the Load test data button and dialog, the banner with Change set
  * and Remove test data, the Add-while-test-data notice and the flag. Real `CardData` (the generated catalog, TEST-024)
- * with `fetch` refusing, so any `/api` call would show "Card data couldn't load".
+ * with the card snapshot chunk failing (ADR-0013), so any snapshot load would show "Card data couldn't load".
  */
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
@@ -17,9 +17,11 @@ import { TEST_DATA_ENABLED } from '../../core/test-data/test-data-flag';
 import { loadTestData } from '../../core/test-data/test-data-ops';
 import { TEST_DECK_IDS, TEST_TEXT } from '../../shared/collection/test-data';
 import type { UserDeck } from '../../shared/storage/records';
+import { provideCardSnapshot } from '../../core/cards/testing/card-snapshot';
+import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 
 let stores: BrowserStores;
-let fetchSpy: ReturnType<typeof vi.spyOn>;
+let snapshotSpy: ReturnType<typeof vi.fn<() => Promise<CardSnapshotFile>>>;
 
 const OWN_DECK: UserDeck = {
   schemaVersion: 1,
@@ -54,7 +56,7 @@ async function setup(o: Opts = {}) {
     changed: () => undefined,
     readOnly: () => false,
   });
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no /api in this test'));
+  snapshotSpy = vi.fn(() => Promise.reject(new Error('no card snapshot in this test')));
   if (o.ownDeck) {
     await stores.decks.create(OWN_DECK);
     await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: [{ deckId: OWN_DECK.id, cardKey: 'gust', lockedAt: OWN_DECK.createdAt }] });
@@ -72,6 +74,7 @@ async function setup(o: Opts = {}) {
       provideRouter(routes, withComponentInputBinding()),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       provideTestStores(stores),
+      provideCardSnapshot(snapshotSpy),
       { provide: TEST_DATA_ENABLED, useValue: o.flag ?? true },
       // Signed out: the real gate, decided from an empty sync log (SYNC-009).
       ...(o.signedOut ? [] : [provideOpenGate()]),
@@ -200,7 +203,7 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(snack()).toContain(TEST_TEXT.loaded);
     expect((await stores.collection.load())?.catalogVersion).toBe('test-data-5000');
     expect(page(h).querySelector('app-collection-tile')).not.toBeNull();
-    expect(fetchSpy).not.toHaveBeenCalled(); // TEST-024: no /api for the generated catalog
+    expect(snapshotSpy).not.toHaveBeenCalled(); // TEST-024: no snapshot load for the generated catalog
   });
 
   it('H-680 the Test data loaded notice has no action, so it shows OK (44 px class) and OK closes it', async () => {

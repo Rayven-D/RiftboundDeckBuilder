@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.2",
+  "catalogVersion": "0.2+",
+  "variantRulesVersion": "0",
+  "source": {
+    "api": "riftbound-content-v1",
+    "region": "AMERICAS",
+    "locale": "en",
+    "apiVersion": "",
+    "lastUpdated": ""
+  },
+  "fetchedAt": "",
+  "sets": [],
+  "cards": [],
+  "printings": []
+}

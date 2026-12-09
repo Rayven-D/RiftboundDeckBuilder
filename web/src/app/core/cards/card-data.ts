@@ -1,29 +1,24 @@
-import { Injectable, inject, isDevMode } from '@angular/core';
+import { Injectable, InjectionToken, inject, isDevMode } from '@angular/core';
 import { Subject } from 'rxjs';
-import { API_BASE_URL } from '../api-base-url';
-import type { BanListFile, CardSet, CollectionCatalogView, PlayableCard, Printing } from '../decks';
+import type { BanListFile, CollectionCatalogView } from '../decks';
 import type { FormatsFile, LegalityData } from '../legality/types';
 import { AppStores } from '../storage/app-stores';
 import { isTestCollection, testEntries } from '../../shared/collection/test-data';
-
-/** API shapes (brain/05-Services/API Contracts.md v1). */
-interface CardWithPrintings extends PlayableCard {
-  printings: Printing[];
-}
-interface CardPage {
-  catalogVersion: string;
-  total: number;
-  items: CardWithPrintings[];
-}
-interface SetsResponse {
-  catalogVersion: string;
-  items: CardSet[];
-}
+import { catalogFromSnapshot, type CardSnapshotFile } from './card-snapshot';
 
 export type CatalogResult = { status: 'ok'; catalog: CollectionCatalogView } | { status: 'error' };
 
-/** Where the catalog comes from: the `/api` card data, or the generated test catalog for `n` entries (TEST-024). */
-type CatalogSource = 'api' | number;
+/**
+ * ADR-0013 decision 3: loads the card snapshot `data/cards.json`, bundled with the build as its own lazy chunk (outside
+ * the main bundle), the way `data/banlist.json` is. A token so unit tests can hand in a snapshot or a failed load.
+ */
+export const CARD_SNAPSHOT = new InjectionToken<() => Promise<CardSnapshotFile>>('CARD_SNAPSHOT', {
+  providedIn: 'root',
+  factory: () => () => import('../../../../../data/cards.json').then((m) => m.default as unknown as CardSnapshotFile),
+});
+
+/** Where the catalog comes from: the bundled card snapshot (ADR-0013), or the generated test catalog for `n` entries (TEST-024). */
+type CatalogSource = 'snapshot' | number;
 
 /** Dev only: set to `large` by the /styleguide sample loader to use a generated 5,000-entry catalog. */
 export const DEV_SAMPLE_KEY = 'rift.dev.sample';
@@ -32,27 +27,27 @@ export const DEV_LARGE_ENTRIES = 5000;
 export const DEV_SAMPLE_DECKS_KEY = 'rift.dev.sampleDecks';
 
 /**
- * The card catalog (SPEC-001 snapshot) as the Collection page reads it, from `GET /api/sets` and
- * the paged `GET /api/cards`. Loaded once per app session; `reload()` retries after an error.
+ * The card catalog (SPEC-001 snapshot) as the Collection page reads it, from the snapshot `data/cards.json` bundled with
+ * the build as a lazy chunk (ADR-0013; no `/api` call). Loaded once per app session; `reload()` retries after an error.
  *
  * Ban and format data (SPEC-002 `data/banlist.json`, `data/formats.json`) are bundled with the build (H-194/H-344),
  * not fetched from `/api`: `loadBans()` / `loadLegalityData()` read them; null only if the chunk fails to load.
  */
 @Injectable({ providedIn: 'root' })
 export class CardData {
-  private readonly base = inject(API_BASE_URL);
   private readonly app = inject(AppStores);
+  private readonly snapshot = inject(CARD_SNAPSHOT);
   /** The generated test catalog (SPEC-013 TEST-024), for the entry count in `source`. */
   private catalog: Promise<CatalogResult> | null = null;
-  /** The `/api` catalog, cached on its own so switching to or from test data never refetches it. */
-  private apiCatalog: Promise<CatalogResult> | null = null;
+  /** The snapshot catalog, cached on its own so switching to or from test data never reloads it. */
+  private snapshotCatalog: Promise<CatalogResult> | null = null;
   private legality: Promise<LegalityData | null> | null = null;
   /** The test set's entry count `catalog` was generated for (SPEC-013 TEST-024). */
   private source: number | null = null;
-  /** The `/api` fetch failed; dropped on the next source change so it is fetched again (H-679). */
-  private apiFailed = false;
-  /** The source the catalog last resolved to (pages read that one); `api` until anything else is known. */
-  private known: CatalogSource = 'api';
+  /** The snapshot load failed; dropped on the next source change so it is loaded again (H-679). */
+  private snapshotFailed = false;
+  /** The source the catalog last resolved to (pages read that one); `snapshot` until anything else is known. */
+  private known: CatalogSource = 'snapshot';
   private checkSeq = 0;
 
   /**
@@ -68,13 +63,13 @@ export class CardData {
 
   /**
    * SPEC-013 TEST-024: while the stored collection carries the test marker (`test-data-<n>`, with cards), the
-   * generated catalog for that `n` is returned instead of calling `/api`, on every device and after a reload, with
-   * no dev flag; the generator is loaded on demand (outside the main bundle). Otherwise the `/api` catalog.
+   * generated catalog for that `n` is returned instead of the card snapshot, on every device and after a reload, with
+   * no dev flag; the generator is loaded on demand (outside the main bundle). Otherwise the snapshot catalog.
    */
   async loadCatalog(): Promise<CatalogResult> {
-    const source = (await this.testSource()) ?? 'api';
+    const source = (await this.testSource()) ?? 'snapshot';
     this.known = source;
-    if (source === 'api') return this.loadApiCatalog();
+    if (source === 'snapshot') return this.loadSnapshotCatalog();
     if (this.catalog === null || this.source !== source) {
       this.source = source;
       this.catalog = this.generated(source).catch((): CatalogResult => ({ status: 'error' }));
@@ -83,36 +78,37 @@ export class CardData {
   }
 
   /**
-   * The `/api` card catalog, never the generated test catalog: imports resolve against the real card data, so a
-   * Replace import over test data writes the real `catalogVersion` and ends the test state (SPEC-013 TEST-033, AC 12).
+   * The card snapshot catalog (ADR-0013), never the generated test catalog: imports resolve against the real card data,
+   * so a Replace import over test data writes the real `catalogVersion` and ends the test state (SPEC-013 TEST-033,
+   * AC 12). An error when the chunk fails to load or the snapshot holds no cards.
    */
-  loadApiCatalog(): Promise<CatalogResult> {
-    this.apiCatalog ??= this.fetchCatalog().catch((): CatalogResult => {
-      this.apiFailed = true;
+  loadSnapshotCatalog(): Promise<CatalogResult> {
+    this.snapshotCatalog ??= this.readSnapshot().catch((): CatalogResult => {
+      this.snapshotFailed = true;
       return { status: 'error' };
     });
-    return this.apiCatalog;
+    return this.snapshotCatalog;
   }
 
   reload(): Promise<CatalogResult> {
     this.catalog = null;
-    this.apiCatalog = null;
-    this.apiFailed = false;
+    this.snapshotCatalog = null;
+    this.snapshotFailed = false;
     return this.loadCatalog();
   }
 
   /**
    * H-679: re-resolves the source from the stored collection; when it differs from the one pages last got, a failed
-   * `/api` result is forgotten (never cached for good) and `sourceChanged` emits. Overlapping checks: the last wins.
+   * snapshot result is forgotten (never cached for good) and `sourceChanged` emits. Overlapping checks: the last wins.
    */
   async checkSource(): Promise<void> {
     const seq = ++this.checkSeq;
-    const source = (await this.testSource()) ?? 'api';
+    const source = (await this.testSource()) ?? 'snapshot';
     if (seq !== this.checkSeq || source === this.known) return;
     this.known = source;
-    if (this.apiFailed) {
-      this.apiCatalog = null;
-      this.apiFailed = false;
+    if (this.snapshotFailed) {
+      this.snapshotCatalog = null;
+      this.snapshotFailed = false;
     }
     this.sourceChanged.next();
   }
@@ -150,39 +146,13 @@ export class CardData {
     return this.legality;
   }
 
-  private async fetchCatalog(): Promise<CatalogResult> {
+  private async readSnapshot(): Promise<CatalogResult> {
     if (isDevMode() && globalThis.localStorage?.getItem(DEV_SAMPLE_KEY) === 'large') {
       // Loaded on demand so the dev sample generator stays out of the main bundle (H-086 review 6).
       const { generateLargeSample } = await import('../../shared/collection/sample-data');
       return { status: 'ok', catalog: generateLargeSample(DEV_LARGE_ENTRIES).catalog };
     }
-    const get = async <T>(path: string): Promise<T> => {
-      const res = await fetch(`${this.base}${path}`, { headers: { accept: 'application/json' } });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return (await res.json()) as T;
-    };
-    const sets = await get<SetsResponse>('/sets');
-    const cards: Record<string, PlayableCard> = {};
-    const printings: Record<string, Printing> = {};
-    let catalogVersion: string | undefined;
-    for (let page = 1, seen = 0; ; page++) {
-      const res = await get<CardPage>(`/cards?page=${page}&pageSize=200`);
-      catalogVersion = res.catalogVersion;
-      for (const { printings: ps, ...card } of res.items) {
-        cards[card.cardKey] = card;
-        for (const p of ps) printings[p.printingId] = p;
-      }
-      seen += res.items.length;
-      if (res.items.length === 0 || seen >= res.total) break;
-    }
-    return {
-      status: 'ok',
-      catalog: {
-        catalogVersion: catalogVersion ?? sets.catalogVersion,
-        sets: sets.items,
-        cards,
-        printings,
-      },
-    };
+    const catalog = catalogFromSnapshot(await this.snapshot());
+    return catalog ? { status: 'ok', catalog } : { status: 'error' };
   }
 }

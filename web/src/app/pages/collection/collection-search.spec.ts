@@ -42,7 +42,7 @@ async function setup(url: string, s: Setup) {
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
-    loadApiCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
+    loadSnapshotCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
     loadBans: async () => s.bans ?? null,
   };
