@@ -27,7 +27,10 @@ export const TAG_TEXT = {
   /** COLL-022 "no control characters" has no wording in the spec (builder's text). */
   control: "A tag name can't contain control characters.",
   tooMany: 'You can have at most 200 tags.',
+  /** COLL-127 (c) / AC 65: the 20-tag limit on a printing target (`p:<printingId>`). */
   perTarget: 'A printing can have at most 20 tags.',
+  /** COLL-127 (c) / AC 65 (0.28.2): the same limit on the unassigned target (`u:<cardKey>`). */
+  perTargetUnassigned: 'Copies with no printing chosen can have at most 20 tags.',
   noTags: 'No tags yet.',
   addLabel: 'Add a tag',
   saveFailed: "Your tags couldn't be saved.",
@@ -154,13 +157,16 @@ export function deleteTag(stored: StoredTags, id: TagId, now: string): TagEdit {
   return { ok: true, tag, tags: next(stored, now, { tags: stored.tags.filter((t) => t.id !== id), assignments }) };
 }
 
+/** COLL-127 (c) / AC 65: the 20-tag limit text for this target (`u:` copies with no printing chosen, else a printing). */
+const perTargetError = (target: TagTarget) => (target.startsWith('u:') ? TAG_TEXT.perTargetUnassigned : TAG_TEXT.perTarget);
+
 /** COLL-127 (c): put an existing tag on one target (a no-op error-free result when it is already there). */
 export function assignTag(stored: StoredTags, target: TagTarget, id: TagId, now: string): TagEdit {
   const tag = stored.tags.find((t) => t.id === id);
   if (!tag) return { ok: false, error: TAG_TEXT.saveFailed };
   const cur = stored.assignments[target] ?? [];
   if (cur.includes(id)) return { ok: true, tag, tags: stored };
-  if (cur.length >= LIMITS.maxTagsPerTarget) return { ok: false, error: TAG_TEXT.perTarget };
+  if (cur.length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
   return { ok: true, tag, tags: next(stored, now, { assignments: { ...stored.assignments, [target]: [...cur, id] } }) };
 }
 
@@ -180,7 +186,7 @@ export function addTagByLabel(
   if (existing) return assignTag(stored, target, existing.id, now);
   const err = labelError(text);
   if (err) return { ok: false, error: err };
-  if ((stored.assignments[target] ?? []).length >= LIMITS.maxTagsPerTarget) return { ok: false, error: TAG_TEXT.perTarget };
+  if ((stored.assignments[target] ?? []).length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
   const made = createTag(stored, text, false, now, random, taken);
   if (!made.ok) return made;
   return assignTag(made.tags, target, made.tag.id, now);

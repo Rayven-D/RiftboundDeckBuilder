@@ -221,6 +221,19 @@ describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
     expect(addTagByLabel(stored, P12, 'Brand new', NOW)).toEqual({ ok: false, error: 'A printing can have at most 20 tags.' });
   });
 
+  it('COLL-127 (c) / AC 65: a 21st tag on the unassigned entry u:gust is refused with "Copies with no printing chosen can have at most 20 tags." and nothing changes', () => {
+    const tags = Array.from({ length: 21 }, (_, i) => tag(`t_${String(i).padStart(6, '0')}`, `Tag ${i}`));
+    const stored = withTags(tags, { 'u:gust': tags.slice(0, 20).map((t) => t.id) });
+    const text = 'Copies with no printing chosen can have at most 20 tags.';
+    expect(assignTag(stored, 'u:gust', tags[20].id, NOW)).toEqual({ ok: false, error: text });
+    expect(addTagByLabel(stored, 'u:gust', 'Brand new', NOW)).toEqual({ ok: false, error: text });
+    expect(stored.assignments['u:gust']).toHaveLength(20);
+    expect(stored.tags).toHaveLength(21);
+    // A printing target keeps its own text.
+    const onPrinting = withTags(tags, { [P12]: tags.slice(0, 20).map((t) => t.id) });
+    expect(assignTag(onPrinting, P12, tags[20].id, NOW)).toEqual({ ok: false, error: 'A printing can have at most 20 tags.' });
+  });
+
   it('COLL-019 / COLL-020: unassigned copies are their own target (u:<cardKey>)', () => {
     const c: StoredCollection = { ...collection, cards: { ...collection.cards, [ION]: { quantity: 5, byPrinting: { 'OGN-012': 2, 'OGN-012a': 1 } } } };
     const t = ownedTargets(c);

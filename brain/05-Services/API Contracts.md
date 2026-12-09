@@ -1707,4 +1707,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   Your tags selections (Collection and the deck editor); header version caught up from 1.63.
 - v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
   per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
-  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged).
+  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
+  0.28.2 COLL-127 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
