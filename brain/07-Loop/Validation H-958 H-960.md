@@ -72,3 +72,26 @@ Retry 2 of H-958 with H-963 (retry 1), H-964 and H-985 (commits dac836f text onl
 | V-009 | PASS | All 10 changed brain files CRLF only; wikilinks in [[Collection Import]] resolve; numbered requirements and Given/When/Then kept. |
 | origin/dev | NOTE | `origin/dev` is 3 commits ahead (H-965 domain swatches); a test merge conflicts only in `brain/` files (SPEC-015, Spec Index, Trades, Wishlist, Handoff Board, Session Log, Validator Ledger and Lessons), no `web/` conflict. |
 | Design skills | SKIPPED | A font-weight change only; covered by the computed-style test. |
+
+## Retry 3
+
+Retry 3 of H-958 with H-963 (retry 2), H-964 (retry 1) and H-986 (commit 8885f4a, spec text only; compared with e0b7e4b). No file under `web/`, `services/` or `data/` changed since the retry-2 unit run (2729 pass), so V-008 was not rerun.
+
+2026-12-09 · H-958 (retry 3) · FAIL · L-001, L-011, V-009, H-958 Accept · SPEC-015 Summary COPY-060…067 bullet leaves COPY-067 default clauses under the RJ heading (H-987)
+2026-12-09 · H-963 (retry 2) · FAIL · L-011 · SPEC-015 Summary vs COPY-067 label (H-987)
+2026-12-09 · H-964 (retry 1) · PASS · L-011, L-001 · none
+2026-12-09 · H-986 · PASS · L-011, L-001, V-009 · none
+
+| Check | Result | Detail |
+|---|---|---|
+| L-011 IMP-081 label vs RJ's words | PASS | Unchanged since retry 2: RJ's words cover only the step before saving, which decks take which cards, and the skip; (a) to (j) every other clause *default, proposed*. RJ's quotes ("ccards" included) verbatim and untouched in the diff. |
+| L-011 SPEC-003 Summary | PASS | v0.21 bullet: under RJ only the request, "Ask first", "shows which decks take which cards and lets the user skip the fill"; then "RJ's words stop there. Everything below is *default, proposed*": deck list, places, Add and fill decks "(the default and primary action)", Replace after its confirmations, one write set, notice, Undo, wishlist, names and sentences. No IMP-081 default clause left under RJ. NOTE: "Skipping ... commits as before (copies in Card Inbox)" is listed as default while the label puts the skip under RJ (an under-claim, not filed). |
+| L-011 SPEC-003 Open questions | PASS | H-958 block now lists every label default: (1) title, explanation, buttons, row format, total, fill as primary, every row listed / scrolls / locked, read-only and unaffected not listed, no step when nothing moves, Back / close / Cancel, Saving, (a) Replace timing, (d), (h), (j); (2) (f); (3) (e); (4) (g); (6) (i). |
+| L-011 COPY-067 label and Open questions | PASS | Source now marks the lead's one write set and the COPY-060 wishlist note default; new Open question 25 covers both; 19 to 23 and 25 default, 24 RJ's words; header matches. (i) and (k)'s notice part are listed in SPEC-003 Open questions (1), (2) (cross-spec, accepted). |
+| L-011 SPEC-015 Summary | **FAIL** | Line 31, COPY-060…067 bullet, under "Key rules (RJ unless marked *default, proposed*)" and "v0.4 (H-958, RJ ...)": "Each unlocked, **writable** deck" (COPY-067 (b) read-only, Open question 19), "Skip, **or nothing short**, leaves the copies in Card Inbox" (COPY-067 (i)), "The import's Undo restores the decks' copies too (COPY-064)" (COPY-067 (k), Open question 23) and "a card the import added" ((a), Open question 22) are unmarked; only "It only takes, never releases" is marked. Retries 1 and 2 checked COPY-067's label and Open questions but not this Summary: MISSED. Row H-987. |
+| L-011 WISH-072 | PASS | Label: v0.1.16 import-fill clause *default, proposed*; new Open question 18 lists it; the Summary's WISH-070…077 bullet does not mention it (absent is allowed). NOTE: the Summary line "**Open:** none for RJ" now disagrees with Open question 18 (folded into H-987). |
+| L-001 pins | PASS | Spec Index SPEC-003 0.21.3, SPEC-015 0.4.2, frontmatter matches. Every live Depends-on line and `pins:` citing them reads 0.21.3 / 0.4.2 (Accounts and Sync, Deck Import, Friends and Visibility, My Collection, Trades, Wishlist, Test Data, Your Decks Ownership View, Home Page, SPEC-003, SPEC-015); only lower pin Shared Cards and Lock-in (superseded). Older numbers left are history text. |
+| V-009 | PASS | 13 changed files; `git ls-files --eol`: index LF, worktree CRLF, as before. Wikilinks in changed lines resolve; numbered requirements and Given/When/Then kept. **SPEC-016 Open question 18 without a version bump:** not a V-009 break: V-009 does not govern versions, a dated Changelog line ("Open-question-only fix 2026-12-09 (H-986; no version bump ...)") records it, and no requirement or AC changed, so consumers' 0.1.16 pins stay true. NOTE: SPEC-016's own 0.1.14 bumped for Open-question text, so the convention is inconsistent; the Spec Index SPEC-016 cell does not mention the fix. |
+| H-964 Accept | PASS | Every clause of (b) and (c) has a source; fill-as-primary *default, proposed* in label, Summary and Open question (1). |
+| H-986 Accept | PASS | Summary and Open questions match IMP-081's label (above); pins moved. |
+| Code / tests | SKIPPED | No code changed since retry 2 (`git diff e0b7e4b..HEAD --stat`: brain only). |
