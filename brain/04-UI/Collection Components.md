@@ -91,9 +91,9 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
 
 ## 3. Count badge, `app-count-badge`
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3).
-- **Position:** absolute, top-right of the art, inset `--space-1` (4px). Above the art, below the focus ring.
-- **Box:** height 20px (22px on phones), min-width 28px, padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`.
-- **Text:** `×N` (U+00D7, no space), `--font-size-xs` (12px) weight 700, `--color-text`, `tabular-nums`, centered. Contrast: 10.26:1 dark, 14.1:1 light.
+- **Position (H-1200, SPEC-007 0.25 COLL-125; RJ 2026-12-09 "bottom middle"; was top right):** absolute, **horizontally centred on the art** (no CSS transform for the centring, so a host's bump animation can scale it), bottom edge `--space-1` (4px) above the art's bottom edge, or 4px above the top edge of the tallest bottom overlay on the tile (lock band or one-line deck band; the compact ownership chip and the editor's "In deck" pill: bottom edge at 28px). Above the art, below the focus ring. *Default, proposed* except "bottom middle".
+- **Box:** height **24px (26px on phones)** (was 20 / 22), min-width **32px** (was 28), padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`. *Default, proposed.*
+- **Text:** `×N` (U+00D7, no space), `--font-size-sm` (14px, was `--font-size-xs`) weight 700, `--color-text`, `tabular-nums`, centered. Contrast (computed from `web/src/styles.scss`, H-1200): **11.8:1 dark** (`#e8eaed` on `#262b31`), **14.9:1 light** (`#161a1f` on `#e9edf1`); the border is decorative (3.3:1 dark, 3.0:1 light against the fill).
 - **Accessibility:** the visible `×3` is `aria-hidden="true"`. When used alone, add a visually hidden `3 copies`. Inside the tile, the tile's accessible name already says "3 copies", so the badge is wholly `aria-hidden`.
 - **States:** only one. No hover, and no motion when the count changes.
 - **Forced colors:** border `CanvasText`, background `Canvas`.
