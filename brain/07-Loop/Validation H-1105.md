@@ -9,3 +9,10 @@
 - PASS: L-019 parens balanced on edited Depends-on lines.
 - FAIL (spec-drift, H-1107): My Collection AC 31 and Collection Import AC 46 still describe the old behaviour (button / `?add=1` opens the dialog) and were not updated.
 - NOTE: Accounts and Sync, Home Page, Test Data still say "opens the dialog"; covered by COLL-132 (e) stand-in sentence and H-1106 (wording only).
+
+## Retry 2
+
+2026-12-09 · H-1105 + H-1107 · PASS · checks: diff 03faf18..2e8c225 read; My Collection AC 31 and Collection Import AC 46 now say the Add menu opens (AC 31: then Paste opens the dialog); both changelogs name H-1107; grep of both specs and the other live specs for "opens the dialog" / button or `?add=1` opening the dialog directly; CRLF count on both edited specs (My Collection 928 CRLF, 0 bare LF; Collection Import 786 CRLF, 0 bare LF) · failures: none
+- Remaining "opens the dialog" wording (Accounts and Sync SYNC-159 and its `?add=1` AC at line 1515, Home Page, Test Data) is covered by COLL-132 (e) and H-1106 (wording only). Test Data TEST-002 / AC 2 concern "Load test data", not the menu.
+- NOTE: the fix did not bump a patch version (edited inside 0.29 / 0.22, changelogs name H-1107); acceptable because no builder has started H-1106.
+- NOTE: H-1107 row still shows todo on the board; the coordinator closes it.
