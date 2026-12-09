@@ -38,6 +38,19 @@ describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () 
     expect(snapshot.variantRulesVersion).toBe('1');
   });
 
+  it('AC18 CARD-055/056: every printing links its card_image_mockup on the Riot media host', () => {
+    const base = 'https://map.rgpub.io/public/riftbound/latest/';
+    expect(snapshot.source.mediaBaseUrl).toBe(base);
+    const bad = snapshot.printings.filter(
+      (p) => p.media.cardImage === null || p.art.fullUrl !== `${base}${p.media.cardImage}` || p.art.thumbnailUrl !== p.art.fullUrl,
+    );
+    expect(bad.map((p) => p.printingId)).toEqual([]);
+    expect(snapshot.printings.filter((p) => p.art.fullUrl?.endsWith('card_image_mockup.png'))).toHaveLength(1415);
+    for (const p of snapshot.printings) {
+      expect(p.art.illustrationUrl).toBe(p.media.illustration === null ? null : `${base}${p.media.illustration}`);
+    }
+  });
+
   it('AC18 CARD-035 V-003: every card name in the decklist notes resolves to exactly one card', () => {
     const index = new CardIndex(snapshot);
     const files = readdirSync(DECKLISTS).filter((f) => f.endsWith('.md'));

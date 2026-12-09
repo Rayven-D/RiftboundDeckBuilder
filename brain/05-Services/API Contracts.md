@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.59
+version: 1.60
 ---
 # API Contracts
 
@@ -9,9 +9,9 @@ changes, and post breaking changes to the [[Handoff Board]].
 
 **v1.57 (H-941 part a, ADR-0013): the `/api` server below is local-only (development and tests) and not hosted. The deployed web app reads the committed snapshot `data/cards.json` as a lazy chunk instead: see "Card snapshot in the web app".**
 
-**v1.58 (H-943): card shapes follow SPEC-001 0.5 (the live Riot payload); the snapshot `schemaVersion` is `'0.3'`.**
+**v1.58 (H-943): card shapes follow SPEC-001 0.5 (the live Riot payload); the snapshot `schemaVersion` is `'0.3'`.** **v1.60 (H-948): SPEC-001 0.6, card images: base `https://map.rgpub.io/public/riftbound/latest/`, new `art.illustrationUrl`.**
 
-Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.5 data
+Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.6 data
 contract ([[Card Data Model]]); the TypeScript source of truth is `services/src/domain/types.ts`.
 The snapshot's own `schemaVersion` is `'0.3'` (from SPEC-001 0.5), so `catalogVersion` starts with `0.3+`: that prefix
 is the snapshot schema version, not the spec version (CARD-068). The rest is Riot's `data.lastUpdated` **verbatim**, which
@@ -152,7 +152,7 @@ All errors use one shape:
 | 500 | `internal` | unexpected error (details only in the server log) |
 
 ## Shared types
-SPEC-001 0.5 shapes (snapshot `schemaVersion` `'0.3'`): `CardSnapshot`, `CardSet`, `PlayableCard`,
+SPEC-001 0.6 shapes (snapshot `schemaVersion` `'0.3'`): `CardSnapshot`, `CardSet`, `PlayableCard`,
 `Printing`, `CardCategory`, `VariantKind`, `CardLookup`, `VariantRule` / `VariantRulesFile`, `IngestionReport`
 (see [[Card Data Model]] → Data contract). Checked field by field against `services/src/domain/types.ts` on
 2026-12-08 (H-943): they match. `services/` adds named helper types for inline spec shapes (`CardStats`,
@@ -419,8 +419,8 @@ Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or
 ## Card snapshot in the web app (ADR-0013, accepted by RJ 2026-12-08; H-941 part a, builder item H-942)
 **Not an endpoint.** The `/api` server above is **local-only (development and tests) and not hosted** (ADR-0013 point 7,
 [[ADR-0004 Hosting (Deferred)]] stays deferred). The deployed web app reads its cards from a static file instead.
-Part a below states the delivery; the field model is SPEC-001 0.5 from **H-943** (2026-12-08, the first live snapshot).
-- **File:** `data/cards.json`, our normalized catalog in the SPEC-001 0.5 format (`CardSnapshot`, [[Card Data Model]];
+Part a below states the delivery; the field model is SPEC-001 0.6 (0.5 from **H-943** (2026-12-08, the first live snapshot); 0.6 images from H-948).
+- **File:** `data/cards.json`, our normalized catalog in the SPEC-001 0.6 format (`CardSnapshot`, [[Card Data Model]];
   `schemaVersion` `'0.3'`; `catalogFromSnapshot()` treats any other `schemaVersion` like a failed load), written by `npm run ingest:cards` (RJ's PC), **committed to git** (it was git-ignored; `data/raw/` stays
   git-ignored). `data/cards.report.json` stays a local ingest output. Nothing in it is written by hand and no other source feeds it.
 - **Load:** `card-data.ts` loads it as a **lazily loaded chunk**, as it does `data/banlist.json` and `data/formats.json`
@@ -433,9 +433,12 @@ Part a below states the delivery; the field model is SPEC-001 0.5 from **H-943**
   No fallback to `/api`, no partial catalog.
 - **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
   (CARD-005). The snapshot keeps the relative urls in `Printing.media` (`cardImage`, `illustration`); `art.thumbnailUrl` = `art.fullUrl` =
-  `RIOT_MEDIA_BASE_URL` + `media.cardImage` (CARD-055, CARD-056). **The base address is not known** (SPEC-001 Open question 18), so the setting is
-  empty, `source.mediaBaseUrl` is `null`, every `art.*Url` is `null` and the app shows its missing-image placeholder. No host is hard-coded.
-  Once the address is known: set `RIOT_MEDIA_BASE_URL` in `.env`, run `npm run ingest:cards -- --rederive`, commit `data/cards.json`.
+  media base + `media.cardImage` (the full printed card, CARD-056, RJ 2026-12-09) and `art.illustrationUrl` = media base + `media.illustration`
+  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base:** `https://map.rgpub.io/public/riftbound/latest/`
+  (SPEC-001 0.6; [[Riot Content API Live Shape]] L28: named by RJ 2026-12-09, checked by GETs, not in Riot's docs), a committed default in the
+  ingest, so `data/cards.json` builds the same without `.env`; `RIOT_MEDIA_BASE_URL` overrides it, and an empty value writes no image URLs
+  (every `art.*Url` and `source.mediaBaseUrl` `null`, the missing-image placeholder). The base used is `source.mediaBaseUrl`. The browser loads
+  each image from Riot's host; battlefields are landscape (SPEC-001 Open question 24).
 - **Date:** the snapshot's `source.lastUpdated` (Riot's `data.lastUpdated`) reaches the UI through `catalogVersion` (CARD-068) and is shown as
   "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field.
 - **Refresh:** RJ runs `npm run ingest:cards` when Riot's `lastUpdated` changes, then commits `data/cards.json` and deploys. A scheduled CI job may
@@ -1623,3 +1626,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
 - v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
   `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
+- v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
+  committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
+  from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").

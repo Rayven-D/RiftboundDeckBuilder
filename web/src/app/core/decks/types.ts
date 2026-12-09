@@ -122,8 +122,11 @@ export interface Printing {
   rarity: string | null;
   /** CARD-040: `label` is Riot's `recordType` joined by ", " (e.g. "Overnumber, Signature"). */
   variant: { kind: VariantKind; label: string | null; evidence: string | null };
-  /** CARD-055: absolute image address; null while Riot's media base address is unknown (missing-image placeholder). */
-  art: { thumbnailUrl: string | null; fullUrl: string | null; artist: string | null };
+  /**
+   * CARD-055/056: absolute links to Riot's media host (`card_image_mockup`, the full card face); null when the snapshot
+   * has no media base (missing-image placeholder). `illustrationUrl` is the art-only image, stored but not shown.
+   */
+  art: { thumbnailUrl: string | null; fullUrl: string | null; illustrationUrl?: string | null; artist: string | null };
 }
 
 // ---- SPEC-002 v0.8 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----

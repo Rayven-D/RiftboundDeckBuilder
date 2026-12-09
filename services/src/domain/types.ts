@@ -114,7 +114,8 @@ export interface Printing {
   altText: string | null;
   illustratorIds: string[];
   media: { cardImage: string | null; illustration: string | null }; // relative urls (CARD-055)
-  art: { thumbnailUrl: string | null; fullUrl: string | null; artist: null }; // absolute; null while base unknown
+  // absolute; null when no media base is set. illustrationUrl: art only, null when the card has no `illustration`.
+  art: { thumbnailUrl: string | null; fullUrl: string | null; illustrationUrl: string | null; artist: null };
   extra: Record<string, unknown>; // CARD-063
 }
 

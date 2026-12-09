@@ -35,7 +35,7 @@ All settings are environment variables (see the root `.env.example`):
 | `RIOT_REGION` | `AMERICAS` | `AMERICAS`, `ASIA` or `EUROPE` (any case) |
 | `PORT` | `3000` | API server |
 | `DATA_DIR` | `<project>/data` | snapshot folder (a relative path is resolved from `services/`) |
-| `RIOT_MEDIA_BASE_URL` | none | base address of Riot's relative `media[].url` (SPEC-001 CARD-055). **Unknown yet:** leave it empty and every image URL stays `null` (the app shows its placeholder). Never guess a host. |
+| `RIOT_MEDIA_BASE_URL` | `https://map.rgpub.io/public/riftbound/latest/` | base address of Riot's relative `media[].url` (SPEC-001 CARD-055; host confirmed by RJ 2026-12-09). Unset = the default. Another value overrides it; an explicit empty value (`RIOT_MEDIA_BASE_URL=`) writes every image URL as `null` (the app shows its placeholder). The join always uses exactly one `/`. The shown image is `card_image_mockup`, the full card face (`art.fullUrl`, `art.thumbnailUrl`); `illustration` is kept as `art.illustrationUrl` (art only, `null` when absent). Images are linked, never downloaded (CARD-005). |
 | `NODE_ENV` | `development` | enables CORS for `http://localhost:4200` |
 
 Development keys expire every 24 hours. A `401`/`403` from the ingest means: regenerate the key
@@ -94,6 +94,6 @@ Host-neutral (ADR-0001/0004): no Firebase or AWS SDK outside `src/adapters/`; ES
 
 ## Not verified yet
 The mapping follows the live payload (`brain/01-Research/Cards/Riot Content API Live Shape.md`). Still open in SPEC-001 0.5:
-the image base address (CARD-055, so no image URLs), preview flags and set release status (always
+preview flags and set release status (always
 `null`), the SAMPLE marker (CARD-044), and the *default, proposed* rules for card identity, canonical
 names, Legend lookup, `championTag`, domains and power pips (SPEC-001 Open questions 18-22).

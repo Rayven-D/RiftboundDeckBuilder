@@ -1,7 +1,7 @@
 ---
 tags: [research]
 area: cards
-status: partial  # live payload read 2026-12-08; image base address still unverified
+status: partial  # live payload read 2026-12-08; image base address found 2026-12-09 (RJ + GETs, not in Riot docs); hotlink vs. cache open
 as_of: 2026-12-08  # live payload (companion note). Facts #1-#22 keep their own as-of date.
 sources:
   - url: https://americas.api.riotgames.com/riftbound/content/v1/contents?locale=en
@@ -46,8 +46,10 @@ in 6 sets). Full facts, with sources: [[Riot Content API Live Shape]] (L1-L22). 
   `stats.power` are strings.
 - **Variants are separate entries** with their own ids (`a` = Alt Art, `*` = Overnumber + Signature, `SPn/00m` =
   Special Alt). **Runes: 30, all basic. Tokens: 21. No SAMPLE marker.** No dev-key 403 happened (#20 did not apply to RJ's key).
-- **Images:** `media[].url` is relative (`media/en/ogn281298illustration.png`); the **base address is not found,
-  `unverified`**. Hotlink-vs-cache is still unanswered by Riot (#7).
+- **Images:** `media[].url` is relative (`media/en/ogn281298illustration.png`). **Base address (2026-12-09):
+  `https://map.rgpub.io/public/riftbound/latest/`**, named by RJ and checked by the orchestrator's GETs (HTTP 200
+  PNGs); Riot's own domain, but no Riot document names it ([[Riot Content API Live Shape]] L28). Versioned paths are
+  `unverified`. Hotlink-vs-cache is still unanswered by Riot (#7).
 - Approval and policy facts (#1-#8, #20, #22) are unchanged.
 
 **Older state (2026-11-27, superseded by the paragraph above).** The Riot API is still the **only** card source (RiftHunt was evaluated and

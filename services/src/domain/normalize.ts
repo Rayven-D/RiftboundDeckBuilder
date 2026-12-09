@@ -138,10 +138,13 @@ export function catalogVersionOf(lastUpdated: string): string {
   return `${SCHEMA_VERSION}+${lastUpdated}`;
 }
 
-/** CARD-055: `<base>` + relative url; null while the base is unknown. */
+/** CARD-055: `<base>` + relative url, joined with exactly one '/'; null when the base or the url is missing. */
 export function mediaUrl(base: string | null, relative: string | null): string | null {
-  if (base === null || base === '' || relative === null) return null;
-  return base.endsWith('/') || relative.startsWith('/') ? `${base}${relative}` : `${base}/${relative}`;
+  if (base === null || relative === null) return null;
+  const b = base.trim().replace(/\/+$/u, '');
+  const r = relative.trim().replace(/^\/+/u, '');
+  if (b === '' || r === '') return null;
+  return `${b}/${r}`;
 }
 
 /**
@@ -301,7 +304,8 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
       const otherMedia = media.filter((m) => m['name'] !== CARD_IMAGE && m['name'] !== ILLUSTRATION);
       if (otherMedia.length > 0) extra['media'] = otherMedia;
       const cardImage = mediaNamed(CARD_IMAGE);
-      const imageUrl = mediaUrl(mediaBaseUrl, cardImage);
+      const illustration = mediaNamed(ILLUSTRATION);
+      const imageUrl = mediaUrl(mediaBaseUrl, cardImage); // CARD-056: the full card face is the shown image
 
       const collector = collectorKey(collectorNumber);
       const typeIds = strList(rc['cardTypeIds']);
@@ -322,8 +326,13 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
         newUntil: nonEmpty(rc['newUntil']),
         altText: nonEmpty(rc['altText']),
         illustratorIds: strList(rc['illustratorIds']),
-        media: { cardImage, illustration: mediaNamed(ILLUSTRATION) },
-        art: { thumbnailUrl: imageUrl, fullUrl: imageUrl, artist: null },
+        media: { cardImage, illustration },
+        art: {
+          thumbnailUrl: imageUrl,
+          fullUrl: imageUrl,
+          illustrationUrl: mediaUrl(mediaBaseUrl, illustration), // art only; stored, not shown (CARD-056)
+          artist: null,
+        },
         extra: sortedObject(extra),
       };
       staged.push({

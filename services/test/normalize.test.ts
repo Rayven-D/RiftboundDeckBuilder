@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config.ts';
 import { IngestionError } from '../src/domain/errors.ts';
-import { normalizeContents, toStableJson } from '../src/domain/normalize.ts';
+import { mediaUrl, normalizeContents, toStableJson } from '../src/domain/normalize.ts';
 import type { PlayableCard, Printing } from '../src/domain/types.ts';
 import { parseVariantRules } from '../src/domain/variant-rules.ts';
 import { FIXTURE_LAST_UPDATED, fixture, normalize, opts, rawCard, rawResponse, setsOf } from './helpers.ts';
@@ -157,18 +158,67 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(snapshot.cards.every((c) => c.keywords.length === 0)).toBe(true);
   });
 
-  it('AC15 CARD-005/055/056: relative media, no image address while the base is unknown', () => {
+  it('AC15 CARD-005/055/056: images on the default Riot media host; mockup shown, illustration art only; override and off', () => {
+    // Base unknown to normalize (no setting passed): relative media kept, no absolute address.
     expect(printing('OGN-205a/298')).toMatchObject({
       media: { cardImage: 'media/en/ogn205a298card_image_mockup.png', illustration: 'media/en/ogn205a298illustration.png' },
-      art: { fullUrl: null, thumbnailUrl: null, artist: null },
+      art: { fullUrl: null, thumbnailUrl: null, illustrationUrl: null, artist: null },
     });
-    expect(printing('RAD-063/167').media.illustration).toBeNull();
-    const withBase = normalize(fixture(), { mediaBaseUrl: 'https://example.test/' });
-    expect(withBase.snapshot.source.mediaBaseUrl).toBe('https://example.test/');
-    const p = withBase.snapshot.printings.find((x) => x.printingId === 'OGN-205a/298');
-    expect(p?.art.fullUrl).toBe('https://example.test/media/en/ogn205a298card_image_mockup.png');
-    expect(p?.art.thumbnailUrl).toBe(p?.art.fullUrl);
-    expect(withBase.snapshot.catalogVersion).toBe(snapshot.catalogVersion);
+    // RIOT_MEDIA_BASE_URL not set: the ingest's config gives the default host.
+    const def = normalize(fixture(), { mediaBaseUrl: loadConfig({}).riotMediaBaseUrl }).snapshot;
+    const at = (s: typeof def, id: string): Printing => {
+      const p = s.printings.find((x) => x.printingId === id);
+      if (!p) throw new Error(`no printing ${id}`);
+      return p;
+    };
+    const base = 'https://map.rgpub.io/public/riftbound/latest/';
+    expect(def.source.mediaBaseUrl).toBe(base);
+    expect(at(def, 'OGN-205a/298').art.fullUrl).toBe(`${base}media/en/ogn205a298card_image_mockup.png`);
+    expect(at(def, 'OGN-205a/298').art.thumbnailUrl).toBe(at(def, 'OGN-205a/298').art.fullUrl);
+    expect(at(def, 'OGN-281/298').media.illustration).toBe('media/en/ogn281298illustration.png');
+    expect(at(def, 'OGN-281/298').art.fullUrl).toBe(`${base}media/en/ogn281298card_image_mockup.png`);
+    expect(at(def, 'OGN-281/298').art.illustrationUrl).toBe(`${base}media/en/ogn281298illustration.png`);
+    expect(at(def, 'RAD-063/167').media.illustration).toBeNull();
+    expect(at(def, 'RAD-063/167').art.illustrationUrl).toBeNull();
+    expect(at(def, 'RAD-063/167').art.fullUrl).not.toBeNull();
+    expect(def.catalogVersion).toBe(snapshot.catalogVersion);
+    // Override, with or without the trailing slash.
+    for (const v of ['https://example.test/', 'https://example.test']) {
+      const o = normalize(fixture(), { mediaBaseUrl: loadConfig({ RIOT_MEDIA_BASE_URL: v }).riotMediaBaseUrl }).snapshot;
+      expect(at(o, 'OGN-205a/298').art.fullUrl).toBe('https://example.test/media/en/ogn205a298card_image_mockup.png');
+    }
+    // Empty value: images off.
+    const off = normalize(fixture(), { mediaBaseUrl: loadConfig({ RIOT_MEDIA_BASE_URL: '' }).riotMediaBaseUrl }).snapshot;
+    expect(off.source.mediaBaseUrl).toBeNull();
+    expect(off.printings.every((x) => x.art.fullUrl === null && x.art.thumbnailUrl === null && x.art.illustrationUrl === null)).toBe(true);
+  });
+
+  it('CARD-055: the image URL is base + media url joined with exactly one slash', () => {
+    const rel = 'media/en/ogn281298card_image_mockup.png';
+    const want = 'https://map.rgpub.io/public/riftbound/latest/media/en/ogn281298card_image_mockup.png';
+    expect(mediaUrl('https://map.rgpub.io/public/riftbound/latest/', rel)).toBe(want);
+    expect(mediaUrl('https://map.rgpub.io/public/riftbound/latest', rel)).toBe(want);
+    expect(mediaUrl('https://map.rgpub.io/public/riftbound/latest/', `/${rel}`)).toBe(want);
+    expect(mediaUrl('https://map.rgpub.io/public/riftbound/latest//', `//${rel}`)).toBe(want);
+    expect(mediaUrl(null, rel)).toBeNull();
+    expect(mediaUrl('', rel)).toBeNull();
+    expect(mediaUrl('https://example.test/', null)).toBeNull();
+  });
+
+  it('CARD-056: the shown image is card_image_mockup; illustration is the art-only URL, null when absent', () => {
+    const { snapshot: s } = normalize(fixture(), { mediaBaseUrl: 'https://map.rgpub.io/public/riftbound/latest/' });
+    const p = s.printings.find((x) => x.printingId === 'OGN-205a/298');
+    expect(p?.art).toEqual({
+      thumbnailUrl: 'https://map.rgpub.io/public/riftbound/latest/media/en/ogn205a298card_image_mockup.png',
+      fullUrl: 'https://map.rgpub.io/public/riftbound/latest/media/en/ogn205a298card_image_mockup.png',
+      illustrationUrl: 'https://map.rgpub.io/public/riftbound/latest/media/en/ogn205a298illustration.png',
+      artist: null,
+    });
+    const noIllustration = s.printings.find((x) => x.printingId === 'RAD-063/167');
+    expect(noIllustration?.media.illustration).toBeNull();
+    expect(noIllustration?.art.illustrationUrl).toBeNull();
+    expect(noIllustration?.art.fullUrl).toMatch(/^https:\/\/map\.rgpub\.io\/public\/riftbound\/latest\/media\/en\/[^/]+card_image_mockup\.png$/u);
+    expect(s.printings.every((x) => x.art.fullUrl?.endsWith('card_image_mockup.png'))).toBe(true);
   });
 
   it('AC16 CARD-026: Karma tagged vi resolves to vi and is reported', () => {

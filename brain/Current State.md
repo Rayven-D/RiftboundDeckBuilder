@@ -32,7 +32,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.5 `review` | live Riot payload shape (H-941 part b, builder H-943); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
+| SPEC-001 [[Card Data Model]] | 0.6 `review` | live Riot payload shape (H-941 part b, builder H-943); card images from `map.rgpub.io` (0.6, H-948); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
 | SPEC-002 [[Deck Legality]] | 0.8.5 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.20.1 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
@@ -60,11 +60,11 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
-- **SPEC-001 0.5 `review` (H-941 part b, all *default, proposed*):** Open questions 13 (set order: the API returns sets alphabetically, RAD is not last), 19 (card identity = `name` + `subtitle`, champion units shown as "Kai'Sa, Survivor") and 20 (Legends: Riot names them by title only, "Daughter of the Void"; lookups also accept "Kai'Sa, Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
-- **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
+- **SPEC-001 0.6 `review` (H-941 part b, all *default, proposed*):** Open questions 13 (set order: the API returns sets alphabetically, RAD is not last), 19 (card identity = `name` + `subtitle`, champion units shown as "Kai'Sa, Survivor") and 20 (Legends: Riot names them by title only, "Daughter of the Void"; lookups also accept "Kai'Sa, Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
+- **Before real card images ship:** the image host is `map.rgpub.io` (Riot); add it to the privacy notice's card-image host line (SYNC-103 item 9). SPEC-001 Open question 24: landscape battlefields shown as-is (default, proposed). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
-- **Riot API key (RJ 2026-12-08):** live card data is in (ADR-0013, PR from `loop/H-942-card-snapshot` into `dev`). **H-948:** ask Riot for the image host (draft in [[Riot Content API Live Shape]]); no card images until then. **Open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
+- **Riot API key (RJ 2026-12-08):** live card data is in (ADR-0013, PR from `loop/H-942-card-snapshot` into `dev`). **H-948 done (RJ 2026-12-09):** images link to `https://map.rgpub.io/public/riftbound/latest/` + `media[].url`, showing `card_image_mockup` (SPEC-001 0.6). **Open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
@@ -72,7 +72,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 **Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
 
 ## Biggest unknowns
-The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; still open: the image base address for `media[].url` (no card images until it is known) and set order (SPEC-001 Open question 13).
+The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
 
 ## Where things live
 Board: [[Handoff Board]] · Decisions: [[Decision Log]] · Research: [[Research Index]] ·

@@ -1,12 +1,12 @@
 ---
 tags: [spec]
 id: SPEC-001
-version: 0.5
+version: 0.6
 status: review
 depends_on: []
 research: ["[[Riot Content API Live Shape]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Collection Import Formats]]", "[[Riot Developer Rules]]", "[[Riot App Application]]", "[[Ban List]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0008 Keyword Glossary Source]]"]
-as_of: 2026-12-08
+as_of: 2026-12-09
 ---
 # SPEC-001: Card Data Model
 
@@ -14,6 +14,8 @@ as_of: 2026-12-08
 > Read this first. Full detail below only if needed.
 
 **Purpose:** how the **live** Riot `riftbound-content-v1` response becomes printings and playable cards in `data/cards.json` (the static snapshot of [[ADR-0013 Card Data Snapshot]]); the source of truth for card shapes in every other spec.
+
+**0.6 (H-948, 2026-12-09): card images.** The image base is `https://map.rgpub.io/public/riftbound/latest/` ([[Riot Content API Live Shape]] L28: named by RJ in chat on 2026-12-09 and checked by the orchestrator's GETs; Riot's own domain, but no Riot document names it). CARD-055: image URL = base + `media[].url`; the base is a committed default that `RIOT_MEDIA_BASE_URL` can override (*default, proposed*). CARD-056: the shown card image is `card_image_mockup` (**RJ 2026-12-09**); `illustration` is kept as the art-only image. Open question 18 closed; 24 (landscape battlefields) and 25 (versioned paths) new.
 
 **0.5 (H-941 part b, 2026-12-08): the model now describes the live payload, not the invented fixture.** Facts come from [[Riot Content API Live Shape]] (L1-L22, live payload `data.version` 1.5.21, `lastUpdated` 2026-12-07T17:46:38Z) and from counts the spec-writer ran on the same saved payload on 2026-12-08 (marked "payload count, spec-writer"). Every rule chosen here that no source settles is *default, proposed* and listed in the Open questions for RJ.
 - **Input (CARD-009):** `{data:{game, version, lastUpdated, sets:[{id, name, longName, size, cards[]}]}, metadata}`; the reader unwraps `data`. `source.lastUpdated` = `data.lastUpdated` verbatim (CARD-062), so COLL-124 "Card data as of" reads it through `catalogVersion`. Snapshot `schemaVersion` becomes `'0.3'`.
@@ -24,7 +26,7 @@ as_of: 2026-12-08
 - **Domains (CARD-025):** from `domainIds`; `colorless` means no domain (`[]`); an empty list means unknown (`null`). `colors` is **not used** (kept in `extra`).
 - **Variants (CARD-040, CARD-041, CARD-045):** rule list v1 from `recordType` and the id: `base`, `alt-art` (`a`), `overnumbered` (`*`, or number above set `size`), `special-alt` (`SPn/00m`), `ultimate`; `recordType` kept verbatim.
 - **Stats (CARD-028):** `energy`, `might`, `mightBonus` numbers; `cost` and `powerPips` kept as Riot's pip strings; `power` = the pip count (*default, proposed*, meaning of the pip **`unverified`**).
-- **Images (CARD-005, CARD-055, CARD-056):** linked to Riot's address for `media[]`, never copied. **The base address is unknown (`unverified`, top open question 18)**, so `art.*Url` stay `null` and the app shows its existing missing-image placeholder. Default card image `card_image_mockup` (present on all 1,415), *default, proposed*.
+- **Images (CARD-005, CARD-055, CARD-056, 0.6):** linked to Riot, never copied: URL = `https://map.rgpub.io/public/riftbound/latest/` + `media[].url` (L28). The card image is `card_image_mockup`, the full printed card (all 1,415; RJ 2026-12-09); `illustration` (art only, 1,166) is stored too. Battlefields are landscape (Open question 24).
 - **Keywords:** the live payload has none; `keywords` is always `[]`, so SPEC-011's Keywords section stays hidden ([[ADR-0008 Keyword Glossary Source]]).
 - **SAMPLE (CARD-044):** no marker in the live payload (L17); H-641 stays blocked; no printing is treated as SAMPLE.
 - **Set order (CARD-071):** the payload returns sets in alphabetical code order (OGN, OGS, RAD, SFD, UNL, VEN), not release order ([[Sets]]); CARD-071 keeps API order as the rule and asks RJ (Open question 13).
@@ -32,7 +34,7 @@ as_of: 2026-12-08
 
 **Shared types:** `CardSnapshot` (the file) · `CardSet` (code, title, `size`, `setOrder`) · `PlayableCard` (one card, gameplay fields) · `Printing` (one physical version) · `CardCategory`, `VariantKind` (enums) · `CardLookup` (lookup result) · `cardKey` / `catalogVersion`.
 **Consumers:** [[Deck Legality]], [[Collection Import]], [[Tournament Deck Catalog]], [[Your Decks Ownership View]], [[Deck Import]], [[My Collection]], [[Card Search and Filters]], [[Keyword Explanations]]; delivery to the web app: [[API Contracts]] "Card snapshot in the web app".
-**Still BLOCKED or open:** image base address (CARD-055); preview flags (CARD-006, CARD-008: nothing in the payload marks preview); promo sets and `ARC` (not in the payload as of 2026-12-08, CARD-023, CARD-023a); SAMPLE marker (CARD-044); external IDs (CARD-050, H-011).
+**Still BLOCKED or open:** preview flags (CARD-006, CARD-008: nothing in the payload marks preview); promo sets and `ARC` (not in the payload as of 2026-12-08, CARD-023, CARD-023a); SAMPLE marker (CARD-044); external IDs (CARD-050, H-011).
 
 ## Purpose
 Define how Riftbound cards are represented in the app: the **printing** (one physical card version
@@ -81,6 +83,8 @@ data only**: no hand-curated alias, release-date or external-ID tables.
 - **Public code**: Riot's `publicCode`, equal to `id` on all 1,415 cards (L10).
 - **Media**: Riot's `media[]` entries `{type: "image", url, name}` with a **relative** `url` (`media/en/<code>.png`)
   and `name` `card_image_mockup` (all 1,415 cards) or `illustration` (1,166) (L19).
+- **Media base**: the address put in front of a relative `media[].url`: `https://map.rgpub.io/public/riftbound/latest/`
+  (L28, 2026-12-09).
 
 ## Requirements
 
@@ -91,7 +95,7 @@ data only**: no hand-curated alias, release-date or external-ID tables.
 | CARD-002 | MUST | The Riot API is called only by the ingestion job on RJ's PC (later CI with a production key, ADR-0013 point 5). `RIOT_API_KEY` is read from the environment (`.env`), sent only as a request header, and never appears in `data/`, logs, error messages, the `services/` API responses, or the Angular bundle. | [[Riot Developer Rules]] #2; [[Riot App Application]] |
 | CARD-003 | MUST | The Angular app never calls the Riot API. It reads card data only from the committed snapshot `data/cards.json` (lazy chunk, [[API Contracts]] "Card snapshot in the web app"); the `services/` `/api` server is local-only. | [[ADR-0013 Card Data Snapshot]] points 3, 7 |
 | CARD-004 | MUST | Card text fields hold the official English text from the API (`locale=en`) unchanged. The app does not rewrite, translate or paraphrase card text. Building the canonical name from `name` and `subtitle` (CARD-018) joins two Riot strings and changes neither. | [[Card Data & Images]] #3 |
-| CARD-005 | MUST | Card images are **linked** to Riot's address for each `media[]` entry (CARD-055). The pipeline and the app never download, copy, re-host or transform image files. | [[ADR-0013 Card Data Snapshot]] point 4; [[Card Data & Images]] #7 |
+| CARD-005 | MUST | Card images are **linked** to Riot's address for each `media[]` entry (CARD-055). The pipeline and the app never download, copy, re-host or transform image files. With the base known (0.6) this still holds: the snapshot stores addresses only, `data/` holds no image file, and the browser loads each image from Riot's host. | [[ADR-0013 Card Data Snapshot]] point 4; [[Card Data & Images]] #7 |
 | CARD-006 | MUST | `isPreview: boolean \| null` stays `null` for every card: nothing in the live payload marks preview or unreleased cards (L17; `newUntil` is not read as a preview flag, its meaning is inferred only, research Open question 6). BLOCKED: no source. | [[Riot Content API Live Shape]] L17 |
 | CARD-007 | MUST | The snapshot can be deleted and rebuilt entirely from the API (no hand-edited card data mixed into it), so all Riot game information can be removed if the API agreement ends. | [[Card Data & Images]] #7; ADR-0013 point 6 |
 | CARD-008 | MUST | Each `CardSet` has `releaseStatus: 'released' \| 'preview' \| null`, from the API only. The live payload has no set status field (L2), so it is `null` for every set. No curated release-date or status table exists. BLOCKED: no source. | [[ADR-0005 MVP Product Defaults]] #4; L2 |
@@ -163,8 +167,8 @@ data only**: no hand-curated alias, release-date or external-ID tables.
 ### Images
 | ID | Level | Requirement | Source |
 |---|---|---|---|
-| CARD-055 | MUST | **Image address (0.5).** Each printing stores `media: { cardImage: string \| null; illustration: string \| null }` = the **relative** `url` of the `media[]` entries named `card_image_mockup` and `illustration` (verbatim, e.g. `media/en/ogn205a298card_image_mockup.png`), and `art: { thumbnailUrl, fullUrl, artist }` for consumers (COLL-006, COLL-101, SPEC-005): `fullUrl` = `thumbnailUrl` = the absolute address of the default image (CARD-056), `artist` = `null` (Riot gives `illustratorIds` slugs, not names). The absolute address is `<RIOT_MEDIA_BASE_URL>` + the relative url, where `RIOT_MEDIA_BASE_URL` is an ingest setting recorded in `source.mediaBaseUrl`. **The base address is not known** (L20: not documented; two hosts tried returned 404 and 403, proving nothing; `unverified`). Until it is known and set, the setting is empty, every `art.*Url` is `null`, and the app shows its **existing missing-image behaviour** (the text placeholder of COLL-006 / COLL-101 and the placeholder surface of OWN-036). No host is hard-coded or guessed. Setting the address later re-derives the snapshot from the stored raw payload. | L19, L20; ADR-0013 point 4; [[My Collection]] COLL-006 |
-| CARD-056 | MUST | **Default card image (*default, proposed*):** `card_image_mockup` (present on all 1,415 cards, L19; it is the full card face). `illustration` (1,166 cards; "art only" is inferred from the name) is stored but not shown. | L19 |
+| CARD-055 | MUST | **Image address (0.6).** Each printing stores `media: { cardImage: string \| null; illustration: string \| null }` = the **relative** `url` of the `media[]` entries named `card_image_mockup` and `illustration` (verbatim, e.g. `media/en/ogn205a298card_image_mockup.png`; `null` when the entry is missing), and `art: { thumbnailUrl, fullUrl, illustrationUrl, artist }` for consumers (COLL-006, COLL-101, SPEC-005): `fullUrl` = `thumbnailUrl` = the absolute address of the card image (CARD-056), `illustrationUrl` = the absolute address of `media.illustration` or `null` (0.6, *default, proposed*), `artist` = `null` (Riot gives `illustratorIds` slugs, not names). **Absolute address = media base + relative url**, joined with exactly one `/` between them (*default, proposed*: trailing `/` on the base and leading `/` on the url collapse to one; no other change to the url). **Media base:** `https://map.rgpub.io/public/riftbound/latest/` ([[Riot Content API Live Shape]] L28: named by RJ, chat, 2026-12-09; the orchestrator's GETs on `media/en/ogn281298card_image_mockup.png` and `…illustration.png` returned HTTP 200 PNGs; Riot's own domain, **not named in any Riot document**). **How the ingest gets it (*default, proposed*):** the base is a **committed default** in the ingest code, so a run without `.env` writes the same `data/cards.json`; the environment variable `RIOT_MEDIA_BASE_URL`, when set, overrides it (another host), and when set to an empty value writes no image addresses (`art.*Url` and `source.mediaBaseUrl` `null`, the app's missing-image placeholder of COLL-006 / COLL-101 / OWN-036). The base used is recorded in `source.mediaBaseUrl`. Changing the base re-derives the snapshot from the stored raw payload and does not change `catalogVersion` (CARD-068). **`unverified` (Open question 25):** whether versioned paths exist next to `latest` (the snapshot uses `latest`, so an image can change when Riot updates it), and whether every one of the 2,581 urls resolves (two were fetched). | L19, L28; ADR-0013 point 4; [[My Collection]] COLL-006 |
+| CARD-056 | MUST | **Card image (0.6, RJ 2026-12-09).** The image shown for a printing is its `card_image_mockup` (present on all 1,415 cards, L19), the full printed card with frame and text (seen on OGN-281/298, L28). RJ, chat, 2026-12-09: "use the card_image_mockups for it as well sinec those are the full card arts". `illustration` (1,166 cards) is stored in `media.illustration` as the **art-only** image where present (art only seen on OGN-281/298, L28; inferred for the rest); 249 printings have none (`null`), including the RAD cards and `*` Signature printings checked (L19). No spec shows `illustration` yet. **Orientation:** a printing with `orientation: "landscape"` (the 77 battlefields and two tokens, L8) has a landscape image (OGN-281/298 Hallowed Tomb: 1038×744 px, L28); how the UI frames it is Open question 24 (*default, proposed*: show it as-is in a landscape frame, no rotation, no crop). Portrait size was not measured. | L8, L19, L28; RJ 2026-12-09 |
 
 ### Ordering (default printing order)
 | ID | Level | Requirement | Source |
@@ -204,7 +208,7 @@ export interface CardSnapshot {
     locale: 'en';
     apiVersion: string;          // data.version, e.g. '1.5.21'
     lastUpdated: string;         // data.lastUpdated verbatim (CARD-062)
-    mediaBaseUrl: string | null; // RIOT_MEDIA_BASE_URL used; null while unknown (CARD-055)
+    mediaBaseUrl: string | null; // media base used, default 'https://map.rgpub.io/public/riftbound/latest/'; null when turned off (CARD-055)
   };
   fetchedAt: string;             // ISO 8601 UTC
   sets: CardSet[];               // sorted by code
@@ -279,7 +283,11 @@ export interface Printing {
   altText: string | null;
   illustratorIds: string[];
   media: { cardImage: string | null; illustration: string | null }; // relative urls (CARD-055)
-  art: { thumbnailUrl: string | null; fullUrl: string | null; artist: null }; // absolute; null while base unknown
+  art: {                         // absolute urls (CARD-055); null if no base or no media entry
+    thumbnailUrl: string | null; fullUrl: string | null; // card_image_mockup (CARD-056)
+    illustrationUrl: string | null;                      // illustration, art only (0.6)
+    artist: null;
+  };
   // planned, not defined: SAMPLE marker (CARD-044, BLOCKED)
   extra: Record<string, unknown>; // CARD-063
 }
@@ -348,7 +356,7 @@ names below come from the 2026-12-08 payload.
 12. **Battlefield** (CARD-024, CARD-025, CARD-028) **Given** `OGN-281/298` `Hallowed Tomb` (`["battlefield"]`, `domainIds ["colorless"]`, `orientation "landscape"`, `stats {cost:"", power:""}`) **Then** `category: "battlefield"`, `domains: []`, `orientation: "landscape"`, `stats.cost: null`, `stats.power: null`.
 13. **Missing type and domain** (CARD-024, CARD-025, CARD-029) **Given** `RAD-009/167` (`cardTypeIds []`, `domainIds []`) **Then** `category: "unknown"`, `domains: null`, and it is listed in `unmappedTypes`.
 14. **Stats** (CARD-028) **Given** `OGN-248/298` (`energy 7`, `cost "7CCC"`, `power "CCC"`) **Then** `stats {energy:7, cost:"7CCC", powerPips:"CCC", power:3}`. **Given** `power "C "` **Then** `powerPips "C"`, `power 1`. **Given** `energy 4`, `power ""` **Then** `power 0`. **And** every card has `keywords: []`.
-15. **Images** (CARD-005, CARD-055, CARD-056) **Given** no `RIOT_MEDIA_BASE_URL` **When** ingestion runs **Then** `OGN-205a/298` has `media.cardImage "media/en/ogn205a298card_image_mockup.png"`, `art.fullUrl: null`, `art.thumbnailUrl: null`, `source.mediaBaseUrl: null`, and `data/` holds no image file. **Given** a base `https://example.test/` set in a test **Then** `art.fullUrl` is `https://example.test/media/en/ogn205a298card_image_mockup.png`. **And** a card with no `illustration` entry (`RAD-063/167`) has `media.illustration: null`.
+15. **Images** (CARD-005, CARD-055, CARD-056) **Given** `RIOT_MEDIA_BASE_URL` not set **When** ingestion runs **Then** `source.mediaBaseUrl` is `https://map.rgpub.io/public/riftbound/latest/`, `OGN-205a/298` has `media.cardImage "media/en/ogn205a298card_image_mockup.png"` and `art.fullUrl` = `art.thumbnailUrl` = `https://map.rgpub.io/public/riftbound/latest/media/en/ogn205a298card_image_mockup.png`, and `data/` holds no image file. **Given** `OGN-281/298` **Then** `media.illustration` is `media/en/ogn281298illustration.png` and `art.fullUrl` ends in `ogn281298card_image_mockup.png` (the mockup, not the illustration). **And** its `art.illustrationUrl` is `https://map.rgpub.io/public/riftbound/latest/media/en/ogn281298illustration.png`. **Given** a card with no `illustration` entry (`RAD-063/167`) **Then** `media.illustration: null`, `art.illustrationUrl: null` and `art.fullUrl` is still set. **Given** `RIOT_MEDIA_BASE_URL=https://example.test/` (or `https://example.test` without the slash) **Then** `art.fullUrl` is `https://example.test/media/en/ogn205a298card_image_mockup.png`. **Given** `RIOT_MEDIA_BASE_URL` set to an empty value **Then** every `art.*Url` and `source.mediaBaseUrl` are `null`. **And** two runs on the same raw payload without `.env` give the same `data/cards.json` apart from `fetchedAt`.
 16. **Champion tag data issue** (CARD-026) **Given** `OGN-235/298` `Karma` champion unit with `tagIds ["vi","ionia"]` **Then** `championTag: "vi"` and the report lists it in `championTagMismatches`.
 17. **Unchanged rules** keep their 0.4 tests: name normalization (CARD-030), leading article (CARD-034; `Dreaming Tree` finds `The Dreaming Tree`, `OGN-292/298`), article ambiguity, name search (CARD-038), determinism (CARD-061), secrets (CARD-002), failure keeps the old snapshot (CARD-064), new property in `extra` (CARD-063), new set (CARD-021), SAMPLE not guessed (CARD-044).
 18. **Live run** (CARD-035, CARD-045, V-003) **Given** the saved live payload **When** ingestion runs **Then** it succeeds with 6 sets, 1,415 printings and 1,108 cards, 0 collector collisions, variant counts as in CARD-045 (any difference listed in the board note), and V-003 resolves every decklist name in our notes.
@@ -378,12 +386,14 @@ Items for **RJ** are marked **(RJ)**; every rule they name is *default, proposed
 15. ~~Scope of the leading-article alias~~: closed by RJ 2026-11-25 (CARD-034, CARD-038).
 16. **SAMPLE marker** (CARD-044): none in the payload (L17). H-641 stays blocked.
 17. ~~Legality of `ARC` printings~~: closed 2026-11-26 (H-645; SPEC-002 LEGAL-C07).
-18. **(top, BLOCKED) Image base address** (CARD-055): unknown, `unverified` (L20). Ask Riot Developer Support or test whether the API host serves `media/en/…` (needs the key; H-021 follow-up). Until then no card image shows.
+18. ~~Image base address~~ **closed 0.6 (2026-12-09):** `https://map.rgpub.io/public/riftbound/latest/` (L28: RJ named it, the orchestrator's GETs returned the PNGs; not in Riot's docs). CARD-055.
 19. **(RJ) Card identity** (CARD-012, CARD-018): group printings by `name` + `subtitle`, and name champion units `"<name>, <subtitle>"`, everything else by `name`? Evidence is a payload count, not a Riot statement; 111 groups have reworded text.
 20. **(RJ) Legend names** (CARD-039): Riot names Legends by title (`Daughter of the Void`); decklists, imports and players use `Kai'Sa, Daughter of the Void`. Default: lookups accept both, the app **shows Riot's name**. Alternative: show `"<champion>, <title>"` as the canonical name (changes the `cardKey` of every Legend).
 21. **`championTag` rule** (CARD-026): the slug match is ours; one Riot tag looks wrong (`OGN-235/298 Karma` tagged `vi`). → researcher: report to Riot or note it.
-22. **Default image and stats meaning** (CARD-056, CARD-028): `card_image_mockup` as the shown image and `power` = pip count are *default, proposed*; the meaning of the `C` pip is `unverified`.
+22. **Stats meaning** (CARD-028): `power` = pip count is *default, proposed*; the meaning of the `C` pip is `unverified`. (The shown image, `card_image_mockup`, is RJ's decision of 2026-12-09, CARD-056.)
 23. **SPEC-014 Power filter** (SEARCH-026): its Power row expects a number; CARD-028 gives the pip count (meaning `unverified`). Board row for spec-writer to check SEARCH-026 against it.
+24. **(RJ) Landscape images** (CARD-056): battlefields (and two tokens) have landscape images (1038×744 seen). Should the UI rotate them, letterbox them in a portrait card slot, or show them in a landscape frame? *Default, proposed:* show as-is in a landscape frame, no rotation or crop. The screens that show card images (SPEC-007, SPEC-005, SPEC-014) decide the layout; ui-engineer if needed.
+25. **Versioned image paths and hotlinking** (CARD-055): the base uses `latest`; whether versioned paths exist (e.g. by `data.version` 1.5.21) is `unverified`, and so are the host's CORS and caching headers. Riot has not said whether apps may hotlink or must cache (Open question 9; [[Card Data & Images]] #7). Ask with the draft question in [[Riot Content API Live Shape]].
 
 ## Changelog
-Current: 0.5 (2026-12-08, H-941 part b; research [[Riot Content API Live Shape]] L1-L22, live payload 2026-12-08, and payload counts by the spec-writer): the model describes the live response. New CARD-009 (live wrapper), CARD-013a, CARD-018, CARD-019 (canonical name, Riot name and subtitle), CARD-039 (Legend by champion name), CARD-045 (variant rule list v1), CARD-046 (tokens), CARD-047 (runes), CARD-055 / CARD-056 (images from `media[]`, base address unknown); CARD-003, -010, -011, -012, -015, -016, -020, -024 (mapping v2), -025, -026, -027, -028, -036, -037 (prefixed form e), -040, -041, -062 to -065, -068, -070, -071 rewritten for the live fields; CARD-006, -008, -023, -023a, -044 state that the payload has no source; CARD-022 stays removed; snapshot `schemaVersion` `'0.3'`; ACs rewritten on live ids; Open questions 1-4, 7, 12, 14 closed, 18-23 new. Identity, canonical name, Legend lookup, `championTag`, domains, stats, sort groups and the default image are *default, proposed*; status `review`. Builder item: H-943. Text only, same day, no version bump: CARD-067 cites the key's rate limits ([[Riot Developer Rules]] #12, RJ 2026-12-08). Before: 0.4.2 (2026-11-26, H-645, text only). Full history: [[Card Data Model changelog]] (archived). New entries go in the archive note.
+Current: 0.6 (2026-12-09, H-948; research [[Riot Content API Live Shape]] L28): card images. CARD-055 media base `https://map.rgpub.io/public/riftbound/latest/` (named by RJ in chat 2026-12-09, checked by the orchestrator's GETs; not in Riot's docs), committed default overridable by `RIOT_MEDIA_BASE_URL` (*default, proposed*); CARD-056 shown image `card_image_mockup` (RJ 2026-12-09), `illustration` kept as art only with new `art.illustrationUrl` (*default, proposed*), landscape note; CARD-005 restated for a known base; data contract comments; AC 15 rewritten; Open question 18 closed, 22 narrowed, 24 and 25 new. `schemaVersion` stays `'0.3'`. Builder: already running under H-948 (no new row). Before: 0.5 (2026-12-08, H-941 part b, live payload). Full history: [[Card Data Model changelog]] (archived). New entries go in the archive note.

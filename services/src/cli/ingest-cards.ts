@@ -24,7 +24,8 @@ const HELP = `Usage: npm run ingest:cards -- [options]
   --help              show this help
 
 Without --from or --rederive, RIOT_API_KEY must be set (in the project-root .env).
-RIOT_MEDIA_BASE_URL (optional) is the base address of Riot's media[].url; unset, image URLs stay null.`;
+RIOT_MEDIA_BASE_URL (optional) is the base address of Riot's media[].url; unset = https://map.rgpub.io/public/riftbound/latest/,
+set to an empty value = no image URLs.`;
 
 function summarize(o: IngestOutcome, outDir: string): string {
   const r = o.report;
@@ -39,7 +40,7 @@ function summarize(o: IngestOutcome, outDir: string): string {
     `unmapped types ${r.unmappedTypes.length}, field conflicts ${r.fieldConflicts.length}, collector collisions ${r.collectorCollisions.length}`,
     `public-code mismatches ${r.publicCodeMismatches.length}, set-id mismatches ${r.setIdMismatches.length}, champion tag unresolved ${r.championTagUnresolved.length}, mismatched ${r.championTagMismatches.length}`,
     `variants: ${variants}`,
-    `new properties [${r.newProperties.join(', ')}], media base ${o.snapshot.source.mediaBaseUrl ?? '(unset: image URLs null)'}`,
+    `new properties [${r.newProperties.join(', ')}], media base ${o.snapshot.source.mediaBaseUrl ?? '(empty: image URLs null)'}`,
     `wrote ${path.join(outDir, 'cards.json')} and cards.report.json; raw: ${o.rawFile}`,
   ];
   return lines.join('\n');
