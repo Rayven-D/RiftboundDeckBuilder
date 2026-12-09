@@ -27,3 +27,28 @@ Branch `claude/rj-answers-2026-12-09-8323e9` (HEAD 71286ec), compared with base 
 ## L-007 scripted grep (test titles, whole spec)
 - SPEC-014 MUST (45): unnamed SEARCH-007, 013, 035, 036, 038, 055, 064, 072, 081 (none touched by this branch; SEARCH-003, 010, 024, 025, 030, 032 named).
 - SPEC-001 MUST (61): unnamed CARD-001, 003, 004, 007, 017, 023a, 027, 040, 046, 047, 051, 057, 062, 067, 068, 071 (CARD-058 named; the rest predate this branch).
+
+## Retry 1
+
+Branch `claude/rj-answers-2026-12-09-8323e9` HEAD 9832da7; changes since the FAIL `git diff f81944f..HEAD` (ae12904, e894e70, 6480ca4, 1401c8b, 9832da7). Lessons applied: L-001, L-002, L-003, L-007, L-011, L-016, L-019, L-020 (L-014, L-017, L-018 not in scope).
+
+2026-12-09 · H-996 H-999 H-092 H-1005 H-1006 H-1007 H-1008 H-1009 H-1010 · FAIL · checks run: V-008 web (lint pass; prod build pass; unit run 1 2860/2868 (page-fab 7 timeouts, dialog-history AC 12 = H-957), run 2 2867/2868 (wishlist-page WISH-040), run 3 2868/2868; no NG0 or unhandled errors), Playwright full 207 pass / 1 skipped / 1 fail (ui-tweaks-h970.e2e.ts:199, then 4/4 on --repeat-each=4), L-020 fade-click.e2e.ts --repeat-each=4 116/116 (1440 and 375), emulator e2e (JDK 21) 7/7, L-016 real snapshot tag search in Wishlist Add cards at 1440 and 390 (temporary copy of card-tag-search.e2e.ts, removed), V-009 (wikilinks on added lines resolve; ADR-0008 note), V-010/V-011/V-012 on the diff (clean), L-001 pins (scripted first-pin scan of every live Depends-on line), L-019 (9 edited Depends-on lines balanced), L-011 clause check (SEARCH-016, AC 20, Open question 13, Summary, Spec Index SPEC-014/SPEC-007/SPEC-002 cells, COLL-004, LEGAL-007/014/015), L-007 scripted grep · failures:
+- docs / over-claim (L-011): SPEC-014 0.4.17 Open question 13 omits four *default, proposed* clauses of SEARCH-016 ((e) spells and other non-unit cards found by tag, beyond RJ's "legend and champion units"; (g) result unit; (h) no chip / URL key / mark; (c) whole query one key) → H-1011
+- pins (L-001): [[Collection Import]] Depends-on pins SPEC-001 v0.6.1, SPEC-001 is 0.6.4 (stale since 0.6.2, also at base) → H-1012
+- spec-drift: OWN-162 / OWN-110 (h) say a click during the fade lands when (d) allows; the builder reports a click before the fade's view change ends the fade and activates nothing; the spec does not cover that window → H-1013
+- test-fail (flaky, untouched files): page-fab.spec, wishlist-page.spec WISH-040, ui-tweaks-h970.e2e.ts:199 each failed once and passed on rerun → H-1014 (P2)
+
+### Per item
+- **H-996 PASS, H-999 PASS.** COLL-004 (0.26.2) and AC 20 / CARD-058 (d3) (0.6.4) now pass (see H-1005, H-1006).
+- **H-092 PASS.** Decision Log ADR-0008 cell reads "proposed (... recommends A2, Riot reminder text, tiers 1 + 2, B and C off, still ask Riot)"; the research note says the mention counts were script-checked and only reminder counts are hand counts.
+- **H-1005 PASS.** COLL-004 and the Summary bullet carry RJ's quote, only the per-value rule *default, proposed*; Spec Index SPEC-007 cell likewise (0.26.1 history marked "corrected in 0.26.2"); LEGAL-007 / 014 / 015 (0.8.7) carry the quote, only the first-letter-only tag form and the per-value list default. No other live H-996 clause labels the capitalisation itself default.
+- **H-1006 FAIL via H-1012 only.** (d3) and AC 20 say no export writes a display name in place of a slug and that the IMP-055 CSV has no rarity column; the future-column clause is *default, proposed*; Spec Index 0.6.4; every other live pin of SPEC-001 is 0.6.4 except Collection Import (0.6.1).
+- **H-1007 PASS** (as H-092).
+- **H-1008 PASS.** The test now waits for the clicked "away" card's `aria-current` and checks the selection is that card, and `waitFade` waits for a `::view-transition` animation; AC 87's checks are not weakened. 116/116 with --repeat-each=4, green in the full run. The builder's note is a spec gap → H-1013.
+- **H-1009 FAIL (H-1011).** SEARCH-016's RJ label covers only (1) every card search box and (2) alongside the existing search; AC 20 and the Summary agree; Open question 13 misses four default clauses. Pins and Spec Index 0.4.17 correct.
+- **H-1010 PASS.** `tagKey` / `tagMatcher` in card-tag.ts, union in card-search.ts `textMatcher` and card-number.ts `filterByNameOrNumber` (friend collection passes `cardOf`). Every AC 20 row and 20a–20h has a unit test named SEARCH-016 AC 20x, each host through its real base-set builder (deck editor, Collection `searchItems`, Wishlist `wishlistSearchItems`, Wishlist add `catalogItems`, trade `pickSearchItems`, friend `filterByNameOrNumber`); card-tag-search.e2e.ts checks the real snapshot (ahri 5, K'Sante 4, KSANTE 4, ahr 3) and passes at 390 too.
+
+### L-007 scripted grep (SPEC-014, 46 MUST IDs)
+- Unnamed: SEARCH-007, 013, 035, 036, 038, 055, 064, 072, 081 (unchanged from the first run; SEARCH-016 named).
+
+Note: a stray file `G:\tmp_lint.txt` (lint output) was written by this run outside the repo; delete it by hand.
