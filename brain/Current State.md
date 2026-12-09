@@ -57,7 +57,6 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **H-990 Domain swatch colours (SPEC-014 0.4.12, Open question 9):** the Domain filter now shows a colour swatch next to each domain name (no icons, because Riot provides none). The colours are the deck stats chart tokens (*default, proposed*): OK them or pick others?
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).

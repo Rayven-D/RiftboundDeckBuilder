@@ -70,4 +70,4 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 ## 2026-12-09: H-965 domain colour swatches, orchestrator side session (`loop/H-965-domain-swatches`)
 - RJ asked for domain icons and colours in the Domain filter. Research found no official icon source: the Riot payload has no domain entries or icon media, and the media host has no listing. RJ picked "Color swatches only".
 - SPEC-014 0.4.12 SEARCH-056 (spec-writer). Builder: swatches on the desktop menu, phone sheet and chips, using the `--chart-*` tokens. Validated: try 1 FAIL (H-966..H-968), try 2 PASS. New lesson L-017.
-- Parked for RJ: H-990 (swatch hex values, *default, proposed*).
+- H-990 closed: RJ, chat: "Keep the chart colors for now" (swatch colours = `--chart-*` tokens).
