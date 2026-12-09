@@ -11,6 +11,8 @@ import { type RandomInt, cryptoRandomInt, newTagId } from '../storage/tag-id';
 /** COLL-126 / COLL-127 / COLL-128 wording (*default, proposed*). */
 export const TAG_TEXT = {
   title: 'Your tags',
+  /** H-1037: the list's own heading, not a second "Your tags" (WCAG 2.4.6; wording *default, proposed*). */
+  listHeading: 'Tags',
   button: 'Tags',
   empty: 'You have no tags yet.',
   newTag: 'New tag',

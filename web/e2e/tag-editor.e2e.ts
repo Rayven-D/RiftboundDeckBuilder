@@ -4,7 +4,7 @@
  * and 390. The account starts with no tags (the seed's tag record is replaced by an empty one). Screenshots for RJ's
  * review go to the test output folder, and to H1029_SHOTS when it is set.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 import type { StoredTags, Tag } from '../src/app/shared/storage/records';
@@ -74,13 +74,26 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}` });
 }
 
+/** Waits until every animation on the page has finished (the dialog or bottom sheet has settled) before a review shot. */
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+}
+
+/** H-1037 (WCAG 2.4.6): one "Your tags" heading (the h2 title); the list's heading is "Tags", the form's "New tag". */
+async function oneYourTagsHeading(dialog: Locator): Promise<void> {
+  await expect(dialog.getByRole('heading', { name: 'Your tags', exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole('heading', { name: 'Your tags', exact: true, level: 2 })).toBeVisible();
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['New tag', 'Tags']);
+  await expect(dialog.getByRole('region', { name: 'Tags', exact: true }).locator('li.row').first()).toBeVisible();
+}
+
 async function openCollection(page: Page, width: number, url = '/collection'): Promise<void> {
   await page.setViewportSize(width === 390 ? { width: 390, height: 844 } : { width, height: 900 });
   await page.goto(url);
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
 }
 
-test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
+test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
   page,
   context,
 }) => {
@@ -152,6 +165,8 @@ test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029) 1440: Tags beside 
   await expect(dialog.getByRole('button', { name: 'Rename tag Collector' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Delete tag Collector' })).toBeVisible();
   await name.fill('');
+  await oneYourTagsHeading(dialog);
+  await settled(page);
   await shot(page, 'H-1029-your-tags-1440.png');
 
   // AC 71: keyboard only: Tab reaches the field, switch and buttons; Escape closes and focus returns to Tags.
@@ -381,7 +396,7 @@ test('COLL-126 COLL-128 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   expect(realErrors(editorErrors)).toEqual([]);
 });
 
-test('COLL-125 COLL-127 AC 62 (H-1029) 390: Tags icon button beside Export CSV; dialog and card Tags section on a phone', async ({
+test('COLL-125 COLL-127 AC 62 (H-1029, H-1037) 390: Tags icon button beside Export CSV; dialog with one Your tags heading and card Tags section on a phone', async ({
   page,
   context,
 }) => {
@@ -405,6 +420,8 @@ test('COLL-125 COLL-127 AC 62 (H-1029) 390: Tags icon button beside Export CSV; 
   await tags.click();
   const dialog = page.getByRole('dialog', { name: 'Your tags' });
   await expect(dialog.locator('li.row')).toHaveCount(2);
+  await oneYourTagsHeading(dialog);
+  await settled(page);
   await shot(page, 'H-1029-your-tags-390.png');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

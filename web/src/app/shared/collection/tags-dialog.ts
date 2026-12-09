@@ -71,7 +71,7 @@ let seq = 0;
       </section>
 
       <section class="list-section" [attr.aria-labelledby]="ids.listHeading">
-        <h3 class="heading" [id]="ids.listHeading">{{ text.title }}</h3>
+        <h3 class="heading" [id]="ids.listHeading">{{ text.listHeading }}</h3>
         @if (rows().length === 0) {
           <p class="muted empty">{{ text.empty }}</p>
         } @else {
