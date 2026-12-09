@@ -32,13 +32,13 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.1 `review` | live Riot payload shape (H-941 part b, builder H-943); card images from `map.rgpub.io` (0.6, H-948); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
+| SPEC-001 [[Card Data Model]] | 0.6.2 `review` | CARD-058 capitalised domain / rune names and the Card Type label (H-979); live Riot payload shape (H-941 part b, builder H-943); card images from `map.rgpub.io` (0.6, H-948); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
 | SPEC-002 [[Deck Legality]] | 0.8.5 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.20.1 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.34 `review` | full / darkened / partial fill, deck stats, ban labels, held copies, Add to wishlist; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162, RJ 2026-12-03) |
-| SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
-| SPEC-007 [[My Collection]] | 0.25 `review` | Select under Sort by and floating button edge on desktop (H-970, H-973); per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.36 `review` | card dialog facts one format, OWN-014a (RJ 2026-12-09, H-979 / H-980); full / darkened / partial fill, deck stats, ban labels, held copies, Add to wishlist; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162, RJ 2026-12-03) |
+| SPEC-006 [[Deck Import]] | 0.28 `review` | editor card sheet shows the OWN-014a facts (DECK-149, H-979); community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
+| SPEC-007 [[My Collection]] | 0.26 `review` | Collection dialog gets the OWN-014a Card section (RJ 2026-12-09, H-981); Select under Sort by; FAB right edge |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.29 `review` | phones: notice overlays dialogs and swipes away (SYNC-161 (h), SYNC-162 (c), H-971 / H-972); email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
@@ -47,7 +47,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.4.12 draft | no Unknown in Energy / Power / Might, centred number buttons (RJ 2026-12-09, H-974 / H-975); shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
-| SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
+| SPEC-016 [[Wishlist]] | 0.2.1 draft | details Card facts follow OWN-014a (H-979); Add cards overlay "Add 1" / "Remove 1", ×N badge, save on every tap (RJ 2026-12-09, builder H-978); Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests (never expire, RJ 2026-12-06); a deck with hidden cards shows "Legality not shown: N cards hidden" (RJ 2026-12-06, H-931), friends list, hide from friends, the friend view (`getFriendView`) |
 | SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
