@@ -490,3 +490,58 @@
 .more-cards {
   display: block;
 }
+
+/* SPEC-003 IMP-081 "Fill your decks?" (H-959 brief §2, §3): one group per deck, plain text rows, no new tokens. */
+.fill-lede {
+  margin: 0 0 var(--space-2);
+}
+
+.fill-changed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+
+  > app-icon {
+    color: var(--color-warning);
+  }
+}
+
+.fill-decks,
+.fill-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fill-deck + .fill-deck {
+  border-top: 1px solid var(--color-border);
+}
+
+.fill-deck-name {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.fill-rows {
+  padding-left: var(--space-2);
+  padding-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Brief H-959 §3 (H-985): the card name in each row is weight 500. */
+.fill-card {
+  font-weight: 500;
+}
+
+@media (max-width: 40rem) {
+  .fill-actions .back {
+    margin-inline-end: auto;
+  }
+}

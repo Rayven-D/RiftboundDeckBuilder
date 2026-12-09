@@ -1,5 +1,5 @@
 import type { CopyMove, PlaceRef, PlacesInput, RemovalChoice, RemovalPlan } from '../../core/copies';
-import { choiceComplete, removalMoves, suggestedChoice } from '../../core/copies';
+import { choiceComplete, removalMoves, samePlace, suggestedChoice } from '../../core/copies';
 import { CARD_INBOX } from '../collection/places-view';
 import { printingCode, variantLabel } from '../collection/collection-view';
 import type { CardKey, CopyKey, DeckLock, UserDeck } from '../storage/records';
@@ -107,6 +107,19 @@ export function choiceOf(step: RemovalStep, counts: readonly (readonly number[])
 export const stepComplete = (step: RemovalStep, counts: readonly (readonly number[])[]): boolean =>
   choiceComplete(step.plan, choiceOf(step, counts));
 
+/**
+ * The steppers of an earlier answer (H-959 §1: Back from the fill step to a Replace keeps the user's counts); the
+ * suggestion when there was none.
+ */
+export function countsOfChoice(step: RemovalStep, choice: RemovalChoice | null | undefined): number[][] {
+  if (!choice?.length) return suggestedCounts(step);
+  return step.lines.map((l) =>
+    l.rows.map(
+      (r) => choice.find((c) => c.cardKey === l.cardKey && c.copyKey === l.copyKey && samePlace(c.place, r.place))?.count ?? 0,
+    ),
+  );
+}
+
 /** The prefilled (suggested) steppers. */
 export const suggestedCounts = (step: RemovalStep): number[][] => step.lines.map((l) => l.rows.map((r) => r.suggested));
 
@@ -122,15 +135,19 @@ export function removalWrite(input: PlacesInput, plan: RemovalPlan, choice: Remo
 // ---- COPY-064: the places an import commit changed, so its Undo can put them back.
 
 /** A canonical text of every folder's and deck's placements: equal when nothing was moved since. */
+const sortObj = (o: unknown): unknown =>
+  o && typeof o === 'object' && !Array.isArray(o)
+    ? Object.fromEntries(
+        Object.keys(o as Record<string, unknown>)
+          .sort()
+          .map((k) => [k, sortObj((o as Record<string, unknown>)[k])]),
+      )
+    : o;
+
+/** A canonical text of one deck's copies (COPY-064 v0.4: equal when the deck's copies were not changed since). */
+export const deckCopiesKey = (deck: Pick<UserDeck, 'copies'>): string => JSON.stringify(sortObj(deck.copies ?? {}));
+
 export function placesKey(input: Pick<PlacesInput, 'folders' | 'decks'>): string {
-  const sortObj = (o: unknown): unknown =>
-    o && typeof o === 'object' && !Array.isArray(o)
-      ? Object.fromEntries(
-          Object.keys(o as Record<string, unknown>)
-            .sort()
-            .map((k) => [k, sortObj((o as Record<string, unknown>)[k])]),
-        )
-      : o;
   const decks = [...input.decks].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((d: UserDeck) => [d.id, sortObj(d.copies ?? {})]);
   return JSON.stringify([sortObj(input.folders.placements), decks]);
 }
@@ -141,4 +158,8 @@ export interface CommitPlaces {
   readonly unlocked: readonly DeckLock[];
   /** `placesKey` right after the commit; Undo restores the places only while it still matches. */
   readonly key: string;
+  /** COPY-064 v0.4: the import fill's moves (also in `moves`), for a deck-by-deck Undo when other places changed. */
+  readonly fill?: readonly CopyMove[];
+  /** COPY-064 v0.4: `deckCopiesKey` of each filled deck right after the commit. */
+  readonly fillDecks?: Readonly<Record<string, string>>;
 }

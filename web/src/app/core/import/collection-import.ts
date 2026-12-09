@@ -34,9 +34,17 @@ import type { BrowserStores } from '../storage/browser-stores';
 import { removeTestDecks } from '../test-data/test-data-ops';
 import { isTestDeck, withoutTestFolders } from '../../shared/collection/test-data';
 import { Copies } from '../copies/copies.service';
-import { planRemoval, reverseMoves } from '../copies';
-import type { CopyMove, PlacesInput, RemovalChoice } from '../copies';
-import { CommitPlaces, REMOVAL_TEXT, placesKey, removalStep, removalWrite } from '../../shared/import/removal-step';
+import { addedCardKeys, applyMoves, importFillMoves, planImportFill, planRemoval, planUndo, reverseMoves } from '../copies';
+import type { CopyMove, ImportFillPlan, PlacesInput, RemovalChoice, RemovalPlan } from '../copies';
+import {
+  CommitPlaces,
+  REMOVAL_TEXT,
+  deckCopiesKey,
+  placesKey,
+  removalStep,
+  removalWrite,
+} from '../../shared/import/removal-step';
+import { type FillNote, fillSentence, fillStep, sameFillPlan } from '../../shared/import/fill-step';
 import { ImportWishlistChange, Wishlist } from '../wishlist/wishlist.service';
 import { wishlistLeftSentence } from '../wishlist/wishlist';
 
@@ -102,52 +110,111 @@ export class CollectionImport implements ImportCommitter {
   }
 
   /**
-   * IMP-049…052 / IMP-072: Add at once (its new copies land in Card Inbox and no deck takes them, COPY-060); Replace
-   * after its IMP-050 confirmation and, when Card Inbox can't cover what it removes, the step "Where should the rest
-   * come from?" (IMP-050a, IMP-050b; SPEC-015 COPY-061…063). The collection, the placements and any unlocks are
-   * written as one change (COPY-105). On a written commit the notice with Undo shows (IMP-073) and an immediate sync
-   * starts (SYNC-126 (a) 2); a failed write returns the error and shows nothing.
+   * IMP-049…052 / IMP-072, IMP-081: Add, or Replace after its IMP-050 confirmation and, when Card Inbox can't cover
+   * what it removes, the step "Where should the rest come from?" (IMP-050a, IMP-050b; SPEC-015 COPY-061…063). Then,
+   * before anything is written, the import fill is planned on the state the commit would leave (COPY-067): when it
+   * moves a copy, `hooks.askFill` shows the "Fill your decks?" step (IMP-081); with no plan the commit is written at
+   * once. The collection, the placements, the fill and any unlocks are written as one change (COPY-105). On a written
+   * commit the notice with Undo shows (IMP-073) and an immediate sync starts (SYNC-126 (a) 2); a failed write returns
+   * the error (or, on the fill step, shows it there) and shows no notice.
    */
   async commit(prepared: PreparedOk, mode: CommitMode, hooks?: CommitHooks): Promise<CommitOutcome> {
     // H-679: imports stay sign-in only; guest test data never takes an import (the pages offer none).
     if (this.app.guest()) return { status: 'error', message: COMMIT_TEXT.failed };
     const pin = this.app.pin(); // H-681: the Undo belongs to this mode
+    let choice: RemovalChoice | null = null;
+    // H-959 §1: Back on a Replace's fill step reopens the Replace confirmation (its removal step keeps the counts).
+    for (;;) {
+      const staged = await this.stage(pin.stores, prepared, mode);
+      if (!staged) return { status: 'error', message: COMMIT_TEXT.failed };
+      if (mode === 'replace') {
+        const { planInput, plan, before, after } = staged;
+        const nameOf = (k: string) => prepared.catalog.cards[k]?.name ?? k;
+        const answer = await confirmImport(this.dialog, {
+          title: COMMIT_TEXT.replaceTitle,
+          text: replaceConfirmText(replaceChanges(before, after, nameOf)),
+          confirm: COMMIT_TEXT.replaceConfirm,
+          removal: planInput && plan ? removalStep(planInput, plan, REMOVAL_TEXT.replaceContinue) : null,
+          initialChoice: choice,
+        });
+        if (!answer) return { status: 'cancelled' };
+        choice = answer.choice;
+        hooks?.confirmed?.(); // H-764: the dialog shows "Saving…" from here
+      }
+      const planned = planFill(staged, choice);
+      let step = staged.planInput ? fillStep(staged.planInput, planned.fill, mode) : null;
+      // IMP-081 (a): no copy would move, so no step; the import is written at once.
+      if (!step || !hooks?.askFill) return this.write(pin, prepared, mode, staged, planned.write, null);
+      let note: FillNote = {};
+      for (;;) {
+        const answer = await hooks.askFill(step, note);
+        if (answer === 'cancel') return { status: 'cancelled' };
+        if (answer === 'back') break;
+        // IMP-081 (e): planned again on what is stored now; a plan that changed under the step is shown, not written.
+        const fresh = await this.stage(pin.stores, prepared, mode);
+        if (!fresh) {
+          note = { error: COMMIT_TEXT.failed };
+          continue;
+        }
+        const now = planFill(fresh, choice);
+        if (answer === 'fill' && !sameFillPlan(now.fill, step.plan)) {
+          const next = fresh.planInput ? fillStep(fresh.planInput, now.fill, mode) : null;
+          if (next) {
+            step = next;
+            note = { changed: true };
+            continue;
+          }
+          // Nothing is left to ask: the plain import is written at once.
+        }
+        const out = await this.write(pin, prepared, mode, fresh, now.write, answer === 'fill' && now.fill.taken > 0 ? now.fill : null);
+        if (out.status !== 'error') return out;
+        note = { error: out.message }; // IMP-081 (d): the dialog stays on this step with the error
+      }
+      if (mode === 'add') return { status: 'cancelled' }; // Back: the review step, nothing written
+    }
+  }
+
+  /** The commit's inputs as stored now: the collection before and after, and the places it plans over. */
+  private async stage(stores: BrowserStores, prepared: PreparedOk, mode: CommitMode): Promise<Staged | null> {
     let before: StoredCollection | null;
     try {
-      before = await this.stores.collection.load();
+      before = await stores.collection.load();
     } catch {
-      return { status: 'error', message: COMMIT_TEXT.failed };
+      return null;
     }
     const at = nextUpdatedAt(Date.now(), before?.updatedAt);
     const after =
       mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at);
-
     // TEST-033: the test decks and test folders go in this commit, so they hold nothing to ask about (their copies
     // count as Card Inbox). The folders record that is written (and put back when a write fails) stays whole:
     // `removeTestDecks` takes the test folders out after the collection write.
-    const input = await this.placesInput(pin.stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
+    const input = await this.placesInput(stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
     const planInput = input && mode === 'replace' ? { ...input, folders: foldersWithoutTest(input.folders) } : input;
     const plan = planInput ? planRemoval(planInput, after) : null;
-    let choice: RemovalChoice | null = null;
-    if (mode === 'replace') {
-      const nameOf = (k: string) => prepared.catalog.cards[k]?.name ?? k;
-      const answer = await confirmImport(this.dialog, {
-        title: COMMIT_TEXT.replaceTitle,
-        text: replaceConfirmText(replaceChanges(before, after, nameOf)),
-        confirm: COMMIT_TEXT.replaceConfirm,
-        removal: planInput && plan ? removalStep(planInput, plan, REMOVAL_TEXT.replaceContinue) : null,
-      });
-      if (!answer) return { status: 'cancelled' };
-      choice = answer.choice;
-      hooks?.confirmed?.(); // H-764: the dialog shows "Saving…" from here
-    }
+    return { before, after, input, planInput, plan };
+  }
 
+  /**
+   * Writes the commit (COPY-105): the removal moves, the accepted fill's moves (`fill`, COPY-067) and the unlocks with
+   * the collection, as one change; then the notice with Undo (IMP-073, with the deck sentence of IMP-081 (f)).
+   */
+  private async write(
+    pin: ReturnType<AppStores['pin']>,
+    prepared: PreparedOk,
+    mode: CommitMode,
+    staged: Staged,
+    write: { moves: CopyMove[]; unlockedDeckIds: string[] },
+    fill: ImportFillPlan | null,
+  ): Promise<CommitOutcome> {
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile
-    const write = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
+    const { before, after, input } = staged;
+    const fillMoves = fill ? importFillMoves(fill) : [];
+    const moves = [...write.moves, ...fillMoves];
     let wish = null as ImportWishlistChange | null;
     const saveCollection = async () => {
       await pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace' });
       // SPEC-016 WISH-070: the automatic update, in the same local save as the collection change, before the notice.
+      // WISH-072 v0.1.16: it reads the arrived copies by quantity and tags only, so the fill changes nothing there.
       wish = await this.wishlistArrivals(pin.stores, before, after, prepared.catalog);
       if (mode !== 'replace') return;
       // SPEC-013 TEST-033 / TEST-034 (H-233): the new collection's real `catalogVersion` ends the test state (and the
@@ -163,12 +230,7 @@ export class CollectionImport implements ImportCommitter {
     };
     try {
       if (input) {
-        await this.copies.writeWithCollection(
-          pin.stores,
-          input,
-          { moves: write.moves, unlock: write.unlockedDeckIds },
-          saveCollection,
-        );
+        await this.copies.writeWithCollection(pin.stores, input, { moves, unlock: write.unlockedDeckIds }, saveCollection);
       } else {
         await saveCollection(); // COPY-026: places unreadable; the load repair (COPY-065) settles them later
       }
@@ -177,10 +239,11 @@ export class CollectionImport implements ImportCommitter {
     }
     this.last = {
       pin,
-      message: commitNotice(mode, prepared.resolved, after) + wishlistLeftSentence(wish?.removedCount ?? 0),
+      message:
+        commitNotice(mode, prepared.resolved, after) + fillSentence(fill) + wishlistLeftSentence(wish?.removedCount ?? 0),
       commitAt: after.updatedAt,
       snapshotAt: before?.updatedAt ?? EMPTY_SNAPSHOT_AT,
-      places: input ? await this.commitPlaces(pin.stores, input, write.moves, write.unlockedDeckIds) : null,
+      places: input ? await this.commitPlaces(pin.stores, input, moves, write.unlockedDeckIds, fillMoves) : null,
       wishlist: wish,
     };
     this.written.next();
@@ -237,8 +300,12 @@ export class CollectionImport implements ImportCommitter {
     // COPY-064: while nothing moved since the commit, Undo puts the places back as they were. Otherwise its removals
     // take Card Inbox first and ask for the rest (COPY-061, COPY-062); copies it adds land in Card Inbox (COPY-060).
     const samePlaces = !!input && !!commit.places && placesKey(input) === commit.places.key;
-    const plan = input && !samePlaces ? planRemoval(input, restore) : null;
-    const step = input && plan ? removalStep(input, plan, REMOVAL_TEXT.undoContinue) : null;
+    // COPY-064 v0.4 / IMP-075 v0.21: otherwise each deck the import fill filled whose copies haven't changed since gives
+    // them back to where they came from first; a deck changed since is left as it is. The rest goes by COPY-061 / 062.
+    const fillBack = input && !samePlaces && commit.places ? undoFillMoves(input, commit.places) : [];
+    const undoInput = input && fillBack.length ? withMoves(input, fillBack) : input;
+    const plan = undoInput && !samePlaces ? planRemoval(undoInput, restore) : null;
+    const step = undoInput && plan ? removalStep(undoInput, plan, REMOVAL_TEXT.undoContinue) : null;
     let choice: RemovalChoice | null = null;
     // IMP-075 (a): the COLL-058 confirmation when the collection changed since the commit; then the removal step
     // (IMP-050b, in its own dialog when there is no confirmation); with neither, Undo runs at once.
@@ -267,9 +334,9 @@ export class CollectionImport implements ImportCommitter {
     };
     if (samePlaces && commit.places) {
       placesChange = { moves: reverseMoves(commit.places.moves), relock: commit.places.unlocked };
-    } else if (input && plan) {
-      const w = removalWrite(input, plan, choice);
-      placesChange = { moves: w.moves, unlock: w.unlockedDeckIds };
+    } else if (undoInput && plan) {
+      const w = removalWrite(undoInput, plan, choice);
+      placesChange = { moves: [...fillBack, ...w.moves], unlock: w.unlockedDeckIds };
     }
     const saveCollection = async () => {
       const latest = await stores.collection.load();
@@ -323,11 +390,22 @@ export class CollectionImport implements ImportCommitter {
     input: PlacesInput,
     moves: readonly CopyMove[],
     unlockedDeckIds: readonly string[],
+    fillMoves: readonly CopyMove[] = [],
   ): Promise<CommitPlaces | null> {
     const now = await this.copies.input(stores);
     if (!now) return null;
     const gone = new Set(unlockedDeckIds);
-    return { moves, unlocked: (input.locks?.locks ?? []).filter((l) => gone.has(l.deckId)), key: placesKey(now) };
+    // COPY-064 v0.4: each filled deck's copies as the commit left them, so Undo can tell which changed since.
+    const filled = new Set(fillMoves.flatMap((m) => (m.to.kind === 'deck' ? [m.to.deckId] : [])));
+    const fillDecks: Record<string, string> = {};
+    for (const d of now.decks) if (filled.has(d.id)) fillDecks[d.id] = deckCopiesKey(d);
+    return {
+      moves,
+      unlocked: (input.locks?.locks ?? []).filter((l) => gone.has(l.deckId)),
+      key: placesKey(now),
+      fill: fillMoves,
+      fillDecks,
+    };
   }
 
   /** The places input on `stores` (SPEC-015); null when anything it needs can't be read (COPY-026). */
@@ -344,6 +422,67 @@ export class CollectionImport implements ImportCommitter {
       decks: opts.withoutTestDecks ? input.decks.filter((d) => !isTestDeck(d)) : input.decks,
     };
   }
+}
+
+/** A commit's inputs (see `CollectionImport.stage`): `input` is what is written over, `planInput` what is planned over. */
+interface Staged {
+  readonly before: StoredCollection | null;
+  readonly after: StoredCollection;
+  readonly input: PlacesInput | null;
+  readonly planInput: PlacesInput | null;
+  readonly plan: RemovalPlan | null;
+}
+
+const NO_FILL: ImportFillPlan = { decks: [], taken: 0 };
+
+/**
+ * The removal the commit writes (IMP-050a, IMP-050b) and the import fill planned on the state it leaves (COPY-067 (j):
+ * the collection after the import, after the removals and re-keys, without the locks those removals drop).
+ */
+function planFill(
+  staged: Staged,
+  choice: RemovalChoice | null,
+): { write: { moves: CopyMove[]; unlockedDeckIds: string[] }; fill: ImportFillPlan } {
+  const { planInput, plan, before, after } = staged;
+  const write = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
+  if (!planInput) return { write, fill: NO_FILL };
+  const applied = applyMoves({ folders: planInput.folders, decks: planInput.decks }, write.moves, after.updatedAt);
+  const gone = new Set(write.unlockedDeckIds);
+  const left: PlacesInput = {
+    ...planInput,
+    collection: after,
+    folders: applied.folders ?? planInput.folders,
+    decks: planInput.decks.map((d) => applied.decks.find((x) => x.id === d.id) ?? d),
+    locks: planInput.locks ? { ...planInput.locks, locks: planInput.locks.locks.filter((l) => !gone.has(l.deckId)) } : null,
+  };
+  return { write, fill: planImportFill(left, addedCardKeys(before, after)) };
+}
+
+/**
+ * COPY-064 v0.4: the moves that take an import fill's copies back out of every filled deck whose copies are as the
+ * commit left them, each to the place it came from (as far as they are still there, `planUndo`).
+ */
+function undoFillMoves(input: PlacesInput, places: CommitPlaces): CopyMove[] {
+  const unchanged = new Set(
+    Object.entries(places.fillDecks ?? {})
+      .filter(([id, key]) => {
+        const d = input.decks.find((x) => x.id === id);
+        return !!d && deckCopiesKey(d) === key;
+      })
+      .map(([id]) => id),
+  );
+  const back = (places.fill ?? []).filter((m) => m.to.kind === 'deck' && unchanged.has(m.to.deckId));
+  return back.length ? planUndo(input, back).moves : [];
+}
+
+/** `input` with `moves` applied to its folders and decks. */
+function withMoves(input: PlacesInput, moves: readonly CopyMove[]): PlacesInput {
+  const applied = applyMoves({ folders: input.folders, decks: input.decks }, moves, input.collection.updatedAt || '');
+  return {
+    ...input,
+    folders: applied.folders ?? input.folders,
+    decks: input.decks.map((d) => applied.decks.find((x) => x.id === d.id) ?? d),
+  };
 }
 
 /** The folders as a Replace import plans over them: without the two test folders (SPEC-013 TEST-033). */
