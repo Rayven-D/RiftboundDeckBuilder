@@ -10,7 +10,7 @@ import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks';
 import type { LegalityData } from '../../core/legality/types';
-import { FriendViews } from '../../core/friends/friend-view.service';
+import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
@@ -90,6 +90,8 @@ export class FriendSpacePage {
   protected readonly hasUsername = computed(() => !!this.sync.username());
   protected readonly state = computed(() => this.views.state(this.uid())());
   protected readonly view = computed(() => this.state().view);
+  /** H-939: no view, no call and no error (a dropped view); a boolean so the open effect runs only on the change. */
+  private readonly dropped = computed(() => isEmptyState(this.state()));
   protected readonly stores = computed(() => {
     const v = this.view();
     return v ? friendViewToStores(v) : null;
@@ -114,6 +116,8 @@ export class FriendSpacePage {
   protected readonly catalogFailed = signal(false);
   protected readonly banData = signal<BanListFile | null>(null);
   protected readonly legality = signal<LegalityData | null>(null);
+  /** H-939: my own Remove friend from this page drops the view and leaves; no call for the page that is closing. */
+  private leaving = false;
 
   constructor() {
     // FRND-021: the friends list gives the name before the view arrives and for "no longer friends".
@@ -121,10 +125,13 @@ export class FriendSpacePage {
     // FRND-068: open the view (cached for 10 minutes) whenever the friend changes and the gate is open. The gate opens
     // from the sync log before the session restores (H-865), so this runs with `sync.uid()` still null; it reads the uid
     // too, so an account switch (which clears every view) opens the view again for the new account.
+    // H-939 FRND-023: it also runs when the view is dropped while the page is open (the friend's edge went), so the
+    // page asks again and shows FRND-067 (b) instead of nothing.
     effect(() => {
       const uid = this.uid();
       this.sync.uid();
-      if (!this.gate.open() || !this.hasUsername() || !uid) return;
+      this.dropped();
+      if (!this.gate.open() || !this.hasUsername() || !uid || this.leaving) return;
       untracked(() => void this.views.open(uid));
     });
     // FRND-001: document.title uses the friend's username, never the uid (the breadcrumb reads it).
@@ -170,7 +177,9 @@ export class FriendSpacePage {
       danger: true,
     });
     if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    this.leaving = true;
     const r = await this.friends.remove({ uid: this.uid(), username: name });
+    this.leaving = r === 'ok';
     if (r === 'ok') void this.router.navigate(['/friends']);
     else if (r !== 'gone') this.snackBar.open(FRIENDS_TEXT.removeFailed, 'OK', noticeOptions('error'));
   }

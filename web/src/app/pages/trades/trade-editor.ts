@@ -8,7 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
-import { FriendViews } from '../../core/friends/friend-view.service';
+import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
@@ -131,6 +131,8 @@ export class TradeEditorPage {
   });
   protected readonly friendState = computed(() => this.views.state(this.friendUid())());
   protected readonly view = computed(() => this.friendState().view);
+  /** H-939: a dropped view (a boolean, so the open effect runs only on the change). */
+  private readonly dropped = computed(() => isEmptyState(this.friendState()));
   protected readonly name = computed(() => {
     const uid = this.friendUid();
     const current = this.friends.friends().find((f) => f.uid === uid)?.username ?? this.view()?.username ?? null;
@@ -167,8 +169,10 @@ export class TradeEditorPage {
     inject(DestroyRef).onDestroy(this.friends.watchList());
     // The friend's visible collection (FRND-068: cached 10 minutes; Refresh forces). Opened once the account is known
     // and again after an account switch (`me()` changes; FriendViews clears every view then).
+    // H-939 FRND-023: and again when the view is dropped while the screen is open (the friend's edge went).
     effect(() => {
       const uid = this.friendUid();
+      this.dropped();
       if (!this.gate.open() || !this.me() || !uid) return;
       untracked(() => void this.views.open(uid));
     });

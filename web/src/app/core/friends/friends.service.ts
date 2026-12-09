@@ -109,6 +109,8 @@ export class FriendsService {
             (rows) => {
               this.friends.set(sortFriends(rows));
               this.listLoaded.set(true);
+              // H-939 FRND-023 / FRND-091: an edge gone (either side's removal, a deletion) drops that friend's view.
+              this.injector.get(FriendViews).keepOnly(new Set(rows.map((r) => r.uid)));
             },
             () => this.loadFailed.set(true),
           ),

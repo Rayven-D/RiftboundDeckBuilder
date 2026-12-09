@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
+
+- Deployed `dev` (d17930f) to the `sync-test` preview channel (production untouched). New emulator test `web/e2e/friends-two-user.emu.ts`: two accounts through requests (decline, cancel, accept), friend pages, hide / show, declined and cancelled trades, Remove friend, removal by the other side and account deletion.
+- It found H-939: a lost friend's page still showed their cached collection (FriendViews was dropped only on your own removal). Fixed: every friends snapshot drops views of anyone not on the list, and an open page re-asks the server. Validator PASS (unit 2677, e2e:emulators 7/7); a fade-click e2e failure seen once in the full run did not reproduce on dev or the branch.
+
 ## 2026-12-06: Friends and Trades design review (ui-engineer)
 
 - RJ: "Run the ui builder on it for any improvement". Saw it running on the emulators (port 4330, `demo-rift-builder`) with 4 seeded accounts, at 1440 and 390 in light and dark: [[Critique Friends and Trades 2026-12-06]].

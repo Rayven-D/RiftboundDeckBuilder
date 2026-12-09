@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { FriendsBadge } from './friends-badge';
+import { FriendViews } from './friend-view.service';
 import { FriendsService } from './friends.service';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, settle } from './testing/fake-friends';
 
@@ -135,6 +136,75 @@ describe('FriendsService (SPEC-018, H-832)', () => {
     expect(await service.remove({ uid: 'uB', username: 'Zoë' })).toBe('ok');
     expect(notices).toEqual(['Zoë was removed from your friends.']);
     expect(remote.calls).toEqual([{ name: 'remove', arg: 'uB' }]);
+  });
+
+  describe('H-939 FRND-023 / FRND-091: the friends list losing an edge drops that friend’s cached view', () => {
+    /** The list listener running, with views of Zoë (uB) and Kai (uC) cached. */
+    async function withViews() {
+      const ctx = setup();
+      const views = TestBed.inject(FriendViews);
+      remote.viewReply = (uid) => ({ ok: true, view: { username: uid === 'uB' ? 'Zoë' : 'Kai' } as never });
+      ctx.service.watchList();
+      TestBed.tick();
+      await settle();
+      remote.emitFriends([
+        { uid: 'uB', username: 'Zoë' },
+        { uid: 'uC', username: 'Kai' },
+      ]);
+      await views.open('uB');
+      await views.open('uC');
+      return { ...ctx, views, calls: () => remote.calls.filter((c) => c.name === 'friendView').map((c) => c.arg) };
+    }
+
+    it('FRND-023 removal by the other side: the edge goes, the view is dropped, the next open calls getFriendView and gets FRND-067 (b)', async () => {
+      const { views, calls } = await withViews();
+      expect(views.state('uB')().view).not.toBeNull();
+      remote.emitFriends([{ uid: 'uC', username: 'Kai' }]); // Zoë removed me
+      expect(views.state('uB')()).toEqual({ view: null, loading: false, error: null });
+      expect(views.state('uC')().view).not.toBeNull(); // Kai is still a friend: kept
+      remote.viewReply = () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' });
+      await views.open('uB');
+      expect(calls()).toEqual(['uB', 'uC', 'uB']);
+      expect(views.state('uB')()).toEqual({ view: null, loading: false, error: 'not-friends' });
+      await views.open('uC'); // still cached: no call
+      expect(calls()).toEqual(['uB', 'uC', 'uB']);
+    });
+
+    it('FRND-091 deletion: every edge of the deleted friend is gone from the list; the cached view is never shown again', async () => {
+      const { views } = await withViews();
+      remote.emitFriends([]);
+      expect(views.state('uB')().view).toBeNull();
+      expect(views.state('uC')().view).toBeNull();
+    });
+
+    it('FRND-023 a loss while no listener ran: the first list after the listener starts again drops the view', async () => {
+      const { service, views } = await withViews();
+      service.retry(); // the list listener restarts (as when a friend page opens later)
+      TestBed.tick();
+      await settle();
+      expect(views.state('uB')().view).not.toBeNull();
+      remote.emitFriends([{ uid: 'uC', username: 'Kai' }]);
+      expect(views.state('uB')().view).toBeNull();
+    });
+
+    it('FRND-023 a getFriendView answer that was on its way when the edge went is not kept', async () => {
+      const { views } = await withViews();
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      const answer = remote.friendView.bind(remote);
+      remote.friendView = async (u: string) => {
+        const r = await answer(u);
+        await held;
+        return r;
+      };
+      const refresh = views.open('uB', true);
+      await settle();
+      expect(views.state('uB')().loading).toBe(true);
+      remote.emitFriends([{ uid: 'uC', username: 'Kai' }]); // the edge goes while the call runs
+      release();
+      await refresh;
+      expect(views.state('uB')()).toEqual({ view: null, loading: false, error: null });
+    });
   });
 
   it('SYNC-081 offline: row actions make no call', async () => {

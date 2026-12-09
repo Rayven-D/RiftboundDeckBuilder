@@ -14,6 +14,14 @@ export interface FriendViewState {
 
 const EMPTY: FriendViewState = { view: null, loading: false, error: null };
 
+/**
+ * H-939 FRND-023: the state a dropped view leaves (no view, no call, no error). A friend page that shows it opens the
+ * view again, so a page that is open when its friend's edge goes asks `getFriendView` and shows FRND-067 (b).
+ */
+export function isEmptyState(s: FriendViewState): boolean {
+  return !s.view && !s.loading && !s.error;
+}
+
 /** FRND-067: the callable's refusal or failure as the page's state. */
 export function failureOf(r: Exclude<FriendViewResult, { ok: true }>): FriendViewFailure {
   if (r.reason === 'not-friends') return 'not-friends';
@@ -38,6 +46,8 @@ export class FriendViews {
   private readonly cache = new Map<string, { view: FriendView; at: number }>();
   private readonly states = new Map<string, WritableSignal<FriendViewState>>();
   private readonly running = new Map<string, Promise<void>>();
+  /** Bumped per uid by every `drop()`: an answer to a call made before it is not kept (H-939). */
+  private readonly drops = new Map<string, number>();
   /** Bumped by every `clear()`: an answer to a call made before it belongs to the account before and is not kept. */
   private epoch = 0;
   /** For tests: the clock. */
@@ -82,8 +92,19 @@ export class FriendViews {
 
   /** FRND-023 / FRND-069: drops one friend's view (a removal, an accepted trade with them). */
   drop(uid: string): void {
+    this.drops.set(uid, (this.drops.get(uid) ?? 0) + 1);
+    this.running.delete(uid); // the next open makes a new call
     this.cache.delete(uid);
     this.states.get(uid)?.set(EMPTY);
+  }
+
+  /**
+   * H-939 FRND-023 / FRND-091: the live friends list (`friendUids`) is the truth. Every cached view of someone not on
+   * it is dropped, whatever removed the edge (my Remove friend, theirs, or their account deletion), including a loss
+   * that happened while no listener ran. An open friend page then opens the view again and shows FRND-067 (b).
+   */
+  keepOnly(friendUids: ReadonlySet<string>): void {
+    for (const uid of [...this.cache.keys()]) if (!friendUids.has(uid)) this.drop(uid);
   }
 
   /** FRND-068: sign-out or an account switch. */
@@ -114,6 +135,7 @@ export class FriendViews {
     }
     s.set({ view: kept, loading: true, error: null });
     const epoch = this.epoch;
+    const drops = this.drops.get(uid) ?? 0;
     let r: FriendViewResult;
     try {
       const remote = await this.sync.friendsRemote();
@@ -123,6 +145,8 @@ export class FriendViews {
     }
     // Signed out or switched account while waiting (`clear()` ran): the answer is not for this user, never stored.
     if (this.epoch !== epoch) return;
+    // Dropped while waiting (H-939: the edge went): the answer may be from before; the page has opened the view again.
+    if ((this.drops.get(uid) ?? 0) !== drops) return;
     if (r.ok) {
       this.cache.set(uid, { view: r.view, at: this.now() });
       s.set({ view: r.view, loading: false, error: null });
