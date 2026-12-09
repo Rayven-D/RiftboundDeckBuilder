@@ -129,8 +129,21 @@
   }
 }
 
+// SEARCH-026 Number buttons (v0.4.12, H-975): the desktop menu's `.num` look at touch size; the number is centred,
+// selected or not, because the check mark sits in the corner out of flow.
 .opt--num {
-  padding: 0 var(--space-2);
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--radius-control);
+
+  app-icon {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    font-size: 10px;
+  }
 }
 
 .modes {

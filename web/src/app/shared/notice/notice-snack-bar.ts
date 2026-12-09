@@ -32,9 +32,12 @@ export interface NoticeData {
  * H-680 (RJ, 2026-11-26): the one notice component every `MatSnackBar.open()` renders (see `injectNotices`).
  * - A notice **with** an action (Undo, View deck, Open, …) shows only that action; one **without** shows **OK**,
  *   which closes it at once. Either button is at least 44 × 44 px (H-149) and reachable with Tab.
- * - Touch: a horizontal swipe left or right past 30 % of the width (or a fast flick) slides it out and closes it like
- *   OK (never the action: the change behind an Undo stays); below that it snaps back. `touch-action: pan-y` and a
- *   mostly-horizontal start leave vertical scrolling alone. Reduced motion: it closes without the slide.
+ * - Phones only (SYNC-162 (c) v0.29, H-972; RJ 2026-12-09: "swipe to dismiss as well as selecting ok on it only on
+ *   mobile"): with a touch or pen pointer while `(max-width: 40rem)` matches at pointerdown, a horizontal swipe left or
+ *   right past 30 % of the width (or a fast flick) slides it out and closes it like OK (never the action: the change
+ *   behind an Undo stays); below that it snaps back. Above 40rem or with a mouse: no swipe, OK only (Brief H-972).
+ *   `touch-action: pan-y` and a mostly-horizontal start leave vertical scrolling alone. Reduced motion: it closes
+ *   without the slide and snaps back without a transition.
  * - OK or a swipe that closes it gives focus back to where it was before (a dialog keeps its focus, H-198).
  * Durations, politeness (`aria-live`) and the top placement stay with the caller's options (`noticeOptions`).
  */
@@ -67,6 +70,9 @@ export interface NoticeData {
     :host .mat-mdc-snack-bar-label {
       max-height: 50vh;
       overflow: auto;
+      /* H-972: the label scrolls (overflow), so the browser reads its own touch-action, not the host's; without this a
+         horizontal drag that starts on the text is taken as a pan and cancelled (pointercancel), so it never swipes. */
+      touch-action: pan-y;
     }
     .notice-button {
       min-width: 44px;
@@ -123,7 +129,12 @@ export class NoticeSnackBar implements TextOnlySnackBar {
   }
 
   protected down(e: PointerEvent): void {
-    if (e.pointerType === 'mouse' || this.closing || this.drag) return;
+    // Brief H-972 AC 13: pressing on the notice's text blurs what had focus (a dialog's control) without focusing the
+    // notice, so remember it here too; a swipe that closes the notice then gives focus back (afterDismissed).
+    const active = this.host.ownerDocument.activeElement;
+    if (active instanceof HTMLElement && active !== this.host.ownerDocument.body && !this.host.contains(active)) this.before = active;
+    // SYNC-162 (c) v0.29 (H-972): touch or pen on a phone only; a second finger is ignored (one drag at a time).
+    if ((e.pointerType !== 'touch' && e.pointerType !== 'pen') || !phone() || this.closing || this.drag) return;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, axis: 'pending', dx: 0 };
   }
 
@@ -179,6 +190,13 @@ export class NoticeSnackBar implements TextOnlySnackBar {
   private width(): number {
     return this.surface().getBoundingClientRect().width;
   }
+}
+
+/** Phones (40rem and below, SYNC-150): the swipe's width gate (Brief H-972 section 1). */
+const PHONE_QUERY = '(max-width: 40rem)';
+
+function phone(): boolean {
+  return globalThis.matchMedia?.(PHONE_QUERY).matches ?? false;
 }
 
 function reducedMotion(): boolean {

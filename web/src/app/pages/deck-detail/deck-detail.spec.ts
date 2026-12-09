@@ -914,7 +914,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo (copy)');
     });
 
-    it('H-680 the Deck deleted notice shows only Undo (no OK); a swipe closes it and the deck stays deleted', async () => {
+    it('H-680 / SYNC-162 (c) the Deck deleted notice shows only Undo (no OK); a swipe on a phone closes it and the deck stays deleted', async () => {
       const h = await setup(URL_, { owned: DETAIL_ALL_OWNED });
       await openMore(h);
       menuItem('Delete').click();
@@ -926,11 +926,17 @@ describe('Deck detail (H-254)', () => {
       const el = document.querySelector<HTMLElement>('app-notice')!;
       vi.spyOn(document.querySelector('mat-snack-bar-container')!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
       const ev = (type: string, x: number) => new PointerEvent(type, { bubbles: true, clientX: x, pointerId: 3, pointerType: 'touch' });
-      el.dispatchEvent(ev('pointerdown', 10));
-      el.dispatchEvent(ev('pointermove', 60));
-      el.dispatchEvent(ev('pointermove', 200));
-      el.dispatchEvent(ev('pointerup', 200));
-      await vi.waitFor(() => expect(document.querySelector('app-notice')).toBeNull());
+      // SYNC-162 (c) v0.29 (H-972): the swipe is phones only, so the viewport is a phone from here.
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 40rem') }) as MediaQueryList);
+      try {
+        el.dispatchEvent(ev('pointerdown', 10));
+        el.dispatchEvent(ev('pointermove', 60));
+        el.dispatchEvent(ev('pointermove', 200));
+        el.dispatchEvent(ev('pointerup', 200));
+        await vi.waitFor(() => expect(document.querySelector('app-notice')).toBeNull());
+      } finally {
+        vi.unstubAllGlobals();
+      }
       await settle(h, 10);
       expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull();
     });

@@ -31,10 +31,7 @@
           </button>
         </span>
       } @else {
-        @if (place().kind === 'master') {
-          <!-- H-833 COLL-118 (d): Master has no place header, so its Select sits with Export CSV. -->
-          <ng-container [ngTemplateOutlet]="selectButton" />
-        }
+        <!-- COLL-118 (k) v0.25 (H-970): from 40rem Select sits under Sort by (in app-card-search), not here. -->
         <button
           type="button"
           class="button button--outlined"
@@ -103,7 +100,10 @@
   }
 </ng-template>
 <ng-template #placeTools>
-  <ng-container [ngTemplateOutlet]="selectButton" />
+  @if (isPhone()) {
+    <!-- COLL-118 (k) v0.25 (H-970): phones only; from 40rem Select sits under Sort by (in app-card-search). -->
+    <ng-container [ngTemplateOutlet]="selectButton" />
+  }
   @if (currentFolder(); as f) {
     <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
       <app-icon name="more_vert" />
@@ -331,7 +331,13 @@
     [phone]="isPhone()"
     [stuck]="stuck()"
     [countMatches]="countMatches"
-  />
+  >
+    <!-- COLL-118 (k) v0.25 (H-970): from 40rem Select / Done sits under Sort by, right-aligned with it, in every place
+         (the bar shows this slot only above 40rem; phones keep it in the heading row). -->
+    <span searchGroupsEnd class="search-select">
+      <ng-container [ngTemplateOutlet]="selectButton" />
+    </span>
+  </app-card-search>
   @if (excludedOnly()) {
     <!-- SEARCH-038 (default, proposed): the "Excluded from decks" view as a removable chip. -->
     <div class="extra-chips">

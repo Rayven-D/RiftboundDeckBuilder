@@ -18,6 +18,7 @@ import type { SampleData } from '../../shared/collection/sample-data';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import type { CopyCounts } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 
 interface Setup {
@@ -31,6 +32,8 @@ interface Setup {
   phone?: boolean;
   /** H-833: folders saved before the page loads (empty ones; every copy stays in Card Inbox). */
   folders?: boolean;
+  /** H-970: with `folders`, one copy of the sample's first owned card placed in Main binder. */
+  binderCopy?: boolean;
   /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
   desktop?: boolean;
 }
@@ -56,7 +59,12 @@ async function setup(url: string, s: Setup = {}) {
       STORAGE_KEYS.locks,
       JSON.stringify({ schemaVersion: 99, updatedAt: '', locks: [] }),
     );
-  if (s.folders) await stores.raw.folders.save(ionFolders({}));
+  if (s.folders) {
+    const first = Object.entries(sample?.collection?.cards ?? {})[0];
+    const copy: CopyCounts = {};
+    if (s.binderCopy && first) copy[first[0]] = { [Object.keys(first[1].byPrinting)[0] ?? 'u']: 1 };
+    await stores.raw.folders.save(ionFolders(s.binderCopy ? { [MAIN_BINDER]: copy } : {}));
+  }
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
   const catalog = sample?.catalog ?? generateLargeSample(30).catalog;
   const cardData: Partial<CardData> = {
@@ -1106,6 +1114,38 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
     await settle(h, 10);
     expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
+  });
+
+  for (const [place, url] of [
+    ['Master collection', '/collection'],
+    ['Card Inbox', '/collection?in=none'],
+    ['In decks', '/collection?in=decks'],
+    ['folder Main binder', `/collection?in=${MAIN_BINDER}`],
+  ] as const) {
+    it(`SPEC-007 AC 58 / COLL-118 (k) desktop, ${place}: the one Select button sits in the search bar's filter row end (under Sort by), not in the page or place header; pressed it reads Done`, async () => {
+      const h = await setup(url, { folders: true, binderCopy: true, desktop: true });
+      const all = el(h).querySelectorAll('button.select-button');
+      expect(all).toHaveLength(1);
+      expect(all[0].closest('app-card-search .row--groups > .groups-end')).not.toBeNull();
+      expect(el(h).querySelector('.page-header button.select-button')).toBeNull();
+      expect(el(h).querySelector('.place-head button.select-button')).toBeNull();
+      expect(selectButton(h)!.textContent?.trim()).toBe('Select');
+      selectButton(h)!.click();
+      await settle(h);
+      expect([selectButton(h)!.textContent?.trim(), selectButton(h)!.getAttribute('aria-pressed')]).toEqual(['Done', 'true']);
+      expect(el(h).querySelector('.selection-bar')).not.toBeNull();
+    });
+  }
+
+  it('SPEC-007 AC 58 / COLL-118 (k) phone: Select stays in the heading row (unchanged), and the search bar has no filter row for it', async () => {
+    for (const url of ['/collection', '/collection?in=none']) {
+      const h = await setup(url, { phone: true });
+      const all = el(h).querySelectorAll('button.select-button');
+      expect(all).toHaveLength(1);
+      expect(all[0].closest('.page-header .phone-tools')).not.toBeNull();
+      expect(el(h).querySelector('app-card-search .groups-end')).toBeNull();
+      TestBed.resetTestingModule();
+    }
   });
 
   it('COLL-118 (e) phone: the count reads "<n> selected · <c> copies"; Hide and Remove are 44 px icon buttons with names', async () => {

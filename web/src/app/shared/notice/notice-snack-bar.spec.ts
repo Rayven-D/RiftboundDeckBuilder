@@ -4,6 +4,7 @@
  * of its width or a fast flick; a short slow drag snaps back). A swipe never runs the action.
  */
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
@@ -35,8 +36,13 @@ async function opened<T>(ref: MatSnackBarRef<T>): Promise<MatSnackBarRef<T>> {
   return ref;
 }
 
-function pointer(type: string, x: number, y = 0): PointerEvent {
-  return new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch' });
+function pointer(type: string, x: number, y = 0, pointerType = 'touch'): PointerEvent {
+  return new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, pointerType });
+}
+
+/** SYNC-162 (c) v0.29: the viewport is a phone (`max-width: 40rem` matches) or not; `reduced` adds reduced motion. */
+function viewport(phoneWidth: boolean, reduced = false): void {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: (q.includes('max-width: 40rem') && phoneWidth) || (q.includes('reduced-motion') && reduced) }) as MediaQueryList);
 }
 
 /** A touch drag of `dx` px on the notice, released after `ms`. */
@@ -68,6 +74,9 @@ describe('H-680 swipe thresholds (pure)', () => {
 });
 
 describe('H-680 notice buttons and swipe', () => {
+  // SYNC-162 (c) v0.29 (H-972): the swipe is phones only, so these run at a phone width unless a test says otherwise.
+  beforeEach(() => viewport(true));
+
   it('H-680 a plain notice (no action) shows OK, 44 px, with the name "OK"; OK closes it at once', async () => {
     const ref = await opened(snackBar.open('Test data loaded.', undefined, noticeOptions('success')));
     expect(clean(container()!.textContent)).toContain('Test data loaded.');
@@ -154,7 +163,7 @@ describe('H-680 notice buttons and swipe', () => {
   });
 
   it('H-680 with reduced motion a swipe closes without the slide', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }) as MediaQueryList);
+    viewport(true, true);
     const ref = await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
     vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
     const dismissed = vi.fn();
@@ -181,5 +190,115 @@ describe('H-680 notice buttons and swipe', () => {
     el.dispatchEvent(mouse('pointerup', 200));
     await tick(200);
     expect(dismissed).not.toHaveBeenCalled();
+  });
+  it('SYNC-162 (c) / Brief H-972 AC 11: at 1024 and 1440 (not a phone) a touch drag of 60 % of the width does nothing; OK still closes it', async () => {
+    viewport(false);
+    const ref = await opened(snackBar.open('Test data loaded.', undefined, noticeOptions('success')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    const dismissed = vi.fn();
+    ref.afterDismissed().subscribe(dismissed);
+    for (const dx of [180, -180]) {
+      await swipe(dx, 400);
+      expect(container()!.style.transform).toBe('');
+      expect(dismissed).not.toHaveBeenCalled();
+    }
+    container()!.querySelector<HTMLButtonElement>('button')!.click();
+    await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 11: on a phone a mouse drag never swipes; a pen does', async () => {
+    const ref = await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    const dismissed = vi.fn();
+    ref.afterDismissed().subscribe(dismissed);
+    const el = notice()!;
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) el.dispatchEvent(pointer(type, type === 'pointerdown' ? 0 : 200, 0, 'mouse'));
+    await tick(200);
+    expect(dismissed).not.toHaveBeenCalled();
+    el.dispatchEvent(pointer('pointerdown', 0, 0, 'pen'));
+    el.dispatchEvent(pointer('pointermove', 60, 0, 'pen'));
+    el.dispatchEvent(pointer('pointermove', 150, 0, 'pen'));
+    el.dispatchEvent(pointer('pointerup', 150, 0, 'pen'));
+    await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 8: while dragging the surface follows the finger 1:1 and fades with distance to a floor of 0.4', async () => {
+    await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    const el = notice()!;
+    el.dispatchEvent(pointer('pointerdown', 100));
+    const seen: number[] = [];
+    for (const x of [130, 160, 220, 400, 500]) {
+      el.dispatchEvent(pointer('pointermove', x));
+      expect(container()!.style.transform).toBe(`translateX(${x - 100}px)`);
+      seen.push(Number(container()!.style.opacity));
+    }
+    expect(seen.every((o) => o >= 0.4 && o <= 1)).toBe(true);
+    expect([...seen].sort((a, b) => b - a)).toEqual(seen); // falls (or stays at the floor) with distance
+    expect(seen[seen.length - 1]).toBe(0.4);
+    el.dispatchEvent(pointer('pointercancel', 500));
+    expect([container()!.style.transform, container()!.style.opacity]).toEqual(['', '']);
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 9: the slide-out and the snap-back use --dur-fast and --ease-out', async () => {
+    document.documentElement.style.setProperty('--dur-fast', '120ms');
+    document.documentElement.style.setProperty('--ease-out', 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+    try {
+      await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+      vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+      const el = notice()!;
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 130));
+      await tick(400);
+      el.dispatchEvent(pointer('pointerup', 130)); // 30 px slowly: snap back
+      expect(container()!.style.transition).toBe('transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 120ms cubic-bezier(0.2, 0.8, 0.2, 1)');
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 140));
+      el.dispatchEvent(pointer('pointermove', 250));
+      el.dispatchEvent(pointer('pointerup', 250)); // past 30 %: slide out
+      expect(container()!.style.transition).toBe('transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 120ms cubic-bezier(0.2, 0.8, 0.2, 1)');
+      expect(container()!.style.transform).toBe('translateX(120%)');
+    } finally {
+      document.documentElement.style.removeProperty('--dur-fast');
+      document.documentElement.style.removeProperty('--ease-out');
+    }
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 10: with reduced motion a short drag returns with no transition', async () => {
+    viewport(true, true);
+    await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    await swipe(40, 400);
+    expect([container()!.style.transition, container()!.style.transform]).toEqual(['none', '']);
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 13: a swipe that closes the notice gives focus back to the control that had it (the press blurred it)', async () => {
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    const ref = await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    const el = notice()!;
+    el.dispatchEvent(pointer('pointerdown', 100));
+    input.blur(); // what a real press on the notice's text does
+    el.dispatchEvent(pointer('pointermove', 150));
+    el.dispatchEvent(pointer('pointermove', 250));
+    el.dispatchEvent(pointer('pointerup', 250));
+    await firstValueFrom(ref.afterDismissed());
+    expect(document.activeElement).toBe(input);
+    input.remove();
+  });
+
+  it('SYNC-162 (c) / Brief H-972 AC 6: a 30 px flick in under 40 ms closes it; the same 30 px over 500 ms does not', async () => {
+    const ref = await opened(snackBar.open('Saved.', undefined, noticeOptions('info')));
+    vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+    const dismissed = vi.fn();
+    ref.afterDismissed().subscribe(dismissed);
+    await swipe(30, 500);
+    expect(dismissed).not.toHaveBeenCalled();
+    expect(swipeRelease(30, 300, 39)).toBe('dismiss');
+    expect(swipeRelease(30, 300, 500)).toBe('snap');
+    await swipe(30, 0); // the same 30 px with no wait between the moves and the release: a flick
+    await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
   });
 });

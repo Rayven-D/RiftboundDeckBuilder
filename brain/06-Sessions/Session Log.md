@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: RJ UI tweaks H-970 to H-975 (builder, `loop/H-970-ui-tweaks`)
+
+- Collection Select / Done moved under Sort by from 40rem (a slot at the end of the search bar's filter row; COLL-118 (k)); the floating button's right edge now subtracts the sidebar's width (COLL-094 (a)); phones: a notice overlays and no longer pushes a dialog down (SYNC-161 (h)) and the swipe is phones only (SYNC-162 (c)); Energy, Power and Might lost Unknown (SEARCH-041) and their number buttons are centred with one style (SEARCH-026).
+- Found and fixed: the swipe never worked when it started on the notice's text (the label scrolls, so its own `touch-action: auto` won and the browser cancelled the drag); a swipe over a dialog now gives focus back. Tests named by requirement ID, unit and e2e; after shots in `brain/04-UI/screenshots/H-970`. Choices in SPEC-014 Open question 10. Servers stopped.
+
 ## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
 
 - Deployed `dev` (d17930f) to the `sync-test` preview channel (production untouched). New emulator test `web/e2e/friends-two-user.emu.ts`: two accounts through requests (decline, cancel, accept), friend pages, hide / show, declined and cancelled trades, Remove friend, removal by the other side and account deletion.

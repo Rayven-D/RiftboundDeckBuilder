@@ -50,6 +50,9 @@ const DIALOG_HEAD = ['.head', '.mat-mdc-dialog-title', '.app-dialog-close'];
 /** The gap kept between a notice and a dialog moved below it (--space-2). */
 const NOTICE_GAP = 8;
 
+/** Phones (40rem and below, SYNC-150; the shared `PHONE` query of `shared/card-sheet`). */
+const PHONE_QUERY = '(max-width: 40rem)';
+
 /** The class and custom property styles.scss reads on the dialog's overlay wrapper (H-933, H-936, SYNC-161 (c)). */
 export const NOTICE_CLEAR_CLASS = 'notice-clear';
 export const NOTICE_CLEAR_VAR = '--notice-clear';
@@ -78,6 +81,10 @@ export function noticeClearance(surface: DOMRect, notices: DOMRect[]): number | 
  * the dialog, moves the dialog's overlay wrapper below it (styles.scss: the class and the custom property on the
  * wrapper give it a top padding and cap the dialog's height to what is left). No dialog or no notice: nothing changes.
  * A dialog still running Material's open animation (scaled) isn't measured; the NoticeLayer measures it once open.
+ *
+ * SYNC-161 (h) (v0.29, H-971; RJ 2026-12-09: "the notice should not affect the layout of the mobile dialog view"): on
+ * phones the notice overlays and the dialog gets no room (`--notice-clear` 0, Brief H-972 section 4), so a dialog or
+ * sheet keeps the same box with or without a notice. The room-making above stays desktop only.
  */
 export function placeNotices(doc: Document): void {
   const dialog = topDialog(doc);
@@ -87,7 +94,7 @@ export function placeNotices(doc: Document): void {
     w.style.removeProperty(NOTICE_CLEAR_VAR);
   });
   const wrapper = dialog?.closest<HTMLElement>('.cdk-global-overlay-wrapper');
-  if (!dialog || !wrapper) return;
+  if (!dialog || !wrapper || isPhone(doc)) return;
   const notices = Array.from(doc.querySelectorAll('mat-snack-bar-container'))
     .map((n) => n.getBoundingClientRect())
     .filter((r) => r.height > 0);
@@ -96,6 +103,10 @@ export function placeNotices(doc: Document): void {
   if (y === null) return;
   wrapper.style.setProperty(NOTICE_CLEAR_VAR, `${Math.ceil(y)}px`);
   wrapper.classList.add(NOTICE_CLEAR_CLASS);
+}
+
+function isPhone(doc: Document): boolean {
+  return doc.defaultView?.matchMedia?.(PHONE_QUERY).matches ?? false;
 }
 
 /**
