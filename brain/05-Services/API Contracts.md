@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.61
+version: 1.62
 ---
 # API Contracts
 
@@ -937,7 +937,7 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.3.1, ADR-0008 option A2; H-1001, H-1026)
+## Keyword explanations engine (SPEC-011 0.3.2, ADR-0008 option A2; H-1001, H-1026)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
 `ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, template, cardCount, sourceCardKey,
@@ -948,11 +948,14 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
 - `parseKeyword(raw)` / `keywordKey(term)`: unchanged (KW-032/033).
 - `textKeywords(text)` → `{ raw, keywordId, value, reminder | null }[]` in text order (KW-004): a term is a bracket
   starting with a letter, 2+ chars. Direct reminder: after `]` an optional `.`, cost tokens (bracketed 1 to 3 chars that
-  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one),
-  only for a term that opens an ability (`[>]` or ` — ` right after its `]`; a value inside the term, `[Level 6]`, is part
-  of it; 0.3.1): the first `(` after the term on the same line, preceded by `. `, balanced, with no other term in
-  between, and not taken by another term (a parenthesis belongs to one term only). Terms inside
-  a recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation).
+  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one;
+  0.3.2): the first `(` after the term on the same line, balanced, not taken by another term (direct reminders first, a
+  parenthesis belongs to one term only), and the term is the first term on its line. Then either the **opener shape**
+  (`[>]` or ` — ` right after its `]`, a value inside the term being part of it; no other term before the `(`; the `(`
+  follows `. `, or for ` — ` just one space, no period needed) or the **object shape** (not an opener; one space and a
+  letter right after `]`; the `(` follows `. ` and the character before that period does not close a symbol token;
+  other terms and tokens may lie in between, and stay keywords of the card). Terms inside a recognised reminder are
+  skipped (builder's choice, H-1001: they belong to that explanation).
 - `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
   one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
   source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
@@ -1659,3 +1662,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
 - v1.61 (2026-12-09, H-1026, SPEC-011 0.3.1): no endpoint or shape change. `textKeywords` takes a trailing reminder only
   for an ability opener and gives each parenthesis to one term; `KeywordReportRow.wordingCounts` (KW-035 (d)) documented.
+- v1.62 (2026-12-09, H-1026, SPEC-011 0.3.2): no endpoint or shape change. `textKeywords` adds the object shape and the
+  ` — ` opener without a period; a term that is not first on its line takes no trailing reminder.
