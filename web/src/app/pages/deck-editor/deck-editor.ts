@@ -367,7 +367,7 @@ export class DeckEditor {
     effect(() => {
       if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
     });
-    // SPEC-007 0.28 COLL-128 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
+    // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
     // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEYS.tags || e.key === null) void this.refreshTags();

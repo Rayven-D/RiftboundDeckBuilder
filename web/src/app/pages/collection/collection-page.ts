@@ -326,14 +326,14 @@ export class CollectionPage {
 
   protected readonly urlNotice = signal<string | null>(null);
 
-  // ---- SPEC-007 0.28 section O: the Collection tag editor (H-1029; RJ 2026-12-09: "Bring the tag editor only to
+  // ---- SPEC-007 0.28 section P: the Collection tag editor (H-1029; RJ 2026-12-09: "Bring the tag editor only to
   // collection"; the rest is *default, proposed*, Open question 19).
-  /** The stored tags; null while the tag store can't be read (COLL-125 (c): no Tags button; COLL-127 (f)). */
+  /** The stored tags; null while the tag store can't be read (COLL-126 (c): no Tags button; COLL-128 (f)). */
   protected readonly tagState = signal<StoredTags | null>(null);
   protected readonly tagText = TAG_TEXT;
-  /** COLL-125 (c): on the list and on the empty collection, not on the COLL-071 / COLL-090 banners. */
+  /** COLL-126 (c): on the list and on the empty collection, not on the COLL-071 / COLL-090 banners. */
   protected readonly canEditTags = computed(() => (this.phase() === 'ready' || this.phase() === 'empty') && this.tagState() !== null);
-  /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-126). */
+  /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-127). */
   private readonly ownedByTarget = computed(() => ownedTargets(this.loaded()?.ownership.collection ?? null));
   private readonly tagsButton = viewChild<ElementRef<HTMLElement>>('tagsButton');
   /** COLL-094 (g) empty state. */
@@ -1112,7 +1112,7 @@ export class CollectionPage {
       // H-833 FRND-043: card-level Hide from friends / Show to friends (reads the page's signal, so it follows Undo).
       hidden: (cardKey) => isCardHidden(this.sharing(), cardKey),
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
-      // SPEC-007 0.28 COLL-127 (H-1029): the Tags section, for the clicked entry's own tag target.
+      // SPEC-007 0.28 COLL-128 (H-1029): the Tags section, for the clicked entry's own tag target.
       tags: this.cardTags,
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
@@ -1145,9 +1145,9 @@ export class CollectionPage {
     });
   }
 
-  // ---------------------------------------------------------------- tags (H-1029, SPEC-007 0.28 section O)
+  // ---------------------------------------------------------------- tags (H-1029, SPEC-007 0.28 section P)
 
-  /** The stored tags, or null when the store can't be read (COLL-125 (c), COLL-127 (f)). */
+  /** The stored tags, or null when the store can't be read (COLL-126 (c), COLL-128 (f)). */
   private async readTags(): Promise<StoredTags | null> {
     try {
       return (await this.stores.tags.load()) ?? EMPTY_TAGS;
@@ -1163,7 +1163,7 @@ export class CollectionPage {
   }
 
   /**
-   * COLL-128 (a), (e): one edit = read the stored record, apply the pure edit, write it through `TagStore.save` (new
+   * COLL-129 (a), (e): one edit = read the stored record, apply the pure edit, write it through `TagStore.save` (new
    * `updatedAt`, `schemaVersion` 3; the collection record is never written). A failed save shows "Your tags couldn't be
    * saved." and the page goes back to the stored state. Resolves the edit, or null when it failed.
    */
@@ -1188,7 +1188,7 @@ export class CollectionPage {
       this.tagsFailed();
       return null;
     }
-    // COLL-128 (b), (c): Decks counts, places, the dialog line and the Your tags filter follow on this read.
+    // COLL-129 (b), (c): Decks counts, places, the dialog line and the Your tags filter follow on this read.
     this.tagState.set(r.tags);
     saved?.(r);
     await this.load(false);
@@ -1201,7 +1201,7 @@ export class CollectionPage {
     this.scheduleReload();
   }
 
-  /** COLL-125 (c): the Tags button opens Your tags (COLL-126); focus returns to the button on close. */
+  /** COLL-126 (c): the Tags button opens Your tags (COLL-127); focus returns to the button on close. */
   protected openTags(): void {
     if (!this.canEditTags()) return;
     const data: TagsDialogData = {
@@ -1227,7 +1227,7 @@ export class CollectionPage {
     });
   }
 
-  /** COLL-126 (d) / COLL-084: asks first when the flip changes how many copies count in Decks. */
+  /** COLL-127 (d) / COLL-084: asks first when the flip changes how many copies count in Decks. */
   private async setTagExclude(id: TagId, on: boolean): Promise<void> {
     const stored = this.tagState();
     if (!stored) return;
@@ -1236,7 +1236,7 @@ export class CollectionPage {
     await this.editTags((s, now) => setExclude(s, id, on, now));
   }
 
-  /** COLL-126 (e) / COLL-025: a danger confirmation naming the cards and copies; no Undo; the notice after. */
+  /** COLL-127 (e) / COLL-025: a danger confirmation naming the cards and copies; no Undo; the notice after. */
   private async deleteTag(id: TagId): Promise<void> {
     const stored = this.tagState();
     const tag = stored?.tags.find((t) => t.id === id);
@@ -1244,7 +1244,7 @@ export class CollectionPage {
     const owned = this.ownedByTarget();
     const q = deleteConfirm(tag, tagUsage(stored, owned, id), flagEffect(stored, owned, id));
     if (!(await confirmDialog(this.dialog, { title: q.title, body: q.body, note: q.note, confirm: TAG_TEXT.deleteTag, danger: true }))) return;
-    // COLL-128 (c) / SEARCH-036 (j): a deleted tag leaves an active selection and the `tag` URL value with the COLL-062
+    // COLL-129 (c) / SEARCH-036 (j): a deleted tag leaves an active selection and the `tag` URL value with the COLL-062
     // notice, even when the Your tags group goes with it (a hidden group's values would otherwise go silently).
     const r = await this.editTags(
       (s, now) => deleteTag(s, id, now),
@@ -1258,7 +1258,7 @@ export class CollectionPage {
     if (r?.ok) this.snackBar.open(tagDeletedNotice(r.tag.label), undefined, noticeOptions('success'));
   }
 
-  /** COLL-127: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */
+  /** COLL-128: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */
   private readonly cardTags: CardDialogTags = {
     tags: () => this.tagState(),
     add: async (target: TagTarget, pick): Promise<CardTagResult> => {

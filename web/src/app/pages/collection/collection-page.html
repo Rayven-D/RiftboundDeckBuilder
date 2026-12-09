@@ -46,7 +46,7 @@
         </span>
       }
     } @else if (phase() === 'empty') {
-      <!-- COLL-125 (c): the Tags button shows on the empty collection too (tags do not need cards). -->
+      <!-- COLL-126 (c): the Tags button shows on the empty collection too (tags do not need cards). -->
       <ng-container [ngTemplateOutlet]="tagsButtonTpl" />
     }
   </div>
@@ -89,7 +89,7 @@
   }
 </header>
 
-<!-- SPEC-007 0.28 COLL-125 (c) (H-1029, default, proposed): Tags beside Export CSV; a 44 px icon button on phones. -->
+<!-- SPEC-007 0.28 COLL-126 (c) (H-1029, default, proposed): Tags beside Export CSV; a 44 px icon button on phones. -->
 <ng-template #tagsButtonTpl>
   @if (canEditTags()) {
     @if (isPhone()) {

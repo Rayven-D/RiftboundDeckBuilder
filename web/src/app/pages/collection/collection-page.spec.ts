@@ -1163,7 +1163,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
 });
 
 /**
- * H-1029 (SPEC-007 0.28 section O, COLL-125 to COLL-129; RJ 2026-12-09: "Bring the tag editor only to collection"; the
+ * H-1029 (SPEC-007 0.28 section P, COLL-126 to COLL-130; RJ 2026-12-09: "Bring the tag editor only to collection"; the
  * rest *default, proposed*): the Tags button, the Your tags dialog and the card dialog's Tags section on the page.
  */
 describe('CollectionPage tag editor (H-1029)', () => {
@@ -1184,7 +1184,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
   };
   const storedTags = () => JSON.parse(backend.get(STORAGE_KEYS.tags) ?? 'null');
 
-  it('COLL-125 (c) / AC 62 desktop: a Tags text button beside Export CSV opens Your tags ("You have no tags yet."), aria-haspopup dialog', async () => {
+  it('COLL-126 (c) / AC 62 desktop: a Tags text button beside Export CSV opens Your tags ("You have no tags yet."), aria-haspopup dialog', async () => {
     const h = await setup('/collection');
     const button = tagsButton(h)!;
     expect(button).not.toBeNull();
@@ -1201,7 +1201,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(d.textContent).toContain("Cards with this tag stay in your collection but don't count as owned in your decks.");
   });
 
-  it('COLL-125 (c) / AC 62 phone: a 44 px icon button named "Tags" beside the Export CSV icon button', async () => {
+  it('COLL-126 (c) / AC 62 phone: a 44 px icon button named "Tags" beside the Export CSV icon button', async () => {
     const h = await setup('/collection', { phone: true });
     const button = el(h).querySelector<HTMLButtonElement>('.phone-tools button[aria-label="Tags"]');
     expect(button).not.toBeNull();
@@ -1209,7 +1209,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(button!.nextElementSibling?.getAttribute('aria-label')).toBe('Export CSV');
   });
 
-  it('COLL-125 (c) / AC 62: no Tags button on the COLL-090 card-data banner, the COLL-071 banner, or with an unreadable tag store; shown on the empty collection', async () => {
+  it('COLL-126 (c) / AC 62: no Tags button on the COLL-090 card-data banner, the COLL-071 banner, or with an unreadable tag store; shown on the empty collection', async () => {
     let h = await setup('/collection', { catalogError: true });
     expect(tagsButton(h)).toBeNull();
     TestBed.resetTestingModule();
@@ -1225,7 +1225,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(tagsButton(h)).not.toBeNull();
   });
 
-  it('COLL-127 (f): with the tag store unreadable the card dialog has no Tags section', async () => {
+  it('COLL-128 (f): with the tag store unreadable the card dialog has no Tags section', async () => {
     const h = await setup('/collection', { corruptTags: true });
     el(h).querySelector<HTMLElement>('[data-entry]')!.click();
     await settle(h);
@@ -1233,7 +1233,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(document.querySelector('app-card-tags')).toBeNull();
   });
 
-  it('COLL-128 (a) / AC 72: create, assign and delete each write through TagStore.save (schemaVersion 3, a new updatedAt); the collection record is never written', async () => {
+  it('COLL-129 (a) / AC 72: create, assign and delete each write through TagStore.save (schemaVersion 3, a new updatedAt); the collection record is never written', async () => {
     const h = await setup('/collection');
     const save = vi.spyOn(stores.tags, 'save');
     const collectionSave = vi.spyOn(stores.collection, 'save');
@@ -1261,7 +1261,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     await settle(h);
     expect(combo.getAttribute('aria-expanded')).toBe('true');
     const options = Array.from(overlay().querySelectorAll<HTMLElement>('app-card-tags [role="option"]'));
-    // COLL-127 (c): suggestions by key prefix, then "Create “…”" (the text is not an existing key).
+    // COLL-128 (c): suggestions by key prefix, then "Create “…”" (the text is not an existing key).
     expect(options.map((o) => o.textContent?.trim())).toEqual(['Trade Binder', 'Create “tra”']);
     options[0].click();
     await settle(h);
@@ -1275,7 +1275,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(storedTags().assignments).toEqual({ [entry]: [first.tags[0].id] });
   });
 
-  it('COLL-128 (e) / AC 72: a failed save shows "Your tags couldn\'t be saved." and the dialog shows the stored state', async () => {
+  it('COLL-129 (e) / AC 72: a failed save shows "Your tags couldn\'t be saved." and the dialog shows the stored state', async () => {
     const h = await setup('/collection');
     const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     vi.spyOn(stores.tags, 'save').mockRejectedValue(new StorageFullError());

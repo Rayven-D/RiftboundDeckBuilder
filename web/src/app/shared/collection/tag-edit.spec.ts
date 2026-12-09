@@ -26,7 +26,7 @@ import {
 } from './tag-edit';
 
 /**
- * SPEC-007 0.28 section O (H-1029): the pure rules of the Collection tag editor. Example data of ACs 62 to 72: Ion Arc
+ * SPEC-007 0.28 section P (H-1029): the pure rules of the Collection tag editor. Example data of ACs 62 to 72: Ion Arc
  * `OGN-012` ×2 and `OGN-012a` ×1, Kai'Sa `OGN-007` ×1.
  */
 const NOW = '2026-12-09T12:00:00.000Z';
@@ -78,7 +78,7 @@ describe('COLL-021 / COLL-022 name rules (H-1029)', () => {
   });
 });
 
-describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
+describe('COLL-127 the Your tags dialog edits (H-1029)', () => {
   it('AC 63: Create "  Trade   Binder " stores "Trade Binder" with a t_ id, flag off, no colour, a new updatedAt', () => {
     const r = createTag(NO_TAGS, '  Trade   Binder ', false, NOW, seqRandom());
     expect(r.ok).toBe(true);
@@ -86,7 +86,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
     expect(r.tag).toEqual({ id: 't_ABCDEF', label: 'Trade Binder', key: 'trade binder', colour: null, excludeFromDecks: false, createdAt: NOW });
     expect(r.tag.id).toMatch(/^t_[0-9A-Za-z]{6}$/);
     expect(r.tags).toEqual({ schemaVersion: 3, updatedAt: NOW, tags: [r.tag], assignments: {} });
-    // COLL-126 (b): a new tag is on no card: "No copies".
+    // COLL-127 (b): a new tag is on no card: "No copies".
     expect(copiesText(tagUsage(r.tags, owned, r.tag.id).copies)).toBe('No copies');
   });
 
@@ -131,7 +131,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
     expect(excludeConfirm(true, flagEffect(both, owned, 't_bind01'))).toBeNull();
   });
 
-  it('AC 67 / COLL-128 (b): after Turn on, deckOwnership() shows ownedExcluded 2 for Ion Arc with no re-import', () => {
+  it('AC 67 / COLL-129 (b): after Turn on, deckOwnership() shows ownedExcluded 2 for Ion Arc with no re-import', () => {
     const before = withTags([tag('t_bind01', 'Binder A')], { [P12]: ['t_bind01'] });
     const input = { collection: ownedIon(3), printingCodes: { schemaVersion: 1 as const, updatedAt: '', codes: {} }, catalog: ION_CATALOG };
     expect(deckOwnership({ ...input, tags: before }, ION).ownedExcluded).toBe(0);
@@ -158,7 +158,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
     expect(r.ok && r.tags).toEqual({ schemaVersion: 3, updatedAt: NOW, tags: [stored.tags[1]], assignments: { [P12]: ['t_wish01'] } });
   });
 
-  it('COLL-126 (e): a tag on no card, and singular wording', () => {
+  it('COLL-127 (e): a tag on no card, and singular wording', () => {
     const stored = withTags([tag('t_none01', 'Unused'), tag('t_kai001', 'Kai')], { [P07]: ['t_kai001'] });
     expect(deleteConfirm(stored.tags[0], tagUsage(stored, owned, 't_none01'), flagEffect(stored, owned, 't_none01')).body).toBe("It isn't on any card.");
     expect(deleteConfirm(stored.tags[1], tagUsage(stored, owned, 't_kai001'), flagEffect(stored, owned, 't_kai001')).body).toBe(
@@ -166,7 +166,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
     );
   });
 
-  it('COLL-126 (b): rows sorted by key then id; "<c> copies" counts owned entries only (dormant = 0)', () => {
+  it('COLL-127 (b): rows sorted by key then id; "<c> copies" counts owned entries only (dormant = 0)', () => {
     const stored = withTags([tag('t_b', 'beta'), tag('t_a2', 'Alpha'), tag('t_a1', 'alpha')], { [P12]: ['t_b'], [P12A]: ['t_b'], 'p:gone': ['t_a1'] });
     expect(sortedTags(stored.tags).map((t) => t.id)).toEqual(['t_a1', 't_a2', 't_b']);
     expect(copiesText(tagUsage(stored, owned, 't_b').copies)).toBe('3 copies');
@@ -176,7 +176,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
   });
 });
 
-describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
+describe('COLL-128 the card dialog Tags section edits (H-1029)', () => {
   it('COLL-026 / AC 64: assign to p:<OGN-012> only; the other printing has no tags; unassign leaves the collection alone', () => {
     const stored = withTags([tag('t_trade1', 'Trade Binder')]);
     expect(tagSuggestions(stored, P12, 'tra').map((t) => t.label)).toEqual(['Trade Binder']);
@@ -221,7 +221,7 @@ describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
     expect(addTagByLabel(stored, P12, 'Brand new', NOW)).toEqual({ ok: false, error: 'A printing can have at most 20 tags.' });
   });
 
-  it('COLL-127 (c) / AC 65: a 21st tag on the unassigned entry u:gust is refused with "Copies with no printing chosen can have at most 20 tags." and nothing changes', () => {
+  it('COLL-128 (c) / AC 65: a 21st tag on the unassigned entry u:gust is refused with "Copies with no printing chosen can have at most 20 tags." and nothing changes', () => {
     const tags = Array.from({ length: 21 }, (_, i) => tag(`t_${String(i).padStart(6, '0')}`, `Tag ${i}`));
     const stored = withTags(tags, { 'u:gust': tags.slice(0, 20).map((t) => t.id) });
     const text = 'Copies with no printing chosen can have at most 20 tags.';

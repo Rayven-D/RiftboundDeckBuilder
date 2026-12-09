@@ -54,7 +54,7 @@ export interface CardDialogData {
    * out, and the lead block shows the viewer's own count and Ask for this card (SPEC-019).
    */
   friend?: CardDialogFriend;
-  /** SPEC-007 0.28 COLL-127 (H-1029): the Tags section; the Collection page only (COLL-125 (b)). */
+  /** SPEC-007 0.28 COLL-128 (H-1029): the Tags section; the Collection page only (COLL-126 (b)). */
   tags?: CardDialogTags;
 }
 
@@ -251,7 +251,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                printing lines, before the places and Keywords; *default, proposed*). -->
           <app-card-facts class="section card-facts" [card]="d.card.card" />
           @if (data.tags && data.tags.tags()) {
-            <!-- SPEC-007 0.28 COLL-127 (H-1029): the Tags section, Collection only (COLL-125 (b): no other host passes
+            <!-- SPEC-007 0.28 COLL-128 (H-1029): the Tags section, Collection only (COLL-126 (b): no other host passes
                  tags); after the Card section, before the places (*default, proposed*). -->
             <app-card-tags class="section" [target]="entryId()" [api]="data.tags" />
           }

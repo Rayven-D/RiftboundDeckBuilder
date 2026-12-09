@@ -1,5 +1,5 @@
 /**
- * H-1029 (SPEC-007 0.28 section O, COLL-125 to COLL-129, ACs 62 to 72; RJ 2026-12-09: "Bring the tag editor only to
+ * H-1029 (SPEC-007 0.28 section P, COLL-126 to COLL-130, ACs 62 to 72; RJ 2026-12-09: "Bring the tag editor only to
  * collection"): the Collection tag editor in a real browser on the Large test set, signed in locally (fixtures), at 1440
  * and 390. The account starts with no tags (the seed's tag record is replaced by an empty one). Screenshots for RJ's
  * review go to the test output folder, and to H1029_SHOTS when it is set.
@@ -93,7 +93,7 @@ async function openCollection(page: Page, width: number, url = '/collection'): P
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
 }
 
-test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
+test('COLL-126 COLL-127 COLL-130 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
   page,
   context,
 }) => {
@@ -117,7 +117,7 @@ test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('You have no tags yet.')).toBeVisible();
   const name = dialog.getByLabel('Tag name');
-  // COLL-129 (b): focus on the first field.
+  // COLL-130 (b): focus on the first field.
   await expect(name).toBeFocused();
 
   // AC 63: create normalizes; stored with a t_ id, no colour, flag off; listed with "No copies".
@@ -134,7 +134,7 @@ test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   expect(stored.tags[0].id).toMatch(/^t_[0-9A-Za-z]{6}$/);
   const firstUpdatedAt = stored.updatedAt;
 
-  // AC 63: a duplicate (case-insensitive) is refused with the existing label; COLL-129 (c): alert, describedby, invalid.
+  // AC 63: a duplicate (case-insensitive) is refused with the existing label; COLL-130 (c): alert, describedby, invalid.
   await name.fill('trade binder');
   await dialog.getByRole('button', { name: 'Create tag' }).click();
   const alert = dialog.getByRole('alert');
@@ -152,7 +152,7 @@ test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   expect(stored.tags).toHaveLength(1);
   expect(stored.updatedAt).toBe(firstUpdatedAt);
 
-  // A second tag, excluded from decks on creation: the row shows the marker with text (COLL-082, COLL-129 (d)).
+  // A second tag, excluded from decks on creation: the row shows the marker with text (COLL-082, COLL-130 (d)).
   await name.fill('Collector');
   // COLL-082: the New tag toggle "Exclude from decks" carries the help text as its description.
   const newSwitch = dialog.getByRole('switch', { name: 'Exclude from decks' }).first();
@@ -170,7 +170,7 @@ test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   const trade = dialog.locator('li.row', { hasText: 'Trade Binder' });
   await expect(trade.getByRole('switch', { name: 'Exclude from decks' })).toHaveAttribute('aria-checked', 'false');
   await expect(trade.getByText('Excluded from decks')).toHaveCount(0);
-  // COLL-126 (b): sorted by key: Collector before Trade Binder.
+  // COLL-127 (b): sorted by key: Collector before Trade Binder.
   await expect(dialog.locator('li.row .tag-label')).toHaveText(['Collector', 'Trade Binder']);
   // AC 70: no merge, colour or bulk control.
   await expect(dialog.getByRole('button', { name: /merge|colou?r|bulk/i })).toHaveCount(0);
@@ -196,7 +196,7 @@ test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-026 COLL-127 COLL-128 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags section of the card dialog, type-ahead, create on the fly', async ({
+test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags section of the card dialog, type-ahead, create on the fly', async ({
   page,
   context,
 }) => {
@@ -260,7 +260,7 @@ test('COLL-026 COLL-127 COLL-128 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   await dialog.getByRole('button', { name: 'Previous card' }).click();
   await expect(section.locator('li.chip')).toHaveText(['Trade Binder', 'Wishlist keeps']);
 
-  // AC 64: remove; the count is unchanged (COLL-127 (e)).
+  // AC 64: remove; the count is unchanged (COLL-128 (e)).
   await section.getByRole('button', { name: 'Remove tag Trade Binder' }).click();
   await expect(section.locator('li.chip')).toHaveText(['Wishlist keeps']);
   await expect(section.getByRole('status')).toHaveText('Removed tag “Trade Binder”.');
@@ -290,7 +290,7 @@ test('COLL-026 COLL-127 COLL-128 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-126 COLL-128 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id and the filter; exclude asks; delete drops the filter in Collection and the deck editor', async ({
+test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id and the filter; exclude asks; delete drops the filter in Collection and the deck editor', async ({
   page,
   context,
 }) => {
@@ -408,7 +408,7 @@ test('COLL-126 COLL-128 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   expect(realErrors(editorErrors)).toEqual([]);
 });
 
-test('COLL-125 COLL-127 COLL-082 AC 62 (H-1029, H-1037) 390: Tags icon button beside Export CSV; dialog with one Your tags heading and card Tags section on a phone', async ({
+test('COLL-126 COLL-128 COLL-082 AC 62 (H-1029, H-1037) 390: Tags icon button beside Export CSV; dialog with one Your tags heading and card Tags section on a phone', async ({
   page,
   context,
 }) => {
@@ -454,7 +454,7 @@ test('COLL-125 COLL-127 COLL-082 AC 62 (H-1029, H-1037) 390: Tags icon button be
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-125 (c) AC 62 (H-1029): no Tags button on the unreadable-store banner; shown on the empty collection', async ({
+test('COLL-126 (c) AC 62 (H-1029): no Tags button on the unreadable-store banner; shown on the empty collection', async ({
   page,
   context,
 }) => {
@@ -479,7 +479,7 @@ test('COLL-125 (c) AC 62 (H-1029): no Tags button on the unreadable-store banner
   // The COLL-090 card-data banner is covered by collection-page.spec.ts (the catalog is a stub there).
 });
 
-test('COLL-128 AC 72 (H-1029): a second tab follows without a reload; a failed save shows the notice and the stored state', async ({
+test('COLL-129 AC 72 (H-1029): a second tab follows without a reload; a failed save shows the notice and the stored state', async ({
   page,
   context,
 }) => {
@@ -521,7 +521,7 @@ test('COLL-128 AC 72 (H-1029): a second tab follows without a reload; a failed s
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-125 (a), (b) AC 69 / SPEC-015 COPY-044 (H-1029, H-1035): no tag editor on Wishlist, the deck editor, Deck detail, Decks, Home, the Move dialog or the folder dialogs; no parameter opens it', async ({
+test('COLL-126 (a), (b) AC 69 / SPEC-015 COPY-044 (H-1029, H-1035): no tag editor on Wishlist, the deck editor, Deck detail, Decks, Home, the Move dialog or the folder dialogs; no parameter opens it', async ({
   page,
   context,
 }) => {

@@ -913,7 +913,7 @@ mode (H-728) reuse it unchanged.
   = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
   `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
   key (cleared, never read, never counted). The search text never reads user tags.
-- **Collection tag editor (SPEC-007 0.28 COLL-125…129, H-1029):** no endpoint and no stored-shape change (`StoredTags`
+- **Collection tag editor (SPEC-007 0.28 COLL-126…130, H-1029):** no endpoint and no stored-shape change (`StoredTags`
   schema 3, `Tag`, `TagStore` as above). Pure edits in `web/src/app/shared/collection/tag-edit.ts`: `normalizeTagLabel`,
   `tagKeyOf` (COLL-021), `labelError` (COLL-022), `createTag` / `renameTag` / `setExclude` / `deleteTag` / `assignTag` /
   `addTagByLabel` / `unassignTag` → `{ ok: true, tags: StoredTags, tag } | { ok: false, error }` (every new record has
@@ -921,7 +921,7 @@ mode (H-728) reuse it unchanged.
   `flagEffect` (cards and copies on owned entries; `flagEffect` = entries carrying no other excluded tag). The page writes
   each edit through `TagStore.save` only (the collection record is never written); a failed save shows "Your tags
   couldn't be saved.". `CardDialogData.tags?: CardDialogTags` (`tags()`, `add(target, {id} | {text})`, `remove(target, id)`)
-  is passed by the Collection page only (COLL-125 (b)). Deleting a tag removes its id from the Collection `tag`
+  is passed by the Collection page only (COLL-126 (b)). Deleting a tag removes its id from the Collection `tag`
   selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
   `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
@@ -1704,13 +1704,13 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
   group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
   `ownedTargets`; URL key `tag`; `tagMode` retired.
-- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-125…129): no endpoint or stored-shape change. The Collection tag
+- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-126…130): no endpoint or stored-shape change. The Collection tag
   editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
   Your tags selections (Collection and the deck editor); header version caught up from 1.63.
 - v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
   per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
   the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
-  0.28.2 COLL-127 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
+  0.28.2 COLL-128 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
 - v1.67 (2026-12-09, H-1038 rebuild, SPEC-011 0.3.6 KW-012a narrowed per H-1040): no endpoint or shape change.
   `objectPhrase` now needs the clause-initial lead-in, so grant lines carry none; object keywords on the 2026-12-07
   snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row

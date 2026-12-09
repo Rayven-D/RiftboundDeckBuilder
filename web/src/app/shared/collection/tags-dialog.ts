@@ -7,26 +7,26 @@ import { Icon } from '../icon';
 import type { StoredTags, Tag, TagId } from '../storage/records';
 import { TAG_TEXT, type TagUsage, copiesText, sortedTags } from './tag-edit';
 
-/** What the Collection page gives the Your tags dialog (COLL-126). Every action saves at once (COLL-126 (g)). */
+/** What the Collection page gives the Your tags dialog (COLL-127). Every action saves at once (COLL-127 (g)). */
 export interface TagsDialogData {
-  /** The stored tags as the page has them now (follows saves, other tabs and sync, COLL-128 (d)). */
+  /** The stored tags as the page has them now (follows saves, other tabs and sync, COLL-129 (d)). */
   readonly tags: Signal<StoredTags>;
-  /** COLL-126 (b): owned cards and copies carrying a tag. */
+  /** COLL-127 (b): owned cards and copies carrying a tag. */
   usage(id: TagId): TagUsage;
-  /** COLL-126 (a): resolves an inline error, or null when the tag was stored. */
+  /** COLL-127 (a): resolves an inline error, or null when the tag was stored. */
   create(label: string, excludeFromDecks: boolean): Promise<string | null>;
-  /** COLL-126 (c): resolves an inline error, or null when saved. */
+  /** COLL-127 (c): resolves an inline error, or null when saved. */
   rename(id: TagId, label: string): Promise<string | null>;
-  /** COLL-126 (d): the page asks first when the flip changes a Decks count. */
+  /** COLL-127 (d): the page asks first when the flip changes a Decks count. */
   setExclude(id: TagId, on: boolean): Promise<void>;
-  /** COLL-126 (e): the page asks first, then deletes and shows the notice. */
+  /** COLL-127 (e): the page asks first, then deletes and shows the notice. */
   remove(id: TagId): Promise<void>;
 }
 
 let seq = 0;
 
 /**
- * SPEC-007 0.28 COLL-126 (H-1029; RJ 2026-12-09: "Bring the tag editor only to collection"; everything below is
+ * SPEC-007 0.28 COLL-127 (H-1029; RJ 2026-12-09: "Bring the tag editor only to collection"; everything below is
  * *default, proposed*, Open question 19): the Your tags dialog. New tag (name, Exclude from decks, Create tag), the list
  * (label, the excluded marker, "`<c>` copies", the switch, Rename, Delete), no merge, colour or bulk control
  * (COLL-024, COLL-028, COLL-027 deferred: H-1031, H-1032, H-1030). A `DialogShell`, medium; a bottom sheet on phones.
@@ -34,7 +34,7 @@ let seq = 0;
 @Component({
   selector: 'app-tags-dialog',
   imports: [DialogShell, MatButton, MatSlideToggle, Icon],
-  // COLL-126 (d): the switch only asks; the stored flag decides what it shows (a Cancel leaves it as it was).
+  // COLL-127 (d): the switch only asks; the stored flag decides what it shows (a Cancel leaves it as it was).
   providers: [{ provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS, useValue: { disableToggleValue: true, hideIcon: false } }],
   template: `
     <app-dialog-shell [title]="text.title">
@@ -321,7 +321,7 @@ export class TagsDialog {
   /** One write at a time (a double press does nothing). */
   protected readonly busy = signal(false);
 
-  /** COLL-126 (b): sorted by tag key, then id; COLL-128 (d): follows the store (a tag deleted elsewhere goes). */
+  /** COLL-127 (b): sorted by tag key, then id; COLL-129 (d): follows the store (a tag deleted elsewhere goes). */
   protected readonly rows = computed(() =>
     sortedTags(this.data.tags().tags).map((tag) => ({ tag, copies: copiesText(this.data.usage(tag.id).copies) })),
   );

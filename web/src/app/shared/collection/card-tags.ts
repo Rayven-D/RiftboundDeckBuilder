@@ -7,13 +7,13 @@ import { TAG_TEXT, addedStatus, createOption, normalizeTagLabel, removedStatus, 
 /** The outcome of one card-dialog tag edit: the label, or an inline error (null = the page showed the save notice). */
 export type CardTagResult = { ok: true; label: string } | { ok: false; error: string | null };
 
-/** What the Collection page gives the card dialog's Tags section (COLL-127). Absent everywhere else (COLL-125 (b)). */
+/** What the Collection page gives the card dialog's Tags section (COLL-128). Absent everywhere else (COLL-126 (b)). */
 export interface CardDialogTags {
-  /** The stored tags; null while the tag store can't be read or saved (COLL-127 (f): the section is hidden). */
+  /** The stored tags; null while the tag store can't be read or saved (COLL-128 (f): the section is hidden). */
   tags(): StoredTags | null;
-  /** COLL-127 (c): put a tag on the target: an existing one by id, or typed text (reused by key, else created). */
+  /** COLL-128 (c): put a tag on the target: an existing one by id, or typed text (reused by key, else created). */
   add(target: TagTarget, pick: { id: TagId } | { text: string }): Promise<CardTagResult>;
-  /** COLL-127 (b): take it off. */
+  /** COLL-128 (b): take it off. */
   remove(target: TagTarget, id: TagId): Promise<CardTagResult>;
 }
 
@@ -27,9 +27,9 @@ interface Option {
 let seq = 0;
 
 /**
- * SPEC-007 0.28 COLL-127 (H-1029; *default, proposed*): the Tags section of the Collection card dialog for one tag
+ * SPEC-007 0.28 COLL-128 (H-1029; *default, proposed*): the Tags section of the Collection card dialog for one tag
  * target (`p:<printingId>` or `u:<cardKey>`, never the whole card). Chips with a remove button, and an "Add a tag"
- * combobox (ARIA combobox + listbox, COLL-129 (f)) that suggests tags by key prefix and offers "Create “…”".
+ * combobox (ARIA combobox + listbox, COLL-130 (f)) that suggests tags by key prefix and offers "Create “…”".
  */
 @Component({
   selector: 'app-card-tags',
@@ -295,7 +295,7 @@ export class CardTagsSection {
     const s = this.stored();
     return s ? tagsOn(s, this.target()) : [];
   });
-  /** COLL-127 (c): tags not on the target by key prefix, then "Create “…”" when the text matches no tag. */
+  /** COLL-128 (c): tags not on the target by key prefix, then "Create “…”" when the text matches no tag. */
   protected readonly options = computed((): Option[] => {
     const s = this.stored();
     if (!s) return [];
@@ -308,7 +308,7 @@ export class CardTagsSection {
   protected readonly expanded = computed(() => this.open() && this.options().length > 0);
 
   constructor() {
-    // The section follows the dialog's printing switch (COLL-127 (a)): a new target starts clean.
+    // The section follows the dialog's printing switch (COLL-128 (a)): a new target starts clean.
     effect(() => {
       this.target();
       untracked(() => {
@@ -348,7 +348,7 @@ export class CardTagsSection {
       if (o) void this.pick(o);
       else if (normalizeTagLabel(this.typed())) void this.commit({ text: this.typed() });
     } else if (e.key === 'Escape' && this.expanded()) {
-      // COLL-127 (c): Escape closes the list; a second Escape reaches the dialog and closes it.
+      // COLL-128 (c): Escape closes the list; a second Escape reaches the dialog and closes it.
       e.preventDefault();
       e.stopPropagation();
       this.open.set(false);
