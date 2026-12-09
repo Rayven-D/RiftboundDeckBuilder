@@ -19,8 +19,11 @@ import { TEST_DATA_ENABLED } from '../../core/test-data/test-data-flag';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import { TEST_DECK_IDS, TEST_TEXT, planTestLoad } from '../../shared/collection/test-data';
 import { DeckLocks } from '../../shared/deck/deck-locks.service';
+import { provideCardSnapshot } from '../../core/cards/testing/card-snapshot';
+import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 
 let account: BrowserStores;
+let snapshotSpy: ReturnType<typeof vi.fn<() => Promise<CardSnapshotFile>>>;
 let hooks: { changed: ReturnType<typeof vi.fn<() => void>>; major: ReturnType<typeof vi.fn<() => void>> };
 
 const riftKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(KEY_PREFIX));
@@ -30,7 +33,7 @@ async function setup(
   o: { url?: string; signedIn?: boolean; flag?: boolean; before?: (s: BrowserStores) => Promise<unknown> } = {},
 ) {
   localStorage.clear();
-  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no /api in this test'));
+  snapshotSpy = vi.fn(() => Promise.reject(new Error('no card snapshot in this test')));
   account = createBrowserStores(o.signedIn ? new MemoryBackend() : new LocalStorageBackend(), {
     now: () => Date.now(),
     changed: () => undefined,
@@ -42,6 +45,7 @@ async function setup(
       provideRouter(routes, withComponentInputBinding()),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       { provide: ACCOUNT_STORES, useValue: account },
+      provideCardSnapshot(snapshotSpy),
       { provide: TEST_DATA_ENABLED, useValue: o.flag ?? true },
       ...(o.signedIn ? [provideOpenGate()] : []),
     ],
@@ -272,14 +276,14 @@ describe('H-679 catalog follows the test marker (cold start, first sync pull)', 
     expect(page(h).querySelectorAll('app-deck-tile').length).toBe(3);
   });
 
-  it('H-679 a failed /api catalog is not kept once the source moves to test data and back', async () => {
+  it('H-679 a failed snapshot catalog is not kept once the source moves to test data and back', async () => {
     await setup({ signedIn: true });
     const data = TestBed.inject(CardData);
-    const fetchSpy = vi.mocked(globalThis.fetch);
+    const fetchSpy = snapshotSpy;
     expect((await data.loadCatalog()).status).toBe('error');
     const calls = fetchSpy.mock.calls.length;
     expect((await data.loadCatalog()).status).toBe('error');
-    expect(fetchSpy.mock.calls.length).toBe(calls); // cached while the source stays /api
+    expect(fetchSpy.mock.calls.length).toBe(calls); // cached while the source stays the snapshot
     const changed = vi.fn();
     data.sourceChanged.subscribe(changed);
     const plan = planTestLoad(generateLargeSample(150), 150, null, '2026-11-26T12:00:00.000Z');
@@ -291,6 +295,6 @@ describe('H-679 catalog follows the test marker (cold start, first sync pull)', 
     await data.checkSource();
     expect(changed).toHaveBeenCalledTimes(2);
     await data.loadCatalog();
-    expect(fetchSpy.mock.calls.length).toBeGreaterThan(calls); // fetched again, not the old failure
+    expect(fetchSpy.mock.calls.length).toBeGreaterThan(calls); // loaded again, not the old failure
   });
 });

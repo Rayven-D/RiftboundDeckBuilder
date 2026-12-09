@@ -1,5 +1,5 @@
-// SPEC-001: map one raw Riot API response (riftbound-content-v1, schema per research fact #9,
-// unverified) to a deterministic CardSnapshot plus an IngestionReport.
+// SPEC-001 0.5: map one live Riot API response (riftbound-content-v1, [[Riot Content API Live Shape]] L1-L22)
+// to a deterministic CardSnapshot plus an IngestionReport.
 import { categoryOf } from './category.ts';
 import { collectorKey } from './collector.ts';
 import { compareCodePoint, compareNumber } from './compare.ts';
@@ -10,11 +10,11 @@ import {
   SCHEMA_VERSION,
   type CardSet,
   type CardSnapshot,
-  type CardStats,
   type IngestionReport,
   type PlayableCard,
   type Printing,
   type RiotRegion,
+  type VariantKind,
   type VariantRulesFile,
 } from './types.ts';
 import { detectVariant } from './variant-rules.ts';
@@ -24,6 +24,8 @@ export interface NormalizeOptions {
   fetchedAt: string;
   variantRules: VariantRulesFile;
   previous: CardSnapshot | null;
+  /** RIOT_MEDIA_BASE_URL (CARD-055); null or '' while the address is unknown → every `art.*Url` is null. */
+  mediaBaseUrl?: string | null;
 }
 
 export interface NormalizeResult {
@@ -31,25 +33,55 @@ export interface NormalizeResult {
   report: IngestionReport;
 }
 
-// Raw card fields this model maps (fact #9). Everything else goes to `extra` (CARD-063).
+// Card fields this model maps (CARD-009, L3).
 const MAPPED_CARD_FIELDS = new Set([
   'id',
-  'collectorNumber',
-  'set',
+  'setId',
   'name',
+  'subtitle',
   'description',
-  'type',
-  'rarity',
-  'stats',
-  'keywords',
-  'art',
+  'cardTypeIds',
+  'recordType',
   'flavorText',
-  'tags',
+  'altText',
+  'tagIds',
+  'stats',
+  'media',
+  'domainIds',
+  'rarityId',
+  'superTypeIds',
+  'illustratorIds',
+  'orientation',
+  'publicCode',
+  'newUntil',
+  'effect',
 ]);
-const MAPPED_STATS_FIELDS = new Set(['energy', 'might', 'cost', 'power']);
-const MAPPED_ART_FIELDS = new Set(['thumbnailURL', 'fullURL', 'artist']);
-const MAPPED_SET_FIELDS = new Set(['id', 'name', 'cards']);
-const MAPPED_TOP_FIELDS = new Set(['game', 'version', 'lastUpdated', 'sets']);
+// Known from L3 and deliberately not mapped: kept in `extra` without a report entry (CARD-063).
+const KNOWN_UNMAPPED_CARD_FIELDS = new Set([
+  'colors',
+  'collectorNumber',
+  'availableInProductIds',
+  'watcherText',
+  'watcherEffectText',
+]);
+const MAPPED_STATS_FIELDS = new Set(['energy', 'might', 'mightBonus', 'cost', 'power']);
+const MAPPED_SET_FIELDS = new Set(['id', 'name', 'longName', 'size', 'cards']);
+const MAPPED_DATA_FIELDS = new Set(['game', 'version', 'lastUpdated', 'sets']);
+const MAPPED_TOP_FIELDS = new Set(['data', 'metadata']);
+const CARD_IMAGE = 'card_image_mockup'; // CARD-056
+const ILLUSTRATION = 'illustration';
+
+export const VARIANT_KINDS: readonly VariantKind[] = [
+  'base',
+  'alt-art',
+  'overnumbered',
+  'special-alt',
+  'ultimate',
+  'showcase',
+  'signature',
+  'promo',
+  'unknown',
+];
 
 type Raw = Record<string, unknown>;
 
@@ -63,13 +95,23 @@ function strOrNull(v: unknown): string | null {
   return null;
 }
 
+function nonEmpty(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
 function numOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-function strList(v: unknown): string[] | null {
-  if (!Array.isArray(v)) return null;
-  return v.filter((x): x is string => typeof x === 'string');
+function strList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+/** A trimmed pip string; '' → null (CARD-028). */
+function pips(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  return t === '' ? null : t;
 }
 
 function sortedObject(obj: Record<string, unknown>): Record<string, unknown> {
@@ -82,102 +124,149 @@ function sortedUnique(values: Iterable<string>): string[] {
   return [...new Set(values)].sort(compareCodePoint);
 }
 
+/** CARD-026 slug: NFD, accents removed, lower case, only a-z0-9. */
+export function championSlug(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/gu, '');
+}
+
 /** CARD-068 */
 export function catalogVersionOf(lastUpdated: string): string {
   return `${SCHEMA_VERSION}+${lastUpdated}`;
 }
 
-/** Gameplay values read from one printing; null = absent in that printing. */
+/** CARD-055: `<base>` + relative url, joined with exactly one '/'; null when the base or the url is missing. */
+export function mediaUrl(base: string | null, relative: string | null): string | null {
+  if (base === null || relative === null) return null;
+  const b = base.trim().replace(/\/+$/u, '');
+  const r = relative.trim().replace(/^\/+/u, '');
+  if (b === '' || r === '') return null;
+  return `${b}/${r}`;
+}
+
+/**
+ * Gameplay values read from one printing (CARD-015); null = absent or unknown in that printing, so a non-null
+ * value never loses to null. Empty `cardTypeIds` and `domainIds` are unknown (CARD-024, CARD-025).
+ */
 interface Gameplay {
-  type: string | null;
-  'stats.energy': number | null;
-  'stats.might': number | null;
-  'stats.cost': number | null;
-  'stats.power': number | null;
-  keywords: string[] | null;
+  typeIds: string[] | null;
+  superTypeIds: string[] | null;
+  domains: string[] | null;
   tags: string[] | null;
   text: string | null;
+  effect: string | null;
   flavorText: string | null;
+  'stats.energy': number | null;
+  'stats.might': number | null;
+  'stats.mightBonus': number | null;
+  'stats.cost': string | null;
+  'stats.powerPips': string | null;
 }
 const GAMEPLAY_FIELDS = [
-  'type',
-  'stats.energy',
-  'stats.might',
-  'stats.cost',
-  'stats.power',
-  'keywords',
+  'typeIds',
+  'superTypeIds',
+  'domains',
   'tags',
   'text',
+  'effect',
   'flavorText',
+  'stats.energy',
+  'stats.might',
+  'stats.mightBonus',
+  'stats.cost',
+  'stats.powerPips',
 ] as const satisfies readonly (keyof Gameplay)[];
 
 interface Staged {
   printing: Printing;
-  name: string;
+  riotName: string;
+  subtitle: string;
   setOrder: number;
   gameplay: Gameplay;
 }
 
-export function normalizeContents(raw: unknown, opts: NormalizeOptions): NormalizeResult {
-  const problems: string[] = [];
-  if (!isObject(raw)) throw new IngestionError(['response is not a JSON object']);
-  const rawSets = raw['sets'];
-  if (!Array.isArray(rawSets)) throw new IngestionError(['response.sets is missing or not an array']);
-  const lastUpdated = strOrNull(raw['lastUpdated']);
-  if (lastUpdated === null) throw new IngestionError(['response.lastUpdated is missing (needed for catalogVersion, CARD-068)']);
-  const apiVersion = strOrNull(raw['version']) ?? 'unknown';
+/** CARD-025: `colorless` dropped (`["colorless"]` → `[]`); Riot `[]` → null (unknown). */
+function domainsOf(domainIds: readonly string[]): string[] | null {
+  if (domainIds.length === 0) return null;
+  return domainIds.filter((d) => d !== 'colorless');
+}
 
+/** CARD-064: unwraps `data`; fails naming the missing field, so a flat (pre-0.5) response fails on `data.sets`. */
+function unwrap(raw: unknown): { data: Raw; sets: unknown[]; lastUpdated: string; newProperties: Set<string> } {
+  if (!isObject(raw)) throw new IngestionError(['response is not a JSON object']);
+  const data = raw['data'];
   const newProperties = new Set<string>();
   for (const k of Object.keys(raw)) if (!MAPPED_TOP_FIELDS.has(k)) newProperties.add(k);
+  if (!isObject(data)) {
+    throw new IngestionError(['response.data is missing or not an object; data.sets is missing (CARD-009, CARD-064)']);
+  }
+  const sets = data['sets'];
+  if (!Array.isArray(sets)) throw new IngestionError(['data.sets is missing or not an array (CARD-064)']);
+  const lastUpdated = strOrNull(data['lastUpdated']);
+  if (lastUpdated === null || lastUpdated.trim() === '') {
+    throw new IngestionError(['data.lastUpdated is missing (needed for catalogVersion, CARD-068)']);
+  }
+  for (const k of Object.keys(data)) if (!MAPPED_DATA_FIELDS.has(k)) newProperties.add(`data.${k}`);
+  return { data, sets, lastUpdated, newProperties };
+}
+
+export function normalizeContents(raw: unknown, opts: NormalizeOptions): NormalizeResult {
+  const problems: string[] = [];
+  const { data, sets: rawSets, lastUpdated, newProperties } = unwrap(raw);
+  const apiVersion = strOrNull(data['version']) ?? 'unknown';
+  const mediaBaseUrl = opts.mediaBaseUrl?.trim() ? opts.mediaBaseUrl.trim() : null;
 
   // --- sets (CARD-020, CARD-021, CARD-071)
   const sets: CardSet[] = [];
   const setOrder = new Map<string, number>();
   const staged: Staged[] = [];
   const seenIds = new Set<string>();
+  const publicCodeMismatches: string[] = [];
+  const setIdMismatches: string[] = [];
+  const unmappedTypes: IngestionReport['unmappedTypes'] = [];
 
   rawSets.forEach((rs: unknown, setIndex: number) => {
     if (!isObject(rs)) {
-      problems.push(`sets[${setIndex}] is not an object`);
+      problems.push(`data.sets[${setIndex}] is not an object`);
       return;
     }
     const code = strOrNull(rs['id'])?.trim().toUpperCase() ?? '';
     if (code === '') {
-      problems.push(`sets[${setIndex}] has no id`);
+      problems.push(`data.sets[${setIndex}] has no id`);
       return;
     }
     if (setOrder.has(code)) {
-      problems.push(`set code ${code} appears twice in sets[]`);
+      problems.push(`set code ${code} appears twice in data.sets`);
       return;
     }
     for (const k of Object.keys(rs)) if (!MAPPED_SET_FIELDS.has(k)) newProperties.add(`sets[].${k}`);
     setOrder.set(code, setIndex);
-    const cards = Array.isArray(rs['cards']) ? rs['cards'] : [];
+    const size = numOrNull(rs['size']);
     sets.push({
       code,
-      name: strOrNull(rs['name']) ?? code,
+      name: nonEmpty(rs['longName']) ?? strOrNull(rs['name']) ?? code,
+      size,
       setOrder: setIndex,
-      releaseStatus: null, // CARD-008 BLOCKED: no verified API source yet
+      releaseStatus: null, // CARD-008 BLOCKED: no source in the payload
       printingCount: 0,
     });
 
+    const cards = Array.isArray(rs['cards']) ? rs['cards'] : [];
     cards.forEach((rc: unknown, cardIndex: number) => {
-      const where = `sets[${setIndex}] (${code}).cards[${cardIndex}]`;
+      const where = `data.sets[${setIndex}] (${code}).cards[${cardIndex}]`;
       if (!isObject(rc)) {
         problems.push(`${where} is not an object`);
         return;
       }
-      const id = strOrNull(rc['id']);
-      const label = id === null ? where : `card id ${id}`;
-      const missing: string[] = [];
-      if (id === null || id.trim() === '') missing.push('id');
-      const name = typeof rc['name'] === 'string' && rc['name'].trim() !== '' ? rc['name'] : null;
-      if (name === null) missing.push('name');
-      if (rc['set'] === undefined || rc['set'] === null) missing.push('set');
-      const collectorNumber = strOrNull(rc['collectorNumber']);
-      if (collectorNumber === null || collectorNumber.trim() === '') missing.push('collectorNumber');
-      if (missing.length > 0 || id === null || name === null || collectorNumber === null) {
-        problems.push(`${label} is missing required field(s): ${missing.join(', ')} (CARD-064)`);
+      const id = nonEmpty(rc['id']);
+      const riotName = nonEmpty(rc['name']);
+      const setId = nonEmpty(rc['setId']);
+      const missing = [id === null && 'id', riotName === null && 'name', setId === null && 'setId'].filter(Boolean);
+      if (id === null || riotName === null || setId === null) {
+        problems.push(`${id === null ? where : `card id ${id}`} is missing required field(s): ${missing.join(', ')} (CARD-064)`);
         return;
       }
       if (seenIds.has(id)) {
@@ -185,143 +274,208 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
         return;
       }
       seenIds.add(id);
+      // CARD-011: collectorNumber = the id without its leading `<setCode>-`, verbatim.
+      const prefix = `${code}-`;
+      if (!id.toUpperCase().startsWith(prefix)) {
+        problems.push(`card id ${id} does not start with ${prefix} (CARD-011)`);
+        return;
+      }
+      const collectorNumber = id.slice(prefix.length);
+      if (setId.trim().toUpperCase() !== code) setIdMismatches.push(id);
+      const publicCode = strOrNull(rc['publicCode']);
+      if (publicCode !== id) publicCodeMismatches.push(id);
 
+      // CARD-063: unmapped fields go to `extra`; unknown ones are also reported as new.
       const extra: Record<string, unknown> = {};
       for (const k of Object.keys(rc)) {
-        if (!MAPPED_CARD_FIELDS.has(k)) extra[k] = rc[k];
+        if (MAPPED_CARD_FIELDS.has(k)) continue;
+        extra[k] = rc[k];
+        if (!KNOWN_UNMAPPED_CARD_FIELDS.has(k)) newProperties.add(k);
       }
-      // The enclosing set is authoritative for setCode; keep a differing card.set verbatim.
-      const cardSet = isObject(rc['set']) ? strOrNull(rc['set']['id']) : strOrNull(rc['set']);
-      if (cardSet === null || cardSet.trim().toUpperCase() !== code) extra['set'] = rc['set'];
       const stats = isObject(rc['stats']) ? rc['stats'] : {};
-      for (const k of Object.keys(stats)) if (!MAPPED_STATS_FIELDS.has(k)) extra[`stats.${k}`] = stats[k];
-      const art = isObject(rc['art']) ? rc['art'] : {};
-      for (const k of Object.keys(art)) if (!MAPPED_ART_FIELDS.has(k)) extra[`art.${k}`] = art[k];
-      for (const k of Object.keys(extra)) newProperties.add(k);
+      for (const k of Object.keys(stats)) {
+        if (MAPPED_STATS_FIELDS.has(k)) continue;
+        extra[`stats.${k}`] = stats[k];
+        newProperties.add(`stats.${k}`);
+      }
+      // CARD-055: media by name; entries with other names stay in `extra.media`.
+      const media = Array.isArray(rc['media']) ? rc['media'].filter(isObject) : [];
+      const mediaNamed = (name: string): string | null => strOrNull(media.find((m) => m['name'] === name)?.['url']);
+      const otherMedia = media.filter((m) => m['name'] !== CARD_IMAGE && m['name'] !== ILLUSTRATION);
+      if (otherMedia.length > 0) extra['media'] = otherMedia;
+      const cardImage = mediaNamed(CARD_IMAGE);
+      const illustration = mediaNamed(ILLUSTRATION);
+      const imageUrl = mediaUrl(mediaBaseUrl, cardImage); // CARD-056: the full card face is the shown image
 
-      const cardKey = nameKey(name);
+      const collector = collectorKey(collectorNumber);
+      const typeIds = strList(rc['cardTypeIds']);
+      const superTypeIds = strList(rc['superTypeIds']);
+      if (categoryOf(typeIds, superTypeIds) === 'unknown') unmappedTypes.push({ printingId: id, typeIds });
+
       const printing: Printing = {
         printingId: id,
-        cardKey,
+        cardKey: '', // set once the card's canonical name is known (CARD-018)
         setCode: code,
         collectorNumber,
-        collector: collectorKey(collectorNumber),
-        publicCode: `${code}-${collectorNumber.trim()}`,
-        rarity: strOrNull(rc['rarity']),
-        variant: detectVariant(rc, opts.variantRules),
+        collector,
+        publicCode: publicCode ?? id,
+        rarity: nonEmpty(rc['rarityId']),
+        variant: detectVariant(rc, opts.variantRules, { collector, setSize: size }),
+        recordTypes: strList(rc['recordType']),
+        orientation: nonEmpty(rc['orientation']),
+        newUntil: nonEmpty(rc['newUntil']),
+        altText: nonEmpty(rc['altText']),
+        illustratorIds: strList(rc['illustratorIds']),
+        media: { cardImage, illustration },
         art: {
-          thumbnailUrl: strOrNull(art['thumbnailURL']),
-          fullUrl: strOrNull(art['fullURL']),
-          artist: strOrNull(art['artist']),
+          thumbnailUrl: imageUrl,
+          fullUrl: imageUrl,
+          illustrationUrl: mediaUrl(mediaBaseUrl, illustration), // art only; stored, not shown (CARD-056)
+          artist: null,
         },
         extra: sortedObject(extra),
       };
       staged.push({
         printing,
-        name,
+        riotName,
+        subtitle: typeof rc['subtitle'] === 'string' ? rc['subtitle'] : '',
         setOrder: setIndex,
         gameplay: {
-          type: strOrNull(rc['type']),
+          typeIds: typeIds.length > 0 ? typeIds : null,
+          superTypeIds: Array.isArray(rc['superTypeIds']) ? superTypeIds : null,
+          domains: Array.isArray(rc['domainIds']) ? domainsOf(strList(rc['domainIds'])) : null,
+          tags: Array.isArray(rc['tagIds']) ? strList(rc['tagIds']) : null,
+          text: typeof rc['description'] === 'string' ? rc['description'] : null,
+          effect: typeof rc['effect'] === 'string' ? rc['effect'] : null,
+          flavorText: typeof rc['flavorText'] === 'string' ? rc['flavorText'] : null,
           'stats.energy': numOrNull(stats['energy']),
           'stats.might': numOrNull(stats['might']),
-          'stats.cost': numOrNull(stats['cost']),
-          'stats.power': numOrNull(stats['power']),
-          keywords: strList(rc['keywords']),
-          tags: strList(rc['tags']),
-          text: typeof rc['description'] === 'string' ? rc['description'] : null,
-          flavorText: typeof rc['flavorText'] === 'string' ? rc['flavorText'] : null,
+          'stats.mightBonus': numOrNull(stats['mightBonus']),
+          'stats.cost': pips(stats['cost']),
+          'stats.powerPips': pips(stats['power']),
         },
       });
     });
   });
-
-  // --- name keys (CARD-012, CARD-032)
-  const nameByKey = new Map<string, string>();
-  for (const s of staged) {
-    if (s.printing.cardKey === '') {
-      problems.push(`card id ${s.printing.printingId} name ${JSON.stringify(s.name)} has an empty name key`);
-      continue;
-    }
-    const other = nameByKey.get(s.printing.cardKey);
-    if (other === undefined) nameByKey.set(s.printing.cardKey, s.name);
-    else if (other !== s.name) {
-      problems.push(
-        `name key collision (CARD-032): ${JSON.stringify(other)} and ${JSON.stringify(s.name)} both give "${s.printing.cardKey}"`,
-      );
-    }
-  }
   if (problems.length > 0) throw new IngestionError(sortedUnique(problems));
 
   const comparePrintings = makePrintingComparator(setOrder);
 
-  // --- playable cards (CARD-012, CARD-015, CARD-016, CARD-024)
-  const byKey = new Map<string, Staged[]>();
+  // --- playable cards: one per identity pair (name, subtitle) (CARD-012, CARD-015, CARD-016)
+  const byPair = new Map<string, Staged[]>();
   for (const s of staged) {
-    const list = byKey.get(s.printing.cardKey);
+    const pair = `${s.riotName}\u0000${s.subtitle}`;
+    const list = byPair.get(pair);
     if (list) list.push(s);
-    else byKey.set(s.printing.cardKey, [s]);
+    else byPair.set(pair, [s]);
   }
 
   const fieldConflicts: IngestionReport['fieldConflicts'] = [];
-  const unmappedTypes = new Set<string>();
-  const cards: PlayableCard[] = [];
+  const pairByKey = new Map<string, string>();
+  const built: { card: PlayableCard; group: Staged[] }[] = [];
 
-  for (const [cardKey, group] of byKey) {
+  for (const [pair, group] of byPair) {
     group.sort((a, b) => comparePrintings(a.printing, b.printing));
     // Preference for gameplay fields: latest set first, then printingSortKey (CARD-015).
     const preferred = [...group].sort(
       (a, b) => compareNumber(b.setOrder, a.setOrder) || comparePrintings(a.printing, b.printing),
     );
     const chosen = {} as Record<keyof Gameplay, unknown>;
+    const conflicted: { field: string; printingIds: string[] }[] = [];
     for (const field of GAMEPLAY_FIELDS) {
       const withValue = preferred.filter((s) => s.gameplay[field] !== null);
       chosen[field] = withValue[0]?.gameplay[field] ?? null;
       const distinct = new Set(withValue.map((s) => JSON.stringify(s.gameplay[field])));
       if (distinct.size > 1) {
-        fieldConflicts.push({
-          cardKey,
-          field,
-          printingIds: sortedUnique(withValue.map((s) => s.printing.printingId)),
-        });
+        conflicted.push({ field, printingIds: sortedUnique(withValue.map((s) => s.printing.printingId)) });
       }
     }
-    const type = (chosen.type as string | null) ?? '';
-    const category = categoryOf(type);
-    if (category === 'unknown') unmappedTypes.add(type);
-    const stats: CardStats = {
-      energy: chosen['stats.energy'] as number | null,
-      might: chosen['stats.might'] as number | null,
-      cost: chosen['stats.cost'] as number | null,
-      power: chosen['stats.power'] as number | null,
-    };
-    const printingIds = group.map((s) => s.printing.printingId);
+    const first = group[0] as Staged;
+    const typeIds = (chosen.typeIds as string[] | null) ?? [];
+    const superTypeIds = (chosen.superTypeIds as string[] | null) ?? [];
+    // CARD-026: null while the card's type is unknown (CARD-029).
+    const isChampionUnit = typeIds.length === 0 ? null : superTypeIds.includes('champion') && typeIds.includes('unit');
+    const subtitle = first.subtitle === '' ? null : first.subtitle;
+    // CARD-018: champion units are "<name>, <subtitle>"; every other card keeps Riot's name.
+    const name = isChampionUnit === true && subtitle !== null ? `${first.riotName}, ${subtitle}` : first.riotName;
+    const cardKey = nameKey(name);
+    if (cardKey === '') {
+      problems.push(`card ${JSON.stringify(name)} (${first.printing.printingId}) has an empty name key`);
+      continue;
+    }
+    const other = pairByKey.get(cardKey);
+    if (other !== undefined) {
+      const [n1, s1] = other.split('\u0000');
+      problems.push(
+        `name key collision (CARD-032): ${JSON.stringify(`${n1} / ${s1}`)} and ${JSON.stringify(`${first.riotName} / ${first.subtitle}`)} both give "${cardKey}"`,
+      );
+      continue;
+    }
+    pairByKey.set(cardKey, pair);
+    for (const s of group) s.printing.cardKey = cardKey;
+    for (const c of conflicted) fieldConflicts.push({ cardKey, ...c });
+
+    const energy = chosen['stats.energy'] as number | null;
+    const powerPips = chosen['stats.powerPips'] as string | null;
     const base = group.find((s) => s.printing.variant.kind === 'base');
-    cards.push({
-      cardKey,
-      name: (group[0] as Staged).name,
-      type,
-      category,
-      domains: null, // CARD-025 BLOCKED
-      isChampionUnit: null, // CARD-026 BLOCKED
-      championTag: null, // CARD-026 BLOCKED
-      isSignature: null, // CARD-027 BLOCKED
-      isPreview: null, // CARD-006 BLOCKED
-      stats,
-      keywords: (chosen.keywords as string[] | null) ?? [],
-      tags: (chosen.tags as string[] | null) ?? [],
-      text: (chosen.text as string | null) ?? '',
-      flavorText: chosen.flavorText as string | null,
-      printingIds,
-      defaultPrintingId: (base ?? (group[0] as Staged)).printing.printingId,
+    built.push({
+      group,
+      card: {
+        cardKey,
+        name,
+        riotName: first.riotName,
+        subtitle,
+        type: typeIds[0] ?? '',
+        typeIds,
+        superTypeIds,
+        category: categoryOf(typeIds, superTypeIds),
+        domains: chosen.domains as string[] | null,
+        isChampionUnit,
+        championTag: null, // CARD-026: set below, once every champion unit is known
+        isSignature: superTypeIds.includes('signature'),
+        isPreview: null, // CARD-006 BLOCKED
+        stats: {
+          energy,
+          might: chosen['stats.might'] as number | null,
+          mightBonus: chosen['stats.mightBonus'] as number | null,
+          cost: chosen['stats.cost'] as string | null,
+          powerPips,
+          power: energy === null ? null : (powerPips ?? '').length, // CARD-028, default proposed
+        },
+        keywords: [], // no keywords field live (L4)
+        tags: (chosen.tags as string[] | null) ?? [],
+        text: (chosen.text as string | null) ?? '',
+        effect: chosen.effect as string | null,
+        flavorText: chosen.flavorText as string | null,
+        printingIds: group.map((s) => s.printing.printingId),
+        defaultPrintingId: (base ?? first).printing.printingId,
+      },
     });
   }
-  cards.sort((a, b) => compareCodePoint(a.cardKey, b.cardKey));
+  if (problems.length > 0) throw new IngestionError(sortedUnique(problems));
 
+  // --- championTag (CARD-026): the one tag whose slug is a champion unit's slugged Riot name.
+  const championSlugs = new Set(built.filter((b) => b.card.isChampionUnit === true).map((b) => championSlug(b.card.riotName)));
+  const championTagUnresolved: string[] = [];
+  const championTagMismatches: string[] = [];
+  for (const { card } of built) {
+    const eligible = card.category === 'legend' || card.isChampionUnit === true || card.isSignature === true;
+    if (!eligible) continue;
+    const hits = card.tags.filter((t) => championSlugs.has(championSlug(t)));
+    if (hits.length === 1) {
+      card.championTag = hits[0] as string;
+      if (card.isChampionUnit === true && championSlug(card.championTag) !== championSlug(card.riotName)) {
+        championTagMismatches.push(...card.printingIds);
+      }
+    } else {
+      championTagUnresolved.push(...card.printingIds);
+    }
+  }
+
+  const cards = built.map((b) => b.card).sort((a, b) => compareCodePoint(a.cardKey, b.cardKey));
   const printings = staged.map((s) => s.printing).sort((a, b) => compareCodePoint(a.printingId, b.printingId));
   const countsBySet: Record<string, number> = {};
-  for (const set of sets) {
-    set.printingCount = printings.filter((p) => p.setCode === set.code).length;
-  }
+  for (const set of sets) set.printingCount = printings.filter((p) => p.setCode === set.code).length;
   sets.sort((a, b) => compareCodePoint(a.code, b.code));
   for (const set of sets) countsBySet[set.code] = set.printingCount;
 
@@ -343,20 +497,25 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
 
   // --- diff with previous snapshot (CARD-021, CARD-065, CARD-066, CARD-071)
   const prev = opts.previous;
-  const prevSetCodes = new Set(prev?.sets.map((s) => s.code) ?? []);
-  const prevIds = new Set(prev?.printings.map((p) => p.printingId) ?? []);
+  const prevSets = Array.isArray(prev?.sets) ? prev.sets : [];
+  const prevPrintings = Array.isArray(prev?.printings) ? prev.printings : [];
+  const prevSetCodes = new Set(prevSets.map((s) => s.code));
+  const prevIds = new Set(prevPrintings.map((p) => p.printingId));
   const nowIds = new Set(printings.map((p) => p.printingId));
   const newSets = sets.filter((s) => !prevSetCodes.has(s.code)).map((s) => s.code);
   const setOrderChanged: string[] = [];
-  if (prev) {
+  if (prevSets.length > 0) {
     const common = sets.filter((s) => prevSetCodes.has(s.code)).map((s) => s.code);
     const rank = (order: (code: string) => number): Map<string, number> =>
       new Map([...common].sort((a, b) => compareNumber(order(a), order(b))).map((c, i) => [c, i]));
-    const prevOrder = new Map(prev.sets.map((s) => [s.code, s.setOrder]));
+    const prevOrder = new Map(prevSets.map((s) => [s.code, s.setOrder]));
     const before = rank((c) => prevOrder.get(c) ?? 0);
     const after = rank((c) => setOrder.get(c) ?? 0);
     for (const c of common) if (before.get(c) !== after.get(c)) setOrderChanged.push(c);
   }
+
+  const variantCounts = Object.fromEntries(VARIANT_KINDS.map((k) => [k, 0])) as Record<VariantKind, number>;
+  for (const p of printings) variantCounts[p.variant.kind] += 1;
 
   const catalogVersion = catalogVersionOf(lastUpdated);
   const snapshot: CardSnapshot = {
@@ -369,6 +528,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
       locale: 'en',
       apiVersion,
       lastUpdated,
+      mediaBaseUrl,
     },
     fetchedAt: opts.fetchedAt,
     sets,
@@ -385,12 +545,16 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
     addedPrintings: [...nowIds].filter((id) => !prevIds.has(id)).sort(compareCodePoint),
     removedPrintings: [...prevIds].filter((id) => !nowIds.has(id)).sort(compareCodePoint),
     newProperties: sortedUnique(newProperties),
-    unmappedTypes: sortedUnique(unmappedTypes),
+    unmappedTypes: unmappedTypes.sort((a, b) => compareCodePoint(a.printingId, b.printingId)),
     fieldConflicts: fieldConflicts.sort(
       (a, b) => compareCodePoint(a.cardKey, b.cardKey) || compareCodePoint(a.field, b.field),
     ),
     collectorCollisions,
-    unknownVariantCount: printings.filter((p) => p.variant.kind === 'unknown').length,
+    publicCodeMismatches: publicCodeMismatches.sort(compareCodePoint),
+    setIdMismatches: setIdMismatches.sort(compareCodePoint),
+    championTagUnresolved: sortedUnique(championTagUnresolved),
+    championTagMismatches: sortedUnique(championTagMismatches),
+    variantCounts,
     nullCounts: {
       domains: cards.filter((c) => c.domains === null).length,
       isChampionUnit: cards.filter((c) => c.isChampionUnit === null).length,

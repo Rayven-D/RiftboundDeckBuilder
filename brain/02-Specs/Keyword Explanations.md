@@ -1,13 +1,13 @@
 ---
 tags: [spec]
 id: SPEC-011
-version: 0.2.3
+version: 0.2.4
 status: review
-status_note: "Core (data shape, matching, value parsing, repeats, hiding, display) is testable on fixtures. Definition source BLOCKED on ADR-0008 (proposed). Exact API keyword strings BLOCKED on H-020. With no accepted glossary the section is hidden everywhere (KW-056)."
+status_note: "Core (data shape, matching, value parsing, repeats, hiding, display) is testable on fixtures. Definition source BLOCKED on ADR-0008 (proposed). The live payload has no keywords field (SPEC-001 0.5: `keywords` always []), so no card has keywords. With no accepted glossary the section is hidden everywhere (KW-056)."
 depends_on: ["[[Card Data Model]]", "[[My Collection]]"]
 research: ["[[Card Keywords]]", "[[Card Data & Images]]", "[[Rules Overview]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0008 Keyword Glossary Source]]"]
-as_of: 2026-11-29
+as_of: 2026-12-08
 ---
 # SPEC-011: Keyword Explanations
 
@@ -35,9 +35,12 @@ definition shows its source and an as-of date. Research H-089 is in: [[Card Keyw
   field and no rules endpoint (A1, A2), and Riot's policy allows only "Riftbound assets … provided by the Riot API"
   (E1). Blocks KW-003, KW-011b, KW-015, KW-060…062. Until RJ accepts an option, the glossary is empty and the
   feature is off (KW-056).
-- **H-020** (live payload): exact `keywords[]` strings (brackets, casing, value inside the string, cost-bearing
-  keywords, `[>]`, repeats, granted keywords). Blocks KW-030a, KW-032a, KW-033a. The rules below are written to be
-  tested on fixtures now and re-checked against the payload.
+- **Live payload (v0.2.4, H-944; [[Card Data Model]] SPEC-001 0.5, [[Riot Content API Live Shape]] L4, as of
+  2026-12-08):** the live `riftbound-content-v1` response has **no `keywords` field** (as in the docs), so SPEC-001
+  sets `keywords: []` on every card and **no card has a keyword**. The Keywords section is therefore hidden on every
+  card (KW-053) whatever ADR-0008 decides, until Riot adds a structured keyword field. KW-031 still forbids reading
+  keywords from card text. KW-030a, KW-032a, KW-033a have no input to check (was H-020); the engine stays tested on
+  fixtures.
 
 **Buildable now:** the glossary data shape and its load checks (KW-010…014, KW-016), the pure keyword engine
 (KW-030…037) and the hidden-section behaviour (KW-050…056), against fixtures and an **empty** glossary. No glossary file ships until ADR-0008 is accepted.
@@ -67,7 +70,7 @@ and testable now.
 |---|---|---|---|---|
 | KW-001 | MUST | Keyword explanations are specified here (SPEC-011). SPEC-007 refers to this spec for the dialog's Keywords section and does not restate its rules. | | H-090; H-091 |
 | KW-002 | MUST | Every keyword fact the app shows (term, value, definition) comes from Riot API card data or from a Riot-published source cited with an as-of date. The app never shows definitions written by the project. | | CLAUDE.md; [[ADR-0005 MVP Product Defaults]] #4; [[Card Keywords]] E1 |
-| KW-003 | MUST | Definition source follows [[ADR-0008 Keyword Glossary Source]]. **Until RJ accepts an option, the glossary is empty**, so the Keywords section is hidden on every card (KW-056). If the live API turns out to carry definitions in a structured field or rules resource (H-020), they may be used with no new decision (option A). | ADR-0008 | [[Card Keywords]] A1, A2, E1-E3 |
+| KW-003 | MUST | Definition source follows [[ADR-0008 Keyword Glossary Source]]. **Until RJ accepts an option, the glossary is empty**, so the Keywords section is hidden on every card (KW-056). If the live API turns out to carry definitions in a structured field or rules resource (H-020), they may be used with no new decision (option A). **v0.2.4:** the live payload of 2026-12-08 carries neither definitions nor a `keywords` field ([[Riot Content API Live Shape]] L4; SPEC-001 0.5), so option A has no input today. | ADR-0008 | [[Card Keywords]] A1, A2, E1-E3 |
 | KW-004 | MUST NOT | The app never takes a definition from card text (`PlayableCard.text`, the API `description`), including the reminder text in parentheses. Reason: reminder text differs per card, has no game function (Core Rules 135.2.d.3), and is missing from many alt-art, overnumbered, signature and Legend printings. | | [[Card Keywords]] B1, B2, B5, Q9 |
 
 ### Glossary data
@@ -87,7 +90,7 @@ and testable now.
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
 | KW-030 | MUST | A card's keywords are read only from `PlayableCard.keywords` (SPEC-001 CARD-028, per playable card per CARD-015; the dialog's printing uses its `cardKey`). A missing, `null` or empty list means "no keywords". Entries that are empty or whitespace only are ignored. | | [[Card Keywords]] A1 |
-| KW-030a | MUST | Exact string format of `keywords[]` (casing, brackets, value inside the string or not, order, repeats, whether keywords **granted** to other cards are listed, empty-card result) is checked against the live payload. If it differs from what KW-032/KW-033 handle, this spec is bumped. Until then, KW-030…037 are tested on fixtures only. | H-020 | [[Card Keywords]] A4, Q1 |
+| KW-030a | MUST | Exact string format of `keywords[]` (casing, brackets, value inside the string or not, order, repeats, whether keywords **granted** to other cards are listed, empty-card result) is checked against the live payload. If it differs from what KW-032/KW-033 handle, this spec is bumped. Until then, KW-030…037 are tested on fixtures only. **v0.2.4:** the live payload has no `keywords` field (SPEC-001 0.5, L4), so there is nothing to check; this stays open until Riot adds one. | H-020 (no field live) | [[Card Keywords]] A4, Q1 |
 | KW-031 | MUST NOT | The app never derives keywords from card text (`text` / `description`): not from `[...]` brackets, not from icon tokens, not by matching glossary terms against prose. A term that appears only in the text is not shown. | | [[Card Keywords]] B4 (brackets also mark actions such as `[Add]`, `[Stun]`; brackets missing on some cards) |
 | KW-032 | MUST | **Value parsing.** After normalization (KW-033), if the string ends in one or more spaces followed by an integer of ASCII digits, that integer is the **value** and the rest is the **term**. Otherwise the whole string is the term and the value is `null`. The app does not fill in a default value (the rules' "omitted = 1") and does not add values together. | | [[Card Keywords]] F (rules 807.1.b.3, 807.2 etc.), Q5 |
 | KW-032a | MUST | Keywords whose parameter is a **cost** rather than an integer (research lists Equip, Repeat, Empower, Flow with printed costs; Accelerate and Hidden with fixed costs) are matched once H-020 shows how the API writes them. Until then such a string either matches its term (no cost in the string) or fails lookup and is hidden and reported (KW-035). | H-020 | [[Card Keywords]] F, Q5 |
@@ -245,18 +248,29 @@ assumed string format and are re-checked when the payload arrives (KW-030a).
   card, and the term is already on the card image in the same dialog. RJ can overrule. If he does, KW-052 shows the
   chip with **No definition yet** and no source line.
 - **RJ-2: ADR-0008.** See the ADR's "What RJ must decide". Blocks KW-003, KW-011b, KW-015, KW-060…062.
-- **BLOCKED H-020:** KW-030a, KW-032a, KW-033a; ACs 3, 5, 8, 18, 23 re-checked against the payload.
+- **No keyword input (v0.2.4, H-944; was BLOCKED H-020):** the live payload has no `keywords` field (SPEC-001 0.5
+  CARD-009, CARD-028; L4, as of 2026-12-08), so KW-030a, KW-032a, KW-033a and ACs 3, 5, 8, 18, 23 cannot be checked
+  against Riot data, and the section is hidden on every card. KW-031 rules out reading keywords from text.
+  **(RJ) new question:** with no keyword input from Riot, the feature has nothing to show even under an accepted
+  ADR-0008 option. *Default, proposed:* keep the engine and the hidden section as built, ship no glossary, and recheck
+  each research refresh whether Riot adds a keyword field. Reading keywords from card text would need RJ to reverse
+  KW-031 (research B4 explains why it is unreliable) and is not proposed.
 - **Research gaps (for researcher, not blocking the engine):** 0 of 28 definitions checked against the official PDF
   (KW-013), so even an accepted glossary would show nothing yet; 4 keywords' existence only community-confirmed
   (Ganking, Tank, Temporary, Vision; Assault and Shield are now official via the Radiance notes, [[Card Keywords]]
   D5); Radiance reminder text unknown (no RAD mirror).
 - **SPEC-007 pointer: closed (0.2.2, H-186).** SPEC-007 0.13 COLL-107 is the pointer: the card dialog's last section
   is this spec's Keywords section, hidden until a verified entry exists (KW-003, KW-056). This spec does not edit SPEC-007.
-- **SPEC-001 dependency:** CARD-028 (`keywords: string[]`) is consistent with the documented schema
-  ([[Card Keywords]] A1). Its string format is H-020. SPEC-001 is unchanged. If the payload shows objects, separate
-  value fields or `null`, SPEC-001 and KW-030a are bumped together.
+- **SPEC-001 dependency (v0.2.4):** SPEC-001 0.5 CARD-028 keeps `keywords: string[]` and sets it to `[]` on every
+  card, because the live payload has no `keywords` field (L4). If Riot adds one (objects, value fields or strings),
+  SPEC-001 and KW-030a are bumped together.
 
 ## Changelog
+- 0.2.4 (2026-12-08, H-944; text and status only, no behaviour change): follows [[Card Data Model]] SPEC-001 0.5.
+  The live payload has no `keywords` field ([[Riot Content API Live Shape]] L4), so `keywords` is always `[]` and
+  the Keywords section stays hidden on every card. Summary, `status_note`, KW-003 and KW-030a notes, the H-020
+  BLOCKED line (now "no keyword input") and the SPEC-001 dependency line updated; new RJ question in Open questions
+  (*default, proposed*: keep the engine hidden, no glossary, recheck each refresh). Pins SPEC-001 0.5. Builder: none.
 - 0.2.3 (2026-11-29, H-690, text only; no behaviour change): records five behaviours the builder chose in H-093 (as built
   (builder default), none is RJ's decision, none contradicts an earlier requirement): new KW-017 (what makes an entry
   complete; a wrong `keywordId` or non-ISO `asOf` reports `incomplete`) and KW-038 ((a) duplicate-keyword counting,

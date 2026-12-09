@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-009
-version: 0.3
+version: 0.3.1
 status: withdrawn
 withdrawn_on: 2026-11-24
 superseded_by: ["[[Your Decks Ownership View]] OWN-028", "[[Shared Cards and Lock-in]] SHARE-006", "[[My Collection]] COLL-089", "[[Collection Import]] IMP-071"]
@@ -9,7 +9,7 @@ depends_on: []
 research: ["[[Physical Copies Across Decks]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0006 Two Imports - Collection and Decks]]"]
 board: H-097
-as_of: 2026-11-24
+as_of: 2026-12-08
 ---
 # SPEC-009: Runes Assumed Owned (withdrawn)
 
@@ -65,9 +65,15 @@ Tests named after RUNE-xxx IDs are renamed or replaced by tests named after the 
 - Rune printings exist beyond the basic one: an Origins booster's Token/Rune slot is "usually a basic
   rune, sometimes a foil or a very rare alt-art rune" ([[Physical Copies Across Decks]] fact 11, official,
   as of 2026-11-23). All printings of a name share it (fact 14), so they share one pool like any card.
-- **Not yet verified:** whether the Riot API (`riftbound-content-v1`) lists rune cards with their own
+- ~~**Not yet verified:** whether the Riot API (`riftbound-content-v1`) lists rune cards with their own
   printings, set codes and collector numbers, so that Collection can show one tile per rune printing.
-  [[Card Data & Images]] has no rune fact. Research item: H-099 (needs H-020).
+  [[Card Data & Images]] has no rune fact. Research item: H-099 (needs H-020).~~ **Answered (v0.3.1, H-944;
+  [[Card Data Model]] SPEC-001 0.5 CARD-047, [[Riot Content API Live Shape]] L14, live payload as of 2026-12-08):**
+  yes. The payload has **30 rune printings, all basic** (`superTypeIds: ["basic"]`): OGN 12 (six domains, each a
+  base and an `a` alt art, e.g. `OGN-166/298`, `OGN-166a/298` Chaos Rune), RAD 12 (`R01`..`R06` and
+  `R01a`..`R06a`), VEN 6 (`R01`..`R06`). No non-basic rune card exists in that payload. All printings of one rune
+  name are one card (`Chaos Rune`: 5 printings), so Collection can show one tile per rune printing. This is
+  history only: the spec stays withdrawn and no rule changes.
 
 ## Previous content (v0.2, 2026-11-23, history only)
 v0.2 defined RUNE-001…010 above: runes were assumed owned, left out of the missing list, summary,
@@ -76,4 +82,4 @@ tracked", and never needed in Collection. Full text: git history of this note be
 [[Runes Assumed Owned changelog]].
 
 ## Changelog
-Current: 0.3 (2026-11-24, H-097, withdrawn). Full history: [[Runes Assumed Owned changelog]] (archived). New entries go in the archive note.
+Current: 0.3.1 (2026-12-08, H-944, text only, still withdrawn): the open fact under "Facts behind the change" (H-099, rune printings in the API) is answered by SPEC-001 0.5 CARD-047 (30 basic rune printings, as of 2026-12-08). Previous: 0.3 (2026-11-24, H-097, withdrawn). Full history: [[Runes Assumed Owned changelog]] (archived). New entries go in the archive note.

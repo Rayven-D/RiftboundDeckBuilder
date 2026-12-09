@@ -18,6 +18,16 @@ describe('CARD-037 collectorKey', () => {
   it('leading # is removed', () => {
     expect(collectorKey('#12').key).toBe('12');
   });
+  it('CARD-037 (e) prefixed form: runes and tokens', () => {
+    expect(collectorKey('R01a')).toEqual({ key: 'R1', block: 'R', number: 1, suffix: 'A', form: 'prefixed' });
+    expect(collectorKey('T01')).toEqual({ key: 'T1', block: 'T', number: 1, suffix: null, form: 'prefixed' });
+    expect(collectorKey('t1').key).toBe(collectorKey('T01').key);
+  });
+  it('CARD-037: every live id form parses with a, b or e', () => {
+    expect(collectorKey('205a/298')).toMatchObject({ key: '205', suffix: 'A', form: 'fraction' });
+    expect(collectorKey('310*/298')).toMatchObject({ key: '310', suffix: '*', form: 'fraction' });
+    expect(collectorKey('SP2/005')).toMatchObject({ key: 'SP2/5', form: 'block' });
+  });
   it('anything else is a code', () => {
     expect(collectorKey('promo-x')).toEqual({ key: '#PROMO-X', block: null, number: null, suffix: null, form: 'code' });
   });

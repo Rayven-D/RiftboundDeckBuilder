@@ -10,7 +10,7 @@
  * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
-import { nameKey, nameLookup } from '../../core/cards/name-key';
+import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
@@ -161,7 +161,7 @@ export function resolveCollectionImport(
   catalog: CollectionCatalogView,
 ): ResolvedCollectionImport {
   const lookup = printingLookup(catalog);
-  const byName = nameLookup(Object.keys(catalog.cards));
+  const byName = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
   const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
   const leftOut: ReviewLine[] = [];

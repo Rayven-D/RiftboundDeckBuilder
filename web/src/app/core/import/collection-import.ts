@@ -89,11 +89,11 @@ export class CollectionImport implements ImportCommitter {
 
   /**
    * Resolves the parsed list against the catalog (IMP-025, IMP-067…069); saves nothing (IMP-002). Always the real
-   * `/api` catalog, never the generated test catalog, so a Replace over test data writes the real `catalogVersion`
+   * card snapshot catalog (ADR-0013), never the generated test catalog, so a Replace over test data writes the real `catalogVersion`
    * (SPEC-013 TEST-033, AC 12).
    */
   async prepare(result: ParseResult): Promise<PreparedImport> {
-    const c = await this.cardData.loadApiCatalog();
+    const c = await this.cardData.loadSnapshotCatalog();
     if (c.status === 'error') {
       void this.cardData.reload(); // the next Continue tries again
       return { status: 'error', message: COMMIT_TEXT.catalogError };

@@ -10,7 +10,6 @@ declare const APP_VERSION: string;
 
 export const environment = {
   production: true,
-  apiBaseUrl: '/api',
   /** Written to `users/{uid}.lastClientVersion` (SYNC-012, ≤ 40 characters); see APP_VERSION above. */
   appVersion: typeof APP_VERSION === 'string' ? APP_VERSION : 'web-dev',
   /**

@@ -63,8 +63,8 @@ async function setup(url: string, s: Setup = {}) {
     sourceChanged: new Subject<void>(), // H-679
     loadCatalog: async (): Promise<CatalogResult> =>
       s.catalogError ? { status: 'error' } : { status: 'ok', catalog },
-    // H-233: the Owned Cards Import resolves against the /api catalog (the same one here).
-    loadApiCatalog: async (): Promise<CatalogResult> =>
+    // H-233: the Owned Cards Import resolves against the card snapshot catalog (the same one here).
+    loadSnapshotCatalog: async (): Promise<CatalogResult> =>
       s.catalogError ? { status: 'error' } : { status: 'ok', catalog },
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => s.bans ?? null,

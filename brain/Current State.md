@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -27,25 +27,25 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04; Cloud Functions in `us-south1` for friends and trades, deployed 2026-12-07). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): card ingest pipeline from the Riot API, `/api/health`, `/api/sets`, `/api/cards`. Tested on the fixture only. Not hosted: proposed to ship card data as a static snapshot built in CI instead of a server (ADR-0004 still open). |
-| `data/` | No live card snapshot yet (RJ runs `npm run ingest:cards` on his PC). |
+| `data/` | Live card snapshot `data/cards.json` on branch `loop/H-942-card-snapshot` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings; [[ADR-0013 Card Data Snapshot]]); refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. No card images yet (H-948). |
 
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.4.2 `review` | a leading "a" / "the" is optional in search and matching (RJ 2026-11-25); confirm the built result |
-| SPEC-002 [[Deck Legality]] | 0.8.4 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.19.4 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
+| SPEC-001 [[Card Data Model]] | 0.6.1 `review` | live Riot payload shape (H-941 part b, builder H-943); card images from `map.rgpub.io` (0.6, H-948); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
+| SPEC-002 [[Deck Legality]] | 0.8.5 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
+| SPEC-003 [[Collection Import]] | 0.20.1 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.34 `review` | full / darkened / partial fill, deck stats, ban labels, held copies, Add to wishlist; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162, RJ 2026-12-03) |
 | SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
-| SPEC-007 [[My Collection]] | 0.23.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
+| SPEC-007 [[My Collection]] | 0.24.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
-| SPEC-009 [[Runes Assumed Owned]] | 0.3 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
+| SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.28.3 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
-| SPEC-011 [[Keyword Explanations]] | 0.2.3 `review` | keyword engine and hidden section testable on fixtures |
+| SPEC-011 [[Keyword Explanations]] | 0.2.4 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.10 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
+| SPEC-014 [[Card Search and Filters]] | 0.4.11 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
@@ -60,11 +60,11 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
-- **SPEC-001 0.4 `review`:** confirm the built result of the leading "a" / "the" rule (H-165).
-- **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
+- **SPEC-001 0.6 `review` (H-941 part b, all *default, proposed*):** Open questions 13 (set order: the API returns sets alphabetically, RAD is not last), 19 (card identity = `name` + `subtitle`, champion units shown as "Kai'Sa, Survivor") and 20 (Legends: Riot names them by title only, "Daughter of the Void"; lookups also accept "Kai'Sa, Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
+- **Before real card images ship:** the image host is `map.rgpub.io` (Riot); add it to the privacy notice's card-image host line (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
-- **H-020:** fetch the live Riot payload (or `cd services; npm install; npm run ingest:cards`). This unblocks most open card questions.
+- **Riot API key (RJ 2026-12-08):** live card data is in (ADR-0013, PR from `loop/H-942-card-snapshot` into `dev`). **H-948 done (RJ 2026-12-09):** images link to `https://map.rgpub.io/public/riftbound/latest/` + `media[].url`, showing `card_image_mockup` (SPEC-001 0.6). **Open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 
@@ -72,8 +72,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 **Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
 
 ## Biggest unknowns
-How the live API represents variants (is a foil its own printing?), domains, champion and
-signature flags, and set order. All depend on H-020.
+The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
 
 ## Where things live
 Board: [[Handoff Board]] · Decisions: [[Decision Log]] · Research: [[Research Index]] ·

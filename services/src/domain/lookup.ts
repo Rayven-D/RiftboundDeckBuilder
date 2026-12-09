@@ -1,4 +1,4 @@
-// CARD-033 / CARD-034 (name lookup) and CARD-036 (set + collector-number lookup) over one snapshot.
+// CARD-033 / CARD-034 / CARD-039 (name lookup) and CARD-036 (set + collector-number lookup) over one snapshot.
 import { collectorKey } from './collector.ts';
 import { compareCodePoint } from './compare.ts';
 import { nameKey } from './name-key.ts';
@@ -33,8 +33,31 @@ function dropArticle(key: string): string {
   return m ? (m[1] as string) : key;
 }
 
+/**
+ * CARD-039: `"<champion name>, <Legend name>"` for each Legend with a `championTag`, where the champion name is the
+ * `riotName` shared by every champion unit with that tag (a Legend whose units don't share one name gets no alias).
+ * Riot data only; never a `cardKey`.
+ */
+export function legendAliases(cards: readonly PlayableCard[]): { alias: string; cardKey: string }[] {
+  const unitNames = new Map<string, Set<string>>();
+  for (const c of cards) {
+    if (c.isChampionUnit !== true || c.championTag === null) continue;
+    const names = unitNames.get(c.championTag) ?? new Set<string>();
+    names.add(c.riotName);
+    unitNames.set(c.championTag, names);
+  }
+  const out: { alias: string; cardKey: string }[] = [];
+  for (const c of cards) {
+    if (c.category !== 'legend' || c.championTag === null) continue;
+    const names = unitNames.get(c.championTag);
+    if (names?.size !== 1) continue;
+    out.push({ alias: `${[...names][0] as string}, ${c.riotName}`, cardKey: c.cardKey });
+  }
+  return out;
+}
+
 export type NameLookup =
-  | { status: 'found'; card: PlayableCard; method: 'exact' | 'article' }
+  | { status: 'found'; card: PlayableCard; method: 'exact' | 'article' | 'legend' }
   | { status: 'ambiguous'; cardKeys: string[] }
   | { status: 'not-found' };
 
@@ -42,6 +65,8 @@ export class CardIndex {
   readonly snapshot: CardSnapshot;
   private readonly cardsByKey = new Map<string, PlayableCard>();
   private readonly cardsByLoose = new Map<string, PlayableCard[]>();
+  private readonly legendsByKey = new Map<string, Set<string>>();
+  private readonly legendsByLoose = new Map<string, Set<string>>();
   private readonly printingsById = new Map<string, Printing>();
   private readonly printingsByCollector = new Map<string, Printing[]>();
   private readonly compare: (a: Printing, b: Printing) => number;
@@ -56,6 +81,15 @@ export class CardIndex {
       if (list) list.push(c);
       else this.cardsByLoose.set(loose, [c]);
     }
+    const add = (map: Map<string, Set<string>>, key: string, cardKey: string): void => {
+      const set = map.get(key) ?? new Set<string>();
+      set.add(cardKey);
+      map.set(key, set);
+    };
+    for (const { alias, cardKey } of legendAliases(snapshot.cards)) {
+      add(this.legendsByKey, nameKey(alias), cardKey);
+      add(this.legendsByLoose, dropArticle(nameKey(alias)), cardKey);
+    }
     for (const p of snapshot.printings) {
       this.printingsById.set(p.printingId, p);
       const k = `${p.setCode}\u0000${p.collector.key}`;
@@ -66,8 +100,9 @@ export class CardIndex {
   }
 
   /**
-   * Name lookup (CARD-033, CARD-034): exact `nameKey` first (the article, if any, always matches); otherwise
-   * `looseKey` on both sides: one card is found (`article`), several are ambiguous, none is not-found. No fuzzy matching.
+   * Name lookup (CARD-033, CARD-034, CARD-039): exact `nameKey` first (the article, if any, always matches); otherwise
+   * `looseKey` on both sides: one card is found (`article`), several are ambiguous; none → a Legend by
+   * `"<champion>, <Legend name>"` (`legend`), exact key first, then loose; else not-found. No fuzzy matching.
    */
   lookupName(nameOrKey: string): NameLookup {
     const key = nameKey(nameOrKey);
@@ -77,6 +112,12 @@ export class CardIndex {
     const matches = this.cardsByLoose.get(dropArticle(key)) ?? [];
     if (matches.length === 1) return { status: 'found', card: matches[0] as PlayableCard, method: 'article' };
     if (matches.length > 1) return { status: 'ambiguous', cardKeys: matches.map((c) => c.cardKey).sort(compareCodePoint) };
+    const legends = this.legendsByKey.get(key) ?? this.legendsByLoose.get(dropArticle(key));
+    if (legends?.size === 1) {
+      const card = this.cardsByKey.get([...legends][0] as string);
+      if (card) return { status: 'found', card, method: 'legend' };
+    }
+    if (legends && legends.size > 1) return { status: 'ambiguous', cardKeys: [...legends].sort(compareCodePoint) };
     return { status: 'not-found' };
   }
 

@@ -1,26 +1,30 @@
 ---
 tags: [services, contract]
-version: 1.56
+version: 1.60
 ---
 # API Contracts
 
 Owner: **builder**. The UI builds only against this note. Update it *before* behavior
 changes, and post breaking changes to the [[Handoff Board]].
 
-Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.4.1 data
+**v1.57 (H-941 part a, ADR-0013): the `/api` server below is local-only (development and tests) and not hosted. The deployed web app reads the committed snapshot `data/cards.json` as a lazy chunk instead: see "Card snapshot in the web app".**
+
+**v1.58 (H-943): card shapes follow SPEC-001 0.5 (the live Riot payload); the snapshot `schemaVersion` is `'0.3'`.** **v1.60 (H-948): SPEC-001 0.6, card images: base `https://map.rgpub.io/public/riftbound/latest/`, new `art.illustrationUrl`.**
+
+Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.6 data
 contract ([[Card Data Model]]); the TypeScript source of truth is `services/src/domain/types.ts`.
-The snapshot's own `schemaVersion` is still `'0.2'` (SPEC-001 has not changed the data contract since 0.2),
-so `catalogVersion` starts with `0.2+`: that prefix is the snapshot schema version, not the spec version (CARD-068).
+The snapshot's own `schemaVersion` is `'0.3'` (from SPEC-001 0.5), so `catalogVersion` starts with `0.3+`: that prefix
+is the snapshot schema version, not the spec version (CARD-068). The rest is Riot's `data.lastUpdated` **verbatim**, which
+on the live payload carries microseconds and a `+00:00` offset (`0.3+2026-12-07T17:46:38.192749+00:00`): split a
+`catalogVersion` at its **first** `+` only.
 
 ## Conventions
 - **Base URL: `/api` in every environment** (H-055). The web app's `API_BASE_URL` token is `/api`
   in both `environment.ts` and `environment.development.ts`; callers build `${base}/health` and
   never hard-code a host.
-  - **Dev:** `ng serve` proxies `/api` to the services server at `http://localhost:3000`
-    (`web/proxy.conf.json`, wired as `proxyConfig` in `web/angular.json` serve options). Run
-    `npm run dev` in `services/` and `npm start` in `web/`, then `http://localhost:4200/api/health`
-    reaches the API. If you change `PORT` in `.env`, change the proxy `target` to match. The API
-    itself is also directly reachable at `http://localhost:3000/api` (CORS below).
+  - **Dev:** the API runs at `http://localhost:3000/api` (`npm run dev` in `services/`; CORS below). The `ng serve`
+    proxy (`web/proxy.conf.json`) was removed in H-949 (2026-12-08): the web app reads the bundled snapshot and
+    calls no `/api` (ADR-0013).
   - **Production: API hosting is pending [[ADR-0004 Hosting (Deferred)]].** Until then
     `firebase.json` has no API target: its only rewrite is the SPA fallback
     `"source": "!/api{,/**}"` → `/index.html`, so `/api` and `/api/**` return Hosting's `404`
@@ -46,15 +50,15 @@ so `catalogVersion` starts with `0.2+`: that prefix is the snapshot schema versi
 ### `GET /api/health`
 Always `200`.
 ```json
-{ "status": "ok", "snapshot": "available", "catalogVersion": "0.2+2026-11-20T18:04:00Z" }
+{ "status": "ok", "snapshot": "available", "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00" }
 ```
 With no snapshot: `{ "status": "ok", "snapshot": "missing", "catalogVersion": null }`.
 
 ### `GET /api/sets`
 All sets, in `setOrder` (API order, CARD-071). → `200 SetsResponse` · `503`
 ```json
-{ "catalogVersion": "0.2+2026-11-20T18:04:00Z",
-  "items": [ { "code": "OGN", "name": "Origins", "setOrder": 0, "releaseStatus": null, "printingCount": 5 } ] }
+{ "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
+  "items": [ { "code": "OGN", "name": "Origins", "size": 298, "setOrder": 0, "releaseStatus": null, "printingCount": 352 } ] }
 ```
 
 ### `GET /api/cards?page=1&pageSize=50`
@@ -67,59 +71,72 @@ Playable cards sorted by `cardKey`, each with its printings in `printingSortKey`
 → `200 CardPage` · `400 bad-request` · `503 snapshot-unavailable`
 ```json
 {
-  "catalogVersion": "0.2+2026-11-20T18:04:00Z",
-  "page": 1, "pageSize": 50, "total": 7,
+  "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
+  "page": 1, "pageSize": 50, "total": 1108,
   "items": [ { "cardKey": "kaisa survivor", "name": "Kai'Sa, Survivor", "...": "CardWithPrintings" } ]
 }
 ```
 
 ### `GET /api/cards/:cardKey`
 One card by `cardKey`. The path value is passed through `nameKey` (CARD-030), so the canonical name
-also works (`/api/cards/Kai'Sa%2C%20Survivor`). No fuzzy matching or aliases (CARD-033).
+also works (`/api/cards/Kai'Sa%2C%20Survivor`). No fuzzy matching or alias table (CARD-033).
 Lookup is SPEC-001 CARD-033 / CARD-034 (H-648): exact `nameKey` match first (the article, if any, always
 matches); otherwise the leading "a" / "the" is dropped on both sides and one match is returned, so
 `/api/cards/Dreaming%20Tree` finds "The Dreaming Tree" and the reverse. If several cards share that loose key
 (e.g. `A Pit`, `The Pit`) the answer is `404 not-found` and the message lists the candidate `cardKey`s
-(no new code; the client retries with a full `cardKey`). No fuzzy matching or aliases.
+(no new code; the client retries with a full `cardKey`). Step 3 (SPEC-001 0.5 CARD-039, H-943): a Legend is also found
+by `"<champion name>, <Legend name>"` built from Riot data (`/api/cards/Kai'Sa%2C%20Daughter%20of%20the%20Void` →
+`daughter of the void`). No fuzzy matching.
 → `200 CardResponse` · `404 not-found` · `503 snapshot-unavailable`
 ```json
 {
-  "catalogVersion": "0.2+2026-11-20T18:04:00Z",
+  "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
   "card": {
     "cardKey": "kaisa survivor",
     "name": "Kai'Sa, Survivor",
-    "type": "Unit",
+    "riotName": "Kai'Sa",
+    "subtitle": "Survivor",
+    "type": "unit",
+    "typeIds": ["unit"],
+    "superTypeIds": ["champion"],
     "category": "unit",
-    "domains": null,
-    "isChampionUnit": null,
-    "championTag": null,
-    "isSignature": null,
+    "domains": ["fury"],
+    "isChampionUnit": true,
+    "championTag": "kaisa",
+    "isSignature": false,
     "isPreview": null,
-    "stats": { "energy": 3, "might": null, "cost": 3, "power": null },
-    "keywords": ["Accelerate"],
-    "tags": ["Kai'Sa"],
+    "stats": { "energy": 4, "might": 4, "mightBonus": null, "cost": "4", "powerPips": null, "power": 0 },
+    "keywords": [],
+    "tags": ["kaisa"],
     "text": "…official card text…",
-    "flavorText": null,
-    "printingIds": ["p-ogn-300", "p-rad-sp1-005"],
-    "defaultPrintingId": "p-ogn-300",
+    "effect": null,
+    "flavorText": "",
+    "printingIds": ["OGN-039/298", "OGN-039a/298", "VEN-SP1/006"],
+    "defaultPrintingId": "OGN-039/298",
     "printings": [
       {
-        "printingId": "p-rad-sp1-005",
+        "printingId": "VEN-SP1/006",
         "cardKey": "kaisa survivor",
-        "setCode": "RAD",
-        "collectorNumber": "SP1/005",
-        "collector": { "key": "SP1/5", "block": "SP1", "number": 5, "suffix": null, "form": "block" },
-        "publicCode": "RAD-SP1/005",
-        "rarity": "Showcase",
-        "variant": { "kind": "unknown", "label": null, "evidence": null },
-        "art": { "thumbnailUrl": "https://…", "fullUrl": "https://…", "artist": "…" },
-        "extra": { "faction": "Fury" }
+        "setCode": "VEN",
+        "collectorNumber": "SP1/006",
+        "collector": { "key": "SP1/6", "block": "SP1", "number": 6, "suffix": null, "form": "block" },
+        "publicCode": "VEN-SP1/006",
+        "rarity": "showcase",
+        "variant": { "kind": "special-alt", "label": "Special Alt", "evidence": "VR-003" },
+        "recordTypes": ["Special Alt"],
+        "orientation": "portrait",
+        "newUntil": "2026-07-20T16:00:00.000Z",
+        "altText": "…",
+        "illustratorIds": ["wildriftsplashteam"],
+        "media": { "cardImage": "media/en/vensp1006card_image_mockup.png", "illustration": "media/en/vensp1006illustration.png" },
+        "art": { "thumbnailUrl": null, "fullUrl": null, "artist": null },
+        "extra": { "availableInProductIds": [], "collectorNumber": 1, "colors": ["Fury"], "watcherText": "…" }
       }
     ]
   }
 }
 ```
-(Example values are illustrative; the printing list is shortened.)
+(Values from the 2026-12-08 live snapshot; the printing list is shortened.)
 
 ### Errors
 All errors use one shape:
@@ -135,13 +152,13 @@ All errors use one shape:
 | 500 | `internal` | unexpected error (details only in the server log) |
 
 ## Shared types
-SPEC-001 0.4.1 shapes (data contract unchanged since 0.2): `CardSnapshot`, `CardSet`, `PlayableCard`,
+SPEC-001 0.6 shapes (snapshot `schemaVersion` `'0.3'`): `CardSnapshot`, `CardSet`, `PlayableCard`,
 `Printing`, `CardCategory`, `VariantKind`, `CardLookup`, `VariantRule` / `VariantRulesFile`, `IngestionReport`
 (see [[Card Data Model]] → Data contract). Checked field by field against `services/src/domain/types.ts` on
-2026-11-26 (H-195): they match. `services/` adds named helper types for inline spec shapes (`CardStats`,
-`CollectorInfo`, `CollectorForm`, `RiotRegion`, `NullCountedAttribute`), same fields. SPEC-001 0.4 adds no
-field: `looseKey` (CARD-034) is a function, not a stored value, and the SAMPLE marker (CARD-044) has no field
-yet (BLOCKED, H-020). API wrappers:
+2026-12-08 (H-943): they match. `services/` adds named helper types for inline spec shapes (`CardStats`,
+`CollectorInfo`, `CollectorForm`, `VariantRuleWhen`, `RiotRegion`, `NullCountedAttribute`), same fields. Neither
+`looseKey` (CARD-034) nor the Legend alias (CARD-039) is stored: both are lookup functions. The SAMPLE marker
+(CARD-044) has no field (BLOCKED, H-020). API wrappers:
 ```ts
 interface CardWithPrintings extends PlayableCard {
   printings: Printing[];            // printingSortKey order (CARD-070)
@@ -172,7 +189,7 @@ cards: counted, shared and locked like any card, SHARE-006 / OWN-028), plus the 
 |---|---|
 | SPEC-008 (0.6, H-665) | `NameLock`, `StoredDeckLocks` (schema 2), `DeckLockV1` / `StoredDeckLocksV1` (read only to migrate), `DeckLockStore`, `SharedPoolInput`, `SharedPool`, `CardPool`, `CardUse`, `DeckLockState`, `CardAvailability`, `LockCheck` (`LockFailure`), `NameLockCheck` (`NameLockFailure`), `LockLoss` |
 | SPEC-005 | `CollectionOwnership`, `DeckOwnershipView`, `ZoneSection`, `OwnershipCard`, `OwnedPrintingRow`, `MissingLine`, `CardBan`, `DeckTileSummary` (`OwnershipFilter`) |
-| Read from other specs | SPEC-006 `UserDeck`, `DeckCard`, `DeckZone`, `DeckSource`; SPEC-007 `DeckOwnershipInput`, `DeckOwnership`, `CollectionCatalogView`, `StoredTags`, `Tag`, `StoredPrintingCodes`; SPEC-003 `StoredCollection`; SPEC-002 `BanListFile`, `BanStatus`; SPEC-001 0.4.1 `PlayableCard`, `Printing`, `CardSet` (`Printing` is a subset: no `collector` / `extra`; `PlayableCard` and `CardSet` are the full shapes) |
+| Read from other specs | SPEC-006 `UserDeck`, `DeckCard`, `DeckZone`, `DeckSource`; SPEC-007 `DeckOwnershipInput`, `DeckOwnership`, `CollectionCatalogView`, `StoredTags`, `Tag`, `StoredPrintingCodes`; SPEC-003 `StoredCollection`; SPEC-002 `BanListFile`, `BanStatus`; SPEC-001 0.5 `PlayableCard`, `Printing`, `CardSet` (subsets: `Printing` has no `collector`, `recordTypes`, `media`, `extra` and the other display fields; `PlayableCard.riotName` / `subtitle` and `stats.mightBonus` / `powerPips`, `CardSet.size` are optional so older test catalogs still type-check; `stats.cost` is the pip string) |
 
 ```ts
 computeSharedPool(input: SharedPoolInput): SharedPool                              // SHARE-070
@@ -398,6 +415,37 @@ Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or
 - **`Sharing` service** (`core/sharing/sharing.service.ts`, root): `load()` → `StoredSharing` (empty when none) or `'unreadable'`; `bulkAction(s, keys)`; `set(kind, keys, hide)` → `{ status: 'done', changed, action, undo }` | `{ status: 'too-many' }` (FRND-047 (e): live + unexpired tombstones over the cap) | `{ status: 'unavailable', reason }`; `undo(u)` → boolean (FRND-046); `forget('deck' | 'folder', id)` → was it hidden (FRND-045 (a), (b): silent tombstone); `notice(r, bulk, n?)`; `changed` emits after a write; `now` clock seam. Texts `SHARING_TEXT`, `SHARING_UNDO_MS` 6000. Every change is one save (one debounced `update()`), never a major action (FRND-044).
 - **UI:** `app-hidden-badge` (`shared/deck/hidden-badge.ts`, "Hidden from friends"); `DeckTile.hiddenFromFriends` input; Deck detail ⋮ **Hide from friends / Show to friends** (also on locked and read-only decks), the mark in the meta line, Duplicate and Fork of a hidden deck start hidden (FRND-045 (d)), a deck whose delete becomes final is forgotten (FRND-045 (a)); Decks list shows the mark only. Collection: folder ⋮ item and "Hidden from friends" status, `RailRow.hidden` and `railRows(…, hiddenFolders)` (label ends ", hidden from friends"); deleting a folder forgets it (Undo restores it). Card dialog: `CardDialogData.hidden?(cardKey)` / `onHide?(cardKey, hide)` and a **Friends** section (card-level, every printing); `CollectionTile.hiddenFromFriends` (top-left mark outside Select mode).
 - **Select mode** (`pages/collection/collection-select.ts`: `COLLECTION_SELECT_TEXT`, `removeManyText(n, c, place)`): Select / Done in every place; tiles become `role="checkbox"`; a sticky bottom bar ("`<n>` cards selected · `<c>` copies", phones "`<n>` selected · …") with Cancel, Hide from friends / Show to friends (on K, the distinct cardKeys), **Move to…** and **Remove from collection** (Card Inbox or a folder only; otherwise disabled with the reason, `disabledInteractive`). `Copies.deleteManyFromCollection(items, from)` → `{ count, removed }` | `'unavailable'`: one write set (folder, then collection; a failed collection write puts the folder back); `deleteFromCollection` now calls it.
+
+## Card snapshot in the web app (ADR-0013, accepted by RJ 2026-12-08; H-941 part a, builder item H-942)
+**Not an endpoint.** The `/api` server above is **local-only (development and tests) and not hosted** (ADR-0013 point 7,
+[[ADR-0004 Hosting (Deferred)]] stays deferred). The deployed web app reads its cards from a static file instead.
+Part a below states the delivery; the field model is SPEC-001 0.6 (0.5 from **H-943** (2026-12-08, the first live snapshot); 0.6 images from H-948).
+- **File:** `data/cards.json`, our normalized catalog in the SPEC-001 0.6 format (`CardSnapshot`, [[Card Data Model]];
+  `schemaVersion` `'0.3'`; `catalogFromSnapshot()` treats any other `schemaVersion` like a failed load), written by `npm run ingest:cards` (RJ's PC), **committed to git** (it was git-ignored; `data/raw/` stays
+  git-ignored). `data/cards.report.json` stays a local ingest output. Nothing in it is written by hand and no other source feeds it.
+- **Load:** `card-data.ts` loads it as a **lazily loaded chunk**, as it does `data/banlist.json` and `data/formats.json`
+  (`import('…/data/cards.json')`, outside the main bundle, once per session), **in place of the `/api` fetch** (`/sets` and the paged
+  `/cards`). The result is the same `CatalogResult` / `CollectionCatalogView` as today (`catalogVersion`, `sets`, `cards` by `cardKey`,
+  `printings` by `printingId`), so no page changes. Test-data mode (SPEC-013 TEST-024, `loadCatalog()` with the stored test marker) and
+  the dev `rift.dev.sample` loader are unchanged. `loadApiCatalog()` (imports resolve against the real catalog, TEST-033) now reads the snapshot.
+- **If the chunk fails to load:** reuse today's failure behaviour: `{ status: 'error' }`, remembered as failed (`apiFailed`) and forgotten on
+  `reload()` or a catalog source change (H-679), so pages show the same card-data error and retry as they do for a failed `/api` fetch.
+  No fallback to `/api`, no partial catalog.
+- **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
+  (CARD-005). The snapshot keeps the relative urls in `Printing.media` (`cardImage`, `illustration`); `art.thumbnailUrl` = `art.fullUrl` =
+  media base + `media.cardImage` (the full printed card, CARD-056, RJ 2026-12-09) and `art.illustrationUrl` = media base + `media.illustration`
+  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base:** `https://map.rgpub.io/public/riftbound/latest/`
+  (SPEC-001 0.6; [[Riot Content API Live Shape]] L28: named by RJ 2026-12-09, checked by GETs, not in Riot's docs), a committed default in the
+  ingest, so `data/cards.json` builds the same without `.env`; `RIOT_MEDIA_BASE_URL` overrides it, and an empty value writes no image URLs
+  (every `art.*Url` and `source.mediaBaseUrl` `null`, the missing-image placeholder). The base used is `source.mediaBaseUrl`. The browser loads
+  each image from Riot's host; battlefields are landscape (SPEC-001 Open question 24).
+- **Date:** the snapshot's `source.lastUpdated` (Riot's `data.lastUpdated`) reaches the UI through `catalogVersion` (CARD-068) and is shown as
+  "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field.
+- **Refresh:** RJ runs `npm run ingest:cards` when Riot's `lastUpdated` changes, then commits `data/cards.json` and deploys. A scheduled CI job may
+  run it only after the production key (H-011); not before (a development key expires in 24 hours).
+- **Ending:** if Riot's agreement ends, delete `data/cards.json` and redeploy (ADR-0013 point 6).
+- **Size (H-943, 2026-12-08 live payload):** 6 sets, 1,108 cards, 1,415 printings. `data/cards.json` 3.01 MB (269 KB gzipped); the lazy
+  `cards-json` chunk 1.95 MB raw, 234 KB gzip -9 (Angular's transfer estimate 131 kB). Outside the initial bundle (ADR-0013 Consequences).
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
@@ -1567,3 +1615,17 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   switch only, not on the session restoring (null → uid); answers to calls made before a clear are dropped.
 - v1.56 (2026-12-06, H-864, SPEC-019 TRADE-011/012, SPEC-014): no endpoint change. Card search host `trade`
   (`HOST_GROUPS.trade`: Domain, Type, Set); the trade pickers use it (`pickSearchItems`, `pickId`, `TradePickerData.catalog`).
+- v1.58 (2026-12-08, H-943, SPEC-001 0.5): no endpoint change; **card shapes change** (snapshot `schemaVersion` `'0.3'`). Pins move
+  from SPEC-001 0.4.1 to 0.5 (header, examples, Shared types, browser-side "Read from other specs", "Card snapshot in the web app").
+  New fields: `PlayableCard.riotName`, `subtitle`, `typeIds`, `superTypeIds`, `effect`; `stats` = `energy`, `might`, `mightBonus`, `cost` and
+  `powerPips` (pip strings), `power` (pip count); `CardSet.size`; `Printing.recordTypes`, `orientation`, `newUntil`, `altText`,
+  `illustratorIds`, `media`; `Printing.publicCode` is always set; `art.artist` is `null`. `CollectorForm` gains `prefixed` (`R01a`, `T01`);
+  `VariantKind` gains `special-alt`, `ultimate`. Report: `unmappedTypes` lists printings, new `publicCodeMismatches`, `setIdMismatches`,
+  `championTagUnresolved`, `championTagMismatches`, `variantCounts` (replaces `unknownVariantCount`). Name lookup step 3 (CARD-039) in
+  `GET /api/cards/:cardKey` and in the browser `nameLookup` (with `legendAliases`) that collection and deck import use. Ingest:
+  `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
+- v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
+  `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
+- v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
+  committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
+  from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").

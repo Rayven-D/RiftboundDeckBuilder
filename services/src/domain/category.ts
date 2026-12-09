@@ -1,17 +1,20 @@
-// CARD-024: verbatim API `type` → normalized category. Mapping table version 1.
-// Only research-backed strings are mapped; spell/gear/champion/token strings are BLOCKED
-// on the live payload and fall through to 'unknown' (reported as unmapped-type).
+// CARD-024: Riot `cardTypeIds` + `superTypeIds` → normalized category. Mapping table version 2 (SPEC-001 0.5).
 import type { CardCategory } from './types.ts';
 
-export const CATEGORY_MAPPING_VERSION = '1';
+export const CATEGORY_MAPPING_VERSION = '2';
 
 const TYPE_TO_CATEGORY: Readonly<Record<string, CardCategory>> = {
-  Legend: 'legend',
-  Unit: 'unit',
-  Rune: 'rune',
-  Battlefield: 'battlefield',
+  unit: 'unit',
+  spell: 'spell',
+  gear: 'gear',
+  legend: 'legend',
+  battlefield: 'battlefield',
+  rune: 'rune',
 };
 
-export function categoryOf(type: string): CardCategory {
-  return Object.hasOwn(TYPE_TO_CATEGORY, type) ? (TYPE_TO_CATEGORY[type] as CardCategory) : 'unknown';
+/** `token` in `superTypeIds` wins whatever `cardTypeIds` says; empty or unmapped `cardTypeIds[0]` → 'unknown'. */
+export function categoryOf(typeIds: readonly string[], superTypeIds: readonly string[]): CardCategory {
+  if (superTypeIds.includes('token')) return 'token';
+  const first = typeIds[0];
+  return first !== undefined && Object.hasOwn(TYPE_TO_CATEGORY, first) ? (TYPE_TO_CATEGORY[first] as CardCategory) : 'unknown';
 }

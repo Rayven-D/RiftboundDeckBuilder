@@ -39,7 +39,7 @@ async function setup(opts: {
   clock = Date.parse('2026-12-01T12:00:00.000Z');
   stores = createBrowserStores(backend, { now: () => clock, changed: () => undefined, readOnly: () => false });
   const ok = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: ION_CATALOG }) as unknown as CatalogResult;
-  const cardData: Partial<CardData> = { sourceChanged: new Subject<void>(), loadCatalog: ok, loadApiCatalog: ok, reload: ok };
+  const cardData: Partial<CardData> = { sourceChanged: new Subject<void>(), loadCatalog: ok, loadSnapshotCatalog: ok, reload: ok };
   TestBed.configureTestingModule({
     providers: [
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },

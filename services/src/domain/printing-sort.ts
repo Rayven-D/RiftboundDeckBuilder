@@ -4,16 +4,18 @@ import type { Printing } from './types.ts';
 
 export type SortablePrinting = Pick<Printing, 'printingId' | 'setCode' | 'collector' | 'variant'>;
 
-/** 0 = numeric, not overnumbered; 1 = numeric overnumbered; 2 = block form; 3 = code form. */
-export function printingGroup(p: SortablePrinting): 0 | 1 | 2 | 3 {
+/** 0 = numeric, not overnumbered; 1 = numeric overnumbered; 2 = block form; 3 = prefixed form; 4 = code form. */
+export function printingGroup(p: SortablePrinting): 0 | 1 | 2 | 3 | 4 {
   switch (p.collector.form) {
     case 'fraction':
     case 'plain':
       return p.variant.kind === 'overnumbered' ? 1 : 0;
     case 'block':
       return 2;
-    case 'code':
+    case 'prefixed':
       return 3;
+    case 'code':
+      return 4;
   }
 }
 
@@ -43,8 +45,8 @@ export function makePrintingComparator(
     const gb = printingGroup(b);
     c = compareNumber(ga, gb);
     if (c !== 0) return c;
-    // (3) block: letters, then digits as integer
-    if (ga === 2) {
+    // (3) block (groups 2 and 3): letters, then digits as integer
+    if (ga === 2 || ga === 3) {
       const ba = splitBlock(a.collector.block ?? '');
       const bb = splitBlock(b.collector.block ?? '');
       c = compareCodePoint(ba.letters, bb.letters);
@@ -52,8 +54,8 @@ export function makePrintingComparator(
       c = compareNumber(ba.digits, bb.digits);
       if (c !== 0) return c;
     }
-    // (4) number ascending (group 3: code by code point)
-    if (ga === 3) {
+    // (4) number ascending (group 4: code by code point)
+    if (ga === 4) {
       c = compareCodePoint(a.collector.key, b.collector.key);
     } else {
       c = compareNumber(a.collector.number ?? 0, b.collector.number ?? 0);
