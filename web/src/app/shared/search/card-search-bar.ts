@@ -17,6 +17,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
+import { DomainSwatch, domainSwatchColor } from './domain-swatch';
 import {
   CardFilters,
   FilterChip,
@@ -62,7 +63,7 @@ export const KW_MODES = [
  */
 @Component({
   selector: 'app-card-search',
-  imports: [Icon, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
+  imports: [Icon, DomainSwatch, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
   templateUrl: './card-search-bar.html',
   styleUrl: './card-search-bar.scss',
 })
@@ -107,6 +108,8 @@ export class CardSearchBar {
     this.activeFilters() > 0 ? `Filters, ${this.activeFilters()} active` : 'Filters',
   );
   protected readonly domainModes = DOMAIN_MODES;
+  /** SEARCH-056 (d): a chip shows a swatch only for a domain that has a colour. */
+  protected readonly hasSwatch = (d: string) => domainSwatchColor(d) !== null;
   protected readonly kwModes = KW_MODES;
   /** Keyword menus: the text typed in their "Filter keywords" field. */
   protected readonly kwFilter = signal('');
