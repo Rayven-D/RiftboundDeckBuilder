@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.3.5, ADR-0008 option A2): keywords and their definitions come from the reminder
+ * SPEC-011 Keyword Explanations (0.3.6, ADR-0008 option A2): keywords and their definitions come from the reminder
  * text Riot prints in the card `text` (KW-002, KW-003). Tier 1 is the card's own reminder; tier 2 is the reminder
  * index's canonical wording for a keyword the card prints bare (KW-012, KW-013). The index is derived from the card
  * snapshot (KW-010; in the app: once, when the snapshot loads, see `KEYWORD_INDEX`), never from a hand-written file.
@@ -29,7 +29,7 @@ export interface ReminderEntry {
   /** The keyword is printed with a value, e.g. Assault 2. */
   valued: boolean;
   /**
-   * KW-012a (0.3.5): the normalised object phrase (lower-case, whitespace collapsed, e.g. "a gear") of the object-shape
+   * KW-012a (0.3.6): the normalised object phrase (lower-case, whitespace collapsed, e.g. "a gear") of the object-shape
    * reminders this entry stands for. Only on an object keyword's per-phrase entries; absent otherwise.
    */
   objectPhrase?: string;
@@ -228,16 +228,24 @@ function trailingParen(text: string, b: Bracket, all: readonly Bracket[], tokens
 const normalizePhrase = (s: string) => s.replace(/\s+/gu, ' ').trim().toLowerCase();
 
 /**
- * KW-012a (0.3.5): the object phrase of `b`, read the way KW-004's object shape reads it: `b` is the first term on its
- * line, not an opener, one space and a plain word follow its `]`, and the first `(` after it on the line follows `. `
- * with no symbol token right before that period. The phrase is the text between `]` and the `. (`. Null otherwise
- * (also when the line has no `. (`: builder's choice, H-1038).
+ * KW-012a (0.3.6): the clause-initial lead-in. The text before the term on its line is empty or ends with `: `, `, `,
+ * `- `, `→ `, `— `, `. ` or the word `to `, so the term is the verb of its clause; a grant line
+ * (`Give a unit [Assault 3] this turn. (`) is not.
+ */
+const LEAD_IN = /(?:^|: |, |- |→ |— |\. |(?:^|\s)to )$/u;
+
+/**
+ * KW-012a (0.3.6): the object phrase of `b`, read the way KW-004's object shape reads it: `b` is the first term on its
+ * line, not an opener, the verb of its clause (LEAD_IN), one space and a plain word follow its `]`, and the first `(`
+ * after it on the line follows `. ` with no symbol token right before that period. The phrase is the text between `]`
+ * and the `. (`. Null otherwise (also when the line has no `. (`, KW-012a step 3).
  */
 function objectPhraseOf(text: string, b: Bracket, all: readonly Bracket[], tokens: readonly Bracket[]): string | null {
   const lineStart = text.lastIndexOf('\n', b.start - 1) + 1;
   const nl = text.indexOf('\n', b.end);
   const lineEnd = nl < 0 ? text.length : nl;
   if (all.some((o) => o.start >= lineStart && o.start < b.start)) return null;
+  if (!LEAD_IN.test(text.slice(lineStart, b.start))) return null;
   if (text[b.end] !== ' ' || !/\p{L}/u.test(text[b.end + 1] ?? '')) return null;
   const open = text.indexOf('(', b.end);
   if (open < 0 || open >= lineEnd || text.slice(open - 2, open) !== '. ') return null;

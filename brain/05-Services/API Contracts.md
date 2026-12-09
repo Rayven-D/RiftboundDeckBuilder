@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.66
+version: 1.67
 ---
 # API Contracts
 
@@ -978,14 +978,16 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
   other terms and tokens may lie in between, and stay keywords of the card). A parenthesis that holds the term itself
   in brackets (same `keywordId`) is never that term's reminder, in either shape (0.3.3, Mystic Vortex). Terms inside a
   recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation). Each item may carry
-  `objectPhrase` (KW-012a, 0.3.5): when the term is first on its line, one space and a letter follow its `]`, and the
+  `objectPhrase` (KW-012a, 0.3.6): when the term is first on its line and the verb of its clause (the text before it on
+  the line is empty or ends with `: `, `, `, `- `, `→ `, `— `, `. ` or the word `to `, so a grant line such as
+  `Give a unit [Assault 3] this turn. (` never carries one), one space and a letter follow its `]`, and the
   first `(` after it on the line follows `. ` (no symbol token before that period), the text between `]` and `. (`,
   whitespace collapsed, trimmed, lower-case (`a card with [hidden]`); set whether or not the term took that parenthesis;
   absent otherwise (also on a line with no `. (`, builder's choice, H-1038).
 - `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
   one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
   source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
-  KW-012a (0.3.5): a keyword whose object-shape reminders show at least two distinct `objectPhrase`s is an **object
+  KW-012a (0.3.6): a keyword whose object-shape reminders show at least two distinct `objectPhrase`s is an **object
   keyword**; for it the index also holds one entry per (kind, `objectPhrase`), the KW-012 winner among that phrase's
   cards, with `objectPhrase` set. The KW-012 entry of each kind (no `objectPhrase`) stays. Entries sorted by id,
   value-less first, the KW-012 entry first, then the phrase entries by KW-012 rank (most cards, lowest first printing
@@ -1709,3 +1711,8 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
   the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
   0.28.2 COLL-127 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
+- v1.67 (2026-12-09, H-1038 rebuild, SPEC-011 0.3.6 KW-012a narrowed per H-1040): no endpoint or shape change.
+  `objectPhrase` now needs the clause-initial lead-in, so grant lines carry none; object keywords on the 2026-12-07
+  snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row
+  text is Gutter Guardian's Show Off (AC 16m); four bare Stun rows keep their text but name Riven, Broken Blade
+  (generic phrase `an enemy unit`) instead of Ki Burst as source.

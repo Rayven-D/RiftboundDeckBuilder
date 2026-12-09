@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations 0.3.5 (option A2, H-1001, H-1026, H-1038), named by requirement ID and acceptance criterion. Real cards
+ * SPEC-011 Keyword Explanations 0.3.6 (option A2, H-1001, H-1026, H-1038), named by requirement ID and acceptance criterion. Real cards
  * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
  * such, build the cases the live data does not hold.
  */
@@ -734,5 +734,55 @@ describe('SPEC-011 0.3.5: tier 2 for object keywords (KW-012a, AC 16m)', () => {
     const rows = keywordReport(live).filter((r) => r.keywordId === 'show off');
     expect(rows.map((r) => r.code)).toEqual(['keyword-wording-variants']);
     expect(rows[0].rawStrings.length).toBe(rows[0].wordingCounts!.length);
+  });
+});
+
+describe('SPEC-011 0.3.6: grant lines do not make an object keyword (KW-012a narrowed, AC 16n)', () => {
+  const phraseOf = (text: string, id: string) => textKeywords(text).find((k) => k.keywordId === id)?.objectPhrase;
+
+  it('AC 16n / KW-012a: on the real snapshot only Show Off, Stun and Buff have per-phrase entries; none for Assault, Ganking, Tank or Predict', () => {
+    const phrased = new Set(index.entries.filter((e) => e.objectPhrase !== undefined).map((e) => e.keywordId));
+    expect([...phrased].sort()).toEqual(['buff', 'show off', 'stun']);
+  });
+
+  it('AC 16n / KW-012a: Daring Poro (bare [Assault]) keeps the 0.3.4 tier 2 row, `+1 [S] while I\'m an attacker.` from Kraken Hunter; Raging Soul too', () => {
+    for (const name of ['Daring Poro', 'Raging Soul']) {
+      const row = rowsOf(real(name)).find((r) => r.keywordId === 'assault')!;
+      expect([row.tier, row.reminder, row.sourceName]).toEqual([2, "+1 [S] while I'm an attacker.", 'Kraken Hunter']);
+      expect(row.reminder).not.toBe("+1 [S] while they're attackers.");
+    }
+  });
+
+  it('AC 16n / KW-012a: Gustwalker\'s bare [Ganking] keeps the 0.3.4 tier 2 row `I can move from battlefield to battlefield.`, and so does every other tier 2 Ganking row', () => {
+    const gust = rowsOf(real('Gustwalker')).find((r) => r.keywordId === 'ganking')!;
+    expect([gust.tier, gust.reminder, gust.sourceName]).toEqual([2, 'I can move from battlefield to battlefield.', "Kai'Sa, Evolutionary"]);
+    const tier2 = live.cards.flatMap((c) => rowsOf(c)).filter((r) => r.keywordId === 'ganking' && r.tier === 2);
+    expect(tier2.length).toBe(7);
+    for (const r of tier2) expect(r.reminder).toBe('I can move from battlefield to battlefield.');
+  });
+
+  it('AC 16n / KW-012a: a fixture whose only phrased lines are grants (`Give a unit [Assault 3] this turn. (`, `Give it [Assault 2] this turn if ... . (`) is not an object keyword', () => {
+    const a = fx('Give a unit [Assault 3] this turn. (+3 [S] while it\'s an attacker.)');
+    const b = fx('Give it [Assault 2] this turn if you control a Mech. (+2 [S] while it\'s an attacker.)');
+    expect(phraseOf(a.text!, 'assault')).toBeUndefined();
+    expect(phraseOf(b.text!, 'assault')).toBeUndefined();
+    const i = buildReminderIndex(snap(a, b));
+    expect(i.entries.filter((e) => e.keywordId === 'assault').every((e) => e.objectPhrase === undefined)).toBe(true);
+    // The grant line keeps its own tier 1 reminder (KW-004, AC 16l).
+    expect(cardKeywords(a, i)).toEqual([expect.objectContaining({ keywordId: 'assault', tier: 1, reminder: "+3 [S] while it's an attacker." })]);
+  });
+
+  it('KW-012a (0.3.6): an object phrase needs the clause-initial lead-in (line start, `: `, `, `, `- `, `→ `, `— `, `. ` or the word `to `)', () => {
+    for (const lead of ['', 'Spend 2 XP: ', 'When I hold, ', '- ', '→ ', '— ', 'Draw 1. ', 'You may pay [1] to ']) {
+      expect(phraseOf(`${lead}[Stun] a unit. (No damage.)`, 'stun')).toBe('a unit');
+    }
+    for (const lead of ['Give a unit ', 'Give your units here ', 'Into ', 'Pay [1]: give me +2 [S] and ']) {
+      expect(phraseOf(`${lead}[Stun] a unit. (No damage.)`, 'stun')).toBeUndefined();
+    }
+  });
+
+  it('KW-012a (0.3.6): a keyword needs two or more distinct object phrases; one phrase on many lines is not an object keyword (Predict)', () => {
+    const i = buildReminderIndex(snap(fx('Draw 1, [Predict] a card. (Look at the top card.)'), fx('Draw 2, [Predict] a card. (Look at it.)')));
+    expect(i.entries.filter((e) => e.keywordId === 'predict').map((e) => e.objectPhrase)).toEqual([undefined]);
   });
 });
