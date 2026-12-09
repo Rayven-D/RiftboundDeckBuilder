@@ -2,6 +2,7 @@
 tags: [research, collection, options]
 area: cards
 status: proposed
+updated: 2026-12-09
 as_of: 2026-12-09
 board: [H-1100, H-1101, H-1102, H-1103, H-1104]
 sources:
@@ -14,11 +15,23 @@ sources:
 # Adding Cards Options (new ways to add cards to a collection)
 
 ## Summary
+> **RJ decided, 2026-12-09, in chat (H-1100), his words:** "Let's allow something like this instead of immediately opening a dialog. Each "option" will be Paste, Import (csv or txt file, or Search for a card, which pulls up the same dialog llto add a card to wishlist"
+>
+> **What "something like this" shows** (RJ's screen recording of the Google Drive Android app, viewed by the orchestrator): tapping the round **+** button turns it into an **×**, dims the page behind, and stacks labelled pill buttons above it (icon + text, one per action). Tapping **×** or the dimmed page closes the stack. This is the Material 3 "FAB menu" pattern (inference from the recording; the Material name is not from RJ).
+>
+> **So option 1 changes shape.** The Collection **Add to your collection** FAB no longer opens the import dialog straight away. It opens a FAB menu with three actions: **Paste** (the import dialog with the text box), **Import** (a CSV or TXT file; the file picker, then the same import review), and **Search for a card** (the SPEC-014 search in add mode, the same dialog as the Wishlist's **Add cards**, WISH-021, adding to the collection instead). The "Find cards" tab proposed below is withdrawn. Board row: H-1105 (spec-writer).
+>
+> **Details that are *default, proposed* (not RJ's words), for the spec-writer:**
+> - **Which printing Search adds.** Wishlist add mode is per card and adds to an "Any" entry, but a physical copy is always one printing. Proposed: results are **per printing** (like the trade host, SEARCH-064), so a card-number search (SEARCH-015) lands on the exact printing, and **Add** adds 1 copy of that printing. Alternative: per card, adding the default printing. Open question 8.
+> - **Where Search's copies go:** Card Inbox, with the same IMP-081 deck fill and Undo as an import. Proposed: each **Add** adds at once and shows "Added `<card name>`." (as WISH-021); one snack bar with **Undo** when the search closes. Open question 9.
+> - **Import:** keeps `.xlsx` too, since the import already accepts it (IMP-001), though RJ named "csv or txt".
+> - **The menu everywhere:** on phones and desktop alike, keyboard reachable (Escape closes it, focus returns to the FAB); the empty state's own button and `/collection?add=1` open the same menu (*default, proposed*).
+
 RJ asked on 2026-12-09 for new ways to add physical cards to a collection. Today there is **one way in**: the **Add to your collection** dialog, where the player pastes or uploads a text, CSV or Excel list ([[Collection Import]] SPEC-003). There is no per-card "+1" anywhere: the Collection card dialog moves or removes copies but has no add ([[My Collection]] COLL-103, COLL-116).
 
 **Ranked shortlist, recommended first** (everything is *default, proposed* until RJ decides):
 
-1. **Quick add by number or name** (H-1100). Type `ogn 30a` or `Jinx`, pick the printing, set a count and add, repeating fast. This reuses SEARCH-015 card-number search and the import commit. Small effort, exact, free, and uses Riot data only.
+1. **Quick add by number or name** (H-1100, **RJ said yes on 2026-12-09, as a FAB menu: see the box above**). Type `ogn 30a` or `Jinx`, pick the printing and add, repeating fast. This reuses SEARCH-015 card-number search and the import commit. Small effort, exact, free, and uses Riot data only.
 2. **Set checklist** (H-1101). Show a whole set in collector-number order from the Riot snapshot, with a − / + on each tile, then review and add. This suits binders and freshly opened boosters. Medium effort, exact, free, Riot data only.
 3. **Scan the printed code with the camera** (H-1102). Read `OGN • 030a/298` from the bottom-left of the card on the device, check it against the 1,415 known codes, and confirm against the Riot card image. Large effort and needs a prototype first. Accuracy is unknown until we measure it. Free and private if it runs on the device. Ask Riot in an App Note.
 4. **Presets for other tools' exports** (H-1103). Recognise the CSV or text that phone scanner apps export (Rift TCG Scanner, TCG Stacked and others), so players can scan there and import here. Small effort per format, but blocked on real sample files and on reading each site's terms.
@@ -69,12 +82,14 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 
 ## 5. Open questions for RJ
 1. **Which options to take forward?** The board rows H-1100…H-1104 each ask for a yes, no or later.
-2. **Quick add placement (H-1100):** a "Find cards" tab inside **Add to your collection** (proposed), or a separate "Add cards" button on Collection?
+2. ~~Quick add placement (H-1100)~~ **Answered 2026-12-09:** a FAB menu with Paste, Import and Search for a card (box above).
 3. **Set checklist (H-1101):** may the checklist **set** absolute counts ("I own 2"), which can also remove copies like a Replace, or only **add** (proposed: add only, so no removal step)?
 4. **Camera spike (H-1102):** OK to try a browser OCR library (Tesseract.js, Apache-2.0, a new dependency) in a throwaway prototype, outside `web/`, to measure read rates? Can you photograph or lend ~50 real cards for the test (foils, alt-arts, signed)?
 5. **Camera and Riot (H-1102):** add a line to the H-011 App Note: "May the app read the set code and number from a player's own photo, on the device, and match it to API card data?"
 6. **Export presets (H-1103):** which other apps do you or testers use? Can you export a sample file from each (Rift TCG Scanner, TCG Stacked, Riftbound Companion, TCGplayer)?
 7. **"I own this deck" (H-1104):** should it add only the copies the deck is **missing** (proposed), or the whole list?
+8. **Search for a card (H-1105):** one result per **printing**, so you add exactly the copy you hold (proposed), or one per card, adding its default printing?
+9. **Search for a card (H-1105):** does each **Add** save at once with one Undo at the end (proposed, like the Wishlist), or do you build a list and press Add once?
 
 ## Uncertainties
 - Policy silence (fact 2.2) is from a fetch summary of the Riftbound policy page. Re-read the raw page before relying on it.
