@@ -525,6 +525,8 @@ export interface FilterChip {
   /** Removal key for `removeChip`. */
   readonly key: string;
   readonly text: string;
+  /** SEARCH-056: domain names whose colour swatches show before the text (a Fits chip lists each). */
+  readonly swatches?: readonly string[];
   /** The group it belongs to (`rules` for the rules-text toggle). */
   readonly group: FilterGroupId | 'rules';
 }
@@ -581,7 +583,7 @@ export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | nul
     if (values.length === 0) continue;
     if (id === 'domain' && f.domain.mode === 'fits') {
       const known = values.filter((v) => v !== UNKNOWN && v !== NO_DOMAIN);
-      if (known.length) chips.push({ key: 'domain:fits', text: `Fits: ${known.map(domainDisplayName).join(', ')}`, group: id });
+      if (known.length) chips.push({ key: 'domain:fits', text: `Fits: ${known.map(domainDisplayName).join(', ')}`, swatches: known, group: id });
       if (values.includes(UNKNOWN)) chips.push({ key: `domain=${UNKNOWN}`, text: UNKNOWN_CHIP.domain, group: id });
       continue;
     }
@@ -602,7 +604,8 @@ export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | nul
       if (v === UNKNOWN) text = UNKNOWN_CHIP[id];
       else if (id === 'domain' && v === NO_DOMAIN) text = 'No domain';
       else text = `${PREFIX[id] ?? ''}${flag ? v : label(id, v)}`; // "Champion Unit: yes", "Variant: Showcase"
-      chips.push({ key: `${id}=${v}`, text, group: id });
+      const swatches = id === 'domain' && v !== UNKNOWN && v !== NO_DOMAIN ? [v] : undefined;
+      chips.push({ key: `${id}=${v}`, text, ...(swatches && { swatches }), group: id });
     }
   }
   if (f.includeRulesText) chips.push({ key: 'rules', text: 'Rules text', group: 'rules' });

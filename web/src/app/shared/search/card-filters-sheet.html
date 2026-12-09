@@ -151,6 +151,9 @@
           @if (isOn(g.id, o.value)) {
             <app-icon name="check" />
           }
+          @if (g.id === 'domain') {
+            <app-domain-swatch class="swatch" [domain]="o.value" />
+          }
           {{ o.label }}
         </button>
       }

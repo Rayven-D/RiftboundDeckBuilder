@@ -120,6 +120,13 @@
     font-size: 16px;
   }
 
+  // SEARCH-056 (f), AC 16d: a 1 px ring in the label colour, so the swatch holds 3:1 on the accent fill of a
+  // selected option too (the fill itself is the same selected or not). Label colour: text on raised, accent-contrast on accent.
+  // Only a coloured swatch gets it: No domain and Unknown keep their space with nothing drawn (SEARCH-056 (c)).
+  .swatch.has-color {
+    box-shadow: 0 0 0 1px currentColor;
+  }
+
   // Selected: accent fill plus the check mark, so it is never colour alone (brief A3, A8).
   &.opt--on,
   &.mode--on {

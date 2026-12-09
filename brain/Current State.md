@@ -45,7 +45,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-011 [[Keyword Explanations]] | 0.2.4 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.12 draft | no Unknown in Energy / Power / Might, centred number buttons (RJ 2026-12-09, H-974 / H-975); shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
+| SPEC-014 [[Card Search and Filters]] | 0.4.14 draft | no Unknown in Energy / Power / Might, centred number buttons (RJ 2026-12-09, H-974 / H-975); shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name"); Domain options and chips get a colour swatch (RJ 2026-12-09: "Color swatches only"; colours *default, proposed*, H-965) |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.2.1 draft | details Card facts follow OWN-014a (H-979); Add cards overlay "Add 1" / "Remove 1", ×N badge, save on every tap (RJ 2026-12-09, builder H-978); Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |

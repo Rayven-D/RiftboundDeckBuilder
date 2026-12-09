@@ -205,7 +205,12 @@
                           <app-icon name="check" />
                         }
                       </span>
-                      <span class="row-label">{{ o.label }}</span>
+                      <span class="row-label">
+                        @if (g.id === 'domain') {
+                          <app-domain-swatch [domain]="o.value" />
+                        }
+                        {{ o.label }}
+                      </span>
                       <span class="row-count">{{ o.count }}</span>
                     </button>
                   }
@@ -232,6 +237,11 @@
           [attr.aria-label]="'Remove filter: ' + c.text"
           (click)="remove(c, i)"
         >
+          @for (d of c.swatches ?? []; track $index) {
+            @if (hasSwatch(d)) {
+              <app-domain-swatch [domain]="d" />
+            }
+          }
           <span>{{ c.text }}</span><app-icon name="close" />
         </button>
       }
