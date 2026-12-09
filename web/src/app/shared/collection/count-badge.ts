@@ -7,11 +7,11 @@ import { copiesText } from './collection-view';
  * (2, RJ decision 3; the editor shows it from 1, DECK-125). The visible `×N` is hidden from assistive technology;
  * outside a tile that already names the count, set `announce` to add a visually hidden "3 copies".
  *
- * COLL-125 (H-1200, RJ 2026-12-09: "bottom middle", "slightly bigger"; numbers *default, proposed*): centred at the
- * bottom of the art, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
+ * COLL-125 (H-1200, RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; numbers *default,
+ * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
  * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
- * the art's bottom edge). Centred with `inset-inline: 0` and auto margins, never a transform, so the editor's count-up
- * bump (scale, `bump`) keeps it centred while it plays (COLL-125 (e)).
+ * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
+ * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
  */
 @Component({
   selector: 'app-count-badge',
@@ -29,16 +29,14 @@ import { copiesText } from './collection-view';
     }
     .badge {
       position: absolute;
-      inset-inline: 0;
+      right: var(--space-1);
       bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
       z-index: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: max-content;
       height: 24px;
       min-width: 32px;
-      margin-inline: auto;
       padding: 0 var(--space-1);
       border: 1px solid var(--color-border-strong);
       border-radius: var(--radius-sm);

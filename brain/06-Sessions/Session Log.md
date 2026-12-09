@@ -7,10 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
-## 2026-12-09: H-1200 count badge to the bottom middle (builder, `loop/H-1200-count-badge-bottom`)
+## 2026-12-09: H-1200 count badge to the bottom (middle, then right) (builder, `loop/H-1200-count-badge-bottom`)
 
 - RJ: "move the card number count (x2 or more) to the bottom middle of each card since the current position covers the might ... make it slightly bigger". `app-count-badge` is now bottom middle, 24 px (26 px on phones), 14 px bold, on every host; the editor result uses the same component (`from` 1, `bump`). Hosts stack it 4 px above their bottom overlay via `--count-badge-lift` (Deck detail compact chip and editor "In deck" pill: 28 px); the Collection tile projects it into the deck / lock band so it sits 4 px above any band height ([[My Collection]] COLL-125, [[Collection Components]] §3).
 - Tests: `count-badge.spec.ts`, `editor-result.spec.ts`, `web/e2e/count-badge-h1200.e2e.ts` on the real card snapshot (`web/e2e/real-cards.ts`). Before / after shots in `04-UI/screenshots/H-1200/`. On real art the badge covers the end of the flavour line and the middle of the printed footer (artist credit) on portrait cards; on battlefields it sits on the letterbox bar.
+- RJ saw it and said "Move it to the bottom right" (SPEC-007 0.25.1): the badge now sits with its right edge 4 px in (`right: var(--space-1)`); size, lift and bump unchanged. On real art it covers the right end of the printed footer (the © line and the tail of the artist credit); over a band or chip it covers the right end of the last rules / flavour line; on battlefields it is on the letterbox bar. After shots regenerated.
 
 ## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
 

@@ -39,7 +39,7 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
  *
  * H-789 (Brief H-786 §3.1, §3.5): DECK-146 an "In deck" badge (accent pill with a check, bottom-left of the art, a
  * badge and not a ribbon, apart from `×n`) while the draft holds the card (H-1200: `×n` is the shared `app-count-badge`, at the
- * bottom middle stacked above the pill, COLL-125); DECK-147 at 40rem and below the compact
+ * bottom right stacked above the pill, COLL-125); DECK-147 at 40rem and below the compact
  * tile: art with its badges and a full-width 44 px icon-only Add, no name or ownership line.
  */
 @Component({
@@ -51,7 +51,7 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
       <span class="art">
         <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
         @if (r.inDeck > 0) {
-          <!-- DECK-125 / COLL-125: the shared ×n badge, from 1 copy, bottom middle stacked above the pill (DECK-146). -->
+          <!-- DECK-125 / COLL-125: the shared ×n badge, from 1 copy, bottom right stacked above the pill (DECK-146). -->
           <app-count-badge [count]="r.inDeck" [from]="1" [bump]="bump()" />
           <!-- DECK-146: appears and goes with the draft, no animation. -->
           <span class="in-deck" aria-hidden="true"><app-icon name="check" />In deck</span>

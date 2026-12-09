@@ -1,5 +1,5 @@
 /**
- * H-1200 (RJ 2026-12-09: "bottom middle", "slightly bigger"; SPEC-007 COLL-125 / AC 58, SPEC-005 OWN-040 / OWN-158 /
+ * H-1200 (RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; SPEC-007 COLL-125 / AC 58, SPEC-005 OWN-040 / OWN-158 /
  * AC 90, SPEC-006 DECK-125 / DECK-146 / DECK-147 / AC 67): the `×N` copy-count badge on every host, measured in a real
  * browser (jsdom has no layout) on the REAL card snapshot (`real-cards.ts`), so portrait and battlefield art both show.
  * Measured values are logged. Sizes are COLL-125's *default, proposed* numbers.
@@ -87,13 +87,12 @@ function measure(tile: Locator, artSel: string, overlaySels: Record<string, stri
 
 const intersects = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
 
-/** COLL-125 (a)–(d): centred (±1 px), inside the art, in its lower half, the size, 4 px above `lift`, no overlap. */
+/** COLL-125 (a)–(d): right edge 4 px in from the art's (±1 px), inside the art, in its lower half, the size, 4 px above `lift`, no overlap. */
 function expectPlaced(m: Measure, opts: { height: number; lift: number }, label: string): void {
   console.log(label, JSON.stringify(m));
   const width = m.art.right - m.art.left;
   const artHeight = m.art.top - m.art.bottom;
-  const centre = (m.badge.left + m.badge.right) / 2;
-  expect(Math.abs(centre - width / 2), `${label}: centred`).toBeLessThanOrEqual(1);
+  expect(Math.abs(width - m.badge.right - 4), `${label}: right edge 4 px in`).toBeLessThanOrEqual(1);
   expect(Math.round(m.badge.top - m.badge.bottom), `${label}: height`).toBe(opts.height);
   expect(m.badge.right - m.badge.left, `${label}: min width`).toBeGreaterThanOrEqual(32 - 0.5);
   expect(Math.abs(m.badge.bottom - (opts.lift + 4)), `${label}: bottom offset`).toBeLessThanOrEqual(0.6);
@@ -105,7 +104,7 @@ function expectPlaced(m: Measure, opts: { height: number; lift: number }, label:
   for (const [name, o] of Object.entries(m.overlays)) expect(intersects(m.badge, o), `${label}: badge vs ${name}`).toBe(false);
 }
 
-test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 58: Collection ×N at the bottom middle, 24 px (26 px on phones), 4 px above the art or the deck band, on portrait and battlefield art, clear of every overlay', async ({ page }) => {
+test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 58: Collection ×N at the bottom right, 24 px (26 px on phones), 4 px above the art or the deck band, on portrait and battlefield art, clear of every overlay', async ({ page }) => {
   test.setTimeout(180_000);
   const overlays = { band: '.band', check: '.check', hidden: '.hidden-dot' };
   for (const [size, height] of [[DESKTOP, 24], [PHONE, 26], [NARROW, 26]] as const) {
@@ -188,7 +187,7 @@ test('COLL-125 (b) / SPEC-007 AC 58: on the styleguide sample tiles the badge st
   expect(checked).toBeGreaterThan(0);
 });
 
-test('OWN-040 / OWN-158 / SPEC-005 AC 90: Deck detail ×N at the bottom middle, 28 px up over the compact chip on phones (chip unmoved, ban label clear), 4 px up at 1440 with nothing at the top right', async ({ page }) => {
+test('OWN-040 / OWN-158 / SPEC-005 AC 90: Deck detail ×N at the bottom right, 28 px up over the compact chip on phones (chip unmoved, ban label clear), 4 px up at 1440 with nothing at the top right', async ({ page }) => {
   test.setTimeout(180_000);
   const deck = seed.decks.find((d) => d.name === 'Draven Midrange')!;
   const overlays = { chip: '.compact-chip', ban: '.compact-ban' };
@@ -212,7 +211,7 @@ test('OWN-040 / OWN-158 / SPEC-005 AC 90: Deck detail ×N at the bottom middle, 
   }
 });
 
-test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n from 1 copy at the bottom middle, 28 px up over the "In deck" pill (pill unmoved), inside the art above Add, and the bump keeps it centred', async ({ page }) => {
+test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n from 1 copy at the bottom right, 28 px up over the "In deck" pill (pill unmoved), inside the art above Add, and the bump plays in place inside the art', async ({ page }) => {
   test.setTimeout(180_000);
   const deck = seed.decks.find((d) => d.name === 'Draven Midrange')!;
   const card = deck.main[0];
@@ -239,9 +238,10 @@ test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n f
     // AC 67: a press on Add bumps the count; sample the badge every frame while the scale runs.
     const samples = result.evaluate(
       (li) =>
-        new Promise<{ maxOff: number; maxScale: number; text: string }>((done) => {
+        new Promise<{ maxOff: number; maxScale: number; minInset: number; text: string }>((done) => {
           const art = li.querySelector('.art')!;
           let maxOff = 0;
+          let minInset = Infinity;
           let maxScale = 1;
           const start = performance.now();
           const tick = () => {
@@ -249,11 +249,13 @@ test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n f
             if (b) {
               const a = art.getBoundingClientRect();
               const r = b.getBoundingClientRect();
-              maxOff = Math.max(maxOff, Math.abs((r.left + r.right) / 2 - (a.left + a.right) / 2));
+              // The scale grows from the centre: the centre stays put and the right edge stays inside the art.
+              maxOff = Math.max(maxOff, Math.abs((r.left + r.right) / 2 - (a.right - 4 - (b as HTMLElement).offsetWidth / 2)));
+              minInset = Math.min(minInset, a.right - r.right);
               maxScale = Math.max(maxScale, r.height / (b as HTMLElement).offsetHeight);
             }
             if (performance.now() - start < 600) requestAnimationFrame(tick);
-            else done({ maxOff, maxScale, text: b?.textContent?.trim() ?? '' });
+            else done({ maxOff, maxScale, minInset, text: b?.textContent?.trim() ?? '' });
           };
           requestAnimationFrame(tick);
         }),
@@ -264,6 +266,7 @@ test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n f
     expect(s.text).toBe(`×${card.qty + 1}`);
     expect(s.maxScale).toBeGreaterThan(1.05);
     expect(s.maxOff).toBeLessThanOrEqual(1);
+    expect(s.minInset).toBeGreaterThan(0);
     // AC 67: a card at 0 in the draft shows no pill and no badge; at 1 the pill and ×1 show together (28 px up).
     const inDeck = new Set([...deck.main, ...deck.sideboard, ...deck.battlefields, ...deck.runes].map((c) => c.cardKey));
     const other = Object.values(seed.catalog.cards).find((c) => c.category === 'unit' && !inDeck.has(c.cardKey))!;

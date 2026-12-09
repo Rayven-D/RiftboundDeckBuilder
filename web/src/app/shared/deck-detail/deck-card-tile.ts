@@ -161,7 +161,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
     }
     /* OWN-158 (R-03; Brief H-786 §3.1): at 40rem and below the tile is compact: the art with the ban label (top left)
        and the short ownership chip (bottom left), each 20 px at 12 px text, 4 px in from the art's edge, and ×N at the
-       bottom middle stacked above the chip (COLL-125, H-1200); no name, type or deck-total line (all in the accessible
+       bottom right stacked above the chip (COLL-125, H-1200); no name, type or deck-total line (all in the accessible
        name and the card sheet). */
     .compact {
       display: none;

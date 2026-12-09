@@ -13,7 +13,7 @@ import { type DeckBand, deckBandText } from './places-view';
 
 /**
  * One Collection tile = one entry (brief §4; Collection Components §5): image only, always full
- * color, `×N` badge for this printing (bottom middle, stacked above the band: COLL-125), card-level lock band. The host is the list item; the
+ * color, `×N` badge for this printing (bottom right, stacked above the band: COLL-125), card-level lock band. The host is the list item; the
  * button inside carries the accessible name and opens the card dialog.
  */
 @Component({
@@ -50,7 +50,7 @@ import { type DeckBand, deckBandText } from './places-view';
           decorative
         />
         @if (!bandShown()) {
-          <!-- COLL-125: bottom middle of the art; with a band it is projected into the band and stacks above it. -->
+          <!-- COLL-125: bottom right of the art; with a band it is projected into the band and stacks above it. -->
           <app-count-badge [count]="tile().count" />
         }
         @if (hiddenFromFriends() && !selecting()) {

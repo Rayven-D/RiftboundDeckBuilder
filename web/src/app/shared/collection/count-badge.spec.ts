@@ -1,5 +1,5 @@
 /**
- * H-1200 (RJ 2026-12-09: "bottom middle", "slightly bigger"): the one `×N` copy-count badge (SPEC-007 COLL-125) and
+ * H-1200 (RJ 2026-12-09: "slightly bigger", "Move it to the bottom right"): the one `×N` copy-count badge (SPEC-007 COLL-125) and
  * how each host stacks it above its bottom overlay. jsdom has no layout, so this checks the component, its rule and
  * the DOM each host builds; the measured place and size on real card art are in e2e/count-badge-h1200.e2e.ts.
  */
@@ -111,10 +111,10 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 58: the rule is bottom middle (auto margins, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
+  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 58: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
     const badge = rule('.badge');
-    expect(badge).toContain('inset-inline: 0');
-    expect(badge).toContain('margin-inline: auto');
+    expect(badge).toContain('right: var(--space-1)');
+    expect(badge).not.toMatch(/inset-inline|margin-inline|\bleft:/);
     expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))');
     expect(badge).toContain('height: 24px');
     expect(badge).toContain('min-width: 32px');
@@ -122,9 +122,9 @@ describe('CountBadge (COLL-125)', () => {
     expect(badge).toContain('font-weight: 700');
     expect(badge).toContain('font-variant-numeric: tabular-nums');
     expect(badge).toContain('background: var(--color-surface-raised)');
-    expect(badge).not.toMatch(/\btop:|\bright:|transform/);
+    expect(badge).not.toMatch(/\btop:|transform/);
     expect(css().replace(/\s+/g, ' ')).toMatch(/max-width: 40rem\) \{ \.badge[^{]* \{ height: 26px;/);
-    // Only the keyframes scale it, so the centring (auto margins) holds while the bump plays.
+    // Only the keyframes scale it, so the bottom-right placement holds while the bump plays.
     expect(css().match(/transform:/g)).toHaveLength(1);
     expect(css()).toMatch(/transform: scale\(1\.15\)/);
     // COLL-125 (d): forced colours unchanged.
