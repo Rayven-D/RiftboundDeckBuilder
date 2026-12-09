@@ -37,6 +37,12 @@
 // The bar sticks to the dialog's / sheet's own top, not under the page header (as the editor's sheet).
 app-card-search {
   top: 0;
+
+  // H-1002 (RJ 2026-12-09): in the phone sheet the body's top padding (--space-2) would leave a band between the head
+  // and the stuck bar that results scroll through; stick flush under the head instead (the rest gap is unchanged).
+  @media #{sheet.$phone} {
+    top: calc(var(--space-2) * -1);
+  }
 }
 
 .results {
