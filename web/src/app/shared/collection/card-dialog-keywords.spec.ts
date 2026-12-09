@@ -26,7 +26,7 @@ const alpha: KeywordEntry = {
 function detail(keywords: string[] | null, category = 'unit', cardText = ''): CardDetail {
   return {
     tile: { standIn: false, thumbnailUrl: null, fullUrl: null },
-    card: { name: 'Test Card', card: { category, keywords, text: cardText } },
+    card: { name: 'Test Card', card: { category, isChampionUnit: null, domains: [], stats: { energy: null, might: null, cost: null, power: null }, keywords, text: cardText } },
     printingLine: 'OGN-001 · 1 copy',
     excludedLine: null,
     details: null,
@@ -100,7 +100,10 @@ describe('SPEC-011 card dialog Keywords section (KW-050…056)', () => {
 
   it('AC 16 / KW-004: card text is never shown as a keyword definition', () => {
     const el = render(detail(['Gamma'], 'unit', '[Gamma] (Gamma reminder text.)'), withAlpha());
-    expect(text(el)).not.toContain('Gamma reminder text.');
+    // The rules text is shown verbatim in the Card block (COLL-103 (i), H-980), never as a keyword definition.
+    const outsideCard = [...el.querySelectorAll('.info > :not(app-card-facts)')].map(text).join(' ');
+    expect(outsideCard).not.toContain('Gamma reminder text.');
+    expect(el.querySelector('app-keyword-list')).toBeNull();
     expect(headings(el)).not.toContain('Keywords');
   });
 

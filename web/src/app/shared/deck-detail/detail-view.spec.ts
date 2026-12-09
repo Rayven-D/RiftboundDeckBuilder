@@ -2,6 +2,7 @@ import { computeDeckOwnership, computeSharedPool } from '../../core/decks';
 import { lock, makeCatalog, makeDeck, makeInput, makeTag, printingIdOf } from '../../core/decks/engine-fixtures';
 import type { BanListFile, DeckOwnershipView, TournamentDeckSource, UserDeck } from '../../core/decks';
 import { deckSource } from '../import/deck-import';
+import { cardFacts } from '../card-facts/card-facts';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_OWNED, detailDeck, detailView } from './detail-fixtures';
 import {
   allocationLine,
@@ -9,7 +10,6 @@ import {
   banText,
   breakdownLines,
   cardAccessibleName,
-  cardFacts,
   cardsLine,
   copiesLine,
   deckCards,
@@ -244,11 +244,11 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(banText({ status: 'not-banned' })).toBeNull();
     });
 
-    it('OWN-112 (g) / OWN-060: card facts; null domains read "Domains: Unknown", no stats omitted', () => {
-      expect(cardFacts(card('main', 'lightning rush'))).toEqual({ typeLine: 'Spell · Spell', domains: 'Domains: Unknown', stats: null, text: '' });
+    it('OWN-112 (g) / OWN-014a / OWN-060: card facts; null domains read "Domain: Unknown", domains [] "Domain: None"', () => {
       const c = card('main', 'lightning rush');
-      const facts = cardFacts({ ...c, card: { ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } } });
-      expect(facts).toMatchObject({ domains: 'No domain', stats: 'Energy 2 · Power 1' });
+      expect(cardFacts(c.card!).lines).toEqual(['Card Type: Spell', 'Domain: Unknown']);
+      const facts = cardFacts({ ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } });
+      expect(facts.lines).toEqual(['Card Type: Spell', 'Domain: None', 'Energy: 2 | Power: 1']);
     });
   });
 

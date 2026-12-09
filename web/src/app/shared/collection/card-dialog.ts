@@ -16,6 +16,7 @@ import type { PlaceRef } from '../../core/copies/types';
 import { type CardPlaceDetail, NO_DECKS_NEED } from './places-view';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardArt } from '../deck/card-art';
+import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
 import { cardKeywords } from '../../core/cards/keywords';
@@ -88,7 +89,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet],
+  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection],
   template: `
     @if (detail(); as d) {
       <div
@@ -244,6 +245,9 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (d.excludedLine) {
             <p class="muted">{{ d.excludedLine }}</p>
           }
+          <!-- COLL-103 (i) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows (place: after the
+               printing lines, before the places and Keywords; *default, proposed*). -->
+          <app-card-facts class="section card-facts" [card]="d.card.card" />
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
               <section class="section">

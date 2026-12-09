@@ -89,20 +89,53 @@ export function noticeClearance(surface: DOMRect, notices: DOMRect[]): number | 
 export function placeNotices(doc: Document): void {
   const dialog = topDialog(doc);
   if (dialog?.classList.contains('mdc-dialog--opening')) return;
-  doc.querySelectorAll<HTMLElement>(`.${NOTICE_CLEAR_CLASS}`).forEach((w) => {
-    w.classList.remove(NOTICE_CLEAR_CLASS);
-    w.style.removeProperty(NOTICE_CLEAR_VAR);
-  });
   const wrapper = dialog?.closest<HTMLElement>('.cdk-global-overlay-wrapper');
-  if (!dialog || !wrapper || isPhone(doc)) return;
-  const notices = Array.from(doc.querySelectorAll('mat-snack-bar-container'))
-    .map((n) => n.getBoundingClientRect())
-    .filter((r) => r.height > 0);
-  const surface = (dialog.querySelector('.mat-mdc-dialog-surface') ?? dialog).getBoundingClientRect();
-  const y = noticeClearance(surface, notices);
-  if (y === null) return;
-  wrapper.style.setProperty(NOTICE_CLEAR_VAR, `${Math.ceil(y)}px`);
-  wrapper.classList.add(NOTICE_CLEAR_CLASS);
+  const roomed = Array.from(doc.querySelectorAll<HTMLElement>(`.${NOTICE_CLEAR_CLASS}`));
+  withoutTransitions([...new Set([...roomed, ...(wrapper ? [wrapper] : [])])], () => {
+    roomed.forEach((w) => {
+      w.classList.remove(NOTICE_CLEAR_CLASS);
+      w.style.removeProperty(NOTICE_CLEAR_VAR);
+    });
+    if (!dialog || !wrapper || isPhone(doc)) return;
+    const notices = Array.from(doc.querySelectorAll('mat-snack-bar-container'))
+      .map((n) => n.getBoundingClientRect())
+      .filter((r) => r.height > 0);
+    const surface = (dialog.querySelector('.mat-mdc-dialog-surface') ?? dialog).getBoundingClientRect();
+    const y = noticeClearance(surface, notices);
+    if (y === null) return;
+    wrapper.style.setProperty(NOTICE_CLEAR_VAR, `${Math.ceil(y)}px`);
+    wrapper.classList.add(NOTICE_CLEAR_CLASS);
+  });
+}
+
+/**
+ * H-982 / SYNC-161 (c): the room is made with no transition. Under reduced motion the global rule in styles.scss gives
+ * every element a 0.01ms transition (the default `transition-property` is `all`), so taking the room away to measure
+ * started a transition on the wrapper's padding and the pane's max-height: the measurement read the old box (so the
+ * room flipped on and off) and each transition's `transitionend` called `placeNotices` again, making the dialog jump
+ * about 85 px up and down for as long as a notice showed. The wrapper, its pane and the dialog container (which
+ * inherits the max-height) change with no transition while the class is toggled; the style is flushed before the
+ * transitions are given back, so nothing starts afterwards either.
+ */
+function withoutTransitions(wrappers: readonly HTMLElement[], change: () => void): void {
+  const els = wrappers.flatMap((w) => [w, ...Array.from(w.querySelectorAll<HTMLElement>(':scope > .cdk-overlay-pane, mat-dialog-container'))]);
+  const before = els.map((e) => e.style.getPropertyValue('transition'));
+  els.forEach((e) => e.style.setProperty('transition', 'none'));
+  try {
+    change();
+  } finally {
+    if (els.length) void els[0].getBoundingClientRect(); // flush the new style while transitions are off
+    els.forEach((e, i) => (before[i] ? e.style.setProperty('transition', before[i]) : e.style.removeProperty('transition')));
+  }
+}
+
+/** H-982: the properties the room changes (styles.scss `.notice-clear`); their transitions never re-measure. */
+const ROOM_PROPERTIES = new Set(['padding-top', 'max-height']);
+
+/** H-982: a `transitionend` that NoticeLayer's own room caused (not a motion of the dialog), so it is not a cue to place. */
+export function isRoomTransition(e: Event): boolean {
+  const name = (e as Partial<TransitionEvent>).propertyName;
+  return e.type === 'transitionend' && typeof name === 'string' && ROOM_PROPERTIES.has(name);
 }
 
 function isPhone(doc: Document): boolean {
@@ -143,7 +176,7 @@ export class NoticeLayer {
     const settled = (e: Event) => {
       const t = e.target;
       const top = topDialog(doc);
-      if (!(t instanceof Element) || !top) return;
+      if (!(t instanceof Element) || !top || isRoomTransition(e)) return;
       if (t.closest('mat-snack-bar-container') || t.contains(top) || (top.contains(t) && DIALOG_HEAD.some((sel) => t.matches(sel) || t.querySelector(sel)))) place();
     };
     view?.addEventListener('resize', place);

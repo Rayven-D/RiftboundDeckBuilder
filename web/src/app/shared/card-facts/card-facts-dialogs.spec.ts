@@ -1,0 +1,233 @@
+/**
+ * H-980 (RJ 2026-12-09, H-979 / H-981: "Keep it consistent between every card dialog"): every card dialog renders the
+ * one SPEC-005 OWN-014a Card block: the Deck detail card content (OWN-112 (g)), the deck editor card sheet (SPEC-006
+ * DECK-149), the Wishlist details (SPEC-016 WISH-033 (g)) and the Collection card dialog (SPEC-007 COLL-103 (i)).
+ */
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
+import type { CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
+import type { WishlistEntryView } from '../../core/wishlist/types';
+import { CardDialog, type CardDialogData } from '../collection/card-dialog';
+import type { CardDetail } from '../collection/collection-view';
+import { DeckCardContent } from '../deck-detail/deck-card-content';
+import { detailDeck, detailView } from '../deck-detail/detail-fixtures';
+import { EditorCardDialog, type EditorCardData } from '../deck-editor/editor-sheets';
+import { WishlistDetails } from '../wishlist/wishlist-details';
+import type { CardFactsInput } from './card-facts';
+import { BODY_SPELL, KAISA, factsCard } from './card-facts-fixtures';
+
+const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** The Card block's lines, rules text last. */
+function factLines(root: HTMLElement): string[] {
+  const block = root.querySelector('app-card-facts');
+  if (!block) return [];
+  return Array.from(block.querySelectorAll('p')).map(text);
+}
+
+function playable(f: CardFactsInput, name = 'Test Card'): PlayableCard {
+  return {
+    cardKey: 'test card',
+    name,
+    type: 'Spell',
+    championTag: null,
+    isSignature: null,
+    isPreview: null,
+    keywords: [],
+    tags: [],
+    flavorText: null,
+    printingIds: ['OGN-001'],
+    defaultPrintingId: 'OGN-001',
+    ...f,
+  };
+}
+
+const dialogRef = () => ({
+  close: () => undefined,
+  disableClose: false,
+  backdropClick: () => new Subject<MouseEvent>(),
+  keydownEvents: () => new Subject<KeyboardEvent>(),
+  afterClosed: () => new Subject<unknown>(),
+});
+
+function renderDeckView(f: CardFactsInput): HTMLElement {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const card = detailView(detailDeck()).sections.flatMap((s) => s.cards)[0];
+  const fixture = TestBed.createComponent(DeckCardContent);
+  fixture.componentRef.setInput('card', { ...card, card: { ...card.card!, ...f } });
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+function renderEditor(f: CardFactsInput): HTMLElement {
+  const data: EditorCardData = {
+    cardKey: 'test card',
+    card: () => playable(f),
+    name: () => 'Test Card',
+    imageUrl: () => null,
+    inZones: () => [],
+    addable: () => [],
+    setQty: () => undefined,
+    addTo: () => undefined,
+  };
+  TestBed.configureTestingModule({
+    imports: [EditorCardDialog],
+    providers: [
+      { provide: MAT_DIALOG_DATA, useValue: data },
+      { provide: MatDialogRef, useValue: dialogRef() },
+    ],
+  });
+  const fixture = TestBed.createComponent(EditorCardDialog);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+function renderCollection(f: CardFactsInput): HTMLElement {
+  const d = {
+    tile: { standIn: false, thumbnailUrl: null, fullUrl: null, cardKey: 'test card' },
+    card: { name: 'Test Card', card: playable(f) },
+    printingLine: 'OGN-001 · 1 copy',
+    excludedLine: null,
+    details: 'Origins (OGN) · #001 · Common',
+    ownedHeading: null,
+    printings: [],
+    lockedIn: [],
+    couldFit: [],
+    couldFitEmpty: 'None of your decks use this card.',
+    decksUnreadable: false,
+    ban: null,
+  } as unknown as CardDetail;
+  const data: CardDialogData = { entryId: 'e1', detail: () => d, neighbour: () => null, stepping: false };
+  TestBed.configureTestingModule({
+    imports: [CardDialog],
+    providers: [
+      provideRouter([]),
+      { provide: MAT_DIALOG_DATA, useValue: data },
+      { provide: MatDialogRef, useValue: dialogRef() },
+    ],
+  });
+  const fixture = TestBed.createComponent(CardDialog);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+function renderWishlist(f: CardFactsInput, name = 'Ion Arc'): HTMLElement {
+  const printing: Printing = {
+    printingId: 'OGN-001',
+    cardKey: 'test card',
+    setCode: 'OGN',
+    collectorNumber: '001',
+    publicCode: 'OGN-001',
+    rarity: null,
+    variant: { kind: 'base', label: null, evidence: null },
+    art: { thumbnailUrl: null, fullUrl: null, artist: null },
+  };
+  const catalog: CollectionCatalogView = {
+    catalogVersion: 't',
+    sets: [{ code: 'OGN', name: 'Origins', setOrder: 0, releaseStatus: null, printingCount: 1 }],
+    cards: { 'test card': playable(f, name) },
+    printings: { 'OGN-001': printing },
+  };
+  const view: WishlistEntryView = {
+    entry: {
+      id: 'w_000001',
+      cardKey: 'test card',
+      printingId: 'OGN-001',
+      anyPrinting: true,
+      want: 1,
+      fromDecks: {},
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    },
+    cardName: name,
+    printingLabel: 'OGN-001',
+    imageUrl: null,
+    deckLinked: false,
+    neededFor: [],
+    chipText: null,
+    owned: 0,
+    ownedThisPrinting: null,
+    places: null,
+    ban: { status: 'not-banned' },
+  };
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(WishlistDetails);
+  fixture.componentRef.setInput('view', view);
+  fixture.componentRef.setInput('catalog', catalog);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+const BODY_LINES = ['Card Type: Spell', 'Domain: Body', 'Energy: 1 | Power: 2 Body', 'Deal 2 to a unit.'];
+const KAISA_LINES = ['Card Type: Champion Unit', 'Domain: Fury', 'Energy: 4 | Power: 1 Fury', 'Might: 4'];
+
+function expectClean(el: HTMLElement): void {
+  const block = text(el.querySelector('app-card-facts'));
+  expect(block).not.toContain('·');
+  expect(block).not.toContain('Cost');
+  expect(block).not.toMatch(/\bbody\b/);
+}
+
+describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
+  it('OWN-112 (g) / OWN-014a / AC 90: the Deck detail card dialog shows the Card block, one Label: value line each, then the rules text', () => {
+    const el = renderDeckView(BODY_SPELL);
+    expect(text(el.querySelector('app-card-facts h3'))).toBe('Card');
+    expect(factLines(el)).toEqual(BODY_LINES);
+    expectClean(el);
+  });
+
+  it("OWN-112 (g) / AC 90: Kai'Sa, Survivor in the Deck detail card dialog", () => {
+    expect(factLines(renderDeckView(KAISA))).toEqual(KAISA_LINES);
+  });
+
+  it('OWN-060 / AC 10: domains null and category unknown read "Card Type: Unknown", "Domain: Unknown", no Might line', () => {
+    const el = renderDeckView(factsCard({ category: 'unknown', domains: null }));
+    expect(factLines(el)).toEqual(['Card Type: Unknown', 'Domain: Unknown']);
+  });
+
+  it('DECK-149 / AC 67: the editor card sheet shows the OWN-014a lines; no Domains dt/dd, no bare "Power 2", no Cost, no "·"', () => {
+    const el = renderEditor(BODY_SPELL);
+    expect(factLines(el)).toEqual(BODY_LINES);
+    expect(el.querySelector('dl, dt, dd')).toBeNull();
+    expect(text(el)).not.toContain('Domains');
+    expect(text(el)).not.toMatch(/Power 2/);
+    expectClean(el);
+    TestBed.resetTestingModule();
+    expect(factLines(renderEditor(KAISA))).toEqual(KAISA_LINES);
+  });
+
+  it('WISH-033 (g) / AC 15: the Wishlist details show the OWN-014a Card lines (Ion Arc: Spell, Fury, Energy 2 | Power 1 Fury)', () => {
+    const ion = factsCard({ domains: ['fury'], stats: { energy: 2, power: 1 } });
+    const el = renderWishlist(ion);
+    expect(factLines(el)).toEqual(['Card Type: Spell', 'Domain: Fury', 'Energy: 2 | Power: 1 Fury']);
+    // In order: after "You own", before Remove from wishlist (WISH-033 (f), (g), (h)).
+    const all = text(el);
+    expect(all.indexOf("You don't own any yet")).toBeLessThan(all.indexOf('Card Type: Spell'));
+    expect(all.indexOf('Card Type: Spell')).toBeLessThan(all.indexOf('Remove from wishlist'));
+    TestBed.resetTestingModule();
+    expect(factLines(renderWishlist(BODY_SPELL))).toEqual(BODY_LINES);
+  });
+
+  it('COLL-103 (i) / AC 61: the Collection dialog has a Card section with the same lines the deck view shows, after the entry details', () => {
+    const body = factsCard({ category: 'unit', isChampionUnit: true, domains: ['body'], stats: { energy: 3, power: 1, might: 4 }, text: 'Rules.' });
+    const el = renderCollection(body);
+    const lines = factLines(el);
+    expect(text(el.querySelector('app-card-facts h3'))).toBe('Card');
+    expect(lines).toEqual(['Card Type: Champion Unit', 'Domain: Body', 'Energy: 3 | Power: 1 Body', 'Might: 4', 'Rules.']);
+    const all = text(el);
+    expect(all.indexOf('Origins (OGN) · #001 · Common')).toBeLessThan(all.indexOf('Card Type: Champion Unit'));
+    TestBed.resetTestingModule();
+    expect(factLines(renderDeckView(body))).toEqual(lines);
+  });
+
+  it('H-980: the four dialogs render the Body spell identically', () => {
+    const results: string[][] = [];
+    for (const render of [renderDeckView, renderEditor, renderWishlist, renderCollection]) {
+      results.push(factLines(render(BODY_SPELL)));
+      TestBed.resetTestingModule();
+    }
+    for (const r of results) expect(r).toEqual(BODY_LINES);
+  });
+});

@@ -224,17 +224,27 @@ test.describe('phone 390, touch', () => {
   }
 });
 
-test('Note H-977 AC 9 / WISH-085: reduced motion: no fade or transition on reveal, split or merge', async ({ page, context }) => {
+test('Note H-977 AC 9 / WISH-085 / H-982 / SYNC-161 (c): reduced motion: no fade or transition on reveal, split or merge; the dialog holds still with a notice showing', async ({ page, context }) => {
   await blockFirebase(context);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   const dlg = await openAdd(page);
   const first = dlg.locator('li.result').nth(0);
-  // Keyboard (focus reveals it): a hover would wait for the dialog to hold still, which it doesn't under reduced
-  // motion while a notice enters (seen before H-978 too; board row H-982).
-  await first.locator('button.half--add').focus();
-  await page.keyboard.press('Enter');
+  // Mouse: the hover reveal (H-982 fixed the dialog jumping under reduced motion while a notice shows, which kept
+  // hover() from settling).
+  await first.locator('.face').hover();
+  await first.locator('button.half--add').click();
   await expect(first.locator('button.half--remove')).toHaveCount(1);
+  // H-982 / SYNC-161 (c): with the notice of that tap showing, the dialog holds still (a result's box is the same over
+  // 2 s) and a hover on another result settles.
+  const second = dlg.locator('li.result').nth(1);
+  const boxAt = async () => (await second.boundingBox())!.y;
+  const y0 = await boxAt();
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(250);
+    expect(await boxAt()).toBe(y0);
+  }
+  await second.locator('.face').hover({ timeout: 5000 });
   const motion = await first.evaluate((li) => {
     const ms = (v: string) => Math.max(...v.split(',').map((t) => parseFloat(t) * (t.trim().endsWith('ms') ? 1 : 1000)));
     const s = (sel: string) => getComputedStyle(li.querySelector(sel)!);
