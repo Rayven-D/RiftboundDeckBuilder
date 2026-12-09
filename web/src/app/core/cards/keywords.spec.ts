@@ -354,6 +354,34 @@ describe('SPEC-011 the reminder index (KW-010 to KW-014)', () => {
   });
 });
 
+describe('SPEC-011 refresh (KW-060)', () => {
+  it('KW-060: a new snapshot re-derives the index: a new keyword appears, a changed reminder changes, a keyword whose last reminder disappears leaves', () => {
+    const tank = (text: string) => fx(text, { cardKey: 'tank card', name: 'Tank Card', printingIds: ['ZZZ-500/999'] });
+    const before = snap(
+      tank('[Tank] (I must be assigned combat damage first.)'),
+      fx('[Ganking] (I can move from battlefield to battlefield.)', { cardKey: 'ganker' }),
+      fx('Plain text, no keyword.', { cardKey: 'plain' }),
+    );
+    const after = snap(
+      tank('[Tank] (I must be assigned all combat damage first.)'),
+      fx('[Ganking] I can move.', { cardKey: 'ganker' }),
+      fx('[Hidden] (Hide now for [A].)', { cardKey: 'plain' }),
+    );
+    const view = (s: KeywordSnapshot) => buildReminderIndex(s).entries.map((e) => [e.keywordId, e.template]);
+    expect(view(before)).toEqual([
+      ['ganking', 'I can move from battlefield to battlefield.'],
+      ['tank', 'I must be assigned combat damage first.'],
+    ]);
+    expect(view(after)).toEqual([
+      ['hidden', 'Hide now for [A].'],
+      ['tank', 'I must be assigned all combat damage first.'],
+    ]);
+    // The new snapshot is the only input: the card's row follows it, and the leaving keyword is reported (KW-035).
+    expect(cardKeywords(after.cards![0], buildReminderIndex(after))[0].reminder).toBe('I must be assigned all combat damage first.');
+    expect(keywordReport(after)).toContainEqual(expect.objectContaining({ code: 'keyword-no-reminder', keywordId: 'ganking', reason: 'no-reminder-anywhere' }));
+  });
+});
+
 describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
   it('AC 6 / KW-031a / KW-052 / KW-002 / KW-035: Akali, Deadly Weapon shows only Empower; Empowered is hidden and reported; RJ’s sentence appears nowhere', () => {
     const rows = rowsOf(real('Akali, Deadly Weapon'));
