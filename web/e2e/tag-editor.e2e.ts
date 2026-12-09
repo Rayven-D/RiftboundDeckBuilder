@@ -93,7 +93,7 @@ async function openCollection(page: Page, width: number, url = '/collection'): P
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
 }
 
-test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
+test('COLL-125 COLL-126 COLL-129 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags beside Export CSV, Your tags dialog, create and name rules', async ({
   page,
   context,
 }) => {
@@ -154,10 +154,22 @@ test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags
 
   // A second tag, excluded from decks on creation: the row shows the marker with text (COLL-082, COLL-129 (d)).
   await name.fill('Collector');
-  await dialog.getByRole('switch', { name: 'Exclude from decks' }).first().click();
+  // COLL-082: the New tag toggle "Exclude from decks" carries the help text as its description.
+  const newSwitch = dialog.getByRole('switch', { name: 'Exclude from decks' }).first();
+  const help = "Cards with this tag stay in your collection but don't count as owned in your decks.";
+  await expect(dialog.getByText(help)).toBeVisible();
+  await expect(newSwitch).toHaveAccessibleDescription(help);
+  await expect(newSwitch).toHaveAttribute('aria-checked', 'false');
+  await newSwitch.click();
   await dialog.getByRole('button', { name: 'Create tag' }).click();
   const collector = dialog.locator('li.row', { hasText: 'Collector' });
   await expect(collector.getByText('Excluded from decks')).toBeVisible();
+  // COLL-082: the tag manager row has its own switch (on for Collector, off for Trade Binder); the marker is text and an
+  // icon, not colour alone, and only on the excluded tag.
+  await expect(collector.getByRole('switch', { name: 'Exclude from decks' })).toHaveAttribute('aria-checked', 'true');
+  const trade = dialog.locator('li.row', { hasText: 'Trade Binder' });
+  await expect(trade.getByRole('switch', { name: 'Exclude from decks' })).toHaveAttribute('aria-checked', 'false');
+  await expect(trade.getByText('Excluded from decks')).toHaveCount(0);
   // COLL-126 (b): sorted by key: Collector before Trade Binder.
   await expect(dialog.locator('li.row .tag-label')).toHaveText(['Collector', 'Trade Binder']);
   // AC 70: no merge, colour or bulk control.
@@ -184,7 +196,7 @@ test('COLL-125 COLL-126 COLL-129 AC 62, AC 63, AC 71 (H-1029, H-1037) 1440: Tags
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-127 COLL-128 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags section of the card dialog, type-ahead, create on the fly', async ({
+test('COLL-026 COLL-127 COLL-128 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags section of the card dialog, type-ahead, create on the fly', async ({
   page,
   context,
 }) => {
@@ -396,7 +408,7 @@ test('COLL-126 COLL-128 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   expect(realErrors(editorErrors)).toEqual([]);
 });
 
-test('COLL-125 COLL-127 AC 62 (H-1029, H-1037) 390: Tags icon button beside Export CSV; dialog with one Your tags heading and card Tags section on a phone', async ({
+test('COLL-125 COLL-127 COLL-082 AC 62 (H-1029, H-1037) 390: Tags icon button beside Export CSV; dialog with one Your tags heading and card Tags section on a phone', async ({
   page,
   context,
 }) => {
@@ -509,7 +521,7 @@ test('COLL-128 AC 72 (H-1029): a second tab follows without a reload; a failed s
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('COLL-125 (a), (b) AC 69 (H-1029): no tag editor on Wishlist, the deck editor, Deck detail, Decks, Home; no parameter opens it', async ({
+test('COLL-125 (a), (b) AC 69 / SPEC-015 COPY-044 (H-1029, H-1035): no tag editor on Wishlist, the deck editor, Deck detail, Decks, Home, the Move dialog or the folder dialogs; no parameter opens it', async ({
   page,
   context,
 }) => {
@@ -576,5 +588,22 @@ test('COLL-125 (a), (b) AC 69 (H-1029): no tag editor on Wishlist, the deck edit
   await expect(page.getByRole('dialog').last()).toBeVisible();
   await expect(page.getByRole('dialog').last().getByRole('combobox', { name: 'Add a tag' })).toHaveCount(0);
   await expect(page.getByRole('dialog').last().locator('app-card-tags')).toHaveCount(0);
+  await expect(page.getByRole('dialog').last().getByRole('switch', { name: 'Exclude from decks' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // COPY-044: the folder dialog (New folder in the places rail) has no tag control.
+  await page.getByRole('navigation', { name: 'Collection places' }).getByRole('button', { name: 'New folder' }).click();
+  const folder = page.getByRole('dialog');
+  await expect(folder.getByRole('heading', { name: 'New folder' })).toBeVisible();
+  await expect(folder.getByRole('combobox', { name: 'Add a tag' })).toHaveCount(0);
+  await expect(folder.getByRole('switch', { name: 'Exclude from decks' })).toHaveCount(0);
+  await expect(folder.getByText(/\btags?\b/i)).toHaveCount(0);
+  await expect(folder.locator('app-card-tags, app-tags-dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(realErrors(errors)).toEqual([]);
 });

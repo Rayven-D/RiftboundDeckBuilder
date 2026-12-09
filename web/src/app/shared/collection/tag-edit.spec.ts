@@ -177,7 +177,7 @@ describe('COLL-126 the Your tags dialog edits (H-1029)', () => {
 });
 
 describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
-  it('AC 64: assign to p:<OGN-012> only; the other printing has no tags; unassign leaves the collection alone', () => {
+  it('COLL-026 / AC 64: assign to p:<OGN-012> only; the other printing has no tags; unassign leaves the collection alone', () => {
     const stored = withTags([tag('t_trade1', 'Trade Binder')]);
     expect(tagSuggestions(stored, P12, 'tra').map((t) => t.label)).toEqual(['Trade Binder']);
     const r = assignTag(stored, P12, 't_trade1', NOW);
@@ -191,7 +191,7 @@ describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
     expect(off.ok && off.tags.assignments).toEqual({});
   });
 
-  it('AC 65: typed text creates the tag (flag off) and puts it on the target; the same key typed again is reused', () => {
+  it('COLL-026 / AC 65: typed text that matches no tag creates it (flag off) and puts it on the target; the same key typed again is reused', () => {
     const r = addTagByLabel(NO_TAGS, P07, 'Wishlist keeps', NOW, seqRandom());
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -201,6 +201,17 @@ describe('COLL-127 the card dialog Tags section edits (H-1029)', () => {
     expect(again.ok && again.tag.id).toBe(r.tag.id);
     expect(again.ok && again.tags.tags).toHaveLength(1);
     expect(again.ok && again.tags.assignments).toEqual({ [P07]: [r.tag.id], [P12A]: [r.tag.id] });
+  });
+
+  it('COLL-026: the type-ahead suggests existing tags by tag-key prefix (case and spaces folded), not by a word inside', () => {
+    const stored = withTags([tag('t_trade1', 'Trade Binder'), tag('t_coll01', 'Collector'), tag('t_bind01', 'Binder two')]);
+    expect(tagSuggestions(stored, P12, 'TRA').map((t) => t.label)).toEqual(['Trade Binder']);
+    expect(tagSuggestions(stored, P12, 'trade   b').map((t) => t.label)).toEqual(['Trade Binder']);
+    // "binder" is inside "trade binder" but only "binder two" starts with it.
+    expect(tagSuggestions(stored, P12, 'binder').map((t) => t.label)).toEqual(['Binder two']);
+    expect(tagSuggestions(stored, P12, 'zz')).toEqual([]);
+    // Empty text lists every tag not yet on the entry, sorted by key.
+    expect(tagSuggestions(stored, P12, '').map((t) => t.label)).toEqual(['Binder two', 'Collector', 'Trade Binder']);
   });
 
   it('AC 65 / COLL-022: a 21st tag on one printing is refused and nothing changes (existing or new)', () => {

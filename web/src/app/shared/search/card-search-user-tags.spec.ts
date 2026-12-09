@@ -103,7 +103,7 @@ const run = (inp: CardSearchInput, tag: string[], extra: object = {}) =>
   searchCards(inp, { ...emptyFilters(), ...extra, tag, text: '' }).results;
 
 describe('SEARCH-036 Your tags, the user-created tag filter (SPEC-014 AC 22, H-1027)', () => {
-  it('AC 22a / SEARCH-036 (a), (b): Collection lists "Your tags" under More, labels as typed, sorted by key, counts = entries', () => {
+  it('COLL-044 / AC 22a / SEARCH-036 (a), (b): Collection lists "Your tags" under More, labels as typed, sorted by key, counts = entries', () => {
     const g = tagGroup(collectionInput());
     expect(g?.label).toBe('Your tags');
     expect(g?.more).toBe(true);
@@ -145,7 +145,7 @@ describe('SEARCH-036 Your tags, the user-created tag filter (SPEC-014 AC 22, H-1
     expect('tagMode' in emptyFilters()).toBe(false);
   });
 
-  it('AC 22d / SEARCH-036 (d): a tag on OGN-007a does not match the OGN-007 entry in Collection, but the card matches in the editor', () => {
+  it('COLL-044 / COLL-020 / AC 22d / SEARCH-036 (d): matching is per entry: a tag on OGN-007a does not match the OGN-007 entry in Collection, but the card matches in the editor', () => {
     expect(run(collectionInput(), [TRADE])).not.toContain(`p:${P007}`);
     expect(run(editorInput(), [TRADE])).toContain(kaisa.card.cardKey);
   });
@@ -162,7 +162,7 @@ describe('SEARCH-036 Your tags, the user-created tag filter (SPEC-014 AC 22, H-1
     expect(parsed.dropped).toBe(1);
   });
 
-  it('AC 22f / 22h / SEARCH-036 (f), SEARCH-063: the Wishlist and trade hosts have no Your tags group and ignore tag= silently', () => {
+  it('COLL-044 / AC 22f / 22h / SEARCH-036 (f), SEARCH-063: the Wishlist and trade hosts have no Your tags group and ignore tag= silently', () => {
     for (const host of ['wishlist', 'trade'] as const) {
       const inp = editorInput(TAGS, host);
       expect(tagGroup(inp)).toBeUndefined();
