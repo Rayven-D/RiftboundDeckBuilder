@@ -198,6 +198,10 @@ describe('WishlistPage (H-728)', () => {
     expect(tiles[0].getAttribute('aria-current')).toBe('true');
     const aside = e.querySelector('aside')!;
     expect(aside.getAttribute('aria-label')).toBe('Card details');
+    // SEARCH-010 / SPEC-014 AC 18 (H-998): the Wishlist page's card search box reads "Search".
+    const search = e.querySelector<HTMLInputElement>('app-card-search input[type="search"]')!;
+    expect(search.placeholder).toBe('Search');
+    expect(search.getAttribute('aria-label')).toBe('Search');
     expect(aside.getAttribute('role')).toBeNull(); // complementary by element; not a dialog
     expect(txt(aside.querySelector('h2'))).toBe(cards[0].name);
     expect(Array.from(aside.querySelectorAll('h3')).map(txt)).toEqual(['Want', 'Printing', 'Needed for', 'You own', 'Card']);

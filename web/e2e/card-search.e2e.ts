@@ -34,7 +34,7 @@ test('H-710 desktop: group buttons with data only, a menu applies at once, chips
   expect(groups).toEqual(['cat', 'set', 'more']); // the generated catalog has no domains, stats, rarity or keywords
 
   await page.keyboard.press('/');
-  await expect(bar.getByRole('searchbox', { name: 'Search by name' })).toBeFocused();
+  await expect(bar.getByRole('searchbox', { name: 'Search', exact: true })).toBeFocused();
 
   const type = bar.locator('.filter-button[data-group="cat"]');
   await type.click();

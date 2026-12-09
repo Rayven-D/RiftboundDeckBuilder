@@ -222,6 +222,13 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expectReadOnly(e);
   });
 
+  it('SEARCH-010 / SPEC-014 AC 18 (H-998): the friend collection search box reads "Search" (placeholder and label)', async () => {
+    const h = await setup('/friends/uB/collection');
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(input.placeholder).toBe('Search');
+    expect(txt(input.closest('label')!)).toBe('Search');
+  });
+
   it('H-902 the place rail links stay in the friend space; a click changes the address (a history entry), Master collection returns', async () => {
     const h = await setup('/friends/uB/collection');
     const links = Array.from(el(h).querySelectorAll('a.place-link')) as HTMLAnchorElement[];

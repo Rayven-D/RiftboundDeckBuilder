@@ -28,7 +28,6 @@ export const WISH_PAGE_TEXT = {
   ownNone: "You don't own any yet",
   remove: 'Remove from wishlist',
   gone: 'Card no longer in the card data',
-  searchLabel: 'Search by name',
 } as const;
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))

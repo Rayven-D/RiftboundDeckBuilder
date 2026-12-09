@@ -92,7 +92,6 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
         [phone]="data.phone"
         [countMatches]="countMatches()"
         [countText]="countText()"
-        label="Search by name"
         countId="wish-add-count"
       />
       <p class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>

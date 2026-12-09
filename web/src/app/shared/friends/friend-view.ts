@@ -62,7 +62,7 @@ export const FRIEND_TEXT = {
   countLine: (name: string, copies: number, cards: number) =>
     `${name} has ${copies.toLocaleString('en-US')} ${copies === 1 ? 'copy' : 'copies'} of ${cards.toLocaleString('en-US')} ${cards === 1 ? 'card' : 'cards'}`,
   emptyCollection: (name: string) => `${name} hasn't shared any cards yet.`,
-  search: 'Search cards',
+  search: 'Search',
   noMatch: 'No cards match your search.',
   whereHeading: (name: string) => `Where ${name}'s copies are`,
   ownsAll: (name: string, n: number) => `${name} owns ${n} across all printings`,

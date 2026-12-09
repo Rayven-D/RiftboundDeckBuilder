@@ -61,7 +61,6 @@ const SORTS: readonly SearchSort[] = [
     <section class="sg-search" aria-labelledby="sg-search-title">
       <h2 id="sg-search-title" class="zone">Card search · every group filled</h2>
       <app-card-search
-        label="Search sample cards by name"
         [(text)]="text"
         [(filters)]="filters"
         [groups]="groups"

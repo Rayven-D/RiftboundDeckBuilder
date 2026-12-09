@@ -91,6 +91,14 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     await settle();
   }
 
+  it('SEARCH-010 / SPEC-014 AC 18 (H-998): the add dialog search box reads "Search" (placeholder and accessible name)', async () => {
+    await open(fakePage().data);
+    const input = container().querySelector<HTMLInputElement>('app-card-search input[type="search"]')!;
+    expect(input.placeholder).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
+    expect(container().querySelectorAll('input[type="search"]')).toHaveLength(1);
+  });
+
   it('WISH-021 / SPEC-016 AC 21 / Note H-977 AC 1: no Add button under a result; every result has an overlay; the name stays under the art', async () => {
     await open(fakePage().data);
     const results = container().querySelectorAll('li.result');

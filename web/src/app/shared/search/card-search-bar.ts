@@ -72,8 +72,8 @@ export class CardSearchBar {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  /** SEARCH-010: "Search cards by name" in card-level hosts, "Search by name" on Collection. */
-  readonly label = input('Search cards by name');
+  /** SEARCH-010 (v0.4.15, RJ 2026-12-09 "Just say search"): every card search box reads "Search"; no host passes its own. */
+  readonly label = input('Search');
   /** The committed name text (150 ms after typing stops). */
   readonly text = model('');
   readonly filters = model<CardFilters>(emptyFilters());
@@ -93,10 +93,6 @@ export class CardSearchBar {
   /** Id the host's list can point `aria-describedby` at. */
   readonly countId = input('search-count');
 
-  /** SEARCH-010 (v0.4.8): at 40rem and below the card-level placeholder is "Search cards"; the accessible name keeps `label()`. */
-  protected readonly placeholder = computed(() =>
-    this.phone() && this.label() === 'Search cards by name' ? 'Search cards' : this.label(),
-  );
   /** What the field shows (before the debounce commits it). */
   protected readonly draft = signal('');
   private debounce: ReturnType<typeof setTimeout> | undefined;
