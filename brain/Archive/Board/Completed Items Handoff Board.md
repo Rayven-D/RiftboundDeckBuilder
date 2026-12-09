@@ -603,3 +603,9 @@ From the Done summary table:
 | ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
 |---|---|---|---|---|---|---|---|---|---|
 | H-939 | P1 | builder | done | — | orchestrator (2026-12-08, RJ: "Yes, fix it") | Friend pages keep a lost friend's cached view: after the friend deletes the account (or, likely, removes you), `/friends/<uid>/…` still shows their collection from the cached FriendViews entry; `drop()` runs only on your own Remove friend (friends.service.ts) and in trade-detail. Found by the new two-user emulator test `web/e2e/friends-two-user.emu.ts` step 5 | When the friends listener loses an edge (deletion or removal by either side) the cached view is dropped and every friend page shows FRND-067 (b); the emulator test's step 5 passes without the soft assertion, plus a removal-by-the-other-side check | 0 | [[Friends and Visibility]] FRND-023, FRND-091 |
+
+## Moved 2026-12-08 H-940
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-940 | P0 | RJ | done | — | RJ (2026-12-08) | Approve or change [[ADR-0013 Card Data Snapshot]] (proposed 2026-12-08 after RJ: "let's link the two together. should we create our own local card data for it?" and "Yes, go ahead"): the app reads a static snapshot of Riot's data (`data/cards.json`, made by our ingest, committed, bundled with the web build), images linked to Riot, no card server. Also its two Open for RJ items (commit the snapshot; show "Card data as of") | ADR-0013 `accepted` (or changed) with RJ's words in the Decision Log — **Done: RJ 2026-12-08: "Accept ADR-0013"** | 0 | [[ADR-0013 Card Data Snapshot]] |

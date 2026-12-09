@@ -64,7 +64,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Before real card images ship:** recheck the image host (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
-- **Riot API key (RJ 2026-12-08):** the key works and the live payload is saved (`data/raw/`, 6 sets, 1,415 cards). **H-940:** approve [[ADR-0013 Card Data Snapshot]] (the app reads a static snapshot of Riot's data, no card server). The ingest fails on the live shape: H-021 → H-941 → H-942, then H-020 closes.
+- **Riot API key (RJ 2026-12-08):** the key works and the live payload is saved (`data/raw/`, 6 sets, 1,415 cards). [[ADR-0013 Card Data Snapshot]] accepted (RJ 2026-12-08: the app reads a static snapshot of Riot's data, no card server). The ingest fails on the live shape: H-021 → H-941 → H-942, then H-020 closes.
 - **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
 - **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
 

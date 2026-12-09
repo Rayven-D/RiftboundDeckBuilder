@@ -1,15 +1,15 @@
 ---
 tags: [adr, cards, hosting]
-status: proposed
+status: accepted
 date: 2026-12-08
 ---
 # ADR-0013: Card Data Snapshot
 
 ## Summary
-**Proposed:** the web app reads its cards from a **static snapshot of Riot's data** (`data/cards.json`), made by
+**Accepted (RJ 2026-12-08: "Accept ADR-0013"):** the web app reads its cards from a **static snapshot of Riot's data** (`data/cards.json`), made by
 our own ingest from `riftbound-content-v1` and bundled with the web build, the same way `data/banlist.json` is.
 No card server, the key stays on RJ's PC, and card images are linked to Riot, never copied. This settles the card
-part of [[ADR-0004 Hosting (Deferred)]]. RJ approves or changes it in **H-940**.
+part of [[ADR-0004 Hosting (Deferred)]]. Approved in H-940.
 
 ## Context
 - **RJ, 2026-12-08:** "we got the Riot API key". The key works: the live `riftbound-content-v1` response came back
@@ -38,8 +38,8 @@ part of [[ADR-0004 Hosting (Deferred)]]. RJ approves or changes it in **H-940**.
   run, secure and pay for, with the same data in the end; the key would live in Secret Manager.
 - **C. Call Riot from the browser.** Not allowed: the key would be public.
 
-## Decision (proposed)
-Option **A**.
+## Decision
+Option **A** (RJ 2026-12-08: "Accept ADR-0013", accepting it as written, its two defaults below included).
 1. **Source:** `riftbound-content-v1` only, normalized by the ingest into our own catalog format
    ([[Card Data Model]]). Nothing is written by hand; no data from any other source.
 2. **File:** the ingest writes `data/cards.json`; it is **committed** (now git-ignored) so builds and CI see it.
@@ -63,6 +63,6 @@ Option **A**.
 - Work: H-021 (researcher: live payload against the official docs), H-941 (spec-writer: [[Card Data Model]] live
   shape and the snapshot contract), H-942 (builder: ingest for the live shape, commit the snapshot, app reads it).
 
-## Open for RJ (default, proposed)
+## Settled with the ADR (RJ 2026-12-08: "Accept ADR-0013", as written)
 - Commit `data/cards.json` to git (default) or build it in CI later only.
 - Show "Card data as of <date>" somewhere in the app (default: yes, place decided in the spec).
