@@ -11,6 +11,7 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 - Recorded RJ's part 2 answers: ADR-0008 accepted ("I accept adr 0008 to keep empowered description empty"); H-1003, H-1018 "patch", H-1019, H-1021 and H-1028. Built keyword explanations (H-1000, H-1001), "master yi" search and Riot tag filters removed (H-1003), the Your tags filter (H-1027) and the Collection tag editor (H-1029).
 - Validation part 2 ran 4 rounds; the final gate was green (lint, build, 2965 unit tests, 223 e2e). KW-012a (object keywords borrow by object phrase) took one extra spec-and-build round: it changes Gutter Guardian's Show Off text and the source card on 4 Stun rows only, checked on all 868 real keyword rows.
 - Open for RJ: gate 2 UI review of the tag editor; H-1030 to H-1032 future tag ideas; H-997.
+- Merged `dev` (PR #185, H-1200 badge bottom right) into PR #183: the tag editor ids became COLL-126 to COLL-130 (section P) because dev's badge owns COLL-125; dev's new ACs moved to the next free numbers (SPEC-007 AC 73, SPEC-006 AC 68, SPEC-005 AC 91); SPEC-007 0.28.3, SPEC-006 0.28.2, SPEC-005 0.36.4. Wishlist Add cards keeps its count at the top right (*default, proposed*).
 
 ## 2026-12-09: H-1200 count badge to the bottom (middle, then right) (builder, `loop/H-1200-count-badge-bottom`)
 
