@@ -194,8 +194,11 @@ export class PageFab {
     const footer = this.doc.querySelector('.site-footer');
     let dock = 0;
     if (win && footer && this.footerNear) {
-      // Rest bottom edge: the resolved `bottom` offset is unaffected by translate and the hover transform.
-      const restBottom = this.doc.documentElement.clientHeight - parseFloat(win.getComputedStyle(this.element()).bottom);
+      // H-1004: the rest bottom edge is where the button is drawn now plus the dock it already has, in the same
+      // viewport coordinates as the footer's box. (`clientHeight - bottom` was wrong on phones: with the URL bar hidden
+      // <html>.clientHeight stays the small viewport while fixed elements sit at the visible bottom, so the dock came
+      // out short by the URL bar's height and the button ran into the footer.)
+      const restBottom = this.element().getBoundingClientRect().bottom + Math.max(0, this.lastDock);
       dock = fabDock(restBottom, footer.getBoundingClientRect().top);
       if (!Number.isFinite(dock)) dock = 0;
     }
