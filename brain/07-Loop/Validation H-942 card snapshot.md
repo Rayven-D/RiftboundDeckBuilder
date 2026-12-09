@@ -42,3 +42,27 @@ Branch `loop/H-942-card-snapshot` (worktree `card-snapshot`), against local `dev
 - `web/proxy.conf.json` still proxies `/api` to :3000; the app no longer calls it.
 - The research source comment in [[Riot Content API Live Shape]] writes `lastUpdated 2026-12-07T17:46:38Z`; the payload has `…38.192749+00:00` (H-947 (1) covers the format).
 - No servers left running (static server, two `ng serve` runs stopped).
+
+## Retry 1
+Fix commit `db773ea` (H-949), diffed against `0657de4`: 7 files (API Contracts 1.59, services/README, `lookup` / `normalize` / new `snapshot` tests, `web/angular.json`, `web/proxy.conf.json` deleted). Lessons applied: L-002, L-003, L-007; L-001/L-004 (only API Contracts bumped, 1.58 to 1.59, nothing pins it); L-016 not in scope (no data-loading change), `ng serve` checked instead.
+
+2026-12-08 · H-943 H-949 · FAIL (H-943 traceability; H-949 PASS) · checks: V-008 services + web, V-003, L-002, L-003 AC grep, L-007 scripted MUST grep (59 IDs), `ng serve` without proxy, V-009, V-012 · failures: H-943 testable MUSTs CARD-008, CARD-019, CARD-031 not named in any test title (row H-950)
+
+| Check | Result | Evidence |
+|---|---|---|
+| V-008 services | PASS | lint 0, build 0, vitest 11 files / 117 tests passed (was 10 / 109). |
+| V-008 web | PASS | lint "All files pass linting", build exit 0, unit 172 files / 2,687 tests passed. L-002: 0 `NG0`, 0 unhandled (only jsdom "scrollTo not implemented"). |
+| V-003 `npm run check:decklists` | PASS | 8 decklists, 0 unresolved, against `0.3+2026-12-07T17:46:38.192749+00:00`. |
+| H-949 (1) AC 18 test | PASS | `services/test/snapshot.test.ts` "SPEC-001 0.5 AC18": 6 sets, 1,415 printings, 1,108 cards, 0 collector collisions, variants base 1124 / alt-art 126 / overnumbered 154 / special-alt 11, decklist names resolve, all on the committed `data/cards.json` (no network). |
+| H-949 (2)(3) CARD-006/013/016/043 named | PASS | `normalize.test.ts` AC3 (`013/016`), AC4 (`016`), `CARD-006/029`, `CARD-013`, `CARD-016`, `CARD-043`; `lookup.test.ts` `CARD-036/043`. |
+| H-949 proxy removed; `ng serve` starts | PASS | `ng serve --port 4337`: bundle built, no proxy error; `/` and `/decks/new` 200; `/api/health` returns the SPA `index.html` (not proxied). Server stopped. `git grep proxy.conf` hits only brain notes that record the removal. |
+| L-003 ACs 1-18 named (H-943 Accept) | PASS | AC1 to AC18 each in a test title (`normalize`, `lookup`, `ingest-pipeline`, `snapshot`). |
+| L-007 scripted MUST grep, all 59 SPEC-001 0.5 MUST IDs (test-title lines in `services/test`, `web/src`, `web/e2e`; `CARD-a/b/c` expanded) | **FAIL** | Unnamed: CARD-001, 003, 004, 007, 017, 023a, 051, 067 (process-only, out of scope per H-949) and **CARD-008, CARD-019, CARD-031** (testable; never named on `dev` either; try 1's grep missed them). |
+| V-009 / V-012 | PASS | the API Contracts edit adds no new wikilink; no `RGAPI-` key in the diff. |
+
+### Failures
+1. **traceability** · L-007 · Input: SPEC-001 0.5 MUST IDs vs test titles. Expected: every testable MUST named by a test. Actual: CARD-008, CARD-019, CARD-031 named by none (CARD-008 and CARD-019 are asserted inside other tests). Row **H-950** (builder, P1).
+
+### Notes
+- Tests keep 0.4 AC numbers that now collide with 0.5 numbers (`lookup.test.ts` "AC6" article step and "AC21", `ingest-pipeline.test.ts` "CARD-002 AC13", `printing-sort.test.ts` "AC20", `name-key.test.ts` "AC5"). SPEC-001 0.5 AC 17 says unchanged rules "keep their 0.4 tests", so not a failure, but a grep for `AC6` finds two different behaviours.
+- H-949 set to `done`; H-943 stays `verify` until H-950 passes.
