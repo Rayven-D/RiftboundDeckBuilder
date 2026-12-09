@@ -21,7 +21,9 @@ test('H-733 check 16: cold load of /tournaments runs the fade on the routed page
   });
   await page.goto('/tournaments');
   await expect(routed(page)).toBeAttached();
-  expect(await page.evaluate(() => (window as unknown as { __fade: boolean }).__fade)).toBe(true);
+  // H-1017: `animationstart` fires on the first frame after the routed page is attached, which can lag behind the
+  // attach check under load, so wait for it instead of reading it once.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fade: boolean }).__fade)).toBe(true);
   await expect(page.locator('main.site-main')).not.toHaveClass(/cold/);
 });
 
