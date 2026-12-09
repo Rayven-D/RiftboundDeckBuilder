@@ -13,7 +13,7 @@ const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace
 
 const detail = {
   tile: { standIn: false, thumbnailUrl: null, fullUrl: null, cardKey: 'ion arc' },
-  card: { name: 'Ion Arc', card: { category: 'spell', keywords: [], text: '' } },
+  card: { name: 'Ion Arc', card: { category: 'spell', isChampionUnit: null, domains: ['fury'], stats: { energy: 2, might: null, cost: null, power: 1 }, keywords: [], text: '' } },
   printingLine: 'OGN-012 · 3 copies',
   excludedLine: null,
   details: null,

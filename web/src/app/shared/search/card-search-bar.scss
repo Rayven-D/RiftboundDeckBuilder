@@ -40,6 +40,18 @@
   gap: var(--space-2);
 }
 
+// COLL-118 (k) (H-970): the slot for a host's control (Collection's Select / Done), pushed to the row's end so its
+// right edge is the Sort by dropdown's. Empty in hosts that project nothing.
+.groups-end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
 // ---- name field (SEARCH-010)
 .search {
   position: relative;
@@ -417,6 +429,8 @@
   padding: var(--space-1) var(--space-3) var(--space-2);
 }
 
+// SEARCH-026 Number buttons (v0.4.12, H-975): one size and style in every number group (the phone sheet's
+// `.opt--num` matches it); the number is centred, selected or not, and the check mark sits in the corner out of flow.
 .num.mat-mdc-menu-item {
   position: relative;
   justify-content: center;
@@ -427,11 +441,16 @@
   padding: 0;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 
-  &.num--wide {
-    width: auto;
-    padding: 0 var(--space-2);
+  // Material's label span grows to fill the item (text at the start); centre it instead.
+  ::ng-deep .mat-mdc-menu-item-text {
+    flex: none;
+    font-size: inherit;
+    font-weight: inherit;
+    text-align: center;
   }
 
   &.num--on {

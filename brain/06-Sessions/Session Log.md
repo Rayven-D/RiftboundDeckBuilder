@@ -12,6 +12,11 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Built SPEC-015 0.4 COPY-067 (`planImportFill`, `addedCardKeys`; take step shared with `autoFill`) and SPEC-003 0.21 IMP-081 ("Fill your decks?" step per [[Brief H-959 Import Fill Step]], `shared/import/fill-step.ts` + an `import-dialog.ts` branch, `CommitHooks.askFill`). One write set with the import; plan-changed recheck; deck sentence in the notice; Undo restores filled decks deck by deck (COPY-064 v0.4). WISH-072 needed no code (arrivals are judged by quantity and tags only).
 - Tests: 39 new (14 engine, 12 commit/Undo, 13 step + dialog). Full unit 2728/2728, lint clean, prod build clean. Not checked in a browser; RJ to look at the step at 390 and 1440.
 
+## 2026-12-09: RJ UI tweaks H-970 to H-975 (builder, `loop/H-970-ui-tweaks`)
+
+- Collection Select / Done moved under Sort by from 40rem (a slot at the end of the search bar's filter row; COLL-118 (k)); the floating button's right edge now subtracts the sidebar's width (COLL-094 (a)); phones: a notice overlays and no longer pushes a dialog down (SYNC-161 (h)) and the swipe is phones only (SYNC-162 (c)); Energy, Power and Might lost Unknown (SEARCH-041) and their number buttons are centred with one style (SEARCH-026).
+- Found and fixed: the swipe never worked when it started on the notice's text (the label scrolls, so its own `touch-action: auto` won and the browser cancelled the drag); a swipe over a dialog now gives focus back. Tests named by requirement ID, unit and e2e; after shots in `brain/04-UI/screenshots/H-970`. Choices in SPEC-014 Open question 12 (numbered 10 on the branch; renumbered in the combined PR). Servers stopped.
+
 ## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
 
 - Deployed `dev` (d17930f) to the `sync-test` preview channel (production untouched). New emulator test `web/e2e/friends-two-user.emu.ts`: two accounts through requests (decline, cancel, accept), friend pages, hide / show, declined and cancelled trades, Remove friend, removal by the other side and account deletion.
@@ -71,6 +76,18 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Done and validated: H-021 / H-945 research ([[Riot Content API Live Shape]]; official API page read in a browser), H-941 SPEC-001 0.5 + API Contracts snapshot contract + COLL-124 spec, H-942 / H-943 app reads the snapshot and ingest builds the live shape (1,108 cards; V-003 8/8), H-944 five consumer specs aligned, H-949 / H-950 traceability fixes (H-943 passed on try 3).
 - Final checks: services 120/120, web unit 2,687/2,687, e2e 176 passed / 1 skipped (try 1), V-003 0 unresolved.
 - Left: **H-948 (RJ, P0) ask Riot for the image host**, no card images until then; H-946 (COLL-124 build, F1 tests), H-947 (spec gaps), H-951 (P3 tests); RJ's open questions in [[Current State]].
+
+## 2026-12-09: Wishlist Add cards overlay H-978 (builder, `loop/H-970-ui-tweaks`)
+
+- Built SPEC-016 0.2.1 WISH-021…028 and [[Note H-977 Wishlist Overlay]]: no Add button under a result; a full-card overlay "Add 1", split into "Add 1" (top) / "Remove 1" (bottom) from one on; the ×N count reuses `app-count-badge` with a new `min` input (1 here, Collection keeps 2); every tap saves at once; new engine `removeOneCard` (Any entry first) and `Wishlist.removeOneCard`.
+- Tests: unit (dialog, count badge, engine AC 25, page AC 24 save count) and e2e `wishlist-overlay.e2e.ts` (desktop hover / focus, Tab order, phone touch, 44 px, contrast both themes, reduced motion); AC 3 e2e updated. After shots in `04-UI/screenshots/H-970`.
+- Defaults recorded as SPEC-016 Open question 19. Filed H-982 (dialog jumps under reduced motion, pre-existing). H-976, H-977, H-978 set to `verify`.
+
+## 2026-12-09: Card facts in every card dialog H-980, dialog jump H-982 (builder, `loop/H-970-ui-tweaks`)
+
+- Built SPEC-005 0.36 OWN-014a once: `cardFacts()` and `app-card-facts` (`web/src/app/shared/card-facts/`) in the Deck detail card content, the deck editor card sheet (DECK-149, the `<dl>` is gone), the Wishlist details (WISH-033 (g)) and a new Card section in the Collection dialog (COLL-103 (i)). SPEC-001 CARD-058 `domainDisplayName` / `cardTypeLabel` in `web/src/app/core/cards/display-names.ts`, also used by the Domain filter labels and chips (URL values compare case-insensitively), deck stats and rule-check text.
+- H-982: under reduced motion the global 0.01ms transition made `placeNotices` measure a mid-transition box and re-run on its own `transitionend`, so the dialog flipped about 85 px. The room is now measured and set with transitions off, and those transitionends are ignored. The reduced-motion overlay e2e uses hover again and checks the box holds still.
+- Tests: unit 2,749 passed; e2e 197 passed / 1 skipped; lint and build clean. After shots `after-*-card-facts.png` (the test data has no domains or stats, so the shots show two lines). Defaults: SPEC-005 Open question 36, SPEC-007 Open question 18. H-979, H-980, H-982 set to `verify`.
 
 ## 2026-12-09: H-965 domain colour swatches, orchestrator side session (`loop/H-965-domain-swatches`)
 - RJ asked for domain icons and colours in the Domain filter. Research found no official icon source: the Riot payload has no domain entries or icon media, and the media host has no listing. RJ picked "Color swatches only".

@@ -45,7 +45,12 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .page-fab {
       position: fixed;
       z-index: 15; /* above page content, below the header and tab bar (20) and every overlay (1000) */
-      right: max(var(--content-gutter), calc((100% - var(--content-max-width)) / 2)); /* the content's right edge (H-788) */
+      /* The content's right edge (H-788). COLL-094 (a) v0.25 (H-973): <main> centres in the column beside the sidebar,
+         so the sidebar's current width (open, rail or collapsed; --sidebar-current on <html>) comes off the viewport. */
+      right: max(
+        var(--content-gutter),
+        calc((100% - var(--sidebar-current, 0px) - var(--content-max-width)) / 2)
+      );
       bottom: var(--space-5);
       display: inline-flex;
       align-items: center;

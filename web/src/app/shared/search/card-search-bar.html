@@ -178,7 +178,6 @@
                         role="menuitemcheckbox"
                         class="num"
                         [class.num--on]="isOn(g.id, o.value)"
-                        [class.num--wide]="o.value === '_unknown'"
                         [attr.aria-checked]="isOn(g.id, o.value)"
                         [attr.aria-label]="statName(g, o)"
                         (click)="toggle($event, g.id, o.value)"
@@ -221,6 +220,10 @@
           }
         </mat-menu>
       }
+      <!-- COLL-118 (k) (H-970): a host's own control at the end of the filter row, right-aligned under Sort by. -->
+      <div class="groups-end">
+        <ng-content select="[searchGroupsEnd]" />
+      </div>
     </div>
   }
 

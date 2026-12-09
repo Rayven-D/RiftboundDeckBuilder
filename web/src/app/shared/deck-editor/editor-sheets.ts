@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import type { DeckZone, PlayableCard } from '../../core/decks';
 import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
 import { CardArt } from '../deck/card-art';
+import { CardFactsSection } from '../card-facts/card-facts-section';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
 import { Icon } from '../icon';
 import { LIMITS } from '../storage/records';
@@ -103,7 +104,7 @@ export interface EditorCardData {
  */
 @Component({
   selector: 'app-editor-card-dialog',
-  imports: [CardArt, Icon, MatIconButton],
+  imports: [CardArt, Icon, MatIconButton, CardFactsSection],
   template: `
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -149,29 +150,8 @@ export interface EditorCardData {
             }
           </section>
           @if (data.card(); as c) {
-            <dl class="facts">
-              <dt>Type</dt>
-              <dd>{{ c.type }}</dd>
-              @if (c.domains?.length) {
-                <dt>Domains</dt>
-                <dd>{{ c.domains!.join(', ') }}</dd>
-              }
-              @if (c.stats.energy !== null) {
-                <dt>Energy</dt>
-                <dd>{{ c.stats.energy }}</dd>
-              }
-              @if (c.stats.power !== null) {
-                <dt>Power</dt>
-                <dd>{{ c.stats.power }}</dd>
-              }
-              @if (c.stats.might !== null) {
-                <dt>Might</dt>
-                <dd>{{ c.stats.might }}</dd>
-              }
-            </dl>
-            @if (c.text) {
-              <p class="rules">{{ c.text }}</p>
-            }
+            <!-- DECK-149 / SPEC-005 OWN-014a: the one Card facts block every card dialog shows. -->
+            <app-card-facts class="facts" [card]="c" />
           }
         </div>
       </div>

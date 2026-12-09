@@ -548,6 +548,16 @@ export class WishlistPage {
         await this.load(false);
         return out;
       },
+      remove: async (cardKey) => {
+        // The user removed it here: the selected entry leaving is not "That card left your wishlist." (WISH-032 (g)).
+        const sel = this.selectedId();
+        const mine = sel !== null && wishlist().entries.some((e) => e.id === sel && e.cardKey === cardKey);
+        if (mine) this.removedHere.add(sel);
+        const out = await this.wishlist.removeOneCard(cardKey);
+        await this.load(false);
+        if (mine && wishlist().entries.some((e) => e.id === sel)) this.removedHere.delete(sel);
+        return out;
+      },
     };
     const ref = this.dialog.open(WishlistAddDialog, {
       ...cardDialogConfig(phone, { width: '64rem', maxHeight: '90vh' }),

@@ -142,7 +142,7 @@
           type="button"
           role="checkbox"
           class="opt"
-          [class.opt--num]="g.kind === 'stat' && o.value !== '_unknown'"
+          [class.opt--num]="g.kind === 'stat'"
           [class.opt--on]="isOn(g.id, o.value)"
           [attr.aria-checked]="isOn(g.id, o.value)"
           [attr.aria-label]="g.kind === 'stat' ? statName(g, o) : null"

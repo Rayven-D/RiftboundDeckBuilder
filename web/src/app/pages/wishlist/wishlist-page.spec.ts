@@ -34,10 +34,13 @@ interface Setup {
 
 let stores: BrowserStores;
 let backend: MemoryBackend;
+/** Tracked writes (each one schedules one debounced sync, SYNC-121). */
+let changes = 0;
 
 async function setup(s: Setup = {}): Promise<RouterTestingHarness> {
   backend = new MemoryBackend();
-  stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+  changes = 0;
+  stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => changes++, readOnly: () => false });
   await stores.raw.collection.save(sample.collection);
   for (const d of sample.decks ?? []) await stores.raw.decks.put(d);
   if (s.entries) {
@@ -126,6 +129,32 @@ describe('WishlistPage (H-728)', () => {
     expect(JSON.parse(backend.get(STORAGE_KEYS.wishlist)!)).toEqual({ schemaVersion: 2, updatedAt: '', entries: [] });
   });
 
+  it('SPEC-016 AC 24 / WISH-028 (H-978): one "Add 1" tap is exactly one local save of the wishlist and one debounced sync; "Remove 1" too; Close just closes', async () => {
+    const h = await setup();
+    el(h).querySelector<HTMLButtonElement>('app-empty-state button')!.click();
+    await settle(h);
+    const dlg = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    const first = dlg.querySelector<HTMLElement>('li.result')!;
+    const save = vi.spyOn(stores.wishlist, 'save');
+    changes = 0;
+    first.querySelector<HTMLButtonElement>('button.half--add')!.click();
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(changes).toBe(1);
+    expect((await stores.wishlist.load())!.entries.map((e) => [e.want, e.anyPrinting])).toEqual([[1, true]]);
+    expect(txt(first.querySelector('app-count-badge'))).toBe('×1');
+    first.querySelector<HTMLButtonElement>('button.half--remove')!.click();
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(changes).toBe(2);
+    expect((await stores.wishlist.load())!.entries).toEqual([]);
+    expect(dlg.textContent).not.toMatch(/Add \d+ cards/);
+    dlg.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+    await settle(h);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
   it('WISH-082 (a) / WISH-022: card data not loaded → the card-data banner; Add cards gives the COLL-090 reason', async () => {
     const h = await setup({ entries: 2, catalogError: true });
     const e = el(h);
@@ -134,6 +163,27 @@ describe('WishlistPage (H-728)', () => {
     const add = e.querySelector('button.add-cards')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
     expect(add.getAttribute('title')).toBe("Card data couldn't load, so cards can't be added right now.");
+  });
+
+  it('SPEC-016 AC 28 / WISH-022 (H-995): card data not loaded → Add cards is aria-disabled with the COLL-090 reason, and pressing it shows no Add 1 / Remove 1 overlay', async () => {
+    const reason = "Card data couldn't load, so cards can't be added right now.";
+    // Both Add cards controls: the title row (with entries) and the empty state (WISH-080).
+    for (const entries of [2, 0]) {
+      const h = await setup({ entries, catalogError: true });
+      const add = el(h).querySelector<HTMLButtonElement>(entries ? 'button.add-cards' : 'app-empty-state button')!;
+      expect(add.getAttribute('aria-disabled')).toBe('true');
+      expect(add.getAttribute('title')).toBe(reason);
+      add.click();
+      await settle(h);
+      // No dialog, so no result overlay and no Add 1 / Remove 1 halves anywhere.
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      expect(document.querySelector('app-wishlist-add-dialog, li.result, .overlay, button.half--add, button.half--remove')).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Add 1|Remove 1/);
+      // The press gives the COLL-090 reason instead.
+      expect(txt(document.querySelector('.cdk-overlay-container'))).toContain(reason);
+      document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+      TestBed.resetTestingModule();
+    }
   });
 
   it('WISH-004 / WISH-005 / WISH-032 (b) / AC 14: desktop: count line (polite status), tiles, first entry selected in the sidebar', async () => {

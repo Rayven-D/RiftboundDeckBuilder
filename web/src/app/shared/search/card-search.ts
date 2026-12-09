@@ -10,6 +10,7 @@
  *   the host decides the result unit (SEARCH-002). Sorting stays with the host (Collection's COLL-108 sorts).
  * - Cost is the Energy row (`energy`) and the Power row (`power`); `stats.cost` has no row (SEARCH-026, `unverified`).
  */
+import { domainDisplayName, sameDomain } from '../../core/cards/display-names';
 import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
@@ -406,10 +407,12 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN && v !== NO_DOMAIN)
       .sort(alpha)
-      .map((v) => opt(v, v));
+      .map((v) => opt(v, id === 'domain' ? domainDisplayName(v) : v)); // CARD-058 (a): "Fury", the value stays "fury"
     if (id === 'domain' && counts.has(NO_DOMAIN)) options.push(opt(NO_DOMAIN, 'No domain'));
   }
-  if (unknown > 0) options.push(opt(UNKNOWN, 'Unknown')); // SEARCH-041: last, only when present
+  // SEARCH-041: last, only when present; never in Energy, Power and Might (v0.4.12, H-974), so a card with no value
+  // for the field matches no pick there (SEARCH-005) and an old `_unknown` URL value is dropped (SEARCH-070).
+  if (unknown > 0 && !STAT_GROUPS.has(id)) options.push(opt(UNKNOWN, 'Unknown'));
   return { id, label: GROUP_LABEL[id], kind: STAT_GROUPS.has(id) ? 'stat' : 'multi', more: !MAIN.has(id), options };
 }
 
@@ -574,7 +577,7 @@ const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
 export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | null): FilterChip[] {
   const order: readonly FilterGroupId[] = groups ? groups.map((g) => g.id) : HOST_GROUPS.wishlist;
   const label = (id: FilterGroupId, v: string) =>
-    groups?.find((g) => g.id === id)?.options.find((o) => o.value === v)?.label ?? v;
+    groups?.find((g) => g.id === id)?.options.find((o) => o.value === v)?.label ?? (id === 'domain' ? domainDisplayName(v) : v);
   const chips: FilterChip[] = [];
   for (const id of order) {
     if (id === 'ban') {
@@ -589,7 +592,7 @@ export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | nul
     if (values.length === 0) continue;
     if (id === 'domain' && f.domain.mode === 'fits') {
       const known = values.filter((v) => v !== UNKNOWN && v !== NO_DOMAIN);
-      if (known.length) chips.push({ key: 'domain:fits', text: `Fits: ${known.join(', ')}`, swatches: known, group: id });
+      if (known.length) chips.push({ key: 'domain:fits', text: `Fits: ${known.map(domainDisplayName).join(', ')}`, swatches: known, group: id });
       if (values.includes(UNKNOWN)) chips.push({ key: `domain=${UNKNOWN}`, text: UNKNOWN_CHIP.domain, group: id });
       continue;
     }
@@ -623,7 +626,7 @@ const idx = (list: readonly string[], v: string) => {
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 };
 
-/** SEARCH-026: a contiguous run of numbers is one chip ("Energy 2–4"); 7+ and Unknown are their own. */
+/** SEARCH-026: a contiguous run of numbers is one chip ("Energy 2–4"); 7+ is its own (no Unknown, v0.4.12). */
 function statChips(id: MultiGroupId, values: readonly string[]): FilterChip[] {
   const name = GROUP_LABEL[id];
   const nums = values
@@ -643,7 +646,6 @@ function statChips(id: MultiGroupId, values: readonly string[]): FilterChip[] {
     i = j + 1;
   }
   if (values.includes(SEVEN_PLUS)) chips.push({ key: `${id}=${SEVEN_PLUS}`, text: `${name} 7+`, group: id });
-  if (values.includes(UNKNOWN)) chips.push({ key: `${id}=${UNKNOWN}`, text: UNKNOWN_CHIP[id], group: id });
   return chips;
 }
 
@@ -763,7 +765,9 @@ export function parseFilterParams(get: (key: string) => string | null, groups: r
     if (!g || raw.length === 0) continue;
     const valid = new Set(shownOptions(g, f).map((o) => o.value));
     const keep: string[] = [];
-    for (const v of raw) {
+    // CARD-058 (a): domains compare case-insensitively, so `?domain=Fury` picks the `fury` option.
+    const canon = (v: string) => (id === 'domain' && !valid.has(v) ? ([...valid].find((x) => sameDomain(x, v)) ?? v) : v);
+    for (const v of raw.map(canon)) {
       if (valid.has(v) && !keep.includes(v)) keep.push(v);
       else if (!valid.has(v)) dropped++;
     }

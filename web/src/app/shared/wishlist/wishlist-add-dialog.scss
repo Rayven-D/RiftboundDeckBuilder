@@ -1,5 +1,6 @@
-// Add cards (SPEC-016 WISH-021; Brief H-708 §3.5): a dialog on desktop and tablet, the H-698 sheet on phones (the
-// shared card-sheet chrome, end of file). Results are per card, full colour, each with Add.
+// Add cards (SPEC-016 WISH-021…028; Brief H-708 §3.5; Note H-977): a dialog on desktop and tablet, the H-698 sheet on
+// phones (the shared card-sheet chrome, end of file). Results are per card, full colour, with the "Add 1" / "Remove 1"
+// overlay over the card face and the ×N count top right.
 @use '../card-sheet/card-sheet' as sheet;
 
 :host {
@@ -59,27 +60,145 @@ app-card-search {
   min-width: 0;
 }
 
-.art {
+.face {
   position: relative;
   display: block;
+  border-radius: var(--radius-md);
 }
 
-.badge {
+// The ×N count (app-count-badge positions itself top right of this slot) sits above the overlay and never takes a tap.
+.badge-slot {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
+  inset: 0;
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--font-size-xs);
+  pointer-events: none;
+}
+
+// Note H-977 §1, §2, §5: the overlay. Always shown on touch; on a hover-capable pointer it shows on hover and on
+// keyboard focus (opacity only, so the buttons stay in the tab order).
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+
+  @media (hover: hover) {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+
+    .result:hover &,
+    .result:focus-within & {
+      opacity: 1;
+    }
+  }
+}
+
+.half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  // A flex column, so the label sits where its box says (a button centres its content otherwise).
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--lock-scrim);
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-size-sm);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-out);
+
+  &:hover:not([aria-disabled='true']) {
+    background: rgb(0 0 0 / 82%);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -6px;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    .label {
+      opacity: 0.6;
+    }
+  }
+}
+
+// Single state: the whole card adds, with the label in the top half (where "Add 1" stays after the split).
+.half--add {
+  top: 0;
+  height: 100%;
+
+  .label {
+    height: 50%;
+  }
+
+  .result--split & {
+    height: 50%;
+
+    .label {
+      height: 100%;
+    }
+  }
+}
+
+.half--remove {
+  bottom: 0;
+  height: 50%;
+  border-top: 1px solid rgb(255 255 255 / 40%);
+
+  .label {
+    height: 100%;
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+}
+
+.label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+
+  app-icon {
+    font-size: 20px;
+  }
+}
+
+@media (forced-colors: active) {
+  .half {
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .half--remove {
+    border-top-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .half,
+  .half--remove .label {
+    transition: none;
+    animation: none;
+  }
+}
+
+.unreadable {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .name {
@@ -90,20 +209,6 @@ app-card-search {
   font-size: var(--font-size-sm);
   font-weight: 600;
   line-height: 1.3;
-}
-
-.add {
-  align-self: flex-start;
-  min-height: 44px;
-
-  &[aria-disabled='true'] {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  app-icon {
-    font-size: 18px;
-  }
 }
 
 .help {

@@ -1,3 +1,4 @@
+import { domainDisplayName } from '../cards/display-names';
 import { formatIsoDate } from '../decks/deck-ownership-view';
 import type { BannedName } from '../decks/ban-status';
 import { type SetStatus, normalizeSetCode, setStatus } from './set-legality';
@@ -170,7 +171,7 @@ function domainRule(
     if (!e.card) continue;
     const ok = fits(e.card, identity);
     if (ok === null) missing.push(e.card.name);
-    else if (!ok) violations.push(error(message(e.card, identity.join(', ')), onCard(e, e.card)));
+    else if (!ok) violations.push(error(message(e.card, identity.map(domainDisplayName).join(', ')), onCard(e, e.card)));
   }
   if (missing.length) notChecked.push(NOT_EVALUATED_TEXT.domains(unique(missing)));
   return { violations, notChecked };
@@ -235,7 +236,7 @@ export const legal002: Rule = (ctx) => {
   const { violations, notChecked } = domainRule(
     ctx,
     [...MAIN_DECK, 'sideboard'],
-    (card, identity) => `${card.name} (${(card.domains ?? []).join(', ')}) is outside this deck's domains (${identity}).`,
+    (card, identity) => `${card.name} (${(card.domains ?? []).map(domainDisplayName).join(', ')}) is outside this deck's domains (${identity}).`,
   );
   return result('LEGAL-002', "Cards fit the Legend's domains", DCR, "Every card fits the Legend's domains.", violations, notChecked);
 };
