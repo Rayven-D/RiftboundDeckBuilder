@@ -222,6 +222,49 @@ test.describe('phone 390, touch', () => {
       expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
     });
   }
+
+  test('WISH-024 / SPEC-016 AC 30 (RJ "Put it on the middle right"): the ×N badge is vertically centred at the right edge, covers neither label, and both halves still take a tap under and beside it', async ({
+    page,
+    context,
+  }) => {
+    await blockFirebase(context);
+    const errors = watchErrors(page);
+    const dlg = await openAdd(page);
+    const first = dlg.locator('li.result').nth(0);
+    const name = await nameOf(first);
+    const add = first.locator('button.half--add');
+    const remove = first.locator('button.half--remove');
+    await add.tap();
+    const badgeEl = first.locator('app-count-badge .badge');
+    await expect(badgeEl).toHaveText('×1');
+    await expect(remove).toBeVisible();
+    await page.waitForTimeout(300); // the Remove 1 label fades in
+    const face = (await first.locator('.face').boundingBox())!;
+    const badge = (await badgeEl.boundingBox())!;
+    // Middle right: centred on the art (±1 px), right edge 4 px in.
+    expect(Math.abs(badge.y + badge.height / 2 - (face.y + face.height / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(face.x + face.width - (badge.x + badge.width) - 4)).toBeLessThanOrEqual(1);
+    // It never covers a label ("Add 1" or "Remove 1").
+    for (const half of [add, remove]) {
+      const inner = await half.locator('.label').evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const b = r.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      });
+      const overlaps = badge.x < inner.x + inner.w && inner.x < badge.x + badge.width && badge.y < inner.y + inner.h && inner.y < badge.y + badge.height;
+      expect(overlaps).toBe(false);
+    }
+    // It never takes a tap: a tap on its upper half lands on "Add 1", on its lower half on "Remove 1".
+    expect(await badgeEl.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+    const cx = badge.x + badge.width / 2;
+    await page.touchscreen.tap(cx, badge.y + 3);
+    await expect(badgeEl).toHaveText('×2');
+    await page.touchscreen.tap(cx, badge.y + badge.height - 3);
+    await expect(badgeEl).toHaveText('×1');
+    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1 on your wishlist.`);
+    expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+  });
 });
 
 test('Note H-977 AC 9 / WISH-085 / H-982 / SYNC-161 (c): reduced motion: no fade or transition on reveal, split or merge; the dialog holds still with a notice showing', async ({ page, context }) => {

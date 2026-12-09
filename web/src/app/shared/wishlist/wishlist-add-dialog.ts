@@ -61,7 +61,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
  * Add cards (WISH-021…028; Brief H-708 §3.5; Note H-977): the SPEC-014 search in add mode over the whole catalog (tokens
  * included, Owned group offered), per card, full colour. No button under a result: a full-card overlay reads "Add 1"
  * while none of the card is on the wishlist and splits into "Add 1" (top) / "Remove 1" (bottom) from one on; the ×N
- * count (`app-count-badge`, from ×1) sits top right. Every tap saves at once (RJ "Save on every tap"). A dialog on
+ * count (`app-count-badge`, from ×1) sits middle right. Every tap saves at once (RJ "Save on every tap"). A dialog on
  * desktop and tablet, the H-698 sheet (handle, title, Close) on phones. The page returns focus to Add cards on close.
  */
 @Component({
@@ -138,7 +138,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
                     </button>
                   }
                 </span>
-                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [top]="true" /></span>
+                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [middle]="true" /></span>
               </span>
               <span class="name">{{ r.name }}</span>
               @if (!unreadable() && r.blocked; as why) {

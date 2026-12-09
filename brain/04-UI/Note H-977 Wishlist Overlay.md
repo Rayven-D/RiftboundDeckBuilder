@@ -27,7 +27,7 @@ tags: [ui, note, rj-requested, wishlist, accessibility]
 ## Acceptance (builder tests; screenshots at 1440 and 390, light and dark)
 1. No Add button under any result; each card has an overlay; the card name is still under the art.
 2. 390: "Add 1" visible on every card without touch; 1440: hidden at rest, shown on hover and when Tab reaches the card.
-3. Tap Add 1 on a 0 card: ×1 badge top right, overlay splits Add 1 (top) / Remove 1 (bottom), focus still on Add 1, status "`<name>`: 1 on your wishlist.".
+3. Tap Add 1 on a 0 card: ×1 badge top right (middle right since SPEC-016 0.2.3, RJ 2026-12-09: "Put it on the middle right"), overlay splits Add 1 (top) / Remove 1 (bottom), focus still on Add 1, status "`<name>`: 1 on your wishlist.".
 4. Tap Add 1 at the card centre twice: the second tap still adds (×2).
 5. Remove 1 at ×1: badge gone, single Add 1, focus on that Add 1, status "`<name>` removed from your wishlist.".
 6. Tab order: Add 1 then Remove 1 per card; Enter and Space each work; names match §3 exactly.

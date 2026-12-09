@@ -1,6 +1,6 @@
 // Add cards (SPEC-016 WISH-021…028; Brief H-708 §3.5; Note H-977): a dialog on desktop and tablet, the H-698 sheet on
 // phones (the shared card-sheet chrome, end of file). Results are per card, full colour, with the "Add 1" / "Remove 1"
-// overlay over the card face and the ×N count top right.
+// overlay over the card face and the ×N count middle right.
 @use '../card-sheet/card-sheet' as sheet;
 
 :host {
@@ -72,7 +72,7 @@ app-card-search {
   border-radius: var(--radius-md);
 }
 
-// The ×N count (app-count-badge with `top` sits top right of this slot) sits above the overlay and never takes a tap.
+// The ×N count (app-count-badge with `middle` sits middle right of this slot) sits above the overlay and never takes a tap.
 .badge-slot {
   position: absolute;
   inset: 0;

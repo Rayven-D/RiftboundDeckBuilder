@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: H-1043 / H-1044 Wishlist Add cards count to the middle right (`loop/wishlist-count-middle-right`)
+- RJ, chat, via the orchestrator: "Put it on the middle right". SPEC-016 0.2.3 WISH-024 + AC 30; pins in Home Page and Your Decks Ownership View; Current State question archived.
+- `app-count-badge` `middle` (top 0, bottom 0, margin auto; no transform) replaces the merge's `top`. At 390 it sits over the Add 1 / Remove 1 line, clear of both labels, and takes no tap (e2e AC 30).
+
 ## 2026-12-09: RJ's answers part 2, orchestrator side session (combined PR #183)
 - Recorded RJ's part 2 answers: ADR-0008 accepted ("I accept adr 0008 to keep empowered description empty"); H-1003, H-1018 "patch", H-1019, H-1021 and H-1028. Built keyword explanations (H-1000, H-1001), "master yi" search and Riot tag filters removed (H-1003), the Your tags filter (H-1027) and the Collection tag editor (H-1029).
 - Validation part 2 ran 4 rounds; the final gate was green (lint, build, 2965 unit tests, 223 e2e). KW-012a (object keywords borrow by object phrase) took one extra spec-and-build round: it changes Gutter Guardian's Show Off text and the source card on 4 Stun rows only, checked on all 868 real keyword rows.
