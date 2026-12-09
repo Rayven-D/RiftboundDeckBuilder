@@ -19,7 +19,7 @@ import {
   viewChild,
   PendingTasks,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
@@ -29,6 +29,7 @@ import { CardData } from '../../core/cards/card-data';
 import {
   ZONE_ORDER,
   banStatus,
+  cachedDeckOwnership,
   computeDeckPool,
   ownedForDecksOf,
   storedLockState,
@@ -44,7 +45,8 @@ import {
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
-import { DeckStoreError } from '../../core/storage/local-stores';
+import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
+import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
@@ -111,6 +113,10 @@ interface Loaded {
   collection: StoredCollection | null;
   pool: SharedPool | null;
   ownedForDecks: (k: string) => number;
+  /** SEARCH-036: the account's tags; null = not loaded (Your tags hidden). */
+  tags: StoredTags | null;
+  /** SEARCH-036 (e): the card's owned tag targets; null when the collection or tags couldn't be read. */
+  ownedTargets: ((cardKey: string) => readonly string[]) | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -271,6 +277,8 @@ export class DeckEditor {
       sets: l.catalog.sets,
       ownedQuantity: (k) => l.collection?.cards[k]?.quantity ?? 0,
       banStatus: bans ? (k) => banStatus(bans, k, format, 'global', this.today).status : null,
+      tags: l.tags,
+      ...(l.ownedTargets && { ownedTargets: l.ownedTargets }),
     };
   });
   private readonly groups = computed(() => {
@@ -359,13 +367,56 @@ export class DeckEditor {
     effect(() => {
       if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
     });
+    // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
+    // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.tags || e.key === null) void this.refreshTags();
+    };
+    addEventListener('storage', onStorage);
+    this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.refreshTags());
+    effect(() => {
+      const groups = this.groups();
+      untracked(() => {
+        const f = this.searchFilters();
+        if (f.tag.length === 0 || this.phase() !== 'ready') return;
+        const offered = new Set(groups.find((g) => g.id === 'tag')?.options.map((o) => o.value) ?? []);
+        const kept = f.tag.filter((id) => offered.has(id));
+        if (kept.length === f.tag.length) return;
+        this.searchFilters.set({ ...f, tag: kept });
+        const text = ignoredNotice(f.tag.length - kept.length);
+        if (text) this.snackBar.open(text, undefined, noticeOptions('info'));
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
+      removeEventListener('storage', onStorage);
       this.destroyed = true;
       this.sheetRef?.close();
     });
   }
 
   // ---------------------------------------------------------------- loading
+
+  /** H-1029: re-reads the tags only (Your tags options, owned targets, the exclude flag in `ownedForDecks`). */
+  private async refreshTags(): Promise<void> {
+    const l = this.loaded();
+    if (!l || this.phase() !== 'ready' || l.tags === null) return;
+    const tags = await this.stores.tags.load().catch(() => undefined);
+    const cur = this.loaded();
+    if (tags === undefined || !cur || cur !== l || this.destroyed) return;
+    const next = tags ?? EMPTY_TAGS;
+    if (cur.tags && next.updatedAt === cur.tags.updatedAt && JSON.stringify(next) === JSON.stringify(cur.tags)) return;
+    let ownedTargets = cur.ownedTargets;
+    if (ownedTargets && cur.catalog) {
+      const input: DeckOwnershipInput = {
+        collection: cur.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: cur.catalog.catalogVersion, cards: {} },
+        tags: next,
+        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+        catalog: cur.catalog,
+      };
+      ownedTargets = (k) => (cur.collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
+    }
+    this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next }) });
+  }
 
   private async load(id: string | null): Promise<void> {
     const seq = ++this.loadSeq;
@@ -427,6 +478,7 @@ export class DeckEditor {
       .catch(() => null);
     if (!current()) return;
     let pool: SharedPool | null = null;
+    let ownedTargets: Loaded['ownedTargets'] = null;
     if (!collectionUnreadable && catalog) {
       const input: DeckOwnershipInput = {
         collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
@@ -435,6 +487,8 @@ export class DeckEditor {
         catalog,
       };
       pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
+      // SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry.
+      ownedTargets = (k) => (collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
     }
     this.loaded.set({
       stored,
@@ -443,6 +497,8 @@ export class DeckEditor {
       collection: collectionUnreadable ? null : collection,
       pool,
       ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
+      tags: collectionUnreadable ? null : tags,
+      ownedTargets,
     });
     this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
     this.typedName.set(null);

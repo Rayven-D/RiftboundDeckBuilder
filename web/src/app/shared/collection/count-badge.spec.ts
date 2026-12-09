@@ -15,12 +15,13 @@ import type { DeckBand } from './places-view';
 
 @Component({
   imports: [CountBadge],
-  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" /></div>`,
+  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [top]="top()" /></div>`,
 })
 class BadgeHost {
   readonly count = signal(3);
   readonly from = signal(2);
   readonly bump = signal(false);
+  readonly top = signal(false);
 }
 
 const TILE: TileModel = {
@@ -84,7 +85,7 @@ const rule = (sel: string) => {
 };
 
 describe('CountBadge (COLL-125)', () => {
-  it('COLL-016 / OWN-040 / SPEC-007 AC 58: ×N from 2 copies, none at 1, the text hidden from assistive technology', () => {
+  it('COLL-016 / OWN-040 / SPEC-007 AC 73: ×N from 2 copies, none at 1, the text hidden from assistive technology', () => {
     const f = TestBed.createComponent(BadgeHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -95,7 +96,22 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('DECK-125 / SPEC-006 AC 67: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {
+  it('WISH-024: Wishlist Add cards shows the badge from 1 (`from` 1), none at 0, at the top right (`top`)', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.componentInstance.from.set(1);
+    f.componentInstance.top.set(true);
+    f.componentInstance.count.set(0);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.badge')).toBeNull();
+    f.componentInstance.count.set(1);
+    f.detectChanges();
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
+    expect(el.querySelector('.badge')!.classList).toContain('top');
+    expect(css()).toMatch(/\.badge\.top(\[[^\]]*\])? \{ top: var\(--space-1\); bottom: auto; \}/);
+  });
+
+  it('DECK-125 / SPEC-006 AC 68: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {
     const f = TestBed.createComponent(BadgeHost);
     f.componentInstance.from.set(1);
     f.componentInstance.count.set(1);
@@ -111,7 +127,7 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 58: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
+  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 73: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
     const badge = rule('.badge');
     expect(badge).toContain('right: var(--space-1)');
     expect(badge).not.toMatch(/inset-inline|margin-inline|\bleft:/);
@@ -133,7 +149,7 @@ describe('CountBadge (COLL-125)', () => {
 });
 
 describe('Hosts stack the badge above their bottom overlay (COLL-125 (b))', () => {
-  it('COLL-125 (b) / COLL-122 / SPEC-007 AC 58: a Collection tile with a deck band puts the badge inside the band (4 px above its top edge, any height); without a band it sits on the art', () => {
+  it('COLL-125 (b) / COLL-122 / SPEC-007 AC 73: a Collection tile with a deck band puts the badge inside the band (4 px above its top edge, any height); without a band it sits on the art', () => {
     const f = TestBed.createComponent(TileHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -163,7 +179,7 @@ describe('Hosts stack the badge above their bottom overlay (COLL-125 (b))', () =
     expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('OWN-158 (b) / OWN-040 / SPEC-005 AC 90: the Deck detail tile lifts the badge over the compact ownership chip (frame--chip); with ownership unavailable (no chip) it does not', () => {
+  it('OWN-158 (b) / OWN-040 / SPEC-005 AC 91: the Deck detail tile lifts the badge over the compact ownership chip (frame--chip); with ownership unavailable (no chip) it does not', () => {
     const f = TestBed.createComponent(DeckTileHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;

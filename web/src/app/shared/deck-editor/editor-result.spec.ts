@@ -76,7 +76,7 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
     expect(el.querySelector('app-card-art .art')!.classList).toContain('art--full');
   });
 
-  it('DECK-125 / DECK-146 / DECK-147 / COLL-125 / SPEC-006 AC 67: ×n is the shared count badge from 1 copy, stacked 24 px up over the "In deck" pill (bottom edge at 28 px), and it bumps when the count goes up', async () => {
+  it('DECK-125 / DECK-146 / DECK-147 / COLL-125 / SPEC-006 AC 68: ×n is the shared count badge from 1 copy, stacked 24 px up over the "In deck" pill (bottom edge at 28 px), and it bumps when the count goes up', async () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.result.set({ ...RUSH, inDeck: 1, ownership: 'Own 6 · 1 in deck' });
     fixture.detectChanges();

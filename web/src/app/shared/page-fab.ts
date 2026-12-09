@@ -45,7 +45,12 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .page-fab {
       position: fixed;
       z-index: 15; /* above page content, below the header and tab bar (20) and every overlay (1000) */
-      right: max(var(--content-gutter), calc((100% - var(--content-max-width)) / 2)); /* the content's right edge (H-788) */
+      /* The content's right edge (H-788). COLL-094 (a) v0.25 (H-973): <main> centres in the column beside the sidebar,
+         so the sidebar's current width (open, rail or collapsed; --sidebar-current on <html>) comes off the viewport. */
+      right: max(
+        var(--content-gutter),
+        calc((100% - var(--sidebar-current, 0px) - var(--content-max-width)) / 2)
+      );
       bottom: var(--space-5);
       display: inline-flex;
       align-items: center;
@@ -189,8 +194,11 @@ export class PageFab {
     const footer = this.doc.querySelector('.site-footer');
     let dock = 0;
     if (win && footer && this.footerNear) {
-      // Rest bottom edge: the resolved `bottom` offset is unaffected by translate and the hover transform.
-      const restBottom = this.doc.documentElement.clientHeight - parseFloat(win.getComputedStyle(this.element()).bottom);
+      // H-1004: the rest bottom edge is where the button is drawn now plus the dock it already has, in the same
+      // viewport coordinates as the footer's box. (`clientHeight - bottom` was wrong on phones: with the URL bar hidden
+      // <html>.clientHeight stays the small viewport while fixed elements sit at the visible bottom, so the dock came
+      // out short by the URL bar's height and the button ran into the footer.)
+      const restBottom = this.element().getBoundingClientRect().bottom + Math.max(0, this.lastDock);
       dock = fabDock(restBottom, footer.getBoundingClientRect().top);
       if (!Number.isFinite(dock)) dock = 0;
     }

@@ -1,6 +1,6 @@
 /**
- * H-1200 (RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; SPEC-007 COLL-125 / AC 58, SPEC-005 OWN-040 / OWN-158 /
- * AC 90, SPEC-006 DECK-125 / DECK-146 / DECK-147 / AC 67): the `×N` copy-count badge on every host, measured in a real
+ * H-1200 (RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; SPEC-007 COLL-125 / AC 73, SPEC-005 OWN-040 / OWN-158 /
+ * AC 91, SPEC-006 DECK-125 / DECK-146 / DECK-147 / AC 68): the `×N` copy-count badge on every host, measured in a real
  * browser (jsdom has no layout) on the REAL card snapshot (`real-cards.ts`), so portrait and battlefield art both show.
  * Measured values are logged. Sizes are COLL-125's *default, proposed* numbers.
  */
@@ -104,7 +104,7 @@ function expectPlaced(m: Measure, opts: { height: number; lift: number }, label:
   for (const [name, o] of Object.entries(m.overlays)) expect(intersects(m.badge, o), `${label}: badge vs ${name}`).toBe(false);
 }
 
-test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 58: Collection ×N at the bottom right, 24 px (26 px on phones), 4 px above the art or the deck band, on portrait and battlefield art, clear of every overlay', async ({ page }) => {
+test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 73: Collection ×N at the bottom right, 24 px (26 px on phones), 4 px above the art or the deck band, on portrait and battlefield art, clear of every overlay', async ({ page }) => {
   test.setTimeout(180_000);
   const overlays = { band: '.band', check: '.check', hidden: '.hidden-dot' };
   for (const [size, height] of [[DESKTOP, 24], [PHONE, 26], [NARROW, 26]] as const) {
@@ -160,7 +160,7 @@ test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 58: Collection ×N at the bot
   }
 });
 
-test('COLL-125 (d) / SPEC-007 AC 58: the badge text measures at least 4.5:1 on its opaque fill in the dark and light themes', async ({ page }) => {
+test('COLL-125 (d) / SPEC-007 AC 73: the badge text measures at least 4.5:1 on its opaque fill in the dark and light themes', async ({ page }) => {
   for (const scheme of ['dark', 'light'] as const) {
     await open(page, '/collection', DESKTOP, scheme);
     const t = page.locator('app-collection-tile', { has: page.locator('app-count-badge .badge') }).first();
@@ -172,7 +172,7 @@ test('COLL-125 (d) / SPEC-007 AC 58: the badge text measures at least 4.5:1 on i
   }
 });
 
-test('COLL-125 (b) / SPEC-007 AC 58: on the styleguide sample tiles the badge stacks 4 px above the older two-line lock band, whatever its height', async ({ page }) => {
+test('COLL-125 (b) / SPEC-007 AC 73: on the styleguide sample tiles the badge stacks 4 px above the older two-line lock band, whatever its height', async ({ page }) => {
   await open(page, '/styleguide', DESKTOP);
   const tiles = page.locator('[aria-label="Sample tiles"] app-collection-tile', { has: page.locator('.band') });
   await expect(tiles.first()).toBeVisible();
@@ -187,7 +187,7 @@ test('COLL-125 (b) / SPEC-007 AC 58: on the styleguide sample tiles the badge st
   expect(checked).toBeGreaterThan(0);
 });
 
-test('OWN-040 / OWN-158 / SPEC-005 AC 90: Deck detail ×N at the bottom right, 28 px up over the compact chip on phones (chip unmoved, ban label clear), 4 px up at 1440 with nothing at the top right', async ({ page }) => {
+test('OWN-040 / OWN-158 / SPEC-005 AC 91: Deck detail ×N at the bottom right, 28 px up over the compact chip on phones (chip unmoved, ban label clear), 4 px up at 1440 with nothing at the top right', async ({ page }) => {
   test.setTimeout(180_000);
   const deck = seed.decks.find((d) => d.name === 'Draven Midrange')!;
   const overlays = { chip: '.compact-chip', ban: '.compact-ban' };
@@ -211,7 +211,7 @@ test('OWN-040 / OWN-158 / SPEC-005 AC 90: Deck detail ×N at the bottom right, 2
   }
 });
 
-test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n from 1 copy at the bottom right, 28 px up over the "In deck" pill (pill unmoved), inside the art above Add, and the bump plays in place inside the art', async ({ page }) => {
+test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 68: editor results show ×n from 1 copy at the bottom right, 28 px up over the "In deck" pill (pill unmoved), inside the art above Add, and the bump plays in place inside the art', async ({ page }) => {
   test.setTimeout(180_000);
   const deck = seed.decks.find((d) => d.name === 'Draven Midrange')!;
   const card = deck.main[0];
@@ -235,7 +235,7 @@ test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n f
     const art = await result.locator('span.art').evaluate((a) => a.getBoundingClientRect().bottom);
     expect(add).toBeGreaterThanOrEqual(art - 0.5);
     if (size !== DESKTOP) continue;
-    // AC 67: a press on Add bumps the count; sample the badge every frame while the scale runs.
+    // AC 68: a press on Add bumps the count; sample the badge every frame while the scale runs.
     const samples = result.evaluate(
       (li) =>
         new Promise<{ maxOff: number; maxScale: number; minInset: number; text: string }>((done) => {
@@ -267,7 +267,7 @@ test('DECK-125 / DECK-146 / DECK-147 / SPEC-006 AC 67: editor results show ×n f
     expect(s.maxScale).toBeGreaterThan(1.05);
     expect(s.maxOff).toBeLessThanOrEqual(1);
     expect(s.minInset).toBeGreaterThan(0);
-    // AC 67: a card at 0 in the draft shows no pill and no badge; at 1 the pill and ×1 show together (28 px up).
+    // AC 68: a card at 0 in the draft shows no pill and no badge; at 1 the pill and ×1 show together (28 px up).
     const inDeck = new Set([...deck.main, ...deck.sideboard, ...deck.battlefields, ...deck.runes].map((c) => c.cardKey));
     const other = Object.values(seed.catalog.cards).find((c) => c.category === 'unit' && !inDeck.has(c.cardKey))!;
     const search = page.locator('app-editor-search input[type="search"]');

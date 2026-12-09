@@ -24,18 +24,18 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 
 describe('PageFab docking (SPEC-007 COLL-094, SPEC-005 OWN-094, Brief H-245 D1â€¦D3)', () => {
   let footerTop = 5000;
-  let restBottomOffset = '24px';
+  /** The button's bottom edge at rest, in viewport px (a 900 px viewport, 24 px offset). */
+  let restBottom = 876;
 
   beforeEach(() => {
     footerTop = 5000;
-    restBottomOffset = '24px';
-    const realStyle = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
-      const style = realStyle(el, pseudo);
-      if (!(el as HTMLElement).classList?.contains('page-fab')) return style;
-      return new Proxy(style, { get: (t, k) => (k === 'bottom' ? restBottomOffset : Reflect.get(t, k)) });
+    restBottom = 876;
+    // The button is drawn `--fab-dock` px above its rest place (the translate property), as in a browser.
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains('page-fab')) return realRect.call(this);
+      return { bottom: restBottom - (parseFloat(dockValue()) || 0) } as DOMRect;
     });
-    vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(900);
   });
 
   afterEach(() => {
@@ -47,7 +47,9 @@ describe('PageFab docking (SPEC-007 COLL-094, SPEC-005 OWN-094, Brief H-245 D1â€
   async function render() {
     const fixture = TestBed.createComponent(Host);
     const footer = (fixture.nativeElement as HTMLElement).querySelector('.site-footer')!;
-    const rect = vi.spyOn(footer, 'getBoundingClientRect').mockImplementation(() => ({ top: footerTop }) as DOMRect);
+    // An own method on the footer (not a spy on the prototype, which the button's rect already uses).
+    const rect = vi.fn(() => ({ top: footerTop }) as DOMRect);
+    footer.getBoundingClientRect = rect;
     await fixture.whenStable();
     await nextFrame();
     return { fixture, rect };
@@ -78,12 +80,25 @@ describe('PageFab docking (SPEC-007 COLL-094, SPEC-005 OWN-094, Brief H-245 D1â€
   });
 
   it('COLL-094 (a) H-245 D1: the phone rest offset (above the tab bar) is read from the button, so docking uses it', async () => {
-    restBottomOffset = '81px';
+    restBottom = 819; // 900 - 81: above the tab bar
     await render();
-    footerTop = 819; // rest bottom = 900 - 81
+    footerTop = 819;
     window.dispatchEvent(new Event('resize'));
     await nextFrame();
     expect(dockValue()).toBe('16px');
+  });
+
+  it('H-1004: the rest bottom is read from where the button is drawn, not <html>.clientHeight (phone URL bar hidden)', async () => {
+    // Phone browsers keep <html>.clientHeight at the small viewport while fixed elements sit at the visible bottom.
+    vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(844);
+    restBottom = 876;
+    await render();
+    footerTop = 700;
+    await scroll();
+    expect(dockValue()).toBe('192px'); // 876 - 192 = 684 = 700 - 16, as with no URL bar
+    footerTop = 650; // a second scroll step measures the docked button and adds its dock back
+    await scroll();
+    expect(dockValue()).toBe('242px');
   });
 
   it('COLL-094 / OWN-094 H-245 D1: several scroll events in one frame measure the footer once (rAF throttle)', async () => {

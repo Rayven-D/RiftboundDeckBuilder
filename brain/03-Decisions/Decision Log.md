@@ -10,11 +10,11 @@ RJ approves all ADRs. Status: `proposed` · `accepted` · `deferred` · `superse
 | ADR-0001 | [[ADR-0001 Tech Stack]] | accepted |
 | ADR-0002 | [[ADR-0002 Closed-Loop Development]] | accepted |
 | ADR-0003 | [[ADR-0003 Tournament Results Only]] | accepted |
-| ADR-0004 | [[ADR-0004 Hosting (Deferred)]] | deferred |
+| ADR-0004 | [[ADR-0004 Hosting (Deferred)]] | accepted 2026-12-09 (RJ: "stick to firebase for now") |
 | ADR-0005 | [[ADR-0005 MVP Product Defaults]] | accepted (decision 3 narrowed by ADR-0006; decision 1 superseded by ADR-0007 amendment 2, 2026-11-24) |
 | ADR-0006 | [[ADR-0006 Two Imports - Collection and Decks]] | accepted ("Runes are ignored" reversed by RJ 2026-11-24: runes are cards, H-097; RJ 2026-11-24: "No notice" about the change, SPEC-005 OWN-029; RJ 2026-11-24: Import button → account (username) in the header, "Add to your collection" FAB on Collection, "Import deck" on Decks, `/import` removed, H-174) |
 | ADR-0007 | [[ADR-0007 Firebase Accounts and Firestore]] | accepted (amended 2026-11-24: account required to import, H-080; amendment 2, 2026-11-24: account-only, local-only mode dropped, browser is a cache, infinite scroll, H-171) |
-| ADR-0008 | [[ADR-0008 Keyword Glossary Source]] | proposed (H-090; recommends A + ask Riot) |
+| ADR-0008 | [[ADR-0008 Keyword Glossary Source]] | accepted (RJ 2026-12-09: "I accept adr 0008 to keep empowered description empty"; option A2, definitions from Riot card reminder text, tiers 1 + 2, per RJ "All keywords can be used"; Empowered has no description; H-092, H-1019) |
 | ADR-0009 | [[ADR-0009 RiftHunt Card Data]] | deferred (RJ 2026-11-27: compare with the Riot API once approved; Riot stays the only source) |
 | ADR-0010 | [[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]] | accepted (RJ 2026-11-28, chat: deck editor + New deck, shared search, physical copies in folders and decks, wishlist; H-700…H-708; RJ answers parts 1–3 the same day: per-deck locks, deck version history) |
 | ADR-0011 | [[ADR-0011 Workspace Redesign]] | accepted (RJ 2026-12-06: "All defaults good", confirmed by selecting "Accept ADR-0011"; RJ 2026-12-04 chose Redesign B with C's roundness, uniform borders, Sign in + theme at the foot of the sidebar; H-827) |

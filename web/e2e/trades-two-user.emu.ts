@@ -360,7 +360,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
       await shot(a, `h909-friend-subnav-${width}-${theme}`);
     }
     await setTheme(a, 'light');
-    await a.getByRole('searchbox', { name: 'Search cards' }).fill(ASKED.name); // a card with a sendable copy
+    await a.getByRole('searchbox', { name: 'Search', exact: true }).fill(ASKED.name); // a card with a sendable copy
     await a.locator('app-collection-tile button').first().click();
     await a.getByRole('dialog').getByRole('button', { name: new RegExp(`Show ${ASKED.copy}`) }).click(); // the printing that isn't in a locked deck
     const ask = a.getByRole('dialog').getByRole('link', { name: /^Ask .* for this card/ });

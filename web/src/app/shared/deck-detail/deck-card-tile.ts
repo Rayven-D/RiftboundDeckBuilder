@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { cardTypeLabel } from '../../core/cards/display-names';
 import type { OwnershipCard } from '../../core/decks';
 import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
@@ -46,7 +47,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       <span class="name full" [attr.title]="card().name">{{ card().name }}</span>
       @if (unknown()) {
         <span class="type type--unknown full">{{ text.unknownCard }}</span>
-      } @else if (card().card?.type; as type) {
+      } @else if (typeLabel(); as type) {
         <span class="type full">{{ type }}</span>
       }
       @if (parts(); as p) {
@@ -177,7 +178,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       .frame {
         margin-bottom: 0;
       }
-      /* COLL-125 (b) / SPEC-005 AC 90: the chip (20 px, 4 px in) is the art's bottom overlay, so ×N's bottom edge is at
+      /* COLL-125 (b) / SPEC-005 AC 91: the chip (20 px, 4 px in) is the art's bottom overlay, so ×N's bottom edge is at
          28 px (24 px lift + 4 px); the chip stays where it is. No chip (ownership unavailable): 4 px. */
       .frame--chip {
         --count-badge-lift: 24px;
@@ -243,6 +244,11 @@ export class DeckCardTile {
   protected readonly name = computed(() => cardAccessibleName(this.card()));
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly preview = computed(() => this.card().flags.includes('preview'));
+  /** CARD-058 (b), (d2) (H-999): the type line is `cardTypeLabel` ("Spell"), never Riot's raw `type` slug. */
+  protected readonly typeLabel = computed(() => {
+    const c = this.card().card;
+    return c ? cardTypeLabel(c) : null;
+  });
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));
   /** OWN-115: no chip or split line while ownership is unavailable (label ''). */
   protected readonly parts = computed(() => {

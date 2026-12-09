@@ -28,7 +28,6 @@ export const WISH_PAGE_TEXT = {
   ownNone: "You don't own any yet",
   remove: 'Remove from wishlist',
   gone: 'Card no longer in the card data',
-  searchLabel: 'Search by name',
 } as const;
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))
@@ -127,7 +126,9 @@ export function wishlistSearchItems(views: readonly WishlistEntryView[], catalog
     const card = catalog.cards[v.entry.cardKey];
     if (!card) continue;
     const p = catalog.printings[v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId];
-    out.push({ id: v.entry.id, card, printings: p ? [p] : [] });
+    // SEARCH-015 (f): an Any entry is the card, so a number query checks every printing of it.
+    const all = v.entry.anyPrinting ? card.printingIds.map((id) => catalog.printings[id]).filter((x): x is Printing => !!x) : undefined;
+    out.push({ id: v.entry.id, card, printings: p ? [p] : [], ...(all && { numberPrintings: all }) });
   }
   return out;
 }

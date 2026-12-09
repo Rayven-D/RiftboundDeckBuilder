@@ -14,6 +14,7 @@ import {
   REMOVAL_TEXT,
   RemovalStep,
   choiceOf,
+  countsOfChoice,
   stepComplete,
   suggestedCounts,
   unlockedLineText,
@@ -31,6 +32,8 @@ export interface ImportConfirmData {
   readonly confirmStep?: boolean;
   /** SPEC-003 IMP-050b / SPEC-015 COPY-062: the "Where should the rest come from?" step; null = skipped. */
   readonly removal?: RemovalStep | null;
+  /** H-960: the steppers start from this earlier answer (Back from the fill step); else the suggestion. */
+  readonly initialChoice?: RemovalChoice | null;
 }
 
 /** The answer: null = Cancel (nothing written); else the removal choice (empty when there was no step). */
@@ -159,7 +162,7 @@ export class ImportConfirmDialog {
   protected readonly hasConfirm = this.data.confirmStep !== false;
   protected readonly step = signal<'confirm' | 'removal'>(this.hasConfirm ? 'confirm' : 'removal');
   protected readonly removal = this.data.removal ?? { plan: { fromNone: [], lines: [], reKeyed: [] }, lines: [], continueLabel: '' };
-  protected readonly counts = signal<number[][]>(suggestedCounts(this.removal));
+  protected readonly counts = signal<number[][]>(countsOfChoice(this.removal, this.data.initialChoice));
   protected readonly complete = computed(() => stepComplete(this.removal, this.counts()));
   protected readonly unlocked = computed(() => unlockedNames(this.removal, this.counts()));
   protected readonly unlockedLine = computed(() => unlockedLineText(this.unlocked()));

@@ -17,6 +17,7 @@ import { collectorKey, makePrintingComparator } from '../collection/printing-sor
 import type { CardKey, CollectionCard, PrintingId, StoredCollection } from '../storage/records';
 import { type CatalogName, MAX_SUGGESTIONS, type Suggestion, fuzzySuggestions, sharedPrefixCards } from './fuzzy-match';
 import type { ParseResult, ParsedEntry } from './parse-card-list';
+import type { AskFill } from './fill-step';
 
 export type { Suggestion } from './fuzzy-match';
 
@@ -72,6 +73,11 @@ export type PreparedImport = PreparedOk | { status: 'error'; message: string };
 
 export interface CommitHooks {
   readonly confirmed?: () => void;
+  /**
+   * SPEC-003 IMP-081 (H-960): shows the "Fill your decks?" step and resolves with the user's answer. Without it the
+   * commit writes no fill (every added copy stays in Card Inbox, as a skip).
+   */
+  readonly askFill?: AskFill;
 }
 
 export type CommitOutcome = { status: 'written' } | { status: 'cancelled' } | { status: 'error'; message: string };

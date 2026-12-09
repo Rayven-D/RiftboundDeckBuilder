@@ -12,12 +12,14 @@ import { copiesText } from './collection-view';
  * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
  * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
  * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
+ * `top` keeps it at the top right for Wishlist Add cards (SPEC-016 WISH-024, RJ "a count on the top right"; its
+ * bottom half is the "Remove 1" button), where it shows from 1 (`from` 1).
  */
 @Component({
   selector: 'app-count-badge',
   template: `
     @if (count() >= from()) {
-      <span class="badge" [class.bump]="bump()" aria-hidden="true">{{ text() }}</span>
+      <span class="badge" [class.bump]="bump()" [class.top]="top()" aria-hidden="true">{{ text() }}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -49,12 +51,16 @@ import { copiesText } from './collection-view';
       line-height: 1;
       white-space: nowrap;
     }
+    .badge.top {
+      top: var(--space-1);
+      bottom: auto;
+    }
     @media (max-width: 40rem) {
       .badge {
         height: 26px;
       }
     }
-    /* Brief H-706 B5 / SPEC-006 AC 67: the editor's count-up bump. */
+    /* Brief H-706 B5 / SPEC-006 AC 68: the editor's count-up bump. */
     .badge.bump {
       animation: count-bump var(--dur-fast) var(--ease-out);
     }
@@ -91,6 +97,8 @@ export class CountBadge {
   readonly from = input(2);
   /** The editor's count-up bump (Brief H-706 B5): the host sets it again each time the count goes up. */
   readonly bump = input(false);
+  /** Top right instead of bottom right (SPEC-016 WISH-024, Wishlist Add cards only). */
+  readonly top = input(false);
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }
