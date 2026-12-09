@@ -22,8 +22,8 @@ sources:
 > **So option 1 changes shape.** The Collection **Add to your collection** FAB no longer opens the import dialog straight away. It opens a FAB menu with three actions: **Paste** (the import dialog with the text box), **Import** (a CSV or TXT file; the file picker, then the same import review), and **Search for a card** (the SPEC-014 search in add mode, the same dialog as the Wishlist's **Add cards**, WISH-021, adding to the collection instead). The "Find cards" tab proposed below is withdrawn. Board row: H-1105 (spec-writer).
 >
 > **Details that are *default, proposed* (not RJ's words), for the spec-writer:**
-> - **Which printing Search adds.** Wishlist add mode is per card and adds to an "Any" entry, but a physical copy is always one printing. Proposed: results are **per printing** (like the trade host, SEARCH-064), so a card-number search (SEARCH-015) lands on the exact printing, and **Add** adds 1 copy of that printing. Alternative: per card, adding the default printing. Open question 8.
-> - **Where Search's copies go:** Card Inbox, with the same IMP-081 deck fill and Undo as an import. Proposed: each **Add** adds at once and shows "Added `<card name>`." (as WISH-021); one snack bar with **Undo** when the search closes. Open question 9.
+> - **Which printing Search adds. RJ, 2026-12-09, chat: "Per printing".** Results are one per printing (like the trade host, SEARCH-064), so a card-number search (SEARCH-015) lands on the exact printing. Open question 8, answered.
+> - **How Search adds. RJ, 2026-12-09, chat: "Build a list first".** Each **Add** puts the printing on a pending list (with a count), and nothing is saved until the player confirms the list once. The list then goes through the import's review, IMP-081 deck fill, Card Inbox and **Undo** like any import (that last part is *default, proposed*). Open question 9, answered.
 > - **Import:** keeps `.xlsx` too, since the import already accepts it (IMP-001), though RJ named "csv or txt".
 > - **The menu everywhere:** on phones and desktop alike, keyboard reachable (Escape closes it, focus returns to the FAB); the empty state's own button and `/collection?add=1` open the same menu (*default, proposed*).
 
@@ -88,8 +88,8 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 5. **Camera and Riot (H-1102):** add a line to the H-011 App Note: "May the app read the set code and number from a player's own photo, on the device, and match it to API card data?"
 6. **Export presets (H-1103):** which other apps do you or testers use? Can you export a sample file from each (Rift TCG Scanner, TCG Stacked, Riftbound Companion, TCGplayer)?
 7. **"I own this deck" (H-1104):** should it add only the copies the deck is **missing** (proposed), or the whole list?
-8. **Search for a card (H-1105):** one result per **printing**, so you add exactly the copy you hold (proposed), or one per card, adding its default printing?
-9. **Search for a card (H-1105):** does each **Add** save at once with one Undo at the end (proposed, like the Wishlist), or do you build a list and press Add once?
+8. **Answered 2026-12-09, RJ, chat: "Per printing".** Search for a card shows one result per printing.
+9. **Answered 2026-12-09, RJ, chat: "Build a list first".** Adds collect into a list that is saved once.
 
 ## Uncertainties
 - Policy silence (fact 2.2) is from a fetch summary of the Riftbound policy page. Re-read the raw page before relying on it.
