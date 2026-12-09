@@ -27,3 +27,23 @@ Branch `loop/H-958-import-autofill` against `origin/dev`. Items: [[Physical Copi
 | V-009 | PASS | Specs have numbered requirements and Given/When/Then; new wikilinks ([[Brief H-959 Import Fill Step]], [[Physical Copies and Folders]], [[Collection Import]], [[Wishlist]]) resolve. |
 | Brief H-959 | NOTE | §3 "Card name at weight 500, the rest muted" is not built: each row is one muted string (`.fill-rows`, `fillRowText`). Not in H-960's Accept; no row filed. |
 | Browser a11y / design audit | SKIPPED | Not in the Accept; the step's focus, list labelling, status and alert regions, button order and Saving state are covered by `fill-step.spec.ts`. No real-browser probe run. |
+
+## Retry 1
+
+Retry 1 of H-958 with H-961, H-962, H-963 (commit 549f94e, text only; compared with ffd393c and `origin/dev`). No file under `web/`, `services/` or `data/` changed since the H-960 PASS, and no AC outcome changed, so the unit tests were not re-run.
+
+2026-12-09 · H-958 (retry 1) · FAIL · L-001, L-003, L-011, L-017, V-009, H-961/H-962/H-963 Accepts · IMP-081 (c) "fill is the default and primary action" unlabelled in the source while Open question (1) calls it default, proposed (H-964)
+2026-12-09 · H-961 · PASS · L-017, L-003 · none
+2026-12-09 · H-962 · PASS · L-001 · none
+2026-12-09 · H-963 · FAIL · L-011 · see H-958 retry 1 (H-964)
+
+| Check | Result | Detail |
+|---|---|---|
+| L-017 / H-961 | PASS | Applied the example data (Jinx Aggro 2026-11-01, Kennen Tempo 2026-11-10, Rakan Midrange 2026-11-20, each needing 2 Ion Arc; Ion Arc owned 0, places empty, unless stated) to ACs 24 to 33. AC 24: 3 copies, Jinx 2, Kennen 1 ("now holds 1 of 2"), Rakan 0 and not listed, Card Inbox 0: follows (b), (d). ACs 26, 29, 30 now say Jinx Aggro and Rakan Midrange have no Ion Arc (or Gust) in their lists, and the example-data block says such an AC overrides the 2-per-deck need, so only Kennen Tempo is short and each stated result follows. AC 27 (excluded new copy) and AC 28 (locked / read-only) follow whatever the other decks hold. AC 32: Rakan (newer than Kennen) is also short 2 but Kennen is older, so "Kennen takes the 2 added copies" follows; its second Given (3 copies held by a deck needing 2) is odd but its result (no added card, no step) follows. AC 33 follows AC 24. |
+| H-960 tests vs ACs 24, 26, 29, 30 | PASS | `core/copies/import-fill.spec.ts`: AC 24 uses all three decks with 3 × OGN-012 and expects Jinx 2, Kennen 1, Rakan unlisted; ACs 26, 29, 30 use Kennen Tempo as the only deck, the same state as "the other decks have no Ion Arc in their lists". `collection-import-fill.spec.ts` AC 52 / AC 24 uses Jinx and Kennen only (Rakan takes 0 either way). No builder row needed. |
+| L-001 / H-962 | PASS | Spec Index: SPEC-003 0.21.1, SPEC-015 0.4.1. Frontmatter: SPEC-003 0.21.1 with `pins: "SPEC-015 0.4.1"`, SPEC-015 0.4.1. Grep of every live spec's `**Depends on:**` line: Accounts and Sync, Deck Import, My Collection, Test Data, Trades, Wishlist pin SPEC-003 0.21.1; Collection Import, Deck Import, Friends and Visibility, My Collection, Test Data, Trades, Wishlist, Your Decks Ownership View, Home Page pin SPEC-015 0.4.1; SPEC-015 pins SPEC-003 0.21.1. Only lower pins: Shared Cards and Lock-in (superseded, SPEC-008) and a historical v0.2 note in Test Data. No open `todo` row cites an older SPEC-015 or SPEC-003. |
+| L-011 / H-963 COPY-067 | PASS | Source marks (a) "quantity rose", (b) read-only, (e), (g), (i), (k) *default, proposed*; Open questions 19 to 23 match those clauses (23 Undo = COPY-064, labelled default there); the header now says 19 to 23 are default and 24 is RJ's words; RJ's quotes unchanged. |
+| L-011 / H-963 IMP-081 | **FAIL** | Source now marks title, explanation, button texts, row format, (d), (e), (f), (g), (h), (i) *default, proposed*, matching Open-question items (2) to (5). But (c) "**Add and fill decks** ... the default and the primary action" is not in that list (the label says only "(c)'s skip choice" follows RJ), while Open question (1) says "'fill' is the default choice" is *default, proposed*. The rest of (b) (every deck listed, the list scrolls, locked / read-only / unaffected decks not listed) and of (c) (Back and Cancel write nothing, Saving state) is in neither RJ's quoted words nor the default list. Row H-964. |
+| L-003 | PASS | ACs 24, 26, 29, 30 each named by a test title (`import-fill.spec.ts` lines 84, 102, 166, 171; `fill-step.spec.ts` AC 26); ACs and COPY-067 text agree. |
+| V-009 | PASS | Wikilinks added in 549f94e resolve; specs keep numbered requirements and Given/When/Then; all 13 changed files are CRLF only. |
+| V-008, V-010 to V-012 | SKIPPED (no code changed since the H-960 PASS) | `git diff ffd393c HEAD -- web services data` is empty. |
