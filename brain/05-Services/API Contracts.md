@@ -933,31 +933,41 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
+## Keyword explanations engine (SPEC-011 0.3.0, ADR-0008 option A2; H-1001)
 
-Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
-`KeywordGlossary`, `KeywordEntry`, `CardKeyword`, `KeywordReportRow`. **No glossary ships** (ADR-0008 proposed), so
-production uses the empty index and the dialog never shows a Keywords section (KW-056).
+Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
+`ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, template, cardCount, sourceCardKey,
+sourceName }`, `CardKeyword { keywordId, label, values, reminder, tier: 1|2, sourceCardKey, sourceName }`,
+`KeywordReportRow { code, keywordId, reason?, rawStrings, wordingCounts?, cardCount, cardKeys }`. Definitions are the
+reminder text Riot prints in the card `text` only (never `altText` / `watcherText`, KW-005); no glossary file.
 
-- `parseKeyword(raw)` → `{ keywordId, value: number | null } | null` (KW-032/033; `null` for a blank string). `keywordKey(term)`
-  → the id only. Steps: NFKC, lower-case, collapse whitespace, trim, one enclosing `[...]` pair, trailing `.,:;`, then the
-  trailing ` <digits>` value. No markup stripping, no cost parsing (KW-033a, KW-032a wait on H-020).
-- `indexGlossary(glossary: unknown)` → `KeywordIndex { shown, hidden, duplicates }`. Anything not a glossary (absent,
-  `null`, failed load, `entries` not a list) is empty. The id is `keywordKey(displayName)`; two entries with one id go to
-  `duplicates` (neither shown, KW-014); a missing or mistyped required field, a non-ISO `asOf` or a `keywordId` that does
-  not equal `keywordKey(displayName)` is `incomplete`; a complete non-verified entry is `unverified` (KW-013).
-  `EMPTY_KEYWORD_INDEX` is the shipped value.
-- `cardKeywords(keywords, index)` → `CardKeyword[]`: shown rows only, first-appearance order, distinct values joined
-  `", "` (KW-030…036, KW-052). Reads `PlayableCard.keywords` only, never `text` (KW-004, KW-031).
-- `keywordReport(cards: { cardKey, keywords? }[], index)` → `KeywordReportRow[]`, one row per (code, keywordId), sorted
-  by code then id, `rawStrings` distinct in first-seen order, `cardCount` all cards, `cardKeys` first 20 (KW-035). A
-  `duplicate-keyword` row lists the entries' `displayName`s and counts the cards that use the id (those cards get no
-  `keyword-no-definition` row). `keyword-value-mismatch` uses shown or unverified entries. Not wired into the
-  services build yet (SPEC-001 CARD-065 report lives in `services/`; the live payload is H-020).
-- `keywordSourceLine(entry)` → `"Source: Core Rules 900.1.b, as of Nov 24, 2026"` (locator left out when `null`; KW-050/051).
-- UI: `KEYWORD_INDEX` injection token (`shared/collection/keyword-list.ts`, root default `EMPTY_KEYWORD_INDEX`) and
-  `app-keyword-list [rows]` (chip, definition, source; not focusable, KW-055). `CardDialog` renders the "Keywords"
-  section only when `cardKeywords(...)` is non-empty (KW-053).
+- `parseKeyword(raw)` / `keywordKey(term)`: unchanged (KW-032/033).
+- `textKeywords(text)` → `{ raw, keywordId, value, reminder | null }[]` in text order (KW-004): a term is a bracket
+  starting with a letter, 2+ chars. Direct reminder: after `]` an optional `.`, cost tokens (bracketed 1 to 3 chars that
+  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one):
+  the first `(` after the term on the same line, preceded by `. `, balanced, with no other term in between. Terms inside
+  a recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation).
+- `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
+  one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
+  source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
+  Entries sorted by id, value-less first. `asOf` = date part of `source.lastUpdated`. No snapshot / no cards →
+  `EMPTY_REMINDER_INDEX`.
+- `cardKeywords(card, index, { tier2? })` → `CardKeyword[]` (KW-030…036, KW-052): `keywords[]` wins when non-empty;
+  else terms with a reminder plus bare terms whose id is in the index. One row per id, first-appearance order, label
+  "<spelling> <values, joined ', '>"; reminder = the first tier 1 reminder of the id on the card, else the index entry
+  of the first instance's kind with `{N}` filled (tier 2). `KEYWORD_TIER_2` (true) is the KW-003 switch.
+- `keywordReport(snapshot)` → `KeywordReportRow[]` (KW-035, KW-038): `keyword-mixed-value`, `keyword-no-reminder`
+  (`no-reminder-anywhere` | `no-entry-for-kind`), `keyword-wording-variants` (`rawStrings` = wordings, the winner
+  first; `wordingCounts` their card counts, same order); sorted by code then id; `cardKeys` in card order, max 20.
+  Run it with `npm run report:keywords [-- <cards.json>]` in `web/` (`scripts/keyword-report.mjs`, Node type stripping;
+  prints `{ asOf, indexEntries, rows }` as JSON). Next to SPEC-001 CARD-065's `cards.report.json`, not part of the
+  services ingest.
+- UI (`shared/collection/keyword-list.ts`): `KEYWORD_INDEX` (`Signal<ReminderIndex>`, root default: empty, then
+  `buildReminderIndex` of the bundled `data/cards.json` once `CARD_SNAPSHOT` loads; stays empty on a failed load,
+  KW-056); `keywordRowsFor(index, card)` → computed rows; `keywordSourceLine(row, asOf)` → "Source: reminder text on
+  Blazing Scorcher, as of Dec 7, 2026"; `app-keyword-list [rows] [asOf]` (chip, reminder, source; not focusable,
+  KW-055). Hosts: the Collection `CardDialog` and the Wishlist details (KW-057), each with its own "Keywords" heading
+  shown only when there are rows (KW-053).
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.

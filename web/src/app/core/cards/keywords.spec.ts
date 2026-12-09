@@ -1,285 +1,343 @@
 /**
- * SPEC-011 Keyword Explanations (0.2.3) engine, named by requirement ID and acceptance criterion. Terms are the
- * spec's placeholders (Alpha, Beta takes a value, Gamma has no entry, Delta Step), not Riftbound keywords.
- * ACs 3, 5, 8, 18 and 23 assume the `keywords[]` string format and are provisional until H-020 (KW-030a).
+ * SPEC-011 Keyword Explanations 0.3.0 (option A2, H-1001), named by requirement ID and acceptance criterion. Real cards
+ * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
+ * such, build the cases the live data does not hold.
  */
+import committedSnapshot from '../../../../../data/cards.json';
 import {
-  KeywordEntry,
-  KeywordGlossary,
+  EMPTY_REMINDER_INDEX,
+  type KeywordCard,
+  type KeywordSnapshot,
+  buildReminderIndex,
   cardKeywords,
-  indexGlossary,
   keywordKey,
   keywordReport,
-  keywordSourceLine,
   parseKeyword,
+  textKeywords,
 } from './keywords';
 
-const entry = (displayName: string, over: Partial<KeywordEntry> = {}): KeywordEntry => ({
-  keywordId: keywordKey(displayName),
-  displayName,
-  definition: `Definition ${displayName[0]}.`,
-  takesValue: null,
-  source: { title: 'Core Rules', locator: '900.1.b', url: null, documentDate: '2026-10-09' },
-  asOf: '2026-11-24',
-  status: 'verified',
-  introducedIn: null,
-  ...over,
-});
+const live = committedSnapshot as unknown as KeywordSnapshot & { cards: KeywordCard[] };
+const index = buildReminderIndex(live);
+const real = (name: string): KeywordCard => {
+  const card = live.cards.find((c) => c.name === name);
+  if (!card) throw new Error(`no card ${name} in data/cards.json`);
+  return card;
+};
+const rowsOf = (card: KeywordCard, opts?: { tier2?: boolean }) => cardKeywords(card, index, opts);
 
-const glossary = (...entries: KeywordEntry[]): KeywordGlossary => ({ schemaVersion: 1, asOf: '2026-11-24', entries });
-const standard = () =>
-  glossary(entry('Alpha'), entry('Beta', { takesValue: true }), entry('Delta Step', { definition: 'Definition D.' }));
-const rows = (keywords: string[] | null | undefined, g: KeywordGlossary = standard()) =>
-  cardKeywords(keywords, indexGlossary(g)).map((r) => r.label);
+let seq = 0;
+/** A fixture card (not Riot data). */
+const fx = (text: string | null, over: Partial<KeywordCard> = {}): KeywordCard => {
+  seq++;
+  return { cardKey: `fixture ${seq}`, name: `Fixture ${seq}`, text, keywords: [], printingIds: [`ZZZ-${String(seq).padStart(3, '0')}/999`], ...over };
+};
+const snap = (...cards: KeywordCard[]): KeywordSnapshot => ({ source: { lastUpdated: '2026-12-07T17:46:38+00:00' }, cards });
 
 describe('SPEC-011 keywordKey and value parsing (KW-032, KW-033)', () => {
   it('KW-033: NFKC, lower-case, trim, collapsed spaces, one enclosing bracket pair, trailing punctuation', () => {
-    expect(keywordKey('  ALPHA  ')).toBe('alpha');
-    expect(keywordKey('[Alpha]')).toBe('alpha');
-    expect(keywordKey('alpha.')).toBe('alpha');
-    expect(keywordKey('Ａｌｐｈａ')).toBe('alpha'); // NFKC full-width
-    expect(keywordKey('delta  step')).toBe('delta step');
-    expect(keywordKey('Multi-Word Term')).toBe('multi-word term'); // hyphen kept
-    expect(keywordKey('[[Alpha]]')).toBe('[alpha]'); // one pair only
-    expect(keywordKey('[a] [b]')).toBe('[a] [b]'); // not one enclosing pair
+    expect(keywordKey('  ASSAULT  ')).toBe('assault');
+    expect(keywordKey('[Tank]')).toBe('tank');
+    expect(keywordKey('tank.')).toBe('tank');
+    expect(keywordKey('Ｔａｎｋ')).toBe('tank'); // NFKC full-width
+    expect(keywordKey('show  off')).toBe('show off');
+    expect(keywordKey('Quick-Draw')).toBe('quick-draw'); // hyphen kept
   });
 
   it('KW-032: a trailing integer after spaces is the value; no default value, no sums', () => {
-    expect(parseKeyword('Beta 2')).toEqual({ keywordId: 'beta', value: 2 });
-    expect(parseKeyword('Beta')).toEqual({ keywordId: 'beta', value: null });
-    expect(parseKeyword('Beta2')).toEqual({ keywordId: 'beta2', value: null });
-    expect(parseKeyword('Beta 2.')).toEqual({ keywordId: 'beta', value: 2 });
-    expect(parseKeyword('[Beta 3]')).toEqual({ keywordId: 'beta', value: 3 });
-    expect(parseKeyword('7')).toEqual({ keywordId: '7', value: null });
+    expect(parseKeyword('Assault 2')).toEqual({ keywordId: 'assault', value: 2 });
+    expect(parseKeyword('Level 11')).toEqual({ keywordId: 'level', value: 11 });
+    expect(parseKeyword('Assault')).toEqual({ keywordId: 'assault', value: null });
+    expect(parseKeyword('[Shield 3]')).toEqual({ keywordId: 'shield', value: 3 });
   });
 
   it('KW-030: blank strings are no keyword', () => {
     expect(parseKeyword('')).toBeNull();
     expect(parseKeyword('   ')).toBeNull();
-    expect(parseKeyword('[ ]')).toBeNull();
   });
 });
 
-describe('SPEC-011 glossary load checks (KW-010…016)', () => {
-  it('KW-010 / KW-012: a complete verified entry is shown', () => {
-    const index = indexGlossary(standard());
-    expect([...index.shown.keys()]).toEqual(['alpha', 'beta', 'delta step']);
-  });
-
-  it('KW-013 / AC 11: an unverified entry is hidden with reason unverified', () => {
-    const g = glossary(entry('Alpha', { status: 'unverified' }));
-    expect(rows(['Alpha'], g)).toEqual([]);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Alpha'] }], indexGlossary(g))).toEqual([
-      { code: 'keyword-no-definition', keywordId: 'alpha', reason: 'unverified', rawStrings: ['Alpha'], cardCount: 1, cardKeys: ['card-x'] },
-    ]);
-  });
-
-  it('KW-035 / AC 12: an empty definition is incomplete and hidden', () => {
-    const g = glossary(entry('Alpha', { definition: '' }));
-    expect(rows(['Alpha'], g)).toEqual([]);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Alpha'] }], indexGlossary(g))[0].reason).toBe('incomplete');
-  });
-
-  it('KW-010 / KW-012 / KW-016: missing source title, bad asOf, bad takesValue or a wrong keywordId are incomplete', () => {
-    const bad = [
-      entry('Alpha', { source: { title: '', locator: null, url: null, documentDate: null } }),
-      entry('Beta', { asOf: 'Nov 24' }),
-      entry('Delta Step', { takesValue: 'yes' as unknown as boolean }),
-      entry('Epsilon', { keywordId: 'other' }),
-    ];
-    const index = indexGlossary(glossary(...bad));
-    expect(index.shown.size).toBe(0);
-    expect([...index.hidden.values()].map((h) => h.reason)).toEqual(['incomplete', 'incomplete', 'incomplete', 'incomplete']);
-  });
-
-  it('KW-014 / AC 17: two entries with one keywordId are reported with both names and neither is shown', () => {
-    const index = indexGlossary(glossary(entry('Alpha'), entry('ALPHA')));
-    expect(cardKeywords(['Alpha'], index)).toEqual([]);
-    expect(keywordReport([], index)).toEqual([
-      { code: 'duplicate-keyword', keywordId: 'alpha', rawStrings: ['Alpha', 'ALPHA'], cardCount: 0, cardKeys: [] },
-    ]);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Alpha'] }], index)).toEqual([
-      { code: 'duplicate-keyword', keywordId: 'alpha', rawStrings: ['Alpha', 'ALPHA'], cardCount: 1, cardKeys: ['card-x'] },
-    ]);
-  });
-
-  it('KW-056: an absent, null or malformed glossary is empty', () => {
-    for (const g of [undefined, null, 'oops', {}, { entries: 'x' }, { entries: [null, 3, {}] }]) {
-      expect(indexGlossary(g).shown.size).toBe(0);
-    }
-  });
-});
-
-describe('SPEC-011 card keyword engine (KW-030…037, ACs)', () => {
-  it('AC 1 / AC 2 / KW-050 / KW-051: source line with and without a locator, American date', () => {
-    const [row] = cardKeywords(['Alpha'], indexGlossary(standard()));
-    expect(row.label).toBe('Alpha');
-    expect(row.entry.definition).toBe('Definition A.');
-    expect(keywordSourceLine(row.entry)).toBe('Source: Core Rules 900.1.b, as of Nov 24, 2026');
-    const noLoc = entry('Alpha', { source: { title: 'Core Rules', locator: null, url: null, documentDate: null } });
-    expect(keywordSourceLine(noLoc)).toBe('Source: Core Rules, as of Nov 24, 2026');
-  });
-
-  it('AC 3 [H-020] / KW-032: "Beta 2" shows chip "Beta 2" with Beta\'s definition', () => {
-    const [row] = cardKeywords(['Beta 2'], indexGlossary(standard()));
-    expect(row).toEqual(expect.objectContaining({ keywordId: 'beta', label: 'Beta 2', values: [2] }));
-    expect(row.entry.displayName).toBe('Beta');
-  });
-
-  it('AC 4 / KW-032 / KW-037: "Beta" with takesValue true reads "Beta" and reports no mismatch', () => {
-    expect(rows(['Beta'])).toEqual(['Beta']);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Beta'] }], indexGlossary(standard()))).toEqual([]);
-  });
-
-  it('AC 5 [H-020] / KW-033 / KW-034: case, brackets and punctuation collapse to one row with the entry name', () => {
-    expect(rows(['ALPHA', '[Alpha]', 'alpha.'])).toEqual(['Alpha']);
-  });
-
-  it('AC 6 / KW-033: "delta  step" matches "delta step" and reads "Delta Step"', () => {
-    const [row] = cardKeywords(['delta  step'], indexGlossary(standard()));
-    expect(row.keywordId).toBe('delta step');
-    expect(row.label).toBe('Delta Step');
-  });
-
-  it('AC 7 / KW-034: an exact repeat collapses', () => {
-    expect(rows(['Beta 2', 'Beta 2'])).toEqual(['Beta 2']);
-  });
-
-  it('AC 8 [H-020] / KW-034 / KW-036: different values join in order, rows by first appearance, no sums', () => {
-    const r = cardKeywords(['Beta 3', 'Alpha', 'Beta 6'], indexGlossary(standard()));
-    expect(r.map((x) => x.label)).toEqual(['Beta 3, 6', 'Alpha']);
-    expect(r[0].values).toEqual([3, 6]);
-  });
-
-  it('AC 9 / KW-034: valued and value-less instances show the values and report keyword-mixed-value', () => {
-    expect(rows(['Beta', 'Beta 2'])).toEqual(['Beta 2']);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Beta', 'Beta 2'] }], indexGlossary(standard()))).toEqual([
-      { code: 'keyword-mixed-value', keywordId: 'beta', rawStrings: ['Beta', 'Beta 2'], cardCount: 1, cardKeys: ['card-x'] },
-    ]);
-  });
-
-  it('AC 10 / KW-035 / KW-052: an unknown keyword is hidden and reported once with its cards', () => {
-    const cards = [
-      { cardKey: 'card-x', keywords: ['Alpha', 'Gamma'] },
-      { cardKey: 'card-y', keywords: ['Alpha', 'Gamma'] },
-    ];
-    expect(rows(cards[0].keywords)).toEqual(['Alpha']);
-    expect(keywordReport(cards, indexGlossary(standard()))).toEqual([
+describe('SPEC-011 reading card text (KW-004, KW-005, KW-031)', () => {
+  it('AC 1 / KW-004 / KW-011b: Blazing Scorcher (OGN-001) shows its own reminder, verbatim, without the outer parentheses', () => {
+    expect(rowsOf(real('Blazing Scorcher'))).toEqual([
       {
-        code: 'keyword-no-definition',
-        keywordId: 'gamma',
-        reason: 'no-entry',
-        rawStrings: ['Gamma'],
-        cardCount: 2,
-        cardKeys: ['card-x', 'card-y'],
+        keywordId: 'accelerate',
+        label: 'Accelerate',
+        values: [],
+        reminder: 'You may pay [1][C] as an additional cost to have me enter ready.',
+        tier: 1,
+        sourceCardKey: 'blazing scorcher',
+        sourceName: 'Blazing Scorcher',
       },
     ]);
   });
 
-  it('KW-035: the report keeps every raw string, counts all cards and lists at most 20 cardKeys', () => {
-    const cards = Array.from({ length: 25 }, (_, i) => ({ cardKey: `c${i}`, keywords: [i % 2 ? 'Gamma' : '[GAMMA]'] }));
-    const [row] = keywordReport(cards, indexGlossary(standard()));
-    expect(row.rawStrings).toEqual(['[GAMMA]', 'Gamma']);
-    expect(row.cardCount).toBe(25);
-    expect(row.cardKeys.length).toBe(20);
-  });
-
-  it('AC 13 / KW-030 / KW-053: empty, missing or null keywords, or only unknown ones, give no rows', () => {
-    expect(rows([])).toEqual([]);
-    expect(rows(['Gamma'])).toEqual([]);
-    expect(rows(undefined)).toEqual([]);
-    expect(rows(null)).toEqual([]);
-  });
-
-  it('AC 14 / KW-056 / KW-003 / KW-035: an empty glossary shows nothing and reports every keyword as no-entry', () => {
-    const empty = indexGlossary(glossary());
-    const cards = [
-      { cardKey: 'card-x', keywords: ['Alpha', 'Beta 2'] },
-      { cardKey: 'card-y', keywords: null },
-    ];
-    expect(cardKeywords(cards[0].keywords, empty)).toEqual([]);
-    expect(keywordReport(cards, empty).map((r) => [r.keywordId, r.reason])).toEqual([
-      ['alpha', 'no-entry'],
-      ['beta', 'no-entry'],
+  it('AC 2 / KW-032 / KW-034: Chemtech Enforcer shows one "Assault 2" row with its own text', () => {
+    const rows = rowsOf(real('Chemtech Enforcer'));
+    expect(rows.map((r) => [r.label, r.reminder, r.tier, r.sourceName])).toEqual([
+      ['Assault 2', "+2 [S] while I'm an attacker.", 1, 'Chemtech Enforcer'],
     ]);
   });
 
-  it('AC 15 / KW-031: keywords are never read from card text', () => {
-    const card = { cardKey: 'card-x', keywords: [] as string[], text: '[Alpha] (Reminder for alpha.) Deal 2.' };
-    expect(cardKeywords(card.keywords, indexGlossary(standard()))).toEqual([]);
-    expect(keywordReport([card], indexGlossary(standard()))).toEqual([]);
+  it('AC 3 / KW-004 / KW-032a: cost tokens before the reminder (Blighted Battleaxe, [Equip] [1][C])', () => {
+    const rows = rowsOf(real('Blighted Battleaxe'));
+    expect(rows.map((r) => [r.label, r.reminder, r.tier])).toEqual([['Equip', '[1][C]: Attach this to a unit you control.', 1]]);
   });
 
-  it('AC 16 / KW-004: reminder text is never used as a definition', () => {
-    const card = { cardKey: 'card-x', keywords: ['Gamma'], text: '[Gamma] (Gamma reminder text.)' };
-    expect(cardKeywords(card.keywords, indexGlossary(standard()))).toEqual([]);
-    expect(JSON.stringify(keywordReport([card], indexGlossary(standard())))).not.toContain('reminder');
+  it('AC 8 / KW-004: symbol tokens are not terms', () => {
+    expect(textKeywords('+1 [S] (a stray note.)')).toEqual([]);
+    expect(textKeywords('[1][C] [A] [>] (x)')).toEqual([]);
   });
 
-  it('AC 18 [H-020] / KW-033a: unstripped markup fails lookup and is reported as no-entry', () => {
-    expect(rows(['Alpha [>]'])).toEqual([]);
-    const [row] = keywordReport([{ cardKey: 'card-x', keywords: ['Alpha [>]'] }], indexGlossary(standard()));
-    expect(row).toEqual(expect.objectContaining({ keywordId: 'alpha [>]', reason: 'no-entry' }));
+  it('KW-004: an unbalanced parenthesis is not a reminder; nested pairs are counted', () => {
+    expect(textKeywords('[Tank] (I must be assigned (first.)')[0].reminder).toBeNull();
+    expect(textKeywords('[Tank] (I must (really) be first.)')[0].reminder).toBe('I must (really) be first.');
+    expect(textKeywords('[Predict 2]. (Look at the top 2 cards.)')[0].reminder).toBe('Look at the top 2 cards.');
   });
 
-  it('AC 19 / KW-037 / KW-016: a value on a takesValue false keyword is reported and still shown as given', () => {
-    const g = glossary(entry('Alpha', { takesValue: false }));
-    expect(rows(['Alpha 2'], g)).toEqual(['Alpha 2']);
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Alpha 2'] }], indexGlossary(g))).toEqual([
-      { code: 'keyword-value-mismatch', keywordId: 'alpha', rawStrings: ['Alpha 2'], cardCount: 1, cardKeys: ['card-x'] },
+  it('KW-004 (builder choice): a term inside a reminder is part of that explanation, not a keyword of the card', () => {
+    // Yone, Blademaster: "[Weaponmaster] (When you play me, you may [Equip] one of ...)".
+    expect(rowsOf(real('Yone, Blademaster')).map((r) => r.label)).toEqual(['Weaponmaster']);
+  });
+
+  it('KW-005: only `text` is read, never altText or extra.watcherText', () => {
+    const card = { ...fx('No keyword here.'), altText: '[Tank] (I must be assigned combat damage first.)', extra: { watcherText: '[Tank] (x.)' } };
+    expect(cardKeywords(card, buildReminderIndex(snap(card, fx('[Tank] (I must be assigned combat damage first.)'))))).toEqual([]);
+  });
+
+  it('AC 18 / KW-056: text null or missing, or no keyword with a reminder: no rows', () => {
+    expect(rowsOf(fx(null))).toEqual([]);
+    expect(rowsOf({ cardKey: 'x', name: 'X' })).toEqual([]);
+    expect(rowsOf(fx('Draw 2.'))).toEqual([]);
+  });
+});
+
+describe('SPEC-011 trailing reminders (KW-004 trailing shape, ACs 16 to 16c)', () => {
+  it('AC 16: Ferrous Forerunner, Deathknell takes the trailing reminder', () => {
+    expect(rowsOf(real('Ferrous Forerunner')).map((r) => [r.label, r.reminder, r.tier, r.sourceName])).toEqual([
+      ['Deathknell', 'When I die, get the effect.', 1, 'Ferrous Forerunner'],
     ]);
   });
 
-  it('AC 22 / KW-030: blank entries are ignored and not reported', () => {
-    const cards = [{ cardKey: 'card-x', keywords: ['Alpha', '', '  '] }];
-    expect(rows(cards[0].keywords)).toEqual(['Alpha']);
-    expect(keywordReport(cards, indexGlossary(standard()))).toEqual([]);
-  });
-
-  it('AC 23 [H-020] / KW-033: trailing punctuation is removed before matching', () => {
-    const cards = [{ cardKey: 'card-x', keywords: ['Alpha,', 'Alpha:', 'Alpha;', 'Beta 2.'] }];
-    expect(rows(cards[0].keywords)).toEqual(['Alpha', 'Beta 2']);
-    expect(keywordReport(cards, indexGlossary(standard()))).toEqual([]);
-  });
-  it('AC 25 / KW-038 (a), (b): a mismatch on an unverified entry is reported next to its no-definition row; duplicate counts once per card', () => {
-    const g = glossary(entry('Alpha'), entry('ALPHA'), entry('Beta', { status: 'unverified', takesValue: false }));
-    const cards = [{ cardKey: 'card-x', keywords: ['Alpha', 'Alpha', 'Beta 2'] }];
-    expect(keywordReport(cards, indexGlossary(g))).toEqual([
-      { code: 'duplicate-keyword', keywordId: 'alpha', rawStrings: ['Alpha', 'ALPHA'], cardCount: 1, cardKeys: ['card-x'] },
-      { code: 'keyword-no-definition', keywordId: 'beta', reason: 'unverified', rawStrings: ['Beta 2'], cardCount: 1, cardKeys: ['card-x'] },
-      { code: 'keyword-value-mismatch', keywordId: 'beta', rawStrings: ['Beta 2'], cardCount: 1, cardKeys: ['card-x'] },
+  it('AC 16a: Dangerous Duo, Legion takes the trailing reminder', () => {
+    expect(rowsOf(real('Dangerous Duo')).map((r) => [r.label, r.reminder, r.tier])).toEqual([
+      ['Legion', "Get the effect if you've played another card this turn.", 1],
     ]);
-    // No card: the duplicate row has cardCount 0 (KW-038 (a)).
-    expect(keywordReport([], indexGlossary(g))[0]).toEqual(expect.objectContaining({ code: 'duplicate-keyword', cardCount: 0, cardKeys: [] }));
   });
 
-  it('KW-038 (b): an incomplete entry has no usable takesValue, so it is never a mismatch', () => {
-    const g = glossary(entry('Beta', { takesValue: false, definition: '' }));
-    expect(keywordReport([{ cardKey: 'card-x', keywords: ['Beta 2'] }], indexGlossary(g)).map((r) => r.code)).toEqual(['keyword-no-definition']);
+  it('AC 16b: Concentrate shows one "Level 6, 11" chip with the first tier 1 reminder', () => {
+    expect(rowsOf(real('Concentrate')).map((r) => [r.label, r.values, r.reminder, r.tier])).toEqual([
+      ['Level 6, 11', [6, 11], 'While you have 6+ XP, get the effect.', 1],
+    ]);
   });
 
-  it('AC 26 / KW-038 (c): rows sort by code, then keywordId, as plain string comparison (not locale)', () => {
-    const g = glossary(
-      entry('Zeta', { takesValue: false }),
-      entry('Alpha', { takesValue: false }),
-      entry('Eta'),
-      entry('Eta'),
-      entry('Beta', { takesValue: true }),
+  it('AC 16b / KW-013: a lone "[Level 11][>] <effect>." line is tier 2 with the value slot filled', () => {
+    const entry = index.entries.find((e) => e.keywordId === 'level' && e.valued)!;
+    const [row] = rowsOf(fx('[Level 11][>] This costs [4] less.'));
+    expect(row).toEqual({
+      keywordId: 'level',
+      label: 'Level 11',
+      values: [11],
+      reminder: 'While you have 11+ XP, get the effect.',
+      tier: 2,
+      sourceCardKey: entry.sourceCardKey,
+      sourceName: entry.sourceName,
+    });
+  });
+
+  it("AC 16c: Dramatic Visionary, the parenthesis is Predict's; Deathknell is tier 2", () => {
+    const deathknell = index.entries.find((e) => e.keywordId === 'deathknell' && !e.valued)!;
+    expect(rowsOf(real('Dramatic Visionary')).map((r) => [r.label, r.reminder, r.tier])).toEqual([
+      ['Deathknell', deathknell.template, 2],
+      ['Predict 2', 'When I die, look at the top two cards of your Main Deck. Recycle any of them and put the rest back in any order.', 1],
+    ]);
+  });
+
+  it('AC 16c: Carrion Dredger, another bracketed term lies between, so Deathknell is tier 2', () => {
+    const rows = rowsOf(real('Carrion Dredger'));
+    expect(rows[0]).toEqual(expect.objectContaining({ label: 'Deathknell', tier: 2, reminder: 'When I die, get the effect.' }));
+    expect(rows[0].sourceName).not.toBe('Carrion Dredger');
+  });
+
+  it('AC 16c: Aurok General, "(including me)" is no trailing reminder and Empowered gets no row', () => {
+    expect(textKeywords('[Empowered][>] Your units that are [Empowered] have +2 [S] (including me).').every((k) => k.reminder === null)).toBe(true);
+    expect(rowsOf(real('Aurok General')).map((r) => r.keywordId)).toEqual(['empower']);
+  });
+});
+
+describe('SPEC-011 the reminder index (KW-010 to KW-014)', () => {
+  it('KW-010 / KW-014: derived from the snapshot, with the snapshot date and no hand-written entries', () => {
+    expect(index.asOf).toBe('2026-12-07');
+    expect(index.entries.length).toBeGreaterThan(30);
+    expect(index.entries.map((e) => e.keywordId)).not.toContain('empowered');
+  });
+
+  it('AC 21 / KW-014: the same snapshot built twice (or in another card order) gives an equal index, source cards included', () => {
+    expect(buildReminderIndex(live)).toEqual(index);
+    expect(buildReminderIndex({ ...live, cards: [...live.cards].reverse() })).toEqual(index);
+  });
+
+  it('KW-056: a missing snapshot or no cards gives the empty index, and no card gets rows', () => {
+    expect(buildReminderIndex(null)).toEqual(EMPTY_REMINDER_INDEX);
+    expect(buildReminderIndex({ cards: [] })).toEqual(EMPTY_REMINDER_INDEX);
+    expect(cardKeywords(real('Blazing Scorcher'), EMPTY_REMINDER_INDEX)).toEqual([]);
+  });
+
+  it('AC 4 / KW-031a / KW-012 / KW-013: Akshan, Mischievous prints [Weaponmaster] bare and shows the canonical wording from another card', () => {
+    const wording = "When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.";
+    const carriers = live.cards
+      .filter((c) => textKeywords(c.text).some((k) => k.keywordId === 'weaponmaster' && k.reminder === wording))
+      .sort((a, b) => (a.printingIds![0] < b.printingIds![0] ? -1 : 1));
+    const [row] = rowsOf(real('Akshan, Mischievous'));
+    expect(row).toEqual(expect.objectContaining({ label: 'Weaponmaster', reminder: wording, tier: 2 }));
+    expect(row.sourceName).toBe(carriers[0].name);
+    expect(row.sourceName).not.toBe('Akshan, Mischievous');
+  });
+
+  it('AC 5 / KW-003: tier 2 switched off: no Weaponmaster row for Akshan; ACs 1 to 3 unchanged', () => {
+    expect(rowsOf(real('Akshan, Mischievous'), { tier2: false })).toEqual([]);
+    for (const name of ['Blazing Scorcher', 'Chemtech Enforcer', 'Blighted Battleaxe']) {
+      expect(rowsOf(real(name), { tier2: false })).toEqual(rowsOf(real(name)));
+    }
+  });
+
+  it('AC 9 / KW-012: different wordings, the most frequent wins (fixture Deflect cards)', () => {
+    const a = 'Opponents must pay [A] to choose me with a spell or ability.';
+    const b = 'Opponents must pay [A] for each time they choose me with a spell or ability.';
+    const s = snap(...[a, a, a, b, b].map((w) => fx(`[Deflect] (${w})`)), fx('I have [Deflect].'));
+    const bare = s.cards![5];
+    expect(cardKeywords(bare, buildReminderIndex(s))[0].reminder).toBe(a);
+    const variants = keywordReport(s).find((r) => r.code === 'keyword-wording-variants' && r.keywordId === 'deflect')!;
+    expect(variants.rawStrings).toEqual([a, b]);
+    expect(variants.wordingCounts).toEqual([3, 2]);
+  });
+
+  it('AC 10 / KW-012: a tie goes to the wording whose lowest first printing id is lowest; that card is the source', () => {
+    const ogn = fx('[Tank] (Wording O.)', { name: 'Ogn Card', cardKey: 'ogn card', printingIds: ['OGN-040/298'] });
+    const s = snap(
+      fx('[Tank] (Wording S.)', { printingIds: ['SFD-010/221'] }),
+      fx('[Tank] (Wording S.)', { printingIds: ['SFD-090/221'] }),
+      fx('[Tank] (Wording O.)', { printingIds: ['UNL-001/219'] }),
+      ogn,
     );
-    const cards = [
-      { cardKey: 'c1', keywords: ['Zeta 1', 'Alpha 1', 'Beta', 'Beta 2', 'Omega', 'Èta', 'Eta'] },
-      { cardKey: 'c2', keywords: ['Zulu', 'Aardvark', 'alpha 3'] },
-    ];
-    const report = keywordReport(cards, indexGlossary(g));
-    expect(report.map((r) => `${r.code}:${r.keywordId}`)).toEqual([
-      'duplicate-keyword:eta',
-      'keyword-mixed-value:beta',
-      'keyword-no-definition:aardvark',
-      'keyword-no-definition:omega',
-      'keyword-no-definition:zulu',
-      'keyword-no-definition:èta',
-      'keyword-value-mismatch:alpha',
-      'keyword-value-mismatch:zeta',
+    const entry = buildReminderIndex(s).entries.find((e) => e.keywordId === 'tank')!;
+    expect([entry.template, entry.sourceName, entry.cardCount]).toEqual(['Wording O.', 'Ogn Card', 2]);
+  });
+
+  it('AC 11 / KW-012 / KW-013: the value slot {N} carries Assault 2 and 3 into a bare Assault 4', () => {
+    const bare = fx('[Assault 4]');
+    const s = snap(fx("[Assault 2] (+2 [S] while I'm an attacker.)"), fx("[Assault 3] (+3 [S] while I'm an attacker.)"), bare);
+    expect(buildReminderIndex(s).entries).toEqual([expect.objectContaining({ keywordId: 'assault', valued: true, template: "+{N} [S] while I'm an attacker.", cardCount: 2 })]);
+    expect(cardKeywords(bare, buildReminderIndex(s)).map((r) => [r.label, r.reminder, r.tier])).toEqual([['Assault 4', "+4 [S] while I'm an attacker.", 2]]);
+  });
+
+  it('AC 12 / KW-013 / KW-035: no fallback between valued and value-less entries', () => {
+    const bare = fx('When I attack, [Hunt].', { cardKey: 'bare hunt' });
+    const s = snap(fx('[Hunt 2] (When I conquer or hold, gain 2 XP.)'), bare);
+    expect(cardKeywords(bare, buildReminderIndex(s))).toEqual([]);
+    expect(keywordReport(s)).toContainEqual(
+      expect.objectContaining({ code: 'keyword-no-reminder', keywordId: 'hunt', reason: 'no-entry-for-kind', cardKeys: ['bare hunt'] }),
+    );
+  });
+
+  it('KW-032a: a reminder that begins with a cost token is never reused for tier 2', () => {
+    const bare = fx('[Equip] this.', { cardKey: 'bare equip' });
+    const s = snap(fx('[Equip] [1][C] ([1][C]: Attach this to a unit you control.)'), bare);
+    expect(buildReminderIndex(s).entries).toEqual([]);
+    expect(cardKeywords(bare, buildReminderIndex(snap(...s.cards!, fx('[Tank] (T.)'))))).toEqual([]);
+    expect(keywordReport(s)).toContainEqual(expect.objectContaining({ code: 'keyword-no-reminder', keywordId: 'equip', reason: 'no-entry-for-kind' }));
+  });
+});
+
+describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
+  it('AC 6 / KW-031a / KW-052 / KW-002 / KW-035: Akali, Deadly Weapon shows only Empower; Empowered is hidden and reported; RJ’s sentence appears nowhere', () => {
+    const rows = rowsOf(real('Akali, Deadly Weapon'));
+    expect(rows.map((r) => [r.label, r.reminder])).toEqual([['Empower', '[2][C]: Empower me. Use only if not Empowered.']]);
+    const report = keywordReport(live);
+    const empowered = report.find((r) => r.code === 'keyword-no-reminder' && r.keywordId === 'empowered')!;
+    expect(empowered.reason).toBe('no-reminder-anywhere');
+    expect(empowered.cardKeys).toContain('akali deadly weapon');
+    const everything = JSON.stringify([rows, index, report]);
+    expect(everything).not.toContain('empowers a cards ability');
+  });
+
+  it('AC 7 / KW-031 / KW-035: a bare action with no reminder anywhere is no keyword and is reported (fixture snapshot)', () => {
+    const card = fx('The first time I move each turn, [Add] [1][A].', { cardKey: 'adder' });
+    const s = snap(card, fx('[Tank] (I must be assigned combat damage first.)'));
+    expect(cardKeywords(card, buildReminderIndex(s))).toEqual([]);
+    expect(keywordReport(s)).toContainEqual(
+      expect.objectContaining({ code: 'keyword-no-reminder', keywordId: 'add', reason: 'no-reminder-anywhere', rawStrings: ['Add'], cardKeys: ['adder'] }),
+    );
+  });
+
+  it('KW-031a: a card that grants a keyword to others also gets its row (fixture)', () => {
+    const s = snap(fx('[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)'), fx('Friendly units have [Deflect].'));
+    expect(cardKeywords(s.cards![1], buildReminderIndex(s)).map((r) => [r.label, r.tier])).toEqual([['Deflect', 2]]);
+  });
+
+  it('AC 13 / KW-030: a non-empty keywords[] wins over the text; its reminder is the card’s own, else tier 2', () => {
+    const own = fx("[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault 2] (+2 [S] while I'm an attacker.)", { keywords: ['Assault 2'] });
+    expect(cardKeywords(own, index).map((r) => [r.label, r.reminder, r.tier])).toEqual([['Assault 2', "+2 [S] while I'm an attacker.", 1]]);
+    const other = fx('[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)', { keywords: ['Assault 2', '  '] });
+    const [row] = cardKeywords(other, index);
+    expect([row.label, row.reminder, row.tier]).toEqual(['Assault 2', "+2 [S] while I'm an attacker.", 2]);
+    expect(cardKeywords(other, index)).toHaveLength(1);
+  });
+
+  it('AC 14 / KW-034: different values share one chip "Level 3, 6" with the first reminder; an exact repeat collapses', () => {
+    const two = fx('[Level 3] (While you have 3+ XP, get the effect.)\n[Level 6] (While you have 6+ XP, get the effect.)');
+    expect(cardKeywords(two, index).map((r) => [r.label, r.values, r.reminder])).toEqual([['Level 3, 6', [3, 6], 'While you have 3+ XP, get the effect.']]);
+    const same = fx('[Level 3] (While you have 3+ XP, get the effect.)\n[Level 3] (While you have 3+ XP, get the effect.)');
+    expect(cardKeywords(same, index).map((r) => r.label)).toEqual(['Level 3']);
+  });
+
+  it('AC 15 / KW-034 / KW-035: valued and value-less instances of one id give one chip and a keyword-mixed-value row', () => {
+    const card = fx('[Hunt] (When I conquer or hold, gain 1 XP.)\n[Hunt 2] (When I conquer or hold, gain 2 XP.)', { cardKey: 'card-x' });
+    expect(cardKeywords(card, buildReminderIndex(snap(card))).map((r) => r.label)).toEqual(['Hunt 2']);
+    expect(keywordReport(snap(card))).toContainEqual(expect.objectContaining({ code: 'keyword-mixed-value', keywordId: 'hunt', cardKeys: ['card-x'] }));
+  });
+
+  it('AC 17 / KW-034 / KW-036: Baccai Sandspinner, the merged reminder stays with Assault 2 and Deflect is tier 2, in text order', () => {
+    const deflect = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+    expect(rowsOf(real('Baccai Sandspinner')).map((r) => [r.label, r.reminder, r.tier])).toEqual([
+      ['Empower', 'Pay the cost: Empower me. Use only if not Empowered.', 1],
+      ['Deflect', deflect.template, 2],
+      ['Assault 2', "Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.", 1],
     ]);
+  });
+
+  it('AC 19 / KW-054: a Legend (Eye of Twilight) and a fixture token carrying the same text show the same rows', () => {
+    const legend = real('Eye of Twilight');
+    const token = { ...fx(legend.text ?? ''), category: 'token' };
+    const strip = (c: KeywordCard) => cardKeywords(c, index).map((r) => [r.label, r.reminder, r.tier]);
+    expect(strip(legend)).toContainEqual(['Tank', 'It must be assigned combat damage first.', 1]);
+    expect(strip(token)).toEqual(strip(legend));
+  });
+});
+
+describe('SPEC-011 the build report (KW-035, KW-038)', () => {
+  it('AC 22 / KW-038: codes in order, ids in order inside a code, cardKeys capped at 20 and in card order', () => {
+    const report = keywordReport(live);
+    const codes = ['keyword-mixed-value', 'keyword-no-reminder', 'keyword-wording-variants'];
+    const keys = report.map((r) => [codes.indexOf(r.code), r.keywordId] as const);
+    const sorted = [...keys].sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+    expect(keys).toEqual(sorted);
+    expect(new Set(report.map((r) => r.code))).toEqual(new Set(codes));
+    const empowered = report.find((r) => r.keywordId === 'empowered')!;
+    expect(empowered.cardCount).toBeGreaterThan(20);
+    expect(empowered.cardKeys).toHaveLength(20);
+    const order = new Map(live.cards.map((c, i) => [c.cardKey, i]));
+    for (const r of report) {
+      expect(r.cardKeys.length).toBeLessThanOrEqual(20);
+      const pos = r.cardKeys.map((k) => order.get(k)!);
+      expect(pos).toEqual([...pos].sort((a, b) => a - b));
+    }
+  });
+
+  it('KW-035 (d): the live Deflect reminders have more than one wording; the winner is the index wording and comes first', () => {
+    const row = keywordReport(live).find((r) => r.code === 'keyword-wording-variants' && r.keywordId === 'deflect')!;
+    const entry = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+    expect(row.rawStrings[0]).toBe(entry.template);
+    expect(row.rawStrings.length).toBe(row.wordingCounts!.length);
+    expect(row.rawStrings.length).toBeGreaterThan(1);
   });
 });

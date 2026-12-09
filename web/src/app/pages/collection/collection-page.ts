@@ -228,7 +228,8 @@ interface Loaded {
  *
  * Seams left on purpose:
  * - H-091: the SPEC-007 parts the brief §9 defers (tags, exclude, steppers, filters, group view).
- * - H-089 / H-090: the dialog's Keywords section.
+ *
+ * The dialog's Keywords section is SPEC-011 0.3.0 (H-1001): reminder text from the card snapshot, `KEYWORD_INDEX`.
  */
 @Component({
   selector: 'app-collection-page',

@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatIsoDate } from '../../core/decks';
 import type { CollectionCatalogView } from '../../core/decks/types';
@@ -11,6 +11,7 @@ import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
 import { landscapeFor } from '../collection/collection-view';
 import { CardFactsSection } from '../card-facts/card-facts-section';
+import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from '../collection/keyword-list';
 import {
   WISH_PAGE_TEXT,
   entryName,
@@ -116,7 +117,7 @@ export class WishlistStepper {
  */
 @Component({
   selector: 'app-wishlist-details',
-  imports: [CardArt, Icon, RouterLink, StatusLabel, WishlistStepper, CardFactsSection],
+  imports: [CardArt, Icon, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList],
   template: `
     @let v = view();
     <div class="art-block">
@@ -192,6 +193,14 @@ export class WishlistStepper {
       @if (card(); as c) {
         <!-- WISH-033 (g) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows. -->
         <app-card-facts class="section" [card]="c" />
+        <!-- WISH-033 (g) "keywords per SPEC-011" / KW-057: the same Keywords rows as the Collection dialog, after the
+             rules text; hidden when the card has none (KW-053). -->
+        @if (keywordRows().length > 0) {
+          <section class="section">
+            <h3>Keywords</h3>
+            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+          </section>
+        }
       }
     }
 
@@ -355,6 +364,9 @@ export class WishlistDetails {
   protected readonly name = computed(() => entryName(this.view()));
   protected readonly card = computed(() => this.catalog().cards[this.view().entry.cardKey] ?? null);
   protected readonly landscape = computed(() => landscapeFor(this.card()?.category));
+  /** SPEC-011 KW-057: keyword rows of the card (tier 1 or tier 2 reminder text). */
+  protected readonly keywordIndex = inject(KEYWORD_INDEX);
+  protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
   protected readonly ban = computed(() => wishBanLabel(this.view(), formatIsoDate));
   protected readonly lead = computed(() => ownLead(this.view()));
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));

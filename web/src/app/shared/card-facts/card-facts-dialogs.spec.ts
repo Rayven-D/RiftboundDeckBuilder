@@ -230,4 +230,15 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     }
     for (const r of results) expect(r).toEqual(BODY_LINES);
   });
+
+  it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (Deck detail, deck editor) shows no Keywords section', () => {
+    const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
+    for (const render of [renderDeckView, renderEditor]) {
+      const el = render(tank);
+      expect(factLines(el)).toContain('[Tank] (I must be assigned combat damage first.)');
+      expect(el.querySelector('app-keyword-list')).toBeNull();
+      expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
+      TestBed.resetTestingModule();
+    }
+  });
 });
