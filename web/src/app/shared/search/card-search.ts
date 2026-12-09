@@ -11,6 +11,7 @@
  * - Cost is the Energy row (`energy`) and the Power row (`power`); `stats.cost` has no row (SEARCH-026, `unverified`).
  */
 import { looseKey, nameKey } from '../../core/cards/name-key';
+import { parseCardNumber, printingMatchesNumber } from './card-number';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
 
 // ---------------------------------------------------------------- shapes
@@ -83,6 +84,8 @@ export interface SearchItem {
    * entry's own printing; empty for unassigned and missing-printing entries, so printing-level fields are Unknown.
    */
   readonly printings: readonly Printing[];
+  /** SEARCH-015: printings a number query is checked against, when not `printings` (a Wishlist "Any" entry: every printing of its card). */
+  readonly numberPrintings?: readonly Printing[];
 }
 
 export interface CardSearchInput {
@@ -449,20 +452,26 @@ function textKey(card: PlayableCard): string {
   return k;
 }
 
-/** The text part of a query: the name (CARD-038), or with "Include rules text" also the rules text (SEARCH-011). */
-function textMatcher(text: string, rules: boolean): ((card: PlayableCard) => boolean) | null {
+/**
+ * The text part of a query: the name (CARD-038), or with "Include rules text" also the rules text (SEARCH-011), or (a
+ * number query, SEARCH-015) a printing of the item with that set and number. A union: any one is a match.
+ */
+function textMatcher(text: string, rules: boolean, setCodes: readonly string[]): ((item: SearchItem) => boolean) | null {
   const name = nameMatcher(text);
   if (!name) return null;
-  if (!rules) return (c) => name(c.cardKey);
+  const num = parseCardNumber(text, setCodes);
+  const byNumber = (i: SearchItem): boolean =>
+    num !== null && (i.numberPrintings ?? i.printings).some((p) => printingMatchesNumber(p, num));
+  if (!rules) return (i) => name(i.card.cardKey) || byNumber(i);
   const tokens = nameKey(text).split(' ').filter(Boolean);
-  return (c) => name(c.cardKey) || tokens.every((t) => textKey(c).includes(t));
+  return (i) => name(i.card.cardKey) || byNumber(i) || tokens.every((t) => textKey(i.card).includes(t));
 }
 
 /** Ids of the items that match, in base-set order. Groups not in `groups` are ignored (SEARCH-004, SEARCH-063). */
 export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[], q: CardSearchQuery): string[] {
   const tests: ((item: SearchItem) => boolean)[] = [];
-  const text = textMatcher(q.text, q.includeRulesText);
-  if (text) tests.push((i) => text(i.card));
+  const text = textMatcher(q.text, q.includeRulesText, input.sets.map((x) => x.code));
+  if (text) tests.push(text);
   for (const g of groups) {
     if (g.id === 'ban') {
       const ban = input.banStatus;

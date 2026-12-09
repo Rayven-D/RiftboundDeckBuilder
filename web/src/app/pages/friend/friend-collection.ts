@@ -32,6 +32,7 @@ import {
   type PlaceSel,
 } from '../../shared/collection/places-view';
 import { foldName } from '../../shared/deck/deck-list';
+import { filterByNameOrNumber } from '../../shared/search/card-number';
 import { EmptyState } from '../../shared/empty-state';
 import {
   FRIEND_TEXT,
@@ -173,8 +174,15 @@ export class FriendCollection {
     const m = this.model();
     if (!m) return [];
     const all = placeTiles(m.view, m.places, this.place());
-    const q = foldName(this.query().trim());
-    return q ? all.filter((t) => foldName(t.name).includes(q)) : all;
+    const catalog = this.catalog();
+    return filterByNameOrNumber(
+      all,
+      this.query(),
+      catalog ? catalog.sets.map((x) => x.code) : [],
+      (t) => t.name,
+      (t) => (catalog && t.printingId ? catalog.printings[t.printingId] : undefined),
+      foldName,
+    );
   });
   /** Brief §5.2: "Ana has 375 copies of 50 cards" (the tiles shown). */
   protected readonly countLine = computed(() => {
