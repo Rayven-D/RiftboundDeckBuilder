@@ -1,4 +1,4 @@
-import { domainDisplayName } from '../cards/display-names';
+import { cardTypeLabel, domainDisplayName, slugDisplayName } from '../cards/display-names';
 import { formatIsoDate } from '../decks/deck-ownership-view';
 import type { BannedName } from '../decks/ban-status';
 import { type SetStatus, normalizeSetCode, setStatus } from './set-legality';
@@ -190,7 +190,7 @@ function notOwnZoneRule(ctx: RuleContext, zone: Zone): { violations: Violation[]
     const c = e.card.category;
     if (c === 'unknown') missing.push(e.card.name);
     else if (c === 'legend' || c === 'rune' || c === 'battlefield') {
-      violations.push(error(`${e.card.name} is a ${e.card.type} and can't be in the ${ZONE_TEXT[zone]}.`, onCard(e, e.card)));
+      violations.push(error(`${e.card.name} is a ${cardTypeLabel(e.card)} and can't be in the ${ZONE_TEXT[zone]}.`, onCard(e, e.card)));
     }
   }
   if (missing.length) notChecked.push(NOT_EVALUATED_TEXT.category(unique(missing)));
@@ -276,7 +276,7 @@ export const legal004: Rule = (ctx) => {
     const legend = ctx.legend?.card ?? null;
     if (card.championTag !== null && legend?.championTag) {
       if (card.championTag !== legend.championTag) {
-        fail(`its champion (${card.championTag}) doesn't match the Legend (${legend.championTag})`);
+        fail(`its champion (${slugDisplayName(card.championTag)}) doesn't match the Legend (${slugDisplayName(legend.championTag)})`);
       }
     } else {
       notChecked.push(NOT_EVALUATED_TEXT.champion([card.championTag === null ? card.name : (legend?.name ?? card.name)]));
@@ -391,7 +391,7 @@ export const legal007: Rule = (ctx) => {
     if (card.isSignature !== true) continue;
     if (card.championTag === null || legendTag === null) missing.push(card.name);
     else if (card.championTag !== legendTag) {
-      violations.push(error(`${card.name} is a Signature card for ${card.championTag}, but the Legend is ${legendTag}.`, onCard(e, card)));
+      violations.push(error(`${card.name} is a Signature card for ${slugDisplayName(card.championTag)}, but the Legend is ${slugDisplayName(legendTag)}.`, onCard(e, card)));
     }
   }
   const notChecked = [
@@ -445,7 +445,7 @@ export const legal010: Rule = (ctx) => {
     if (!e.card) continue;
     if (e.card.category === 'unknown') missing.push(e.card.name);
     else if (e.card.category !== 'battlefield') {
-      violations.push(error(`${e.card.name} is a ${e.card.type} and can't be in the ${ZONE_TEXT.battlefields}.`, onCard(e, e.card)));
+      violations.push(error(`${e.card.name} is a ${cardTypeLabel(e.card)} and can't be in the ${ZONE_TEXT.battlefields}.`, onCard(e, e.card)));
     }
   }
   if (missing.length) notChecked.push(NOT_EVALUATED_TEXT.category(unique(missing)));

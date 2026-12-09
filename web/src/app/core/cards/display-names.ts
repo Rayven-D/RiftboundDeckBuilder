@@ -5,18 +5,28 @@
  */
 import type { CardCategory, PlayableCard } from '../decks/types';
 
-/** CARD-058 (a): `chaos` -> `Chaos`; several words are capitalised word by word (*default, proposed*). */
-export function domainDisplayName(slug: string): string {
+/**
+ * CARD-058 (d1, 0.6.3, H-996): every slug-valued label. Split at spaces and hyphens, upper-case the first letter of each
+ * word (the rest unchanged), join with one space: `epic` -> `Epic`, `alt-art` -> `Alt Art`, `masteryi` -> `Masteryi`.
+ */
+export function slugDisplayName(slug: string): string {
   return slug
-    .split(' ')
-    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .split(/[\s-]+/)
+    .filter((w) => w.length > 0)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
 
-/** CARD-058 (a): domains compare case-insensitively (filters and URLs; *default, proposed*). */
-export function sameDomain(a: string, b: string): boolean {
+/** CARD-058 (a): `chaos` -> `Chaos`; the same function as `slugDisplayName` (d1). */
+export const domainDisplayName = slugDisplayName;
+
+/** CARD-058 (d4): slug-valued values (domains, rarity, type, variant, tags) compare case-insensitively in filters and URLs. */
+export function sameSlug(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
+
+/** CARD-058 (a): domains compare case-insensitively; the same function as `sameSlug` (d4). */
+export const sameDomain = sameSlug;
 
 const TYPE_LABEL: Readonly<Record<CardCategory, string>> = {
   legend: 'Legend',

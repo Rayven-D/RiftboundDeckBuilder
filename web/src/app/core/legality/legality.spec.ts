@@ -659,3 +659,39 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
     });
   });
 });
+
+describe('CARD-058 (d) / AC 20 rule-check sentences use display names, not slugs (H-999)', () => {
+  /** The fixture's four champion cards with Riot-style lower-case champion tags. */
+  const slugTags = () =>
+    catalogWith(
+      card('Kennen, Heart of the Tempest', { category: 'legend', domains: ['chaos', 'order'], championTag: 'kennen' }),
+      card('Kennen, Storm of Shuriken', { category: 'champion', domains: ['chaos'], championTag: 'kennen' }),
+      card('Riven, The Exile', { category: 'legend', domains: ['calm', 'chaos'], championTag: 'riven' }),
+      card('Riven, Broken Blade', { category: 'champion', domains: ['calm'], championTag: 'riven' }),
+      card('Masteryi Edge', { category: 'unit', domains: ['chaos'], isSignature: true, championTag: 'masteryi' }),
+      card('Slug Spell', { category: 'spell', type: 'spell', domains: ['chaos'] }),
+    );
+
+  it('CARD-058 AC 20 / LEGAL-004: champion tags kennen / riven read Kennen / Riven in the reason', () => {
+    const r = run({ ...RIVEN_2, chosenChampion: 'Kennen, Storm of Shuriken' }, '2026-11-08', slugTags());
+    expect(rule(r, 'LEGAL-004').violations.map((v) => v.message)).toEqual([
+      "Kennen, Storm of Shuriken can't be the Chosen Champion: its champion (Kennen) doesn't match the Legend (Riven).",
+    ]);
+  });
+
+  it('CARD-058 AC 20 / LEGAL-007: a Signature card tagged masteryi under the kennen Legend reads "for Masteryi, but the Legend is Kennen"', () => {
+    const main = [...KENNEN_1.main.slice(1), { name: 'Masteryi Edge', qty: 1 }];
+    const r = run(withZone(KENNEN_1, 'main', main), '2026-11-08', slugTags());
+    expect(rule(r, 'LEGAL-007').violations.map((v) => v.message)).toEqual([
+      'Masteryi Edge is a Signature card for Masteryi, but the Legend is Kennen.',
+    ]);
+  });
+
+  it("CARD-058 AC 20 / LEGAL-010: a card with type 'spell' in the battlefields reads \"is a Spell\" (never \"spell\")", () => {
+    const bf = [...KENNEN_1.battlefields.slice(1), { name: 'Slug Spell', qty: 1 }];
+    const r = run(withZone(KENNEN_1, 'battlefields', bf), '2026-11-08', slugTags());
+    const msgs = rule(r, 'LEGAL-010').violations.map((v) => v.message);
+    expect(msgs).toContain("Slug Spell is a Spell and can't be in the battlefields.");
+    expect(msgs.join(' ')).not.toMatch(/is a spell/);
+  });
+});

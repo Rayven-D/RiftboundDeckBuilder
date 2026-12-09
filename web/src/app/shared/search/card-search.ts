@@ -10,7 +10,7 @@
  *   the host decides the result unit (SEARCH-002). Sorting stays with the host (Collection's COLL-108 sorts).
  * - Cost is the Energy row (`energy`) and the Power row (`power`); `stats.cost` has no row (SEARCH-026, `unverified`).
  */
-import { domainDisplayName, sameDomain } from '../../core/cards/display-names';
+import { domainDisplayName, sameSlug, slugDisplayName } from '../../core/cards/display-names';
 import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
@@ -258,16 +258,14 @@ const CATEGORY_LABEL: Readonly<Record<string, string>> = {
 const VARIANT_ORDER: readonly VariantKind[] = [
   'base', 'showcase', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'signature', 'promo',
 ];
-const VARIANT_OPTION_LABEL: Readonly<Record<string, string>> = {
-  base: 'Base',
-  showcase: 'Showcase',
-  'alt-art': 'Alt art',
-  overnumbered: 'Overnumbered',
-  'special-alt': 'Special alt',
-  ultimate: 'Ultimate',
-  signature: 'Signature',
-  promo: 'Promo',
-};
+/**
+ * CARD-058 (d, 0.6.3, H-996): groups whose values are snapshot slugs. Their option labels and chips show
+ * `slugDisplayName` ("epic" -> "Epic", "alt-art" -> "Alt Art", "masteryi" -> "Masteryi"); values and URLs keep the slug,
+ * and URL values match case-insensitively (`?rarity=Epic` = `epic`, d4). Keywords and artists are not slugs here.
+ */
+const SLUG_GROUPS: ReadonlySet<FilterGroupId> = new Set(['domain', 'cat', 'type', 'rarity', 'variant', 'ctag', 'ctags']);
+const slugLabel = (id: FilterGroupId, v: string): string =>
+  id === 'cat' ? (CATEGORY_LABEL[v] ?? slugDisplayName(v)) : SLUG_GROUPS.has(id) ? slugDisplayName(v) : v;
 const TRI_LABEL: Readonly<Record<string, string>> = { yes: 'Yes', no: 'No', [UNKNOWN]: 'Unknown' };
 
 const tri = (v: boolean | null): string => (v === null ? UNKNOWN : v ? 'yes' : 'no');
@@ -394,7 +392,7 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
   } else if (id === 'cat') {
     options = CATEGORY_ORDER.filter((c) => counts.has(c)).map((c) => opt(c, CATEGORY_LABEL[c]));
   } else if (id === 'variant') {
-    options = VARIANT_ORDER.filter((v) => counts.has(v)).map((v) => opt(v, VARIANT_OPTION_LABEL[v]));
+    options = VARIANT_ORDER.filter((v) => counts.has(v)).map((v) => opt(v, slugDisplayName(v))); // CARD-058 (d2): "Alt Art"
   } else if (id === 'champ' || id === 'sig' || id === 'preview') {
     options = ['yes', 'no'].filter((v) => counts.has(v)).map((v) => opt(v, TRI_LABEL[v]));
   } else if (id === 'set') {
@@ -407,7 +405,7 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN && v !== NO_DOMAIN)
       .sort(alpha)
-      .map((v) => opt(v, id === 'domain' ? domainDisplayName(v) : v)); // CARD-058 (a): "Fury", the value stays "fury"
+      .map((v) => opt(v, slugLabel(id, v))); // CARD-058 (a), (d): "Fury", "Epic", "Masteryi"; the value stays the slug
     if (id === 'domain' && counts.has(NO_DOMAIN)) options.push(opt(NO_DOMAIN, 'No domain'));
   }
   // SEARCH-041: last, only when present; never in Energy, Power and Might (v0.4.12, H-974), so a card with no value
@@ -577,7 +575,7 @@ const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
 export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | null): FilterChip[] {
   const order: readonly FilterGroupId[] = groups ? groups.map((g) => g.id) : HOST_GROUPS.wishlist;
   const label = (id: FilterGroupId, v: string) =>
-    groups?.find((g) => g.id === id)?.options.find((o) => o.value === v)?.label ?? (id === 'domain' ? domainDisplayName(v) : v);
+    groups?.find((g) => g.id === id)?.options.find((o) => o.value === v)?.label ?? slugLabel(id, v);
   const chips: FilterChip[] = [];
   for (const id of order) {
     if (id === 'ban') {
@@ -765,8 +763,8 @@ export function parseFilterParams(get: (key: string) => string | null, groups: r
     if (!g || raw.length === 0) continue;
     const valid = new Set(shownOptions(g, f).map((o) => o.value));
     const keep: string[] = [];
-    // CARD-058 (a): domains compare case-insensitively, so `?domain=Fury` picks the `fury` option.
-    const canon = (v: string) => (id === 'domain' && !valid.has(v) ? ([...valid].find((x) => sameDomain(x, v)) ?? v) : v);
+    // CARD-058 (a), (d4): slug values compare case-insensitively, so `?domain=Fury` picks `fury`, `?rarity=Epic` picks `epic`.
+    const canon = (v: string) => (SLUG_GROUPS.has(id) && !valid.has(v) ? ([...valid].find((x) => sameSlug(x, v)) ?? v) : v);
     for (const v of raw.map(canon)) {
       if (valid.has(v) && !keep.includes(v)) keep.push(v);
       else if (!valid.has(v)) dropped++;

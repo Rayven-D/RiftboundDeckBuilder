@@ -32,9 +32,9 @@ import type {
   PrintingId,
   SharedPool,
   UserDeck,
-  VariantKind,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { slugDisplayName } from '../../core/cards/display-names';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
@@ -122,20 +122,13 @@ export interface CollectionViewInput {
 
 const KIND_ORDER: Record<EntryKind, number> = { printing: 0, unassigned: 1, 'missing-printing': 2 };
 
-const VARIANT_LABEL: Partial<Record<VariantKind, string>> = {
-  showcase: 'Showcase',
-  'alt-art': 'Alt art',
-  overnumbered: 'Overnumbered',
-  'special-alt': 'Special alt',
-  ultimate: 'Ultimate',
-  signature: 'Signature',
-  promo: 'Promo',
-};
-
-/** COLL-004: the variant label when `variant.kind` is not base / unknown. */
+/**
+ * COLL-004: the variant label when `variant.kind` is not base / unknown: the printing's own `variant.label` ("Alt Art"),
+ * else `slugDisplayName(kind)` (CARD-058 (d2), H-999), so it reads the same as the Variant filter option.
+ */
 export function variantLabel(p: Printing): string | null {
   if (p.variant.kind === 'base' || p.variant.kind === 'unknown') return null;
-  return p.variant.label ?? VARIANT_LABEL[p.variant.kind] ?? null;
+  return p.variant.label ?? slugDisplayName(p.variant.kind);
 }
 
 /** Printing code per SPEC-007: `publicCode`, else `SET-collectorNumber`. */
@@ -203,7 +196,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
               ? `${setName} (${printing.setCode})`
               : printing.setCode,
             `#${printing.collectorNumber}`,
-            printing.rarity,
+            printing.rarity ? slugDisplayName(printing.rarity) : null, // CARD-058 (d2), COLL-004: "Epic"; null left out
           ]
             .filter((x): x is string => !!x)
             .join(' · ')
