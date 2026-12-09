@@ -24,6 +24,7 @@ import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
+import { type CardDialogTags, CardTagsSection } from './card-tags';
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -53,6 +54,8 @@ export interface CardDialogData {
    * out, and the lead block shows the viewer's own count and Ask for this card (SPEC-019).
    */
   friend?: CardDialogFriend;
+  /** SPEC-007 0.28 COLL-127 (H-1029): the Tags section; the Collection page only (COLL-125 (b)). */
+  tags?: CardDialogTags;
 }
 
 /** H-860: what the friend mode of the card dialog needs. */
@@ -88,7 +91,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection],
+  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection],
   template: `
     @if (detail(); as d) {
       <div
@@ -247,6 +250,11 @@ export const CARD_DIALOG_KIND = 'collection-card';
           <!-- COLL-103 (i) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows (place: after the
                printing lines, before the places and Keywords; *default, proposed*). -->
           <app-card-facts class="section card-facts" [card]="d.card.card" />
+          @if (data.tags && data.tags.tags()) {
+            <!-- SPEC-007 0.28 COLL-127 (H-1029): the Tags section, Collection only (COLL-125 (b): no other host passes
+                 tags); after the Card section, before the places (*default, proposed*). -->
+            <app-card-tags class="section" [target]="entryId()" [api]="data.tags" />
+          }
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
               <section class="section">

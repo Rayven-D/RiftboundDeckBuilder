@@ -25,6 +25,7 @@
             <!-- H-833 COLL-118 (d): Select mode in Master collection too. -->
             <ng-container [ngTemplateOutlet]="selectButton" />
           }
+          <ng-container [ngTemplateOutlet]="tagsButtonTpl" />
           <!-- COLL-094 (j): with COLL-074 withdrawn the phone More menu held only Export CSV; one icon button now. -->
           <button matIconButton type="button" class="more" aria-label="Export CSV" (click)="exportCsv()">
             <app-icon name="download" />
@@ -32,6 +33,8 @@
         </span>
       } @else {
         <!-- COLL-118 (k) v0.25 (H-970): from 40rem Select sits under Sort by (in app-card-search), not here. -->
+        <span class="header-tools">
+        <ng-container [ngTemplateOutlet]="tagsButtonTpl" />
         <button
           type="button"
           class="button button--outlined"
@@ -40,7 +43,11 @@
         >
           <app-icon name="download" />Export CSV
         </button>
+        </span>
       }
+    } @else if (phase() === 'empty') {
+      <!-- COLL-125 (c): the Tags button shows on the empty collection too (tags do not need cards). -->
+      <ng-container [ngTemplateOutlet]="tagsButtonTpl" />
     }
   </div>
   @switch (phase()) {
@@ -81,6 +88,21 @@
     }
   }
 </header>
+
+<!-- SPEC-007 0.28 COLL-125 (c) (H-1029, default, proposed): Tags beside Export CSV; a 44 px icon button on phones. -->
+<ng-template #tagsButtonTpl>
+  @if (canEditTags()) {
+    @if (isPhone()) {
+      <button #tagsButton matIconButton type="button" class="more tags-button" aria-label="Tags" aria-haspopup="dialog" (click)="openTags()">
+        <app-icon name="sell" />
+      </button>
+    } @else {
+      <button #tagsButton type="button" class="button button--outlined tags-button" aria-haspopup="dialog" (click)="openTags()">
+        <app-icon name="sell" />{{ tagText.button }}
+      </button>
+    }
+  }
+</ng-template>
 
 <!-- COLL-113 / COLL-118: a place's tools (Select, the folder's ⋮) and its status lines; the place header shows them
      from 40rem, the phone heading row and count line below 40rem (COLL-121). -->

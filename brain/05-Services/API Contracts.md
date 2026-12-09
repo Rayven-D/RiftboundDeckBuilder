@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.63
+version: 1.65
 ---
 # API Contracts
 
@@ -913,6 +913,17 @@ mode (H-728) reuse it unchanged.
   = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
   `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
   key (cleared, never read, never counted). The search text never reads user tags.
+- **Collection tag editor (SPEC-007 0.28 COLL-125…129, H-1029):** no endpoint and no stored-shape change (`StoredTags`
+  schema 3, `Tag`, `TagStore` as above). Pure edits in `web/src/app/shared/collection/tag-edit.ts`: `normalizeTagLabel`,
+  `tagKeyOf` (COLL-021), `labelError` (COLL-022), `createTag` / `renameTag` / `setExclude` / `deleteTag` / `assignTag` /
+  `addTagByLabel` / `unassignTag` → `{ ok: true, tags: StoredTags, tag } | { ok: false, error }` (every new record has
+  `schemaVersion: 3` and a new `updatedAt`; new ids from `newTagId`, never a live or tombstone id), `tagUsage` /
+  `flagEffect` (cards and copies on owned entries; `flagEffect` = entries carrying no other excluded tag). The page writes
+  each edit through `TagStore.save` only (the collection record is never written); a failed save shows "Your tags
+  couldn't be saved.". `CardDialogData.tags?: CardDialogTags` (`tags()`, `add(target, {id} | {text})`, `remove(target, id)`)
+  is passed by the Collection page only (COLL-125 (b)). Deleting a tag removes its id from the Collection `tag`
+  selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
+  `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -1680,3 +1691,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
   group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
   `ownedTargets`; URL key `tag`; `tagMode` retired.
+- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-125…129): no endpoint or stored-shape change. The Collection tag
+  editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
+  Your tags selections (Collection and the deck editor); header version caught up from 1.63.

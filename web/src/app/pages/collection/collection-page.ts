@@ -148,6 +148,26 @@ import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@sha
 import type { StoredSharing } from '../../shared/storage/records';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText } from './collection-select';
+import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
+import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
+import {
+  TAG_TEXT,
+  type TagEdit,
+  addTagByLabel,
+  assignTag,
+  createTag,
+  deleteConfirm,
+  deleteTag,
+  deletedNotice as tagDeletedNotice,
+  excludeConfirm,
+  flagEffect,
+  ownedTargets,
+  renameTag,
+  setExclude,
+  tagUsage,
+  unassignTag,
+} from '../../shared/collection/tag-edit';
+import type { TagId, TagTarget } from '../../shared/storage/records';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -305,6 +325,17 @@ export class CollectionPage {
   private queryReady = false;
 
   protected readonly urlNotice = signal<string | null>(null);
+
+  // ---- SPEC-007 0.28 section O: the Collection tag editor (H-1029; RJ 2026-12-09: "Bring the tag editor only to
+  // collection"; the rest is *default, proposed*, Open question 19).
+  /** The stored tags; null while the tag store can't be read (COLL-125 (c): no Tags button; COLL-127 (f)). */
+  protected readonly tagState = signal<StoredTags | null>(null);
+  protected readonly tagText = TAG_TEXT;
+  /** COLL-125 (c): on the list and on the empty collection, not on the COLL-071 / COLL-090 banners. */
+  protected readonly canEditTags = computed(() => (this.phase() === 'ready' || this.phase() === 'empty') && this.tagState() !== null);
+  /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-126). */
+  private readonly ownedByTarget = computed(() => ownedTargets(this.loaded()?.ownership.collection ?? null));
+  private readonly tagsButton = viewChild<ElementRef<HTMLElement>>('tagsButton');
   /** COLL-094 (g) empty state. */
   protected readonly emptyText = COLLECTION_EMPTY;
   private readonly fab = viewChild(PageFab);
@@ -747,6 +778,9 @@ export class CollectionPage {
       return;
     }
     if (current()) this.testData.set(isTestCollection(collection));
+    const tagRead = await this.readTags();
+    if (!current()) return;
+    this.tagState.set(tagRead);
     if (!collection || Object.keys(collection.cards).length === 0) {
       if (!current()) return;
       this.loaded.set(null);
@@ -754,7 +788,7 @@ export class CollectionPage {
       return;
     }
     const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
-      this.stores.tags.load().catch(() => null),
+      Promise.resolve(tagRead),
       this.stores.printingCodes.load().catch(() => null),
       this.stores.decks.list().catch(() => null), // flagged
       this.stores.locks.load().then(
@@ -1078,6 +1112,8 @@ export class CollectionPage {
       // H-833 FRND-043: card-level Hide from friends / Show to friends (reads the page's signal, so it follows Undo).
       hidden: (cardKey) => isCardHidden(this.sharing(), cardKey),
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
+      // SPEC-007 0.28 COLL-127 (H-1029): the Tags section, for the clicked entry's own tag target.
+      tags: this.cardTags,
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
@@ -1108,6 +1144,134 @@ export class CollectionPage {
       this.focusTile(id);
     });
   }
+
+  // ---------------------------------------------------------------- tags (H-1029, SPEC-007 0.28 section O)
+
+  /** The stored tags, or null when the store can't be read (COLL-125 (c), COLL-127 (f)). */
+  private async readTags(): Promise<StoredTags | null> {
+    try {
+      return (await this.stores.tags.load()) ?? EMPTY_TAGS;
+    } catch {
+      return null;
+    }
+  }
+
+  /** SYNC-016: a new short id must not reuse a tag tombstone's id. */
+  private async takenTagIds(): Promise<Set<string>> {
+    const log = await this.stores.log.load().catch(() => null);
+    return new Set(Object.keys(log?.tags ?? {}));
+  }
+
+  /**
+   * COLL-128 (a), (e): one edit = read the stored record, apply the pure edit, write it through `TagStore.save` (new
+   * `updatedAt`, `schemaVersion` 3; the collection record is never written). A failed save shows "Your tags couldn't be
+   * saved." and the page goes back to the stored state. Resolves the edit, or null when it failed.
+   */
+  private async editTags(
+    op: (stored: StoredTags, now: string, taken: Set<string>) => TagEdit,
+    saved?: (r: TagEdit & { ok: true }) => void,
+  ): Promise<TagEdit | null> {
+    let stored: StoredTags;
+    let taken: Set<string>;
+    try {
+      stored = (await this.stores.tags.load()) ?? EMPTY_TAGS;
+      taken = await this.takenTagIds();
+    } catch {
+      this.tagsFailed();
+      return null;
+    }
+    const r = op(stored, new Date().toISOString(), taken);
+    if (!r.ok || r.tags === stored) return r;
+    try {
+      await this.stores.tags.save(r.tags);
+    } catch {
+      this.tagsFailed();
+      return null;
+    }
+    // COLL-128 (b), (c): Decks counts, places, the dialog line and the Your tags filter follow on this read.
+    this.tagState.set(r.tags);
+    saved?.(r);
+    await this.load(false);
+    return r;
+  }
+
+  private tagsFailed(): void {
+    this.snackBar.open(TAG_TEXT.saveFailed, undefined, noticeOptions('error'));
+    void this.readTags().then((t) => this.tagState.set(t));
+    this.scheduleReload();
+  }
+
+  /** COLL-125 (c): the Tags button opens Your tags (COLL-126); focus returns to the button on close. */
+  protected openTags(): void {
+    if (!this.canEditTags()) return;
+    const data: TagsDialogData = {
+      tags: computed(() => this.tagState() ?? EMPTY_TAGS),
+      usage: (id) => tagUsage(this.tagState() ?? EMPTY_TAGS, this.ownedByTarget(), id),
+      create: async (label, exclude) => {
+        const r = await this.editTags((s, now, taken) => createTag(s, label, exclude, now, undefined, taken));
+        return r === null ? null : r.ok ? null : r.error;
+      },
+      rename: async (id, label) => {
+        const r = await this.editTags((s, now) => renameTag(s, id, label, now));
+        return r === null ? null : r.ok ? null : r.error;
+      },
+      setExclude: (id, on) => this.setTagExclude(id, on),
+      remove: (id) => this.deleteTag(id),
+    };
+    const ref = this.dialog.open(TagsDialog, dialogConfig('medium', { data }));
+    this.dialogOpen = true;
+    ref.afterClosed().subscribe(() => {
+      this.dialogOpen = false;
+      // Material restores focus to the opener; this covers a header re-rendered while the dialog was open.
+      if (document.activeElement === document.body) this.tagsButton()?.nativeElement.focus();
+    });
+  }
+
+  /** COLL-126 (d) / COLL-084: asks first when the flip changes how many copies count in Decks. */
+  private async setTagExclude(id: TagId, on: boolean): Promise<void> {
+    const stored = this.tagState();
+    if (!stored) return;
+    const ask = excludeConfirm(on, flagEffect(stored, this.ownedByTarget(), id));
+    if (ask && !(await confirmDialog(this.dialog, { body: ask.body, confirm: ask.confirm }))) return;
+    await this.editTags((s, now) => setExclude(s, id, on, now));
+  }
+
+  /** COLL-126 (e) / COLL-025: a danger confirmation naming the cards and copies; no Undo; the notice after. */
+  private async deleteTag(id: TagId): Promise<void> {
+    const stored = this.tagState();
+    const tag = stored?.tags.find((t) => t.id === id);
+    if (!stored || !tag) return;
+    const owned = this.ownedByTarget();
+    const q = deleteConfirm(tag, tagUsage(stored, owned, id), flagEffect(stored, owned, id));
+    if (!(await confirmDialog(this.dialog, { title: q.title, body: q.body, note: q.note, confirm: TAG_TEXT.deleteTag, danger: true }))) return;
+    // COLL-128 (c) / SEARCH-036 (j): a deleted tag leaves an active selection and the `tag` URL value with the COLL-062
+    // notice, even when the Your tags group goes with it (a hidden group's values would otherwise go silently).
+    const r = await this.editTags(
+      (s, now) => deleteTag(s, id, now),
+      () => {
+        const f = this.filters();
+        if (!f.tag.includes(id)) return;
+        this.filters.set({ ...f, tag: f.tag.filter((x) => x !== id) });
+        this.showIgnored(1);
+      },
+    );
+    if (r?.ok) this.snackBar.open(tagDeletedNotice(r.tag.label), undefined, noticeOptions('success'));
+  }
+
+  /** COLL-127: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */
+  private readonly cardTags: CardDialogTags = {
+    tags: () => this.tagState(),
+    add: async (target: TagTarget, pick): Promise<CardTagResult> => {
+      const r = await this.editTags((s, now, taken) =>
+        'id' in pick ? assignTag(s, target, pick.id, now) : addTagByLabel(s, target, pick.text, now, undefined, taken),
+      );
+      return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
+    },
+    remove: async (target, id): Promise<CardTagResult> => {
+      const r = await this.editTags((s, now) => unassignTag(s, target, id, now));
+      return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
+    },
+  };
 
   // ---------------------------------------------------------------- places (H-723)
 

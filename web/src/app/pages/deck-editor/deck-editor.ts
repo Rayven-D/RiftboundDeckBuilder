@@ -19,7 +19,7 @@ import {
   viewChild,
   PendingTasks,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
@@ -45,7 +45,8 @@ import {
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
-import { DeckStoreError } from '../../core/storage/local-stores';
+import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
+import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
@@ -366,13 +367,56 @@ export class DeckEditor {
     effect(() => {
       if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
     });
+    // SPEC-007 0.28 COLL-128 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
+    // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.tags || e.key === null) void this.refreshTags();
+    };
+    addEventListener('storage', onStorage);
+    this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.refreshTags());
+    effect(() => {
+      const groups = this.groups();
+      untracked(() => {
+        const f = this.searchFilters();
+        if (f.tag.length === 0 || this.phase() !== 'ready') return;
+        const offered = new Set(groups.find((g) => g.id === 'tag')?.options.map((o) => o.value) ?? []);
+        const kept = f.tag.filter((id) => offered.has(id));
+        if (kept.length === f.tag.length) return;
+        this.searchFilters.set({ ...f, tag: kept });
+        const text = ignoredNotice(f.tag.length - kept.length);
+        if (text) this.snackBar.open(text, undefined, noticeOptions('info'));
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
+      removeEventListener('storage', onStorage);
       this.destroyed = true;
       this.sheetRef?.close();
     });
   }
 
   // ---------------------------------------------------------------- loading
+
+  /** H-1029: re-reads the tags only (Your tags options, owned targets, the exclude flag in `ownedForDecks`). */
+  private async refreshTags(): Promise<void> {
+    const l = this.loaded();
+    if (!l || this.phase() !== 'ready' || l.tags === null) return;
+    const tags = await this.stores.tags.load().catch(() => undefined);
+    const cur = this.loaded();
+    if (tags === undefined || !cur || cur !== l || this.destroyed) return;
+    const next = tags ?? EMPTY_TAGS;
+    if (cur.tags && next.updatedAt === cur.tags.updatedAt && JSON.stringify(next) === JSON.stringify(cur.tags)) return;
+    let ownedTargets = cur.ownedTargets;
+    if (ownedTargets && cur.catalog) {
+      const input: DeckOwnershipInput = {
+        collection: cur.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: cur.catalog.catalogVersion, cards: {} },
+        tags: next,
+        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+        catalog: cur.catalog,
+      };
+      ownedTargets = (k) => (cur.collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
+    }
+    this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next }) });
+  }
 
   private async load(id: string | null): Promise<void> {
     const seq = ++this.loadSeq;
