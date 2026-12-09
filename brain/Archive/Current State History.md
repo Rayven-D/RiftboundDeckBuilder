@@ -168,3 +168,7 @@ Product name: **Rift Builder**. Sections: **Decks**, **Collection**, **Wishlist*
 ## Moved 2026-12-09 (H-1043: answered, RJ "Put it on the middle right")
 
 - **Wishlist Add cards count (*default, proposed*, PR #183 merge):** the `×N` badge moved to the bottom right everywhere (H-1200), but Add cards keeps it at the top right (WISH-024, RJ "a count on the top right like collections"), since the bottom half of each result is "Remove 1". Move it too?
+
+## Moved 2026-12-09 (H-1029: tag editor UI approved, RJ "The tag looks good and I approve it.")
+
+- **Open for RJ (2026-12-09 answers):** **Gate 2 UI review of the tag editor** (Collection card dialog and "Your tags" sheet, 1440 and 390; *default, proposed* choices in [[My Collection]] Open question 19 and [[Card Search and Filters]] Open question 15).

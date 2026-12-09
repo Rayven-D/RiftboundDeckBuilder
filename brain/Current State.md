@@ -57,7 +57,6 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **Open for RJ (2026-12-09 answers):** **Gate 2 UI review of the tag editor** (Collection card dialog and "Your tags" sheet, 1440 and 390; *default, proposed* choices in [[My Collection]] Open question 19 and [[Card Search and Filters]] Open question 15).
 - **H-1030 to H-1032** tag ideas for discussion (bulk tagging, merging, colours). **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.

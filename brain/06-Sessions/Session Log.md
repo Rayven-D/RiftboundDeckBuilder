@@ -9,6 +9,8 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 
 ## 2026-12-09: H-1043 / H-1044 Wishlist Add cards count to the middle right (`loop/wishlist-count-middle-right`)
 - RJ, chat, via the orchestrator: "Put it on the middle right". SPEC-016 0.2.3 WISH-024 + AC 30; pins in Home Page and Your Decks Ownership View; Current State question archived.
+- RJ approved the tag editor UI (H-1029 Gate 2), verbatim: "The tag looks good and I approve it."; Current State line archived. H-1030 to H-1032, H-997, H-042 and H-203 stay open (RJ: "The rest we can do later").
+- Validation found two stale SPEC-016 pins (Friends and Visibility, Trades): H-1045, fixed here.
 - `app-count-badge` `middle` (top 0, bottom 0, margin auto; no transform) replaces the merge's `top`. At 390 it sits over the Add 1 / Remove 1 line, clear of both labels, and takes no tap (e2e AC 30).
 
 ## 2026-12-09: RJ's answers part 2, orchestrator side session (combined PR #183)
