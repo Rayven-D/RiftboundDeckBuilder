@@ -32,7 +32,7 @@ const ac52: ImportFillPlan = {
 describe('H-960 SPEC-003 IMP-081 fill step view', () => {
   it('IMP-081 AC 52 (b): one group per deck in plan order, rows "<card> · <n> · from <place>", and the total', () => {
     const step = fillStep(input(), ac52, 'add')!;
-    expect(step.groups.map((g) => [g.deckName, g.rows])).toEqual([
+    expect(step.groups.map((g) => [g.deckName, g.rows.map((r) => r.card + r.rest)])).toEqual([
       ['Jinx Aggro', ['Ion Arc · 2 · from Card Inbox']],
       ['Kennen Tempo', ['Ion Arc · 1 · from Card Inbox']],
     ]);
@@ -55,7 +55,7 @@ describe('H-960 SPEC-003 IMP-081 fill step view', () => {
       ],
     };
     const step = fillStep(input(), plan, 'replace')!;
-    expect(step.groups[0].rows).toEqual(['Ion Arc · 2 · from Card Inbox and Main binder']);
+    expect(step.groups[0].rows.map((r) => r.card + r.rest)).toEqual(['Ion Arc · 2 · from Card Inbox and Main binder']);
     expect(step.total).toBe('2 copies into 1 deck.');
     expect(FILL_TEXT.fill[step.mode]).toBe('Replace and fill decks');
     expect(FILL_TEXT.skip[step.mode]).toBe('Replace without filling');
@@ -260,5 +260,19 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     const { f } = open(async () => 'written', 'replace');
     await toFillStep(f);
     expect(buttons(f).map((b) => b.textContent!.trim())).toEqual(['Back', 'Cancel', 'Replace without filling', 'Replace and fill decks']);
+  });
+  it('H-985 / Brief H-959 §3: the card name in each fill-step row renders at font-weight 500; the row text still reads "<card> · <n> · from <place>"', async () => {
+    const { f } = open(async () => 'written');
+    document.body.appendChild(el(f));
+    await toFillStep(f);
+    const rows = Array.from(el(f).querySelectorAll<HTMLElement>('.fill-rows li'));
+    expect(rows.map((li) => li.textContent!.trim())).toEqual(['Ion Arc · 2 · from Card Inbox', 'Ion Arc · 1 · from Card Inbox']);
+    for (const li of rows) {
+      const name = li.querySelector<HTMLElement>('.fill-card')!;
+      expect(name.textContent).toBe('Ion Arc');
+      expect(name.getAttribute('aria-hidden')).toBeNull();
+      expect(getComputedStyle(name).fontWeight).toBe('500');
+    }
+    el(f).remove();
   });
 });

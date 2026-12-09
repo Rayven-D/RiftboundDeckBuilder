@@ -87,7 +87,7 @@ function asker(...answers: (FillAnswer | ((step: FillStep) => Promise<FillAnswer
   };
   return { hooks, shown };
 }
-const groups = (s: FillStep) => s.groups.map((g) => [g.deckName, ...g.rows]);
+const groups = (s: FillStep) => s.groups.map((g) => [g.deckName, ...g.rows.map((r) => r.card + r.rest)]);
 
 const dialogText = () => (document.querySelector('mat-dialog-container')?.textContent ?? '').replace(/\s+/g, ' ');
 function dialogButton(label: string): HTMLButtonElement {

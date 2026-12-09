@@ -32,10 +32,17 @@ export function fillSentence(plan: Pick<ImportFillPlan, 'taken' | 'decks'> | nul
   return ` ${copies(plan.taken)} went into ${decks(plan.decks.length)}.`;
 }
 
+/** One fill-step row: the card name (weight 500, Brief H-959 §3, H-985) and the rest of the IMP-081 (b) row text. */
+export interface FillStepRow {
+  readonly card: string;
+  /** What follows the card name: " · <n> · from <places>". `card + rest` is the IMP-081 (b) row. */
+  readonly rest: string;
+}
+
 export interface FillStepGroup {
   readonly deckId: string;
   readonly deckName: string;
-  readonly rows: readonly string[];
+  readonly rows: readonly FillStepRow[];
 }
 
 /** What the fill step shows; built from a `planImportFill` result with names. */
@@ -66,7 +73,8 @@ export function fillStep(input: PlacesInput, plan: ImportFillPlan, mode: CommitM
     const rows = cards.map((k) => {
       const moves = d.moves.filter((m) => m.cardKey === k);
       const count = moves.reduce((s, m) => s + m.count, 0);
-      return fillRowText(input.catalog?.cards[k]?.name ?? k, count, fillSources(moves, placeName, order));
+      const card = input.catalog?.cards[k]?.name ?? k;
+      return { card, rest: fillRowText(card, count, fillSources(moves, placeName, order)).slice(card.length) };
     });
     return { deckId: d.deckId, deckName: d.deckName, rows };
   });

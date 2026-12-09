@@ -535,6 +535,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Brief H-959 §3 (H-985): the card name in each row is weight 500. */
+.fill-card {
+  font-weight: 500;
+}
+
 @media (max-width: 40rem) {
   .fill-actions .back {
     margin-inline-end: auto;

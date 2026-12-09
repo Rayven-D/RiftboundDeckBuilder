@@ -191,7 +191,7 @@ export function hasFiles(event: DragEvent): boolean {
               <h4 class="fill-deck-name">{{ g.deckName }}</h4>
               <ul class="fill-rows">
                 @for (row of g.rows; track $index) {
-                  <li>{{ row }}</li>
+                  <li><span class="fill-card">{{ row.card }}</span>{{ row.rest }}</li>
                 }
               </ul>
             </li>
