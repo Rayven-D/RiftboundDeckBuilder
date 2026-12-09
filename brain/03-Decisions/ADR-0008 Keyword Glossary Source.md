@@ -1,6 +1,7 @@
 ---
 tags: [adr]
-status: proposed
+status: accepted
+accepted: 2026-12-09
 date: 2026-11-24
 updated: 2026-12-09
 ---
@@ -87,7 +88,9 @@ the API when it has them, otherwise from the cited glossary file of option B (Ri
   definitions against the PDF. Upkeep per Core Rules revision (SPEC-011 KW-060).
 
 ## Decision
-**Proposed, not accepted. RJ decides.** RJ answered on 2026-12-09 (see "RJ's answer, 2026-12-09" below); the formal accept is H-1019.
+**Accepted 2026-12-09.** RJ, chat, 2026-12-09 (verbatim): "I accept adr 0008 to keep empowered description empty". **Decision:** keyword definitions come from the reminder text in Riot's own card text, option **A2** with tier 1 (the card's own reminder) and tier 2 (another card's reminder for a keyword printed without one), per RJ's "All keywords can be used"; **Empowered has no description** (RJ: "1019 no description needed just keep it blank"). B and C stay off. Built as [[Keyword Explanations]] SPEC-011 0.3.x (H-1000, H-1001, H-1026). Not decided: asking Riot about tier 2 (decision 2; question (e) in H-997 if RJ wants it) and RJ-1 in general (decision 5; spec default, hide a keyword with no definition, stands).
+
+*(History below: the proposal as it stood before RJ's answer.)*
 
 **Recommendation (revised after H-089): accept A now, and ask Riot.**
 1. Accept **A** now. SPEC-011's keyword engine and the hidden section can be built and tested on fixtures; the
@@ -131,7 +134,7 @@ every card, although the data to fill it is in the API.
 5. **Separate, SPEC-011 RJ-1:** keep "hide a keyword with no definition" (spec default) or show a "No definition yet"
    chip.
 
-### RJ's answer, 2026-12-09 (chat, verbatim; the ADR stays `proposed` until RJ formally accepts it)
+### RJ's answer, 2026-12-09 (chat, verbatim; accepted the same day, see Decision)
 RJ: "092. All keywords can be used. Empowered basically just "empowers a cards ability for an extra cost""
 - **Read as decision 1 = (a2), tier 1 + tier 2** (the orchestrator's reading of "All keywords can be used", *default, proposed* until RJ accepts the ADR): every keyword gets the reminder text Riot prints for it, the card's own first, otherwise another card's (tier 2).
 - **Empowered:** RJ's sentence is **his own description**, not text provided by the Riot API, so under "Your App may only use Riftbound assets (including cards) provided by the Riot API" it is recorded here as RJ's description only and is **not** shown as a Riot definition. How Empowered is shown (hidden like any keyword with no reminder, per SPEC-011 RJ-1's spec default, or shown as an unlabelled note in RJ's words) is *default, proposed*: hidden; asked in H-1019.
