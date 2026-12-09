@@ -87,7 +87,7 @@ the API when it has them, otherwise from the cited glossary file of option B (Ri
   definitions against the PDF. Upkeep per Core Rules revision (SPEC-011 KW-060).
 
 ## Decision
-**Proposed, not accepted. RJ decides.**
+**Proposed, not accepted. RJ decides.** RJ answered on 2026-12-09 (see "RJ's answer, 2026-12-09" below); the formal accept is H-1019.
 
 **Recommendation (revised after H-089): accept A now, and ask Riot.**
 1. Accept **A** now. SPEC-011's keyword engine and the hidden section can be built and tested on fixtures; the
@@ -130,6 +130,12 @@ every card, although the data to fill it is in the API.
 4. **Only if (b):** extend ADR-0005 #4's interpretation to a cited glossary of Riot's Core Rules text (like ban waves).
 5. **Separate, SPEC-011 RJ-1:** keep "hide a keyword with no definition" (spec default) or show a "No definition yet"
    chip.
+
+### RJ's answer, 2026-12-09 (chat, verbatim; the ADR stays `proposed` until RJ formally accepts it)
+RJ: "092. All keywords can be used. Empowered basically just "empowers a cards ability for an extra cost""
+- **Read as decision 1 = (a2), tier 1 + tier 2** (the orchestrator's reading of "All keywords can be used", *default, proposed* until RJ accepts the ADR): every keyword gets the reminder text Riot prints for it, the card's own first, otherwise another card's (tier 2).
+- **Empowered:** RJ's sentence is **his own description**, not text provided by the Riot API, so under "Your App may only use Riftbound assets (including cards) provided by the Riot API" it is recorded here as RJ's description only and is **not** shown as a Riot definition. How Empowered is shown (hidden like any keyword with no reminder, per SPEC-011 RJ-1's spec default, or shown as an unlabelled note in RJ's words) is *default, proposed*: hidden; asked in H-1019.
+- **Not answered yet:** decision 2 (ask Riot about tier 2) and decision 5 (RJ-1, hide or "No definition yet" chip), both in H-1019 with the formal accept. Decisions 3 (relax SPEC-011 KW-004, KW-031; ADR-0005 #4 note) follow from (a2) and are written into SPEC-011 as *default, proposed* (H-1000); decision 4 does not apply.
 
 ## Consequences
 - **If A:** SPEC-011 KW-003 reads "option A"; KW-011b, KW-015 and KW-060…062 are parked. builder may build the engine
