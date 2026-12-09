@@ -35,7 +35,7 @@ as_of: 2026-12-08
 - LEGAL-R08: messages show dates as `Nov 23, 2026` and the format by its display name, "Standard" or "2v2" (ids `standard`, `2v2`; v0.8).
 
 **Shared types (v0.8 adds `TeamRequest`, `TeamResult`, `TeamViolation`, `BanStatus` `unknown`):** `DeckInput` (zones of a deck) · `LegalityRequest` · `LegalityResult` (verdict, `RuleResult[]`, data versions) · `Violation` · `BanStatus` (per-card status) · `Zone`, `FormatId`, `IsoDate` · `LegalityCardView` (card fields read) · `BanListFile`, `FormatsFile` (data files).
-**Depends on:** [[Card Data Model]] v0.6.4 (pin-only, H-1006; 0.6.3 pin-only, H-996; 0.6.2 pin-only, H-955; 0.6: H-948; v0.5: H-944). **Consumers:** [[Your Decks Ownership View]], [[Tournament Deck Catalog]], [[Deck Import]], [[My Collection]].
+**Depends on:** [[Card Data Model]] v0.6.5 (pin-only, H-1003: 0.6.5 changes only where a Riot tag label shows, rule-check sentences keep the first-letter-only form as LEGAL-007 says, no rule changed; 0.6.4 pin-only, H-1006; 0.6.3 pin-only, H-996; 0.6.2 pin-only, H-955; 0.6: H-948; v0.5: H-944). **Consumers:** [[Your Decks Ownership View]], [[Tournament Deck Catalog]], [[Deck Import]], [[My Collection]].
 **BLOCKED / open:**
 - ~~BLOCKED: card attributes from the API~~ **sources known (v0.8.5, SPEC-001 0.5):** `category`, domains, champion/signature, `championTag`, `variant.kind` are defined from the live payload; until the H-943 snapshot carries them, LEGAL-002/004/006/007/009/012/014/015/018 still return `not_evaluated` for `null` / `unknown` values (LEGAL-R04).
 - Open: may a token (`category: 'token'`) be in a deck? (Open question 17; rules question, not decided.)

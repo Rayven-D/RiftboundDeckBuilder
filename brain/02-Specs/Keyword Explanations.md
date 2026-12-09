@@ -1,165 +1,151 @@
 ---
 tags: [spec]
 id: SPEC-011
-version: 0.2.4
+version: 0.3.0
 status: review
-status_note: "Core (data shape, matching, value parsing, repeats, hiding, display) is testable on fixtures. Definition source BLOCKED on ADR-0008 (proposed). The live payload has no keywords field (SPEC-001 0.5: `keywords` always []), so no card has keywords. With no accepted glossary the section is hidden everywhere (KW-056)."
+status_note: "0.3.0 (H-1000): rewritten for ADR-0008 option A2 after RJ's answer of 2026-12-09 (\"All keywords can be used\"). The ADR itself is still `proposed` (RJ's formal accept is H-1019). Definitions are the reminder text in Riot's card text (tier 1: the card's own; tier 2: another card's for a keyword printed bare). Empowered has no reminder in the Riot data, so it is hidden (default, proposed, H-1019). Builder: H-1001."
 depends_on: ["[[Card Data Model]]", "[[My Collection]]"]
-research: ["[[Card Keywords]]", "[[Card Data & Images]]", "[[Rules Overview]]"]
+research: ["[[Keyword Definitions in the Riot API]]", "[[Card Keywords]]", "[[Card Data & Images]]", "[[Rules Overview]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0008 Keyword Glossary Source]]"]
-as_of: 2026-12-08
+board: H-090, H-093, H-690, H-944, H-1000
+as_of: 2026-12-09
 ---
 # SPEC-011: Keyword Explanations
 
 ## Summary
 > Read this first. Full detail below only if needed.
 
-**Purpose:** in the Collection card dialog ([[Collection]] §5.5), explain each keyword on a card. Every
-definition shows its source and an as-of date. Research H-089 is in: [[Card Keywords]].
+**Purpose:** in the Collection card dialog ([[Collection]] §5.5, SPEC-007 COLL-107), explain each keyword on a card
+with the **reminder text Riot prints in its own card text**. Every explanation names the card its text comes from and
+the card data's as-of date. Research: [[Keyword Definitions in the Riot API]] (as of 2026-12-09).
 
-**What research settled (0.2)**
-- Which keywords a card has comes **only** from the structured Riot field `PlayableCard.keywords` (SPEC-001
-  CARD-028). Keywords are **never** read from card text: brackets also mark game actions like `[Add]` and
-  `[Stun]`, and are sometimes missing ([[Card Keywords]] B4). KW-030, KW-031.
-- Definitions are **never** taken from reminder text in `description`. Reminder text is per card, has no game
-  function, and is missing from many printings (B1, B5). KW-004.
-- Values: a keyword string may end in an integer value (`<Term> 2`). The app shows the value as Riot gives it.
-  It never fills in the "omitted = 1" default and never adds values up (F, Q5). The same keyword can repeat with
-  different values, so they go on one chip, e.g. `<Term> 3, 6` (F20). KW-032, KW-034.
-- Keywords without a definition, and `unverified` entries, are hidden. If none are left, the whole section is
-  hidden (KW-052, KW-053). Research has **0 of 28** definitions checked against the official PDF, so nothing would
-  show today even under a glossary.
+**What RJ decided (his words only)**
+- RJ, chat, 2026-12-09, verbatim: "092. All keywords can be used. Empowered basically just "empowers a cards ability for an extra cost"". His words give two things: (1) every keyword can be used, that is, explained in the app (KW-003); (2) his description of Empowered, which is **his own sentence, not Riot-provided text** (see "Empowered" below).
 
-**BLOCKED**
-- **ADR-0008** (proposed, RJ decides): where definitions come from. The documented API has **no** definition
-  field and no rules endpoint (A1, A2), and Riot's policy allows only "Riftbound assets … provided by the Riot API"
-  (E1). Blocks KW-003, KW-011b, KW-015, KW-060…062. Until RJ accepts an option, the glossary is empty and the
-  feature is off (KW-056).
-- **Live payload (v0.2.4, H-944; [[Card Data Model]] SPEC-001 0.5, [[Riot Content API Live Shape]] L4, as of
-  2026-12-08):** the live `riftbound-content-v1` response has **no `keywords` field** (as in the docs), so SPEC-001
-  sets `keywords: []` on every card and **no card has a keyword**. The Keywords section is therefore hidden on every
-  card (KW-053) whatever ADR-0008 decides, until Riot adds a structured keyword field. KW-031 still forbids reading
-  keywords from card text. KW-030a, KW-032a, KW-033a have no input to check (was H-020); the engine stays tested on
-  fixtures.
+**Default, proposed (everything else; each clause is listed in Open question 3)**
+- **Option A2, tiers 1 and 2** is the orchestrator's reading of "All keywords can be used" ([[ADR-0008 Keyword Glossary Source]] "RJ's answer, 2026-12-09"; the ADR stays `proposed` until RJ formally accepts it, board row H-1019). Tier 1 = the card's own reminder, tier 2 = another card's reminder when a card prints a keyword bare. KW-003.
+- A **keyword** is a bracketed term directly followed by reminder text in parentheses, e.g. `[Assault 2] (+2 [S] while I'm an attacker.)`, or trailed by one on the same line after its effect (`[Legion] — <effect>. (Get the effect if ...)`, so Deathknell, Legion and Level show; KW-004); a bare `[Add]` is never a keyword. A bare `[Term]` on a card is recognised as a keyword only if that term appears with a reminder somewhere in the snapshot. `keywords[]` wins when it has entries (it is empty on every card today). KW-004, KW-031, KW-031a.
+- The definition is the **reminder text verbatim** with a source line naming the card it comes from: "Source: reminder text on Blazing Scorcher, as of Dec 7, 2026". KW-011b, KW-050.
+- A **build-time reminder index** derived from `data/cards.json` replaces the glossary file: one canonical reminder per keyword (most frequent wording, ties by lowest printing id; a number is a `{N}` slot filled with the card's own value). No hand-written file, no Core Rules text, no PDF check. KW-010 to KW-014, KW-060.
+- **Empowered** has no reminder text anywhere in the Riot data, so it is **hidden like any keyword without a reminder** (KW-052, RJ-1's spec default); RJ's sentence is not shown as a definition because Riot's rule says "Your App may only use Riftbound assets (including cards) provided by the Riot API". The build report lists it (KW-035). Open question 1, board row H-1019.
+- Values stay as on the card (`Assault 2`), never defaulted or summed; repeats share one row (KW-032 to KW-034). Rows are chips with visible text, not controls (KW-055).
 
-**Buildable now:** the glossary data shape and its load checks (KW-010…014, KW-016), the pure keyword engine
-(KW-030…037) and the hidden-section behaviour (KW-050…056), against fixtures and an **empty** glossary. No glossary file ships until ADR-0008 is accepted.
+**Withdrawn or parked:** KW-010…017 (glossary file), KW-013, KW-015, KW-016, KW-017, KW-037 and KW-060…062 (Core Rules refresh) are replaced or parked; the table "Withdrawn ids" says where each went.
+
+**Open:** RJ's formal accept of ADR-0008 and the tier 2 question to Riot (H-1019); Empowered; hide or "No definition yet" (RJ-1); nothing else for RJ here. Deathknell, Legion and Level print their reminder after the effect; they show through a trailing-reminder rule that is *default, proposed* (Open question 2), because RJ said "All keywords can be used". Everything in KW-003 to KW-060 beyond RJ's two quoted things is *default, proposed*.
+
+**Buildable now:** all of it, on the fixtures and on the real snapshot; builder row H-1001. No other card dialog is widened except as KW-057 says.
 
 ## Purpose
 Players open a card in the Collection dialog and want to know what its keywords do without leaving the app.
-Keywords and their meanings are game facts. They must come from Riot data or a Riot-published source cited with a
-date, never from the project's own wording. When the project has no sourced, verified definition for a keyword,
-the app says nothing about it rather than guessing.
+Keywords and their meanings are game facts. They must come from Riot data, cited with the card they come from and an
+as-of date, never from the project's own wording. When the Riot data has no reminder for a keyword, the app says
+nothing about it rather than guessing.
 
 ## Definitions
-- **Keyword**: a term in a card's `keywords[]` list in Riot card data (SPEC-001 CARD-028). The Core Rules glossary
-  (rules 805-832, rev. 2026-10-09) lists 28 keywords ([[Card Keywords]] C1, F). This spec does not hard-code that
-  list: the card data decides which keywords a card has, and the glossary decides which are explained.
-- **Value**: a trailing integer in a keyword string, e.g. `<Term> 2` (KW-032). It belongs to the card. The
-  definition belongs to the keyword.
-- **Keyword id**: `keywordKey(term)`, the normalized form used for matching (KW-033).
-- **Glossary**: the set of `KeywordEntry` records that hold definitions. Its source depends on ADR-0008.
-- **Shown entry**: an entry with non-empty `definition`, `source.title` and `asOf`, and `status: 'verified'`.
+- **Bracketed term:** text in square brackets in a card's `text` whose content starts with a letter and has at least
+  2 characters (KW-004). `[S]`, `[A]`, `[C]`, `[E]`, `[T]`, `[M]`, `[>]`, `[1]` are symbol tokens, not terms.
+- **Reminder:** text in parentheses that directly follows a bracketed term (shape in KW-004).
+- **Keyword:** a bracketed term that has a reminder on this card (tier 1), or a bare bracketed term whose
+  `keywordId` is in the reminder index (tier 2), or an entry of a non-empty `keywords[]` (KW-031).
+- **Value:** a trailing integer in the bracketed term, e.g. `Assault 2` (KW-032). It belongs to the card.
+- **Keyword id:** `keywordKey(term)`, the normalized form used for matching (KW-033).
+- **Reminder index:** the build-time table of one canonical reminder per keyword (KW-010 to KW-014).
+- **Shown row:** a keyword with a reminder text, from tier 1 or tier 2.
 
 ## Requirements
-Column **Blocked**: `ADR-0008` = waits on RJ's decision; `H-020` = waits on the live payload; empty = buildable
-and testable now.
+Column **Blocked**: empty = buildable and testable now.
+Every clause that is not in RJ's quoted words is *default, proposed* and listed in Open question 3.
 
 ### Sources
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
 | KW-001 | MUST | Keyword explanations are specified here (SPEC-011). SPEC-007 refers to this spec for the dialog's Keywords section and does not restate its rules. | | H-090; H-091 |
-| KW-002 | MUST | Every keyword fact the app shows (term, value, definition) comes from Riot API card data or from a Riot-published source cited with an as-of date. The app never shows definitions written by the project. | | CLAUDE.md; [[ADR-0005 MVP Product Defaults]] #4; [[Card Keywords]] E1 |
-| KW-003 | MUST | Definition source follows [[ADR-0008 Keyword Glossary Source]]. **Until RJ accepts an option, the glossary is empty**, so the Keywords section is hidden on every card (KW-056). If the live API turns out to carry definitions in a structured field or rules resource (H-020), they may be used with no new decision (option A). **v0.2.4:** the live payload of 2026-12-08 carries neither definitions nor a `keywords` field ([[Riot Content API Live Shape]] L4; SPEC-001 0.5), so option A has no input today. | ADR-0008 | [[Card Keywords]] A1, A2, E1-E3 |
-| KW-004 | MUST NOT | The app never takes a definition from card text (`PlayableCard.text`, the API `description`), including the reminder text in parentheses. Reason: reminder text differs per card, has no game function (Core Rules 135.2.d.3), and is missing from many alt-art, overnumbered, signature and Legend printings. | | [[Card Keywords]] B1, B2, B5, Q9 |
+| KW-002 | MUST | Every keyword fact the app shows (term, value, reminder text, source card) comes from Riot API card data, the card `text` (SPEC-001 CARD-004). The app never shows a definition written by the project or by RJ: his sentence about Empowered is his own description, not text provided by the Riot API, so it is **not shown** as a definition. | | CLAUDE.md; [[ADR-0005 MVP Product Defaults]] #4; Riot's rule "Your App may only use Riftbound assets (including cards) provided by the Riot API" ([[Keyword Definitions in the Riot API]] fact 4); RJ's sentence only as quoted in the Summary; "not shown" is *default, proposed* (Open question 1) |
+| KW-003 | MUST | Definition source follows [[ADR-0008 Keyword Glossary Source]] **option A2**: the definition of a keyword is the reminder text in Riot's card text, **tier 1** (the card's own reminder) and **tier 2** (another card's reminder for a keyword the card prints bare). RJ's words: "All keywords can be used." Reading that as A2 with both tiers is *default, proposed* (Open question 3 (a)); the ADR is still `proposed` until RJ accepts it (H-1019). Tier 2 can be switched off on its own and tier 1 stays as it is (*default, proposed*, Open question 3 (k)), because Riot has not said whether one card's reminder may be shown on another card (ADR-0008 decision 2). | | RJ 2026-12-09, chat: "092. All keywords can be used. Empowered basically just "empowers a cards ability for an extra cost"" (the words "All keywords can be used" are the source of "every keyword can be used"); A2, tiers 1 + 2 and the tier 2 switch: *default, proposed*; [[Keyword Definitions in the Riot API]] facts 5, 6 |
+| KW-004 | MUST | **What a keyword is in card text (rewrites the old KW-004; *default, proposed* as a whole, Open question 3 (b), (c), (l)).** A keyword is a bracketed term **directly followed by reminder text in parentheses**, never a bare bracket on its own. **Directly followed** means: after the closing `]` come, in this order, an optional single `.`; zero or more cost tokens, each a bracketed symbol of 1 to 3 characters such as `[1]`, `[C]`, `[A]`, `[2]`, with single spaces allowed between; an optional single space; then `(`; the reminder ends at the matching `)` (nested pairs counted). An unbalanced parenthesis is not a reminder. The **reminder text** is what lies inside the outer pair, verbatim (KW-011b). A **bracketed term** starts with a letter and has at least 2 characters (letters, digits, spaces, hyphens, apostrophes), so symbol tokens are never terms. Examples: `[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)`; `[Assault 2] (+2 [S] while I'm an attacker.)`; `[Equip] [1][C] ([1][C]: Attach this to a unit you control.)`; `[Predict 2]. (Look at the top 2 cards ...)`. Not directly followed, so no direct reminder: `[Add]`, `[Weaponmaster]` on its own line, `[Empowered][>] I have +1 [S].`. **Trailing shape (so Deathknell, Legion and Level show; the exact rule is *default, proposed*, Open question 2):** a bracketed term that has no direct reminder takes as its reminder the **first parenthesis after it on the same line** (a line is the text between two line breaks of `text`) when all of these hold: the parenthesis follows a sentence-ending period and one space (`. (`); it is balanced; and **no other bracketed term lies between the term and the parenthesis**, so the parenthesis does not belong to another keyword on that line (a direct reminder always has its own term in between). Examples: `[Deathknell] — Play two 3 [S] Mech unit tokens to your base. (When I die, get the effect.)`; `[Legion] — When you play me, give a unit +2 [S] this turn. (Get the effect if you've played another card this turn.)`; `[Level 6][>] This costs [2] less. (While you have 6+ XP, get the effect.)`; `[Stun] a unit. (It doesn't ...)`. Not a trailing reminder: `[Empowered][>] Your units that are [Empowered] have +2 [S] (including me).` (no `. (`), `[Deathknell][>] [Predict 2]. (When I die, look at ...)` and `[Deathknell][>] Play a 1 [S] Bird unit token with [Deflect] to your base. (When I die, get the effect. ...)` (another bracketed term lies in between, so Deathknell gets tier 2). | | ADR-0008 decision 3 ("a keyword may be read from a bracketed term that is directly followed by a reminder in parentheses; never from a bare bracket"; *default, proposed*); RJ's "All keywords can be used" is the source of "Deathknell, Legion and Level show"; the trailing rule is *default, proposed* (Open question 2); [[Keyword Definitions in the Riot API]] facts 6, 7, 8 and the "Keywords found" table |
+| KW-005 | MUST NOT | Only the card's `text` is read (SPEC-001 CARD-004). `altText` and `extra.watcherText` are never read for a keyword or a reminder (*default, proposed*, Open question 3 (d)): `text` is what the dialog shows, and which of `text` and `watcherText` is current is `unverified`. | | [[Keyword Definitions in the Riot API]] fact 7 and "Which card text to prefer" |
 
-### Glossary data
+### Reminder index (replaces the glossary, KW-010…017)
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
-| KW-010 | MUST | A glossary entry has the `KeywordEntry` shape (data contract below): `keywordId`, `displayName`, `definition`, `takesValue`, `source` (`title`, `locator`, `url`, `documentDate`), `asOf`, `status`, `introducedIn`. | | H-090 |
-| KW-011 | MUST | `displayName` is Riot's spelling and capitalization, verbatim (e.g. a hyphen or inner space is kept). `definition` is Riot's text, verbatim: no paraphrase or shortening by the project. | | [[Card Keywords]] E1 ("official English text") |
-| KW-011b | MUST | **Which Riot text** is the definition. Proposed for ADR-0008 options B/C: the Core Rules sub-rule that states what the keyword does (the "functionally short for" rule, e.g. rule 8xx.1.b/c), verbatim from the **official PDF**, with that rule number as `locator`. Riot's symbol tokens in that text (such as `[M]`, `[C]`, `[A]`) are stored verbatim. How tokens are displayed is settled with this row. Under option A it is whatever the API resource provides. | ADR-0008 | [[Card Keywords]] F, Q6 |
-| KW-012 | MUST | `source.title` names the document (e.g. "Core Rules"), `source.locator` the place in it (rule number) or `null`, `source.url` the Riot URL or `null`, and `source.documentDate` the document's own "Last Updated" date (ISO) or `null`. `asOf` is the ISO date research last confirmed the text against that document. The source line shows `asOf` (KW-050). | | [[Card Keywords]] Q6 (Core Rules "Last Updated" 2026-10-09; research check date) |
-| KW-013 | MUST | `status` is `verified` only when research has checked the entry's exact text against the official Riot document named in `source` (for the Core Rules: the official PDF, not a community transcription). Otherwise `unverified`. Only `verified` entries are shown (KW-052). As of 2026-11-24, research has 0 of 28 definitions verified. | | [[Card Keywords]] F counts; CLAUDE.md |
-| KW-014 | MUST | One entry per `keywordId`. If two entries normalize to the same `keywordId`, the glossary load reports `duplicate-keyword` (with both `displayName`s) and neither entry is shown. | | data integrity |
-| KW-015 | SHOULD | `introducedIn` holds a set code only when research cites the patch notes that added the keyword, else `null`. Not shown in the UI. | ADR-0008 | [[Card Keywords]] D1-D5 |
-| KW-017 | MUST | **Incomplete entry (0.2.3, H-690; as built (builder default) in H-093, not RJ's decision; none of it contradicts KW-010…016).** An entry is **complete** only when all of these hold: its stored `keywordId` equals `keywordKey(displayName)`; `definition` is non-blank text; `takesValue` is `true`, `false` or `null`; `source` is an object whose `title` is non-blank text and whose `locator`, `url` and `documentDate` are text or `null`; `asOf` is non-blank text that starts with an ISO date (`YYYY-MM-DD`); `status` is `verified` or `unverified`; `introducedIn` is text, `null` or missing. Otherwise the entry is **incomplete**: it is not shown, and the report row `keyword-no-definition` carries reason `incomplete` (KW-035). So a wrong `keywordId`, or an `asOf` that is not an ISO date (e.g. "Nov 24"), reports `incomplete`, never a load error. Order of checks: an incomplete entry reports `incomplete` even if its `status` is `unverified`. An entry with no usable `displayName` has no id and is dropped without any report row. | | the build (`indexGlossary`, `isComplete`) and its tests; [[Validation H-093]] |
-| KW-016 | MUST | `takesValue` is `true` when research cites a rule giving the keyword an integer value, `false` when research cites that it has none, else `null`. It is used only for the `keyword-value-mismatch` report (KW-037), never to change what is shown. | | [[Card Keywords]] F "Value / cost", Q5 |
+| KW-010 | MUST | **A reminder index is derived from `data/cards.json`** each time the card snapshot is built or loaded (the builder picks which; the result is the same). It is never a hand-written file and never holds Core Rules text. It is `ReminderIndex` (data contract). If the snapshot is missing or fails to load, the index is empty and the section is hidden (KW-056). | | ADR-0008 A2 ("Built automatically at build time from Riot data, not hand-written"); *default, proposed*: where and when it is derived (Open question 3 (k)) |
+| KW-011 | MUST | **Collecting reminders.** For every card, every tier 1 reminder (KW-004) in `text` is read with its term, `keywordId` (KW-033) and value (KW-032). The same keyword counts once per card, however many times or on how many printings the card prints it. | | ADR-0008 A2 tier 2 |
+| KW-011b | MUST | **The definition shown is the reminder text verbatim**, the text inside the outer parentheses with its symbol tokens and capitalisation unchanged (KW-058). The outer parentheses are not shown (*default, proposed*, Open question 3 (h)). The source line names the card the text comes from (KW-050): tier 1 this card, tier 2 the card the canonical wording is taken from (KW-012). | | ADR-0008 A2 ("with the card as source"; "as printed on <card name>"); parentheses dropped: *default, proposed* |
+| KW-012 | MUST | **One canonical reminder per keyword (tier 2; *default, proposed*, Open question 3 (f), (g)).** Reminders are grouped by `keywordId` and by whether the keyword has a value (a **valued** entry and a **value-less** entry are separate, and tier 2 never falls back from one to the other). In a valued group the card's own value is replaced by the slot `{N}` in the reminder (every maximal run of ASCII digits equal to the value becomes `{N}`), so `+2 [S]` on `[Assault 2]` and `+3 [S]` on `[Assault 3]` are one wording. **Which wording wins when wordings differ** (pronoun variants "me" / "it" / "them", Deflect's two wordings, number variants): the wording carried by the **most cards**; on a tie, the wording of the card whose first printing id (`printingIds[0]`) is lowest by plain string comparison. The card that carries the winning wording with the lowest first printing id is the **source card**. A keyword with no group is not in the index. | | [[Keyword Definitions in the Riot API]] fact 7 and "Which card text to prefer"; the whole rule is *default, proposed* |
+| KW-013 | MUST | **Applying tier 2.** A card's bare keyword with value `v` takes the valued entry of its `keywordId` and shows its wording with `{N}` replaced by `v`; a bare keyword with no value takes the value-less entry. No entry for that kind: no row, and the report lists it (KW-035). | | KW-012; *default, proposed* |
+| KW-014 | MUST | The index depends only on the snapshot: the same snapshot gives the same index and the same source cards (stable order, no randomness, no stored `asOf` of its own: the as-of date is the snapshot's, KW-051). | | determinism; *default, proposed* |
+
+**Withdrawn ids (0.3.0, H-1000):** KW-010…014 above are new (the old ones described `KeywordEntry` and the glossary file). Old **KW-013** (`verified` against the Core Rules PDF), **KW-015** (`introducedIn`), **KW-016** (`takesValue`), **KW-017** (incomplete entry) are withdrawn: there is no glossary entry to verify or complete. Old **KW-037** (`keyword-value-mismatch`) is withdrawn with `takesValue`. Old **KW-060…062** are replaced by KW-060. The Core Rules PDF, `data/keywords.json` and any "glossary" are parked with options B and C, which are off ([[ADR-0008 Keyword Glossary Source]]).
 
 ### Matching a card's keywords
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
-| KW-030 | MUST | A card's keywords are read only from `PlayableCard.keywords` (SPEC-001 CARD-028, per playable card per CARD-015; the dialog's printing uses its `cardKey`). A missing, `null` or empty list means "no keywords". Entries that are empty or whitespace only are ignored. | | [[Card Keywords]] A1 |
-| KW-030a | MUST | Exact string format of `keywords[]` (casing, brackets, value inside the string or not, order, repeats, whether keywords **granted** to other cards are listed, empty-card result) is checked against the live payload. If it differs from what KW-032/KW-033 handle, this spec is bumped. Until then, KW-030…037 are tested on fixtures only. **v0.2.4:** the live payload has no `keywords` field (SPEC-001 0.5, L4), so there is nothing to check; this stays open until Riot adds one. | H-020 (no field live) | [[Card Keywords]] A4, Q1 |
-| KW-031 | MUST NOT | The app never derives keywords from card text (`text` / `description`): not from `[...]` brackets, not from icon tokens, not by matching glossary terms against prose. A term that appears only in the text is not shown. | | [[Card Keywords]] B4 (brackets also mark actions such as `[Add]`, `[Stun]`; brackets missing on some cards) |
-| KW-032 | MUST | **Value parsing.** After normalization (KW-033), if the string ends in one or more spaces followed by an integer of ASCII digits, that integer is the **value** and the rest is the **term**. Otherwise the whole string is the term and the value is `null`. The app does not fill in a default value (the rules' "omitted = 1") and does not add values together. | | [[Card Keywords]] F (rules 807.1.b.3, 807.2 etc.), Q5 |
-| KW-032a | MUST | Keywords whose parameter is a **cost** rather than an integer (research lists Equip, Repeat, Empower, Flow with printed costs; Accelerate and Hidden with fixed costs) are matched once H-020 shows how the API writes them. Until then such a string either matches its term (no cost in the string) or fails lookup and is hidden and reported (KW-035). | H-020 | [[Card Keywords]] F, Q5 |
-| KW-033 | MUST | `keywordKey(term)`: Unicode NFKC; lower-case; trim; collapse internal whitespace to one space; remove **one** pair of square brackets enclosing the whole string; remove trailing `.`, `,`, `:`, `;`; then split off the value (KW-032) and trim again. Inner spaces and hyphens are kept. The same keyword in different case, with enclosing brackets or trailing punctuation, maps to one id. | | consistency with SPEC-001 `nameKey()` |
-| KW-033a | MUST | Riot-specific markup to strip from keyword strings (for example the `[>]` ability marker or `:rb_…:` icon tokens, both seen in card text) is added only once H-020 shows it in `keywords[]`. Until then it is not stripped, so such a string fails lookup and is hidden and reported (KW-035). | H-020 | [[Card Keywords]] B2, D3 |
-| KW-034 | MUST | **Repeats.** One row per distinct `keywordId` per card. Exact repeats (same id, same value) collapse. When the same id appears with **different** values, the chip label is `displayName` + the distinct values in first-appearance order, joined by ", " (e.g. `<Term> 3, 6`). Instances without a value add nothing to that list. If a card has both valued and value-less instances of one id, the build reports `keyword-mixed-value` (term, `cardKey`). | | [[Card Keywords]] F20 (one card with Level 3, 6, 11, 16); A4 (API repeats unknown) |
-| KW-035 | MUST | **Unknown or unshown keyword.** A card keyword whose `keywordId` has no shown entry (no entry, `unverified`, or an empty required field) is not shown. The card-data build report (next to SPEC-001 CARD-065) lists each such `keywordId` with the raw strings seen, a reason (`no-entry`, `unverified`, `incomplete`), the count of cards, and up to 20 `cardKey`s. This runs even when the glossary is empty, so research can see which keywords the live data uses. | | H-090; [[Card Keywords]] Impacts |
-| KW-036 | MUST | Rows are ordered by first appearance of their `keywordId` in `keywords[]`. | | Riot data order, like CARD-070 |
-| KW-037 | SHOULD | The build reports `keyword-value-mismatch` (term, `cardKey`) when a value is present and `takesValue` is `false`. A missing value on a keyword with `takesValue: true` is **not** reported, because the rules allow it (omitted = 1, KW-032). The chip still shows exactly what Riot's data says. | | KW-016 |
-
-| KW-038 | MUST | **Report details (0.2.3, H-690; as built (builder default) in H-093, not RJ's decision; none of it contradicts KW-014, KW-034, KW-035 or KW-037).** (a) **Duplicate counting (KW-014):** every `keywordId` shared by two or more glossary entries gets one `duplicate-keyword` row whose `rawStrings` are the entries' `displayName`s, even when no card uses it (`cardCount` 0, `cardKeys` `[]`). Each card that uses that id then adds to the same row's `cardCount` and `cardKeys` (at most 20), once per card however often the id repeats in its list. A duplicate id gets **no** `keyword-no-definition` row and no `keyword-value-mismatch` row (neither entry is shown and there is no single entry to check); `keyword-mixed-value` (KW-034) is still reported for it. (b) **Mismatch on an `unverified` entry (KW-037):** `keyword-value-mismatch` is reported whenever the entry for the id has `takesValue: false` and the card gives a value, whether the entry is shown or is `unverified`, so research sees the problem before an entry is verified; both rows can appear for one card (`keyword-no-definition` with reason `unverified`, and `keyword-value-mismatch`). An **incomplete** entry has no usable `takesValue`, so it is never reported as a mismatch. (c) **Row order:** one row per (code, `keywordId`); rows are sorted by `code` and then by `keywordId`, both as plain string comparison (not locale): `duplicate-keyword`, `keyword-mixed-value`, `keyword-no-definition`, `keyword-value-mismatch`. Within a row `rawStrings` are the distinct raw strings in first-seen order (for `duplicate-keyword`, the `displayName`s in glossary order) and `cardKeys` follow card order. | | the build (`keywordReport`); [[Validation H-093]] |
+| KW-030 | MUST | **`keywords[]` first.** If `PlayableCard.keywords` (SPEC-001 CARD-028) has non-empty entries (blank or whitespace-only entries ignored), those entries are the card's keywords and `text` is **not** read to find others: `keywords[]` wins. For each such entry the reminder is the card's own tier 1 reminder for the same `keywordId` if `text` has one, else tier 2. A missing, `null` or empty list means "use KW-031". `keywords` is empty on every card in the live snapshot today. | | ADR-0008 decision 3 ("never when `keywords[]` has entries: then `keywords[]` wins"; *default, proposed*); [[Card Keywords]] A1 |
+| KW-030a | MUST | The exact string format of a non-empty `keywords[]` (casing, brackets, value inside the string) is checked against the live payload the day Riot fills it; until then entries go through the same `keywordKey` and value parsing as bracket text (KW-032, KW-033), and this spec is bumped if the format differs. | no field live | [[Riot Content API Live Shape]] L4; SPEC-001 CARD-028 |
+| KW-031 | MUST | **Keywords from card text (rewrites the old KW-031; *default, proposed*, Open question 3 (b)).** When `keywords[]` is empty, a card's keywords are **(1) every bracketed term with a reminder** directly after it or trailing its effect (tier 1, KW-004), and **(2) every bare bracketed term** whose `keywordId` is in the reminder index (tier 2, KW-031a). A bare bracket is **never** a keyword by itself: `[Add]` (an action) and symbol tokens never become rows. The app never matches glossary words against prose without brackets. | | ADR-0008 decision 3; [[Keyword Definitions in the Riot API]] row "Not keywords (actions and costs)" |
+| KW-031a | MUST | **Recognising a bare bracket as a keyword (*default, proposed*, Open question 3 (e)).** A bare `[Term]` or `[Term N]` on a card is recognised as a keyword only if its `keywordId` has a reminder somewhere in the snapshot, that is, is in the reminder index (KW-012). A bare term with no reminder anywhere (`Empowered`, `Add`) is not a keyword here: no row, and the report lists it (KW-035). A card that **grants** a keyword to others ("Friendly units have [Deflect]") or uses it as a noun ("equal to my [Shield]") also gets that keyword's row (accepted: the term is a keyword printed on the card). | | KW-031; [[Keyword Definitions in the Riot API]] fact 8 |
+| KW-032 | MUST | **Value parsing.** After normalization (KW-033), if the term ends in one or more spaces followed by an integer of ASCII digits, that integer is the **value** and the rest is the **term** (`Assault 2` is term `assault`, value 2; `Level 11` is term `level`, value 11). Otherwise the whole text is the term and the value is `null`. The app does not fill in a default value (the rules' "omitted = 1") and does not add values together. | | [[Card Keywords]] F, Q5 |
+| KW-032a | SHOULD | Keywords whose parameter is a **cost** (`[Equip] [1][C]`, `[Repeat] [1]`, `[Flow] [2]`): the cost tokens after the bracket are not part of the term and not a value; the reminder shown is the card's own, verbatim (tier 1). For tier 2 a reminder that **begins with a cost token** (`[1][C]: Attach this to a unit you control.`) is not used, because it would show another card's cost: such a keyword gets a tier 2 row only from its most frequent wording that does not begin with a bracketed token, else no tier 2 row (*default, proposed*, Open question 3 (g)). | | [[Keyword Definitions in the Riot API]] rows Equip, Repeat, Flow, Empower; *default, proposed* |
+| KW-033 | MUST | `keywordKey(term)`: Unicode NFKC; lower-case; trim; collapse internal whitespace to one space; remove trailing `.`, `,`, `:`, `;`; then split off the value (KW-032) and trim again. Inner spaces and hyphens are kept (`quick-draw`, `show off`). The same keyword in different case maps to one id. (The enclosing brackets are removed when the term is read from card text; a `keywords[]` entry may still carry one pair, removed here.) | | consistency with SPEC-001 `nameKey()` |
+| KW-033a | MUST | Riot markup after the term (`[>]` ability marker, `[>>]`, cost tokens) is **not** part of the term: it is skipped by KW-004's shape and never stripped from a reminder (KW-058). A `keywords[]` string that carries markup fails lookup and is hidden and reported (KW-035) until the format is known (KW-030a). | | [[Keyword Definitions in the Riot API]] row "Not keywords" |
+| KW-034 | MUST | **Repeats.** One row per distinct `keywordId` per card. Exact repeats (same id, same value) collapse. When the same id appears with **different** values, the chip label is the term's spelling on the card plus the distinct values in first-appearance order, joined by ", " (e.g. `Level 3, 6`). Instances without a value add nothing to that list. If a card has both valued and value-less instances of one id, the report lists `keyword-mixed-value` (term, `cardKey`). **Which reminder a row shows:** the first tier 1 reminder of that id in the card's text, else tier 2 for the first instance (*default, proposed*, Open question 3 (m); on the one live card that merges two reminders after one line, `[Deflect] and [Assault 2]. (...)`, `[Assault 2]` shows that merged text verbatim and `[Deflect]` is tier 2). | | [[Card Keywords]] F20 (Level 3, 6, 11, 16), [[Keyword Definitions in the Riot API]] fact 7; the reminder choice is *default, proposed* |
+| KW-035 | MUST | **Report of keywords without a reminder.** The card-data build report (next to SPEC-001 CARD-065) lists (a) every bare bracketed term that has **no reminder anywhere** in the snapshot as `keyword-no-reminder` (`Empowered` today; the list also holds game actions such as `Add` and `NO TEXT`, which a person tells apart, *default, proposed*, Open question 3 (n)), with the raw strings seen, the count of cards and up to 20 `cardKey`s; (b) each bare term whose reminder kind (valued or value-less) has no entry (KW-013) as `keyword-no-reminder` with reason `no-entry-for-kind`; (c) `keyword-mixed-value` (KW-034); (d) SHOULD: `keyword-wording-variants` for a keyword whose reminders have more than one wording (Deflect today), with the winning wording, the other wordings and their card counts, so research can see the tie-break at work. | | H-090; [[Card Keywords]] Impacts; ADR-0008 Consequences ("the KW-035 report lists keywords with no reminder (Empowered today)") |
+| KW-036 | MUST | Rows are ordered by first appearance of their `keywordId` in the card's `text` (or in `keywords[]` when it is used). | | Riot data order, like CARD-070 |
+| KW-038 | MUST | **Report details.** One row per (code, `keywordId`); rows sorted by `code` then `keywordId`, plain string comparison (not locale): `keyword-mixed-value`, `keyword-no-reminder`, `keyword-wording-variants`. `rawStrings` are the distinct raw strings in first-seen order; `cardKeys` follow card order, at most 20, each card once however often the term repeats. | | the build (`keywordReport`); *default, proposed* |
 
 ### Display
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
-| KW-050 | MUST | The dialog's Keywords section shows one row per shown keyword: a chip with the label (KW-034), the `definition` as visible text (not tooltip-only), and a muted line **Source: `<source.title>` `<source.locator>`, as of `<asOf>`** (locator left out when `null`). Copy pattern from [[Collection]] §5.5. | | [[Collection]] §5.5, §10 |
-| KW-051 | MUST | The as-of date uses the app's date style (American, e.g. "Nov 24, 2026"), the same as ban labels. | | [[Collection]] §10 |
-| KW-052 | MUST | **Hide, don't stub:** a keyword without a shown entry is not shown at all. There is no "No definition yet" chip. Open question RJ-1. | | [[Collection]] A7; CLAUDE.md |
-| KW-053 | MUST | The section heading is **Keywords**. When no keyword on the card is shown (or the card has none), the heading is hidden too. | | [[Collection]] A7 |
-| KW-054 | MUST | Every card category (Legend, Unit, Spell, Gear, Battlefield, Rune, token) follows the same rules. No category is special-cased. | | [[Card Keywords]] C4 (Legends carry keywords; no keyword limited to Legends, Battlefields or Runes) |
-| KW-055 | MUST | Chips are text, not controls: they are not focusable, and screen readers read chip, definition and source line in that order. | | WCAG 1.3.1 |
-| KW-056 | MUST | **Feature off:** if the glossary is empty, absent or fails to load, the Keywords section is hidden on every card. No error is shown and the rest of the dialog works unchanged. **As built (builder default, 0.2.3, H-690):** a glossary that is not a glossary is **treated as an empty glossary**, never an error: absent, `null`, not an object, with no `entries` list, or with `entries` that is not an array (`undefined`, `null`, a string, `{}`, `{ entries: "x" }`). Inside a valid `entries` list, a value that is not an object (`null`, a number) is skipped; one malformed entry never switches the whole feature off or hides the other entries (KW-017). | | [[Collection]] A7 |
+| KW-050 | MUST | The dialog's Keywords section shows one row per shown keyword: a chip with the label (KW-034), the **reminder text as visible text** (not tooltip-only), and a muted line **Source: reminder text on `<card name>`, as of `<date>`** (*default, proposed*, Open question 3 (i)). `<card name>` is the card the text comes from (KW-011b); `<date>` is the date part of the snapshot's `lastUpdated` (the same date as SPEC-007 COLL-124, "Card data as of"). Copy pattern from [[Collection]] §5.5. | | [[Collection]] §5.5, §10; wording and date: *default, proposed* |
+| KW-051 | MUST | The as-of date uses the app's date style (American, e.g. "Dec 7, 2026"), the same as ban labels. | | [[Collection]] §10 |
+| KW-052 | MUST | **Hide, don't stub:** a keyword with no reminder to show is not shown at all. There is no "No definition yet" chip. **Empowered** has no reminder in the Riot data, so it is hidden: RJ's sentence "empowers a cards ability for an extra cost" is not shown as a definition (KW-002). Open questions RJ-1 and 1; board row H-1019. | | [[Collection]] A7; CLAUDE.md; hiding Empowered is *default, proposed* (RJ-1's spec default applied; Open question 1) |
+| KW-053 | MUST | The section heading is **Keywords**. When no keyword on the card has a row (or the card has none), the heading is hidden too. | | [[Collection]] A7 |
+| KW-054 | MUST | Every card category (Legend, Unit, Spell, Gear, Battlefield, Rune, token) follows the same rules. No category is special-cased. | | [[Card Keywords]] C4 |
+| KW-055 | MUST | Chips are text, not controls: they are not focusable, and screen readers read chip, reminder text and source line in that order. | | WCAG 1.3.1 |
+| KW-056 | MUST | **No data, no section.** If the card snapshot is absent or fails to load, or the reminder index is empty, the Keywords section is hidden on every card, no error is shown and the rest of the dialog works unchanged. A card whose `text` is `null` or missing has no keywords. | | [[Collection]] A7; *default, proposed*: the failure behaviour as before |
+| KW-057 | SHOULD | **Other card dialogs (*default, proposed*, Open question 3 (o)).** Where another spec's card dialog or sheet says "keywords per SPEC-011" (today: the Wishlist dialog's line after the rules text, [[Wishlist]] WISH-033 (g), which cites SPEC-005 OWN-014a), the same rows with the same rules are shown there. This spec adds no other host; a host that does not say it does not get a Keywords section. | | [[Wishlist]] WISH-033 (g); *default, proposed* |
+| KW-058 | MUST | **Symbol tokens in reminder text** (`[S]`, `[A]`, `[C]`, `[E]`, `[T]`, `[1]` ...) are shown **exactly as the dialog shows the card's rules text** in the same dialog (verbatim; if the rules text line shows the bracket tokens, so does the reminder), and are never expanded to words or stripped (*default, proposed*, Open question 3 (j)). | | [[Keyword Definitions in the Riot API]] Method (symbol tokens in this data); *default, proposed* |
 
-### Refresh and errata (only if ADR-0008 allows a glossary)
+### Refresh (replaces KW-060…062)
 | ID | Level | Requirement | Blocked | Source |
 |---|---|---|---|---|
-| KW-060 | MUST | When Riot publishes a new Core Rules revision, Core Rules patch notes or card errata, the research refresh re-checks every glossary entry against it. An entry whose keyword the publication changes is set to `unverified` (and so hidden) until its new text is checked; unchanged entries get a new `asOf`. Research files a board item, like ban waves. | ADR-0008 | [[Card Keywords]] D1-D6 (definitions clarified in 2025-10-24, 2025-12-12, Unleashed, 2026-07-24 notes) |
-| KW-061 | MUST | Only the current definition is shown. The dialog shows no change history. | ADR-0008 | [[Card Keywords]] Q7 |
-| KW-062 | MUST | A keyword new to the card data (from a new set) is hidden until research adds a verified entry; the KW-035 report is the trigger. A keyword Riot removes has its entry deleted. (No keyword has been renamed or removed through Radiance.) | ADR-0008 | [[Card Keywords]] D6 |
+| KW-060 | MUST | **Nothing is refreshed by hand (*default, proposed*, Open question 3 (k)).** The index is derived from the snapshot (KW-010), so a new card refresh re-derives it: a keyword new to the data appears when some card prints it with a reminder, a reminder Riot changes changes with it, and a keyword whose last reminder disappears is no longer in the index. The KW-035 report is the research trigger. No definition has a "verified" status, no `asOf` of its own and no change history in the dialog. | | ADR-0008 Consequences (A2: "re-derives on every card refresh"); old KW-060…062 parked with options B and C |
 
 ## Data contract
 ```ts
-// Shapes only. Location depends on ADR-0008 (option A: from Riot API data;
-// option B/C: a cited file such as data/keywords.json).
-export interface KeywordGlossary {
-  schemaVersion: number;
-  asOf: string;                 // ISO date of the last full research check
-  entries: KeywordEntry[];
+// Shapes only. Derived from data/cards.json (KW-010); never hand-written.
+export interface ReminderIndex {
+  asOf: string;                 // ISO date part of the snapshot's lastUpdated (KW-051)
+  entries: ReminderEntry[];     // one per keywordId and valued flag (KW-012)
 }
 
-export interface KeywordEntry {
-  keywordId: string;            // keywordKey(displayName), KW-033
-  displayName: string;          // Riot's spelling, verbatim (KW-011)
-  definition: string;           // Riot's text, verbatim (KW-011, KW-011b)
-  takesValue: boolean | null;   // KW-016; null = not known
-  source: {
-    title: string;              // e.g. "Core Rules"
-    locator: string | null;     // e.g. a rule number
-    url: string | null;
-    documentDate: string | null;// the document's own "Last Updated" date (ISO)
-  };
-  asOf: string;                 // ISO date research last confirmed the text (KW-012)
-  status: 'verified' | 'unverified';
-  introducedIn: string | null;  // set code, only when sourced (KW-015)
+export interface ReminderEntry {
+  keywordId: string;            // keywordKey(term), KW-033
+  displayName: string;          // the term's spelling on the source card
+  valued: boolean;              // the keyword is printed with a value, e.g. Assault 2
+  template: string;             // reminder text, outer parentheses removed; {N} marks the value
+  cardCount: number;            // cards carrying exactly this wording
+  sourceCardKey: string;        // the card whose text is the source (KW-012 tie-break)
+  sourceName: string;           // that card's name, shown in the source line
 }
 
-// What the dialog gets per card (derived, not stored). Only shown entries reach the UI.
+// What the dialog gets per card (derived, not stored). Only shown rows reach the UI.
 export interface CardKeyword {
   keywordId: string;
-  label: string;                // displayName + distinct values, e.g. "<Term> 3, 6" (KW-034)
+  label: string;                // term spelling + distinct values, e.g. "Assault 2" (KW-034)
   values: number[];             // distinct values in first-appearance order; [] when none
-  entry: KeywordEntry;
+  reminder: string;             // verbatim, {N} filled with the card's own value (KW-013)
+  tier: 1 | 2;
+  sourceCardKey: string;        // this card for tier 1, the index's source card for tier 2
+  sourceName: string;
 }
 
-// Build report rows (KW-014, KW-034, KW-035, KW-037)
+// Build report rows (KW-034, KW-035, KW-038)
 export interface KeywordReportRow {
-  code: 'keyword-no-definition' | 'duplicate-keyword' | 'keyword-mixed-value' | 'keyword-value-mismatch';
+  code: 'keyword-mixed-value' | 'keyword-no-reminder' | 'keyword-wording-variants';
   keywordId: string;
-  reason?: 'no-entry' | 'unverified' | 'incomplete';  // keyword-no-definition only
+  reason?: 'no-reminder-anywhere' | 'no-entry-for-kind';   // keyword-no-reminder only
   rawStrings: string[];
   cardCount: number;
   cardKeys: string[];           // at most 20
@@ -167,126 +153,61 @@ export interface KeywordReportRow {
 ```
 
 ## Acceptance criteria
-Example terms are **placeholders**, not Riftbound keywords: `Alpha`, `Beta` (takes a value), `Gamma` (no entry),
-`Delta Step` (two words). Unless an AC says otherwise, the glossary holds verified entries for Alpha, Beta and
-Delta Step, each with source `Core Rules`, locator `900.1.b`, asOf `2026-11-24`. ACs tagged **[H-020]** use an
-assumed string format and are re-checked when the payload arrives (KW-030a).
+Real cards come from `data/cards.json` (1,108 cards, `lastUpdated` 2026-12-07, as of 2026-12-09). Fixture cards,
+named as such, build the cases the live data does not hold. "The index" is the reminder index of the whole snapshot.
 
-1. **Shown with source** (KW-050, KW-051) **Given** card keywords `["Alpha"]`, Alpha's definition "Definition A."
-   **When** the dialog opens **Then** the Keywords section shows chip "Alpha", the text "Definition A." and
-   "Source: Core Rules 900.1.b, as of Nov 24, 2026".
-2. **No locator** (KW-050) **Given** Alpha's `source.locator` is `null` **When** the dialog opens **Then** the line
-   reads "Source: Core Rules, as of Nov 24, 2026".
-3. **Value** (KW-032) **[H-020]** **Given** card keywords `["Beta 2"]` **When** the dialog opens **Then** the chip
-   reads "Beta 2" and the definition is Beta's.
-4. **No default value** (KW-032) **Given** card keywords `["Beta"]` and Beta `takesValue: true` **When** the dialog
-   opens **Then** the chip reads "Beta" (not "Beta 1") and no `keyword-value-mismatch` is reported.
-5. **Case, brackets, punctuation** (KW-033, KW-034) **[H-020]** **Given** card keywords `["ALPHA", "[Alpha]", "alpha."]`
-   **When** matched **Then** one row, chip "Alpha" (the entry's `displayName`).
-6. **Multi-word term** (KW-033) **Given** card keywords `["delta  step"]` **When** matched **Then** it matches
-   `keywordId` `delta step` and the chip reads "Delta Step".
-7. **Same value repeated** (KW-034) **Given** card keywords `["Beta 2", "Beta 2"]` **When** the dialog opens **Then**
-   one chip "Beta 2".
-8. **Different values** (KW-034) **[H-020]** **Given** card keywords `["Beta 3", "Alpha", "Beta 6"]` **When** the
-   dialog opens **Then** two rows in this order: "Beta 3, 6" (Beta's definition shown once), then "Alpha". Values
-   are not added up (no "Beta 9").
-9. **Mixed value** (KW-034) **Given** card keywords `["Beta", "Beta 2"]` with card key `card-x` **When** matched
-   **Then** one chip "Beta 2", and the report has `keyword-mixed-value` for `beta` with `card-x`.
-10. **Unknown keyword hidden and reported** (KW-035, KW-052) **Given** cards `card-x` and `card-y` both with keywords
-    `["Alpha", "Gamma"]` and no Gamma entry **When** the build runs and `card-x` opens **Then** only Alpha is shown,
-    and the report has one `keyword-no-definition` row for `gamma`, reason `no-entry`, `cardCount` 2, `cardKeys`
-    `["card-x", "card-y"]`.
-11. **Unverified hidden** (KW-013, KW-052) **Given** Alpha's entry has `status: 'unverified'` **When** a card with
-    keywords `["Alpha"]` opens **Then** there is no Alpha row and no Keywords heading, and the report gives reason
-    `unverified`.
-12. **Incomplete hidden** (KW-052) **Given** Alpha's entry has `definition: ""` **When** a card with `["Alpha"]` opens
-    **Then** no Alpha row; report reason `incomplete`.
-13. **Section hidden** (KW-053) **Given** a card with `keywords: []`, or with only `["Gamma"]` **When** the dialog
-    opens **Then** there is no "Keywords" heading. **Given** `keywords` missing or `null` in the source data **Then**
-    the same (KW-030).
-14. **Feature off** (KW-056, KW-003, KW-035) **Given** an empty glossary (`entries: []`) **When** the build runs and
-    any card's dialog opens **Then** no Keywords section and no error are shown, and the build report lists every
-    keyword in the card data with reason `no-entry`. **Given** the glossary fails to load in the browser **When** a
-    dialog opens **Then** no Keywords section, no error, and the rest of the dialog works.
-15. **No keywords from text** (KW-031) **Given** card keywords `[]` and text `"[Alpha] (Reminder for alpha.) Deal 2."`
-    **When** matched **Then** no chip is shown.
-16. **No definitions from text** (KW-004) **Given** card keywords `["Gamma"]`, no Gamma entry, and text
-    `"[Gamma] (Gamma reminder text.)"` **When** the dialog opens **Then** no Gamma row is shown and "Gamma reminder
-    text." is not used as a definition anywhere.
-17. **Duplicate entry** (KW-014) **Given** glossary entries "Alpha" and "ALPHA" (both `alpha`) **When** the glossary
-    loads **Then** `duplicate-keyword` is reported with both names, and a card with `["Alpha"]` shows no Alpha row.
-18. **Unstripped markup fails safe** (KW-033a) **[H-020]** **Given** card keywords `["Alpha [>]"]` **When** matched
-    **Then** no Alpha row is shown and the report lists `alpha [>]` with reason `no-entry`.
-19. **Value mismatch** (KW-037) **Given** Alpha `takesValue: false` and card keywords `["Alpha 2"]` on `card-x`
-    **When** the build runs **Then** the report has `keyword-value-mismatch` for `alpha` with `card-x`, and the
-    dialog shows chip "Alpha 2" with Alpha's definition.
-20. **Screen reader order** (KW-055) **Given** AC 1 **When** read with a screen reader **Then** it reads "Alpha",
-    "Definition A.", then the source line, and Tab does not stop on the chip.
-21. **All categories alike** (KW-054) **Given** a Legend card and a token card, each with keywords `["Alpha"]`
-    **When** each dialog opens **Then** both show the same Alpha row (chip "Alpha", "Definition A.", same source
-    line), with no category-specific difference.
-22. **Blank entries ignored** (KW-030) **Given** card keywords `["Alpha", "", "  "]` **When** matched and the build
-    runs **Then** the dialog shows one row, "Alpha", and the report has no row for the empty or whitespace strings.
-23. **Trailing punctuation** (KW-033) **[H-020]** **Given** card keywords `["Alpha,", "Alpha:", "Alpha;", "Beta 2."]`
-    **When** matched **Then** two rows: "Alpha" and "Beta 2" (Beta's definition), and nothing is reported.
-24. **Bad entry fields are incomplete** (KW-017) **Given** glossary entries Beta with `asOf` "Nov 24", Delta Step with `takesValue` "yes", and an entry named Epsilon whose stored `keywordId` is "other" **When** the glossary loads **Then** none is shown, all three are `incomplete`, and a card with `["Beta 2"]` reports `keyword-no-definition` for `beta` with reason `incomplete`.
-25. **Duplicate counting and mismatch on an unverified entry** (KW-038 (a), (b)) **Given** entries "Alpha" and "ALPHA", and Beta with `status: 'unverified'` and `takesValue: false`, and card `card-x` with `["Alpha", "Alpha", "Beta 2"]` **When** the build runs **Then** the report has one `duplicate-keyword` row for `alpha` (`rawStrings` `["Alpha", "ALPHA"]`, `cardCount` 1, `cardKeys` `["card-x"]`), no `keyword-no-definition` row for `alpha`, and for `beta` one `keyword-no-definition` row (reason `unverified`) and one `keyword-value-mismatch` row. With no card, the `duplicate-keyword` row has `cardCount` 0.
-26. **Report order and a bad glossary** (KW-038 (c), KW-056) **Given** report rows of all four codes **Then** they are ordered `duplicate-keyword`, `keyword-mixed-value`, `keyword-no-definition`, `keyword-value-mismatch`, and by `keywordId` inside a code. **Given** the glossary is `null`, `"oops"`, `{}` or `{ entries: "x" }` **Then** it is treated as empty: no row is shown and no error is raised.
+1. **Tier 1, plain** (KW-004, KW-011b, KW-050, KW-051) **Given** Blazing Scorcher (OGN-001), `text` `[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)` **When** its dialog opens **Then** the Keywords section shows chip "Accelerate", the visible text `You may pay [1][C] as an additional cost to have me enter ready.` (no outer parentheses) and "Source: reminder text on Blazing Scorcher, as of Dec 7, 2026".
+2. **Tier 1, with a value** (KW-032, KW-034) **Given** Chemtech Enforcer (OGN-003), `text` `[Assault 2] (+2 [S] while I'm an attacker.)\nWhen you play me, discard 1.` **Then** one row, chip "Assault 2" (not "Assault 1" or "Assault"), text `+2 [S] while I'm an attacker.`, source "reminder text on Chemtech Enforcer".
+3. **Cost tokens before the reminder** (KW-004) **Given** a card whose `text` is `[Equip] [1][C] ([1][C]: Attach this to a unit you control.)` (Blighted Battleaxe) **Then** a row "Equip" with text `[1][C]: Attach this to a unit you control.`.
+4. **Bare keyword filled from another card** (KW-031a, KW-012, KW-013, KW-050) **Given** Akshan, Mischievous (SFD-109/221), `text` `[Weaponmaster]\nYou may pay [C][C] as an additional cost to play me. ...`, and other cards printing `[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)` **When** the dialog opens **Then** a row "Weaponmaster" shows `When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.` with "Source: reminder text on `<name>`" where `<name>` is the card with the lowest first printing id among the cards carrying that wording (not Akshan), "as of Dec 7, 2026".
+5. **Tier 2 switched off** (KW-003) **Given** tier 2 is off **When** Akshan's dialog opens **Then** no Weaponmaster row shows, and AC 1 to 3 are unchanged.
+6. **Empowered is hidden and reported** (KW-031a, KW-052, KW-035, KW-002) **Given** Akali, Deadly Weapon (VEN-021/166), `text` `[Empower] [2][C] ([2][C]: Empower me. Use only if not Empowered.)\nWhen I move, ...If I'm [Empowered], deal 2 instead.\n[Empowered][>] I have +1 [S].` **Then** the section shows only "Empower" with text `[2][C]: Empower me. Use only if not Empowered.`; there is no "Empowered" row and RJ's sentence "empowers a cards ability for an extra cost" appears nowhere; and the report has a `keyword-no-reminder` row for `empowered` (reason `no-reminder-anywhere`) listing this card.
+7. **A bare action is not a keyword** (KW-031) **Given** a card whose `text` holds `[Add]` and no reminder for it **Then** no row, and the report lists `add` as `keyword-no-reminder`.
+8. **Symbol tokens are not terms** (KW-004) **Given** a fixture card with text `+1 [S] (a stray note.)` **Then** no keyword is found.
+9. **Different wordings, most frequent wins** (KW-012) **Given** fixture cards with `[Deflect]` reminders: three cards say "Opponents must pay [A] to choose me with a spell or ability.", two say "Opponents must pay [A] for each time they choose me with a spell or ability." **When** a card prints a bare `[Deflect]` **Then** it shows the first wording, and the report has a `keyword-wording-variants` row for `deflect` with both wordings and counts 3 and 2.
+10. **Tie goes to the lowest printing id** (KW-012) **Given** two wordings each on 2 cards, whose lowest first printing ids are `OGN-040/298` and `SFD-010/221` **Then** the `OGN-040/298` wording wins and its card is the source card.
+11. **Value slot** (KW-012, KW-013) **Given** fixture cards `[Assault 2] (+2 [S] while I'm an attacker.)` and `[Assault 3] (+3 [S] while I'm an attacker.)` and a card with a bare `[Assault 4]` **Then** the bare card's row is chip "Assault 4" with text `+4 [S] while I'm an attacker.`.
+12. **No fallback between valued and value-less** (KW-012, KW-013, KW-035) **Given** fixture cards where the index has only valued reminders for Hunt, such as `[Hunt 2] (When I conquer or hold, gain 2 XP.)`, and a card prints a bare `[Hunt]` **Then** no row, and the report has `keyword-no-reminder` for `hunt` with reason `no-entry-for-kind`.
+13. **`keywords[]` wins** (KW-030) **Given** a fixture card with `keywords: ["Assault 2"]` and `text` that also holds `[Accelerate] (...)` **Then** the only row is "Assault 2" (the Accelerate bracket is not read), and its reminder is the card's own if its `text` has one, else tier 2.
+14. **Same value repeated, different values** (KW-034) **Given** fixture text with `[Level 3] (While you have 3+ XP, get the effect.)` and `[Level 6] (While you have 6+ XP, get the effect.)` **Then** one chip "Level 3, 6" with the first reminder; with `[Level 3]` twice, one chip "Level 3".
+15. **Mixed value** (KW-034) **Given** a fixture card `card-x` with `[Hunt] (...)` and `[Hunt 2] (...)` **Then** one chip, and the report has `keyword-mixed-value` for `hunt` with `card-x`.
+16. **Deathknell, trailing reminder** (KW-004, Open question 2) **Given** Ferrous Forerunner (SFD-021/221), `text` `[Deathknell] — Play two 3 [S] Mech unit tokens to your base. (When I die, get the effect.)` **Then** one row, chip "Deathknell", text `When I die, get the effect.`, source "reminder text on Ferrous Forerunner".
+16a. **Legion, trailing reminder** (KW-004) **Given** Dangerous Duo (OGN-016/298), `text` `[Legion] — When you play me, give a unit +2 [S] this turn. (Get the effect if you've played another card this turn.)` **Then** one row, chip "Legion", text `Get the effect if you've played another card this turn.`.
+16b. **Level, trailing reminder and the line without one** (KW-004, KW-013) **Given** Concentrate, `text` `Draw 2.\n[Level 6][>] This costs [2] less. (While you have 6+ XP, get the effect.)\n[Level 11][>] This costs [4] less instead.` **Then** one chip "Level 6, 11" (KW-034) whose text is the first tier 1 reminder, `While you have 6+ XP, get the effect.`; **Given** a card whose only Level line is `[Level 11][>] <effect>.` with no parenthesis **Then** the row is tier 2 with the value slot filled: `While you have 11+ XP, get the effect.`, source the index's source card.
+16c. **No other keyword's parenthesis** (KW-004) **Given** a card whose text is `[Deathknell][>] [Predict 2]. (When I die, look at the top two cards of your Main Deck. ...)` **Then** the parenthesis is Predict's direct reminder, Deathknell takes no trailing reminder from it and gets tier 2 (the index's Deathknell wording); **Given** `[Deathknell][>] Play a 1 [S] Bird unit token with [Deflect] to your base. (When I die, get the effect. ...)` **Then** Deathknell is likewise tier 2 (another bracketed term lies between). **Given** `[Empowered][>] Your units that are [Empowered] have +2 [S] (including me).` **Then** no trailing reminder (no `. (`) and no Empowered row.
+17. **Merged reminder** (KW-034) **Given** a card with `I have [Deflect] and [Assault 2]. (Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.)` **Then** "Assault 2" shows that whole text verbatim (tier 1) and "Deflect" shows the index's Deflect wording (tier 2).
+18. **Section hidden** (KW-053, KW-056) **Given** a card whose text has no keyword with a reminder, or `text` `null`, **Then** no "Keywords" heading. **Given** the snapshot fails to load **Then** no section, no error, and the rest of the dialog works.
+19. **All categories alike** (KW-054) **Given** a Legend and a token whose text carries the same `[Tank] (I must be assigned combat damage first.)` **Then** both show the same row.
+20. **Screen reader order** (KW-055) **Given** AC 1 **Then** it reads "Accelerate", the reminder, then the source line, and Tab does not stop on the chip.
+21. **Deterministic** (KW-014) **Given** the same snapshot built twice **Then** the two indexes are equal, including source cards.
+22. **Report order** (KW-038) **Given** rows of all three codes **Then** they are ordered `keyword-mixed-value`, `keyword-no-reminder`, `keyword-wording-variants`, and by `keywordId` inside a code; `cardKeys` has at most 20 entries.
+23. **Another dialog** (KW-057) **Given** the Wishlist card dialog for Chemtech Enforcer **Then** the same "Assault 2" row shows after the rules text line; **Given** a host that does not say "keywords per SPEC-011" **Then** it shows no Keywords section.
+24. **Symbol tokens verbatim** (KW-058) **Given** AC 1 **Then** `[1][C]` appears in the reminder exactly as in the rules text line of the same dialog.
 
 ## Out of scope
 - Keyword search or filters on the Collection page (SPEC-007 / H-091 may add them later).
 - Keyword explanations in Decks or Tournaments (could reuse this spec later).
 - Explaining actions (`[Add]`, `[Stun]` …), tags, domains, card types or other non-keyword terms ([[Card Keywords]] C2).
-- Game logic on keywords (summing values, applying defaults, Unique as a deck rule). Unique as a construction rule
-  belongs in SPEC-002 if research asks for it.
+- Game logic on keywords (summing values, applying defaults, Unique as a deck rule).
+- Core Rules text, a glossary file and a PDF check (options B and C of ADR-0008, off).
 - Translations (the API is `en` only during beta).
 
 ## Open questions / BLOCKED
-- **RJ-1: "No definition yet" vs hide.** [[Collection]] §5.5 says both "Never show a keyword without its definition
-  and source" and "show only the chip with 'No definition yet'". A7 and H-090 say hide. **This spec hides it
-  (KW-052)**: a bare chip shows a game term without a source, "No definition yet" reports our backlog rather than the
-  card, and the term is already on the card image in the same dialog. RJ can overrule. If he does, KW-052 shows the
-  chip with **No definition yet** and no source line.
-- **RJ-2: ADR-0008.** See the ADR's "What RJ must decide". Blocks KW-003, KW-011b, KW-015, KW-060…062.
-- **No keyword input (v0.2.4, H-944; was BLOCKED H-020):** the live payload has no `keywords` field (SPEC-001 0.5
-  CARD-009, CARD-028; L4, as of 2026-12-08), so KW-030a, KW-032a, KW-033a and ACs 3, 5, 8, 18, 23 cannot be checked
-  against Riot data, and the section is hidden on every card. KW-031 rules out reading keywords from text.
-  **(RJ) new question:** with no keyword input from Riot, the feature has nothing to show even under an accepted
-  ADR-0008 option. *Default, proposed:* keep the engine and the hidden section as built, ship no glossary, and recheck
-  each research refresh whether Riot adds a keyword field. Reading keywords from card text would need RJ to reverse
-  KW-031 (research B4 explains why it is unreliable) and is not proposed.
-- **Research gaps (for researcher, not blocking the engine):** 0 of 28 definitions checked against the official PDF
-  (KW-013), so even an accepted glossary would show nothing yet; 4 keywords' existence only community-confirmed
-  (Ganking, Tank, Temporary, Vision; Assault and Shield are now official via the Radiance notes, [[Card Keywords]]
-  D5); Radiance reminder text unknown (no RAD mirror).
-- **SPEC-007 pointer: closed (0.2.2, H-186).** SPEC-007 0.13 COLL-107 is the pointer: the card dialog's last section
-  is this spec's Keywords section, hidden until a verified entry exists (KW-003, KW-056). This spec does not edit SPEC-007.
-- **SPEC-001 dependency (v0.2.4):** SPEC-001 0.5 CARD-028 keeps `keywords: string[]` and sets it to `[]` on every
-  card, because the live payload has no `keywords` field (L4). If Riot adds one (objects, value fields or strings),
-  SPEC-001 and KW-030a are bumped together.
+1. **Empowered (RJ; asked in board row H-1019).** RJ, chat, 2026-12-09: "Empowered basically just "empowers a cards ability for an extra cost"". It is his own description, not text provided by the Riot API, and Riot's rule is "Your App may only use Riftbound assets (including cards) provided by the Riot API", so the app does not show it as a definition (KW-002). *Default, proposed:* Empowered is **hidden** like any keyword without a reminder (KW-052, RJ-1's spec default). The other choice: show his sentence as an unlabelled note (not proposed, it may break Riot's rule). He also said "All keywords can be used"; if he means Empowered shows too, that needs a Riot-sourced text or his OK on the note.
+2. **Trailing reminders (Deathknell, Legion, Level; no longer a question for RJ).** RJ said "All keywords can be used", and these three print their reminder after the effect ([[Keyword Definitions in the Riot API]] row 6), so they show (that they show is his words). The **exact rule is *default, proposed*** (KW-004, trailing shape): the first parenthesis after the term on the same line, after a sentence-ending `. `, with no other bracketed term in between; it also reads `[Stun] a unit. (...)` and `[Show Off] a gear. (...)` as tier 1 reminders. A `[Level 11]` line with no reminder falls back to tier 2 by the normal rule (KW-013, value slot). The other choice: only the three keywords (needs a keyword list, not proposed).
+3. **Every *default, proposed* clause of 0.3.0 (not RJ's words; each stays unless RJ replaces it):** (a) A2 with tiers 1 and 2 is the reading of "All keywords can be used" (the ADR is `proposed`; H-1019 (1)). (b) **The shape** of a keyword: a bracketed term directly followed by a reminder (KW-004, KW-031), including the optional period, cost tokens and balanced parentheses. (c) **Term shape:** starts with a letter, at least 2 characters (symbol tokens excluded). (d) Only `text` is read; `altText` and `watcherText` never (KW-005). (e) A bare `[Term]` is recognised only when the term has a reminder somewhere in the snapshot (KW-031a). (f) **Canonical wording:** most cards, tie by lowest `printingIds[0]` (KW-012). (g) **Value slot** `{N}`, valued and value-less kept apart, no cost-token reminders reused for tier 2 (KW-012, KW-013, KW-032a). (h) The outer parentheses are not shown (KW-011b). (i) The source line wording and the snapshot date (KW-050). (j) Symbol tokens shown as the rules text shows them (KW-058). (k) The index is derived from the snapshot with no hand file, tier 2 can be switched off alone, and nothing is refreshed by hand (KW-003, KW-010, KW-060). (l) The trailing-reminder rule (same line, first parenthesis after `. `, no other bracketed term between; KW-004, Open question 2). (m) A row shows the first tier 1 reminder on the card, else tier 2 (KW-034). (n) The `keyword-no-reminder` report lists bare terms without a reminder anywhere, game actions included (KW-035). (o) Other hosts: the Wishlist card dialog shows the same rows (KW-057). (p) A missing snapshot hides the section silently (KW-056). Also the withdrawn ids and the renumbered report (KW-035, KW-038).
+4. **RJ-1: "No definition yet" vs hide (unchanged; asked again in H-1019 (4)).** [[Collection]] §5.5 says both "Never show a keyword without its definition and source" and "show only the chip with 'No definition yet'". A7 and H-090 say hide. **This spec hides it (KW-052).** If RJ overrules, KW-052 shows the chip with **No definition yet** and no source line.
+5. **ADR-0008 (RJ; H-1019).** The ADR is `proposed`; RJ's formal accept, and the tier 2 question to Riot (ADR decision 2), are board row H-1019. If Riot says tier 2 is not allowed, KW-003's switch turns it off and the bare keywords of AC 4 show no row.
+6. **Research gaps (for researcher, not blocking):** reminder counts in [[Keyword Definitions in the Riot API]] are hand counts; the builder's KW-035 report gives the exact numbers. Whether `description` or `watcherText` is current is `unverified` ([[Riot Content API Live Shape]]).
+7. **SPEC-007 pointer: closed (0.2.2, H-186).** SPEC-007 COLL-107 is the pointer; 0.26.3 words it for 0.3.0. This spec does not edit SPEC-007.
+8. **SPEC-001 dependency:** `keywords[]` stays `[]` on every card (CARD-028); if Riot fills it, KW-030 and KW-030a apply and SPEC-001 is bumped with them.
 
 ## Changelog
-- 0.2.4 (2026-12-08, H-944; text and status only, no behaviour change): follows [[Card Data Model]] SPEC-001 0.5.
-  The live payload has no `keywords` field ([[Riot Content API Live Shape]] L4), so `keywords` is always `[]` and
-  the Keywords section stays hidden on every card. Summary, `status_note`, KW-003 and KW-030a notes, the H-020
-  BLOCKED line (now "no keyword input") and the SPEC-001 dependency line updated; new RJ question in Open questions
-  (*default, proposed*: keep the engine hidden, no glossary, recheck each refresh). Pins SPEC-001 0.5. Builder: none.
-- 0.2.3 (2026-11-29, H-690, text only; no behaviour change): records five behaviours the builder chose in H-093 (as built
-  (builder default), none is RJ's decision, none contradicts an earlier requirement): new KW-017 (what makes an entry
-  complete; a wrong `keywordId` or non-ISO `asOf` reports `incomplete`) and KW-038 ((a) duplicate-keyword counting,
-  (b) `keyword-value-mismatch` also on an `unverified` entry, (c) report sort order); KW-056 adds that a non-glossary
-  value is treated as empty. ACs 24 to 26. KW-038 (b) on an `unverified` entry is in the code but has no test yet.
-- 0.2.2 (2026-11-27, H-186, text only): the "SPEC-007 pointer missing" open note is closed by SPEC-007 COLL-107 (0.13);
-  the 0.2.1 line below is history. No requirement changed.
-- 0.2.1 (2026-11-24): validation fixes for H-090. Research gaps: only Ganking, Tank, Temporary and Vision are
-  community-only (Assault and Shield official since [[Card Keywords]] round 2). New ACs 21 (KW-054), 22 (KW-030 blank
-  entries) and 23 (KW-033 trailing `,` `:` `;` `.`). Summary "Buildable now" adds KW-010…014 and KW-016. Noted that
-  SPEC-007 has no pointer to this spec yet (H-091 owns it). No requirement changed. (AC 23 added to H-020 list)
-- 0.2 (2026-11-24): H-090 phase 2 from [[Card Keywords]] (H-089). Keywords come only from `keywords[]`; no text
-  parsing (KW-031) and no definitions from reminder text (KW-004, new). Value parsing (trailing integer, no default,
-  no summing), repeats with different values on one chip (KW-034), reports (KW-035, KW-037), `takesValue` (KW-016),
-  `source.documentDate` and `asOf` = research check date (KW-012), `verified` = checked against the official
-  document (KW-013), all categories alike (KW-054), refresh/errata rows KW-060…062. Blocked column added: ADR-0008
-  and H-020. 20 ACs. Status `review`.
-- 0.1 (2026-11-24): skeleton (H-090 phase 1). Data shape, matching and display rules decided. Hide-not-stub chosen
-  (RJ-1). Definition source blocked on ADR-0008 and H-089.
+- 0.3.0 (also, 2026-12-09, orchestrator request after RJ's "All keywords can be used"): KW-004 gains the trailing-reminder shape so Deathknell, Legion and Level show (the exact rule is *default, proposed*, Open question 2, no longer a question for RJ); KW-031, Summary and Open question 3 (l) follow; AC 16 replaced by ACs 16 to 16c on Ferrous Forerunner, Dangerous Duo, Concentrate.
+- 0.3.0 (2026-12-09, H-1000; RJ 2026-12-09, chat, verbatim: "092. All keywords can be used. Empowered basically just "empowers a cards ability for an extra cost""; behaviour change): rewritten for ADR-0008 option A2. KW-003 reads option A2 (tiers 1 and 2, *default, proposed* reading of RJ's "All keywords can be used"); KW-004 and KW-031 rewritten (a keyword is a bracketed term directly followed by reminder text, never a bare bracket; `keywords[]` wins when non-empty); new KW-005, KW-011, KW-012, KW-013, KW-014 (the reminder index replaces KW-010…017), KW-031a (bare brackets recognised through the index), KW-032a, KW-033a, KW-057, KW-058, KW-060; KW-011b settled (the reminder verbatim with a source line naming the card); KW-035 and KW-038 report keywords with no reminder (Empowered today) and wording variants; KW-013, KW-015, KW-016, KW-017, KW-037 and KW-060…062 (Core Rules glossary) withdrawn or parked; KW-030, KW-032 to KW-036 and KW-050 to KW-056 adapted to text input; Empowered hidden, RJ's sentence not shown (Open question 1, H-1019); ACs 1 to 24 on real cards. Builder: H-1001. Pins: SPEC-001 0.6.5, SPEC-007 0.26.3.
+- 0.2.4 (2026-12-08, H-944; text and status only, no behaviour change): follows [[Card Data Model]] SPEC-001 0.5. The live payload has no `keywords` field ([[Riot Content API Live Shape]] L4), so `keywords` is always `[]`.
+- 0.2.3 (2026-11-29, H-690, text only): records five behaviours the builder chose in H-093 (KW-017, KW-038, KW-056); superseded by 0.3.0.
+- 0.2.2 (2026-11-27, H-186, text only): the "SPEC-007 pointer missing" open note is closed by SPEC-007 COLL-107 (0.13).
+- 0.2.1 (2026-11-24): validation fixes for H-090; ACs 21 to 23.
+- 0.2 (2026-11-24): H-090 phase 2 from [[Card Keywords]] (H-089): keywords only from `keywords[]`, no definitions from reminder text (the two rules 0.3.0 changes), value parsing, repeats, reports. Status `review`.
+- 0.1 (2026-11-24): skeleton (H-090 phase 1). Hide-not-stub chosen (RJ-1).
