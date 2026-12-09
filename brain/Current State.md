@@ -38,14 +38,14 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.34 `review` | full / darkened / partial fill, deck stats, ban labels, held copies, Add to wishlist; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162, RJ 2026-12-03) |
 | SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
-| SPEC-007 [[My Collection]] | 0.24.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
+| SPEC-007 [[My Collection]] | 0.25 `review` | Select under Sort by and floating button edge on desktop (H-970, H-973); per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.28.3 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
+| SPEC-010 [[Accounts and Sync]] | 0.29 `review` | phones: notice overlays dialogs and swipes away (SYNC-161 (h), SYNC-162 (c), H-971 / H-972); email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
 | SPEC-011 [[Keyword Explanations]] | 0.2.4 `review` | keyword engine and hidden section testable on fixtures |
 | SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.11 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
+| SPEC-014 [[Card Search and Filters]] | 0.4.12 draft | no Unknown in Energy / Power / Might, centred number buttons (RJ 2026-12-09, H-974 / H-975); shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name") |
 | SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
 | SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
 | SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
