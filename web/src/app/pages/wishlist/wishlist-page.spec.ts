@@ -34,10 +34,13 @@ interface Setup {
 
 let stores: BrowserStores;
 let backend: MemoryBackend;
+/** Tracked writes (each one schedules one debounced sync, SYNC-121). */
+let changes = 0;
 
 async function setup(s: Setup = {}): Promise<RouterTestingHarness> {
   backend = new MemoryBackend();
-  stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+  changes = 0;
+  stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => changes++, readOnly: () => false });
   await stores.raw.collection.save(sample.collection);
   for (const d of sample.decks ?? []) await stores.raw.decks.put(d);
   if (s.entries) {
@@ -124,6 +127,32 @@ describe('WishlistPage (H-728)', () => {
     expect(e.querySelector('button.add-cards')!.getAttribute('aria-disabled')).toBe('true');
     // Never overwritten.
     expect(JSON.parse(backend.get(STORAGE_KEYS.wishlist)!)).toEqual({ schemaVersion: 2, updatedAt: '', entries: [] });
+  });
+
+  it('SPEC-016 AC 24 / WISH-028 (H-978): one "Add 1" tap is exactly one local save of the wishlist and one debounced sync; "Remove 1" too; Close just closes', async () => {
+    const h = await setup();
+    el(h).querySelector<HTMLButtonElement>('app-empty-state button')!.click();
+    await settle(h);
+    const dlg = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    const first = dlg.querySelector<HTMLElement>('li.result')!;
+    const save = vi.spyOn(stores.wishlist, 'save');
+    changes = 0;
+    first.querySelector<HTMLButtonElement>('button.half--add')!.click();
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(changes).toBe(1);
+    expect((await stores.wishlist.load())!.entries.map((e) => [e.want, e.anyPrinting])).toEqual([[1, true]]);
+    expect(txt(first.querySelector('app-count-badge'))).toBe('×1');
+    first.querySelector<HTMLButtonElement>('button.half--remove')!.click();
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(changes).toBe(2);
+    expect((await stores.wishlist.load())!.entries).toEqual([]);
+    expect(dlg.textContent).not.toMatch(/Add \d+ cards/);
+    dlg.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+    await settle(h);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
   it('WISH-082 (a) / WISH-022: card data not loaded → the card-data banner; Add cards gives the COLL-090 reason', async () => {

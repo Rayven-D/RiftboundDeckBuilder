@@ -71,3 +71,9 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Done and validated: H-021 / H-945 research ([[Riot Content API Live Shape]]; official API page read in a browser), H-941 SPEC-001 0.5 + API Contracts snapshot contract + COLL-124 spec, H-942 / H-943 app reads the snapshot and ingest builds the live shape (1,108 cards; V-003 8/8), H-944 five consumer specs aligned, H-949 / H-950 traceability fixes (H-943 passed on try 3).
 - Final checks: services 120/120, web unit 2,687/2,687, e2e 176 passed / 1 skipped (try 1), V-003 0 unresolved.
 - Left: **H-948 (RJ, P0) ask Riot for the image host**, no card images until then; H-946 (COLL-124 build, F1 tests), H-947 (spec gaps), H-951 (P3 tests); RJ's open questions in [[Current State]].
+
+## 2026-12-09: Wishlist Add cards overlay H-978 (builder, `loop/H-970-ui-tweaks`)
+
+- Built SPEC-016 0.2.1 WISH-021…028 and [[Note H-977 Wishlist Overlay]]: no Add button under a result; a full-card overlay "Add 1", split into "Add 1" (top) / "Remove 1" (bottom) from one on; the ×N count reuses `app-count-badge` with a new `min` input (1 here, Collection keeps 2); every tap saves at once; new engine `removeOneCard` (Any entry first) and `Wishlist.removeOneCard`.
+- Tests: unit (dialog, count badge, engine AC 25, page AC 24 save count) and e2e `wishlist-overlay.e2e.ts` (desktop hover / focus, Tab order, phone touch, 44 px, contrast both themes, reduced motion); AC 3 e2e updated. After shots in `04-UI/screenshots/H-970`.
+- Defaults recorded as SPEC-016 Open question 19. Filed H-982 (dialog jumps under reduced motion, pre-existing). H-976, H-977, H-978 set to `verify`.
