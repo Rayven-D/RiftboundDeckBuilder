@@ -125,7 +125,7 @@ reminder. Mention counts that are far above reminder counts are mostly cards tha
 - **Two live texts.** `description` and `watcherText` disagree on some cards (Deflect). Which is current is unverified.
 - **No API keyword list.** Revisit if Riot adds `keywords` (docs list `keywords: List[string]`; the live payload does not have it, [[Riot Content API Live Shape]] L4).
 - I did **not** re-check Riot's endpoint schema page today. The portal's API-methods page lists `riftbound-content-v1` but I only read the Riftbound docs page and policy snippets; third-party mirrors of the endpoint were not used as evidence. `status: partial`.
-- Counts come from text searches by hand-written patterns (no script available in this session); expect small errors. A builder script over `data/cards.json` would give exact counts (SPEC-011 KW-035 already asks for such a report).
+- Mention counts were checked by a Node script over `data/cards.json` (orchestrator, 2026-12-09; the validator re-ran one, 33 of 33 match); reminder counts come from hand-written text searches, so expect small errors there. A builder script over `data/cards.json` would give exact counts (SPEC-011 KW-035 already asks for such a report).
 
 ## Impacts
 _Which specs this affects:_ [[Keyword Explanations]] (KW-003, KW-004, KW-011b, KW-015, KW-030…031, KW-060…062),
