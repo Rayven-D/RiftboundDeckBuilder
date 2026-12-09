@@ -41,6 +41,8 @@ desktop.ini
 
 # ADR-0013: data/cards.json (the card snapshot) is committed; its ingest report is regenerable
 data/cards.report.json
+# npm run ingest:fixture output (services/ --out)
+data/samples/fixture/out/
 
 # Playwright MCP screenshots (agent review artifacts)
 .playwright-mcp/

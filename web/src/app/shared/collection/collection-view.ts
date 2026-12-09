@@ -126,6 +126,8 @@ const VARIANT_LABEL: Partial<Record<VariantKind, string>> = {
   showcase: 'Showcase',
   'alt-art': 'Alt art',
   overnumbered: 'Overnumbered',
+  'special-alt': 'Special alt',
+  ultimate: 'Ultimate',
   signature: 'Signature',
   promo: 'Promo',
 };

@@ -4,7 +4,7 @@ import committedSnapshot from '../../../../../data/cards.json';
 import { createBrowserStores } from '../storage/browser-stores';
 import { MemoryBackend } from '../storage/kv-backend';
 import { DEV_SAMPLE_KEY, CardData } from './card-data';
-import { catalogFromSnapshot, type CardSnapshotFile } from './card-snapshot';
+import { catalogFromSnapshot, SNAPSHOT_SCHEMA_VERSION, type CardSnapshotFile } from './card-snapshot';
 import { provideCardSnapshot, snapshotOf } from './testing/card-snapshot';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import { planTestLoad } from '../../shared/collection/test-data';
@@ -71,14 +71,21 @@ describe('CardData and the card snapshot (ADR-0013 decisions 2 and 3, H-942)', (
     expect(catalogFromSnapshot(empty)).toBeNull();
   });
 
-  it('ADR-0013 D2 the committed data/cards.json is a snapshot file in the ingest schema, so the build always has it', () => {
+  it('ADR-0013 D2 the committed data/cards.json is the live snapshot in the ingest schema 0.3 (H-943)', () => {
     const file = committedSnapshot as unknown as CardSnapshotFile;
-    expect(file.schemaVersion).toBe('0.2');
-    expect(typeof file.catalogVersion).toBe('string');
-    expect(typeof file.source.lastUpdated).toBe('string');
+    expect(file.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
+    expect(file.catalogVersion).toBe(`0.3+${file.source.lastUpdated}`);
     for (const list of [file.sets, file.cards, file.printings]) expect(Array.isArray(list)).toBe(true);
     const view = catalogFromSnapshot(file);
-    if (view) for (const card of file.cards) expect(view.printings[card.defaultPrintingId]).toBeDefined();
+    if (!view) throw new Error('the committed snapshot holds no cards');
+    for (const card of file.cards) expect(view.printings[card.defaultPrintingId]).toBeDefined();
+    // CARD-055: no image address while Riot's media base is unknown; the app shows its missing-image placeholder.
+    expect(file.source.mediaBaseUrl ?? null).toBeNull();
+    expect(file.printings.every((p) => p.art.fullUrl === null && p.art.thumbnailUrl === null)).toBe(true);
+  });
+
+  it('SPEC-001 0.5 a snapshot in another schema is an error, not a misread catalog', () => {
+    expect(catalogFromSnapshot({ ...snapshotOf(CATALOG), schemaVersion: '0.2' })).toBeNull();
   });
 });
 

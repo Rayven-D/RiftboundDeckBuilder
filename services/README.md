@@ -2,7 +2,7 @@
 
 TypeScript (strict, ESM) on Node's built-in `http` module. No runtime dependencies; dev
 dependencies are only TypeScript, `@types/node`, Vitest, ESLint and typescript-eslint.
-Built from SPEC-001 (`brain/02-Specs/Card Data Model.md`); the UI contract is
+Built from SPEC-001 0.5 (`brain/02-Specs/Card Data Model.md`, the live Riot payload); the UI contract is
 `brain/05-Services/API Contracts.md`.
 
 ## Requirements
@@ -19,7 +19,8 @@ npm run dev               # API on http://localhost:3000/api (restarts on file c
 Then open `http://localhost:3000/api/health`. The web app does **not** call this API: it reads the
 committed snapshot `data/cards.json` as a lazy chunk of its build (ADR-0013), so the server is for local
 use and tests only and is not hosted. The ingest rewrites `data/cards.json` (a tracked file): commit it
-only after a live ingest, never the fixture. The Angular dev server (`npm start` in `web/`) still proxies
+only after a live ingest. `npm run ingest:fixture` writes to `data/samples/fixture/out/` instead, so it never
+touches the committed snapshot. The Angular dev server (`npm start` in `web/`) still proxies
 `/api` to this server (`web/proxy.conf.json`), so `http://localhost:4200/api/health` works too. If you change `PORT` in
 `.env`, update the proxy `target`. CORS still allows `http://localhost:4200` when `NODE_ENV` is
 `development` (the default), for direct calls.
@@ -36,6 +37,7 @@ All settings are environment variables (see the root `.env.example`):
 | `RIOT_REGION` | `AMERICAS` | `AMERICAS`, `ASIA` or `EUROPE` (any case) |
 | `PORT` | `3000` | API server |
 | `DATA_DIR` | `<project>/data` | snapshot folder (a relative path is resolved from `services/`) |
+| `RIOT_MEDIA_BASE_URL` | none | base address of Riot's relative `media[].url` (SPEC-001 CARD-055). **Unknown yet:** leave it empty and every image URL stays `null` (the app shows its placeholder). Never guess a host. |
 | `NODE_ENV` | `development` | enables CORS for `http://localhost:4200` |
 
 Development keys expire every 24 hours. A `401`/`403` from the ingest means: regenerate the key
@@ -49,27 +51,34 @@ in the Riot Developer Portal and update `.env`.
 | `npm test` | Vitest unit and HTTP tests (no network; the Riot API is stubbed) |
 | `npm run lint` | ESLint (incl. the V-011 host-SDK import rule) + `tsc --noEmit` |
 | `npm run ingest:cards` | build `data/cards.json` (options below) |
+| `npm run ingest:fixture` | ingest the live-shape fixture `data/samples/fixture/riot-contents.fixture.json` into `data/samples/fixture/out/` |
 | `npm run check:decklists` | V-003: every card in `brain/01-Research/Decklists/*.md` resolves in the snapshot |
 
 ### `ingest:cards` options
 ```text
-npm run ingest:cards -- --from <raw.json>    # read a saved response instead of calling the API
-npm run ingest:cards -- --data-dir <dir>     # write somewhere else (tests, experiments)
+npm run ingest:cards -- --from <raw.json>    # read a saved response instead of calling the API (no key needed)
+npm run ingest:cards -- --data-dir <dir>     # another data folder (variant-rules.json, raw/, output)
+npm run ingest:cards -- --out <dir>          # write cards.json + report there; rules and raw/ stay in the data folder
 npm run ingest:cards -- --region EUROPE
-npm run ingest:cards -- --rederive           # re-apply data/variant-rules.json to the stored raw file (no API call)
+npm run ingest:cards -- --rederive           # re-apply data/variant-rules.json and RIOT_MEDIA_BASE_URL to the stored raw file (no API call)
 ```
-Output (SPEC-001):
-- `data/cards.json`: the `CardSnapshot` (deterministic: sorted, fixed key order, so it diffs cleanly).
+Input: the live wrapper `{data: {game, version, lastUpdated, sets[]}, metadata}` (CARD-009). The old flat
+`{sets: [...]}` shape fails on `data.sets`.
+
+Output (SPEC-001 0.5):
+- `data/cards.json`: the `CardSnapshot`, `schemaVersion` `'0.3'` (deterministic: sorted, fixed key order, so it diffs cleanly).
+  First live run (2026-12-08, `data.version` 1.5.21): 6 sets, 1,108 cards, 1,415 printings.
 - `data/cards.report.json`: the `IngestionReport` (new sets, added/removed printings, unmapped types,
-  new properties, field conflicts, collector collisions, null counts).
+  new properties, field conflicts, collector collisions, public-code / set-id mismatches, champion-tag
+  problems, counts per variant kind, null counts).
 - `data/raw/riot-contents-<lastUpdated>.json`: the unmodified API response (`:` replaced by `-` for
   Windows). `data/raw/` is gitignored. A response that fails validation is kept as
   `riot-contents-failed-<time>.json` for debugging.
-- `data/variant-rules.json` is optional; without it every printing has `variant.kind: "unknown"`
-  and `variantRulesVersion` is `"0"`.
+- `data/variant-rules.json` (committed) is rule list v1 of CARD-045, matched on Riot `recordType` and the set
+  size. Without the file every printing has `variant.kind: "unknown"` and `variantRulesVersion` is `"0"`.
 
-A failed run (bad JSON, missing `id`/`name`/`set`/`collectorNumber`, duplicate ids, name-key
-collisions) exits with code 1 and leaves the previous `cards.json` and report unchanged
+A failed run (bad JSON, no `data.sets` / `data.lastUpdated`, a card without `id`/`name`/`setId`, an id that
+does not start with its set code, duplicate ids, name-key collisions) exits with code 1 and leaves the previous `cards.json` and report unchanged
 (files are written to a temp file, then renamed).
 
 ## Layout
@@ -80,12 +89,13 @@ src/adapters/   FileSnapshotStore (local JSON, atomic writes), RiotContentClient
 src/http/       read-only API server and routes
 src/cli/        ingest-cards.ts, check-decklists.ts
 src/config.ts   env-var config; the key is wrapped so it can't be printed by accident
-test/           Vitest tests named after SPEC-001 requirement IDs; fixtures/ is SYNTHETIC
+test/           Vitest tests named after SPEC-001 requirement IDs and ACs, on the live-shape fixture
+                data/samples/fixture/riot-contents.fixture.json (real entries, see its README)
 ```
 Host-neutral (ADR-0001/0004): no Firebase or AWS SDK outside `src/adapters/`; ESLint enforces it.
 
 ## Not verified yet
-The Riot response schema comes from a community mirror of the docs (research fact #9). Until a
-live response has been inspected, `faction` is kept in `extra` (not mapped to `domains`), and
-`domains`, `isChampionUnit`, `championTag`, `isSignature`, `isPreview` and `releaseStatus` are
-always `null` (unknown). Only `Legend`, `Unit`, `Rune` and `Battlefield` map to categories.
+The mapping follows the live payload (`brain/01-Research/Cards/Riot Content API Live Shape.md`). Still open in SPEC-001 0.5:
+the image base address (CARD-055, so no image URLs), preview flags and set release status (always
+`null`), the SAMPLE marker (CARD-044), and the *default, proposed* rules for card identity, canonical
+names, Legend lookup, `championTag`, domains and power pips (SPEC-001 Open questions 18-22).

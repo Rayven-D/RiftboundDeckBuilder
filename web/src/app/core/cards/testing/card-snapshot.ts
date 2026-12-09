@@ -14,7 +14,7 @@ export function provideCardSnapshot(load: () => Promise<CardSnapshotFile>): Prov
 /** A snapshot file holding the given catalog view, in the shape the ingest writes. */
 export function snapshotOf(catalog: CollectionCatalogView, lastUpdated = '2026-12-07T00:00:00Z'): CardSnapshotFile {
   return {
-    schemaVersion: '0.2',
+    schemaVersion: '0.3',
     catalogVersion: catalog.catalogVersion,
     source: { lastUpdated },
     sets: [...catalog.sets],

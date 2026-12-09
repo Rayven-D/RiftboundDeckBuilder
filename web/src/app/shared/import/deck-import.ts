@@ -15,7 +15,7 @@
  * Legality (DECK-050…056, H-344): the SPEC-002 engine (`core/legality`, H-194) runs on the draft as of today and the
  * review shows its verdict, failed rules, what was not checked and the banned cards; it never blocks Save.
  */
-import { type NameLookupResult, nameKey, nameLookup } from '../../core/cards/name-key';
+import { type NameLookupResult, legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import { banStatus } from '../../core/decks/ban-status';
 import { verdictLabel } from '../../core/decks/deck-ownership-view';
 import { evaluateLegality, legalityCatalog, toDeckInput } from '../../core/legality/evaluate';
@@ -328,7 +328,7 @@ export function prepareDeckImport(
   legalityData: LegalityData | null = null,
 ): PreparedDeck {
   const lookup = printingLookup(catalog);
-  const findName = nameLookup(Object.keys(catalog.cards));
+  const findName = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
   const exact = (name: string): PlayableCard | null => {
     const key = nameKey(name);
     return (key && catalog.cards[key]) || null;

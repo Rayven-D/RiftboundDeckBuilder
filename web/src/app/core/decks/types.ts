@@ -59,16 +59,20 @@ export type {
   UserDeckSource,
 } from '../../shared/storage/records';
 
-// ---- SPEC-001 v0.3 (subset the engine reads) ----
+// ---- SPEC-001 0.5 (snapshot schemaVersion '0.3'; the fields the app reads) ----
 export type CardCategory =
   'legend' | 'champion' | 'unit' | 'spell' | 'gear' | 'rune' | 'battlefield' | 'token' | 'unknown';
 
 export type VariantKind =
-  'base' | 'showcase' | 'alt-art' | 'overnumbered' | 'signature' | 'promo' | 'unknown';
+  | 'base' | 'alt-art' | 'overnumbered' | 'special-alt' | 'ultimate'
+  | 'showcase' | 'signature' | 'promo' | 'unknown';
 
 export interface CardSet {
   code: string;
+  /** Riot `longName`, e.g. 'Radiance' (CARD-020). */
   name: string;
+  /** Riot set `size` (CARD-020); absent in test catalogs. */
+  size?: number | null;
   setOrder: number;
   releaseStatus: 'released' | 'preview' | null;
   printingCount: number;
@@ -76,7 +80,11 @@ export interface CardSet {
 
 export interface PlayableCard {
   cardKey: CardKey;
+  /** Canonical name (CARD-018): "<name>, <subtitle>" for champion units, else Riot's name. */
   name: string;
+  /** Riot `name` and `subtitle` verbatim (CARD-019); CARD-039 reads them. Absent in older test catalogs. */
+  riotName?: string;
+  subtitle?: string | null;
   type: string;
   category: CardCategory;
   domains: string[] | null;
@@ -84,7 +92,18 @@ export interface PlayableCard {
   championTag: string | null;
   isSignature: boolean | null;
   isPreview: boolean | null;
-  stats: { energy: number | null; might: number | null; cost: number | null; power: number | null };
+  /**
+   * CARD-028: `cost` and `powerPips` are Riot's pip strings ('5C', 'CC'); `power` is the pip count when `energy` is a
+   * number. `mightBonus` and `powerPips` are absent in older test catalogs.
+   */
+  stats: {
+    energy: number | null;
+    might: number | null;
+    mightBonus?: number | null;
+    cost: string | null;
+    powerPips?: string | null;
+    power: number | null;
+  };
   keywords: string[];
   tags: string[];
   text: string;
@@ -101,7 +120,9 @@ export interface Printing {
   collectorNumber: string;
   publicCode: string | null;
   rarity: string | null;
+  /** CARD-040: `label` is Riot's `recordType` joined by ", " (e.g. "Overnumber, Signature"). */
   variant: { kind: VariantKind; label: string | null; evidence: string | null };
+  /** CARD-055: absolute image address; null while Riot's media base address is unknown (missing-image placeholder). */
   art: { thumbnailUrl: string | null; fullUrl: string | null; artist: string | null };
 }
 

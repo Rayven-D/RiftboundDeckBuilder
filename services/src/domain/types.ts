@@ -1,7 +1,7 @@
-// Card data shapes from SPEC-001 v0.4.1 (brain/02-Specs/Card Data Model.md, "Data contract").
-// Shapes only. Keep in sync with brain/05-Services/API Contracts.md.
+// Card data shapes from SPEC-001 0.5 (brain/02-Specs/Card Data Model.md, "Data contract").
+// Shapes only. Keep in sync with brain/05-Services/API Contracts.md and web/src/app/core/decks/types.ts.
 
-export const SCHEMA_VERSION = '0.2' as const;
+export const SCHEMA_VERSION = '0.3' as const;
 
 export type RiotRegion = 'AMERICAS' | 'ASIA' | 'EUROPE';
 
@@ -13,8 +13,9 @@ export interface CardSnapshot {
     api: 'riftbound-content-v1';
     region: RiotRegion;
     locale: 'en';
-    apiVersion: string; // response.version
-    lastUpdated: string; // response.lastUpdated (verbatim; a number as its decimal string)
+    apiVersion: string; // data.version
+    lastUpdated: string; // data.lastUpdated verbatim (CARD-062)
+    mediaBaseUrl: string | null; // RIOT_MEDIA_BASE_URL used; null while unknown (CARD-055)
   };
   fetchedAt: string; // ISO 8601 UTC
   sets: CardSet[]; // sorted by code
@@ -23,9 +24,10 @@ export interface CardSnapshot {
 }
 
 export interface CardSet {
-  code: string;
-  name: string;
-  setOrder: number; // 0-based position in API sets[] (CARD-071)
+  code: string; // sets[].id upper case
+  name: string; // sets[].longName (CARD-020)
+  size: number | null; // sets[].size
+  setOrder: number; // 0-based position in data.sets[] (CARD-071)
   releaseStatus: 'released' | 'preview' | null; // null = unknown (CARD-008, BLOCKED)
   printingCount: number;
 }
@@ -41,18 +43,25 @@ export type CardCategory =
   | 'token'
   | 'unknown';
 
+/** CARD-028 */
 export interface CardStats {
   energy: number | null;
   might: number | null;
-  cost: number | null;
-  power: number | null;
+  mightBonus: number | null;
+  cost: string | null; // pip string, e.g. '5C'
+  powerPips: string | null; // e.g. 'CC'
+  power: number | null; // count of pips when energy is a number
 }
 
 export interface PlayableCard {
   cardKey: string;
-  name: string;
-  type: string;
-  category: CardCategory;
+  name: string; // canonical (CARD-018)
+  riotName: string; // Riot name verbatim (CARD-019)
+  subtitle: string | null; // Riot subtitle verbatim; '' -> null
+  type: string; // typeIds[0] or ''
+  typeIds: string[]; // cardTypeIds verbatim
+  superTypeIds: string[]; // verbatim
+  category: CardCategory; // CARD-024 mapping v2
   // null = unknown / not evaluated (CARD-029); never read null as false or []
   domains: string[] | null;
   isChampionUnit: boolean | null;
@@ -60,9 +69,10 @@ export interface PlayableCard {
   isSignature: boolean | null;
   isPreview: boolean | null;
   stats: CardStats;
-  keywords: string[];
-  tags: string[];
-  text: string;
+  keywords: string[]; // always [] (no keywords field live)
+  tags: string[]; // tagIds verbatim
+  text: string; // description verbatim
+  effect: string | null;
   flavorText: string | null;
   printingIds: string[]; // in printingSortKey order (CARD-070)
   defaultPrintingId: string;
@@ -70,34 +80,42 @@ export interface PlayableCard {
 
 export type VariantKind =
   | 'base'
-  | 'showcase'
   | 'alt-art'
   | 'overnumbered'
+  | 'special-alt'
+  | 'ultimate'
+  | 'showcase'
   | 'signature'
   | 'promo'
   | 'unknown';
 
-export type CollectorForm = 'block' | 'fraction' | 'plain' | 'code';
+export type CollectorForm = 'block' | 'fraction' | 'plain' | 'prefixed' | 'code';
 
 export interface CollectorInfo {
-  key: string;
-  block: string | null;
+  key: string; // '310', 'SP2/5', 'R1', '#…'
+  block: string | null; // 'SP2', 'R', 'T'
   number: number | null;
-  suffix: string | null;
+  suffix: string | null; // 'A', '*'
   form: CollectorForm;
 }
 
 export interface Printing {
-  printingId: string;
+  printingId: string; // Riot id, e.g. 'OGN-310*/298'
   cardKey: string;
   setCode: string;
-  collectorNumber: string;
+  collectorNumber: string; // id without 'SET-'
   collector: CollectorInfo;
-  publicCode: string | null;
-  rarity: string | null;
+  publicCode: string; // Riot publicCode (= id)
+  rarity: string | null; // rarityId; '' -> null
   variant: { kind: VariantKind; label: string | null; evidence: string | null };
-  art: { thumbnailUrl: string | null; fullUrl: string | null; artist: string | null };
-  extra: Record<string, unknown>;
+  recordTypes: string[]; // Riot recordType verbatim
+  orientation: string | null;
+  newUntil: string | null;
+  altText: string | null;
+  illustratorIds: string[];
+  media: { cardImage: string | null; illustration: string | null }; // relative urls (CARD-055)
+  art: { thumbnailUrl: string | null; fullUrl: string | null; artist: null }; // absolute; null while base unknown
+  extra: Record<string, unknown>; // CARD-063
 }
 
 export type CardLookup =
@@ -105,9 +123,14 @@ export type CardLookup =
   | { status: 'not-found' }
   | { status: 'ambiguous'; cardKeys: string[] };
 
+/** data/variant-rules.json (CARD-041, CARD-045) */
+export type VariantRuleWhen =
+  | { field: string; equals?: string | string[]; pattern?: string; contains?: string }
+  | { overSetSize: true };
+
 export interface VariantRule {
   id: string;
-  when: { field: string; equals?: string; pattern?: string };
+  when: VariantRuleWhen;
   kind: VariantKind;
   source: string;
 }
@@ -134,9 +157,13 @@ export interface IngestionReport {
   addedPrintings: string[];
   removedPrintings: string[];
   newProperties: string[];
-  unmappedTypes: string[];
+  unmappedTypes: { printingId: string; typeIds: string[] }[];
   fieldConflicts: { cardKey: string; field: string; printingIds: string[] }[];
   collectorCollisions: { setCode: string; collectorKey: string; cardKeys: string[] }[];
-  unknownVariantCount: number;
+  publicCodeMismatches: string[];
+  setIdMismatches: string[];
+  championTagUnresolved: string[]; // printingIds
+  championTagMismatches: string[]; // printingIds
+  variantCounts: Record<VariantKind, number>;
   nullCounts: Record<NullCountedAttribute, number>;
 }

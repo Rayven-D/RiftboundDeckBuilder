@@ -251,12 +251,16 @@ const CATEGORY_LABEL: Readonly<Record<string, string>> = {
   battlefield: 'Battlefield',
   token: 'Token',
 };
-const VARIANT_ORDER: readonly VariantKind[] = ['base', 'showcase', 'alt-art', 'overnumbered', 'signature', 'promo'];
+const VARIANT_ORDER: readonly VariantKind[] = [
+  'base', 'showcase', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'signature', 'promo',
+];
 const VARIANT_OPTION_LABEL: Readonly<Record<string, string>> = {
   base: 'Base',
   showcase: 'Showcase',
   'alt-art': 'Alt art',
   overnumbered: 'Overnumbered',
+  'special-alt': 'Special alt',
+  ultimate: 'Ultimate',
   signature: 'Signature',
   promo: 'Promo',
 };

@@ -28,6 +28,8 @@ export class Secret {
 export interface Config {
   riotApiKey: Secret | null;
   riotRegion: RiotRegion;
+  /** RIOT_MEDIA_BASE_URL (SPEC-001 CARD-055): base for the relative `media[].url`; null while unknown. */
+  riotMediaBaseUrl: string | null;
   port: number;
   dataDir: string;
   nodeEnv: string;
@@ -51,9 +53,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const key = env['RIOT_API_KEY']?.trim() ?? '';
   const dataDir = env['DATA_DIR']?.trim();
+  const mediaBase = env['RIOT_MEDIA_BASE_URL']?.trim() ?? '';
   return {
     riotApiKey: key === '' ? null : new Secret(key),
     riotRegion: region as RiotRegion,
+    riotMediaBaseUrl: mediaBase === '' ? null : mediaBase,
     port,
     dataDir: dataDir ? path.resolve(dataDir) : DEFAULT_DATA_DIR,
     nodeEnv: (env['NODE_ENV'] ?? 'development').trim() || 'development',
