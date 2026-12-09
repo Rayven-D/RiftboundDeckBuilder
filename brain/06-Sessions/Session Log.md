@@ -71,3 +71,8 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - RJ asked for domain icons and colours in the Domain filter. Research found no official icon source: the Riot payload has no domain entries or icon media, and the media host has no listing. RJ picked "Color swatches only".
 - SPEC-014 0.4.12 SEARCH-056 (spec-writer). Builder: swatches on the desktop menu, phone sheet and chips, using the `--chart-*` tokens. Validated: try 1 FAIL (H-966..H-968), try 2 PASS. New lesson L-017.
 - H-990 closed: RJ, chat: "Keep the chart colors for now" (swatch colours = `--chart-*` tokens).
+
+## 2026-12-09: New ways to add cards, research only, side session (`loop/H-1100-add-cards-research`)
+- RJ asked for new ways to add cards to a collection. Researcher wrote [[Adding Cards Sources]] (facts, sources and dates). The orchestrator checked two Riot card images: the code prints at the bottom left as `OGN • 030a/298` and `OGN • 299*/298`, and there is no barcode.
+- [[Adding Cards Options]] ranks five options: quick add by number or name, set checklist, a camera read of the printed code (prototype first), presets for other apps' exports, and "I own this deck". Not recommended: artwork recognition, barcodes, precon presets, and copying a friend's collection.
+- Board H-1100…H-1104 `needs-RJ`. No code or spec changed. The PR is brain-only, left for RJ to read.
