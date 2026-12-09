@@ -279,3 +279,15 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1000 | spec-writer | opus | FAIL | try 1 | spec-drift, docs | L-016 |
 | 2026-12-09 | H-1001 | builder | opus | FAIL | try 1 | traceability | L-007, L-016 |
 | 2026-12-09 | H-1020 | builder | opus | PASS | try 1 | — | L-002 |
+| 2026-12-09 | H-1000 | spec-writer | opus | FAIL | try 2 | spec-drift | L-016 |
+| 2026-12-09 | H-1001 | builder | opus | PASS | try 2 | — | L-016 |
+| 2026-12-09 | H-1019 | orchestrator | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1021 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1022 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1023 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1024 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1025 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1026 | builder | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1027 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-09 | H-1028 | spec-writer | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-09 | H-1029 | builder | opus | FAIL | try 1 | traceability, a11y | L-007, L-017 |
