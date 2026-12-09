@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { cardTypeLabel } from '../../core/cards/display-names';
 import type { OwnershipCard } from '../../core/decks';
 import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
@@ -30,7 +31,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       [tabIndex]="focusable() ? 0 : -1"
       (click)="pressed.emit()"
     >
-      <div class="frame" [class.frame--dim]="card().state !== 'full'">
+      <div class="frame" [class.frame--dim]="card().state !== 'full'" [class.frame--chip]="!!parts()">
         <app-card-art
           [name]="card().name"
           [state]="card().state"
@@ -46,7 +47,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       <span class="name full" [attr.title]="card().name">{{ card().name }}</span>
       @if (unknown()) {
         <span class="type type--unknown full">{{ text.unknownCard }}</span>
-      } @else if (card().card?.type; as type) {
+      } @else if (typeLabel(); as type) {
         <span class="type full">{{ type }}</span>
       }
       @if (parts(); as p) {
@@ -159,9 +160,10 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       border-radius: var(--radius-sm);
       font-size: var(--font-size-xs);
     }
-    /* OWN-158 (R-03; Brief H-786 §3.1): at 40rem and below the tile is compact: the art with ×N (top right), the ban
-       label (top left) and the short ownership chip (bottom left), each 20 px at 12 px text, 4 px in from the art's
-       edge; no name, type or deck-total line (all in the accessible name and the card sheet). */
+    /* OWN-158 (R-03; Brief H-786 §3.1): at 40rem and below the tile is compact: the art with the ban label (top left)
+       and the short ownership chip (bottom left), each 20 px at 12 px text, 4 px in from the art's edge, and ×N at the
+       bottom right stacked above the chip (COLL-125, H-1200); no name, type or deck-total line (all in the accessible
+       name and the card sheet). */
     .compact {
       display: none;
     }
@@ -175,6 +177,11 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       }
       .frame {
         margin-bottom: 0;
+      }
+      /* COLL-125 (b) / SPEC-005 AC 91: the chip (20 px, 4 px in) is the art's bottom overlay, so ×N's bottom edge is at
+         28 px (24 px lift + 4 px); the chip stays where it is. No chip (ownership unavailable): 4 px. */
+      .frame--chip {
+        --count-badge-lift: 24px;
       }
       .compact {
         position: absolute;
@@ -195,7 +202,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       .compact-ban {
         top: 4px;
         left: 4px;
-        max-width: calc(100% - 44px); /* clear of the ×N badge at the top right */
+        max-width: calc(100% - 8px); /* 4 px in on both sides; ×N is at the bottom now (COLL-125) */
         padding: 0 6px 0 4px;
         border: 1px solid currentColor;
         border-radius: var(--radius-sm);
@@ -237,6 +244,11 @@ export class DeckCardTile {
   protected readonly name = computed(() => cardAccessibleName(this.card()));
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly preview = computed(() => this.card().flags.includes('preview'));
+  /** CARD-058 (b), (d2) (H-999): the type line is `cardTypeLabel` ("Spell"), never Riot's raw `type` slug. */
+  protected readonly typeLabel = computed(() => {
+    const c = this.card().card;
+    return c ? cardTypeLabel(c) : null;
+  });
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));
   /** OWN-115: no chip or split line while ownership is unavailable (label ''). */
   protected readonly parts = computed(() => {

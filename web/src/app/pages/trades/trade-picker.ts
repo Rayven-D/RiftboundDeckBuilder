@@ -80,7 +80,6 @@ export const PICKER_LIMIT = 60;
           [phone]="phone()"
           [countMatches]="countMatches()"
           [countText]="countText()"
-          label="Search by name"
           countId="trade-pick-count"
         />
         @if (matches().length === 0) {

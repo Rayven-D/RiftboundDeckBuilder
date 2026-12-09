@@ -101,6 +101,12 @@ export interface EditorSearchContext {
     :host(.in-sheet) app-card-search {
       top: 0;
     }
+    /* H-1002: in the phone sheet stick flush under the head, not below the body's --space-2 top padding (as Wishlist). */
+    @media (max-width: 40rem) {
+      :host(.in-sheet) app-card-search {
+        top: calc(var(--space-2) * -1);
+      }
+    }
     .results {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));

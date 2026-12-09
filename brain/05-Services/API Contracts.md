@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.60
+version: 1.67
 ---
 # API Contracts
 
@@ -385,6 +385,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 - **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
 - **`computePlaces(input: PlacesInput): PlacesView`** (COPY-003, 040, 070…081, 103, 107): Card Inbox (`none`) = owned − placements; rows Card Inbox → folders (folder order) → decks (Decks list order); `byDeck[D].cards[k]` = `DeckHolding` (need, held, heldExcluded, missing, extra, heldByCopyKey, availableTo, otherDecks). Builder additions to the spec shape: `PlacesInput.catalog` may be null (take order then by `printingId`), `readOnlyDeckIds`, `locks` null = unreadable; `PlacesView.locksIgnored`; `DeckPlaces.lockedAt`.
 - **`autoFill(input, deckId, only?): AutoFillResult`** (COPY-030…036): release (excluded copies, then extras in reverse take order) to Card Inbox, then take free copies Card Inbox → deck-allowed folders; within a place `u` → base → other printings → missing printings. Nothing for a locked or read-only deck.
+- **`planImportFill(input, addedCardKeys): ImportFillPlan`** (SPEC-015 0.4 COPY-067, H-960): `ImportFillPlan { decks: ImportFillDeck[]; taken }`, `ImportFillDeck { deckId, deckName, moves, taken }`. Pure and deterministic; `input` = the state as the import commit leaves it (collection after the import, after the COPY-061 / 062 removals and COPY-063 re-keys, without the locks they drop). Unlocked, writable decks only (locked and `readOnlyDeckIds` never take), sorted `createdAt` ascending then `id` (`importFillOrder`); each runs COPY-033's take step for the added cards only (shared with `autoFill`), free copies only (never excluded, never from a deck or a folder not used for decks), each deck to the full before the next; never releases. Only decks taking ≥ 1 copy are listed; empty plan = no step. Helpers: `addedCardKeys(before, after)` (cards whose `quantity` rose, WISH-071 rule), `importFillMoves(plan)`.
 - **`applyMoves(state, moves, now)`** → `{ folders | null, decks[] }` (only changed records; decks get `copiesUpdatedAt = now`, `updatedAt` unchanged). **`planUndo(input, moves)`** → `{ moves, partial }` (COPY-035 (d), (e), COPY-023).
 - **`planRemoval(input, after)`** (COPY-061…063) → `{ fromNone, lines, reKeyed }`; `suggestedChoice`, `choiceComplete`, `removalMoves(input, plan, choice)` → `{ moves, unlockedDeckIds }`. Builder reading (*default, proposed*): on a printing change, decks holding the removed copy key re-key to the new one before the step (locked decks first), so they keep their count and lock (AC 11).
 - **`repairPlacements(input)`** / **`repairStored({ collection, folders, decks, locks, now })`** (COPY-065): folders newest first → unlocked decks least recently updated first → locked decks newest lock first; a locked deck that loses copies is unlocked. `repairStored` returns null or the changed records.
@@ -901,7 +902,28 @@ mode (H-728) reuse it unchanged.
   row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
   a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
   optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
-  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+  (not loaded → group hidden). No `location` group (SEARCH-035).
+- **Your tags (SEARCH-036, H-1027, SPEC-014 0.4.21):** group id `tag` (label "Your tags", `kind: 'multi'`, under More),
+  in `HOST_GROUPS.collection` and `HOST_GROUPS['deck-editor']` only (never `wishlist` or `trade`). `CardFilters.tag:
+  string[]` holds tag ids (OR within the group). `CardSearchInput` gains `tags?: StoredTags | null` (null / missing / no
+  tags → group hidden) and, for the deck editor, `ownedTargets?(cardKey) → string[]` (the card's `p:<printingId>` with
+  count ≥ 1 and `u:<cardKey>` with unassigned copies; the editor builds it from `cachedDeckOwnership(...).entries`, so
+  dormant assignments never count; no `ownedTargets` → hidden). **As built:** the Collection host needs no target
+  function, because a Collection `SearchItem.id` *is* the entry's tag target (`p:<printingId>` / `u:<cardKey>`). Options
+  = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
+  `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
+  key (cleared, never read, never counted). The search text never reads user tags.
+- **Collection tag editor (SPEC-007 0.28 COLL-126…130, H-1029):** no endpoint and no stored-shape change (`StoredTags`
+  schema 3, `Tag`, `TagStore` as above). Pure edits in `web/src/app/shared/collection/tag-edit.ts`: `normalizeTagLabel`,
+  `tagKeyOf` (COLL-021), `labelError` (COLL-022), `createTag` / `renameTag` / `setExclude` / `deleteTag` / `assignTag` /
+  `addTagByLabel` / `unassignTag` → `{ ok: true, tags: StoredTags, tag } | { ok: false, error }` (every new record has
+  `schemaVersion: 3` and a new `updatedAt`; new ids from `newTagId`, never a live or tombstone id), `tagUsage` /
+  `flagEffect` (cards and copies on owned entries; `flagEffect` = entries carrying no other excluded tag). The page writes
+  each edit through `TagStore.save` only (the collection record is never written); a failed save shows "Your tags
+  couldn't be saved.". `CardDialogData.tags?: CardDialogTags` (`tags()`, `add(target, {id} | {text})`, `remove(target, id)`)
+  is passed by the Collection page only (COLL-126 (b)). Deleting a tag removes its id from the Collection `tag`
+  selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
+  `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -914,8 +936,12 @@ mode (H-728) reuse it unchanged.
   Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
 - **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
   values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
-  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
-  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `variant`, `artist`,
+  `ban=hide|only`, `owned`, `rules=1`). **SEARCH-017 (H-1020):** the Champion tag and Card tags groups are gone from
+  every host (no `ctag` / `ctags` in `FilterGroupId`, `CardFilters`, labels, chips or `filterParams`); Riot tags are found
+  only through the search text (SEARCH-016, "master yi" = `masteryi`). `FILTER_PARAM_KEYS` still lists `ctag` and
+  `ctags` as retired keys, so an old link counts as carrying filters and the keys are cleared from the URL, but
+  `parseFilterParams` never reads them (ignored silently, nothing counted for COLL-062). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
   hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
   notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
   H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d
@@ -932,31 +958,60 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
+## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
-Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
-`KeywordGlossary`, `KeywordEntry`, `CardKeyword`, `KeywordReportRow`. **No glossary ships** (ADR-0008 proposed), so
-production uses the empty index and the dialog never shows a Keywords section (KW-056).
+Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
+`ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, objectPhrase?, template, cardCount,
+sourceCardKey, sourceName }`, `CardKeyword { keywordId, label, values, reminder, tier: 1|2, sourceCardKey, sourceName }`,
+`KeywordReportRow { code, keywordId, reason?, rawStrings, wordingCounts?, cardCount, cardKeys }`. Definitions are the
+reminder text Riot prints in the card `text` only (never `altText` / `watcherText`, KW-005); no glossary file.
 
-- `parseKeyword(raw)` → `{ keywordId, value: number | null } | null` (KW-032/033; `null` for a blank string). `keywordKey(term)`
-  → the id only. Steps: NFKC, lower-case, collapse whitespace, trim, one enclosing `[...]` pair, trailing `.,:;`, then the
-  trailing ` <digits>` value. No markup stripping, no cost parsing (KW-033a, KW-032a wait on H-020).
-- `indexGlossary(glossary: unknown)` → `KeywordIndex { shown, hidden, duplicates }`. Anything not a glossary (absent,
-  `null`, failed load, `entries` not a list) is empty. The id is `keywordKey(displayName)`; two entries with one id go to
-  `duplicates` (neither shown, KW-014); a missing or mistyped required field, a non-ISO `asOf` or a `keywordId` that does
-  not equal `keywordKey(displayName)` is `incomplete`; a complete non-verified entry is `unverified` (KW-013).
-  `EMPTY_KEYWORD_INDEX` is the shipped value.
-- `cardKeywords(keywords, index)` → `CardKeyword[]`: shown rows only, first-appearance order, distinct values joined
-  `", "` (KW-030…036, KW-052). Reads `PlayableCard.keywords` only, never `text` (KW-004, KW-031).
-- `keywordReport(cards: { cardKey, keywords? }[], index)` → `KeywordReportRow[]`, one row per (code, keywordId), sorted
-  by code then id, `rawStrings` distinct in first-seen order, `cardCount` all cards, `cardKeys` first 20 (KW-035). A
-  `duplicate-keyword` row lists the entries' `displayName`s and counts the cards that use the id (those cards get no
-  `keyword-no-definition` row). `keyword-value-mismatch` uses shown or unverified entries. Not wired into the
-  services build yet (SPEC-001 CARD-065 report lives in `services/`; the live payload is H-020).
-- `keywordSourceLine(entry)` → `"Source: Core Rules 900.1.b, as of Nov 24, 2026"` (locator left out when `null`; KW-050/051).
-- UI: `KEYWORD_INDEX` injection token (`shared/collection/keyword-list.ts`, root default `EMPTY_KEYWORD_INDEX`) and
-  `app-keyword-list [rows]` (chip, definition, source; not focusable, KW-055). `CardDialog` renders the "Keywords"
-  section only when `cardKeywords(...)` is non-empty (KW-053).
+- `parseKeyword(raw)` / `keywordKey(term)`: unchanged (KW-032/033).
+- `textKeywords(text)` → `{ raw, keywordId, value, reminder | null }[]` in text order (KW-004): a term is a bracket
+  starting with a letter, 2+ chars. Direct reminder: after `]` an optional `.`, cost tokens (bracketed 1 to 3 chars that
+  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one;
+  0.3.2): the first `(` after the term on the same line, balanced, not taken by another term (direct reminders first, a
+  parenthesis belongs to one term only), and the term is the first term on its line. Then either the **opener shape**
+  (`[>]` or ` — ` right after its `]`, a value inside the term being part of it; no other term before the `(`; the `(`
+  follows `. `, or for ` — ` just one space, no period needed) or the **object shape** (not an opener; one space and a
+  letter right after `]`; the `(` follows `. ` and the character before that period does not close a symbol token;
+  other terms and tokens may lie in between, and stay keywords of the card). A parenthesis that holds the term itself
+  in brackets (same `keywordId`) is never that term's reminder, in either shape (0.3.3, Mystic Vortex). Terms inside a
+  recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation). Each item may carry
+  `objectPhrase` (KW-012a, 0.3.6): when the term is first on its line and the verb of its clause (the text before it on
+  the line is empty or ends with `: `, `, `, `- `, `→ `, `— `, `. ` or the word `to `, so a grant line such as
+  `Give a unit [Assault 3] this turn. (` never carries one), one space and a letter follow its `]`, and the
+  first `(` after it on the line follows `. ` (no symbol token before that period), the text between `]` and `. (`,
+  whitespace collapsed, trimmed, lower-case (`a card with [hidden]`); set whether or not the term took that parenthesis;
+  absent otherwise (also on a line with no `. (`, builder's choice, H-1038).
+- `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
+  one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
+  source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
+  KW-012a (0.3.6): a keyword whose object-shape reminders show at least two distinct `objectPhrase`s is an **object
+  keyword**; for it the index also holds one entry per (kind, `objectPhrase`), the KW-012 winner among that phrase's
+  cards, with `objectPhrase` set. The KW-012 entry of each kind (no `objectPhrase`) stays. Entries sorted by id,
+  value-less first, the KW-012 entry first, then the phrase entries by KW-012 rank (most cards, lowest first printing
+  id). `asOf` = date part of `source.lastUpdated`. No snapshot / no cards → `EMPTY_REMINDER_INDEX`.
+- `cardKeywords(card, index, { tier2? })` → `CardKeyword[]` (KW-030…036, KW-052): `keywords[]` wins when non-empty;
+  else terms with a reminder plus bare terms whose id is in the index. One row per id, first-appearance order, label
+  "<spelling> <values, joined ', '>"; reminder = the first tier 1 reminder of the id on the card, else the index entry
+  of the first instance's kind with `{N}` filled (tier 2). For an object keyword (KW-012a) tier 2 uses the card's own
+  `objectPhrase` (the first one of that id in its text): (1) the phrase entry with the same phrase, (2) else the one
+  whose phrase is the longest whole-word prefix of it (equal, or followed by a space), (3) else the generic phrase's
+  entry (a whole-word prefix of the most other phrases of that kind; tie: index order), else the KW-012 entry.
+  `KEYWORD_TIER_2` (true) is the KW-003 switch. `keywordReport` reads only the KW-012 entries (unchanged).
+- `keywordReport(snapshot)` → `KeywordReportRow[]` (KW-035, KW-038): `keyword-mixed-value`, `keyword-no-reminder`
+  (`no-reminder-anywhere` | `no-entry-for-kind`), `keyword-wording-variants` (`rawStrings` = wordings, the winner
+  first; `wordingCounts` their card counts, same order); sorted by code then id; `cardKeys` in card order, max 20.
+  Run it with `npm run report:keywords [-- <cards.json>]` in `web/` (`scripts/keyword-report.mjs`, Node type stripping;
+  prints `{ asOf, indexEntries, rows }` as JSON). Next to SPEC-001 CARD-065's `cards.report.json`, not part of the
+  services ingest.
+- UI (`shared/collection/keyword-list.ts`): `KEYWORD_INDEX` (`Signal<ReminderIndex>`, root default: empty, then
+  `buildReminderIndex` of the bundled `data/cards.json` once `CARD_SNAPSHOT` loads; stays empty on a failed load,
+  KW-056); `keywordRowsFor(index, card)` → computed rows; `keywordSourceLine(row, asOf)` → "Source: reminder text on
+  Blazing Scorcher, as of Dec 7, 2026"; `app-keyword-list [rows] [asOf]` (chip, reminder, source; not focusable,
+  KW-055). Hosts: the Collection `CardDialog` and the Wishlist details (KW-057), each with its own "Keywords" heading
+  shown only when there are rows (KW-053).
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
@@ -993,6 +1048,17 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   confirmation cancelled) stays too. Without a committer the dialog closes with the `ParseResult` (no caller does
   this any more since H-253). v1.24: generic over the review shape `P` and the action's choice `C`; `prepare` also
   gets the text box as parsed (`text`, used by Deck Import for `importRemovedLines`; the collection ignores it).
+  **v0.21 (H-960, SPEC-003 IMP-081):** `CommitHooks.askFill?: AskFill` = `(step: FillStep, note: FillNote) =>
+  Promise<FillAnswer>` (`shared/import/fill-step.ts`): the committer calls it before anything is written when the
+  `planImportFill` plan moves ≥ 1 copy; `FillAnswer` `'fill' | 'skip' | 'back' | 'cancel'`; `FillNote { changed?, error? }`
+  re-shows the step after a plan change (IMP-081 (e)) or a failed write (IMP-081 (d)). Without the hook the commit
+  writes no fill. Back on an Add returns `'cancelled'` (review step); on a Replace it reopens the Replace
+  confirmation (`ImportConfirmData.initialChoice` keeps the removal counts). `fillStep(input, plan, mode)` →
+  `{ mode, plan, groups[{ deckId, deckName, rows }], total }` or null; `FILL_TEXT`, `fillRowText`, `fillSentence(plan)`
+  (IMP-073 deck sentence, " 3 copies went into 2 decks."), `sameFillPlan`. The accepted fill's moves are written with
+  the import in the one `Copies.writeWithCollection` change (COPY-105). `CommitPlaces` gains `fill` and `fillDecks`
+  (`deckCopiesKey` per filled deck): when other places changed since the commit, Undo first takes the fill's copies
+  out of each filled deck whose copies are unchanged (`planUndo`), then plans the removal (COPY-064 v0.4).
 - **Service** (`web/src/app/core/import/collection-import.ts`, `CollectionImport`, root): implements
   `ImportCommitter`; `prepare` reads `CardData.loadApiCatalog()` (never the generated test catalog, H-233); `undo()`;
   `written: Subject<void>` (fires after a commit or Undo this tab wrote; Collection
@@ -1629,3 +1695,24 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
+- v1.61 (2026-12-09, H-1026, SPEC-011 0.3.1): no endpoint or shape change. `textKeywords` takes a trailing reminder only
+  for an ability opener and gives each parenthesis to one term; `KeywordReportRow.wordingCounts` (KW-035 (d)) documented.
+- v1.62 (2026-12-09, H-1026, SPEC-011 0.3.2): no endpoint or shape change. `textKeywords` adds the object shape and the
+  ` — ` opener without a period; a term that is not first on its line takes no trailing reminder.
+- v1.63 (2026-12-09, H-1026, SPEC-011 0.3.3): no endpoint or shape change. `textKeywords`: a parenthesis that holds the
+  term itself in brackets is never that term's reminder (direct or trailing), so Mystic Vortex's Reaction is tier 2.
+- v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
+  group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
+  `ownedTargets`; URL key `tag`; `tagMode` retired.
+- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-126…130): no endpoint or stored-shape change. The Collection tag
+  editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
+  Your tags selections (Collection and the deck editor); header version caught up from 1.63.
+- v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
+  per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
+  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
+  0.28.2 COLL-128 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
+- v1.67 (2026-12-09, H-1038 rebuild, SPEC-011 0.3.6 KW-012a narrowed per H-1040): no endpoint or shape change.
+  `objectPhrase` now needs the clause-initial lead-in, so grant lines carry none; object keywords on the 2026-12-07
+  snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row
+  text is Gutter Guardian's Show Off (AC 16m); four bare Stun rows keep their text but name Riven, Broken Blade
+  (generic phrase `an enemy unit`) instead of Ki Burst as source.

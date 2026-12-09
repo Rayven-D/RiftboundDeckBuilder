@@ -15,6 +15,7 @@ import {
   banLabel,
   buildCollectionView,
   cardDetail,
+  variantLabel,
   chunkRows,
   columnsFor,
   gridLayout,
@@ -698,6 +699,21 @@ describe('Collection view: H-188 dialog details, tile name, count line, URL', ()
     const w = view(cat, coll);
     expect(cardDetail(w, 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
     expect(cardDetail(w, 'u:kaisa survivor')!.details).toBeNull();
+  });
+
+  it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the slug rarity "epic" reads "Epic" in the details line; null rarity is left out', () => {
+    const slug: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: 'epic' } } };
+    expect(cardDetail(view(slug, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
+    const none: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: null } } };
+    expect(cardDetail(view(none, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a');
+  });
+
+  it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the variant label is variant.label, else slugDisplayName(kind) ("Alt Art", never "Alt art")', () => {
+    const p = cat.printings['ks'];
+    expect(variantLabel({ ...p, variant: { kind: 'alt-art', label: null, evidence: null } })).toBe('Alt Art');
+    expect(variantLabel({ ...p, variant: { kind: 'special-alt', label: null, evidence: null } })).toBe('Special Alt');
+    expect(variantLabel({ ...p, variant: { kind: 'alt-art', label: 'Alt Art', evidence: null } })).toBe('Alt Art');
+    expect(variantLabel({ ...p, variant: { kind: 'base', label: 'Base', evidence: null } })).toBeNull();
   });
 
   it('COLL-103 (e) AC 38: an excluded entry yields "n not counted in your decks"; a plain entry yields none', () => {

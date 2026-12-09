@@ -18,6 +18,7 @@ import type { SampleData } from '../../shared/collection/sample-data';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import type { CopyCounts } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 
 interface Setup {
@@ -25,12 +26,16 @@ interface Setup {
   catalogError?: boolean;
   corruptCollection?: boolean;
   corruptLocks?: boolean;
+  /** H-1029: a tag record from a newer schema (the tag store can't be read). */
+  corruptTags?: boolean;
   decksError?: boolean;
   bans?: BanListFile | null;
   /** Phone width (below 40rem): the BreakpointObserver reports the phone query as matching. */
   phone?: boolean;
   /** H-833: folders saved before the page loads (empty ones; every copy stays in Card Inbox). */
   folders?: boolean;
+  /** H-970: with `folders`, one copy of the sample's first owned card placed in Main binder. */
+  binderCopy?: boolean;
   /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
   desktop?: boolean;
 }
@@ -56,7 +61,13 @@ async function setup(url: string, s: Setup = {}) {
       STORAGE_KEYS.locks,
       JSON.stringify({ schemaVersion: 99, updatedAt: '', locks: [] }),
     );
-  if (s.folders) await stores.raw.folders.save(ionFolders({}));
+  if (s.folders) {
+    const first = Object.entries(sample?.collection?.cards ?? {})[0];
+    const copy: CopyCounts = {};
+    if (s.binderCopy && first) copy[first[0]] = { [Object.keys(first[1].byPrinting)[0] ?? 'u']: 1 };
+    await stores.raw.folders.save(ionFolders(s.binderCopy ? { [MAIN_BINDER]: copy } : {}));
+  }
+  if (s.corruptTags) backend.set(STORAGE_KEYS.tags, JSON.stringify({ schemaVersion: 99, updatedAt: '', tags: [], assignments: {} }));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
   const catalog = sample?.catalog ?? generateLargeSample(30).catalog;
   const cardData: Partial<CardData> = {
@@ -514,7 +525,7 @@ describe('CollectionPage (H-086)', () => {
   describe('SPEC-010 AC 31: no delete-all-local action (SPEC-007 COLL-074 withdrawn)', () => {
     it('AC 31 desktop: Export CSV in the header, no More menu, no delete action', async () => {
       const h = await setup('/collection');
-      expect(text(h, 'button.button--outlined')).toContain('Export CSV');
+      expect(text(h, 'button.button--outlined[title]')).toContain('Export CSV');
       expect(el(h).querySelector('button[aria-label="More"]')).toBeNull();
       expect(el(h).textContent).not.toMatch(/Delete all local|local collection data/i);
     });
@@ -1108,6 +1119,38 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
   });
 
+  for (const [place, url] of [
+    ['Master collection', '/collection'],
+    ['Card Inbox', '/collection?in=none'],
+    ['In decks', '/collection?in=decks'],
+    ['folder Main binder', `/collection?in=${MAIN_BINDER}`],
+  ] as const) {
+    it(`SPEC-007 AC 58 / COLL-118 (k) desktop, ${place}: the one Select button sits in the search bar's filter row end (under Sort by), not in the page or place header; pressed it reads Done`, async () => {
+      const h = await setup(url, { folders: true, binderCopy: true, desktop: true });
+      const all = el(h).querySelectorAll('button.select-button');
+      expect(all).toHaveLength(1);
+      expect(all[0].closest('app-card-search .row--groups > .groups-end')).not.toBeNull();
+      expect(el(h).querySelector('.page-header button.select-button')).toBeNull();
+      expect(el(h).querySelector('.place-head button.select-button')).toBeNull();
+      expect(selectButton(h)!.textContent?.trim()).toBe('Select');
+      selectButton(h)!.click();
+      await settle(h);
+      expect([selectButton(h)!.textContent?.trim(), selectButton(h)!.getAttribute('aria-pressed')]).toEqual(['Done', 'true']);
+      expect(el(h).querySelector('.selection-bar')).not.toBeNull();
+    });
+  }
+
+  it('SPEC-007 AC 58 / COLL-118 (k) phone: Select stays in the heading row (unchanged), and the search bar has no filter row for it', async () => {
+    for (const url of ['/collection', '/collection?in=none']) {
+      const h = await setup(url, { phone: true });
+      const all = el(h).querySelectorAll('button.select-button');
+      expect(all).toHaveLength(1);
+      expect(all[0].closest('.page-header .phone-tools')).not.toBeNull();
+      expect(el(h).querySelector('app-card-search .groups-end')).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('COLL-118 (e) phone: the count reads "<n> selected · <c> copies"; Hide and Remove are 44 px icon buttons with names', async () => {
     const h = await setup('/collection?in=none', { phone: true });
     expect(selectButton(h)!.getAttribute('aria-label')).toBe('Select cards');
@@ -1116,5 +1159,134 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
     expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
     expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
+  });
+});
+
+/**
+ * H-1029 (SPEC-007 0.28 section P, COLL-126 to COLL-130; RJ 2026-12-09: "Bring the tag editor only to collection"; the
+ * rest *default, proposed*): the Tags button, the Your tags dialog and the card dialog's Tags section on the page.
+ */
+describe('CollectionPage tag editor (H-1029)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  const tagsButton = (h: RouterTestingHarness) =>
+    Array.from(el(h).querySelectorAll<HTMLButtonElement>('.page-header button')).find(
+      (b) => b.textContent?.trim().endsWith('Tags') || b.getAttribute('aria-label') === 'Tags',
+    ) ?? null;
+  const overlay = () => document.querySelector<HTMLElement>('.cdk-overlay-container')!;
+  const dialogNamed = (title: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>('mat-dialog-container')).find(
+      (d) => d.querySelector('h2')?.textContent?.trim() === title,
+    ) ?? null;
+  const type = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+  const storedTags = () => JSON.parse(backend.get(STORAGE_KEYS.tags) ?? 'null');
+
+  it('COLL-126 (c) / AC 62 desktop: a Tags text button beside Export CSV opens Your tags ("You have no tags yet."), aria-haspopup dialog', async () => {
+    const h = await setup('/collection');
+    const button = tagsButton(h)!;
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(button.nextElementSibling?.textContent).toContain('Export CSV');
+    button.click();
+    await settle(h);
+    const d = dialogNamed('Your tags')!;
+    expect(d).not.toBeNull();
+    expect(d.textContent).toContain('You have no tags yet.');
+    expect(d.querySelector('label')?.textContent?.trim()).toBe('Tag name');
+    expect(d.textContent).toContain('Create tag');
+    // COLL-082: the help text of the switch.
+    expect(d.textContent).toContain("Cards with this tag stay in your collection but don't count as owned in your decks.");
+  });
+
+  it('COLL-126 (c) / AC 62 phone: a 44 px icon button named "Tags" beside the Export CSV icon button', async () => {
+    const h = await setup('/collection', { phone: true });
+    const button = el(h).querySelector<HTMLButtonElement>('.phone-tools button[aria-label="Tags"]');
+    expect(button).not.toBeNull();
+    expect(button!.classList).toContain('more'); // the 44 px header icon button
+    expect(button!.nextElementSibling?.getAttribute('aria-label')).toBe('Export CSV');
+  });
+
+  it('COLL-126 (c) / AC 62: no Tags button on the COLL-090 card-data banner, the COLL-071 banner, or with an unreadable tag store; shown on the empty collection', async () => {
+    let h = await setup('/collection', { catalogError: true });
+    expect(tagsButton(h)).toBeNull();
+    TestBed.resetTestingModule();
+    h = await setup('/collection', { corruptCollection: true });
+    expect(tagsButton(h)).toBeNull();
+    TestBed.resetTestingModule();
+    h = await setup('/collection', { corruptTags: true });
+    expect(el(h).querySelector('[data-entry]')).not.toBeNull();
+    expect(tagsButton(h)).toBeNull();
+    TestBed.resetTestingModule();
+    h = await setup('/collection', { sample: null });
+    expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
+    expect(tagsButton(h)).not.toBeNull();
+  });
+
+  it('COLL-128 (f): with the tag store unreadable the card dialog has no Tags section', async () => {
+    const h = await setup('/collection', { corruptTags: true });
+    el(h).querySelector<HTMLElement>('[data-entry]')!.click();
+    await settle(h);
+    expect(document.querySelector('app-card-dialog')).not.toBeNull();
+    expect(document.querySelector('app-card-tags')).toBeNull();
+  });
+
+  it('COLL-129 (a) / AC 72: create, assign and delete each write through TagStore.save (schemaVersion 3, a new updatedAt); the collection record is never written', async () => {
+    const h = await setup('/collection');
+    const save = vi.spyOn(stores.tags, 'save');
+    const collectionSave = vi.spyOn(stores.collection, 'save');
+    tagsButton(h)!.click();
+    await settle(h);
+    const d = dialogNamed('Your tags')!;
+    type(d.querySelector<HTMLInputElement>('input')!, 'Trade Binder');
+    d.querySelector<HTMLFormElement>('form.form')!.dispatchEvent(new Event('submit'));
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(1);
+    const first = save.mock.calls[0][0];
+    expect(first.schemaVersion).toBe(3);
+    expect(first.tags.map((t) => t.label)).toEqual(['Trade Binder']);
+    expect(d.textContent).toContain('No copies');
+    // Close and open a tile: assign through the card dialog's Tags section.
+    (d.querySelector<HTMLButtonElement>('button.done'))!.click();
+    await settle(h);
+    const tile = el(h).querySelector<HTMLElement>('[data-entry]')!;
+    const entry = tile.getAttribute('data-entry')!;
+    tile.click();
+    await settle(h);
+    const combo = overlay().querySelector<HTMLInputElement>('app-card-tags input[role="combobox"]')!;
+    expect(combo.getAttribute('aria-expanded')).toBe('false');
+    type(combo, 'tra');
+    await settle(h);
+    expect(combo.getAttribute('aria-expanded')).toBe('true');
+    const options = Array.from(overlay().querySelectorAll<HTMLElement>('app-card-tags [role="option"]'));
+    // COLL-128 (c): suggestions by key prefix, then "Create “…”" (the text is not an existing key).
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['Trade Binder', 'Create “tra”']);
+    options[0].click();
+    await settle(h);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][0].assignments).toEqual({ [entry]: [first.tags[0].id] });
+    expect(save.mock.calls[1][0].updatedAt >= first.updatedAt).toBe(true);
+    expect(overlay().querySelector('app-card-tags [role="status"]')?.textContent?.trim()).toBe('Added tag “Trade Binder”.');
+    // The chip with its remove button.
+    expect(overlay().querySelector('app-card-tags button[aria-label="Remove tag Trade Binder"]')).not.toBeNull();
+    expect(collectionSave).not.toHaveBeenCalled();
+    expect(storedTags().assignments).toEqual({ [entry]: [first.tags[0].id] });
+  });
+
+  it('COLL-129 (e) / AC 72: a failed save shows "Your tags couldn\'t be saved." and the dialog shows the stored state', async () => {
+    const h = await setup('/collection');
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(stores.tags, 'save').mockRejectedValue(new StorageFullError());
+    tagsButton(h)!.click();
+    await settle(h);
+    const d = dialogNamed('Your tags')!;
+    type(d.querySelector<HTMLInputElement>('input')!, 'Trade Binder');
+    d.querySelector<HTMLFormElement>('form.form')!.dispatchEvent(new Event('submit'));
+    await settle(h);
+    expect(open.mock.calls.map((c) => c[0])).toContain("Your tags couldn't be saved.");
+    expect(d.textContent).toContain('You have no tags yet.');
+    expect(d.querySelector('li.row')).toBeNull();
   });
 });

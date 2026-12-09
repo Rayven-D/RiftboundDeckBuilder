@@ -21,6 +21,7 @@ import type {
   CopyMove,
   DeckHolding,
   DeckPlaces,
+  ImportFillPlan,
   PlaceRef,
   PlacesInput,
   PlacesView,
@@ -438,18 +439,38 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
   }
 
   // Step 2, take (COPY-033).
-  for (const [k, q] of need) {
-    if (only !== undefined && k !== only) continue;
+  takeStep(L, input, deck, folders, isExcl, (k) => only === undefined || k === only, result);
+  return result;
+}
+
+/**
+ * COPY-033 take step for one deck on the working ledger: each counted card of the deck that `counts`, in the deck's
+ * own order (first appearance), takes min(missing, free) copies: Card Inbox, then the deck-allowed `folders` in folder
+ * order; within a place, COPY-033 (b) order; never an excluded copy, never from another deck (COPY-031). The ledger
+ * moves with each take, so a later call sees only what is left.
+ */
+function takeStep(
+  L: Ledger,
+  input: PlacesInput,
+  deck: UserDeck,
+  folders: readonly Folder[],
+  isExcl: (k: CardKey, ck: CopyKey) => boolean,
+  counts: (k: CardKey) => boolean,
+  result: Pick<AutoFillResult, 'moves' | 'taken' | 'shortBy'>,
+): void {
+  const me = deckPlace(deck.id);
+  const places: PlaceRef[] = [NONE, ...folders.map((f) => folderPlace(f.id))];
+  for (const [k, q] of deckNeeds(deck)) {
+    if (!counts(k)) continue;
     if (!knownCard(input.catalog, k)) {
       result.shortBy[k] = q;
       continue;
     }
     let held = 0;
-    for (const [ck, n] of L.decks.get(deckId)?.get(k) ?? []) if (!isExcl(k, ck)) held += n;
+    for (const [ck, n] of L.decks.get(deck.id)?.get(k) ?? []) if (!isExcl(k, ck)) held += n;
     let missing = q - held;
     if (missing <= 0) continue;
     const keys = takeOrder(input.catalog, k, L.copyKeys(k)).filter((ck) => !isExcl(k, ck));
-    const places: PlaceRef[] = [NONE, ...folders.map((f) => folderPlace(f.id))];
     for (const from of places) {
       for (const ck of keys) {
         if (missing <= 0) break;
@@ -464,8 +485,60 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
     }
     if (missing > 0) result.shortBy[k] = missing;
   }
-  return result;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Import fill (COPY-067, v0.4)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** COPY-067 (a): every card whose `quantity` went up in the commit (`after` > `before`, the WISH-071 N ≥ 1 rule). */
+export function addedCardKeys(before: StoredCollection | null, after: StoredCollection): Set<CardKey> {
+  const out = new Set<CardKey>();
+  for (const [k, c] of Object.entries(after.cards)) {
+    if (Math.trunc(c.quantity) > Math.trunc(before?.cards[k]?.quantity ?? 0)) out.add(k);
+  }
+  return out;
+}
+
+/** COPY-067 (b): `createdAt` ascending, then `id` (oldest first; never by `updatedAt`). */
+export function importFillOrder<T extends Pick<UserDeck, 'id' | 'createdAt'>>(decks: readonly T[]): T[] {
+  return [...decks].sort((a, b) =>
+    a.createdAt !== b.createdAt ? (a.createdAt < b.createdAt ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+}
+
+/**
+ * SPEC-015 `planImportFill(input, addedCardKeys)` (COPY-067): pure and deterministic (COPY-067 (j)). `input` is the
+ * state as the import commit would leave it. Every unlocked, writable deck (b, h) short of an added card (a) takes
+ * free copies of the added cards only, by COPY-033's take step (c), oldest `createdAt` first, each deck as far as it
+ * can before the next (d); it never releases (e). Only decks that take at least one copy are in the plan.
+ */
+export function planImportFill(input: PlacesInput, added: ReadonlySet<CardKey>): ImportFillPlan {
+  const plan: ImportFillPlan = { decks: [], taken: 0 };
+  if (added.size === 0) return plan;
+  const locked = lockedDecks(input.locks, input.decks);
+  const L = new Ledger(input.collection, input.folders, input.decks);
+  const folders = folderOrder(input.folders.folders).filter((f) => f.useForDecks);
+  const excl = new Map<string, boolean>();
+  const isExcl = (k: CardKey, ck: CopyKey): boolean => {
+    const key = `${k}\u0000${ck}`;
+    let v = excl.get(key);
+    if (v === undefined) excl.set(key, (v = excludingTags(input.tags, k, ck).length > 0));
+    return v;
+  };
+  const decks = importFillOrder(dedupe(input.decks)).filter((d) => !locked.has(d.id) && !input.readOnlyDeckIds?.has(d.id));
+  for (const deck of decks) {
+    const r: Pick<AutoFillResult, 'moves' | 'taken' | 'shortBy'> = { moves: [], taken: 0, shortBy: {} };
+    takeStep(L, input, deck, folders, isExcl, (k) => added.has(k), r);
+    if (r.taken < 1) continue;
+    plan.decks.push({ deckId: deck.id, deckName: deck.name, moves: r.moves, taken: r.taken });
+    plan.taken += r.taken;
+  }
+  return plan;
+}
+
+/** Every move of an import fill plan, deck by deck (what the commit writes). */
+export const importFillMoves = (plan: ImportFillPlan): CopyMove[] => plan.decks.flatMap((d) => d.moves);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Applying moves

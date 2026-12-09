@@ -106,9 +106,9 @@ describe('SPEC-014 card search model (H-710)', () => {
     const energies = [0, 2, 2, 3, 4, 9, null];
     const inp = input(energies.map((e, i) => fixtureCard(`Card ${i}`, { stats: { energy: e } })));
 
-    it('the Energy row of the Cost group offers 0 to 6, 7+ and Unknown', () => {
+    it('SEARCH-041 (v0.4.12): the Energy row of the Cost group offers 0 to 6 and 7+, no Unknown', () => {
       const g = group(buildGroups(inp), 'energy');
-      expect(values(g)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7plus', '_unknown']);
+      expect(values(g)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7plus']);
       expect(g?.options.find((o) => o.value === '7plus')?.label).toBe('7+');
       const cost = searchButtons(buildGroups(inp)).find((b) => b.id === 'cost');
       expect(cost?.label).toBe('Cost');
@@ -126,6 +126,51 @@ describe('SPEC-014 card search model (H-710)', () => {
     it('with a largest value of 5 the row is 0 to 5 with no 7+', () => {
       const small = input([0, 5].map((e, i) => fixtureCard(`S ${i}`, { stats: { energy: e } })));
       expect(values(group(buildGroups(small), 'energy'))).toEqual(['0', '1', '2', '3', '4', '5']);
+    });
+  });
+
+  describe('SPEC-014 AC 3b / SEARCH-041, SEARCH-005, SEARCH-026, SEARCH-070: no Unknown in Energy, Power and Might (H-974)', () => {
+    const cards = [
+      fixtureCard('Calm Rune', { category: 'rune', type: 'Rune', stats: { energy: null, power: null, might: null } }, [
+        { set: 'OGN', number: '1', rarity: null },
+      ]),
+      fixtureCard('Fury Brute', { stats: { energy: 3, power: 1, might: 4 } }, [{ set: 'OGN', number: '2', rarity: 'Common' }]),
+      fixtureCard('Jinx', { category: 'legend', type: 'Legend', stats: { energy: null, might: null } }, [
+        { set: 'OGN', number: '3', rarity: 'Rare' },
+      ]),
+    ];
+    for (const host of ['deck-editor', 'collection', 'wishlist'] as const) {
+      it(`SEARCH-041 ${host}: Energy, Power and Might show only numbers, never Unknown; Rarity keeps its Unknown`, () => {
+        const groups = buildGroups(input(cards, { host }));
+        expect(values(group(groups, 'energy'))).toEqual(['0', '1', '2', '3']);
+        expect(values(group(groups, 'power'))).toEqual(['0', '1']);
+        expect(values(group(groups, 'might'))).toEqual(['0', '1', '2', '3', '4']);
+        for (const id of ['energy', 'power', 'might'] as const) {
+          expect(group(groups, id)!.options.map((o) => o.label)).not.toContain('Unknown');
+        }
+        expect(values(group(groups, 'rarity'))).toContain('_unknown');
+      });
+    }
+
+    it('SEARCH-005: a card with no value drops out of any pick in that group; nothing picked shows all three', () => {
+      const inp = input(cards);
+      expect(names(inp, { energy: ['3'] })).toEqual(['Fury Brute']);
+      expect(names(inp, { might: ['4'] })).toEqual(['Fury Brute']);
+      expect(names(inp, { power: ['0', '1'] })).toEqual(['Fury Brute']);
+      expect(names(inp).sort()).toEqual(['Calm Rune', 'Fury Brute', 'Jinx']);
+    });
+
+    it('SEARCH-070: /collection?might=_unknown (or energy, power) drops the value with the "not found" count and no "Unknown might" chip', () => {
+      const groups = buildGroups(input(cards, { host: 'collection' }));
+      for (const key of ['might', 'energy', 'power']) {
+        const parsed = parseFilterParams((k) => (k === key ? '_unknown' : null), groups);
+        expect(parsed.dropped).toBe(1);
+        expect(parsed.filters[key as 'might']).toEqual([]);
+        expect(filterChips(parsed.filters, groups).map((c) => c.text)).toEqual([]);
+      }
+      // A stale value that got through still never makes an "Unknown …" chip for a number group.
+      const stale = { ...emptyFilters(), might: ['_unknown', '4'] };
+      expect(filterChips(stale, groups).map((c) => c.text)).toEqual(['Might 4']);
     });
   });
 
@@ -468,32 +513,25 @@ describe('H-864 the trade host (TRADE-011, TRADE-012 pickers; brief H-830 §7.2)
   });
 });
 
-describe('H-893 phone placeholder (SEARCH-010, SPEC-014 0.4.8)', () => {
-  async function field(phone: boolean, label?: string) {
+describe('H-998 one label "Search" (SEARCH-010, SPEC-014 0.4.15 AC 18)', () => {
+  async function field(phone: boolean) {
     TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
     const fixture = TestBed.createComponent(CardSearchBar);
     fixture.componentRef.setInput('phone', phone);
-    if (label) fixture.componentRef.setInput('label', label);
     await fixture.whenStable();
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')!;
   }
 
-  it('SEARCH-010: at 40rem and below the card-level placeholder is "Search cards" and the accessible name stays "Search cards by name"', async () => {
+  it('SEARCH-010 / AC 18: at 40rem and below the placeholder and accessible name are "Search" (no "Search cards")', async () => {
     const input = await field(true);
-    expect(input.placeholder).toBe('Search cards');
-    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
+    expect(input.placeholder).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
   });
 
-  it('SEARCH-010: above 40rem the placeholder is unchanged, "Search cards by name"', async () => {
+  it('SEARCH-010 / AC 18: above 40rem the placeholder and accessible name are "Search" (no "Search cards by name")', async () => {
     const input = await field(false);
-    expect(input.placeholder).toBe('Search cards by name');
-    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
-  });
-
-  it('SEARCH-010 / COLL-108 (a): Collection keeps "Search by name" at every width', async () => {
-    const input = await field(true, 'Search by name');
-    expect(input.placeholder).toBe('Search by name');
-    expect(input.getAttribute('aria-label')).toBe('Search by name');
+    expect(input.placeholder).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
   });
 });
 

@@ -201,3 +201,110 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-966 | builder | sonnet | PASS | try 1 | — | L-017 |
 | 2026-12-09 | H-967 | builder | sonnet | PASS | try 1 | — | L-017 |
 | 2026-12-09 | H-968 | builder | sonnet | PASS | try 1 | — | L-017 |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 1 | spec-drift, pins, over-claim | L-001, L-011 |
+| 2026-12-09 | H-960 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 2 | over-claim | L-011 |
+| 2026-12-09 | H-961 | spec-writer | opus | PASS | try 1 | — | L-018 |
+| 2026-12-09 | H-962 | spec-writer | opus | PASS | try 1 | — | L-001 |
+| 2026-12-09 | H-963 | spec-writer | opus | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 3 | spec-drift | L-011 |
+| 2026-12-09 | H-963 | spec-writer | opus | FAIL | try 2 | spec-drift | L-011 |
+| 2026-12-09 | H-964 | spec-writer | opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-09 | H-985 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 4 | spec-drift | L-011 |
+| 2026-12-09 | H-963 | spec-writer | opus | FAIL | try 3 | spec-drift | L-011 |
+| 2026-12-09 | H-964 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-09 | H-986 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 5 | over-claim | L-011 |
+| 2026-12-09 | H-963 | spec-writer | opus | FAIL | try 4 | over-claim | L-011 |
+| 2026-12-09 | H-987 | spec-writer | opus | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 6 | over-claim | L-011 |
+| 2026-12-09 | H-963 | spec-writer | opus | PASS | try 5 | — | L-011 |
+| 2026-12-09 | H-987 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-09 | H-988 | spec-writer | opus | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-09 | H-991 | builder | sonnet | FAIL | try 1 | traceability | L-007, L-003 |
+| 2026-12-09 | H-991 | builder | sonnet | PASS | try 2 | — | — |
+| 2026-12-09 | H-993 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-970 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-971 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-972 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-973 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-974 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-975 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-976 | spec-writer | opus | FAIL | try 1 | over-claim, docs | L-011 |
+| 2026-12-09 | H-977 | ui-engineer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-978 | builder | opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-09 | H-979 | spec-writer | opus | FAIL | try 1 | pins, docs | L-001 |
+| 2026-12-09 | H-980 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-982 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-976 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-978 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-979 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-983 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-984 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-995 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-989 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-992 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-996 | spec-writer | opus | FAIL | try 1 | docs, spec-drift | L-011 |
+| 2026-12-09 | H-484 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-092 | researcher | opus | FAIL | try 1 | docs | — |
+| 2026-12-09 | H-998 | builder | opus | PASS | try 1 | — | L-002 |
+| 2026-12-09 | H-999 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-09 | H-1002 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1004 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-996 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-999 | builder | opus | PASS | try 2 | — | L-002 |
+| 2026-12-09 | H-092 | researcher | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-1005 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-1006 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-09 | H-1007 | researcher | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1008 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-09 | H-1009 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1010 | builder | opus | PASS | try 1 | test-fail (flaky, untouched files) | L-002 |
+| 2026-12-09 | H-1006 | spec-writer | opus | PASS | try 2 | — | L-001 |
+| 2026-12-09 | H-1012 | spec-writer | opus | PASS | try 1 | — | L-001 |
+| 2026-12-09 | H-1009 | spec-writer | opus | FAIL | try 2 | docs | L-011 |
+| 2026-12-09 | H-1011 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1013 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-09 | H-1014 | builder | opus | PASS | try 1 | — | L-002, L-020 |
+| 2026-12-09 | H-1009 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-09 | H-1011 | spec-writer | opus | FAIL | try 2 | docs | L-011 |
+| 2026-12-09 | H-1016 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1013 | spec-writer | opus | PASS | try 2 | — | L-001 |
+| 2026-12-09 | H-1015 | spec-writer | opus | PASS | try 1 | — | L-001, L-019 |
+| 2026-12-09 | H-1017 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-09 | H-092 | orchestrator | opus | PASS | try 3 | — | L-011 |
+| 2026-12-09 | H-1018 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-1003 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-1000 | spec-writer | opus | FAIL | try 1 | spec-drift, docs | L-016 |
+| 2026-12-09 | H-1001 | builder | opus | FAIL | try 1 | traceability | L-007, L-016 |
+| 2026-12-09 | H-1020 | builder | opus | PASS | try 1 | — | L-002 |
+| 2026-12-09 | H-1000 | spec-writer | opus | FAIL | try 2 | spec-drift | L-016 |
+| 2026-12-09 | H-1001 | builder | opus | PASS | try 2 | — | L-016 |
+| 2026-12-09 | H-1019 | orchestrator | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1021 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-09 | H-1022 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1023 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1024 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1025 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1026 | builder | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1027 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-09 | H-1028 | spec-writer | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-09 | H-1029 | builder | opus | FAIL | try 1 | traceability, a11y | L-007, L-017 |
+| 2026-12-09 | H-1000 | spec-writer | opus | PASS | try 3 | — | — |
+| 2026-12-09 | H-1021 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-1027 | builder | opus | PASS | try 2 | — | L-007 |
+| 2026-12-09 | H-1028 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-09 | H-1029 | builder | opus | PASS | try 2 | — | L-017 |
+| 2026-12-09 | H-1033 | spec-writer | opus | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1034 | spec-writer | opus | PASS | try 1 | — | L-011 |
+| 2026-12-09 | H-1035 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1036 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1037 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-1038 | builder | opus | PASS | try 2 | — | L-016 |
+| 2026-12-09 | H-1039 | builder | opus | PASS | try 1 | — | L-007 |
+| 2026-12-09 | H-1040 | spec-writer | opus | FAIL | try 1 | spec-drift | L-016 |
+| 2026-12-09 | H-1040 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-016 |
+| 2026-12-09 | H-1041 | spec-writer | sonnet | PASS | try 1 | — | L-016 |
+| 2026-12-09 | H-1042 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1200 | builder | sonnet | PASS | try 1 | — | — |

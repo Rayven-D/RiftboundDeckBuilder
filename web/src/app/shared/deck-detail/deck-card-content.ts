@@ -5,6 +5,7 @@ import type { PlaceRef } from '../../core/copies/types';
 import type { DeckCardCopiesView } from './copies-view';
 import type { OwnershipCard } from '../../core/decks';
 import { CardArt } from '../deck/card-art';
+import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { StatusLabel, StatusVariant } from '../status-label';
 import type { NameLockContext } from './name-lock-action';
@@ -14,7 +15,6 @@ import {
   allocationLine,
   banText,
   breakdownLines,
-  cardFacts,
   labelParts,
   notAvailableView,
   otherUseText,
@@ -26,13 +26,13 @@ import {
  * The card content of SPEC-005 OWN-112, shown in the Card tab of the desktop panel (OWN-111) and in the card dialog
  * below 64rem (OWN-113), in this order: (a) art with its fill, (b) ban label, (c) zone and count label with the
  * per-zone allocation, (d) This deck (SHARE-043 word for word), (e) Your printings (OWN-041, rows link to Collection,
- * OWN-044), (f) Other decks using this card (each a link to that deck), (g) Card facts (OWN-014, OWN-060). It never
+ * OWN-044), (f) Other decks using this card (each a link to that deck), (g) Card facts (OWN-014a, OWN-060). It never
  * shows the completion percentage (OWN-101 (d)). H-665: under "This deck", the per-name "Lock these copies" /
  * "Unlock these copies" control (SHARE-094 (a), `app-name-lock-action`), the only place it appears.
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, RouterLink, MatButton],
+  imports: [CardArt, StatusLabel, Icon, RouterLink, MatButton, CardFactsSection],
   template: `
     @let c = card();
     @if (headingLevel() === 2) {
@@ -198,18 +198,9 @@ import {
             </section>
             }
           }
-          @if (facts(); as f) {
-            <section class="section">
-              <h3>Card</h3>
-              <p>{{ f.typeLine }}</p>
-              <p>{{ f.domains }}</p>
-              @if (f.stats) {
-                <p>{{ f.stats }}</p>
-              }
-              @if (f.text) {
-                <p class="rules">{{ f.text }}</p>
-              }
-            </section>
+          @if (card().card; as c) {
+            <!-- OWN-112 (g) / OWN-014a: the one Card facts block every card dialog shows. -->
+            <app-card-facts class="section" [card]="c" />
           }
         }
       </div>
@@ -385,10 +376,6 @@ import {
         min-height: 44px;
       }
     }
-    .rules {
-      margin-top: var(--space-2);
-      white-space: pre-line;
-    }
   `,
 })
 export class DeckCardContent {
@@ -429,7 +416,6 @@ export class DeckCardContent {
     return [total, zones].filter(Boolean).join(' · ') || null;
   });
   protected readonly breakdown = computed(() => breakdownLines(this.card()));
-  protected readonly facts = computed(() => cardFacts(this.card()));
   /** OWN-015: the ban label in every case, "Ban status unknown" included. */
   protected readonly ban = computed((): { variant: StatusVariant; text: string } | null => {
     const b = this.card().banStatus;

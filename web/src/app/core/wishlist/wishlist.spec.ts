@@ -21,6 +21,7 @@ import {
   mergeWishlist,
   removeEntry,
   removedNotice,
+  removeOneCard,
   setPrinting,
   setWant,
   undoRecord,
@@ -190,6 +191,43 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     const b = addCard(a.wishlist, { cardKey: ION, defaultPrintingId: 'OGN-012' }, T2, newId);
     expect(b.wishlist.entries).toHaveLength(1);
     expect(ionEntry(b.wishlist)).toMatchObject({ want: 2, anyPrinting: true, updatedAt: T2 });
+  });
+
+  it('SPEC-016 AC 25 / WISH-028 "Remove 1" lowers the Any entry first; the badge sum follows; no Undo record', () => {
+    const any = entry({ id: 'w_any001', want: 2 });
+    const spec = entry({ id: 'w_spec01', anyPrinting: false, printingId: 'OGN-012a', want: 1, updatedAt: T2 });
+    const w = list(any, spec);
+    expect(wantedCopies(w, ION)).toBe(3);
+    const r = removeOneCard(w, ION, DECKS(), NOW);
+    expect(r.outcome).toBe('lowered');
+    expect(r.wishlist.entries.find((e) => e.id === 'w_any001')).toMatchObject({ want: 1, updatedAt: NOW });
+    expect(r.wishlist.entries.find((e) => e.id === 'w_spec01')).toEqual(spec);
+    expect(wantedCopies(r.wishlist, ION)).toBe(2);
+    expect(Object.keys(r)).toEqual(['wishlist', 'outcome']);
+  });
+
+  it('SPEC-016 AC 25 / WISH-028 "Remove 1" on only a specific entry at 1 removes it; with two specific entries it takes the most recently updated', () => {
+    const only = list(entry({ id: 'w_spec01', anyPrinting: false, printingId: 'OGN-012a', want: 1 }));
+    const r = removeOneCard(only, ION, DECKS(), NOW);
+    expect(r.outcome).toBe('removed');
+    expect(r.wishlist.entries).toEqual([]);
+    const older = entry({ id: 'w_spec01', anyPrinting: false, printingId: 'OGN-012', want: 2, updatedAt: T0 });
+    const newer = entry({ id: 'w_spec02', anyPrinting: false, printingId: 'OGN-012a', want: 2, updatedAt: T1 });
+    const two = removeOneCard(list(older, newer), ION, DECKS(), NOW).wishlist;
+    expect(two.entries.map((e) => [e.id, e.want])).toEqual([
+      ['w_spec01', 2],
+      ['w_spec02', 1],
+    ]);
+  });
+
+  it('SPEC-016 AC 25 / WISH-028 / WISH-043 "Remove 1" on Want 2 from Jinx Aggro (Jinx 2) gives Want 1 and fromDecks sums to 1; another card or none is untouched', () => {
+    const w = list(entry({ id: 'w_any001', want: 2, fromDecks: { [JINX]: 2 } }));
+    const r = removeOneCard(w, ION, DECKS(), NOW);
+    expect(ionEntry(r.wishlist).want).toBe(1);
+    expect(Object.values(ionEntry(r.wishlist).fromDecks).reduce((s, n) => s + n, 0)).toBe(1);
+    const none = removeOneCard(w, RUSH, DECKS(), NOW);
+    expect(none.outcome).toBe('none');
+    expect(none.wishlist).toBe(w);
   });
 
   it('SPEC-016 AC 4 / WISH-012 / WISH-072 a picked variant counts only that printing', () => {

@@ -15,7 +15,6 @@ import type {
   MissingLine,
   OwnedPrintingRow,
   OwnershipCard,
-  PlayableCard,
   UserDeck,
   ZoneSection,
 } from '../../core/decks';
@@ -349,36 +348,6 @@ export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
     rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, text: `${x.deckName} · holds ${x.hold}`, locked: true })),
     excluded: e > 0 ? `${e} excluded from decks` : null,
   };
-}
-
-/** OWN-014 / OWN-060 card facts: "Spell · Spell", "Domains: Fury, Calm", "Energy 2 · Might 3"; null when absent. */
-export function cardFacts(card: OwnershipCard): CardFacts | null {
-  return card.card ? playableFacts(card.card) : null;
-}
-
-export interface CardFacts {
-  typeLine: string;
-  domains: string;
-  stats: string | null;
-  text: string;
-}
-
-/** The OWN-014 facts of one catalog card (also the Wishlist details' Card section, WISH-033 (g)). */
-export function playableFacts(c: PlayableCard): CardFacts {
-  const category = c.category === 'unknown' ? 'Unknown' : c.category.charAt(0).toUpperCase() + c.category.slice(1);
-  const domains = c.domains === null ? 'Domains: Unknown' : c.domains.length === 0 ? 'No domain' : `Domains: ${c.domains.join(', ')}`;
-  const stats = (
-    [
-      ['Energy', c.stats.energy],
-      ['Might', c.stats.might],
-      ['Cost', c.stats.cost],
-      ['Power', c.stats.power],
-    ] as const
-  )
-    .filter(([, v]) => v !== null)
-    .map(([k, v]) => `${k} ${v}`)
-    .join(' · ');
-  return { typeLine: `${c.type} · ${category}`, domains, stats: stats || null, text: c.text };
 }
 
 /** OWN-016: the full art of the card's default printing (the tile shows the thumbnail). */

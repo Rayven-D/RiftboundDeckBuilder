@@ -112,6 +112,20 @@ export interface AutoFillResult {
   shortBy: Record<CardKey, number>;
 }
 
+/** COPY-067 (v0.4): one deck of an import fill; `moves` are from Card Inbox or a folder into this deck. */
+export interface ImportFillDeck {
+  deckId: string;
+  deckName: string;
+  moves: CopyMove[];
+  taken: number;
+}
+
+/** COPY-067: oldest `createdAt` first, only decks that take at least one copy. */
+export interface ImportFillPlan {
+  decks: ImportFillDeck[];
+  taken: number;
+}
+
 export interface RemovalOption {
   place: PlaceRef;
   has: number;

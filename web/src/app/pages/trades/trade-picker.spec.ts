@@ -49,11 +49,11 @@ async function close(t: TradeTest): Promise<void> {
 beforeEach(() => clearOverlay());
 
 describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
-  it('TRADE-011 / TRADE-012 / SEARCH-001 / SEARCH-034 both pickers are the card search in add mode: "Search by name" and the Domain, Type and Set filters, no Owned group', async () => {
+  it('TRADE-011 / TRADE-012 / SEARCH-001 / SEARCH-034 / SEARCH-010 AC 18 both pickers are the card search in add mode: "Search" and the Domain, Type and Set filters, no Owned group', async () => {
     const t = await openTrade('/friends/trades/new?with=uB', { catalog: tradeCatalog() });
     await openPicker(t, 0);
     expect(txt(picker().querySelector('h2'))).toBe('Add your cards');
-    expect(picker().querySelector('app-card-search input[type="search"]')!.getAttribute('aria-label')).toBe('Search by name');
+    expect(picker().querySelector('app-card-search input[type="search"]')!.getAttribute('aria-label')).toBe('Search');
     expect(groupButtons()).toEqual(['Domain', 'Type', 'Set', 'More']);
     expect(picker().querySelector('[data-group="owned"]')).toBeNull();
     expect(countLine()).toBe('2 cards');

@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -23,53 +23,55 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 |---|---|
 | `web/` | Workspace redesign (RJ 2026-12-04, [[Design Direction]], ADR-0011 `accepted`): left sidebar and breadcrumbs on desktop, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
 | Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt` (H-056). |
-| Friends and trades | Built on `dev`; functions, rules and indexes deployed 2026-12-07 (RJ asked), live on the `sync-test` preview, not on the production site yet: unique usernames, friend requests, hiding, friend pages, physical trades, Cloud Functions in `functions/` ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). The PR into `dev` is in Waiting on RJ. |
-| Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04; Cloud Functions in `us-south1` for friends and trades, deployed 2026-12-07). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in is on. Data shape: [[Firestore Data Shape]]. |
+| Friends and trades | Built on `dev`; functions, rules and indexes are live on the `sync-test` preview, not on production yet: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
+| Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
-| `services/` | TypeScript API (no runtime deps): card ingest pipeline from the Riot API, `/api/health`, `/api/sets`, `/api/cards`. Tested on the fixture only. Not hosted: proposed to ship card data as a static snapshot built in CI instead of a server (ADR-0004 still open). |
-| `data/` | Live card snapshot `data/cards.json` on branch `loop/H-942-card-snapshot` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings; [[ADR-0013 Card Data Snapshot]]); refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. No card images yet (H-948). |
+| `services/` | TypeScript API (no runtime deps): Riot card ingest pipeline, `/api/health`, `/api/sets`, `/api/cards`; tested on the fixture only. Card data ships as a static snapshot, not hosted (ADR-0013); hosting stays on Firebase (RJ 2026-12-09: "stick to firebase for now", ADR-0004 accepted). |
+| `data/` | Live card snapshot `data/cards.json` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings; [[ADR-0013 Card Data Snapshot]]); refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io` (H-948, RJ 2026-12-09). |
 
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.1 `review` | live Riot payload shape (H-941 part b, builder H-943); card images from `map.rgpub.io` (0.6, H-948); identity `name` + `subtitle`, Legend names and set order wait on RJ; leading "a" / "the" optional (RJ 2026-11-25) |
-| SPEC-002 [[Deck Legality]] | 0.8.5 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.20.1 `review` | owned-cards import; "Not in a folder" is now "Card Inbox" (RJ 2026-11-30); CSV export round-trips per printing |
+| SPEC-001 [[Card Data Model]] | 0.6.5 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
+| SPEC-002 [[Deck Legality]] | 0.8.7 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
+| SPEC-003 [[Collection Import]] | 0.21.6 `review` | owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.34 `review` | full / darkened / partial fill, deck stats, ban labels, held copies, Add to wishlist; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162, RJ 2026-12-03) |
-| SPEC-006 [[Deck Import]] | 0.26.1 `review` | community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon on editor results |
-| SPEC-007 [[My Collection]] | 0.24.1 `review` | per-printing tiles, tags, folders view; Add to your collection full screen on phones; phone header and one-line deck band (redesign picks) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right of the art (RJ 2026-12-09, H-1200: "Move it to the bottom right"); card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; clicks land during fades (OWN-162) |
+| SPEC-006 [[Deck Import]] | 0.28.2 `review` | editor result `×n` badge at the bottom right (H-1200); editor card sheet shows the OWN-014a facts (DECK-149); community decks, editor, version history; "In deck" ribbon |
+| SPEC-007 [[My Collection]] | 0.28.3 `review` | COLL-125: the `×N` badge at the bottom right on every host (RJ 2026-12-09, H-1200); tag editor in the Collection card dialog and a "Your tags" dialog (COLL-126 to COLL-130; RJ "Bring the tag editor only to collection"); OWN-014a Card section |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.28.3 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1 (friends, trades; approved by RJ 2026-12-06), unique usernames, trade receipts in the pull; notices show above dialogs but never cover their controls, the sign-in trades banner is not a notice (SYNC-161) |
-| SPEC-011 [[Keyword Explanations]] | 0.2.4 `review` | keyword engine and hidden section testable on fixtures |
-| SPEC-012 [[Changelog]] | 0.1.2 draft | public What's new page |
-| SPEC-013 [[Test Data]] | 0.3.8 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.12 draft | shared card search for Decks and Collection; "Search cards" placeholder on phones (RJ 2026-12-06, builder H-893); trade and Wishlist hosts keep "Search by name" (RJ 2026-12-06: "Just search by name"); Domain options and chips get a colour swatch (RJ 2026-12-09: "Color swatches only"; colours *default, proposed*, H-965) |
-| SPEC-015 [[Physical Copies and Folders]] | 0.2.5 draft | decks and folders hold physical copies; per-deck locks |
-| SPEC-016 [[Wishlist]] | 0.1.15 draft | Wishlist tab and Add to wishlist; 6 columns at 1440 (RJ 2026-12-02); phone Account tab text matches SPEC-010 0.25; all nav icons outlined (RJ 2026-12-06, builder H-892) |
-| SPEC-017 [[Home Page]] | 0.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests (never expire, RJ 2026-12-06); a deck with hidden cards shows "Legality not shown: N cards hidden" (RJ 2026-12-06, H-931), friends list, hide from friends, the friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction, receipts rebase; live notice (closes after 10 s) and badge to the other party, sign-in notice is a top banner that pushes the page down (RJ 2026-12-06, H-932); gift wording open |
+| SPEC-010 [[Accounts and Sync]] | 0.29.1 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames, trade receipts; phone notices overlay dialogs and swipe away (SYNC-161 / SYNC-162) |
+| SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | definitions from Riot reminder text, option A2 (ADR-0008 accepted 2026-12-09); Empowered blank (RJ); object keywords (Show Off, Stun, Buff) borrow by object phrase (KW-012a, *default, proposed*) |
+| SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
+| SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
+| SPEC-014 [[Card Search and Filters]] | 0.4.23 draft | "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only (RJ 2026-12-09); Domain swatches |
+| SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
+| SPEC-016 [[Wishlist]] | 0.2.2 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap; Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
+| SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
+| SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
+| SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open |
 
 ## Waiting on RJ
-- **Friends and trades:** merged into `dev` (PR #174, #175). Functions, rules and indexes are deployed (2026-12-07); preview https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (expires 2026-12-16). **Still to do:** the username migration in production (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); look at the card dialog with "Couldn't sync." showing at 1440 and 390 (dialogs now make room under a notice, H-936 / H-938).
+- **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
+- **Open for RJ (2026-12-09 answers):** **Gate 2 UI review of the tag editor** (Collection card dialog and "Your tags" sheet, 1440 and 390; *default, proposed* choices in [[My Collection]] Open question 19 and [[Card Search and Filters]] Open question 15).
+- **H-1030 to H-1032** tag ideas for discussion (bulk tagging, merging, colours). **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
+- **Wishlist Add cards count (*default, proposed*, PR #183 merge):** the `×N` badge moved to the bottom right everywhere (H-1200), but Add cards keeps it at the top right (WISH-024, RJ "a count on the top right like collections"), since the bottom half of each result is "Remove 1". Move it too?
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
-- **SPEC-001 0.6 `review` (H-941 part b, all *default, proposed*):** Open questions 13 (set order: the API returns sets alphabetically, RAD is not last), 19 (card identity = `name` + `subtitle`, champion units shown as "Kai'Sa, Survivor") and 20 (Legends: Riot names them by title only, "Daughter of the Void"; lookups also accept "Kai'Sa, Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
+- **SPEC-001 0.6 `review` (H-941 part b, *default, proposed*):** Open questions 13 (set order; RAD is not last), 19 (identity = `name` + `subtitle`, champion units as "Kai'Sa, Survivor") and 20 (Legends by title only, "Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
 - **Before real card images ship:** the image host is `map.rgpub.io` (Riot); add it to the privacy notice's card-image host line (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
-- **Riot API key (RJ 2026-12-08):** live card data is in (ADR-0013, PR from `loop/H-942-card-snapshot` into `dev`). **H-948 done (RJ 2026-12-09):** images link to `https://map.rgpub.io/public/riftbound/latest/` + `media[].url`, showing `card_image_mockup` (SPEC-001 0.6). **Open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
-- **H-042:** recreate the weekly research refresh as a scheduled task inside the Claude project (the old one was deleted; there is no automatic refresh until then).
-- **H-011:** apply for the production key once there's a demo ([[Riot App Application]]).
+- **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
+- **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
 
 ## Next for the loop
-**Board run 2026-12-06-2100 (`loop/board-2026-12-06-2100`, PR into `dev`):** H-272 / H-421 near-miss import picks, H-930 VARIANT_UNMAPPED note, H-898 / H-899 spec; ui-engineer critique of Friends and Trades (H-900…H-919) and its fixes built (H-900…H-914, H-919, H-931…H-938, after 4 validation rounds); RJ answered Trades OQ 13, Search OQ 7, Friends OQ 8 and H-915 / H-916 ("Both (a)"). Left: H-917, H-918 (spec-writer, P3); everything else waits on RJ or H-020.
+**RJ answers run 2026-12-09 (combined PR #183 into `dev`), parts 1 and 2:** Parts 1 and 2 built RJ's answers: ADR-0008 keyword explanations (accepted), the search changes and the Collection tag editor. Final gate green. Left for the loop: H-946, H-947 (P1), H-957, H-132 (P2), H-951, H-956, H-917, H-918 (P3).
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

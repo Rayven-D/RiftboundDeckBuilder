@@ -1,10 +1,14 @@
 ---
 tags: [adr, hosting]
-status: deferred
+status: accepted
+accepted: 2026-12-09
 date: 2026-11-23
 revisit: when the MVP is feature-complete locally
 ---
 # ADR-0004: Hosting (Deferred)
+
+## Decision (RJ, 2026-12-09)
+RJ, chat, 2026-12-09 (verbatim): "stick to firebase for now". Rift Builder stays on **Firebase** (Hosting, Firestore, Auth, Cloud Functions; project `riftbound-deckbuilder`, Blaze plan since 2026-12-04). The Firebase vs. AWS cost comparison below is not done; revisit only if RJ asks. Closes H-012.
 
 ## Context
 RJ wants to host the app eventually on **Firebase or AWS, whichever is cheaper** for our usage.
