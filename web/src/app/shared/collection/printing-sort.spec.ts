@@ -18,7 +18,7 @@ const p = (
 });
 
 describe('printingSortKey (SPEC-001 CARD-070, ported for COLL-031)', () => {
-  it('CARD-070 SPEC-001 AC 20: 001, 002, 002a, 250, 300 overnumbered, SP1/005, SP1/012, SP2, SP10, then the next set', () => {
+  it('CARD-070: 001, 002, 002a, 250, 300 overnumbered, SP1/005, SP1/012, SP2, SP10, then the next set', () => {
     const all = [
       p('sp10', 'OGN', 'SP10/001'),
       p('next', 'SFD', '001'),

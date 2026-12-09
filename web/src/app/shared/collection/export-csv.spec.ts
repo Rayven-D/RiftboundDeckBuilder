@@ -232,7 +232,7 @@ describe('SPEC-003 AC 42: runes are exported and re-imported like any card (IMP-
     expect(deckOwnership(input, 'order rune')).toMatchObject({ owned: 3, ownedForDecks: 3 });
   });
 
-  it('IMP-055 IMP-071 the export writes 11,Chaos Rune and 3,Order Rune name-only, in rule 9 order', () => {
+  it('IMP-055 IMP-071 SPEC-001 CARD-031 the export writes the canonical names 11,Chaos Rune and 3,Order Rune name-only, in rule 9 order', () => {
     const out = exportCollectionCsv(input);
     expect(out.csv).toBe(
       ['Quantity,Card Name', '2,Lightning Rush RAD 001', '11,Chaos Rune', '3,Order Rune', ''].join(

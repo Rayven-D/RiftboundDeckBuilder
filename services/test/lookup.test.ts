@@ -52,33 +52,41 @@ describe('CARD-036 lookupPrinting (live-shape fixture)', () => {
   });
 });
 
-describe('CARD-034 article step (AC6, AC21)', () => {
+describe('CARD-034 article step (SPEC-001 0.5 AC17: unchanged rules)', () => {
   const idx = (...names: string[]) =>
     new CardIndex(normalize(rawResponse([{ id: 'OGN', cards: names.map((n, i) => rawCard({ id: String(i + 1), name: n })) }])).snapshot);
-  it('AC6: Dreaming Tree finds The Dreaming Tree; the reverse too', () => {
+  it('AC17 CARD-034: Dreaming Tree finds The Dreaming Tree; the reverse too', () => {
     expect(idx('The Dreaming Tree').findCard('Dreaming Tree')?.cardKey).toBe('the dreaming tree');
     expect(idx('Dreaming Tree').findCard('The Dreaming Tree')?.cardKey).toBe('dreaming tree');
   });
-  it('AC6: exact wins, partial name is no article match, absent is not-found', () => {
+  it('AC17 CARD-033/034: exact wins, partial name is no article match, absent is not-found', () => {
     expect(idx('The Mirror', 'Mirror').findCard('The Mirror')?.cardKey).toBe('the mirror');
     expect(idx('Echo, Twice').lookupName('Echo')).toEqual({ status: 'not-found' });
     expect(idx('The Echo', 'Echo, Twice').findCard('Echo')?.cardKey).toBe('the echo');
   });
-  it('AC21: A Pit and The Pit → ambiguous for Pit, exact for each', () => {
+  it('AC17 CARD-034: article ambiguity, A Pit and The Pit → ambiguous for Pit, exact for each', () => {
     const i = idx('A Pit', 'The Pit');
     expect(i.lookupName('Pit')).toEqual({ status: 'ambiguous', cardKeys: ['a pit', 'the pit'] });
     expect(i.findCard('Pit')).toBeUndefined();
     expect(i.findCard('The Pit')?.cardKey).toBe('the pit');
     expect(i.findCard('A Pit')?.cardKey).toBe('a pit');
   });
-  it('AC21: A Pit and Pit, asked for The Pit → ambiguous', () => {
+  it('AC17 CARD-034: article ambiguity, A Pit and Pit, asked for The Pit → ambiguous', () => {
     expect(idx('A Pit', 'Pit').lookupName('The Pit')).toEqual({ status: 'ambiguous', cardKeys: ['a pit', 'pit'] });
   });
 });
 
 describe('CARD-033 / CARD-039 name lookup (live-shape fixture)', () => {
   const index = new CardIndex(normalize(fixture()).snapshot);
-  it('lookup by key or name, display by canonical name', () => {
+  it('CARD-031: nameKey is for lookups only; the card keeps its canonical name for display', () => {
+    const found = index.lookupName('KAI’SA,   survivor');
+    expect(found).toMatchObject({ status: 'found', card: { cardKey: 'kaisa survivor', name: "Kai'Sa, Survivor" } });
+    // No card's display name is its lookup key.
+    expect(index.snapshot.cards.filter((c) => c.name === c.cardKey)).toEqual([]);
+    expect(index.findCard('the dreaming tree')?.name).toBe('The Dreaming Tree');
+  });
+
+  it('CARD-033: lookup by key or name, display by canonical name', () => {
     expect(index.findCard('kaisa survivor')?.name).toBe("Kai'Sa, Survivor");
     expect(index.findCard('Kai’Sa, Survivor')?.cardKey).toBe('kaisa survivor');
   });

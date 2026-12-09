@@ -204,6 +204,25 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(new Set(card('the boss').printingIds.map((id) => printing(id).variant.kind))).toEqual(new Set(['base', 'overnumbered']));
   });
 
+  it('CARD-008/029: releaseStatus is null on every set (no set status in the payload)', () => {
+    expect(snapshot.sets).toHaveLength(6);
+    expect(snapshot.sets.every((s) => s.releaseStatus === null)).toBe(true);
+    expect(report.nullCounts.releaseStatus).toBe(6);
+  });
+
+  it(`CARD-019: riotName and subtitle are Riot's strings verbatim; subtitle "" is stored as null`, () => {
+    expect(card('kaisa survivor')).toMatchObject({ riotName: "Kai'Sa", subtitle: 'Survivor' });
+    expect(card('icathian rain')).toMatchObject({ riotName: 'Icathian Rain', subtitle: "Kai'Sa" });
+    expect(card('dark child')).toMatchObject({ riotName: 'Dark Child', subtitle: 'Starter' });
+    // Riot sends subtitle "" on every other card (e.g. Calm Rune, The Boss): stored as null, never "".
+    for (const raw of setsOf(fixture()).flatMap((set) => set.cards).filter((c) => c['subtitle'] === '')) {
+      const p = printing(raw['id'] as string);
+      expect(card(p.cardKey)).toMatchObject({ riotName: raw['name'], subtitle: null });
+    }
+    expect(card('calm rune').subtitle).toBeNull();
+    expect(snapshot.cards.some((c) => c.subtitle === '')).toBe(false);
+  });
+
   it('CARD-010/011: publicCode = id, no set-id or public-code mismatch on live entries', () => {
     expect(snapshot.printings.every((p) => p.publicCode === p.printingId)).toBe(true);
     expect(report.publicCodeMismatches).toEqual([]);

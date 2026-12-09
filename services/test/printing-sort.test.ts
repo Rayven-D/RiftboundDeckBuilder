@@ -11,7 +11,7 @@ const label = (x: SortablePrinting): string => `${x.setCode} ${x.printingId.spli
 describe('CARD-070 printingSortKey', () => {
   const cmp = makePrintingComparator(new Map([['OGN', 0], ['SFD', 2]]));
 
-  it('AC20: set order, numeric, suffix, overnumbered, block', () => {
+  it('CARD-070: set order, numeric, suffix, overnumbered, block', () => {
     const input = [p('OGN', '002a'), p('OGN', 'SP1/005'), p('SFD', '001'), p('OGN', '300', 'overnumbered'), p('OGN', '001'), p('OGN', '002'), p('OGN', '250')];
     expect(input.sort(cmp).map(label)).toEqual(['OGN 001', 'OGN 002', 'OGN 002a', 'OGN 250', 'OGN 300', 'OGN SP1/005', 'SFD 001']);
   });

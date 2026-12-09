@@ -19,7 +19,7 @@ describe('CARD-030 nameKey', () => {
     expect(nameKey(input)).toBe(expected);
   });
 
-  it('AC5 / CARD-032: Star-Crossed and Star Crossed are different keys', () => {
+  it('CARD-030/032: Star-Crossed and Star Crossed are different keys', () => {
     expect(nameKey('Star-Crossed')).toBe('starcrossed');
     expect(nameKey('Star Crossed')).toBe('star crossed');
   });

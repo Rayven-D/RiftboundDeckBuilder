@@ -38,7 +38,7 @@ describe('ingest pipeline with FileSnapshotStore', () => {
     expect((await readdir(dir)).some((f) => f.endsWith('.tmp'))).toBe(false);
   });
 
-  it('CARD-061 AC15: two runs on the same response are byte-identical', async () => {
+  it('CARD-061 AC17: two runs on the same response are byte-identical', async () => {
     await ingest(textSource(FIXTURE_TEXT), { store, region: 'AMERICAS', now: fixedNow });
     const first = await readFile(store.snapshotFile, 'utf8');
     await ingest(textSource(FIXTURE_TEXT), { store, region: 'AMERICAS', now: fixedNow });
@@ -97,7 +97,7 @@ describe('ingest pipeline with FileSnapshotStore', () => {
     expect(files.filter((f) => /\.(png|jpe?g|webp|gif|svg)$/iu.test(f))).toEqual([]);
   });
 
-  it('CARD-002 AC13: no key prefix anywhere in data/', async () => {
+  it('CARD-002 AC17: no key prefix anywhere in data/', async () => {
     await ingest(textSource(FIXTURE_TEXT), { store, region: 'AMERICAS' });
     for (const f of ['cards.json', 'cards.report.json']) expect(await readFile(path.join(dir, f), 'utf8')).not.toContain(KEY_PREFIX);
   });

@@ -19,7 +19,7 @@ describe('SPEC-001 name lookup (CARD-033, CARD-034)', () => {
     expect(looseKey('a')).toBe('a');
   });
 
-  it('CARD-034 / AC 6: Dreaming Tree, dreaming tree and The Dreaming Tree all find The Dreaming Tree', () => {
+  it('CARD-034 / SPEC-001 AC 17: Dreaming Tree, dreaming tree and The Dreaming Tree all find The Dreaming Tree', () => {
     const lookup = lookupOver('The Dreaming Tree', 'Lightning Rush');
     expect(lookup('Dreaming Tree')).toEqual({ status: 'found', cardKey: 'the dreaming tree', method: 'article' });
     expect(lookup('dreaming tree')).toEqual({ status: 'found', cardKey: 'the dreaming tree', method: 'article' });
@@ -27,7 +27,7 @@ describe('SPEC-001 name lookup (CARD-033, CARD-034)', () => {
     expect(lookupOver('Lightning Rush')('Dreaming Tree')).toEqual({ status: 'not-found' });
   });
 
-  it('CARD-034 / AC 6: The Dreaming Tree finds a card named Dreaming Tree (both ways)', () => {
+  it('CARD-034 / SPEC-001 AC 17: The Dreaming Tree finds a card named Dreaming Tree (both ways)', () => {
     expect(lookupOver('Dreaming Tree')('The Dreaming Tree')).toEqual({
       status: 'found',
       cardKey: 'dreaming tree',
@@ -40,14 +40,14 @@ describe('SPEC-001 name lookup (CARD-033, CARD-034)', () => {
     });
   });
 
-  it('CARD-034 / AC 6: an exact match wins over the article rule (The Mirror / Mirror, The Echo / Echo)', () => {
+  it('CARD-034 / SPEC-001 AC 17: an exact match wins over the article rule (The Mirror / Mirror, The Echo / Echo)', () => {
     const mirror = lookupOver('The Mirror', 'Mirror');
     expect(mirror('Mirror')).toEqual({ status: 'found', cardKey: 'mirror', method: 'exact' });
     expect(mirror('The Mirror')).toEqual({ status: 'found', cardKey: 'the mirror', method: 'exact' });
     expect(lookupOver('The Echo', 'Echo')('Echo')).toEqual({ status: 'found', cardKey: 'echo', method: 'exact' });
   });
 
-  it('CARD-033 / CARD-034 / AC 6: a partial name is not an article match (Echo, Twice)', () => {
+  it('CARD-033 / CARD-034 / SPEC-001 AC 17: a partial name is not an article match (Echo, Twice)', () => {
     expect(lookupOver('Echo, Twice', 'The Echo')('Echo')).toEqual({
       status: 'found',
       cardKey: 'the echo',
@@ -56,7 +56,7 @@ describe('SPEC-001 name lookup (CARD-033, CARD-034)', () => {
     expect(lookupOver('Echo, Twice')('Echo')).toEqual({ status: 'not-found' });
   });
 
-  it('CARD-034 / AC 21: A Pit and The Pit make Pit ambiguous; each full name is exact', () => {
+  it('CARD-034 / SPEC-001 AC 17 (article ambiguity): A Pit and The Pit make Pit ambiguous; each full name is exact', () => {
     const lookup = lookupOver('The Pit', 'A Pit');
     expect(lookup('Pit')).toEqual({ status: 'ambiguous', cardKeys: ['a pit', 'the pit'] });
     expect(lookup('The Pit')).toEqual({ status: 'found', cardKey: 'the pit', method: 'exact' });
