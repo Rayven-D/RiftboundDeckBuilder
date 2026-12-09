@@ -75,4 +75,31 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
     expect(el.querySelector('.in-deck')).toBeNull();
     expect(el.querySelector('app-card-art .art')!.classList).toContain('art--full');
   });
+
+  it('DECK-125 / DECK-146 / DECK-147 / COLL-125 / SPEC-006 AC 67: ×n is the shared count badge from 1 copy, stacked 24 px up over the "In deck" pill (bottom edge at 28 px), and it bumps when the count goes up', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 1, ownership: 'Own 6 · 1 in deck' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    // The same component as every other host (COLL-125: one shared badge), shown at 1 together with the pill.
+    expect(text(el.querySelector('.art > app-count-badge .badge'))).toBe('×1');
+    expect(el.querySelector('.art .in-deck')).not.toBeNull();
+    const styles = ((EditorResult as unknown as { ɵcmp: { styles?: string[] } }).ɵcmp.styles ?? []).join(' ').replace(/\s+/g, ' ').replace(/%NS%/g, '');
+    expect(styles).toMatch(/\.art[^{]* \{[^}]*--count-badge-lift: 24px;/);
+    // The pill keeps its place: 20 px tall, 4 px in from the art's bottom-left.
+    expect(styles).toMatch(/\.in-deck[^{]* \{ position: absolute; bottom: 4px; left: 4px;[^}]*height: 20px;/);
+    expect(el.querySelector('.badge')!.classList).not.toContain('bump');
+
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 2 });
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(text(el.querySelector('.art .badge'))).toBe('×2');
+    expect(el.querySelector('.art .badge')!.classList).toContain('bump');
+
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 0, ownership: 'Own 6 · 0 in deck' });
+    fixture.detectChanges();
+    expect(el.querySelector('app-count-badge')).toBeNull();
+    expect(el.querySelector('.in-deck')).toBeNull();
+  });
 });
