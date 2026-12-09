@@ -136,6 +136,7 @@ RJ: "092. All keywords can be used. Empowered basically just "empowers a cards a
 - **Read as decision 1 = (a2), tier 1 + tier 2** (the orchestrator's reading of "All keywords can be used", *default, proposed* until RJ accepts the ADR): every keyword gets the reminder text Riot prints for it, the card's own first, otherwise another card's (tier 2).
 - **Empowered:** RJ's sentence is **his own description**, not text provided by the Riot API, so under "Your App may only use Riftbound assets (including cards) provided by the Riot API" it is recorded here as RJ's description only and is **not** shown as a Riot definition. How Empowered is shown (hidden like any keyword with no reminder, per SPEC-011 RJ-1's spec default, or shown as an unlabelled note in RJ's words) is *default, proposed*: hidden; asked in H-1019.
 - **Not answered yet:** decision 2 (ask Riot about tier 2) and decision 5 (RJ-1, hide or "No definition yet" chip), both in H-1019 with the formal accept. Decisions 3 (relax SPEC-011 KW-004, KW-031; ADR-0005 #4 note) follow from (a2) and are written into SPEC-011 as *default, proposed* (H-1000); decision 4 does not apply.
+- **RJ, chat, 2026-12-09 (verbatim), answering H-1019 (2):** "1019 no description needed just keep it blank". Empowered shows no description (no row), as SPEC-011 already gives it. Still open in H-1019: the formal accept (1), asking Riot about tier 2 (3), and RJ-1 in general (4).
 
 ## Consequences
 - **If A:** SPEC-011 KW-003 reads "option A"; KW-011b, KW-015 and KW-060…062 are parked. builder may build the engine
