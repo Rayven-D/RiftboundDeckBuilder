@@ -196,3 +196,15 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-948 | builder | opus | FAIL | try 1 | pins | L-001 |
 | 2026-12-09 | H-948 | builder | sonnet | PASS | try 2 | — | L-001 |
 | 2026-12-09 | H-952 | orchestrator | sonnet | PASS | try 1 | — | L-001 |
+| 2026-12-09 | H-970 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-971 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-972 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-973 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-974 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-975 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-976 | spec-writer | opus | FAIL | try 1 | over-claim, docs | L-011 |
+| 2026-12-09 | H-977 | ui-engineer | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-978 | builder | opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-09 | H-979 | spec-writer | opus | FAIL | try 1 | pins, docs | L-001 |
+| 2026-12-09 | H-980 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-09 | H-982 | builder | opus | PASS | try 1 | — | — |
