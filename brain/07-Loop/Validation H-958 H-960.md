@@ -95,3 +95,26 @@ Retry 3 of H-958 with H-963 (retry 2), H-964 (retry 1) and H-986 (commit 8885f4a
 | H-964 Accept | PASS | Every clause of (b) and (c) has a source; fill-as-primary *default, proposed* in label, Summary and Open question (1). |
 | H-986 Accept | PASS | Summary and Open questions match IMP-081's label (above); pins moved. |
 | Code / tests | SKIPPED | No code changed since retry 2 (`git diff e0b7e4b..HEAD --stat`: brain only). |
+
+## Retry 4
+
+Retry 4 of H-958 with H-963 (retry 3) and H-987 (commit 742b07c, spec text only; compared with bbce75a). 13 files under `brain/` changed; nothing under `web/`, `services/` or `data/`, so V-008 was not rerun (2729 pass at retry 2).
+
+2026-12-09 · H-958 (retry 4) · FAIL · L-001, L-011, V-009, H-958 Accept · COPY-030 (f) "many-decks" default vs RJ's "any decks"; SPEC-015 Summary Open line; COPY-067 (b) `id` tie-break; Spec Index SPEC-015 0.4 / SPEC-003 0.21 cells (H-988)
+2026-12-09 · H-963 (retry 3) · FAIL · L-011 · COPY-067 (b) "then `id`" unlabelled; COPY-030 (f) disagrees with COPY-067 (b) (H-988)
+2026-12-09 · H-987 · FAIL · L-011, L-001, V-009 · Summary bullet and SPEC-016 Open line fixed, but its new COPY-030 source marks "many-decks" *default, proposed* (H-988)
+
+| Check | Result | Detail |
+|---|---|---|
+| L-011 SPEC-015 Summary COPY-060…067 bullet | PASS | Clause by clause vs COPY-067's source: "unlocked" (RJ's locked-deck sentence), "short of a card it needs", "any free copy" (RJ), writable and "added"/"quantity rose" marked default; `createdAt` order and "filled as far as it can before the next" ("Created first" option text; (d) not labelled default, consistent); "only takes" default; Ask first and the skip RJ; nothing short, the Fill button and Undo default. RJ quotes verbatim ("ccards" untouched). |
+| L-011 COPY-030 (f) source (changed in H-987) | **FAIL** | New text: "the take-only, **many-decks**, added-cards-only and writable-only details of (f) are *default, proposed*". "Many decks" is RJ's request ("auto update **any decks** that is needing that card"); COPY-067 (b) and the SPEC-015 Summary give every short deck to RJ, and no Open question lists "many decks" (grep "many deck": only COPY-030). Same clause, two sources. Row H-988. |
+| L-011 COPY-067 (b) | **FAIL** | "sorted by `createdAt` ascending, **then `id`**": the tie-break is not in RJ's words ("Oldest deck by creation date gets filled first."), not in the source's default list, and in no Open question (19 to 25). Retries 1 to 3 missed it. Row H-988. |
+| L-011 SPEC-015 Summary "Open:" line | **FAIL** | "RJ answered Open questions 3 to 18 ... Unconfirmed: the details marked *default, proposed* in COPY-009 and COPY-035, and other tags that no Open question covered." It leaves out Open questions 19 to 23 and 25 (*default, proposed*, not asked of RJ), the same fault H-987 fixed in SPEC-016's Open line. Row H-988. |
+| L-011 Spec Index rows | **FAIL** | SPEC-015 cell 0.4: "(... RJ 2026-12-09, chat ...): new COPY-067 import fill (unlocked, **writable** decks short of a card **the import added** ..., **take only**); ... new 19 to 24 (*default, proposed*)": default clauses under RJ, and 24 is RJ's words (the spec's own 0.4 changelog says "19 to 23 *default, proposed*; 24 records RJ's words"). SPEC-003 cell 0.21: "(RJ 2026-12-09, chat ...): New IMP-081 (the **"Fill your decks?"** step, accept or skip, **one write**, **plan-changed line**)": title, one write and re-check are *default, proposed* in IMP-081. The 0.4.3 / 0.21.4 cells are fine. Row H-988. |
+| L-011 SPEC-003 Summary, IMP-081, Open questions | PASS | Unchanged rules; Summary bullet keeps only the request, "any free copy", "Created first", "Ask first" with the skip and the locked sentence under RJ. NOTE (not filed, as retry 3): "a skip commits as before, copies in Card Inbox" reads as default in the Summary while IMP-081 (c) and SPEC-015's Summary give it to RJ's skip (under-claim, wording ambiguous). |
+| L-011 SPEC-016 | PASS | "**Open:**" line names Open question 18 (*default, proposed*); WISH-072 label and Open question 18 agree; WISH-070…077 Summary bullet does not mention the fill. |
+| L-011 SPEC-005 | PASS | 0.35.2 changes only ACs 59 and 62 ("whose fill the user skipped"); no RJ credit for the fill. |
+| L-001 pins | PASS | Spec Index SPEC-003 0.21.4, SPEC-015 0.4.3, SPEC-016 0.1.17 match frontmatter. Every live Depends-on line and `pins:` reads 0.21.4 / 0.4.3 / 0.1.17 (Accounts and Sync, Collection Import, Deck Import, Friends and Visibility, Home Page, My Collection, Physical Copies and Folders, Test Data, Trades, Wishlist, Your Decks Ownership View); lower numbers left are history text (Test Data "0.15 (pin-only, H-197)", "SPEC-016 0.1.4 to now"; SPEC-005 "SPEC-015 v0.1.1, SPEC-016 v0.1 (v0.24 ...)") and superseded Shared Cards and Lock-in. |
+| V-009 | PASS | 13 changed files, `git ls-files --eol` i/lf w/crlf for all; wikilinks in added lines resolve; requirement IDs and Given/When/Then kept. |
+| H-987 Accept | FAIL | Summary clause by clause: met; SPEC-016 Open line: met; RJ words unchanged; pins moved. But the patch's new COPY-030 source text puts a clause of RJ's request under *default, proposed* (above). |
+| Code / tests | SKIPPED | No code changed since retry 2 (`git diff bbce75a..HEAD --stat`: brain only). |
