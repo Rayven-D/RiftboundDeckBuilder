@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.60
+version: 1.61
 ---
 # API Contracts
 
@@ -937,7 +937,7 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.3.0, ADR-0008 option A2; H-1001)
+## Keyword explanations engine (SPEC-011 0.3.1, ADR-0008 option A2; H-1001, H-1026)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
 `ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, template, cardCount, sourceCardKey,
@@ -948,8 +948,10 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
 - `parseKeyword(raw)` / `keywordKey(term)`: unchanged (KW-032/033).
 - `textKeywords(text)` → `{ raw, keywordId, value, reminder | null }[]` in text order (KW-004): a term is a bracket
   starting with a letter, 2+ chars. Direct reminder: after `]` an optional `.`, cost tokens (bracketed 1 to 3 chars that
-  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one):
-  the first `(` after the term on the same line, preceded by `. `, balanced, with no other term in between. Terms inside
+  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one),
+  only for a term that opens an ability (`[>]` or ` — ` right after its `]`; a value inside the term, `[Level 6]`, is part
+  of it; 0.3.1): the first `(` after the term on the same line, preceded by `. `, balanced, with no other term in
+  between, and not taken by another term (a parenthesis belongs to one term only). Terms inside
   a recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation).
 - `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
   one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
@@ -1655,3 +1657,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
+- v1.61 (2026-12-09, H-1026, SPEC-011 0.3.1): no endpoint or shape change. `textKeywords` takes a trailing reminder only
+  for an ability opener and gives each parenthesis to one term; `KeywordReportRow.wordingCounts` (KW-035 (d)) documented.

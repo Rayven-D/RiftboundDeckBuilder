@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations 0.3.0 (option A2, H-1001), named by requirement ID and acceptance criterion. Real cards
+ * SPEC-011 Keyword Explanations 0.3.1 (option A2, H-1001, H-1026), named by requirement ID and acceptance criterion. Real cards
  * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
  * such, build the cases the live data does not hold.
  */
@@ -164,6 +164,112 @@ describe('SPEC-011 trailing reminders (KW-004 trailing shape, ACs 16 to 16c)', (
   });
 });
 
+describe('SPEC-011 0.3.1: trailing reminders only for ability openers, one term per parenthesis (KW-004, KW-031a)', () => {
+  const realCards = live.cards;
+  const allWordings = (id: string): string[] => {
+    const variants = keywordReport(live).find((r) => r.code === 'keyword-wording-variants' && r.keywordId === id);
+    return [...(variants?.rawStrings ?? []), ...index.entries.filter((e) => e.keywordId === id).map((e) => e.template)];
+  };
+
+  it('KW-004: a term opens an ability when `[>]` or ` — ` follows its `]`; a value inside the term counts as part of it', () => {
+    expect(textKeywords('[Level 6][>] This costs [2] less. (While you have 6+ XP, get the effect.)')[0].reminder).toBe('While you have 6+ XP, get the effect.');
+    expect(textKeywords('[Legion] — Draw 1. (Get the effect if you\'ve played another card this turn.)')[0].reminder).toBe(
+      "Get the effect if you've played another card this turn.",
+    );
+    expect(textKeywords('[Legion] Draw 1. (Get the effect.)')[0].reminder).toBeNull();
+    expect(textKeywords('[Legion]—Draw 1. (Get the effect.)')[0].reminder).toBeNull();
+  });
+
+  it('AC 7 / KW-004 / KW-031: fixture lines "[Stun] a unit. (...)", "[Show Off] a gear. (...)" and "[Add] [1]. (...)" give no row', () => {
+    for (const line of [
+      "[Stun] a unit. (It doesn't deal combat damage this turn.)",
+      '[Show Off] a gear. (As you play me, you may reveal a gear.)',
+      "[Add] [1]. (Abilities that add resources can't be reacted to.)",
+    ]) {
+      expect(textKeywords(line).every((k) => k.reminder === null)).toBe(true);
+      const card = fx(line);
+      expect(cardKeywords(card, buildReminderIndex(snap(card, fx('[Tank] (I must be assigned combat damage first.)'))))).toEqual([]);
+    }
+  });
+
+  it('AC 7 / KW-031 / KW-035 (real snapshot): Akali, Brash and every real [Add] card show no Add row; no add entry; add reported no-reminder-anywhere', () => {
+    const adders = realCards.filter((c) => /\[Add\]/u.test(c.text ?? ''));
+    const trailingShape = adders.filter((c) => /\[Add\][^\n]*\. \(/u.test(c.text ?? ''));
+    expect(adders.some((c) => c.name === 'Akali, Brash')).toBe(true);
+    expect(trailingShape.length).toBe(21);
+    for (const c of adders) expect(rowsOf(c).map((r) => r.keywordId)).not.toContain('add');
+    expect(index.entries.some((e) => e.keywordId === 'add')).toBe(false);
+    expect(keywordReport(live)).toContainEqual(
+      expect.objectContaining({ code: 'keyword-no-reminder', keywordId: 'add', reason: 'no-reminder-anywhere' }),
+    );
+  });
+
+  it('AC 7 (real snapshot): no index entry and no row for stun or show off; Deathknell, Legion and Level still show (ACs 16 to 16b)', () => {
+    for (const id of ['stun', 'show off']) {
+      expect(index.entries.some((e) => e.keywordId === id)).toBe(false);
+      for (const c of realCards) expect(rowsOf(c).map((r) => r.keywordId)).not.toContain(id);
+    }
+    expect(rowsOf(real('Ferrous Forerunner'))).toEqual([expect.objectContaining({ label: 'Deathknell', tier: 1, reminder: 'When I die, get the effect.' })]);
+    expect(rowsOf(real('Dangerous Duo'))).toEqual([
+      expect.objectContaining({ label: 'Legion', tier: 1, reminder: "Get the effect if you've played another card this turn." }),
+    ]);
+    expect(rowsOf(real('Concentrate'))).toEqual([expect.objectContaining({ label: 'Level 6, 11', tier: 1, reminder: 'While you have 6+ XP, get the effect.' })]);
+  });
+
+  it('AC 7 / KW-004 (real snapshot): every Deathknell, Legion and Level line with an ability opener and ". (" keeps its trailing reminder', () => {
+    let taken = 0;
+    let otherTermBetween = 0;
+    for (const c of realCards) {
+      for (const line of (c.text ?? '').split('\n')) {
+        const m = /\[(Deathknell|Legion|Level \d+)\](?:\[>\]| — )(.*?)\. \(/u.exec(line);
+        if (!m) continue;
+        const first = textKeywords(line).find((k) => k.raw === m[1])!;
+        if (/\[\p{L}[^\]]+\]/u.test(m[2])) {
+          otherTermBetween++; // AC 16c / 16d: the parenthesis is another term's or nobody's
+          expect(first.reminder).toBeNull();
+        } else {
+          taken++;
+          expect(first).toEqual(expect.objectContaining({ raw: m[1], reminder: expect.any(String) }));
+        }
+      }
+    }
+    expect(taken).toBe(39); // 21 Deathknell, 9 Legion, 9 Level lines on the 1,108-card snapshot (Sun Disc: `[T]: [Legion] — `)
+    expect(otherTermBetween).toBeGreaterThan(0);
+  });
+
+  it('KW-004: a parenthesis belongs to one term only (fixture)', () => {
+    const ks = textKeywords('[Deathknell][>] [Legion] — Draw 1. (Get the effect if you\'ve played another card this turn.)');
+    expect(ks.map((k) => [k.keywordId, k.reminder])).toEqual([
+      ['deathknell', null],
+      ['legion', "Get the effect if you've played another card this turn."],
+    ]);
+  });
+
+  it('AC 16d: Carrion Dredger, Deathknell is tier 2 from Tasty Faefolk, Deflect is the index wording, and no Deflect text contains "When I die"', () => {
+    const deathknell = index.entries.find((e) => e.keywordId === 'deathknell' && !e.valued)!;
+    const deflect = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+    expect(textKeywords(real('Carrion Dredger').text).find((k) => k.keywordId === 'deflect')!.reminder).toBeNull();
+    const rows = rowsOf(real('Carrion Dredger'));
+    expect(rows.map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([
+      ['Deathknell', 2, deathknell.template, 'Tasty Faefolk'],
+      ['Deflect', 2, deflect.template, deflect.sourceName],
+    ]);
+    expect(rows.filter((r) => r.keywordId === 'deflect').every((r) => !r.reminder.includes('When I die'))).toBe(true);
+  });
+
+  it('AC 16e: on the real snapshot no wording of deflect or mighty contains "When I die"; only the Deathknell entry begins with it', () => {
+    expect(allWordings('deflect').length).toBeGreaterThan(0);
+    for (const id of ['deflect', 'mighty']) for (const w of allWordings(id)) expect(w).not.toContain('When I die');
+    expect(index.entries.filter((e) => e.template.startsWith('When I die')).map((e) => e.keywordId)).toEqual(['deathknell']);
+    // Every other keyword: the one remaining "When I die" wording is Predict's own *direct* reminder on Dramatic Visionary
+    // (`[Predict 2]. (When I die, look at ...)`, AC 16c), which 0.3.1 does not change; it is a wording variant, not the
+    // index wording. Pinned here so a new case shows up.
+    const others = new Set(index.entries.map((e) => e.keywordId).filter((id) => id !== 'deathknell'));
+    const withDie = [...others].flatMap((id) => allWordings(id).filter((w) => w.includes('When I die')).map((w) => [id, w]));
+    expect(withDie).toEqual([['predict', 'When I die, look at the top two cards of your Main Deck. Recycle any of them and put the rest back in any order.']]);
+  });
+});
+
 describe('SPEC-011 the reminder index (KW-010 to KW-014)', () => {
   it('KW-010 / KW-014: derived from the snapshot, with the snapshot date and no hand-written entries', () => {
     expect(index.asOf).toBe('2026-12-07');
@@ -298,8 +404,9 @@ describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
 
   it('AC 17 / KW-034 / KW-036: Baccai Sandspinner, the merged reminder stays with Assault 2 and Deflect is tier 2, in text order', () => {
     const deflect = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+    // 0.3.1: `[Empower] [5]. ... (Pay the cost: ...)` does not open an ability, so Empower takes no trailing reminder;
+    // its only other wordings begin with a cost token (KW-032a), so it has no tier 2 entry and no row.
     expect(rowsOf(real('Baccai Sandspinner')).map((r) => [r.label, r.reminder, r.tier])).toEqual([
-      ['Empower', 'Pay the cost: Empower me. Use only if not Empowered.', 1],
       ['Deflect', deflect.template, 2],
       ['Assault 2', "Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.", 1],
     ]);
@@ -309,7 +416,9 @@ describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
     const legend = real('Eye of Twilight');
     const token = { ...fx(legend.text ?? ''), category: 'token' };
     const strip = (c: KeywordCard) => cardKeywords(c, index).map((r) => [r.label, r.reminder, r.tier]);
-    expect(strip(legend)).toContainEqual(['Tank', 'It must be assigned combat damage first.', 1]);
+    // 0.3.1: `[Tank]` sits mid-sentence after `[Action][>] [T]: Give a friendly unit`, so it takes no trailing reminder.
+    const tank = index.entries.find((e) => e.keywordId === 'tank' && !e.valued)!;
+    expect(strip(legend)).toContainEqual(['Tank', tank.template, 2]);
     expect(strip(token)).toEqual(strip(legend));
   });
 });

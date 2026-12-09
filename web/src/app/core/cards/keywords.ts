@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.3.0, ADR-0008 option A2): keywords and their definitions come from the reminder
+ * SPEC-011 Keyword Explanations (0.3.1, ADR-0008 option A2): keywords and their definitions come from the reminder
  * text Riot prints in the card `text` (KW-002, KW-003). Tier 1 is the card's own reminder; tier 2 is the reminder
  * index's canonical wording for a keyword the card prints bare (KW-012, KW-013). The index is derived from the card
  * snapshot (KW-010; in the app: once, when the snapshot loads, see `KEYWORD_INDEX`), never from a hand-written file.
@@ -182,14 +182,24 @@ function directParen(text: string, from: number): number {
   return text[i] === '(' ? i : -1;
 }
 
+/** KW-004 (0.3.1): a term opens an ability when `[>]` or ` — ` comes right after its `]`. */
+const opensAbility = (text: string, end: number) => text.startsWith('[>]', end) || text.startsWith(' — ', end);
+
 /**
  * KW-004: every bracketed term in `text`, in order, with its reminder (direct, else trailing, else null). Terms inside
  * a recognised reminder are part of that explanation, not keywords of the card, and are skipped (builder's choice,
- * H-1001). Symbol tokens are never terms.
+ * H-1001). Symbol tokens are never terms. A trailing reminder is taken only by a term that opens an ability, and a
+ * parenthesis belongs to one term only (0.3.1).
  */
 export function textKeywords(text: string | null | undefined): TextKeyword[] {
   if (typeof text !== 'string' || !text) return [];
   const all = brackets(text).filter((b) => isTerm(b.inner));
+  /** Parentheses already taken: every term's direct reminder, then each trailing one as it is taken. */
+  const taken = new Set<number>();
+  for (const b of all) {
+    const open = directParen(text, b.end);
+    if (open >= 0) taken.add(open);
+  }
   const out: TextKeyword[] = [];
   /** End of the last recognised reminder: terms before it, inside it, are skipped. */
   let insideUntil = -1;
@@ -206,16 +216,18 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
         reminder = text.slice(open + 1, close);
         insideUntil = close;
       }
-    } else {
-      // Trailing shape: the first `(` after the term on the same line, after ". ", balanced, no other term between.
+    } else if (opensAbility(text, b.end)) {
+      // Trailing shape: the first `(` after the term on the same line, after ". ", balanced, no other term between,
+      // not taken by another term.
       const lineEnd = text.indexOf('\n', b.end) < 0 ? text.length : text.indexOf('\n', b.end);
       const first = text.indexOf('(', b.end);
       const next = all[n + 1];
-      if (first >= 0 && first < lineEnd && text.slice(first - 2, first) === '. ' && !(next && next.start < first)) {
+      if (first >= 0 && first < lineEnd && !taken.has(first) && text.slice(first - 2, first) === '. ' && !(next && next.start < first)) {
         const close = closingParen(text, first);
         if (close >= 0 && close < lineEnd) {
           reminder = text.slice(first + 1, close);
           insideUntil = close;
+          taken.add(first);
         }
       }
     }
