@@ -20,10 +20,8 @@ Then open `http://localhost:3000/api/health`. The web app does **not** call this
 committed snapshot `data/cards.json` as a lazy chunk of its build (ADR-0013), so the server is for local
 use and tests only and is not hosted. The ingest rewrites `data/cards.json` (a tracked file): commit it
 only after a live ingest. `npm run ingest:fixture` writes to `data/samples/fixture/out/` instead, so it never
-touches the committed snapshot. The Angular dev server (`npm start` in `web/`) still proxies
-`/api` to this server (`web/proxy.conf.json`), so `http://localhost:4200/api/health` works too. If you change `PORT` in
-`.env`, update the proxy `target`. CORS still allows `http://localhost:4200` when `NODE_ENV` is
-`development` (the default), for direct calls.
+touches the committed snapshot. The Angular dev server no longer proxies `/api` (removed in H-949). CORS still
+allows `http://localhost:4200` when `NODE_ENV` is `development` (the default), for direct calls.
 
 ### How the config finds `.env`
 Every script runs `node --env-file-if-exists=../.env ...`. npm always runs scripts from

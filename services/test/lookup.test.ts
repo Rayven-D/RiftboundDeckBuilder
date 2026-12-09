@@ -13,7 +13,7 @@ describe('CARD-036 lookupPrinting (live-shape fixture)', () => {
     expect(index.lookupPrinting(set, num)).toEqual({ status: 'found', cardKey: 'yasuo windrider', printingIds: ['OGN-205/298', 'OGN-205a/298'] });
   });
 
-  it('suffix narrows, cardKey unchanged', () => {
+  it('CARD-036/043: a suffix narrows the printings; the cardKey is unchanged', () => {
     expect(index.lookupPublicCode('OGN-205a/298')).toEqual({ status: 'found', cardKey: 'yasuo windrider', printingIds: ['OGN-205a/298', 'OGN-205/298'] });
     expect(index.lookupPublicCode('OGN-310*/298')).toEqual({ status: 'found', cardKey: 'the boss', printingIds: ['OGN-310*/298', 'OGN-310/298'] });
   });

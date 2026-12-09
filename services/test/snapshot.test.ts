@@ -1,0 +1,48 @@
+// SPEC-001 0.5 AC 18 on the committed snapshot data/cards.json (ADR-0013): no network, no ingest run.
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseDecklistNote } from '../src/domain/decklist.ts';
+import { CardIndex } from '../src/domain/lookup.ts';
+import type { CardSnapshot, VariantKind } from '../src/domain/types.ts';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const snapshot = JSON.parse(readFileSync(path.join(ROOT, 'data', 'cards.json'), 'utf8')) as CardSnapshot;
+const DECKLISTS = path.join(ROOT, 'brain', '01-Research', 'Decklists');
+
+describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () => {
+  it('AC18 CARD-060/062: 6 sets, 1,415 printings, 1,108 cards from the 2026-12-08 payload', () => {
+    expect(snapshot.schemaVersion).toBe('0.3');
+    expect(snapshot.source.apiVersion).toBe('1.5.21');
+    expect(snapshot.catalogVersion).toBe('0.3+2026-12-07T17:46:38.192749+00:00');
+    expect(snapshot.sets.map((s) => s.code)).toEqual(['OGN', 'OGS', 'RAD', 'SFD', 'UNL', 'VEN']);
+    expect(snapshot.printings).toHaveLength(1415);
+    expect(snapshot.cards).toHaveLength(1108);
+    expect(snapshot.sets.reduce((n, s) => n + s.printingCount, 0)).toBe(1415);
+  });
+
+  it('AC18 CARD-036: 0 collector collisions (no set + collector key shared by two cards)', () => {
+    const byCollector = new Map<string, Set<string>>();
+    for (const p of snapshot.printings) {
+      const k = `${p.setCode}|${p.collector.key}`;
+      byCollector.set(k, (byCollector.get(k) ?? new Set()).add(p.cardKey));
+    }
+    expect([...byCollector].filter(([, keys]) => keys.size > 1)).toEqual([]);
+  });
+
+  it('AC18 CARD-045: variant counts 154 overnumbered, 11 special-alt, 126 alt-art, 0 ultimate, 1,124 base, 0 unknown', () => {
+    const counts: Partial<Record<VariantKind, number>> = {};
+    for (const p of snapshot.printings) counts[p.variant.kind] = (counts[p.variant.kind] ?? 0) + 1;
+    expect(counts).toEqual({ base: 1124, 'alt-art': 126, overnumbered: 154, 'special-alt': 11 });
+    expect(snapshot.variantRulesVersion).toBe('1');
+  });
+
+  it('AC18 CARD-035 V-003: every card name in the decklist notes resolves to exactly one card', () => {
+    const index = new CardIndex(snapshot);
+    const files = readdirSync(DECKLISTS).filter((f) => f.endsWith('.md'));
+    expect(files.length).toBeGreaterThan(0);
+    const names = new Set(files.flatMap((f) => parseDecklistNote(readFileSync(path.join(DECKLISTS, f), 'utf8')).map((e) => e.name)));
+    expect([...names].filter((n) => index.lookupName(n).status !== 'found')).toEqual([]);
+  });
+});

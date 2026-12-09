@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.58
+version: 1.59
 ---
 # API Contracts
 
@@ -22,11 +22,9 @@ on the live payload carries microseconds and a `+00:00` offset (`0.3+2026-12-07T
 - **Base URL: `/api` in every environment** (H-055). The web app's `API_BASE_URL` token is `/api`
   in both `environment.ts` and `environment.development.ts`; callers build `${base}/health` and
   never hard-code a host.
-  - **Dev:** `ng serve` proxies `/api` to the services server at `http://localhost:3000`
-    (`web/proxy.conf.json`, wired as `proxyConfig` in `web/angular.json` serve options). Run
-    `npm run dev` in `services/` and `npm start` in `web/`, then `http://localhost:4200/api/health`
-    reaches the API. If you change `PORT` in `.env`, change the proxy `target` to match. The API
-    itself is also directly reachable at `http://localhost:3000/api` (CORS below).
+  - **Dev:** the API runs at `http://localhost:3000/api` (`npm run dev` in `services/`; CORS below). The `ng serve`
+    proxy (`web/proxy.conf.json`) was removed in H-949 (2026-12-08): the web app reads the bundled snapshot and
+    calls no `/api` (ADR-0013).
   - **Production: API hosting is pending [[ADR-0004 Hosting (Deferred)]].** Until then
     `firebase.json` has no API target: its only rewrite is the SPA fallback
     `"source": "!/api{,/**}"` → `/index.html`, so `/api` and `/api/**` return Hosting's `404`
@@ -1623,3 +1621,5 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `championTagUnresolved`, `championTagMismatches`, `variantCounts` (replaces `unknownVariantCount`). Name lookup step 3 (CARD-039) in
   `GET /api/cards/:cardKey` and in the browser `nameLookup` (with `legendAliases`) that collection and deck import use. Ingest:
   `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
+- v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
+  `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.

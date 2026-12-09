@@ -45,7 +45,7 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(Object.fromEntries(snapshot.sets.map((s) => [s.code, s.setOrder]))).toEqual({ OGN: 0, OGS: 1, RAD: 2, SFD: 3, UNL: 4, VEN: 5 });
   });
 
-  it('AC3 CARD-010/011/012/018/045: base and alt art of Yasuo, Windrider', () => {
+  it('AC3 CARD-010/011/012/013/016/018/045: base and alt art of Yasuo, Windrider are one card; the default is the base', () => {
     const c = card('yasuo windrider');
     expect(c).toMatchObject({ name: 'Yasuo, Windrider', riotName: 'Yasuo', subtitle: 'Windrider', isChampionUnit: true, defaultPrintingId: 'OGN-205/298' });
     expect(c.printingIds).toEqual(['OGN-205/298', 'OGN-205a/298']);
@@ -55,7 +55,7 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(printing('OGN-205a/298').extra['collectorNumber']).toBe(205);
   });
 
-  it('AC4 CARD-027/040/070: the * Legend printing of The Boss', () => {
+  it('AC4 CARD-016/027/040/070: the * Legend printing of The Boss; default OGN-269/298', () => {
     const c = card('the boss');
     expect(c.isSignature).toBe(false);
     expect(c.category).toBe('legend');
@@ -177,6 +177,31 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(card('dr mundo expert').championTag).toBe('dr.mundo');
     // Unresolved only where the fixture has no unit of the champion (Sett, Ahri, Annie, Ezreal, Azir).
     expect(report.championTagUnresolved).toEqual(['OGN-269/298', 'OGN-303/298', 'OGN-310*/298', 'OGN-310/298', 'OGS-017/024', 'SFD-200/221', 'VEN-190*/166']);
+  });
+
+  it('CARD-006/029: isPreview is null on every card (no preview flag in the payload)', () => {
+    expect(snapshot.cards.every((c) => c.isPreview === null)).toBe(true);
+    expect(report.nullCounts.isPreview).toBe(snapshot.cards.length);
+  });
+
+  it('CARD-013: every printing references its card by cardKey, and owning any printing counts for that card', () => {
+    const byKey = new Map(snapshot.cards.map((c) => [c.cardKey, c]));
+    for (const p of snapshot.printings) expect(byKey.get(p.cardKey)?.printingIds).toContain(p.printingId);
+    expect(new Set(card('calm rune').printingIds.map((id) => printing(id).cardKey))).toEqual(new Set(['calm rune']));
+  });
+
+  it('CARD-016: defaultPrintingId is the first base printing in printingSortKey order, else the first printing', () => {
+    for (const c of snapshot.cards) {
+      const base = c.printingIds.find((id) => printing(id).variant.kind === 'base');
+      expect(c.defaultPrintingId).toBe(base ?? c.printingIds[0]);
+    }
+    expect(card('daughter of the void').defaultPrintingId).toBe('OGN-247/298');
+  });
+
+  it('CARD-043: variant.kind never changes cardKey (same cardKeys with no variant rules at all)', () => {
+    const noRules = normalize(fixture(), { variantRules: { version: '0', rules: [] } }).snapshot;
+    expect(noRules.printings.map((p) => [p.printingId, p.cardKey])).toEqual(snapshot.printings.map((p) => [p.printingId, p.cardKey]));
+    expect(new Set(card('the boss').printingIds.map((id) => printing(id).variant.kind))).toEqual(new Set(['base', 'overnumbered']));
   });
 
   it('CARD-010/011: publicCode = id, no set-id or public-code mismatch on live entries', () => {
