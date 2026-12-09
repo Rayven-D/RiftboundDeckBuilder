@@ -1,0 +1,29 @@
+---
+tags: [loop, validation]
+date: 2026-12-09
+items: [H-092, H-1018, H-1003, H-1000, H-1001, H-1020]
+---
+# Validation RJ answers 2026-12-09 part 2
+
+Branch `claude/rj-answers-2026-12-09-8323e9` (HEAD 0c2d4f6). New since the last push: `git diff 13d583b..HEAD`; whole branch: `git diff 3d350ef...HEAD` (84 files). Lessons applied: L-001, L-002, L-003, L-007, L-011, L-014 (no Impacts list in SPEC-011 or SPEC-014; n/a), L-016, L-019. L-017, L-018, L-020 not in scope.
+
+2026-12-09 · H-092 H-1018 H-1003 H-1000 H-1001 H-1020 · FAIL · checks run: V-008 web (lint pass; prod build pass; unit 186 files / 2893 tests pass, no NG0 or unhandled errors; Playwright 212 pass / 1 skipped; emulator .emu.ts with JDK 21: 7 pass), L-016 real-data browser probe (own Playwright script on `ng serve`, real `data/cards.json` seeded through the app stores, 1440 and 390: Carrion Dredger, Akali Brash, Concentrate, Akali Deadly Weapon; 0 `/api` requests), `npm run report:keywords` on the real snapshot, V-009 (wikilinks in the 20 changed brain notes resolve), V-010 (no meta wording in the web/src diff), V-012 (no `RGAPI-` outside brain), L-001 / L-019 scripted pin and paren scan of every live spec (current pins all SPEC-001 0.6.5, SPEC-007 0.26.3, SPEC-011 0.3.0, SPEC-014 0.4.20; older numbers found only in history text; no unbalanced Depends-on line), L-007 scripted grep of SPEC-011 MUST IDs and ACs, L-011 clause by clause on SPEC-011, SPEC-014 SEARCH-016 / SEARCH-017, SPEC-001 CARD-058 (d2), ADR-0008, Spec Index cells · failures:
+- spec-drift: SPEC-011 says a bare `[Add]` is never a keyword (Summary, KW-031, KW-031a, AC 7, Out of scope), but KW-004's trailing rule indexes `add` from 21 real cards; Akali, Brash shows an "Add" row ("Abilities that add resources can't be reacted to.", source Seal of Rage) at 1440 and 390 → H-1022
+- spec-drift: KW-004 trailing rule gives Carrion Dredger's inner `[Deflect]` the whole parenthesis ("When I die, get the effect. Opponents must pay [A] ..."); no AC covers it; the same leak adds "When I die ..." wordings to `deflect` and `mighty` → H-1023
+- docs: SPEC-011 `KeywordReportRow` has no field for KW-035 (d) card counts per wording; builder added optional `wordingCounts` (API Contracts) → H-1024
+- traceability (L-007): KW-060 (MUST, testable) has no test whose title names it → H-1025
+
+## Per item
+- **H-092 PASS.** ADR-0008 "RJ's answer, 2026-12-09" quotes RJ verbatim; status stays `proposed`; Empowered sentence recorded as RJ's description, not Riot text, display *default, proposed* (hidden); open points in H-1019 (needs-RJ); Decision Log cell carries RJ's words and "formal accept pending H-1019".
+- **H-1018 PASS.** SPEC-014 0.4.20: SEARCH-016 requirement, source column, Summary bullet, AC 20 header and Open question 13 name the same three RJ things; "one shared function" is Open question 13 (n); the rules-text union is RJ's in (f), AC 20 (20h) and Open question 13; RJ's quote unchanged; Spec Index cell matches.
+- **H-1003 PASS.** SEARCH-017 (1) to (4) are RJ's, (a) to (e) *default, proposed* and all in Open question 14; AC 21 header splits 21a, 21b, first clause of 21c (RJ) from the rest (default); CARD-058 (d2) and Open question 26 record the answer and keep "Masteryi" in rule-check messages as *default, proposed*; H-1021 filed (needs-RJ). Note: SEARCH-017 (1) lists the five hosts inside RJ's clause and (e) then calls the list default; readable, not filed.
+- **H-1000 FAIL (H-1022, H-1023, H-1024).** L-011 labels on SPEC-011 pass (RJ's two things; A2 reading, trailing rule, every other clause *default, proposed* and in Open question 3 (a) to (p)); pins and Spec Index current. The builder's three flags were judged: all three are spec gaps, not code bugs (code matches KW-004 / KW-031a as written). Note: the Summary's "(1) every keyword can be used, that is, explained in the app" adds a gloss to RJ's words; the A2 reading itself is marked default.
+- **H-1001 FAIL (H-1025; built work blocked further by H-1022 / H-1023).** All SPEC-011 ACs 1 to 24 (incl. 16a to 16c) are named in `keywords.spec.ts`, `card-dialog-keywords.spec.ts`, `keyword-explanations.e2e.ts`; real-data dialog at 1440 and 390 shows AC 1 / 4 / 6 / 16b as specified (Empowered hidden, RJ's sentence nowhere, source line "as of Dec 7, 2026"). AC 7 is tested only on a fixture snapshot; on the real snapshot it does not hold (H-1022). Note: in the probe's first dialog at 390 the Keywords rows rendered a moment after the heading became visible (row count 0 when read at once, 2 in the screenshot taken after scrolling); not filed.
+- **H-1020 PASS.** No `ctag` / `ctags` / Champion tag / Card tags group in `web/src` (non-test); `championTag` kept as data and read by LEGAL-004 / LEGAL-007; "master yi" tests per host in `card-tag.spec.ts` (editor, Collection, Wishlist page and add, both trade pickers, friend collection) and on the real snapshot in `card-tag-search.e2e.ts`; old `ctag=` / `ctags=` ignored silently (unit and e2e; the keys are also dropped from the URL, which the spec allows). Notes: AC 21c's "trade bait" clause and AC 21e's "LEGAL-004 and LEGAL-007 still read it" have no test named by the AC (no user-tag filter exists; LEGAL tests are named CARD-058 AC 20), as noted for H-999 before.
+
+## L-007 scripted grep (test titles, SPEC-011)
+- MUST (31): unnamed KW-001 (spec pointer, process-only), KW-030a (Blocked: no field live), KW-060 (testable → H-1025); KW-011 and KW-033a only through ranged titles "KW-010 to KW-014" and "KW-030 to KW-036".
+- ACs 1 to 24, 16a, 16b, 16c: all named.
+
+## Real-data probe (L-016)
+Screenshots (temporary): `C:\Users\Rayven\AppData\Local\Temp\claude\s\979156739571\scratchpad\probe\` (1440-*.png, 390-*.png). Rows seen: Carrion Dredger: Deathknell (tier 2, Tasty Faefolk), Deflect (tier 1, the Deathknell parenthesis); Akali, Brash: Add (Seal of Rage); Concentrate: "Level 6, 11", "While you have 6+ XP, get the effect."; Akali, Deadly Weapon: Empower only.
