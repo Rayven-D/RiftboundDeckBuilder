@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -39,6 +40,7 @@ import {
   carryReviewAnswers,
 } from './deck-import';
 import { DECK_REVIEW_STATUS_ID, DeckReview } from './deck-review';
+import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from './fill-step';
 import {
   ParseResult,
   SECTION_LABELS,
@@ -170,6 +172,59 @@ export function hasFiles(event: DragEvent): boolean {
           (click)="saveDeck(d)"
         >
           {{ busy() ? words.saving : words.saveDeck }}
+        </button>
+      </mat-dialog-actions>
+    } @else if (fill(); as f) {
+      <!-- SPEC-003 IMP-081 / H-959 brief: "Fill your decks?" after the review (and a Replace's confirmations). -->
+      <mat-dialog-content class="cards-review-content fill-content">
+        <h3 class="step-heading review-heading fill-heading" id="fill-heading" tabindex="-1">{{ fillWords.title }}</h3>
+        <p class="lede fill-lede">{{ fillWords.lede }}</p>
+        <p class="totals fill-total"><strong>{{ f.step.total }}</strong></p>
+        <div role="status" class="fill-status">
+          @if (f.note.changed) {
+            <p class="fill-changed"><app-icon name="warning" /><span>{{ fillWords.changed }}</span></p>
+          }
+        </div>
+        <ul class="fill-decks" aria-labelledby="fill-heading">
+          @for (g of f.step.groups; track g.deckId) {
+            <li class="fill-deck">
+              <h4 class="fill-deck-name">{{ g.deckName }}</h4>
+              <ul class="fill-rows">
+                @for (row of g.rows; track $index) {
+                  <li>{{ row }}</li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+        @if (f.note.error; as err) {
+          <p class="error commit-error" role="alert"><app-icon name="error" />{{ err }}</p>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end" class="fill-actions">
+        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+          {{ fillWords.back }}
+        </button>
+        <button matButton type="button" mat-dialog-close [disabled]="busy()" disabledInteractive>{{ fillWords.cancel }}</button>
+        <button
+          matButton="outlined"
+          type="button"
+          class="commit fill-skip"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="answerFill('skip')"
+        >
+          {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip[f.step.mode] }}
+        </button>
+        <button
+          matButton="filled"
+          type="button"
+          class="commit fill-accept"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="answerFill('fill')"
+        >
+          {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill[f.step.mode] }}
         </button>
       </mat-dialog-actions>
     } @else if (review(); as r) {
@@ -403,6 +458,13 @@ export function hasFiles(event: DragEvent): boolean {
 })
 export class ImportDialog {
   protected readonly data = inject<ImportDialogData>(MAT_DIALOG_DATA);
+  protected readonly fillWords = FILL_TEXT;
+  /** SPEC-003 IMP-081: the "Fill your decks?" step while the committer waits for the answer. */
+  protected readonly fill = signal<{ readonly step: FillStep; readonly note: FillNote } | null>(null);
+  /** Which fill action was pressed (it shows "Saving…"). */
+  protected readonly fillPressed = signal<FillAnswer | null>(null);
+  private fillAnswer: ((a: FillAnswer) => void) | null = null;
+  private destroyed = false;
   private readonly dialogRef = inject<MatDialogRef<ImportDialog, ImportDialogResult>>(MatDialogRef);
   protected readonly words = REVIEW_TEXT;
   protected readonly maxIssues = MAX_ISSUES_SHOWN;
@@ -472,6 +534,11 @@ export class ImportDialog {
     this.dialogRef.addPanelClass('import-deck-panel');
     if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
+    // IMP-081 (c): Cancel, Escape, phone Back or the close button on the fill step write nothing.
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.fillAnswer?.('cancel');
+    });
   }
 
   protected onBeforeInput(event: Event): void {
@@ -660,11 +727,59 @@ export class ImportDialog {
     try {
       // H-272: the picked lines count (IMP-027); unpicked ones stay out.
       const prepared: PreparedOk = { ...r, resolved: applyPicks(r.resolved, this.picks()) };
-      const out = await committer.commit(prepared, mode, { confirmed: () => this.busy.set(true) });
+      const out = await committer.commit(prepared, mode, {
+        confirmed: () => this.busy.set(true),
+        askFill: (step, note) => this.askFill(step, note),
+      });
       if (out.status === 'written') this.dialogRef.close('committed');
       else if (out.status === 'error') this.submitError.set(out.message);
+      if (out.status !== 'written' && this.fill()) this.leaveFill();
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * IMP-081: shows the fill step (or shows it again with "Your decks changed" or a write error) and resolves with the
+   * user's answer. The heading takes focus when the step opens or its plan is shown again (H-959 §4); an error is
+   * scrolled into view.
+   */
+  private askFill(step: FillStep, note: FillNote): Promise<FillAnswer> {
+    this.fillAnswer?.('cancel');
+    this.fill.set({ step, note });
+    this.fillPressed.set(null);
+    this.busy.set(false);
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        if (note.error) root.querySelector<HTMLElement>('.fill-content .commit-error')?.scrollIntoView?.({ block: 'nearest' });
+        else root.querySelector<HTMLElement>('.fill-heading')?.focus();
+      },
+      { injector: this.injector },
+    );
+    return new Promise<FillAnswer>((resolve) => (this.fillAnswer = resolve));
+  }
+
+  /** The fill step's actions: fill or skip write ("Saving…" on the pressed one); Back writes nothing. */
+  protected answerFill(answer: FillAnswer): void {
+    if (this.busy() || !this.fillAnswer) return;
+    const resolve = this.fillAnswer;
+    this.fillAnswer = null;
+    if (answer === 'back') this.leaveFill();
+    else {
+      this.fillPressed.set(answer);
+      this.busy.set(true);
+    }
+    resolve(answer);
+  }
+
+  /** Back on the review step (Add) or under a Replace's confirmation: the review keeps the text and picks. */
+  private leaveFill(): void {
+    this.fill.set(null);
+    this.fillPressed.set(null);
+    if (this.destroyed) return;
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), {
+      injector: this.injector,
+    });
   }
 }

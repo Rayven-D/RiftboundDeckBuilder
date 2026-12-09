@@ -385,6 +385,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 - **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
 - **`computePlaces(input: PlacesInput): PlacesView`** (COPY-003, 040, 070…081, 103, 107): Card Inbox (`none`) = owned − placements; rows Card Inbox → folders (folder order) → decks (Decks list order); `byDeck[D].cards[k]` = `DeckHolding` (need, held, heldExcluded, missing, extra, heldByCopyKey, availableTo, otherDecks). Builder additions to the spec shape: `PlacesInput.catalog` may be null (take order then by `printingId`), `readOnlyDeckIds`, `locks` null = unreadable; `PlacesView.locksIgnored`; `DeckPlaces.lockedAt`.
 - **`autoFill(input, deckId, only?): AutoFillResult`** (COPY-030…036): release (excluded copies, then extras in reverse take order) to Card Inbox, then take free copies Card Inbox → deck-allowed folders; within a place `u` → base → other printings → missing printings. Nothing for a locked or read-only deck.
+- **`planImportFill(input, addedCardKeys): ImportFillPlan`** (SPEC-015 0.4 COPY-067, H-960): `ImportFillPlan { decks: ImportFillDeck[]; taken }`, `ImportFillDeck { deckId, deckName, moves, taken }`. Pure and deterministic; `input` = the state as the import commit leaves it (collection after the import, after the COPY-061 / 062 removals and COPY-063 re-keys, without the locks they drop). Unlocked, writable decks only (locked and `readOnlyDeckIds` never take), sorted `createdAt` ascending then `id` (`importFillOrder`); each runs COPY-033's take step for the added cards only (shared with `autoFill`), free copies only (never excluded, never from a deck or a folder not used for decks), each deck to the full before the next; never releases. Only decks taking ≥ 1 copy are listed; empty plan = no step. Helpers: `addedCardKeys(before, after)` (cards whose `quantity` rose, WISH-071 rule), `importFillMoves(plan)`.
 - **`applyMoves(state, moves, now)`** → `{ folders | null, decks[] }` (only changed records; decks get `copiesUpdatedAt = now`, `updatedAt` unchanged). **`planUndo(input, moves)`** → `{ moves, partial }` (COPY-035 (d), (e), COPY-023).
 - **`planRemoval(input, after)`** (COPY-061…063) → `{ fromNone, lines, reKeyed }`; `suggestedChoice`, `choiceComplete`, `removalMoves(input, plan, choice)` → `{ moves, unlockedDeckIds }`. Builder reading (*default, proposed*): on a printing change, decks holding the removed copy key re-key to the new one before the step (locked decks first), so they keep their count and lock (AC 11).
 - **`repairPlacements(input)`** / **`repairStored({ collection, folders, decks, locks, now })`** (COPY-065): folders newest first → unlocked decks least recently updated first → locked decks newest lock first; a locked deck that loses copies is unlocked. `repairStored` returns null or the changed records.
@@ -993,6 +994,17 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   confirmation cancelled) stays too. Without a committer the dialog closes with the `ParseResult` (no caller does
   this any more since H-253). v1.24: generic over the review shape `P` and the action's choice `C`; `prepare` also
   gets the text box as parsed (`text`, used by Deck Import for `importRemovedLines`; the collection ignores it).
+  **v0.21 (H-960, SPEC-003 IMP-081):** `CommitHooks.askFill?: AskFill` = `(step: FillStep, note: FillNote) =>
+  Promise<FillAnswer>` (`shared/import/fill-step.ts`): the committer calls it before anything is written when the
+  `planImportFill` plan moves ≥ 1 copy; `FillAnswer` `'fill' | 'skip' | 'back' | 'cancel'`; `FillNote { changed?, error? }`
+  re-shows the step after a plan change (IMP-081 (e)) or a failed write (IMP-081 (d)). Without the hook the commit
+  writes no fill. Back on an Add returns `'cancelled'` (review step); on a Replace it reopens the Replace
+  confirmation (`ImportConfirmData.initialChoice` keeps the removal counts). `fillStep(input, plan, mode)` →
+  `{ mode, plan, groups[{ deckId, deckName, rows }], total }` or null; `FILL_TEXT`, `fillRowText`, `fillSentence(plan)`
+  (IMP-073 deck sentence, " 3 copies went into 2 decks."), `sameFillPlan`. The accepted fill's moves are written with
+  the import in the one `Copies.writeWithCollection` change (COPY-105). `CommitPlaces` gains `fill` and `fillDecks`
+  (`deckCopiesKey` per filled deck): when other places changed since the commit, Undo first takes the fill's copies
+  out of each filled deck whose copies are unchanged (`planUndo`), then plans the removal (COPY-064 v0.4).
 - **Service** (`web/src/app/core/import/collection-import.ts`, `CollectionImport`, root): implements
   `ImportCommitter`; `prepare` reads `CardData.loadApiCatalog()` (never the generated test catalog, H-233); `undo()`;
   `written: Subject<void>` (fires after a commit or Undo this tab wrote; Collection

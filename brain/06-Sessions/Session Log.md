@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: H-960 import fills short decks (builder, `loop/H-958-import-autofill`)
+
+- Built SPEC-015 0.4 COPY-067 (`planImportFill`, `addedCardKeys`; take step shared with `autoFill`) and SPEC-003 0.21 IMP-081 ("Fill your decks?" step per [[Brief H-959 Import Fill Step]], `shared/import/fill-step.ts` + an `import-dialog.ts` branch, `CommitHooks.askFill`). One write set with the import; plan-changed recheck; deck sentence in the notice; Undo restores filled decks deck by deck (COPY-064 v0.4). WISH-072 needed no code (arrivals are judged by quantity and tags only).
+- Tests: 39 new (14 engine, 12 commit/Undo, 13 step + dialog). Full unit 2728/2728, lint clean, prod build clean. Not checked in a browser; RJ to look at the step at 390 and 1440.
+
 ## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
 
 - Deployed `dev` (d17930f) to the `sync-test` preview channel (production untouched). New emulator test `web/e2e/friends-two-user.emu.ts`: two accounts through requests (decline, cancel, accept), friend pages, hide / show, declined and cancelled trades, Remove friend, removal by the other side and account deletion.
