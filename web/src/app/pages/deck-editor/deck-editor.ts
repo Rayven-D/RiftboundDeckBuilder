@@ -29,6 +29,7 @@ import { CardData } from '../../core/cards/card-data';
 import {
   ZONE_ORDER,
   banStatus,
+  cachedDeckOwnership,
   computeDeckPool,
   ownedForDecksOf,
   storedLockState,
@@ -111,6 +112,10 @@ interface Loaded {
   collection: StoredCollection | null;
   pool: SharedPool | null;
   ownedForDecks: (k: string) => number;
+  /** SEARCH-036: the account's tags; null = not loaded (Your tags hidden). */
+  tags: StoredTags | null;
+  /** SEARCH-036 (e): the card's owned tag targets; null when the collection or tags couldn't be read. */
+  ownedTargets: ((cardKey: string) => readonly string[]) | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -271,6 +276,8 @@ export class DeckEditor {
       sets: l.catalog.sets,
       ownedQuantity: (k) => l.collection?.cards[k]?.quantity ?? 0,
       banStatus: bans ? (k) => banStatus(bans, k, format, 'global', this.today).status : null,
+      tags: l.tags,
+      ...(l.ownedTargets && { ownedTargets: l.ownedTargets }),
     };
   });
   private readonly groups = computed(() => {
@@ -427,6 +434,7 @@ export class DeckEditor {
       .catch(() => null);
     if (!current()) return;
     let pool: SharedPool | null = null;
+    let ownedTargets: Loaded['ownedTargets'] = null;
     if (!collectionUnreadable && catalog) {
       const input: DeckOwnershipInput = {
         collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
@@ -435,6 +443,8 @@ export class DeckEditor {
         catalog,
       };
       pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
+      // SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry.
+      ownedTargets = (k) => (collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
     }
     this.loaded.set({
       stored,
@@ -443,6 +453,8 @@ export class DeckEditor {
       collection: collectionUnreadable ? null : collection,
       pool,
       ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
+      tags: collectionUnreadable ? null : tags,
+      ownedTargets,
     });
     this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
     this.typedName.set(null);

@@ -348,6 +348,8 @@ export class CollectionPage {
       items: searchItems(v, loaded.ownership.catalog.printings),
       sets: loaded.ownership.catalog.sets,
       banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
+      // SEARCH-036 (d): Your tags; an entry's id is its own tag target (`p:<printingId>`, `u:<cardKey>`).
+      tags: loaded.ownership.tags,
     };
   });
   /** Groups with data (SEARCH-004): a group the entries have no values for has no button, menu, chip or URL key. */

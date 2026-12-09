@@ -15,6 +15,7 @@ import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
 import { tagMatcher } from './card-tag';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
+import type { StoredTags } from '../storage/records';
 
 // ---------------------------------------------------------------- shapes
 
@@ -36,7 +37,8 @@ export type MultiGroupId =
   | 'sig'
   | 'preview'
   | 'variant'
-  | 'artist';
+  | 'artist'
+  | 'tag';
 /** One-of groups with a default "All". */
 export type ChoiceGroupId = 'ban' | 'owned';
 export type FilterGroupId = MultiGroupId | ChoiceGroupId;
@@ -63,6 +65,8 @@ export interface CardFilters {
   readonly preview: readonly string[];
   readonly variant: readonly string[];
   readonly artist: readonly string[];
+  /** SEARCH-036 (H-1027): the user's own tag ids, OR; Collection and deck editor only. */
+  readonly tag: readonly string[];
   readonly ban: 'all' | 'hide' | 'only';
   readonly owned: 'all' | 'owned' | 'not-owned';
 }
@@ -95,6 +99,13 @@ export interface CardSearchInput {
   readonly ownedQuantity?: (cardKey: string) => number;
   /** SPEC-002 `banStatus` for today in the host's format; null = ban data not loaded (group hidden, SEARCH-033). */
   readonly banStatus: ((cardKey: string) => BanState) | null;
+  /** SEARCH-036: the account's SPEC-007 tags and assignments; null or missing = not loaded (Your tags hidden). */
+  readonly tags?: StoredTags | null;
+  /**
+   * SEARCH-036 (e), deck editor: the card's owned tag targets (`p:<printingId>` with count >= 1, `u:<cardKey>` with
+   * unassigned copies; dormant assignments are not targets). The Collection host needs none: an entry's id is its target.
+   */
+  readonly ownedTargets?: (cardKey: string) => readonly string[];
 }
 
 export interface FilterOption {
@@ -129,11 +140,11 @@ export interface CardSearchResult {
 export const HOST_GROUPS: Readonly<Record<CardSearchHost, readonly FilterGroupId[]>> = {
   collection: [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
-    'ban', 'champ', 'sig', 'preview', 'variant', 'artist', 'type',
+    'ban', 'champ', 'sig', 'preview', 'variant', 'artist', 'type', 'tag',
   ],
   'deck-editor': [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
-    'owned', 'ban', 'champ', 'sig', 'preview', 'type',
+    'owned', 'ban', 'champ', 'sig', 'preview', 'type', 'tag',
   ],
   wishlist: [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
@@ -142,6 +153,10 @@ export const HOST_GROUPS: Readonly<Record<CardSearchHost, readonly FilterGroupId
   // Brief H-830 §7.2: name search, Domain, Type and Set; Owned is off (everything listed is owned).
   trade: ['domain', 'cat', 'set'],
 };
+// SEARCH-036 (f): Your tags ('tag') is in the Collection and the deck editor only; never the Wishlist or trade hosts.
+
+/** Every group in display order (for chips counted without a host's groups). */
+const ALL_GROUPS: readonly FilterGroupId[] = [...HOST_GROUPS.wishlist, 'tag'];
 
 const MAIN: ReadonlySet<FilterGroupId> = new Set(['domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw']);
 
@@ -162,6 +177,7 @@ export const GROUP_LABEL: Readonly<Record<FilterGroupId, string>> = {
   artist: 'Artist',
   ban: 'Ban status',
   owned: 'Owned',
+  tag: 'Your tags',
 };
 
 /** The editor's base set leaves out tokens (SEARCH-037; SAMPLE-only cards wait on SPEC-001 CARD-044). */
@@ -198,6 +214,7 @@ export function emptyFilters(): CardFilters {
     preview: [],
     variant: [],
     artist: [],
+    tag: [],
     ban: 'all',
     owned: 'all',
   };
@@ -300,7 +317,46 @@ function itemValues(item: SearchItem, id: MultiGroupId): readonly string[] {
       return printingValues(item, (p) => (p.variant.kind === 'unknown' ? UNKNOWN : p.variant.kind));
     case 'artist':
       return printingValues(item, (p) => p.art.artist ?? UNKNOWN);
+    case 'tag':
+      return []; // read through `tagValues` (needs the input)
   }
+}
+
+/**
+ * SEARCH-036 (d), (e): the ids of the user's tags an item carries. Collection: the entry's own target (its id,
+ * `p:<printingId>` or `u:<cardKey>`); deck editor: any owned target of the card. Ids not among `tags.tags` are ignored.
+ */
+function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly string[]) | null {
+  const stored = input.tags;
+  if (!stored || stored.tags.length === 0) return null;
+  const known = new Set(stored.tags.map((t) => t.id));
+  const owned = input.ownedTargets;
+  const targets =
+    input.host === 'collection'
+      ? (i: SearchItem): readonly string[] => [i.id]
+      : owned
+        ? (i: SearchItem) => owned(i.card.cardKey)
+        : null;
+  if (!targets) return null;
+  return (item) => {
+    const out = new Set<string>();
+    for (const t of targets(item)) for (const id of stored.assignments[t] ?? []) if (known.has(id)) out.add(id);
+    return [...out];
+  };
+}
+
+/** SEARCH-036 (a), (b), (g): options = tags some result carries, sorted by tag key; hidden when none. */
+function tagGroup(input: CardSearchInput): FilterGroup | null {
+  const read = tagValuesFor(input);
+  if (!read) return null;
+  const counts = new Map<string, number>();
+  for (const item of input.items) for (const v of read(item)) counts.set(v, (counts.get(v) ?? 0) + 1);
+  if (counts.size === 0) return null;
+  const options = input
+    .tags!.tags.filter((t) => counts.has(t.id))
+    .sort((a, b) => cmp(a.key, b.key) || cmp(a.label, b.label) || cmp(a.id, b.id))
+    .map((t): FilterOption => ({ value: t.id, label: t.label, count: counts.get(t.id)! }));
+  return { id: 'tag', label: GROUP_LABEL.tag, kind: 'multi', more: true, options };
 }
 
 function printingValues(item: SearchItem, read: (p: Printing) => string): readonly string[] {
@@ -315,7 +371,7 @@ const STAT_GROUPS: ReadonlySet<FilterGroupId> = new Set(['energy', 'power', 'mig
 export function buildGroups(input: CardSearchInput): FilterGroup[] {
   const out: FilterGroup[] = [];
   for (const id of HOST_GROUPS[input.host]) {
-    const g = id === 'ban' || id === 'owned' ? choiceGroup(input, id) : multiGroup(input, id);
+    const g = id === 'ban' || id === 'owned' ? choiceGroup(input, id) : id === 'tag' ? tagGroup(input) : multiGroup(input, id);
     if (g) out.push(g);
   }
   return out;
@@ -487,6 +543,11 @@ export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[
       tests.push(fitsTest(selected));
     } else if (id === 'kw' && q.kw.mode === 'all') {
       tests.push((i) => selected.every((v) => i.card.keywords.includes(v)));
+    } else if (id === 'tag') {
+      // SEARCH-036 (c): OR within the group.
+      const read = tagValuesFor(input);
+      const set = new Set(selected);
+      tests.push((i) => !!read && read(i).some((v) => set.has(v)));
     } else {
       const set = new Set(selected);
       tests.push((i) => itemValues(i, id).some((v) => set.has(v)));
@@ -545,6 +606,7 @@ const UNKNOWN_CHIP: Readonly<Record<MultiGroupId, string>> = {
   preview: 'Preview: unknown',
   variant: 'Variant: unknown',
   artist: 'Artist: unknown',
+  tag: 'Tag: unknown',
 };
 
 const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
@@ -554,6 +616,7 @@ const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
   preview: 'Preview: ',
   variant: 'Variant: ',
   artist: 'Artist: ',
+  tag: 'Tag: ', // SEARCH-036 (h): "Tag: Trade bait"
 };
 
 /**
@@ -561,7 +624,7 @@ const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
  * `groups` gives labels and the order; with null, every set value is listed (for counting).
  */
 export function filterChips(f: CardFilters, groups: readonly FilterGroup[] | null): FilterChip[] {
-  const order: readonly FilterGroupId[] = groups ? groups.map((g) => g.id) : HOST_GROUPS.wishlist;
+  const order: readonly FilterGroupId[] = groups ? groups.map((g) => g.id) : ALL_GROUPS;
   const label = (id: FilterGroupId, v: string) =>
     groups?.find((g) => g.id === id)?.options.find((o) => o.value === v)?.label ?? slugLabel(id, v);
   const chips: FilterChip[] = [];
@@ -688,7 +751,7 @@ export function urlValue(v: string): string {
 /** SEARCH-070 key order (defaults omitted; multi-values comma-separated). */
 const MULTI_KEYS: readonly MultiGroupId[] = [
   'domain', 'cat', 'type', 'rarity', 'might', 'energy', 'power', 'set', 'kw',
-  'champ', 'sig', 'preview', 'variant', 'artist',
+  'champ', 'sig', 'preview', 'variant', 'artist', 'tag',
 ];
 
 /**
@@ -697,12 +760,12 @@ const MULTI_KEYS: readonly MultiGroupId[] = [
  * "the URL holds filters" and is cleared from the address bar, but it is never applied and never counted for COLL-062's
  * notice: ignored silently (*default, proposed*, Open question 14 (a)).
  */
-const RETIRED_PARAM_KEYS: readonly string[] = ['ctag', 'ctags'];
+const RETIRED_PARAM_KEYS: readonly string[] = ['ctag', 'ctags', 'tagMode']; // `tagMode`: SEARCH-036 (i), SEARCH-070
 
 /** Every query key the search reads (`cost` is read as the Energy row, see `parseFilterParams`; retired keys above). */
 export const FILTER_PARAM_KEYS: readonly string[] = [
   'domain', 'domainMode', 'cat', 'type', 'rarity', 'cost', 'might', 'energy', 'power', 'set', 'kw', 'kwMode',
-  'champ', 'sig', 'preview', 'variant', 'artist', 'ban', 'owned', 'rules', ...RETIRED_PARAM_KEYS,
+  'champ', 'sig', 'preview', 'variant', 'artist', 'tag', 'ban', 'owned', 'rules', ...RETIRED_PARAM_KEYS,
 ];
 
 /**

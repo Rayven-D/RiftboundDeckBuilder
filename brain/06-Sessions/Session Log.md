@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: H-1027 Your tags filter, builder (Collection and deck editor)
+- RJ: "1021 just collection. It'll only affect the collection search and deck card search. Not wishlist card search". Built SPEC-014 0.4.21 SEARCH-036 (AC 22a to 22k) / SPEC-007 0.27 COLL-044: group `tag` "Your tags" under More in the Collection and deck-editor hosts only; chip "Tag: <label>"; Collection URL key `tag` (ids), `tagMode` retired; editor matches owned targets (no dormant). Tests: card-search-user-tags.spec.ts, e2e user-tags-filter.e2e.ts (Collection 1440/390, editor 1440, Wishlist has none). API Contracts v1.64.
+
 ## 2026-12-09: H-991 card-number search, orchestrator side session (`loop/H-991-card-number-search`)
 - RJ: "Let's also allow the user to search by card number like RAD-090 and it's variants like RAD-090a"; then "For collections, wishlist and everywhere you search for a card" and "rad-090 will still show it's variants. Capital letters and spacing ( , -) don't matter. Every card search screen".
 - SPEC-014 0.4.13 SEARCH-015, AC 17 to 17e (spec-writer). Builder: pure parser `card-number.ts`, wired into the shared matcher (deck editor, Collection, Wishlist page and add, trade pickers) and the friend collection. Validated: try 1 FAIL (H-993, friend collection untested), try 2 PASS.

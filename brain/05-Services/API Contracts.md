@@ -902,7 +902,17 @@ mode (H-728) reuse it unchanged.
   row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
   a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
   optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
-  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+  (not loaded → group hidden). No `location` group (SEARCH-035).
+- **Your tags (SEARCH-036, H-1027, SPEC-014 0.4.21):** group id `tag` (label "Your tags", `kind: 'multi'`, under More),
+  in `HOST_GROUPS.collection` and `HOST_GROUPS['deck-editor']` only (never `wishlist` or `trade`). `CardFilters.tag:
+  string[]` holds tag ids (OR within the group). `CardSearchInput` gains `tags?: StoredTags | null` (null / missing / no
+  tags → group hidden) and, for the deck editor, `ownedTargets?(cardKey) → string[]` (the card's `p:<printingId>` with
+  count ≥ 1 and `u:<cardKey>` with unassigned copies; the editor builds it from `cachedDeckOwnership(...).entries`, so
+  dormant assignments never count; no `ownedTargets` → hidden). **As built:** the Collection host needs no target
+  function, because a Collection `SearchItem.id` *is* the entry's tag target (`p:<printingId>` / `u:<cardKey>`). Options
+  = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
+  `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
+  key (cleared, never read, never counted). The search text never reads user tags.
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -1667,3 +1677,6 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   ` — ` opener without a period; a term that is not first on its line takes no trailing reminder.
 - v1.63 (2026-12-09, H-1026, SPEC-011 0.3.3): no endpoint or shape change. `textKeywords`: a parenthesis that holds the
   term itself in brackets is never that term's reminder (direct or trailing), so Mystic Vortex's Reaction is tier 2.
+- v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
+  group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
+  `ownedTargets`; URL key `tag`; `tagMode` retired.

@@ -207,7 +207,8 @@ describe('SEARCH-016 filters, union, user tags, order, robustness (AC 20c to 20h
     const input = view(items, 'deck-editor');
     const order = items.map((i) => i.card.name).filter((n) => AHRI.includes(n));
     expect(names(input, 'ahri')).toEqual(order);
-    expect(Object.keys(emptyFilters()).some((k) => /tag/.test(k))).toBe(false); // SEARCH-017: no tag filter key at all
+    // SEARCH-017: no Riot tag filter key; the only tag key is the user's own (SEARCH-036, H-1027).
+    expect(Object.keys(emptyFilters()).filter((k) => /tag/i.test(k))).toEqual(['tag']);
   });
   it('SEARCH-016 AC 20g: tags null, [] or missing have no tag match and nothing throws; a number query still matches by number', () => {
     const odd = ['Null Tag Card', 'Empty Tag Card', 'Missing Tag Card'];
