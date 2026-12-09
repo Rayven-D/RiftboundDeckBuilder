@@ -47,3 +47,28 @@ Retry 1 of H-958 with H-961, H-962, H-963 (commit 549f94e, text only; compared w
 | L-003 | PASS | ACs 24, 26, 29, 30 each named by a test title (`import-fill.spec.ts` lines 84, 102, 166, 171; `fill-step.spec.ts` AC 26); ACs and COPY-067 text agree. |
 | V-009 | PASS | Wikilinks added in 549f94e resolve; specs keep numbered requirements and Given/When/Then; all 13 changed files are CRLF only. |
 | V-008, V-010 to V-012 | SKIPPED (no code changed since the H-960 PASS) | `git diff ffd393c HEAD -- web services data` is empty. |
+
+## Retry 2
+
+Retry 2 of H-958 with H-963 (retry 1), H-964 and H-985 (commits dac836f text only, 3da2066 code; compared with f3ac34e and `origin/dev`).
+
+2026-12-09 · H-958 (retry 2) · FAIL · L-001, L-011, V-009, H-958 Accept · SPEC-003 Summary v0.21 bullet and the Open questions H-958 block do not give IMP-081's default clauses the label's source (H-986)
+2026-12-09 · H-963 (retry 1) · FAIL · L-011 · see H-958 retry 2 (H-986)
+2026-12-09 · H-964 · FAIL · L-011, L-001 · "fill is the default and primary action" is *default, proposed* in the label and Open question (1) but absent from the Summary (H-986)
+2026-12-09 · H-985 · PASS · V-008 (test 175 files / 2729 tests, lint, build), V-010, V-011, V-012, NG0 scan, H-985 Accept · none
+
+| Check | Result | Detail |
+|---|---|---|
+| V-008 unit | PASS | `npm test -- --watch=false`: 175 files, 2729 tests passed, exit 0. |
+| NG0 scan (L-002 style) | PASS | No `NG0` code and no unhandled error in the run output (only jsdom `scrollTo` not-implemented lines). |
+| V-008 lint / build | PASS | `npm run lint` all files pass; `npm run build` complete, exit 0. |
+| V-010 / V-011 / V-012 | PASS | Added web lines: no metagame terms, no Firebase or AWS import, no `RGAPI-` in tracked files outside `brain/`. |
+| H-985 Accept | PASS | `import-dialog.ts` wraps the card name in `<span class="fill-card">`, `.fill-card { font-weight: 500 }`; test `fill-step.spec.ts` "H-985 / Brief H-959 §3: the card name in each fill-step row renders at font-weight 500" reads `getComputedStyle(...).fontWeight === '500'` on every row and the row text is unchanged ("Ion Arc · 2 · from Card Inbox"). NOTE: the name inherits `--color-text-muted` from `.fill-rows`; Brief §3 mutes only "the rest", but the Accept names weight only. No row filed. |
+| L-001 pins (0.21.2) | PASS | Spec Index SPEC-003 0.21.2; frontmatter 0.21.2. Grep of every live spec's `**Depends on:**` line: Accounts and Sync, Deck Import, My Collection, Test Data, Trades, Wishlist, and SPEC-015 pin SPEC-003 0.21.2. Only lower pin: Shared Cards and Lock-in (superseded). |
+| L-011 IMP-081 label vs RJ's words | PASS | Label: RJ's words cover only the step before saving, which decks take which cards, and the skip; every other clause of (a) to (c) and (d) to (j) is *default, proposed*. Each clause checked against the H-958 Request quotes; no clause outside them is labelled RJ. RJ's quotes are verbatim in the label and the Open questions. |
+| L-011 Summary | **FAIL** | SPEC-003 Summary v0.21 bullet, after "RJ picked 'Ask first'", says the step shows "which cards and **from which place**", "Skipping, or **nothing short, commits as before**", "**the one Undo restores the decks too**", and marks only "the step's name, buttons and sentences" *default, proposed*. The label (row format, (a) no step, (g) Undo) and Open question (4) call these default; the Summary leaves them under the RJ sentence. It also never says "fill is the default and primary action" is *default, proposed* (H-964 Accept: label, Summary and Open question (1) alike). Row H-986. |
+| L-011 Open questions | **FAIL** | The H-958 Open-questions block lists (1) to (5) but not three clauses the label marks default: (a) "a Replace asks after its confirmations, and the exact moment", (d) "the one write set (COPY-105)", (h) "the wishlist note"; SPEC-015 Open questions 19 to 24 cover neither (d) nor (h). Retry 1 counted (d) and (h) as matched: MISSED. Row H-986. |
+| L-011 COPY-067 | PASS | Unchanged since retry 1 (SPEC-015 diff is pins and history only). |
+| V-009 | PASS | All 10 changed brain files CRLF only; wikilinks in [[Collection Import]] resolve; numbered requirements and Given/When/Then kept. |
+| origin/dev | NOTE | `origin/dev` is 3 commits ahead (H-965 domain swatches); a test merge conflicts only in `brain/` files (SPEC-015, Spec Index, Trades, Wishlist, Handoff Board, Session Log, Validator Ledger and Lessons), no `web/` conflict. |
+| Design skills | SKIPPED | A font-weight change only; covered by the computed-style test. |
