@@ -80,3 +80,8 @@ Branch `claude/rj-answers-2026-12-09-8323e9` (HEAD 899742a). Since retry 1: `git
 ### Notes
 - No server left running: ports 4319 and 4321 closed after the runs.
 - Screenshots (temporary): `C:\Users\Rayven\AppData\Local\Temp\claude\s\979156739571\scratchpad\v2\probe\` (tags-390-settled.png, tags-1440-settled.png, tags-*-createtag.png); dumps `C:\Users\Rayven\AppData\Local\Temp\claude\s\979156739571\scratchpad\v2\old.txt` and `new.txt`.
+
+## Retry 3
+
+2026-12-09 · H-1040, H-1041, H-1042 · PASS · checks run: SPEC-011 0.3.7 diff read against the retry 2 build (c505a31, code unchanged); real-snapshot dump (scratchpad new.txt): One-Two Punch, Shadow, Skyward Strike and Vex, Mocking are tier 2 "It doesn't deal combat damage this turn." with source Riven, Broken Blade (RAD-043/167, phrase `an enemy unit`), Ki Burst is RAD-028/167 (`a unit`), so AC 16o and the KW-012a source sentence match; `npm run report:keywords` lists no phrase fields and no Assault/Ganking/Tank/Predict wording-variant entry for phrases, so AC 16n and the KW-035 (d) statement agree; KW-012a, AC 16m, AC 16n and the 0.3.7 changelog agree (Gutter Guardian rule untouched, Stun source change recorded); L-001 scripted scan of every live spec's wrapped Depends-on: only My Collection pins SPEC-011, at v0.3.7, Spec Index says 0.3.7; L-019 parens balanced (12/12 on the edited line); L-011 labels all *default, proposed* and no RJ clause added; keywords.spec.ts headless: 74 passed. SKIPPED: full e2e (not asked).
+- NOTE: AC 16o says "the four cards" but lists "One-Two Punch, Shadow, Skyward Strike, Vex, Mocking"; "Vex, Mocking" is one card (comma in the name), so four cards is right, but the list reads as five. Cosmetic, no row.

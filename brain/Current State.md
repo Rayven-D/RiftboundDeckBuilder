@@ -32,21 +32,21 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.4 `review` | CARD-058 one display mapping (Riot tags capitalised; Open question 26 on run-together tags, H-1003); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.6.5 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.7 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.21.6 `review` | owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.3 `review` | card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; Card / List keeps the place; clicks land during fades (OWN-162) |
 | SPEC-006 [[Deck Import]] | 0.28.1 `review` | editor card sheet shows the OWN-014a facts (DECK-149); community decks, editor, version history; Import deck from the one Add deck entry; "In deck" ribbon |
-| SPEC-007 [[My Collection]] | 0.26.2 `review` | Collection dialog gets the OWN-014a Card section (RJ 2026-12-09, H-981); Select under Sort by; FAB right edge |
+| SPEC-007 [[My Collection]] | 0.28.2 `review` | tag editor in the Collection card dialog and a "Your tags" dialog (COLL-125 to COLL-129; RJ 2026-12-09 "Bring the tag editor only to collection"); OWN-014a Card section; FAB right edge |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.29.1 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames, trade receipts; phone notices overlay dialogs and swipe away (SYNC-161 / SYNC-162) |
-| SPEC-011 [[Keyword Explanations]] | 0.2.4 `review` | keyword engine and hidden section testable on fixtures |
+| SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | definitions from Riot reminder text, option A2 (ADR-0008 accepted 2026-12-09); Empowered blank (RJ); object keywords (Show Off, Stun, Buff) borrow by object phrase (KW-012a, *default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.4.19 draft | every search box reads "Search" (SEARCH-010); card-tag and card-number search (SEARCH-015 / SEARCH-016); Domain swatches; labels parked in H-1018 |
-| SPEC-015 [[Physical Copies and Folders]] | 0.4.4 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
+| SPEC-014 [[Card Search and Filters]] | 0.4.23 draft | "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only (RJ 2026-12-09); Domain swatches |
+| SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.2.2 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap; Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
@@ -57,8 +57,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **Open for RJ (from RJ answers 2026-12-09, PR #183):** **H-092 / ADR-0008** (option A2 takes keyword definitions from the reminder text in Riot's own card text; 27 of 28 keywords defined on some cards, Empowered none; [[Keyword Definitions in the Riot API]]); **H-1018** SEARCH-016 label lines (patch or accept, after 3 tries).
-  **H-1003** run-together Riot tags show as "Masteryi"; **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
+- **Open for RJ (from RJ answers 2026-12-09, PR #183):** **Gate 2 UI review of the tag editor** (Collection card dialog and "Your tags" sheet at 1440 and 390; *default, proposed* choices in [[My Collection]] Open question 19 and [[Card Search and Filters]] Open question 15). **H-1030 / H-1031 / H-1032** future tag ideas filed for discussion (RJ: "put the things not included yet on the board": bulk tagging, merging, colours). **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
@@ -70,7 +69,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
 
 ## Next for the loop
-**RJ answers run 2026-12-09 (combined PR #183 into `dev`):** RJ's answers recorded and built ("Search" label, capitalised slugs, card-tag search, Wishlist gap, FAB over the footer, flaky tests fixed); 4 validation rounds, final gate green. Left for the loop: H-946, H-947 (P1), H-957, H-132 (P2), H-951, H-956, H-917, H-918 (P3); H-1000 / H-1001 wait on ADR-0008.
+**RJ answers run 2026-12-09 (combined PR #183 into `dev`), parts 1 and 2:** part 1 recorded RJ's answers and built them ("Search" label, capitalised slugs, card-tag search, Wishlist gap, FAB over the footer, flaky tests fixed). Part 2 built ADR-0008 keyword explanations (accepted), "master yi" search, Riot tag filters removed, "Your tags" filter, and the Collection tag editor. Final gate green. Left for the loop: H-946, H-947 (P1), H-957, H-132 (P2), H-951, H-956, H-917, H-918 (P3).
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
