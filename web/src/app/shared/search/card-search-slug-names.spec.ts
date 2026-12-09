@@ -1,7 +1,7 @@
 /**
  * H-999, SPEC-001 CARD-058 (d) / AC 20 and SPEC-014 AC 19: every slug-valued filter label is capitalised through
- * `slugDisplayName` (rarity, variant, printed type, champion tag, card tags), while option values, URL values and
- * exports keep the slugs and URL values match case-insensitively.
+ * `slugDisplayName` (rarity, variant, printed type), while option values, URL values and exports keep the slugs and URL
+ * values match case-insensitively. The Champion tag and Card tags groups are gone (SPEC-014 0.4.20 SEARCH-017, H-1020).
  */
 import { SearchItem, UNKNOWN, buildGroups, emptyFilters, filterChips, filterParams, parseFilterParams, searchCards } from './card-search';
 import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
@@ -36,12 +36,17 @@ describe('CARD-058 (d) / SPEC-014 AC 19 slug-valued labels capitalised (H-999)',
     expect(values('variant')).toEqual(['base', 'alt-art', 'special-alt']);
   });
 
-  it('SPEC-014 AC 19 / CARD-058 AC 20: printed type "spell" reads Spell; Champion tag and Card tags read Masteryi, Thevoid', () => {
+  it('SPEC-014 AC 19 / CARD-058 AC 20: printed type "spell" reads Spell', () => {
     expect(labels('type')).toContain('Spell');
     expect(values('type')).toContain('spell');
-    expect(labels('ctag')).toEqual(['Masteryi', 'Thevoid', 'Unknown']); // Null Card has no champion tag
-    expect(labels('ctags')).toEqual(['Masteryi', 'Thevoid']);
-    expect(values('ctags')).toEqual(['masteryi', 'thevoid']);
+  });
+
+  it('SEARCH-017 AC 21a / 21c: cards with Riot tags give no Champion tag or Card tags group, and no option is a Riot tag', () => {
+    expect(groups.map((g) => g.label)).not.toContain('Champion tag');
+    expect(groups.map((g) => g.label)).not.toContain('Card tags');
+    const options = groups.flatMap((g) => g.options.map((o) => o.value));
+    expect(options).not.toContain('masteryi');
+    expect(options).not.toContain('thevoid');
   });
 
   it('CARD-058 AC 20: an empty printed type is Unknown', () => {
@@ -50,9 +55,9 @@ describe('CARD-058 (d) / SPEC-014 AC 19 slug-valued labels capitalised (H-999)',
     expect(g.options.map((o) => o.label)).toEqual(['Spell', 'Unknown']);
   });
 
-  it('SPEC-014 AC 19: a selected option\'s chip reads the same ("Epic", "Variant: Alt Art", "Champion tag: Masteryi"), with and without groups', () => {
-    const f = { ...emptyFilters(), rarity: ['epic'], variant: ['alt-art'], ctag: ['masteryi'] };
-    expect(filterChips(f, groups).map((c) => c.text)).toEqual(['Epic', 'Champion tag: Masteryi', 'Variant: Alt Art']);
+  it('SPEC-014 AC 19: a selected option\'s chip reads the same ("Epic", "Variant: Alt Art"), with and without groups', () => {
+    const f = { ...emptyFilters(), rarity: ['epic'], variant: ['alt-art'] };
+    expect(filterChips(f, groups).map((c) => c.text)).toEqual(['Epic', 'Variant: Alt Art']);
     expect(filterChips(f, null).map((c) => c.text)).toContain('Epic');
     expect(filterChips(f, null).map((c) => c.text)).toContain('Variant: Alt Art');
   });
@@ -73,8 +78,6 @@ describe('CARD-058 (d) / SPEC-014 AC 19 slug-valued labels capitalised (H-999)',
     expect(upper.results).toEqual(lower.results);
     expect(lower.results.length).toBe(1);
     expect(run('variant', 'Alt-Art').filters.variant).toEqual(['alt-art']);
-    expect(run('ctag', 'MasterYi').filters.ctag).toEqual(['masteryi']);
-    expect(run('ctags', 'TheVoid').filters.ctags).toEqual(['thevoid']);
     expect(run('type', 'Spell').filters.type).toEqual(['spell']);
     expect(run('cat', 'Spell').filters.cat).toEqual(['spell']);
   });

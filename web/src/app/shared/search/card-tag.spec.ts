@@ -1,6 +1,20 @@
 import { tagKey, tagMatcher } from './card-tag';
 import { filterByNameOrNumber } from './card-number';
-import { CardFilters, CardSearchInput, SearchItem, buildGroups, catalogItems, emptyFilters, matchItems } from './card-search';
+import {
+  CardFilters,
+  CardSearchInput,
+  FILTER_PARAM_KEYS,
+  GROUP_LABEL,
+  HOST_GROUPS,
+  SearchItem,
+  buildGroups,
+  catalogItems,
+  emptyFilters,
+  filterChips,
+  filterParams,
+  matchItems,
+  parseFilterParams,
+} from './card-search';
 import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
 import { queryUnresolved, searchItems } from '../collection/collection-view';
 import { pickSearchItems } from '../trades/trade-screen';
@@ -193,7 +207,7 @@ describe('SEARCH-016 filters, union, user tags, order, robustness (AC 20c to 20h
     const input = view(items, 'deck-editor');
     const order = items.map((i) => i.card.name).filter((n) => AHRI.includes(n));
     expect(names(input, 'ahri')).toEqual(order);
-    expect(Object.keys(emptyFilters()).some((k) => /tag$/.test(k) && k !== 'ctag')).toBe(false);
+    expect(Object.keys(emptyFilters()).some((k) => /tag/.test(k))).toBe(false); // SEARCH-017: no tag filter key at all
   });
   it('SEARCH-016 AC 20g: tags null, [] or missing have no tag match and nothing throws; a number query still matches by number', () => {
     const odd = ['Null Tag Card', 'Empty Tag Card', 'Missing Tag Card'];
@@ -208,5 +222,92 @@ describe('SEARCH-016 filters, union, user tags, order, robustness (AC 20c to 20h
   it('SEARCH-016 AC 20h: with Include rules text off "ahri" finds the tagged cards; on, the rules-text match is added', () => {
     expect(names(wish(), 'ahri').sort()).toEqual([...AHRI].sort());
     expect(names(wish(), 'ahri', { ...emptyFilters(), includeRulesText: true }).sort()).toEqual([...AHRI, 'Sample Card'].sort());
+  });
+});
+
+describe('SEARCH-017 Riot tags are not filters; "master yi" finds masteryi (AC 21, H-1020)', () => {
+  const yi = byName('Master Yi, Honed');
+  const MASTER_YI = ['master yi', 'Master-Yi', 'MASTERYI'];
+
+  it('SEARCH-017 AC 21a: no host lists a Champion tag or Card tags group, label or chip', () => {
+    for (const host of Object.keys(HOST_GROUPS) as (keyof typeof HOST_GROUPS)[]) {
+      expect(HOST_GROUPS[host] as readonly string[], host).not.toContain('ctag');
+      expect(HOST_GROUPS[host] as readonly string[], host).not.toContain('ctags');
+      const input = view(host === 'trade' ? catalogItems(catalog, 'wishlist') : catalogItems(catalog, host), host);
+      const labels = buildGroups(input).map((g) => g.label);
+      expect(labels, host).not.toContain('Champion tag');
+      expect(labels, host).not.toContain('Card tags');
+    }
+    expect(Object.values(GROUP_LABEL)).not.toContain('Champion tag');
+    expect(Object.values(GROUP_LABEL)).not.toContain('Card tags');
+    expect(filterChips(emptyFilters(), null)).toEqual([]);
+  });
+
+  it('SEARCH-017 AC 21b: "master yi" is one tag key (masteryi), never split into tokens for the tag match', () => {
+    for (const q of MASTER_YI) expect(tagKey(q), q).toBe('masteryi');
+    for (const q of MASTER_YI) expect(byTag(q), q).toEqual(['Master Yi, Honed']);
+    expect(byTag('yi master')).toEqual([]);
+    expect(byTag('master')).toEqual([]);
+  });
+
+  it('SEARCH-017 AC 21b: deck editor "master yi" finds the masteryi card', () => {
+    for (const q of MASTER_YI) expect(names(editor(), q), q).toEqual(['Master Yi, Honed']);
+  });
+
+  it('SEARCH-017 AC 21b: Collection "master yi" finds the owned masteryi entry', () => {
+    const p = yi.printings[0];
+    const v = {
+      tiles: [{ entryId: `p:${p.printingId}`, kind: 'printing', cardKey: p.cardKey, printingId: p.printingId, order: 0 }],
+      cards: new Map([[yi.card.cardKey, { card: yi.card }]]),
+    } as never;
+    const input = view(searchItems(v, catalog.printings), 'collection');
+    for (const q of MASTER_YI) expect(matchItems(input, [], { ...emptyFilters(), text: q }), q).toEqual([`p:${p.printingId}`]);
+  });
+
+  it('SEARCH-017 AC 21b: Wishlist page and Wishlist Add cards "master yi" find the masteryi card', () => {
+    const views = [
+      { entry: { id: 'w1', cardKey: yi.card.cardKey, anyPrinting: true, printingId: null } },
+      { entry: { id: 'w2', cardKey: byName('Ionian Monk').card.cardKey, anyPrinting: true, printingId: null } },
+    ] as never;
+    const page = view(wishlistSearchItems(views, catalog), 'wishlist');
+    for (const q of MASTER_YI) expect(matchItems(page, [], { ...emptyFilters(), text: q }), q).toEqual(['w1']);
+    for (const q of MASTER_YI) expect(names(view(catalogItems(catalog, 'wishlist'), 'wishlist'), q), q).toEqual(['Master Yi, Honed']);
+  });
+
+  it('SEARCH-017 AC 21b: Sending and Receiving trade pickers "master yi" find the masteryi printing', () => {
+    const rows = [yi.printings[0], byName('Ionian Monk').printings[0]].map((p) => ({ cardKey: p.cardKey, copyKey: p.printingId, name: catalog.cards[p.cardKey].name }));
+    const input = view(pickSearchItems(rows, catalog), 'trade');
+    for (const q of MASTER_YI) {
+      expect(matchItems(input, buildGroups(input), { ...emptyFilters(), text: q }), q).toEqual([`${rows[0].cardKey}|${rows[0].copyKey}`]);
+    }
+  });
+
+  it("SEARCH-017 AC 21b: the friend collection's Search \"master yi\" finds the masteryi printing", () => {
+    const tiles = [yi.printings[0], byName('Ionian Monk').printings[0]].map((p) => ({ cardKey: p.cardKey, name: catalog.cards[p.cardKey].name, printingId: p.printingId }));
+    const fold = (s: string) => s.toLocaleLowerCase('en');
+    for (const q of MASTER_YI) {
+      const found = filterByNameOrNumber(tiles, q, SETS.map((s) => s.code), (t) => t.name, (t) => catalog.printings[t.printingId], fold, (t) => catalog.cards[t.cardKey]);
+      expect(found.map((t) => t.name), q).toEqual(['Master Yi, Honed']);
+    }
+  });
+
+  it('SEARCH-017 AC 21d: an old link with ctag= or ctags= is ignored silently (no filter, no notice) and cleared from the URL', () => {
+    const groups = buildGroups(view(catalogItems(catalog, 'wishlist'), 'wishlist'));
+    for (const [key, value] of [['ctag', 'masteryi'], ['ctags', 'thevoid'], ['ctag', 'MasterYi,ahri']]) {
+      const parsed = parseFilterParams((k) => (k === key ? value : null), groups);
+      expect(parsed.filters, key).toEqual(emptyFilters());
+      expect(parsed.dropped, key).toBe(0);
+    }
+    // Still recognised as filter keys (so the page treats the link as carrying filters and drops them from the URL)…
+    expect(FILTER_PARAM_KEYS).toContain('ctag');
+    expect(FILTER_PARAM_KEYS).toContain('ctags');
+    // …but never written back.
+    expect(filterParams(emptyFilters())).toEqual([]);
+    const withRarity = parseFilterParams((k) => ({ ctag: 'masteryi', rarity: 'common' })[k] ?? null, groups);
+    expect(filterParams(withRarity.filters).map(([k]) => k)).not.toContain('ctag');
+  });
+
+  it('SEARCH-017 AC 21e: championTag stays on the card data', () => {
+    expect(yi.card.championTag).toBe('masteryi');
   });
 });

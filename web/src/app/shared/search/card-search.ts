@@ -35,10 +35,8 @@ export type MultiGroupId =
   | 'champ'
   | 'sig'
   | 'preview'
-  | 'ctag'
   | 'variant'
-  | 'artist'
-  | 'ctags';
+  | 'artist';
 /** One-of groups with a default "All". */
 export type ChoiceGroupId = 'ban' | 'owned';
 export type FilterGroupId = MultiGroupId | ChoiceGroupId;
@@ -63,10 +61,8 @@ export interface CardFilters {
   readonly champ: readonly string[];
   readonly sig: readonly string[];
   readonly preview: readonly string[];
-  readonly ctag: readonly string[];
   readonly variant: readonly string[];
   readonly artist: readonly string[];
-  readonly ctags: readonly string[];
   readonly ban: 'all' | 'hide' | 'only';
   readonly owned: 'all' | 'owned' | 'not-owned';
 }
@@ -133,15 +129,15 @@ export interface CardSearchResult {
 export const HOST_GROUPS: Readonly<Record<CardSearchHost, readonly FilterGroupId[]>> = {
   collection: [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
-    'ban', 'champ', 'sig', 'preview', 'ctag', 'variant', 'artist', 'ctags', 'type',
+    'ban', 'champ', 'sig', 'preview', 'variant', 'artist', 'type',
   ],
   'deck-editor': [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
-    'owned', 'ban', 'champ', 'sig', 'preview', 'ctag', 'ctags', 'type',
+    'owned', 'ban', 'champ', 'sig', 'preview', 'type',
   ],
   wishlist: [
     'domain', 'cat', 'rarity', 'energy', 'power', 'might', 'set', 'kw',
-    'owned', 'ban', 'champ', 'sig', 'preview', 'ctag', 'variant', 'artist', 'ctags', 'type',
+    'owned', 'ban', 'champ', 'sig', 'preview', 'variant', 'artist', 'type',
   ],
   // Brief H-830 §7.2: name search, Domain, Type and Set; Owned is off (everything listed is owned).
   trade: ['domain', 'cat', 'set'],
@@ -162,10 +158,8 @@ export const GROUP_LABEL: Readonly<Record<FilterGroupId, string>> = {
   champ: 'Champion Unit',
   sig: 'Signature',
   preview: 'Preview',
-  ctag: 'Champion tag',
   variant: 'Variant',
   artist: 'Artist',
-  ctags: 'Card tags',
   ban: 'Ban status',
   owned: 'Owned',
 };
@@ -202,10 +196,8 @@ export function emptyFilters(): CardFilters {
     champ: [],
     sig: [],
     preview: [],
-    ctag: [],
     variant: [],
     artist: [],
-    ctags: [],
     ban: 'all',
     owned: 'all',
   };
@@ -261,10 +253,10 @@ const VARIANT_ORDER: readonly VariantKind[] = [
 ];
 /**
  * CARD-058 (d, 0.6.3, H-996): groups whose values are snapshot slugs. Their option labels and chips show
- * `slugDisplayName` ("epic" -> "Epic", "alt-art" -> "Alt Art", "masteryi" -> "Masteryi"); values and URLs keep the slug,
+ * `slugDisplayName` ("epic" -> "Epic", "alt-art" -> "Alt Art"); values and URLs keep the slug,
  * and URL values match case-insensitively (`?rarity=Epic` = `epic`, d4). Keywords and artists are not slugs here.
  */
-const SLUG_GROUPS: ReadonlySet<FilterGroupId> = new Set(['domain', 'cat', 'type', 'rarity', 'variant', 'ctag', 'ctags']);
+const SLUG_GROUPS: ReadonlySet<FilterGroupId> = new Set(['domain', 'cat', 'type', 'rarity', 'variant']);
 const slugLabel = (id: FilterGroupId, v: string): string =>
   id === 'cat' ? (CATEGORY_LABEL[v] ?? slugDisplayName(v)) : SLUG_GROUPS.has(id) ? slugDisplayName(v) : v;
 const TRI_LABEL: Readonly<Record<string, string>> = { yes: 'Yes', no: 'No', [UNKNOWN]: 'Unknown' };
@@ -293,16 +285,12 @@ function itemValues(item: SearchItem, id: MultiGroupId): readonly string[] {
       return [stat(c.stats.might)];
     case 'kw':
       return c.keywords;
-    case 'ctags':
-      return c.tags;
     case 'champ':
       return [tri(c.isChampionUnit)];
     case 'sig':
       return [tri(c.isSignature)];
     case 'preview':
       return [tri(c.isPreview)];
-    case 'ctag':
-      return [c.championTag ?? UNKNOWN];
     // Printing-level (SEARCH-002): any printing of a card; an entry's own printing; none = Unknown.
     case 'rarity':
       return printingValues(item, (p) => p.rarity ?? UNKNOWN);
@@ -406,7 +394,7 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN && v !== NO_DOMAIN)
       .sort(alpha)
-      .map((v) => opt(v, slugLabel(id, v))); // CARD-058 (a), (d): "Fury", "Epic", "Masteryi"; the value stays the slug
+      .map((v) => opt(v, slugLabel(id, v))); // CARD-058 (a), (d): "Fury", "Epic"; the value stays the slug
     if (id === 'domain' && counts.has(NO_DOMAIN)) options.push(opt(NO_DOMAIN, 'No domain'));
   }
   // SEARCH-041: last, only when present; never in Energy, Power and Might (v0.4.12, H-974), so a card with no value
@@ -555,10 +543,8 @@ const UNKNOWN_CHIP: Readonly<Record<MultiGroupId, string>> = {
   champ: 'Champion Unit: unknown',
   sig: 'Signature: unknown',
   preview: 'Preview: unknown',
-  ctag: 'Champion tag: unknown',
   variant: 'Variant: unknown',
   artist: 'Artist: unknown',
-  ctags: 'Card tags: unknown',
 };
 
 const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
@@ -566,10 +552,8 @@ const PREFIX: Partial<Readonly<Record<MultiGroupId, string>>> = {
   champ: 'Champion Unit: ',
   sig: 'Signature: ',
   preview: 'Preview: ',
-  ctag: 'Champion tag: ',
   variant: 'Variant: ',
   artist: 'Artist: ',
-  ctags: 'Card tags: ',
 };
 
 /**
@@ -704,13 +688,21 @@ export function urlValue(v: string): string {
 /** SEARCH-070 key order (defaults omitted; multi-values comma-separated). */
 const MULTI_KEYS: readonly MultiGroupId[] = [
   'domain', 'cat', 'type', 'rarity', 'might', 'energy', 'power', 'set', 'kw',
-  'champ', 'sig', 'preview', 'ctag', 'variant', 'artist', 'ctags',
+  'champ', 'sig', 'preview', 'variant', 'artist',
 ];
 
-/** Every query key the search reads (`cost` is read as the Energy row, see `parseFilterParams`). */
+/**
+ * SEARCH-017 (v0.4.20, H-1020; RJ 2026-12-09: "No filters needed to select. Only by searching for it."): the retired
+ * Champion tag and Card tags keys. An old link's `ctag=` / `ctags=` is still recognised as a filter key, so it counts as
+ * "the URL holds filters" and is cleared from the address bar, but it is never applied and never counted for COLL-062's
+ * notice: ignored silently (*default, proposed*, Open question 14 (a)).
+ */
+const RETIRED_PARAM_KEYS: readonly string[] = ['ctag', 'ctags'];
+
+/** Every query key the search reads (`cost` is read as the Energy row, see `parseFilterParams`; retired keys above). */
 export const FILTER_PARAM_KEYS: readonly string[] = [
   'domain', 'domainMode', 'cat', 'type', 'rarity', 'cost', 'might', 'energy', 'power', 'set', 'kw', 'kwMode',
-  'champ', 'sig', 'preview', 'ctag', 'variant', 'artist', 'ctags', 'ban', 'owned', 'rules',
+  'champ', 'sig', 'preview', 'variant', 'artist', 'ban', 'owned', 'rules', ...RETIRED_PARAM_KEYS,
 ];
 
 /**

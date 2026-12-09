@@ -915,8 +915,12 @@ mode (H-728) reuse it unchanged.
   Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
 - **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
   values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
-  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
-  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `variant`, `artist`,
+  `ban=hide|only`, `owned`, `rules=1`). **SEARCH-017 (H-1020):** the Champion tag and Card tags groups are gone from
+  every host (no `ctag` / `ctags` in `FilterGroupId`, `CardFilters`, labels, chips or `filterParams`); Riot tags are found
+  only through the search text (SEARCH-016, "master yi" = `masteryi`). `FILTER_PARAM_KEYS` still lists `ctag` and
+  `ctags` as retired keys, so an old link counts as carrying filters and the keys are cleared from the URL, but
+  `parseFilterParams` never reads them (ignored silently, nothing counted for COLL-062). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
   hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
   notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
   H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d

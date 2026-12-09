@@ -11,6 +11,17 @@ import { blockFirebase, buildSeed, seedStorage } from './fixtures';
 
 const AHRI = ['Ahri, Alluring', 'Ahri, Confident', 'Ahri, Inquisitive', 'Fox-Fire', 'Nine-Tailed Fox'];
 const KSANTE = ["K'Sante, Courageous", "K'Sante, Dauntless", 'Ntofo Strikes', 'Pride of Nazumah'];
+/** SEARCH-017 AC 21b (H-1020): the snapshot's `masteryi` cards (tag or championTag), 2026-12-09. */
+const MASTER_YI = [
+  'Alpha Strike',
+  'Highlander',
+  'Master Yi, Honed',
+  'Master Yi, Meditative',
+  'Master Yi, Tempered',
+  'Master Yi, Unstoppable',
+  'Wuju Bladesman',
+  'Wuju Master',
+];
 
 async function search(page: Page, text: string, count: number): Promise<string[]> {
   const dialog = page.getByRole('dialog', { name: 'Add cards' });
@@ -40,5 +51,50 @@ test("SEARCH-016 AC 20a, 20b, 20d (H-1010) Wishlist Add cards on the real snapsh
   expect(await search(page, "K'Sante", KSANTE.length)).toEqual(KSANTE);
   expect(await search(page, 'KSANTE', KSANTE.length)).toEqual(KSANTE);
   expect(await search(page, 'ahr', 3)).toEqual(AHRI.slice(0, 3)); // whole tag only: the Ahri units by name
+  expect(errors).toEqual([]);
+});
+
+test('SEARCH-017 AC 21a, 21b (H-1020) Wishlist Add cards on the real snapshot: "master yi" finds the masteryi cards; no Riot tag filter', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seed = await buildSeed();
+  const entries = Object.fromEntries(Object.entries(seed.entries).filter(([k]) => k.endsWith('syncLog')));
+  await seedStorage(page, { ...seed, entries });
+  await page.goto('/wishlist');
+  await page.getByRole('button', { name: 'Add cards' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Add cards' });
+  await expect(dialog.locator('li.result').nth(1)).toBeVisible();
+
+  for (const q of ['master yi', 'Master-Yi', 'MASTERYI']) expect(await search(page, q, MASTER_YI.length), q).toEqual(MASTER_YI);
+  // 21a: no group button for a Riot tag, also under More.
+  await expect(dialog.getByRole('button', { name: /Champion tag|Card tags/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByText(/^(Champion tag|Card tags)$/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('SEARCH-017 AC 21d (H-1020) an old Collection link with ctag= and ctags= opens unfiltered, with no notice, and the keys leave the URL', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedStorage(page, await buildSeed());
+  await page.goto('/collection');
+  const count = page.locator('#count-line');
+  await expect(count).toHaveText(/\S/);
+  const plain = await count.textContent();
+
+  await page.goto('/collection?ctag=masteryi&ctags=thevoid');
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
+  await expect(count).toHaveText(plain!);
+  await expect.poll(() => new URL(page.url()).search).not.toMatch(/ctags?=/);
+  await expect(page.getByText(/not found and was ignored/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
