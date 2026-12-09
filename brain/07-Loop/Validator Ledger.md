@@ -213,3 +213,7 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 5 | over-claim | L-011 |
 | 2026-12-09 | H-963 | spec-writer | opus | FAIL | try 4 | over-claim | L-011 |
 | 2026-12-09 | H-987 | spec-writer | opus | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-09 | H-958 | spec-writer | opus | FAIL | try 6 | over-claim | L-011 |
+| 2026-12-09 | H-963 | spec-writer | opus | PASS | try 5 | — | L-011 |
+| 2026-12-09 | H-987 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-09 | H-988 | spec-writer | opus | FAIL | try 1 | over-claim | L-011 |

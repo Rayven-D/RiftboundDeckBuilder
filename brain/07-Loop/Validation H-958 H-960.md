@@ -118,3 +118,28 @@ Retry 4 of H-958 with H-963 (retry 3) and H-987 (commit 742b07c, spec text only;
 | V-009 | PASS | 13 changed files, `git ls-files --eol` i/lf w/crlf for all; wikilinks in added lines resolve; requirement IDs and Given/When/Then kept. |
 | H-987 Accept | FAIL | Summary clause by clause: met; SPEC-016 Open line: met; RJ words unchanged; pins moved. But the patch's new COPY-030 source text puts a clause of RJ's request under *default, proposed* (above). |
 | Code / tests | SKIPPED | No code changed since retry 2 (`git diff bbce75a..HEAD --stat`: brain only). |
+
+## Retry 5
+
+Retry 5 (last) of H-958 with H-963 (retry 4), H-987 (retry 1) and H-988 (commit f31429c, spec text only; compared with 96c26ce). 12 files under `brain/` changed (SPEC-015 0.4.4, SPEC-003 0.21.5, Spec Index, pins in 8 specs, board); nothing under `web/`, `services/` or `data/`, so V-008 was not rerun (2729 pass at retry 2). Lessons applied: L-011 in full, L-001, plus V-009.
+
+2026-12-09 · H-958 (retry 5) · FAIL · L-001, L-011, V-009, H-958 Accept · Spec Index SPEC-015 0.4 entry still says "new 19 to 24 (*default, proposed*)"; SPEC-003 0.21 entry's "*Default, proposed:*" runs over IMP-049 and COPY-067 (H-989, needs-RJ)
+2026-12-09 · H-963 (retry 4) · PASS · L-011 · IMP-081 and COPY-067 labels, Summaries and Open questions agree clause by clause
+2026-12-09 · H-987 (retry 1) · PASS · L-011, L-001 · SPEC-015 Summary bullet clause by clause, SPEC-016 Open line, pins
+2026-12-09 · H-988 · FAIL · L-011, L-001, V-009 · items (1) to (3) met; item (4) half met: SPEC-015 0.4 cell still calls 24 *default, proposed* (H-989)
+
+| Check | Result | Detail |
+| --- | --- | --- |
+| L-011 COPY-030 (f) | PASS | "any decks" is RJ's request; take-only, added-only, writable-only *default, proposed* (Open questions 19, 20, 22), same as the Summary and COPY-067. |
+| L-011 COPY-067 (b) tie-break | PASS | `id` tie-break *default, proposed* in the source and (b), new Open question 26; Summary credits RJ only with `createdAt` order. |
+| L-011 SPEC-015 Summary + Open line | PASS | Bullet: RJ credit only on the request, "any free copy" (with "if it needs any of the new cards"), "Created first", "Ask first" + skip; writable, "quantity rose", take only, nothing short, Undo marked default. Open line names 19 to 23, 25, 26 default and 24 RJ's. |
+| L-011 SPEC-015 Open questions | PASS (NOTE) | 19 to 26 match the COPY-067 default list, except (i) no step and (k) no separate notice, which are covered by SPEC-003's H-958 Open question (1) and (2), not by a SPEC-015 item. (j) "pure and deterministic" is unlabelled under RJ; a technical restatement, not a product choice. |
+| L-011 SPEC-003 Summary, IMP-081, Open question | PASS | Summary credits RJ with the five allowed items and the skip; the Card Inbox result of a skip is called a design rule (IMP-049); every other clause listed default. IMP-081 source and Open question (1) to (6) agree; (5) names SPEC-015 19 to 23, 25, 26. |
+| L-011 Spec Index cells | FAIL | (1) line 26, SPEC-015 0.4 entry: "Open question 7 reopened, new 19 to 24 (*default, proposed*)" contradicts "the locked-deck sentence (Open question 24)" in the same entry. (2) line 14, SPEC-003 0.21 entry: "*Default, proposed:* New IMP-081 (...); IMP-049, IMP-052, IMP-073 (deck sentence) and IMP-075 cover the fill; ACs 52 to 57; rules in SPEC-015 0.4 COPY-067." puts RJ's skip (IMP-049) and COPY-067's RJ rules under the default label. |
+| L-011 RJ words | PASS | Quotes in SPEC-015, SPEC-003 and the H-958 row unchanged; no RJ credit outside the five allowed items. |
+| L-001 pins | PASS (NOTE) | Spec Index SPEC-003 0.21.5, SPEC-015 0.4.4 match frontmatter; Depends-on / `pins:` at 0.21.5 / 0.4.4 in Accounts and Sync, Collection Import, Deck Import, Friends and Visibility, Home Page, My Collection, Physical Copies and Folders, Test Data, Trades, Your Decks Ownership View. NOTE: SPEC-016 Wishlist still pins SPEC-003 0.21.4 / SPEC-015 0.4.3 on purpose (loop/H-970-ui-tweaks has SPEC-016 0.2); builder row H-960 cites 0.4 / 0.21 (the build reads the current text). |
+| V-009 | PASS | All 12 changed files CRLF throughout; wikilinks in added lines resolve; requirement IDs and Given/When/Then kept. |
+| Audit spot-check | NOTE | The spec-writer's audit says the Spec Index cells are fixed and lists (i), (k) as covered by SPEC-015 Open questions; neither holds as written (see above). |
+| Code / tests | SKIPPED | No code changed since retry 2 (brain only). |
+
+Last retry: the two remaining lines go to RJ as one row, H-989 (needs-RJ, P2).
