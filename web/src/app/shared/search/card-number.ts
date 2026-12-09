@@ -5,6 +5,7 @@
  */
 import type { Printing } from '../../core/decks/types';
 import { collectorKey } from '../collection/printing-sort';
+import { TaggedCard, tagMatcher } from './card-tag';
 
 /** A parsed number query: the set, the CARD-037 key and block/number, and the typed suffix (null = any variant). */
 export interface CardNumberQuery {
@@ -49,8 +50,9 @@ export function printingMatchesNumber(p: Printing, q: CardNumberQuery): boolean 
 }
 
 /**
- * SEARCH-015 for a host with its own name filter (friend collection): keeps the items whose folded name contains the
- * folded query, or whose printing matches the query as a card number. An empty query keeps everything.
+ * SEARCH-015 and SEARCH-016 for a host with its own name filter (friend collection): keeps the items whose folded name
+ * contains the folded query, or whose printing matches the query as a card number, or whose card (`cardOf`) carries
+ * the query as a whole Riot tag. An empty query keeps everything.
  */
 export function filterByNameOrNumber<T>(
   items: readonly T[],
@@ -59,13 +61,16 @@ export function filterByNameOrNumber<T>(
   nameOf: (item: T) => string,
   printingOf: (item: T) => Printing | undefined,
   fold: (s: string) => string,
+  cardOf: (item: T) => TaggedCard | undefined = () => undefined,
 ): T[] {
   const q = fold(query.trim());
   if (!q) return [...items];
   const num = parseCardNumber(query, setCodes);
+  const tag = tagMatcher(query);
   return items.filter((t) => {
     if (fold(nameOf(t)).includes(q)) return true;
     const p = num ? printingOf(t) : undefined;
-    return !!num && !!p && printingMatchesNumber(p, num);
+    if (num && p && printingMatchesNumber(p, num)) return true;
+    return !!tag && tag(cardOf(t));
   });
 }

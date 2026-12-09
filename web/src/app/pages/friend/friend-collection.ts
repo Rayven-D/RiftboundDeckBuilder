@@ -182,6 +182,7 @@ export class FriendCollection {
       (t) => t.name,
       (t) => (catalog && t.printingId ? catalog.printings[t.printingId] : undefined),
       foldName,
+      (t) => catalog?.cards[t.cardKey],
     );
   });
   /** Brief §5.2: "Ana has 375 copies of 50 cards" (the tiles shown). */

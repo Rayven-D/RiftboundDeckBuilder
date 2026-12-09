@@ -13,6 +13,7 @@
 import { domainDisplayName, sameSlug, slugDisplayName } from '../../core/cards/display-names';
 import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
+import { tagMatcher } from './card-tag';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
 
 // ---------------------------------------------------------------- shapes
@@ -455,17 +456,20 @@ function textKey(card: PlayableCard): string {
 
 /**
  * The text part of a query: the name (CARD-038), or with "Include rules text" also the rules text (SEARCH-011), or (a
- * number query, SEARCH-015) a printing of the item with that set and number. A union: any one is a match.
+ * number query, SEARCH-015) a printing of the item with that set and number, or (SEARCH-016) one of the card's Riot
+ * tags as a whole tag. A union: any one is a match.
  */
 function textMatcher(text: string, rules: boolean, setCodes: readonly string[]): ((item: SearchItem) => boolean) | null {
   const name = nameMatcher(text);
   if (!name) return null;
   const num = parseCardNumber(text, setCodes);
+  const tag = tagMatcher(text);
   const byNumber = (i: SearchItem): boolean =>
     num !== null && (i.numberPrintings ?? i.printings).some((p) => printingMatchesNumber(p, num));
-  if (!rules) return (i) => name(i.card.cardKey) || byNumber(i);
+  const byTag = (i: SearchItem): boolean => tag !== null && tag(i.card);
+  if (!rules) return (i) => name(i.card.cardKey) || byNumber(i) || byTag(i);
   const tokens = nameKey(text).split(' ').filter(Boolean);
-  return (i) => name(i.card.cardKey) || byNumber(i) || tokens.every((t) => textKey(i.card).includes(t));
+  return (i) => name(i.card.cardKey) || byNumber(i) || byTag(i) || tokens.every((t) => textKey(i.card).includes(t));
 }
 
 /** Ids of the items that match, in base-set order. Groups not in `groups` are ignored (SEARCH-004, SEARCH-063). */
