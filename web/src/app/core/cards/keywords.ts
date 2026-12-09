@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations (0.3.2, ADR-0008 option A2): keywords and their definitions come from the reminder
+ * SPEC-011 Keyword Explanations (0.3.3, ADR-0008 option A2): keywords and their definitions come from the reminder
  * text Riot prints in the card `text` (KW-002, KW-003). Tier 1 is the card's own reminder; tier 2 is the reminder
  * index's canonical wording for a keyword the card prints bare (KW-012, KW-013). The index is derived from the card
  * snapshot (KW-010; in the app: once, when the snapshot loads, see `KEYWORD_INDEX`), never from a hand-written file.
@@ -211,10 +211,27 @@ function trailingParen(text: string, b: Bracket, all: readonly Bracket[], tokens
 }
 
 /**
+ * KW-004 rule 1 (0.3.3): a parenthesis that contains the term itself in brackets (same keyword id) is never that
+ * term's reminder, in either shape (Mystic Vortex's `(Hidden cards have [Reaction].)`).
+ */
+function namesItself(text: string, open: number, keywordId: string): boolean {
+  const close = closingParen(text, open);
+  if (close < 0) return false;
+  return brackets(text.slice(open + 1, close)).some((i) => parseKeyword(i.inner)?.keywordId === keywordId);
+}
+
+/** The direct reminder's `(` for `b`, or -1 (KW-004 direct shape and rule 1). */
+function directFor(text: string, b: Bracket): number {
+  const open = directParen(text, b.end);
+  const id = parseKeyword(b.inner)?.keywordId;
+  return open >= 0 && !(id && namesItself(text, open, id)) ? open : -1;
+}
+
+/**
  * KW-004: every bracketed term in `text`, in order, with its reminder (direct, else trailing, else null). Terms inside
  * a recognised reminder are part of that explanation, not keywords of the card, and are skipped (builder's choice,
  * H-1001). Symbol tokens are never terms. A parenthesis belongs to one term only: direct reminders first, then each
- * trailing one as it is taken (0.3.1, 0.3.2).
+ * trailing one as it is taken (0.3.1, 0.3.2). A parenthesis holding the term itself is never its reminder (0.3.3).
  */
 export function textKeywords(text: string | null | undefined): TextKeyword[] {
   if (typeof text !== 'string' || !text) return [];
@@ -224,7 +241,7 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
   /** Parentheses already taken: every term's direct reminder, then each trailing one as it is taken. */
   const taken = new Set<number>();
   for (const b of all) {
-    const open = directParen(text, b.end);
+    const open = directFor(text, b);
     if (open >= 0) taken.add(open);
   }
   const out: TextKeyword[] = [];
@@ -236,7 +253,7 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
     const parsed = parseKeyword(b.inner);
     if (!parsed) continue;
     let reminder: string | null = null;
-    const open = directParen(text, b.end);
+    const open = directFor(text, b);
     if (open >= 0) {
       const close = closingParen(text, open);
       if (close >= 0) {
@@ -245,7 +262,7 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
       }
     } else {
       const first = trailingParen(text, b, all, tokens, taken);
-      if (first >= 0) {
+      if (first >= 0 && !namesItself(text, first, parsed.keywordId)) {
         const close = closingParen(text, first);
         reminder = text.slice(first + 1, close);
         reminders.push([first, close]);

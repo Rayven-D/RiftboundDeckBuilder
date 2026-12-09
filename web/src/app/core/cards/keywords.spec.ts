@@ -1,5 +1,5 @@
 /**
- * SPEC-011 Keyword Explanations 0.3.2 (option A2, H-1001, H-1026), named by requirement ID and acceptance criterion. Real cards
+ * SPEC-011 Keyword Explanations 0.3.3 (option A2, H-1001, H-1026), named by requirement ID and acceptance criterion. Real cards
  * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
  * such, build the cases the live data does not hold.
  */
@@ -315,18 +315,18 @@ describe('SPEC-011 0.3.2: trailing reminders by opener and object shape, one ter
     expect(allWordings('predict')).toContain('When I die, look at the top two cards of your Main Deck. Recycle any of them and put the rest back in any order.');
   });
 
-  it('AC 16f: Show Off, object shape: "[Show Off] a gear. (...)" and "... Energy cost [7] or more. (...)" each give a tier 1 Show Off row', () => {
-    expect(rowsOf(real('Battle Preparations')).find((r) => r.keywordId === 'show off')).toEqual(
-      expect.objectContaining({ label: 'Show Off', tier: 1, reminder: 'As you play this, you may reveal a gear from hand or pick a friendly gear.', sourceName: 'Battle Preparations' }),
-    );
+  it('AC 16f: Battle Preparations "[Show Off] a gear. (...)" shows Reaction (tier 1) and Show Off (tier 1) with its own reminder; Rousing Display\'s "... Energy cost [7] or more. (...)" too', () => {
+    expect(real('Battle Preparations').text).toContain('[Show Off] a gear. (As you play this, you may reveal a gear from hand or pick a friendly gear.)');
+    expect(rowsOf(real('Battle Preparations')).map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([
+      ['Reaction', 1, 'Play any time, even before spells and abilities resolve.', 'Battle Preparations'],
+      ['Show Off', 1, 'As you play this, you may reveal a gear from hand or pick a friendly gear.', 'Battle Preparations'],
+    ]);
     expect(rowsOf(real('Rousing Display')).find((r) => r.keywordId === 'show off')).toEqual(
       expect.objectContaining({ label: 'Show Off', tier: 1, reminder: 'As you play this, you may reveal such a card from hand or pick a friendly one.', sourceName: 'Rousing Display' }),
     );
-    // The AC's own Gutter Guardian shape, with a plain word before the period.
-    expect(reminderOf('[Show Off] a card with Hidden. (As you play me, you may reveal such a card.)', 'show off')).toBe('As you play me, you may reveal such a card.');
   });
 
-  it('AC 16f, Gutter Guardian (spec conflict, reported in H-1026): `[Hidden]. (` is Hidden\'s direct reminder under KW-004, which is taken first, so Show Off is tier 2', () => {
+  it('AC 16f stated case: Gutter Guardian, `[Hidden]. (` is Hidden\'s direct reminder (taken first), so Hidden is tier 1 and Show Off is tier 2 with the index wording from another card', () => {
     const line = real('Gutter Guardian').text!.split('\n')[1];
     expect(line).toBe('[Show Off] a card with [Hidden]. (As you play me, you may reveal such a card from hand or pick another friendly one on the board.)');
     expect(textKeywords(line).map((k) => [k.keywordId, k.reminder])).toEqual([
@@ -334,9 +334,12 @@ describe('SPEC-011 0.3.2: trailing reminders by opener and object shape, one ter
       ['hidden', 'As you play me, you may reveal such a card from hand or pick another friendly one on the board.'],
     ]);
     const showOff = index.entries.find((e) => e.keywordId === 'show off')!;
-    expect(rowsOf(real('Gutter Guardian')).map((r) => [r.label, r.tier, r.sourceName])).toEqual([
-      ['Hidden', 1, 'Gutter Guardian'],
-      ['Show Off', 2, showOff.sourceName],
+    expect(showOff.sourceName).not.toBe('Gutter Guardian');
+    // The stated case says the Hidden row shows "that text"; on the real card line 1 prints `[Hidden] (Hide now ...)`
+    // first, and KW-034 keeps the first tier 1 reminder in text order (spec conflict, reported in H-1026).
+    expect(rowsOf(real('Gutter Guardian')).map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([
+      ['Hidden', 1, 'Hide now for [A] to react with later for [0].', 'Gutter Guardian'],
+      ['Show Off', 2, showOff.template, showOff.sourceName],
     ]);
   });
 
@@ -587,5 +590,78 @@ describe('SPEC-011 the build report (KW-035, KW-038)', () => {
     expect(row.rawStrings[0]).toBe(entry.template);
     expect(row.rawStrings.length).toBe(row.wordingCounts!.length);
     expect(row.rawStrings.length).toBeGreaterThan(1);
+  });
+});
+
+describe('SPEC-011 0.3.3: real-snapshot cases (KW-004 rules 1 to 3, ACs 16j to 16l)', () => {
+  const report = keywordReport(live);
+  const wordings = (id: string): string[] => [
+    ...(report.find((r) => r.code === 'keyword-wording-variants' && r.keywordId === id)?.rawStrings ?? []),
+    ...index.entries.filter((e) => e.keywordId === id).map((e) => e.template),
+  ];
+
+  it('AC 16j / KW-004 rule 1 / KW-031a: Mystic Vortex, the parenthesis holds [Reaction] itself, so Reaction shows one tier 2 row with the index wording', () => {
+    const vortex = real('Mystic Vortex');
+    expect(vortex.text).toBe('During showdowns here, cards with [Reaction] cost [A] more to play. (Hidden cards have [Reaction].)');
+    expect(textKeywords(vortex.text).every((k) => k.keywordId === 'reaction' && k.reminder === null)).toBe(true);
+    const reaction = index.entries.find((e) => e.keywordId === 'reaction' && !e.valued)!;
+    expect(reaction.template).toBe('Play any time, even before spells and abilities resolve.');
+    expect(rowsOf(vortex).map((r) => [r.label, r.tier, r.reminder, r.sourceName])).toEqual([['Reaction', 2, reaction.template, reaction.sourceName]]);
+    expect(reaction.sourceName).not.toBe('Mystic Vortex');
+  });
+
+  it('AC 16j: "Hidden cards have [Reaction]." is shown nowhere: no index entry, no wording variant, no card row', () => {
+    const shown = 'Hidden cards have [Reaction].';
+    for (const id of new Set(index.entries.map((e) => e.keywordId))) expect(wordings(id)).not.toContain(shown);
+    for (const c of live.cards) for (const r of rowsOf(c)) expect(r.reminder).not.toBe(shown);
+  });
+
+  it('KW-004 rule 1, either shape: a direct or trailing parenthesis holding the term itself is not its reminder (fixtures and Mosstomper)', () => {
+    expect(textKeywords('[Tank] (Units with [Tank] are hit first.)')[0].reminder).toBeNull();
+    expect(textKeywords('[Stun] a unit. (A [Stun] unit deals no damage.)')[0].reminder).toBeNull();
+    // A parenthesis holding another term is still the reminder (rule 1 is about the term itself).
+    expect(textKeywords('[Tank] (Like [Deflect], but first.)')[0].reminder).toBe('Like [Deflect], but first.');
+    // Real: Mosstomper's `[Deflect]. (While you have 3+ XP, ... a [Deflect] unit ...)` is not Deflect's reminder.
+    const moss = real('Mosstomper');
+    expect(textKeywords(moss.text).find((k) => k.keywordId === 'deflect')!.reminder).toBeNull();
+    for (const w of wordings('deflect')) expect(w).not.toContain('While you have 3+ XP');
+  });
+
+  it('AC 16k / KW-004 rule 2: Baccai Witherclaw and Noxian Emissary, Deathknell is not first on its line, so it is tier 2 with the index wording and there is no Empowered row', () => {
+    const deathknell = index.entries.find((e) => e.keywordId === 'deathknell' && !e.valued)!;
+    expect(deathknell.template).not.toBe('When I die while Empowered, get the effect.');
+    for (const name of ['Baccai Witherclaw', 'Noxian Emissary']) {
+      const card = real(name);
+      expect(card.text).toContain('[Empowered][>][>>][Deathknell][>]');
+      expect(card.text).toContain('(When I die while Empowered, get the effect.)');
+      const rows = rowsOf(card);
+      expect(rows.find((r) => r.keywordId === 'deathknell')).toEqual(
+        expect.objectContaining({ label: 'Deathknell', tier: 2, reminder: deathknell.template, sourceName: deathknell.sourceName }),
+      );
+      expect(rows.some((r) => r.keywordId === 'empowered')).toBe(false);
+      expect(rows.some((r) => r.reminder === 'When I die while Empowered, get the effect.')).toBe(false);
+    }
+  });
+
+  it('AC 16l / KW-004 rule 3 / KW-011: Cleave, the grant line gives Assault 3 tier 1 and counts in the index as a valued assault reminder', () => {
+    const cleave = real('Cleave');
+    expect(cleave.printingIds).toContain('OGN-004/298');
+    expect(cleave.text).toBe("[Action] (Play on your turn or in showdowns.)\nGive a unit [Assault 3] this turn. (+3 [S] while it's an attacker.)");
+    expect(rowsOf(cleave).map((r) => [r.label, r.tier, r.reminder])).toEqual([
+      ['Action', 1, 'Play on your turn or in showdowns.'],
+      ['Assault 3', 1, "+3 [S] while it's an attacker."],
+    ]);
+    // Counted: a snapshot without Cleave's grant line has one valued assault card fewer behind the entry.
+    const withOut = { ...live, cards: live.cards.filter((c) => c.cardKey !== cleave.cardKey) };
+    const count = (s: KeywordSnapshot) => keywordReport(s).find((r) => r.code === 'keyword-wording-variants' && r.keywordId === 'assault');
+    const entry = index.entries.find((e) => e.keywordId === 'assault' && e.valued)!;
+    expect(entry.template).toBe("+{N} [S] while I'm an attacker.");
+    expect(wordings('assault')).toContain("+{N} [S] while it's an attacker.");
+    expect(count(live)!.cardCount).toBe(count(withOut)!.cardCount + 1);
+  });
+
+  it('AC 16l / KW-004 rule 3 / KW-031a: Carrion Dredger, [Deflect] between Deathknell and the parenthesis is still a keyword of the card (tier 2)', () => {
+    const rows = rowsOf(real('Carrion Dredger'));
+    expect(rows.find((r) => r.keywordId === 'deflect')).toEqual(expect.objectContaining({ label: 'Deflect', tier: 2 }));
   });
 });
