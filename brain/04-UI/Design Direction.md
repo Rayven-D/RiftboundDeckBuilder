@@ -163,6 +163,20 @@ Tokens `--chart-*` in `web/src/styles.scss`, values from [[Brief H-731 Deck Stat
 
 Two-domain categories are diagonal bands of both colours. The pattern ink and the segment divider are the surface colour (`--chart-ink`). Neighbouring segments cannot reach 3:1 against each other (1.01 to 1.82), so they are told apart by pattern, the divider and the names (brief §1).
 
+## Domain colour swatches (H-965, SEARCH-056, measured 2026-12-09)
+A 10 px circle before each Domain option (desktop menu, phone Filters sheet) and before the text of a domain chip (a Fits chip: one per domain). It reuses the `--chart-*` tokens above unchanged (*default, proposed*; RJ has not OK'd the hex values, Open question 9), matched by domain name case-insensitively. No domain, Unknown and a domain with no token show no swatch; the space stays reserved on options. `aria-hidden`, not focusable, same fill selected or not. Component: `web/src/app/shared/search/domain-swatch.ts`. Ratios per WCAG 2.1 relative luminance (WCAG 1.4.11, 3:1). Surfaces: desktop option panel = `--color-surface-dialog` (dark `#262b31`, light `#ffffff`); phone sheet = `--color-surface` (dark `#1d2126`, light `#ffffff`); chip and sheet option button = `--color-surface-raised` (dark `#262b31`, light `#e9edf1`); selected sheet option = `--color-accent` (dark `#14b8a6`, light `#0f766e`).
+
+| Swatch | Light fill | panel / sheet | chip / option | on accent | Dark fill | sheet (`#1d2126`) | panel, chip, option (`#262b31`) | on accent |
+|---|---|---|---|---|---|---|---|---|
+| Fury | `#b3261e` | 6.54 | 5.56 | 1.19 | `#e0554a` | 4.29 | 3.78 | 1.52 |
+| Mind | `#2b6cb0` | 5.42 | 4.61 | 1.01 | `#4a8fe0` | 4.85 | 4.28 | 1.34 |
+| Body | `#c26a00` | 3.92 | 3.33 | 1.40 | `#d3711c` | 4.74 | 4.18 | 1.37 |
+| Calm | `#23995a` | 3.64 | 3.09 | 1.51 | `#2fa866` | 5.33 | 4.70 | 1.22 |
+| Chaos | `#7a3fb0` | 6.63 | 5.64 | 1.21 | `#a47be6` | 5.05 | 4.45 | 1.29 |
+| Order | `#8f7000` | 4.68 | 3.98 | 1.17 | `#ab8c18` | 5.01 | 4.41 | 1.30 |
+
+Every swatch is at least 3:1 (lowest 3.09, light Calm on a chip; dark panel ratios equal the dark chip column, lowest 3.78) on every surface it sits on unselected, so no outline is needed there. The one failure is a **selected sheet option**, whose fill is the accent (1.01 to 1.52). Fix: the sheet swatch has a 1 px ring in the option's label colour (`box-shadow: 0 0 0 1px currentColor`), which is `--color-text` on raised (high contrast) and `--color-accent-contrast` on the accent (dark 5.81, light 5.47). The ring is on every sheet swatch, selected or not, so the swatch looks the same in both states. Tokens unchanged. Forced-colors: the fill may drop; labels carry the meaning.
+
 ## Candidate directions (kept for history)
 
 ### A. Table Tool (calm utility)

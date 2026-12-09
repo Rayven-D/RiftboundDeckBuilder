@@ -71,3 +71,8 @@ Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-0
 - Done and validated: H-021 / H-945 research ([[Riot Content API Live Shape]]; official API page read in a browser), H-941 SPEC-001 0.5 + API Contracts snapshot contract + COLL-124 spec, H-942 / H-943 app reads the snapshot and ingest builds the live shape (1,108 cards; V-003 8/8), H-944 five consumer specs aligned, H-949 / H-950 traceability fixes (H-943 passed on try 3).
 - Final checks: services 120/120, web unit 2,687/2,687, e2e 176 passed / 1 skipped (try 1), V-003 0 unresolved.
 - Left: **H-948 (RJ, P0) ask Riot for the image host**, no card images until then; H-946 (COLL-124 build, F1 tests), H-947 (spec gaps), H-951 (P3 tests); RJ's open questions in [[Current State]].
+
+## 2026-12-09: H-965 domain colour swatches, orchestrator side session (`loop/H-965-domain-swatches`)
+- RJ asked for domain icons and colours in the Domain filter. Research found no official icon source: the Riot payload has no domain entries or icon media, and the media host has no listing. RJ picked "Color swatches only".
+- SPEC-014 0.4.12 SEARCH-056 (spec-writer). Builder: swatches on the desktop menu, phone sheet and chips, using the `--chart-*` tokens. Validated: try 1 FAIL (H-966..H-968), try 2 PASS. New lesson L-017.
+- H-990 closed: RJ, chat: "Keep the chart colors for now" (swatch colours = `--chart-*` tokens).
