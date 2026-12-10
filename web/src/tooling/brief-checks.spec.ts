@@ -40,7 +40,9 @@ function phoneBlock(scss: string): string {
 
 describe('Brief H-698 checks (card dialog sheet, phones)', () => {
   it('H-698 check 5: the sheet is sized below the top safe-area inset, so the title row clears a notch', () => {
-    expect(sheetTs).toContain('calc(100dvh - env(safe-area-inset-top) - var(--space-3))');
+    // OWN-163 (H-1300): the formula lives in the one --sheet-height token, which the sheet uses.
+    expect(sheetTs).toContain("SHEET_HEIGHT = 'var(--sheet-height)'");
+    expect(flat(styles)).toContain('--sheet-height: calc(100dvh - env(safe-area-inset-top) - var(--space-3));');
     expect(read('index.html')).toContain('viewport-fit=cover');
   });
 

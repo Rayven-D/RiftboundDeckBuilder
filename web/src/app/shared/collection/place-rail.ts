@@ -368,11 +368,18 @@ export type PlaceSheetResult = PlaceSel | 'new';
     </div>
   `,
   styles: `
+    /* OWN-163 (b), H-1300: as tall as its content up to the shared sheet cap; past the cap the head stays and the
+       body scrolls (the host shrinks in the dialog surface's column instead of being clipped). */
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
       padding: var(--space-4);
       background: var(--color-surface);
       color: var(--color-text);
+    }
+    .head {
+      flex: none;
     }
     .head-row {
       display: flex;
@@ -386,6 +393,8 @@ export type PlaceSheetResult = PlaceSel | 'new';
     }
     .sheet-body {
       display: block;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow: auto;
       padding: var(--space-2) 0 var(--space-4);
     }
