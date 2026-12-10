@@ -452,6 +452,8 @@
                 [focusable]="r * cols() + c === activeIndex()"
                 [eager]="r < eagerRows()"
                 [band]="bandOf(tile.entryId)"
+                [showBand]="false"
+                [ribbon]="true"
                 [selecting]="selecting()"
                 [selected]="selected().has(tile.entryId)"
                 [hiddenFromFriends]="hidden().cards.has(tile.cardKey)"

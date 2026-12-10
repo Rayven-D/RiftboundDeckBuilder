@@ -28,6 +28,10 @@ import { OwnershipState } from './ownership';
       [class.art--arriving]="arriving()"
       [style.--fill]="fill()"
     >
+      @if (ribbon(); as r) {
+        <!-- COLL-135: AA / ON chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
+        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" aria-hidden="true">{{ r.text }}</span>
+      }
       @if (shownUrl(); as url) {
         <img
           class="card-image"
@@ -93,6 +97,55 @@ import { OwnershipState } from './ownership';
     .art--landscape .card-image {
       object-fit: contain;
       background: var(--color-surface-raised);
+    }
+    /* COLL-135 (f) (H-1404, RJ: "right middle - right above the number count"): right edge 4 px in, bottom edge 4 px
+       above the ×N badge's top (24 px badge at 4 px: 32 px; 26 px at 40rem and below: 34 px), lifted with the badge
+       (--count-badge-lift). No badge: where the badge's top would be, no gap (28 px; 30 px at 40rem and below). */
+    .ribbon {
+      position: absolute;
+      right: var(--space-1);
+      bottom: calc(var(--count-badge-lift, 0px) + 28px);
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+    }
+    .ribbon--badge {
+      bottom: calc(var(--count-badge-lift, 0px) + 32px);
+    }
+    @media (max-width: 40rem) {
+      .ribbon {
+        bottom: calc(var(--count-badge-lift, 0px) + 30px);
+      }
+      .ribbon--badge {
+        bottom: calc(var(--count-badge-lift, 0px) + 34px);
+      }
+    }
+    .ribbon--aa {
+      background: var(--color-variant-aa);
+      color: var(--color-variant-aa-text);
+    }
+    .ribbon--sig {
+      background: var(--color-variant-sig);
+      color: var(--color-variant-sig-text);
+    }
+    .ribbon--on {
+      background: var(--color-variant-on);
+      color: var(--color-variant-on-text);
+    }
+    @media (forced-colors: active) {
+      .ribbon {
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+      }
     }
     .art--partial::after {
       content: '';
@@ -174,6 +227,18 @@ export class CardArt {
 
   /** Animate a fill change after the first render over `--dur-fill` (OWN-035; the deck tile's Legend art). */
   readonly animateChange = input(false, { transform: booleanAttribute });
+
+  /**
+   * The printing's `variant.kind` (COLL-135): 'alt-art' draws a blue "AA" chip, 'overnumbered' a green "ON" chip,
+   * 'signature' a purple "SIG" chip (RJ 2026-12-09), every other kind (or null) none. The chip is `aria-hidden`.
+   */
+  readonly variant = input<string | null | undefined>(null);
+  /** COLL-135 (f): the host shows a ×N badge on this art, so the chip sits 4 px above it (else where its top would be). */
+  readonly badge = input(false, { transform: booleanAttribute });
+  protected readonly ribbon = computed(() => {
+    const k = this.variant();
+    return k === 'alt-art' ? { kind: 'aa', text: 'AA' } : k === 'overnumbered' ? { kind: 'on', text: 'ON' } : k === 'signature' ? { kind: 'sig', text: 'SIG' } : null;
+  });
 
   /** First row of a list: load now, not lazily (it is likely the LCP image; NG0913). */
   readonly eager = input(false, { transform: booleanAttribute });

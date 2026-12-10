@@ -31,6 +31,8 @@ export interface WishlistEntryView {
   /** SPEC-007 COLL-101 (e), or "Printing no longer found: <id>" (WISH-082 (c)). */
   printingLabel: string;
   imageUrl: string | null;
+  /** COLL-135: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
+  variantKind?: string | null;
   /** Σ fromDecks ≥ 1. */
   deckLinked: boolean;
   /** Live, Decks list order. */
