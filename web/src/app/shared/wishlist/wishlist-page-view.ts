@@ -5,6 +5,7 @@
  */
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import type { CardPlaces, PlaceRef } from '../../core/copies/types';
+import { variantChipKey } from '../deck/variant-chip';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { Folder, UserDeck } from '../storage/records';
 import { makePrintingComparator } from '../collection/printing-sort';
@@ -53,8 +54,7 @@ export function wishCountLine(views: readonly WishlistEntryView[]): string {
  * Every other kind keeps its label.
  */
 export function tilePrintingText(v: WishlistEntryView): string {
-  const k = v.variantKind;
-  return k === 'alt-art' || k === 'overnumbered' || k === 'signature' ? v.printingLabel.split(' ')[0] : v.printingLabel;
+  return variantChipKey(v.variantRecordTypes, v.variantKind) ? v.printingLabel.split(' ')[0] : v.printingLabel;
 }
 
 /** "Want 2", or "Want 2 · OGN-012a Showcase" for a specific entry. */

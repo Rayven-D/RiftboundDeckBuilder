@@ -33,6 +33,8 @@ export interface WishlistEntryView {
   imageUrl: string | null;
   /** COLL-135: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
   variantKind?: string | null;
+  /** COLL-135 (k): that printing's `recordTypes`. */
+  variantRecordTypes?: readonly string[] | null;
   /** Σ fromDecks ≥ 1. */
   deckLinked: boolean;
   /** Live, Decks list order. */

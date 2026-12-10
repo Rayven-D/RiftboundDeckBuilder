@@ -48,6 +48,7 @@ import { type DeckBand, deckBandText } from './places-view';
           [landscape]="landscape()"
           [eager]="eager()"
           [variant]="ribbon() ? tile().variantKind : null"
+          [recordTypes]="ribbon() ? tile().variantRecordTypes : null"
           [badge]="tile().count >= 2"
           decorative
         />

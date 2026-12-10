@@ -100,7 +100,7 @@ export class NeededForChip {
         @if (v.cardName === null) {
           <span class="gone"><span>{{ name() }}</span><span class="key">{{ v.entry.cardKey }}</span></span>
         } @else {
-          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" decorative />
+          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" decorative />
         }
       </span>
       <span class="name">{{ name() }}</span>

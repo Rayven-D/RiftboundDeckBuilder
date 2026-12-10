@@ -39,6 +39,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
           [imageUrl]="card().imageUrl"
           [landscape]="landscape()"
           [variant]="card().variantKind"
+          [recordTypes]="card().variantRecordTypes"
           [badge]="card().required >= 2"
           animateChange
           [eager]="eager()"

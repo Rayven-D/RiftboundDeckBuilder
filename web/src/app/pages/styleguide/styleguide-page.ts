@@ -168,7 +168,7 @@ interface SampleCard {
         }
       </div>
 
-      <h3 class="sub">Variant ribbon (COLL-135: AA blue, ON green, SIG purple)</h3>
+      <h3 class="sub">Variant ribbon (COLL-135: AA blue, ON green, SIG purple, SP orange, ULT pink)</h3>
       <div class="frames">
         @for (k of ribbonKinds; track k) {
           <div class="frame">
@@ -360,7 +360,7 @@ export class StyleguidePage {
   ];
 
   // ---- Collection preview (H-086, Collection Components §10)
-  protected readonly ribbonKinds = ['alt-art', 'overnumbered', 'signature', 'showcase'];
+  protected readonly ribbonKinds = ['alt-art', 'overnumbered', 'signature', 'special-alt', 'ultimate', 'showcase'];
   protected readonly badgeCounts = [2, 12, 999];
   protected readonly bands = [
     { color: '#f4f1e8', copies: 2, decks: ['Jinx Aggro'] },

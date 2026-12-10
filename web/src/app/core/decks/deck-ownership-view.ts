@@ -168,7 +168,9 @@ export function computeDeckOwnership(
       const imageUrl = card
         ? (catalog?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null)
         : null;
-      const variantKind = card ? (catalog?.printings[card.defaultPrintingId]?.variant.kind ?? null) : null;
+      const shownPrinting = card ? catalog?.printings[card.defaultPrintingId] : undefined;
+      const variantKind = shownPrinting?.variant.kind ?? null;
+      const variantRecordTypes = shownPrinting?.recordTypes ?? null;
       const ci = info.get(entry.cardKey);
       if (!ci) {
         // OWN-062/063 (ownership unavailable): full colour, nothing counted.
@@ -198,6 +200,7 @@ export function computeDeckOwnership(
           card,
           imageUrl,
           variantKind,
+          variantRecordTypes,
           flags,
         };
       }
@@ -233,6 +236,7 @@ export function computeDeckOwnership(
         card,
         imageUrl,
         variantKind,
+        variantRecordTypes,
         flags,
       };
     });
