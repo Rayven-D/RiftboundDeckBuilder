@@ -221,6 +221,10 @@ export class PageFab {
     this.scheduleDock();
     const win = this.doc.defaultView;
     if (!win) return;
+    // RJ 2026-12-10: an open dialog or menu blocks scrolling (the CDK pins <html> and scrollY reads 0), and puts the
+    // position back when it closes. Neither jump is the user scrolling: keep the + (or the label) and the reference
+    // point as they were, so the button never expands under the Add menu or after it closes.
+    if (this.doc.documentElement.classList.contains('cdk-global-scrollblock')) return;
     const y = win.scrollY;
     const phone = win.matchMedia?.(PHONE_QUERY).matches ?? false;
     if (!phone || y <= 0) {

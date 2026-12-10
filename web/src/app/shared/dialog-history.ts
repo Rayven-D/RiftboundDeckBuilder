@@ -85,12 +85,32 @@ interface Entry {
 const stack: Entry[] = [];
 /** `history.back()` calls made here whose popstate has not arrived yet. */
 let cleanups = 0;
+/**
+ * RJ 2026-12-10: the page entry's own scroll restoration while dialog entries sit on top of it (null: untouched).
+ * A dialog blocks scrolling before its entry is pushed (the CDK pins <html>, scrollY reads 0), so the page entry
+ * records 0, and the Back that takes the dialog entry off put the page at the top after the dialog had put it back
+ * where it was. The setting belongs to each history entry, so it is set to 'manual' on the page entry before the
+ * push, and given back once that entry is current again and the browser has done its restore step.
+ */
+let heldRestoration: ScrollRestoration | null = null;
 /** Pushes waiting for those popstates (a push before them would land in the wrong place). */
 let waiting: (() => void)[] = [];
 let seq = 0;
 let listening = false;
 
 function onPopState(): void {
+  handlePopState();
+  if (heldRestoration && stack.length === 0 && cleanups === 0) {
+    const held = heldRestoration;
+    heldRestoration = null;
+    // The browser restores the scroll after this event, by the setting it reads then.
+    setTimeout(() => {
+      if (!heldRestoration && stack.length === 0 && globalThis.history) globalThis.history.scrollRestoration = held;
+    }, 0);
+  }
+}
+
+function handlePopState(): void {
   if (cleanups > 0) {
     cleanups--;
     if (cleanups === 0) {
@@ -121,6 +141,7 @@ function listen(): void {
 export function resetDialogHistory(): void {
   stack.length = 0;
   cleanups = 0;
+  heldRestoration = null;
   waiting = [];
   if (listening) removeEventListener('popstate', onPopState);
   listening = false;
@@ -190,6 +211,10 @@ export function trackDialogBack(
   const push = () => {
     if (closed || navigated) return;
     const state = { ...((history.state as object | null) ?? {}), [MARKER]: token };
+    if (stack.length === 0 && !heldRestoration && history.scrollRestoration !== 'manual') {
+      heldRestoration = history.scrollRestoration;
+      history.scrollRestoration = 'manual';
+    }
     history.pushState(state, '', globalThis.location?.href);
     stack.push(entry);
     pushed.set(true);
