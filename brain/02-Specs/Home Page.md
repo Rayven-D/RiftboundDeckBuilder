@@ -4,7 +4,7 @@ id: SPEC-017
 version: 0.1.3
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
-pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.31, SPEC-007 0.37, SPEC-010 0.30.1, SPEC-015 0.5, SPEC-016 0.2.11"
+pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.32, SPEC-007 0.37, SPEC-010 0.30.1, SPEC-015 0.5, SPEC-016 0.2.11"
 research: []
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]"]

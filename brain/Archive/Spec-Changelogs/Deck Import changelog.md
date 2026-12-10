@@ -7,6 +7,7 @@ superseded_by: "[[Deck Import]]"
 ---
 # Deck Import changelog
 
+- 0.31 (H-1148, H-1149, 2026-12-10; RJ 2026-12-10, chat, quoted in the Summary; text only plus the format line): AC 23 uses the live F1 codes (`VEN 155/166`, `VEN 156`); AC 25's TTS part withdrawn (RJ "Lets remove it": TTS not supported); DECK-039 says decoded cards are unsectioned except the sideboard, the chosen champion is not counted, V6 legends count 1 each (as built, RJ-approved) and the BLOCKED lines on code layout are closed; DECK-041 says an `UNKNOWN_SET_INDEX` group blocks Save until removed; the Import deck dialog shows SPEC-003's format line with Change (IMP-012, IMP-013). Pins SPEC-003 0.26. Builder: H-1151 (AC 23, AC 25 tests), H-1149 (format line).
 - 0.30 (H-641, 2026-12-10; text only, *default, proposed*; source [[Riot Content API Live Shape]] L17): DECK-106 (d) says the live API has no SAMPLE marker (SPEC-001 0.6.8 CARD-044, payload 1.5.21 as of 2026-12-07), so nothing is left out today; the rule acts when a later SPEC-001 version names a marker. Pins SPEC-001 0.6.8, SPEC-003 0.25. Builder: none; H-640 stays blocked.
 - 0.29 (H-1300, 2026-12-09; RJ 2026-12-09, chat, quoted in SPEC-005 OWN-163; behaviour change on phones only): DECK-103 and AC 38 say a tall sheet of the shared height where they said full screen; the sheet reading is *default, proposed*. Pins SPEC-005 0.37. Builder item: H-1300.
 
