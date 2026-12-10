@@ -1,12 +1,12 @@
 ---
 tags: [ui, note, notices]
 board: H-1057
-status: proposed
+status: decided (RJ 2026-12-09, chat, "YEAH THOSE DEFAULTS LOK GOOD"); build H-1081
 updated: 2026-12-09
 ---
 # Note H-1057: info notices and navigation
 
-**Recommendation (*default, proposed*; RJ has not decided):** an info notice that only answers a press on the
+**Decided (RJ 2026-12-09, chat, verbatim: "YEAH THOSE DEFAULTS LOK GOOD"; now SYNC-087 and AC 114, SPEC-010 0.30.0):** an info notice that only answers a press on the
 current page closes when the user leaves that page. Every other notice stays as it is now. Question for RJ:
 [[Accounts and Sync]] Open question 26.
 
