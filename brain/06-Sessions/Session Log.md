@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: H-1109 builder, the collection add search follows Wishlist 0.2.4 (`loop/H-1100-add-cards-research`)
+- After the dev merge, `collection-add-dialog.ts` passed the removed `[top]`; now `[middle]="true"` (WISH-024) and the WISH-025 touch reveal (SEARCH-065 (a) v0.5.1, AC 23d, 23j). The overlay still changes the pending list.
+- Shared the reveal: new `web/src/app/shared/wishlist/tap-reveal.ts` (`TapReveal`, keyed by the result's `data-*`), used by the Wishlist Add cards and the collection add search; the CSS was already shared (wishlist-add-dialog.scss).
+- Tests: lint clean, prod build OK, unit 3016/3016 (one unnamed failure on the first full run, green on rerun: the known flake), e2e 245 passed, 1 skipped (port 4337; another session held 4310). New unit tests AC 23d, 23j; e2e AC 23j on touch at 390 and the hover / focus reveal at 1440; screenshots H-1106-search-390 / -1440 refreshed.
+
 ## 2026-12-09: H-1043 / H-1044 Wishlist Add cards count to the middle right (`loop/wishlist-count-middle-right`)
 - RJ, chat, via the orchestrator: "Put it on the middle right". SPEC-016 0.2.3 WISH-024 + AC 30; pins in Home Page and Your Decks Ownership View; Current State question archived.
 - RJ approved the tag editor UI (H-1029 Gate 2), verbatim: "The tag looks good and I approve it."; Current State line archived. H-1030 to H-1032, H-997, H-042 and H-203 stay open (RJ: "The rest we can do later").

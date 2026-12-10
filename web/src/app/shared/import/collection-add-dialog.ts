@@ -5,6 +5,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { CardArt } from '../deck/card-art';
 import { CountBadge } from '../collection/count-badge';
+import { TapReveal } from '../wishlist/tap-reveal';
 import { printingCode } from '../collection/collection-view';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { EmptyState } from '../empty-state';
@@ -80,8 +81,8 @@ interface Row {
 /**
  * SPEC-014 SEARCH-065 (H-1106; RJ 2026-12-09: "Search for a card, which pulls up the same dialog llto add a card to
  * wishlist"; "Per printing"; "Build a list first"): the Collection Add menu's search. The Wishlist's Add cards dialog
- * (WISH-021 to WISH-025: the dialog / phone sheet, the "Add 1" / "Remove 1" overlay over the card face, the ×N count top
- * right from 1, shared styles) over the whole catalog, one result per printing, full colour. Each tap changes a list;
+ * (WISH-021 to WISH-025: the dialog / phone sheet, the "Add 1" / "Remove 1" overlay over the card face, the ×N count middle
+ * right from 1 (WISH-024), on touch the overlay hidden until a card is tapped (WISH-025, `TapReveal`), shared styles) over the whole catalog, one result per printing, full colour. Each tap changes a list;
  * nothing is written until **Add `<c>` copies**, which commits the list through the import commit as an Add (SPEC-003
  * IMP-082 (c)): no review, no Replace, the IMP-081 fill step inside this dialog, notice and Undo. Closing a non-empty
  * list asks "Discard your list?" (SEARCH-065 (e)). Everything beyond RJ's three answers is *default, proposed*.
@@ -89,6 +90,7 @@ interface Row {
 @Component({
   selector: 'app-collection-add-dialog',
   imports: [CardSearchBar, CardArt, CountBadge, Icon, EmptyState, MatIconButton, MatButton],
+  host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -155,7 +157,7 @@ interface Row {
         } @else {
           <ul class="results" aria-describedby="collection-add-count">
             @for (r of shown(); track r.printingId) {
-              <li class="result" [class.result--split]="r.count > 0" [attr.data-printing]="r.printingId">
+              <li class="result" [class.result--split]="r.count > 0" [class.result--revealed]="reveal.revealed() === r.printingId" [attr.data-printing]="r.printingId">
                 <span class="face">
                   <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
                   <span class="overlay">
@@ -181,7 +183,7 @@ interface Row {
                       </button>
                     }
                   </span>
-                  <span class="badge-slot"><app-count-badge [count]="r.count" [from]="1" [top]="true" /></span>
+                  <span class="badge-slot"><app-count-badge [count]="r.count" [from]="1" [middle]="true" /></span>
                 </span>
                 <span class="name">{{ r.name }}</span>
                 <span class="printing">{{ r.label }}</span>
@@ -314,6 +316,8 @@ export class CollectionAddDialog implements OnDestroy {
   /** SEARCH-065 (d): the list; lives only while the dialog is open. */
   protected readonly list = signal<AddList>([]);
   protected readonly listOpen = signal(false);
+  /** SEARCH-065 (a) v0.5.1, WISH-025 v0.2.4 (touch): the printing whose overlay a tap revealed. */
+  protected readonly reveal = new TapReveal('printing');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** IMP-081 inside this dialog (IMP-082 (c)): the step while the commit waits for the answer. */

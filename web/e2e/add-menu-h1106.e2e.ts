@@ -9,7 +9,7 @@
  * and the 99 limit are unit tests (collection-add-dialog.spec.ts). Screenshots go to brain/07-Loop.
  */
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
@@ -48,6 +48,8 @@ const fab = (page: Page) => page.locator('app-page-fab button');
 const menu = (page: Page) => page.getByRole('menu');
 const pills = (page: Page) => page.getByRole('menuitem');
 const twin = (page: Page) => page.locator('app-add-menu .twin');
+/** The overlay's computed opacity (WISH-025: 0 hidden, 1 shown; reduced motion, so no fade in between). */
+const opacityOf = (l: Locator) => l.evaluate((e) => Number(getComputedStyle(e).opacity));
 const stored = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as StoredCollection | null, STORAGE_KEYS.collection);
 
@@ -355,10 +357,23 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(footer.locator('.commit')).toHaveText('Add 1 copy');
     await expect(footer.locator('.commit')).toBeDisabled();
 
+    // 23j (1440, hover-capable pointer): hidden at rest, shown on hover and on keyboard focus of a result.
+    await page.mouse.move(0, 0);
+    await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(0);
+    await base.hover();
+    await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+    await page.mouse.move(0, 0);
+    await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(0);
+    await base.locator('.half--add').focus();
+    await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+    await box.focus();
+    await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(0);
+
     // 23d
     await base.hover();
     await base.locator('.half--add').click();
     await expect(base.locator('app-count-badge')).toHaveText('×1');
+    await expectMiddleRight(base);
     await expect(base.locator('.half--remove')).toBeVisible();
     await expect(footer.locator('.totals')).toHaveText('1 copy of 1 card');
     await expect(footer.locator('.commit')).toHaveText('Add 1 copy');
@@ -459,22 +474,117 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     expect(new URL(page.url()).pathname).toBe('/collection');
   });
 
-  test('H-1106 screenshots (390): the open menu and the search with a list', async ({ page }) => {
-    await open(page, '/collection', PHONE_390);
-    await readyForShot(page);
-    await fab(page).click();
-    await expect(menu(page)).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/H-1106-menu-390.png` });
-    await page.getByRole('menuitem', { name: 'Search for a card' }).click();
-    const box = dlg(page).getByRole('searchbox', { name: 'Search' });
-    await box.fill("kai'sa, survivor");
-    const base = result(page, 'OGN-039/298');
-    await base.locator('.half--add').click();
-    await base.locator('.half--add').click();
-    await result(page, 'OGN-039a/298').locator('.half--add').click();
-    await dlg(page).getByRole('button', { name: 'Show list' }).click();
-    await box.blur();
-    await readyForShot(page);
-    await page.screenshot({ path: `${SHOTS}/H-1106-search-390.png` });
+  /** SEARCH-065 AC 23d (WISH-024, as Wishlist AC 30): middle right, 4 px in, over the line between the halves, no tap. */
+  async function expectMiddleRight(r: Locator): Promise<void> {
+    const badge = r.locator('app-count-badge .badge');
+    await expect(badge).toBeVisible();
+    const face = (await r.locator('.face').boundingBox())!;
+    const b = (await badge.boundingBox())!;
+    expect(Math.abs(b.y + b.height / 2 - (face.y + face.height / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(face.x + face.width - (b.x + b.width) - 4)).toBeLessThanOrEqual(1);
+    expect(await badge.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+    for (const half of [r.locator('.half--add .label'), r.locator('.half--remove .label')]) {
+      const l = await half.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const x = range.getBoundingClientRect();
+        return { x: x.x, y: x.y, w: x.width, h: x.height };
+      });
+      expect(b.x < l.x + l.w && l.x < b.x + b.width && b.y < l.y + l.h && l.y < b.y + b.height).toBe(false);
+    }
+  }
+
+  test.describe('H-1109 on touch at 390 (SEARCH-065 v0.5.1, WISH-025 v0.2.4)', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: PHONE_390 });
+
+    test('SEARCH-065 AC 23j (RJ on the Wishlist: "On the phone, it only shows the overlay when that card is in focus (the user taps the card). It goes away once focus is lost"): hidden at rest with the ×1 badge showing; the first tap only reveals; Add 1 adds and it stays; another card moves it; a tap outside or a scroll that starts on a card shows none; Tab still reveals', async ({ page }) => {
+      await openSearch(page, PHONE_390);
+      expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+      const before = await stored(page);
+      const box = dlg(page).getByRole('searchbox', { name: 'Search' });
+      await box.fill("kai'sa, survivor");
+      const [base, alt] = [result(page, 'OGN-039/298'), result(page, 'OGN-039a/298')];
+      const footer = dlg(page).locator('.foot');
+      const shown = () => dlg(page).locator('li.result .overlay').evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === '1').length);
+      await box.blur();
+      // Given: OGN-039a on the list at 1 (reveal, then Add 1), then a tap outside the cards.
+      await alt.locator('.face').tap();
+      await alt.locator('.half--add').tap();
+      await expect(alt.locator('app-count-badge .badge')).toHaveText('×1');
+      await footer.locator('.totals').tap();
+      await expect.poll(shown).toBe(0);
+      await expect(alt.locator('app-count-badge .badge')).toBeVisible();
+      // The first tap on OGN-039 only reveals: nothing added, the footer unchanged.
+      await base.locator('.face').tap();
+      await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+      await expect(base.locator('app-count-badge .badge')).toHaveCount(0);
+      await expect(footer.locator('.totals')).toHaveText('1 copy of 1 card');
+      // Add 1 on it: ×1, the overlay stays.
+      await base.locator('.half--add').tap();
+      await expect(base.locator('app-count-badge .badge')).toHaveText('×1');
+      await expect(footer.locator('.totals')).toHaveText('2 copies of 1 card');
+      await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+      await expectMiddleRight(base);
+      // A tap on OGN-039a moves the overlay there; nothing is added there; OGN-039 keeps ×1.
+      await alt.locator('.face').tap();
+      await expect.poll(() => opacityOf(alt.locator('.overlay'))).toBe(1);
+      await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(0);
+      await expect(alt.locator('app-count-badge .badge')).toHaveText('×1');
+      await expect(base.locator('app-count-badge .badge')).toHaveText('×1');
+      // A tap outside the cards hides it.
+      await footer.locator('.totals').tap();
+      await expect.poll(shown).toBe(0);
+      // Keyboard (WISH-025 (e)): focus on Add 1 still reveals the card.
+      await base.locator('.half--add').focus();
+      await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+      await footer.locator('.totals').tap();
+      await box.blur();
+      await expect.poll(shown).toBe(0);
+      // A touch scroll that starts on a card reveals nothing (a scroll is no tap): the whole catalog scrolls.
+      await box.fill('');
+      await box.blur();
+      await expect(dlg(page).locator('li.result')).toHaveCount(60);
+      const first = dlg(page).locator('li.result').nth(1);
+      const fb = (await first.locator('.face').boundingBox())!;
+      const scrollTop = () => dlg(page).locator('.sheet-body').evaluate((e) => e.scrollTop);
+      const top0 = await scrollTop();
+      const cdp = await page.context().newCDPSession(page);
+      const [x, y0] = [fb.x + fb.width / 2, fb.y + fb.height / 2];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+      for (let d = 10; d <= 200; d += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - d }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(scrollTop).toBeGreaterThan(top0);
+      await page.waitForTimeout(300);
+      expect(await shown()).toBe(0);
+      await expect(footer.locator('.totals')).toHaveText('2 copies of 1 card');
+      expect(await stored(page)).toEqual(before);
+    });
+
+    test('H-1106 / H-1109 screenshots (390): the open menu and the search with a list, a tapped card showing its overlay', async ({ page }) => {
+      await open(page, '/collection', PHONE_390);
+      await readyForShot(page);
+      await fab(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/H-1106-menu-390.png` });
+      await page.getByRole('menuitem', { name: 'Search for a card' }).click();
+      const box = dlg(page).getByRole('searchbox', { name: 'Search' });
+      await box.fill("kai'sa, survivor");
+      await box.blur();
+      const base = result(page, 'OGN-039/298');
+      const alt = result(page, 'OGN-039a/298');
+      await base.locator('.face').tap();
+      await base.locator('.half--add').tap();
+      await base.locator('.half--add').tap();
+      await alt.locator('.face').tap();
+      await alt.locator('.half--add').tap();
+      await dlg(page).getByRole('button', { name: 'Show list' }).tap();
+      await expect(dlg(page).locator('.list-row')).toHaveCount(2);
+      // SEARCH-065 AC 23j: the tapped card shows its overlay; the other keeps only its ×2.
+      await base.locator('.face').tap();
+      await expect.poll(() => opacityOf(base.locator('.overlay'))).toBe(1);
+      await expect.poll(() => opacityOf(alt.locator('.overlay'))).toBe(0);
+      await readyForShot(page);
+      await page.screenshot({ path: `${SHOTS}/H-1106-search-390.png` });
+    });
   });
 });

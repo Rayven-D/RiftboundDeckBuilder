@@ -183,6 +183,58 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(container().querySelector(`li.result[data-printing="${kaiAlt}"] app-count-badge .badge`)).toBeNull();
   });
 
+  it('SEARCH-065 (a) v0.5.1 / AC 23d (WISH-024): the ×N badge is the middle-right count (`middle`), shown from ×1, as the Wishlist Add cards', async () => {
+    await open(fake().data);
+    expect(result(ion).querySelector('app-count-badge .badge')).toBeNull();
+    await tap(addOf(ion));
+    const badge = result(ion).querySelector<HTMLElement>('.badge-slot app-count-badge .badge')!;
+    expect(text(badge)).toBe('×1');
+    expect(badge.classList).toContain('middle');
+  });
+
+  it('SEARCH-065 (a) v0.5.1 / AC 23j (WISH-025, RJ on the Wishlist: "it only shows the overlay when that card is in focus (the user taps the card)"): no card is revealed at rest; a tap on a card reveals it and adds nothing; Add 1 then adds to the list and it stays; a tap on another card moves it there and adds nothing; a tap outside the cards or focus leaving the card hides it', async () => {
+    const { data, calls } = fake();
+    await open(data);
+    await tap(addOf(ion)); // Given: Ion Arc on the list at 1.
+    await tap(container().querySelector<HTMLElement>('.foot .totals')); // a tap outside the cards
+    const revealed = () => Array.from(container().querySelectorAll<HTMLElement>('li.result.result--revealed')).map((li) => li.dataset['printing']);
+    expect(revealed()).toEqual([]);
+    expect(badgeOf(ion)).toBe('×1');
+    // The first tap lands on the card face (under (hover: none) the hidden overlay takes no tap): reveals only.
+    await tap(result(kaiBase).querySelector<HTMLElement>('.face app-card-art'));
+    expect(revealed()).toEqual([kaiBase]);
+    expect(badgeOf(kaiBase)).toBe('');
+    expect(totals()).toBe('1 copy of 1 card');
+    // Add 1 on it adds to the list and the overlay stays.
+    await tap(addOf(kaiBase));
+    expect(badgeOf(kaiBase)).toBe('×1');
+    expect(revealed()).toEqual([kaiBase]);
+    expect(totals()).toBe('2 copies of 2 cards');
+    // A tap on Ion Arc moves the overlay there; nothing is added there and OGN-007 keeps ×1.
+    await tap(result(ion).querySelector<HTMLElement>('.face app-card-art'));
+    expect(revealed()).toEqual([ion]);
+    expect(badgeOf(ion)).toBe('×1');
+    expect(badgeOf(kaiBase)).toBe('×1');
+    // A tap outside the cards (the footer totals) hides it.
+    await tap(container().querySelector<HTMLElement>('.foot .totals'));
+    expect(revealed()).toEqual([]);
+    // Focus leaving the revealed card for another element hides it; focus within the card keeps it.
+    await tap(result(ion).querySelector<HTMLElement>('.face app-card-art'));
+    addOf(ion).focus();
+    removeOf(ion)!.focus();
+    await settle();
+    expect(revealed()).toEqual([ion]);
+    addOf(kaiBase).focus();
+    await settle();
+    expect(revealed()).toEqual([]);
+    // Keyboard and screen readers still reach both halves: real buttons in the tab order, never aria-hidden.
+    for (const b of [addOf(kaiBase), removeOf(kaiBase)!]) {
+      expect(b.tabIndex).toBe(0);
+      expect(b.closest('[aria-hidden="true"]')).toBeNull();
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('SEARCH-065 (f) / AC 23f: "You own 1" under OGN-012, nothing under OGN-007; adding to the list does not change it', async () => {
     await open(fake().data);
     expect(text(result(ion).querySelector('.owned'))).toBe('You own 1');
