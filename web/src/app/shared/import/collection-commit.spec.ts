@@ -69,7 +69,7 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
   it('IMP-067 (hypothetical ids; AC 32 on F1: collection-import-f1.spec.ts): VARIANT_UNMAPPED, a suffix not in the card data uses the base printing, counts, and adds a note', () => {
     const r = resolve('1 RAD-001z Lightning Rush\n1 RAD-001a');
     expect(r.cards['lightning rush']).toEqual({ quantity: 2, byPrinting: { 'rad-001': 1, 'rad-001a': 1 } });
-    expect(r.notes).toEqual([{ line: 1, message: "RAD-001z isn't in the card data, so the base printing was used." }]);
+    expect(r.notes).toEqual([{ line: 1, message: "RAD-001z isn't in the card data, so the closest printing was used.", code: 'VARIANT_UNMAPPED' }]);
     expect(r.leftOut).toEqual([]);
     expect(r.toPick).toEqual([]);
   });
@@ -138,13 +138,13 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
     it('CARD-034: a bare "The" is not a card name', () => {
       const r = resolve('1 The', articles());
       expect(r.cardCount).toBe(0);
-      expect(r.leftOut).toEqual([{ line: 1, message: 'No card named "The" in the card data.' }]);
+      expect(r.leftOut).toEqual([{ line: 1, message: 'No card named "The" in the card data.', code: 'UNKNOWN_CARD' }]);
     });
 
     it('CARD-034 / IMP-069 (a): an unknown code falls back to the name through the article rule', () => {
       const r = resolve('1 Dreaming Tree RAD 999\n1 Pit RAD 998', articles());
       expect(r.cards).toEqual({ 'the dreaming tree': { quantity: 1, byPrinting: {} } });
-      expect(r.notes).toEqual([{ line: 1, message: "RAD 999 isn't in the card data, so the card name was used." }]);
+      expect(r.notes).toEqual([{ line: 1, message: "RAD 999 isn't in the card data, so the card name was used.", code: 'UNKNOWN_PRINTING' }]);
       expect(r.toPick.map((l) => [l.line, l.message])).toEqual([
         [2, `RAD 998 isn't in the card data, so the card name was used. "Pit" matches more than one card. Pick one.`],
       ]);

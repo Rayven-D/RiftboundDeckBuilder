@@ -161,10 +161,20 @@ import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves } from './collection-select';
 import { cardDataAsOf } from '../../shared/collection/card-data-as-of';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
+import { BulkTagsDialog, type BulkTagsDialogData } from '../../shared/collection/bulk-tags-dialog';
 import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
 import {
+  BULK_TAG_TEXT,
+  type BulkDone,
+  type BulkMode,
+  type BulkPick,
   TAG_TEXT,
   type TagEdit,
+  bulkConfirm,
+  bulkFlagEffect,
+  bulkNotice,
+  bulkTag,
+  bulkUndo,
   addTagByLabel,
   assignTag,
   createTag,
@@ -356,6 +366,9 @@ export class CollectionPage {
   /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-127). */
   private readonly ownedByTarget = computed(() => ownedTargets(this.loaded()?.ownership.collection ?? null));
   private readonly tagsButton = viewChild<ElementRef<HTMLElement>>('tagsButton');
+  /** COLL-027 (a): Select mode's Tags… action (focus comes back to it, (h)). */
+  private readonly bulkTagsButton = viewChild('bulkTagsButton', { read: ElementRef<HTMLElement> });
+  protected readonly bulkTagText = BULK_TAG_TEXT;
   /** COLL-094 (g) empty state. */
   protected readonly emptyText = COLLECTION_EMPTY;
   private readonly fab = viewChild(PageFab);
@@ -512,6 +525,8 @@ export class CollectionPage {
   protected readonly bulkHideAction = computed(() => this.sharingService.bulkAction(this.sharing(), this.selectedKeys()));
   /** COLL-118 (e), (f): why an action is `aria-disabled` (null = it works). */
   protected readonly hideReason = computed(() => (this.selectedTiles().length ? null : COLLECTION_SELECT_TEXT.none));
+  /** COLL-027 (b): Tags… works in every place; only n = 0 disables it. */
+  protected readonly bulkTagsReason = computed(() => (this.selectedTiles().length ? null : COLLECTION_SELECT_TEXT.none));
   /** RJ 2026-12-10: Move to… and Remove work in every place (Master and In decks too), not only Card Inbox or a folder. */
   protected readonly moveReason = computed(() => this.placeReason());
   protected readonly removeReason = computed(() => this.placeReason());
@@ -1239,10 +1254,10 @@ export class CollectionPage {
    * `updatedAt`, `schemaVersion` 3; the collection record is never written). A failed save shows "Your tags couldn't be
    * saved." and the page goes back to the stored state. Resolves the edit, or null when it failed.
    */
-  private async editTags(
-    op: (stored: StoredTags, now: string, taken: Set<string>) => TagEdit,
-    saved?: (r: TagEdit & { ok: true }) => void,
-  ): Promise<TagEdit | null> {
+  private async editTags<R extends TagEdit | BulkDone | { ok: false; error: string }>(
+    op: (stored: StoredTags, now: string, taken: Set<string>) => R,
+    saved?: (r: R & { ok: true }) => void,
+  ): Promise<R | null> {
     let stored: StoredTags;
     let taken: Set<string>;
     try {
@@ -1262,7 +1277,7 @@ export class CollectionPage {
     }
     // COLL-129 (b), (c): Decks counts, places, the dialog line and the Your tags filter follow on this read.
     this.tagState.set(r.tags);
-    saved?.(r);
+    saved?.(r as R & { ok: true });
     await this.load(false);
     return r;
   }
@@ -1328,6 +1343,56 @@ export class CollectionPage {
       },
     );
     if (r?.ok) this.snackBar.open(tagDeletedNotice(r.tag.label), undefined, noticeOptions('success'));
+  }
+
+  /**
+   * SPEC-007 0.35 COLL-027 (H-1144; RJ 2026-12-10: "let's start the bulk tagging now"; the rest *default, proposed*):
+   * Select mode's Tags… opens the bulk dialog for one tag target per selected tile (their entry ids, (c)). The dialog
+   * only picks; the page asks first for an excluded tag (f), writes once (e), shows the notice with Undo (g), and keeps
+   * Select mode and the selection (h). Focus returns to Tags….
+   */
+  protected openBulkTags(): void {
+    if (!this.canEditTags() || this.bulkTagsReason() || this.selectBusy()) return;
+    const tiles = this.selectedTiles();
+    const data: BulkTagsDialogData = {
+      tags: computed(() => this.tagState() ?? EMPTY_TAGS),
+      targets: tiles.map((t) => t.entryId as TagTarget),
+      copies: tiles.reduce((s, t) => s + t.count, 0),
+      apply: (mode, pick) => this.applyBulkTags(data.targets, mode, pick),
+    };
+    const ref = this.dialog.open(BulkTagsDialog, dialogConfig('medium', { data }));
+    this.dialogOpen = true;
+    ref.afterClosed().subscribe(() => {
+      this.dialogOpen = false;
+      if (document.activeElement === document.body || !document.activeElement) this.bulkTagsButton()?.nativeElement.focus();
+    });
+  }
+
+  /** COLL-027 (e), (f), (g), (i): resolves true when written, an inline error, or null (Cancel, or a failed save). */
+  private async applyBulkTags(targets: readonly TagTarget[], mode: BulkMode, pick: BulkPick): Promise<true | string | null> {
+    const before = this.tagState();
+    if (!before) return null;
+    // (f): a dry run on the page's record decides the confirmation; the write below re-applies on the stored record.
+    const dry = bulkTag(before, targets, mode, pick, new Date().toISOString());
+    if (!dry.ok) return dry.error;
+    const ask = bulkConfirm(mode, bulkFlagEffect(before, this.ownedByTarget(), dry));
+    if (ask && !(await confirmDialog(this.dialog, { body: ask.body, confirm: ask.confirm }))) return null;
+    this.selectBusy.set(true);
+    try {
+      const r = await this.editTags((s, now, taken) => bulkTag(s, targets, mode, pick, now, undefined, taken));
+      if (r === null) return null;
+      if (!r.ok) return r.error;
+      const done = r;
+      const notice = this.snackBar.open(bulkNotice(done), SHARING_TEXT.undo, {
+        duration: SHARING_UNDO_MS,
+        politeness: 'polite',
+        ...NOTICE_POSITION,
+      });
+      notice.onAction().subscribe(() => void this.editTags((s, now) => bulkUndo(s, done, now)));
+      return true;
+    } finally {
+      this.selectBusy.set(false);
+    }
   }
 
   /** COLL-128: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */

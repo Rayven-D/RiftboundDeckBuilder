@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -20,6 +21,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { countLine } from '../collection/collection-view';
 import { Icon } from '../icon';
@@ -42,8 +44,11 @@ import {
 import { DECK_REVIEW_STATUS_ID, DeckReview } from './deck-review';
 import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from './fill-step';
 import {
+  FORMAT_LABELS,
+  OVERRIDE_FORMATS,
   ParseResult,
   SECTION_LABELS,
+  type SourceFormat,
   UploadInfo,
   parseCardText,
   readImportFile,
@@ -117,6 +122,15 @@ const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: s
 
 const MAX_ISSUES_SHOWN = 50;
 
+/** SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): the format line under the text box and its Change menu. */
+export const FORMAT_LINE_TEXT = {
+  line: (r: Pick<ParseResult, 'format' | 'formatReason'>) => `Read as ${FORMAT_LABELS[r.format]}: ${r.formatReason}.`,
+  change: 'Change',
+  /** IMP-012: the button's accessible name. */
+  changeName: 'Change format',
+  menuName: 'Read the text as',
+} as const;
+
 /** True when a drag carries files (not text or a link). */
 export function hasFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
@@ -147,6 +161,10 @@ export function hasFiles(event: DragEvent): boolean {
     MatInput,
     MatRadioGroup,
     MatRadioButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    NgTemplateOutlet,
     Icon,
     DeckReview,
   ],
@@ -380,6 +398,7 @@ export function hasFiles(event: DragEvent): boolean {
             <p class="field-hint">Loaded <strong>{{ u.fileName }}</strong></p>
           }
         </div>
+        <ng-container [ngTemplateOutlet]="formatLine" />
       } @else {
         <mat-form-field appearance="outline" class="list-field" subscriptSizing="dynamic">
           <mat-label>Card list</mat-label>
@@ -401,6 +420,7 @@ export function hasFiles(event: DragEvent): boolean {
             is optional: "3 Lightning Rush RAD 001/167".</mat-hint
           >
         </mat-form-field>
+        <ng-container [ngTemplateOutlet]="formatLine" />
 
         <div class="upload">
           <button matButton="outlined" type="button" (click)="fileInput.click()">
@@ -451,8 +471,8 @@ export function hasFiles(event: DragEvent): boolean {
           @if (result().issues.length) {
             <ul class="issues">
               @for (issue of shownIssues(); track $index) {
-                <li [class.warn]="issue.severity === 'warning'">
-                  <app-icon [name]="issue.severity === 'warning' ? 'warning' : 'error'" />
+                <li [class.warn]="issue.severity === 'warning'" [class.info]="issue.severity === 'info'">
+                  <app-icon [name]="issue.severity === 'error' ? 'error' : issue.severity" />
                   <span>
                     @if (issue.line) {
                       <strong>Line {{ issue.line }}:</strong>
@@ -483,6 +503,43 @@ export function hasFiles(event: DragEvent): boolean {
       </button>
     </mat-dialog-actions>
     }
+
+    <!-- SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): one quiet line under the text box once it holds text, "Read as
+         <format>: <reason>." and a Change menu that re-reads at once. Not an alert; the reading is announced politely. -->
+    <ng-template #formatLine>
+      @if (text().trim()) {
+        <div class="format-line">
+          <span class="format-text" id="import-format-line" aria-live="polite">{{ formatLineText() }}</span>
+          <button
+            matButton
+            type="button"
+            class="format-change"
+            [attr.aria-label]="formatWords.changeName"
+            [matMenuTriggerFor]="formatMenu"
+          >
+            {{ formatWords.change }}
+          </button>
+        </div>
+        <mat-menu #formatMenu="matMenu" class="format-menu" [aria-label]="formatWords.menuName">
+          @for (f of formatChoices; track f) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="result().format === f"
+              (click)="chooseFormat(f)"
+            >
+              @if (result().format === f) {
+                <app-icon name="check" class="format-check" aria-hidden="true" />
+              } @else {
+                <span class="format-check" aria-hidden="true"></span>
+              }
+              <span>{{ formatLabels[f] }}</span>
+            </button>
+          }
+        </mat-menu>
+      }
+    </ng-template>
   `,
   styleUrl: './import-dialog.scss',
 })
@@ -541,7 +598,17 @@ export class ImportDialog {
   protected readonly fileError = signal<string | null>(null);
   protected readonly submitError = signal<string | null>(null);
 
-  protected readonly result = computed(() => parseCardText(this.text(), { upload: this.upload() }));
+  /** IMP-013: the format the user chose with Change; kept while the text is edited, cleared with an empty box or a file. */
+  protected readonly chosenFormat = signal<SourceFormat | null>(null);
+  protected readonly formatWords = FORMAT_LINE_TEXT;
+  protected readonly formatLabels = FORMAT_LABELS;
+  protected readonly formatChoices = OVERRIDE_FORMATS;
+
+  protected readonly result = computed(() =>
+    parseCardText(this.text(), { upload: this.upload(), deck: this.data.kind === 'deck', format: this.chosenFormat() }),
+  );
+  /** IMP-012: "Read as <label>: <reason>." */
+  protected readonly formatLineText = computed(() => FORMAT_LINE_TEXT.line(this.result()));
   protected readonly errorCount = computed(() => this.result().summary.errors);
   protected readonly shownIssues = computed(() => this.result().issues.slice(0, MAX_ISSUES_SHOWN));
   protected readonly sections = computed(() => {
@@ -589,6 +656,7 @@ export class ImportDialog {
   protected onType(event: Event): void {
     const value = (event.target as HTMLTextAreaElement).value;
     if (this.replacingAll || !value.trim()) this.upload.set(null);
+    if (!value.trim()) this.chosenFormat.set(null);
     this.replacingAll = false;
     this.text.set(value);
     this.fileError.set(null);
@@ -625,11 +693,18 @@ export class ImportDialog {
       if (request !== this.uploadRequest) return;
       this.text.set(text);
       this.upload.set(upload);
+      this.chosenFormat.set(null);
     } catch (err) {
       if (request !== this.uploadRequest) return;
       // IMP-061: a rejected file leaves the text box (and where it came from) unchanged.
       this.fileError.set(err instanceof Error ? err.message : `Couldn't read ${file.name}.`);
     }
+  }
+
+  /** IMP-013: re-read the text at once in the chosen format; the menu returns focus to Change as it closes. */
+  protected chooseFormat(format: SourceFormat): void {
+    this.chosenFormat.set(format);
+    this.submitError.set(null);
   }
 
   protected async submit(): Promise<void> {

@@ -1030,10 +1030,47 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
   KW-055). Hosts: the Collection `CardDialog` and the Wishlist details (KW-057), each with its own "Keywords" heading
   shown only when there are rows (KW-053).
 
+## Shared import parser: formats, override, per-line resolution (SPEC-003 IMP-011…016, IMP-031…035, IMP-066…070; H-047, H-057, H-1149, H-1151)
+Not an endpoint. Pure, no catalog in the parser.
+- `parseCardText(text, { upload?, format?, deck? })` → `ParseResult { entries, issues, format, formatDetected, formatReason, upload?, summary }`.
+  `SourceFormat` = `riot-text | plain-text | piltover-code | csv` (Tabletop Simulator tokens removed, SPEC-003 0.26,
+  H-1151: no `tts` format, detection, token parser or `UNPARSEABLE_TOKEN`; stored decks keep `'tts'` in
+  `DeckSourceFormat` so older records stay valid). IMP-011 order: `csv` (upload type) → `piltover-code` (every non-blank
+  line one base32 token that decodes) → `riot-text` (a section label) → `plain-text`. `FORMAT_LABELS`: Plain text,
+  Section list, Deck code, CSV or Excel rows; `OVERRIDE_FORMATS` = `plain-text`, `riot-text`, `piltover-code` (the Change
+  menu, IMP-013). `formatReason` (IMP-012): "the input is a deck code (version <n>)", "<n> lines are deck codes", "found
+  section label <Label> on line <n>", "no section labels found", "uploaded file <name>", and with `format` set = the
+  user's choice (IMP-013): `formatDetected: false`, "you chose <label>". `deck: true` = SPEC-006 (DECK-012: more than one
+  code → input-level `MULTIPLE_DECKS`, no entries). IMP-014: info `FORMAT_AMBIGUOUS` (severity `'info'`, line 0; not
+  counted in `summary.errors`) when there is no section label and the whole input is one base32 word of 16+ letters that
+  doesn't decode: "Some of this looks like a deck code, but not all of it, so it was read as plain text."
+- Format line (`import-dialog.ts`, both dialogs, H-1149): once the box holds text, "Read as <FORMAT_LABELS[format]>:
+  <formatReason>." (`FORMAT_LINE_TEXT.line`) with a **Change** button (accessible name "Change format") opening a menu of
+  `OVERRIDE_FORMATS` (`menuitemradio`, current one checked); a choice re-parses with `parseCardText(text, { format })`,
+  stays while the text is edited, and is cleared by an empty box or a loaded file.
+- `ParsedEntry` adds `inputName?` (absent for a code-only line or deck-code card; `name` stays, `''` there) and `token?`
+  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033). `ParseIssue`
+  adds `token?`; new codes `UNKNOWN_SET_INDEX` (error per card group, others import), `DECK_CODE_INVALID` (forced
+  piltover-code), `MULTIPLE_DECKS`, `FORMAT_AMBIGUOUS`.
+- Deck codes (`import-formats.ts` `decodeDeckCode(code) → { version, groups[{ index, part: main|sideboard|legends, count,
+  setIndex, setCode|null, variant, numbers }], chosenChampion } | null`): the npm 1.5.0 layout (V1…V6), strict (no bytes
+  left over). Each card → code-only entry `SET-NUMBERletter`, quantity = group count, `token` = group index; sideboard →
+  section `sideboard`, main and V6 legends → unsectioned (DECK-039); the chosen champion is not counted (it points at a
+  main-deck card).
+- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling); `VARIANT_UNMAPPED` text "<code> isn't
+  in the card data, so the closest printing was used." (IMP-067, H-1151; same in Deck Import);
+  `ReviewLine` adds `code?` and `token?`; `ResolvedCollectionImport.lines: ResolvedLine[]` = SPEC-003 `ParsedLine` after
+  resolution `{ line, token?, quantity, inputName?, printing (null after the exact-name guard), status: resolved |
+  needs-review | error, resolved?: { cardKey, displayName, printingId?, method: exact | article | legend | printing,
+  confidence: 1 }, issues: { code, severity }[] }`; `resolvedExact` / `needsReview` counts.
+- Deck Import (`deck-import.ts`): `VARIANT_UNMAPPED` note (`noteKind: 'variantUnmapped'`, does not block);
+  `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
+  `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
+
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →
-  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, catalogVersion }`: names through the
+  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, lines?, resolvedExact?, needsReview?, catalogVersion }`: names through the
   shared name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and
   printing codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
   catalog: `found` with the first printing / `not-found` / `ambiguous` with `choices: { cardKey, printingId }[]`, each
@@ -1159,7 +1196,7 @@ writes nothing (DECK-003).
   `incomplete`, "Not fully checked", `notChecked = [RULE_CHECK_TEXT.noBans]`. The review shows it as a "Rule check"
   block (OWN-117 words, `RULE_CHECK_WORDS`).
 - **Not built:** fuzzy suggestions in Deck Import
-  (DECK-043, IMP-026…030; the Owned Cards Import has them since H-272), the optional leading article (CARD-034), deck codes / TTS (DECK-012, DECK-039, H-047).
+  (DECK-043, IMP-026…030; the Owned Cards Import has them since H-272), the optional leading article (CARD-034), deck codes (DECK-012, DECK-039, H-047).
 
 ## Decks list and shared lock pieces (SPEC-005 OWN-002…008, OWN-084, OWN-100…105; SPEC-008 SHARE-020…029, SHARE-050…063; H-060)
 Not an endpoint. `/decks` lists every deck (no pagination, OWN-084) in a 3 / 2 / 1 column grid

@@ -7,6 +7,8 @@ superseded_by: "[[Deck Legality]]"
 ---
 # Deck Legality changelog
 
+- 0.8.9 (2026-12-10, H-1122; text only, no verdict or data file changed; status stays `review`): LEGAL-B10 and LEGAL-019a say `banStatus` keys every ban entry through the full SPEC-001 lookup (as built in H-1119, `keyOf`; *default, proposed*); AC 29 states its message for the live snapshot ("Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.", LEGAL-R07). Pin SPEC-001 0.6.7 (was 0.6.6; no legality effect). Builder: none (built in H-1119).
+
 Moved out of [[Deck Legality]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
 - 0.8.5 (2026-12-08, H-944; text and status only, no rule or data changed): follows [[Card Data Model]] SPEC-001 0.5 (live payload): card-attribute table with live sources and evidence levels; Open questions 2 and 4 closed, 10 and 12 updated (all 77 live battlefields `colorless`, payload count); new Open questions 17 (tokens in decks, not decided), 18 (`special-alt` / `ultimate` vs LEGAL-018), 19 (Legend names in ban data, `Master Yi, Wuju Bladesman`). No builder item.
