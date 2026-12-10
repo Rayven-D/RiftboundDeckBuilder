@@ -345,15 +345,20 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
   it('TEST-032 / AC 11 Add to your collection with test data asks to remove it first; Cancel keeps it; Remove test data removes it, then opens the import', async () => {
     const h = await setup({ preload: 'small' });
     const fab = () => page(h).querySelector<HTMLButtonElement>('app-page-fab button')!;
-    fab().click();
-    await settle(h);
+    // H-1106 (COLL-131, COLL-134 (a)): the button opens the Add menu; its Paste opens the import.
+    const paste = async () => {
+      fab().click();
+      await settle(h);
+      document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
+      await until(h, () => clean(topDialog()?.textContent).includes(TEST_TEXT.addBlocked));
+    };
+    await paste();
     expect(clean(topDialog()!.textContent)).toContain(TEST_TEXT.addBlocked);
     expect(buttonsIn(topDialog())).toEqual(['Cancel', TEST_TEXT.removeButton]);
     findButton(topDialog(), 'Cancel')!.click();
     await until(h, () => dialogs().length === 0);
     expect((await stores.collection.load())?.catalogVersion).toBe('test-data-150');
-    fab().click();
-    await settle(h);
+    await paste();
     findButton(topDialog(), TEST_TEXT.removeButton)!.click();
     await until(h, () => clean(topDialog()?.querySelector('h2')?.textContent) === 'Add to your collection');
     expect((await stores.collection.load())?.catalogVersion).toBe('');

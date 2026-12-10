@@ -23,6 +23,7 @@ Owner: **researcher**. Every note needs sources and an *as-of* date. Status: `to
 | Meta overview | [[Meta Overview]] (archived) | archived | Background only; app shows no meta stats (ADR-0003) |
 | Tournaments | [[Tournament Results]] | unverified | Major events worldwide (Regionals, Nationals, Worlds…), placings, decklist sources |
 | Import formats | [[Collection Import Formats]] | partial | Piltover table (to RAD), TTS suffix = art number, Riot text sample done (H-022); real CSV/TXT export samples still unobtainable |
+| Ways to add cards | [[Adding Cards Options]] · [[Adding Cards Sources]] | partial | 2026-12-09 (RJ request): ranked options to add owned cards (quick add by number, set checklist, camera read of the printed code, other apps' export presets, "I own this deck"); the code prints bottom-left as `OGN • 030a/298` / `OGN • 299*/298`, no card barcode; Riot policy silent on scanning (App Note); third-party exports and terms mostly unverified. Board H-1100…H-1104 `needs-RJ` |
 
 ## Policy
 | Topic | Note | Status | Notes |
