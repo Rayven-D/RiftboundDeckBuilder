@@ -16,19 +16,25 @@ export const COLLECTION_SELECT_TEXT = {
   /** RJ 2026-12-10: moving copies out of a deck asks first (RJ's words). */
   moveFromDecks: 'Some decks contain these cards you are about to move. Proceed?',
   moveFromDecksConfirm: 'Move',
+  /** RJ 2026-12-10: some selected copies are in locked decks, which keep them (RJ's words). */
+  lockedIgnored: 'Some cards are in locked decks and will be ignored.',
 } as const;
 
 const copies = (n: number) => (n === 1 ? '1 copy' : `${n} copies`);
 
 /**
  * RJ 2026-12-10: the Remove confirmation, always asked, in every place. The question is RJ's; when some of the copies
- * are in decks his second sentence follows. `c` = the copies that will leave the collection.
+ * are in decks his second sentence follows, and when some are in locked decks (which keep them) his locked sentence.
+ * `c` = the copies that will leave the collection.
  */
-export function removeManyText(c: number, inDecks: boolean) {
+export function removeManyText(c: number, inDecks: boolean, locked = false) {
   return {
     title: 'Are you sure you want to delete these cards?',
     body: `${copies(c)} will be deleted from your collection. This can't be undone.`,
-    note: inDecks ? 'Some decks contain some cards you are about to delete.' : undefined,
+    note:
+      [inDecks ? 'Some decks contain some cards you are about to delete.' : '', locked ? COLLECTION_SELECT_TEXT.lockedIgnored : '']
+        .filter(Boolean)
+        .join(' ') || undefined,
     confirm: `Delete ${copies(c)}`,
     done: (removed: number) => `${copies(removed)} removed.`,
   };

@@ -68,6 +68,8 @@ describe('H-833 shared/sharing helpers (SPEC-018 FRND-040…047)', () => {
     ]);
     expect(removeManyText(1, true).note).toBe('Some decks contain some cards you are about to delete.');
     expect(removeManyText(1, true).confirm).toBe('Delete 1 copy');
+    expect(removeManyText(2, true, true).note).toBe('Some decks contain some cards you are about to delete. Some cards are in locked decks and will be ignored.');
+    expect(removeManyText(2, false, true).note).toBe('Some cards are in locked decks and will be ignored.');
     expect(COLLECTION_SELECT_TEXT.none).toBe('Select at least one card.');
   });
 });

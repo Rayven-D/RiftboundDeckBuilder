@@ -996,6 +996,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
     expect(dlg.textContent).toContain(`will be deleted from your collection. This can't be undone.`);
     expect(dlg.textContent).not.toContain('Some decks contain'); // Card Inbox copies are in no deck
+    expect(dlg.textContent).not.toContain('locked decks');
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
     await settle(h, 10);
     const after = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
@@ -1129,6 +1130,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     let dlg = document.querySelector('mat-dialog-container')!;
     expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
     expect(dlg.textContent).toContain('Some decks contain some cards you are about to delete.');
+    expect(dlg.textContent).toContain('Some cards are in locked decks and will be ignored.'); // the two locked sample decks
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
     await settle(h, 10);
     expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
@@ -1164,6 +1166,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     await settle(h, 10);
     dlg = document.querySelector('mat-dialog-container')!;
     expect(dlg.textContent).toContain('Some decks contain these cards you are about to move. Proceed?');
+    expect(dlg.textContent).toContain('Some cards are in locked decks and will be ignored.');
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Move')!.click();
     await settle(h, 20);
     const decks = await stores.decks.list();

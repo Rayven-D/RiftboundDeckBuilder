@@ -524,9 +524,9 @@ export class CollectionPage {
    * RJ 2026-12-10: where the selected copies are, as moves out of each place (`to` is Card Inbox, a placeholder).
    * A tile's copies are the ones it counts: Master = every place, In decks = every deck, else this place. Card Inbox
    * first, then folders, then decks (Rows order, COPY-070), so free copies go before deck copies. A locked deck keeps
-   * its copies (COPY-022), so it is left out.
+   * its copies (COPY-022), so it is left out; `locked` = true lists only those locked-deck copies instead.
    */
-  private selectionSources(): CopyMove[] {
+  private selectionSources(locked = false): CopyMove[] {
     const loaded = this.loaded();
     const names = this.placeNames();
     if (!loaded || !names) return [];
@@ -541,7 +541,7 @@ export class CollectionPage {
       const ck = copyKeyOf(t.entryId);
       for (const r of loaded.places.byCard[t.cardKey]?.rows ?? []) {
         if (r.copyKey !== ck || r.count < 1 || !inScope(r.place)) continue;
-        if (r.place.kind === 'deck' && names.locked.has(r.place.deckId)) continue;
+        if ((r.place.kind === 'deck' && names.locked.has(r.place.deckId)) !== locked) continue;
         out.push({ cardKey: t.cardKey, copyKey: ck, count: r.count, from: r.place, to: NONE });
       }
     }
@@ -1644,7 +1644,7 @@ export class CollectionPage {
     const sources = this.selectionSources();
     const copies = sources.reduce((s, m) => s + m.count, 0);
     if (!copies) return;
-    const text = removeManyText(copies, sources.some((m) => m.from.kind === 'deck'));
+    const text = removeManyText(copies, sources.some((m) => m.from.kind === 'deck'), this.selectionSources(true).length > 0);
     const ok = await confirmDialog(this.dialog, { title: text.title, body: text.body, note: text.note, confirm: text.confirm, danger: true });
     if (!ok) return;
     this.selectBusy.set(true);
@@ -1705,9 +1705,13 @@ export class CollectionPage {
       if (!picked?.length) return;
       const moves = spreadMoves(picked, sources);
       if (!moves.length) return;
-      if (moves.some((m) => m.from.kind === 'deck')) {
+      // RJ 2026-12-10: copies in a locked deck stay; when the selection has some, the confirmation says so.
+      const fromDecks = moves.some((m) => m.from.kind === 'deck');
+      const locked = this.selectionSources(true).length > 0;
+      if (fromDecks || locked) {
         const ok = await confirmDialog(this.dialog, {
-          title: COLLECTION_SELECT_TEXT.moveFromDecks,
+          title: fromDecks ? COLLECTION_SELECT_TEXT.moveFromDecks : COLLECTION_SELECT_TEXT.lockedIgnored,
+          note: fromDecks && locked ? COLLECTION_SELECT_TEXT.lockedIgnored : undefined,
           confirm: COLLECTION_SELECT_TEXT.moveFromDecksConfirm,
         });
         if (!ok) return;
