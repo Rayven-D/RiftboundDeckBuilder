@@ -65,6 +65,7 @@ Rules read: Core Rules "last updated 2026-10-09" (through a community transcript
 - Fact 12's 56-card breakdown is an inference from the totals. The Origins precon section split wasn't confirmed on an official page.
 - Whether **non-basic runes** (e.g. special-effect rune cards) exist in later sets wasn't checked against the
   live card list. Recheck with H-020 or H-021 (look for `type: Rune` cards that aren't the six basic names).
+  **Update 2026-12-10 (H-099):** checked against the live payload (version 1.5.21): 30 Rune cards, all basic, none non-basic; alt-art rune printings exist as separate cards; no foil field. Facts 10 and 11 agree. See [[Card Data & Images]].
 - Signature cards under the per-name limit: still not spelled out (see [[Deck Construction Rules]]), so treat both limits as applying.
 
 ## Impacts

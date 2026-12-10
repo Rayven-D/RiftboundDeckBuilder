@@ -9,6 +9,8 @@ superseded_by: "[[My Collection]]"
 
 Moved out of [[My Collection]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
+- 0.35 (H-1030, 2026-12-10; RJ, chat, 2026-12-10, verbatim: "let's start the bulk tagging now"; behaviour change): **COLL-027 (bulk tagging) is out of deferral**, MUST: a **Tags…** action in Select mode's selection bar (COLL-118 (e)) opens a dialog that adds or removes one tag on every selected card, one write, a notice with Undo, Select mode stays on. Tags are per printing: one tag target per selected tile (`p:<printingId>` or `u:<cardKey>`), never the card's other printings. COLL-026, COLL-118 (e), COLL-126 (a) and (d), section C and K notes, AC 54 and AC 70 follow; new ACs 84 to 87; new Open question 24; Open question 19 (b) points to it. RJ's words give: bulk tagging starts now in Select mode on Collection. Everything else (the label and place, the dialog, the per-printing target, the skip at 20 tags, the Undo, the exclude confirmation, Select mode staying on, all wording, MUST) is *default, proposed*. Pins SPEC-014 0.5.3, SPEC-019 0.1.14, SPEC-010 0.30.1 in the consumers. Builder: H-1144.
+
 ## Moved 2026-12-10
 
 - 0.34 (H-1139, H-1140, 2026-12-10; RJ 2026-12-10, chat, verbatim in COLL-094 (k); behaviour change, catches up with PR #198): COLL-094 (k) says the dialog has the handle and swipe on phones (was none); COLL-134 (b), (e) and AC 79 say the dialog has no upload control (the rejected-file message is under the text box). RJ's words give "what the other dialogs are on mobile" and the removal of Upload file; the form-sheet reading and the rest are *default, proposed* ([[Collection Import]] Open question H-1139). Pins SPEC-003 0.24, SPEC-005 0.39. Builder: none (built in H-1139).
