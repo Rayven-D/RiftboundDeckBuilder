@@ -372,7 +372,8 @@ export class MoveDialog {
     const d = this.dest();
     if (!d || !this.canMove()) return;
     if (this.multi) {
-      const from = this.data.from!;
+      // RJ 2026-12-10: null From (Master, In decks): the page takes the copies from where they are (spreadMoves).
+      const from: PlaceRef = this.data.from ?? { kind: 'none' };
       this.ref.close(
         this.data.items!.map((it, i) => ({ cardKey: it.cardKey, copyKey: it.copyKey, count: this.counts()[i], from, to: d.place })).filter((m) => m.count > 0),
       );

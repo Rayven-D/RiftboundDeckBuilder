@@ -164,6 +164,35 @@ describe('H-723 Copies actions for the Collection page (SPEC-015 COPY-010…026,
     expect((await stores.collection.load())!.cards[ION].quantity).toBe(4);
   });
 
+  it('RJ 2026-12-10: deleteAcross takes the copies out of a folder and an unlocked deck in one write set, and out of the collection', async () => {
+    const copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] });
+    const r = await copies.deleteAcross([
+      { cardKey: ION, copyKey: 'OGN-012', count: 2, from: folderPlace(MAIN_BINDER), to: NONE },
+      { cardKey: ION, copyKey: 'OGN-012', count: 1, from: deckPlace(JINX), to: NONE },
+    ]);
+    expect(r).toEqual({ count: 3, removed: [{ cardKey: ION, ck: 'OGN-012', count: 3 }] });
+    expect(await folderHas(MAIN_BINDER)).toEqual({});
+    expect(await deckHas(JINX)).toEqual({});
+    expect((await stores.collection.load())!.cards[ION]).toEqual({ quantity: 1, byPrinting: { 'OGN-012a': 1 } });
+  });
+
+  it('RJ 2026-12-10: deleteAcross leaves a locked deck’s copies (COPY-022) and a failed collection write puts the places back', async () => {
+    let copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })], locked: [JINX] });
+    expect(await copies.deleteAcross([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: deckPlace(JINX), to: NONE }])).toEqual({ count: 0, removed: [] });
+    expect(await deckHas(JINX)).toEqual({ 'OGN-012': 1 });
+    TestBed.resetTestingModule();
+    copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] });
+    vi.spyOn(stores.collection, 'save').mockRejectedValueOnce(new Error('quota'));
+    await expect(
+      copies.deleteAcross([
+        { cardKey: ION, copyKey: 'OGN-012', count: 2, from: folderPlace(MAIN_BINDER), to: NONE },
+        { cardKey: ION, copyKey: 'OGN-012', count: 1, from: deckPlace(JINX), to: NONE },
+      ]),
+    ).rejects.toThrow('quota');
+    expect(await folderHas(MAIN_BINDER)).toEqual({ 'OGN-012': 2 });
+    expect(await deckHas(JINX)).toEqual({ 'OGN-012': 1 });
+  });
+
   it('COPY-024 (b) / COPY-066: a selection is never removed from a deck', async () => {
     const copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] });
     expect(await copies.deleteManyFromCollection([{ cardKey: ION, ck: 'OGN-012', n: 1 }], deckPlace(JINX))).toEqual({ count: 0, removed: [] });

@@ -158,7 +158,7 @@ import { SHARING_TEXT, SHARING_UNDO_MS, Sharing, type SharingResult } from '../.
 import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@shared/sharing';
 import type { StoredSharing } from '../../shared/storage/records';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
-import { COLLECTION_SELECT_TEXT, removeManyText } from './collection-select';
+import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves } from './collection-select';
 import { cardDataAsOf } from '../../shared/collection/card-data-as-of';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
 import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
@@ -512,13 +512,40 @@ export class CollectionPage {
   protected readonly bulkHideAction = computed(() => this.sharingService.bulkAction(this.sharing(), this.selectedKeys()));
   /** COLL-118 (e), (f): why an action is `aria-disabled` (null = it works). */
   protected readonly hideReason = computed(() => (this.selectedTiles().length ? null : COLLECTION_SELECT_TEXT.none));
-  protected readonly moveReason = computed(() => this.placeReason(COLLECTION_SELECT_TEXT.pickMove));
-  protected readonly removeReason = computed(() => this.placeReason(COLLECTION_SELECT_TEXT.pickRemove));
-  private placeReason(pick: string): string | null {
+  /** RJ 2026-12-10: Move to… and Remove work in every place (Master and In decks too), not only Card Inbox or a folder. */
+  protected readonly moveReason = computed(() => this.placeReason());
+  protected readonly removeReason = computed(() => this.placeReason());
+  private placeReason(): string | null {
     if (!this.selectedTiles().length) return COLLECTION_SELECT_TEXT.none;
-    const k = this.place().kind;
-    if (k !== 'none' && k !== 'folder') return pick;
-    return this.places() ? null : COPIES_UNREADABLE;
+    if (!this.places()) return COPIES_UNREADABLE;
+    return this.selectionSources().length ? null : COLLECTION_SELECT_TEXT.allLocked;
+  }
+  /**
+   * RJ 2026-12-10: where the selected copies are, as moves out of each place (`to` is Card Inbox, a placeholder).
+   * A tile's copies are the ones it counts: Master = every place, In decks = every deck, else this place. Card Inbox
+   * first, then folders, then decks (Rows order, COPY-070), so free copies go before deck copies. A locked deck keeps
+   * its copies (COPY-022), so it is left out; `locked` = true lists only those locked-deck copies instead.
+   */
+  private selectionSources(locked = false): CopyMove[] {
+    const loaded = this.loaded();
+    const names = this.placeNames();
+    if (!loaded || !names) return [];
+    const sel = this.place();
+    const inScope = (p: PlaceRef) =>
+      sel.kind === 'master' ||
+      (sel.kind === 'decks' && p.kind === 'deck') ||
+      (sel.kind === 'none' && p.kind === 'none') ||
+      (sel.kind === 'folder' && p.kind === 'folder' && p.folderId === sel.folderId);
+    const out: CopyMove[] = [];
+    for (const t of this.selectedTiles()) {
+      const ck = copyKeyOf(t.entryId);
+      for (const r of loaded.places.byCard[t.cardKey]?.rows ?? []) {
+        if (r.copyKey !== ck || r.count < 1 || !inScope(r.place)) continue;
+        if ((r.place.kind === 'deck' && names.locked.has(r.place.deckId)) !== locked) continue;
+        out.push({ cardKey: t.cardKey, copyKey: ck, count: r.count, from: r.place, to: NONE });
+      }
+    }
+    return out;
   }
   /** Hide is card-level, so a write is busy for the whole bar (a second press does nothing). */
   protected readonly selectBusy = signal(false);
@@ -1607,27 +1634,23 @@ export class CollectionPage {
   }
 
   /**
-   * COLL-118 (i) / COPY-024 (b): confirm, then every copy of each selected printing in this place leaves the collection
-   * as one write set; "`<c>` copies removed." with no Undo (§11.28); Select mode ends. Cancel keeps the selection.
+   * RJ 2026-12-10 (was COLL-118 (i)): in every place, always confirm ("Are you sure you want to delete these cards?",
+   * plus "Some decks contain some cards you are about to delete." when some are in decks), then every copy the
+   * selected tiles count leaves the collection as one write set, decks included (a locked deck keeps its copies);
+   * "`<c>` copies removed." with no Undo (§11.28); Select mode ends. Cancel keeps the selection.
    */
   protected async removeMany(): Promise<void> {
     if (this.removeReason() || this.selectBusy()) return;
-    const sel = this.place();
-    const from = sel.kind === 'none' ? NONE : sel.kind === 'folder' ? ({ kind: 'folder', folderId: sel.folderId } as const) : null;
-    const tiles = this.selectedTiles();
-    if (!from || !tiles.length) return;
-    const copies = tiles.reduce((s, t) => s + t.count, 0);
-    const where = sel.kind === 'folder' ? (this.currentFolder()?.name ?? '') : CARD_INBOX;
-    const text = removeManyText(tiles.length, copies, where);
-    const ok = await confirmDialog(this.dialog, { title: text.title, body: text.body, confirm: text.confirm, danger: true });
+    const sources = this.selectionSources();
+    const copies = sources.reduce((s, m) => s + m.count, 0);
+    if (!copies) return;
+    const text = removeManyText(copies, sources.some((m) => m.from.kind === 'deck'), this.selectionSources(true).length > 0);
+    const ok = await confirmDialog(this.dialog, { title: text.title, body: text.body, note: text.note, confirm: text.confirm, danger: true });
     if (!ok) return;
     this.selectBusy.set(true);
     let r;
     try {
-      r = await this.copies.deleteManyFromCollection(
-        tiles.map((t) => ({ cardKey: t.cardKey, ck: copyKeyOf(t.entryId), n: t.count })),
-        from,
-      );
+      r = await this.copies.deleteAcross(sources);
     } catch {
       r = 'unavailable' as const;
     } finally {
@@ -1646,18 +1669,26 @@ export class CollectionPage {
     this.selected.set(next);
   }
 
+  /**
+   * COPY-024 Select's Move to…, in every place (RJ 2026-12-10): pick the place and how many of each printing; the copies
+   * come from wherever the tile counts them (`selectionSources`), Card Inbox and folders before decks. When any would
+   * leave a deck, "Some decks contain these cards you are about to move. Proceed?" asks first.
+   */
   protected openMoveMany(): void {
     if (this.moveReason()) return;
     const loaded = this.loaded();
     const names = this.placeNames();
     const sel = this.place();
-    const from = sel.kind === 'none' ? NONE : sel.kind === 'folder' ? ({ kind: 'folder', folderId: sel.folderId } as const) : null;
-    if (!loaded || !names || !from) return;
-    const ids = this.selected();
-    const items: MoveItem[] = this.placeTilesAll()
-      .filter((t) => ids.has(t.entryId))
-      .map((t) => ({ cardKey: t.cardKey, copyKey: copyKeyOf(t.entryId), label: `${t.name} · ${t.printingLabel}`, max: t.count }));
+    if (!loaded || !names) return;
+    const from: PlaceRef | null = sel.kind === 'none' ? NONE : sel.kind === 'folder' ? { kind: 'folder', folderId: sel.folderId } : null;
+    const items: MoveItem[] = this.selectedTiles().map((t) => ({
+      cardKey: t.cardKey,
+      copyKey: copyKeyOf(t.entryId),
+      label: `${t.name} · ${t.printingLabel}`,
+      max: t.count,
+    }));
     if (!items.length) return;
+    const sources = this.selectionSources();
     const ref = this.dialog.open<MoveDialog, MoveDialogData, CopyMove[]>(MoveDialog, dialogConfig('medium', {
       data: {
         cardName: '',
@@ -1670,8 +1701,21 @@ export class CollectionPage {
         destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
       },
     }));
-    ref.afterClosed().subscribe(async (moves) => {
-      if (!moves?.length) return;
+    ref.afterClosed().subscribe(async (picked) => {
+      if (!picked?.length) return;
+      const moves = spreadMoves(picked, sources);
+      if (!moves.length) return;
+      // RJ 2026-12-10: copies in a locked deck stay; when the selection has some, the confirmation says so.
+      const fromDecks = moves.some((m) => m.from.kind === 'deck');
+      const locked = this.selectionSources(true).length > 0;
+      if (fromDecks || locked) {
+        const ok = await confirmDialog(this.dialog, {
+          title: fromDecks ? COLLECTION_SELECT_TEXT.moveFromDecks : COLLECTION_SELECT_TEXT.lockedIgnored,
+          note: fromDecks && locked ? COLLECTION_SELECT_TEXT.lockedIgnored : undefined,
+          confirm: COLLECTION_SELECT_TEXT.moveFromDecksConfirm,
+        });
+        if (!ok) return;
+      }
       await this.runMove(moves, items.length === 1 ? (this.view()?.cards.get(items[0].cardKey)?.name ?? null) : null);
       this.endSelecting();
     });
