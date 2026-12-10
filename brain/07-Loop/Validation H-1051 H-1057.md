@@ -24,3 +24,15 @@ tags: [loop, validation]
 ## Notes
 - Older Spec Index cells (SPEC-003, 005, 006) still name SPEC-010 0.19 / 0.14 among stacked historic pins; they predate this change and are not filed.
 - SPEC-008 pins SPEC-010 0.19.1; it is superseded, so not filed.
+
+## Retry 1
+2026-12-09 · H-1051 H-1057 · H-1051 FAIL, H-1057 PASS · commit 9df03f7
+
+- Accept, H-1051 and H-1057: still met (the fix commit does not touch the text they rest on, other than adding to SEARCH-052's Open question 17 and AC 24).
+- H-1082 met: Test Data and Spec Index cells SPEC-013, 017, 018, 019 pin SPEC-016 0.2.5.
+- H-1083 partly met: Open question 17 (b) now lists the mode switch; AC 24 covers Fits only. The row's Accept asks for a Fits and an All mode with no value selected; All has no Given/When/Then.
+- H-1084 met: Spec Index cells SPEC-012 and SPEC-017 pin SPEC-010 0.29.2; the SPEC-012 changelog pin line's claim holds (that spec cites neither SYNC-161 nor SYNC-162).
+- H-1085 met: the 0.29.2 changelog line lists Wishlist among the moved pins.
+- Fix commit: wikilinks on the added lines of the whole range resolve (0 unresolved); parentheses balanced on the edited Depends-on lines and Spec Index rows; no code touched.
+
+Failure: H-1051 · traceability · AC 24, All mode with no value selected plus text only: expected a Given/When/Then, actual none (stays on H-1083; no new row).
