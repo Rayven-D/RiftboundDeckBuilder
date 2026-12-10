@@ -1843,7 +1843,7 @@ export class CollectionPage {
     const committer = this.importer;
     const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(
       ImportDialog,
-      dialogConfig('large', { data: file ? { kind: 'collection', file, committer } : { kind: 'collection', committer }, autoFocus: 'textarea', restoreFocus: false }),
+      dialogConfig('large', { data: file ? { kind: 'collection', file, committer } : { kind: 'collection', committer }, autoFocus: 'textarea', restoreFocus: false, panelClass: TALL_SHEET_PANEL }),
     );
     ref.afterClosed().subscribe(async (result) => {
       if (this.destroyed) return;

@@ -8,12 +8,13 @@ import { sourceLines } from './parse-card-list';
 
 type Fixture = ComponentFixture<ImportDialog>;
 
-function setup(): Fixture {
+/** RJ 2026-12-10: Add to your collection has no Upload file; the picker tests use Import deck, which keeps it. */
+function setup(kind: 'collection' | 'deck' = 'collection'): Fixture {
   TestBed.configureTestingModule({
     imports: [ImportDialog],
     providers: [
-      { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection' } },
-      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
+      { provide: MAT_DIALOG_DATA, useValue: { kind } },
+      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
     ],
   });
   const fixture = TestBed.createComponent(ImportDialog);
@@ -26,7 +27,9 @@ const deckRef = () => ({ close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.
 
 const el = (f: Fixture): HTMLElement => f.nativeElement;
 const textarea = (f: Fixture) => el(f).querySelector('textarea')!;
-const hint = (f: Fixture) => el(f).querySelector('.upload-hint')!.textContent!.trim();
+/** The file line: Import deck's upload hint, or Add to your collection's "Loaded …" line under the box. */
+const hint = (f: Fixture) =>
+  (el(f).querySelector('.upload-hint') ?? [...el(f).querySelectorAll('.field-hint')].pop())!.textContent!.replace(/\s+/g, ' ').trim();
 const alert = (f: Fixture) => el(f).querySelector('.error[role="alert"]')?.textContent?.trim();
 
 /** Lets the file read settle, then renders. */
@@ -111,7 +114,7 @@ describe('ImportDialog dropped files', () => {
 
 describe('ImportDialog upload state', () => {
   it('writes the upload into the text box and shows the file name', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['Qty,Name\n3,Gust\n'], 'my.csv'));
     expect(textarea(f).value).toBe('3 Gust');
     expect(hint(f)).toBe('Loaded my.csv');
@@ -119,7 +122,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('leaves the text box unchanged when an upload is rejected, and clears the error on edit', async () => {
-    const f = setup();
+    const f = setup('deck');
     type(f, '2 Void Gate');
     await pick(f, new File(['x'], 'old.xls'));
     expect(textarea(f).value).toBe('2 Void Gate');
@@ -130,7 +133,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('shows an error instead of "Loaded" when an upload has no lines', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['Quantity,Card Name\n'], 'empty.csv'));
     expect(textarea(f).value).toBe('');
     expect(alert(f)).toContain('empty.csv has no lines to import.');
@@ -138,7 +141,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('forgets the upload when the text box is emptied', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['3,Gust\n'], 'my.csv'));
     type(f, '');
     expect(hint(f)).not.toContain('Loaded');
@@ -147,7 +150,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('forgets the upload when a paste replaces the whole text, but not on a partial paste', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['3,Gust\n'], 'my.csv'));
     type(f, '3 Gust\n1 Void Gate', 'insertFromPaste');
     expect(hint(f)).toBe('Loaded my.csv');
@@ -158,7 +161,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('applies only the latest file pick when reads overlap', async () => {
-    const f = setup();
+    const f = setup('deck');
     const slow = slowCsv('slow.csv', '5,Slow Card\n');
     const fast = slowCsv('fast.csv', '2,Fast Card\n');
     await pick(f, slow.file, false);
@@ -637,7 +640,7 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(el(f).classList).toContain('deck-dialog');
   });
 
-  it('H-453 / H-773 COLL-094 / OWN-163: Add to your collection gets the tall phone sheet panel but keeps its own width', () => {
+  it('H-453 / H-773 COLL-094 / RJ 2026-12-10: Add to your collection adds no import panel and keeps its own width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -648,9 +651,25 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     });
     const f = TestBed.createComponent(ImportDialog);
     f.detectChanges();
-    expect(ref.addPanelClass).toHaveBeenCalledWith('import-deck-panel');
+    // RJ 2026-12-10: the phone sheet every form dialog is (TALL_SHEET_PANEL from its opener), not the import panel.
+    expect(ref.addPanelClass).not.toHaveBeenCalled();
     expect(ref.updateSize).not.toHaveBeenCalled();
     expect(el(f).classList).not.toContain('deck-dialog');
+  });
+
+  it('RJ 2026-12-10: Add to your collection has no Upload file, says "Paste the cards you own.", and labels its box above it', () => {
+    const f = setup();
+    expect(el(f).querySelector('input[type="file"]')).toBeNull();
+    expect([...el(f).querySelectorAll('button')].some((b) => b.textContent?.includes('Upload file'))).toBe(false);
+    expect(el(f).querySelector('.lede')!.textContent!.trim()).toBe('Paste the cards you own.');
+    const label = el(f).querySelector<HTMLLabelElement>('label.field-label')!;
+    expect([label.textContent!.trim(), label.htmlFor]).toEqual(['Card list', textarea(f).id]);
+    expect(textarea(f).getAttribute('aria-describedby')).toBe('import-format-hint');
+  });
+
+  it('Import deck keeps Upload file', () => {
+    const f = setup('deck');
+    expect(el(f).querySelector('input[type="file"]')).not.toBeNull();
   });
 });
 
