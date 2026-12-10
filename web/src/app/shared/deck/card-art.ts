@@ -1,5 +1,6 @@
 import { afterNextRender, booleanAttribute, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { OwnershipState } from './ownership';
+import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
 
 /**
  * Card image with the ownership treatment (SPEC-005 OWN-030..036): full color, left-to-right
@@ -29,7 +30,7 @@ import { OwnershipState } from './ownership';
       [style.--fill]="fill()"
     >
       @if (ribbon(); as r) {
-        <!-- COLL-135: AA / ON chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
+        <!-- COLL-135: AA / ON / SIG / ULT / SP chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
         <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" aria-hidden="true">{{ r.text }}</span>
       }
       @if (shownUrl(); as url) {
@@ -136,6 +137,14 @@ import { OwnershipState } from './ownership';
       background: var(--color-variant-sig);
       color: var(--color-variant-sig-text);
     }
+    .ribbon--sp {
+      background: var(--color-variant-sp);
+      color: var(--color-variant-sp-text);
+    }
+    .ribbon--ult {
+      background: var(--color-variant-ult);
+      color: var(--color-variant-ult-text);
+    }
     .ribbon--on {
       background: var(--color-variant-on);
       color: var(--color-variant-on-text);
@@ -233,11 +242,13 @@ export class CardArt {
    * 'signature' a purple "SIG" chip (RJ 2026-12-09), every other kind (or null) none. The chip is `aria-hidden`.
    */
   readonly variant = input<string | null | undefined>(null);
+  /** COLL-135 (k): the printing's `recordTypes` (Riot verbatim); the chip is chosen from these, `variant` is the fallback. */
+  readonly recordTypes = input<readonly string[] | null | undefined>(null);
   /** COLL-135 (f): the host shows a ×N badge on this art, so the chip sits 4 px above it (else where its top would be). */
   readonly badge = input(false, { transform: booleanAttribute });
   protected readonly ribbon = computed(() => {
-    const k = this.variant();
-    return k === 'alt-art' ? { kind: 'aa', text: 'AA' } : k === 'overnumbered' ? { kind: 'on', text: 'ON' } : k === 'signature' ? { kind: 'sig', text: 'SIG' } : null;
+    const key = variantChipKey(this.recordTypes(), this.variant());
+    return key ? { kind: key, text: VARIANT_CHIP_TEXT[key] } : null;
   });
 
   /** First row of a list: load now, not lazily (it is likely the LCP image; NG0913). */

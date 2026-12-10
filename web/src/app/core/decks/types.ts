@@ -122,6 +122,8 @@ export interface Printing {
   rarity: string | null;
   /** CARD-040: `label` is Riot's `recordType` joined by ", " (e.g. "Overnumber, Signature"). */
   variant: { kind: VariantKind; label: string | null; evidence: string | null };
+  /** Riot's `recordTypes`, verbatim (CARD-040); the variant chip reads these (COLL-135 (k)). Absent in older fixtures. */
+  recordTypes?: string[];
   /**
    * CARD-055/056: absolute links to Riot's media host (`card_image_mockup`, the full card face); null when the snapshot
    * has no media base (missing-image placeholder). `illustrationUrl` is the art-only image, stored but not shown.
@@ -376,6 +378,8 @@ export interface OwnershipCard {
   imageUrl: string | null;
   /** COLL-135 / OWN-164: `variant.kind` of the default printing whose art the tile shows; absent = none. */
   variantKind?: string | null;
+  /** COLL-135 (k): that printing's `recordTypes`. */
+  variantRecordTypes?: readonly string[] | null;
   flags: ('unknown-card' | 'preview')[];
 }
 
