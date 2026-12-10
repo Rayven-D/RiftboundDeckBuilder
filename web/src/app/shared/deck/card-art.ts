@@ -10,6 +10,10 @@ import { OwnershipState } from './ownership';
  * `decorative` when the name is already shown or announced next to the image (e.g. the card tile's
  * heading); the image then gets `alt=""` and the missing-image placeholder is hidden from assistive
  * technology, so the name is not read twice.
+ *
+ * Images (SPEC-001 CARD-005, CARD-055): a plain `<img>` link to Riot's media host, lazy and async-decoded; never
+ * downloaded, re-hosted or drawn to a canvas. When the URL is null or the image fails to load, the existing
+ * missing-image placeholder shows instead.
  */
 @Component({
   selector: 'app-card-art',
@@ -24,21 +28,23 @@ import { OwnershipState } from './ownership';
       [class.art--arriving]="arriving()"
       [style.--fill]="fill()"
     >
-      @if (imageUrl(); as url) {
+      @if (shownUrl(); as url) {
         <img
           class="card-image"
           [src]="url"
           [alt]="altText()"
           [attr.loading]="eager() ? 'eager' : 'lazy'"
+          decoding="async"
           [attr.fetchpriority]="eager() ? 'high' : null"
           (load)="onLoad($event)"
-          (error)="pending.set(false)"
+          (error)="onError(url)"
         />
         <img
           class="card-image dimmed"
           [src]="url"
           alt=""
           [attr.loading]="eager() ? 'eager' : 'lazy'"
+          decoding="async"
           aria-hidden="true"
         />
       } @else {
@@ -192,6 +198,14 @@ export class CardArt {
     return m !== null && m.name === this.name() && m.landscape;
   });
 
+  /** The last URL that failed to load: the placeholder shows instead until the URL changes. */
+  private readonly failedUrl = signal<string | null>(null);
+  /** The image to show; null = the missing-image placeholder (no URL, or it failed to load). */
+  protected readonly shownUrl = computed(() => {
+    const url = this.imageUrl();
+    return url && url !== this.failedUrl() ? url : null;
+  });
+
   /** S8: the image had not loaded at the first render; hidden until it has. */
   protected readonly pending = signal(false);
   /** S8: the fade's transition is on (from the first pending render on, so the fade-in runs). */
@@ -211,6 +225,11 @@ export class CardArt {
   protected onLoad(e: Event): void {
     const img = e.target as HTMLImageElement;
     this.measured.set({ name: this.name(), landscape: img.naturalWidth > img.naturalHeight });
+    this.pending.set(false);
+  }
+
+  protected onError(url: string): void {
+    this.failedUrl.set(url);
     this.pending.set(false);
   }
 

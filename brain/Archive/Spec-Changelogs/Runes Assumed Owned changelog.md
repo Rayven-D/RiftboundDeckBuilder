@@ -9,6 +9,7 @@ superseded_by: "[[Runes Assumed Owned]]"
 
 Newest first. New changelog entries for the spec go here.
 
+- 0.3.1 (2026-12-08, H-944; text only, still withdrawn): the open fact about rune printings in the API (H-099) is answered by [[Card Data Model]] SPEC-001 0.5 CARD-047: 30 basic rune printings, no non-basic rune, as of 2026-12-08.
 - 0.3 (2026-11-24, H-097): **withdrawn.** RJ, 2026-11-24: "Let's change the rune specifications. Allow
   users to import runes as well and treat them like any other card." RUNE-001…010 all withdrawn (IDs not
   reused). Replaced by SPEC-003 IMP-071, SPEC-005 OWN-028, SPEC-007 COLL-089, SPEC-008 SHARE-006; SPEC-002

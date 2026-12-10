@@ -11,7 +11,7 @@ const label = (x: SortablePrinting): string => `${x.setCode} ${x.printingId.spli
 describe('CARD-070 printingSortKey', () => {
   const cmp = makePrintingComparator(new Map([['OGN', 0], ['SFD', 2]]));
 
-  it('AC20: set order, numeric, suffix, overnumbered, block', () => {
+  it('CARD-070: set order, numeric, suffix, overnumbered, block', () => {
     const input = [p('OGN', '002a'), p('OGN', 'SP1/005'), p('SFD', '001'), p('OGN', '300', 'overnumbered'), p('OGN', '001'), p('OGN', '002'), p('OGN', '250')];
     expect(input.sort(cmp).map(label)).toEqual(['OGN 001', 'OGN 002', 'OGN 002a', 'OGN 250', 'OGN 300', 'OGN SP1/005', 'SFD 001']);
   });
@@ -27,6 +27,16 @@ describe('CARD-070 printingSortKey', () => {
   it('blocks compare letters then digits as integers; codes last', () => {
     const input = [p('OGN', 'PROMO'), p('OGN', 'SP10/001'), p('OGN', 'SP2/001'), p('OGN', 'SP1/002')];
     expect(input.sort(cmp).map(label)).toEqual(['OGN SP1/002', 'OGN SP2/001', 'OGN SP10/001', 'OGN PROMO']);
+  });
+
+  it('CARD-070: prefixed form (runes, tokens) is group 3, after blocks and before codes', () => {
+    const input = [p('OGN', 'PROMO'), p('OGN', 'T01'), p('OGN', 'R01a', 'alt-art'), p('OGN', 'SP1/005', 'special-alt'), p('OGN', 'R01', 'base'), p('OGN', '184/167', 'overnumbered'), p('OGN', '001/167', 'base')];
+    expect(input.sort(cmp).map(label)).toEqual(['OGN 001/167', 'OGN 184/167', 'OGN SP1/005', 'OGN R01', 'OGN R01a', 'OGN T01', 'OGN PROMO']);
+  });
+
+  it('CARD-070 AC4: 269/298, 310/298, 310*/298', () => {
+    const input = [p('OGN', '310*/298', 'overnumbered'), p('OGN', '310/298', 'overnumbered'), p('OGN', '269/298', 'base')];
+    expect(input.sort(cmp).map(label)).toEqual(['OGN 269/298', 'OGN 310/298', 'OGN 310*/298']);
   });
 
   it('printingId is the final tie-break', () => {

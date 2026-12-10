@@ -297,7 +297,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
   await expect(a.getByText('Friend · read-only')).toBeVisible();
   await expect(a.getByText(/^As of /)).toBeVisible(); // FRND-069
-  const search = a.getByRole('searchbox', { name: 'Search cards' });
+  const search = a.getByRole('searchbox', { name: 'Search', exact: true });
   await search.fill(HIDE.name);
   await expect(tileOf(a, HIDE).first()).toBeVisible();
   await a.locator('.friend-tab', { hasText: 'Decks' }).click();
@@ -308,7 +308,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
 
   // B hides the card from the Collection card dialog (FRND-043, FRND-046) and the deck from More actions (FRND-041).
   await spa(b, '/collection');
-  await b.getByRole('searchbox', { name: 'Search by name' }).fill(HIDE.name);
+  await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
   await tileOf(b, HIDE).first().click();
   await expect(b.getByRole('dialog')).toContainText(`Hides every printing of ${HIDE.name} from friends.`);
   await b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' }).click();
@@ -345,7 +345,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await b.getByRole('menuitem', { name: 'Show to friends' }).click();
   await expect(notice(b)).toContainText('Shown to friends.');
   await spa(b, '/collection');
-  await b.getByRole('searchbox', { name: 'Search by name' }).fill(HIDE.name);
+  await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
   await tileOf(b, HIDE).first().click();
   await b.getByRole('dialog').getByRole('button', { name: 'Show to friends' }).click();
   await expect(notice(b)).toContainText('Shown to friends.');

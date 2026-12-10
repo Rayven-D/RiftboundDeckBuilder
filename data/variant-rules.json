@@ -1,0 +1,41 @@
+{
+  "version": "1",
+  "rules": [
+    {
+      "id": "VR-001",
+      "when": { "field": "recordType", "contains": "Overnumber" },
+      "kind": "overnumbered",
+      "source": "[[Riot Content API Live Shape]] L11"
+    },
+    {
+      "id": "VR-002",
+      "when": { "overSetSize": true },
+      "kind": "overnumbered",
+      "source": "[[Riot Content API Live Shape]] L12"
+    },
+    {
+      "id": "VR-003",
+      "when": { "field": "recordType", "contains": "Special Alt" },
+      "kind": "special-alt",
+      "source": "[[Riot Content API Live Shape]] L11"
+    },
+    {
+      "id": "VR-004",
+      "when": { "field": "recordType", "contains": "Alt Art" },
+      "kind": "alt-art",
+      "source": "[[Riot Content API Live Shape]] L11"
+    },
+    {
+      "id": "VR-005",
+      "when": { "field": "recordType", "contains": "Ultimate" },
+      "kind": "ultimate",
+      "source": "[[Riot Content API Live Shape]] L11"
+    },
+    {
+      "id": "VR-006",
+      "when": { "field": "recordType", "equals": ["Base"] },
+      "kind": "base",
+      "source": "[[Riot Content API Live Shape]] L11"
+    }
+  ]
+}

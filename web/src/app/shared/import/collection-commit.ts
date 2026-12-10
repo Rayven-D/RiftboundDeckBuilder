@@ -10,13 +10,14 @@
  * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
-import { nameKey, nameLookup } from '../../core/cards/name-key';
+import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
 import type { CardKey, CollectionCard, PrintingId, StoredCollection } from '../storage/records';
 import { type CatalogName, MAX_SUGGESTIONS, type Suggestion, fuzzySuggestions, sharedPrefixCards } from './fuzzy-match';
 import type { ParseResult, ParsedEntry } from './parse-card-list';
+import type { AskFill } from './fill-step';
 
 export type { Suggestion } from './fuzzy-match';
 
@@ -72,6 +73,11 @@ export type PreparedImport = PreparedOk | { status: 'error'; message: string };
 
 export interface CommitHooks {
   readonly confirmed?: () => void;
+  /**
+   * SPEC-003 IMP-081 (H-960): shows the "Fill your decks?" step and resolves with the user's answer. Without it the
+   * commit writes no fill (every added copy stays in Card Inbox, as a skip).
+   */
+  readonly askFill?: AskFill;
 }
 
 export type CommitOutcome = { status: 'written' } | { status: 'cancelled' } | { status: 'error'; message: string };
@@ -161,7 +167,7 @@ export function resolveCollectionImport(
   catalog: CollectionCatalogView,
 ): ResolvedCollectionImport {
   const lookup = printingLookup(catalog);
-  const byName = nameLookup(Object.keys(catalog.cards));
+  const byName = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
   const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
   const leftOut: ReviewLine[] = [];

@@ -24,7 +24,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { AddAction, AddMenu, AddMenuData, addMenuConfig, overlayBox } from '../../shared/import/add-menu';
+import {
+  COLLECTION_ADD_TITLE_ID,
+  CollectionAddDialog,
+  CollectionAddDialogData,
+  CollectionAddResult,
+} from '../../shared/import/collection-add-dialog';
+import { COMMIT_TEXT } from '../../core/import/collection-import';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
@@ -42,7 +51,8 @@ import {
   CardDialogResult,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
-import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { TALL_SHEET_PANEL } from '../../shared/app-dialog';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
 import { routeTransitionDone } from '../../shared/route-transition';
@@ -148,6 +158,26 @@ import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@sha
 import type { StoredSharing } from '../../shared/storage/records';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText } from './collection-select';
+import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
+import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
+import {
+  TAG_TEXT,
+  type TagEdit,
+  addTagByLabel,
+  assignTag,
+  createTag,
+  deleteConfirm,
+  deleteTag,
+  deletedNotice as tagDeletedNotice,
+  excludeConfirm,
+  flagEffect,
+  ownedTargets,
+  renameTag,
+  setExclude,
+  tagUsage,
+  unassignTag,
+} from '../../shared/collection/tag-edit';
+import type { TagId, TagTarget } from '../../shared/storage/records';
 
 type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 
@@ -228,7 +258,8 @@ interface Loaded {
  *
  * Seams left on purpose:
  * - H-091: the SPEC-007 parts the brief §9 defers (tags, exclude, steppers, filters, group view).
- * - H-089 / H-090: the dialog's Keywords section.
+ *
+ * The dialog's Keywords section is SPEC-011 0.3.0 (H-1001): reminder text from the card snapshot, `KEYWORD_INDEX`.
  */
 @Component({
   selector: 'app-collection-page',
@@ -304,10 +335,29 @@ export class CollectionPage {
   private queryReady = false;
 
   protected readonly urlNotice = signal<string | null>(null);
+
+  // ---- SPEC-007 0.28 section P: the Collection tag editor (H-1029; RJ 2026-12-09: "Bring the tag editor only to
+  // collection"; the rest is *default, proposed*, Open question 19).
+  /** The stored tags; null while the tag store can't be read (COLL-126 (c): no Tags button; COLL-128 (f)). */
+  protected readonly tagState = signal<StoredTags | null>(null);
+  protected readonly tagText = TAG_TEXT;
+  /** COLL-126 (c): on the list and on the empty collection, not on the COLL-071 / COLL-090 banners. */
+  protected readonly canEditTags = computed(() => (this.phase() === 'ready' || this.phase() === 'empty') && this.tagState() !== null);
+  /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-127). */
+  private readonly ownedByTarget = computed(() => ownedTargets(this.loaded()?.ownership.collection ?? null));
+  private readonly tagsButton = viewChild<ElementRef<HTMLElement>>('tagsButton');
   /** COLL-094 (g) empty state. */
   protected readonly emptyText = COLLECTION_EMPTY;
   private readonly fab = viewChild(PageFab);
   private readonly emptyAdd = viewChild<ElementRef<HTMLButtonElement>>('emptyAdd');
+  /** SPEC-007 COLL-131 (H-1106): which button the open Add menu stands on; null while it is closed. */
+  protected readonly addMenuOpen = signal<AddMenuData['variant'] | null>(null);
+  private addMenuRef: MatDialogRef<AddMenu, AddAction> | null = null;
+  private readonly addFile = viewChild<ElementRef<HTMLInputElement>>('addFile');
+  private readonly overlayContainer = inject(OverlayContainer);
+  /** COLL-134 (b): the picker's filter, the same as the dialog's own upload (IMP-001; `.xlsx` *default, proposed*). */
+  protected readonly importAccept =
+    '.csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   /** SYNC-159 (c): the `add` parameter as the page was opened; handled once. */
   private addParam: string | null = null;
   private addHandled = false;
@@ -347,6 +397,8 @@ export class CollectionPage {
       items: searchItems(v, loaded.ownership.catalog.printings),
       sets: loaded.ownership.catalog.sets,
       banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
+      // SEARCH-036 (d): Your tags; an entry's id is its own tag target (`p:<printingId>`, `u:<cardKey>`).
+      tags: loaded.ownership.tags,
     };
   });
   /** Groups with data (SEARCH-004): a group the entries have no values for has no button, menu, chip or URL key. */
@@ -571,7 +623,7 @@ export class CollectionPage {
       if (!this.addHandled) this.addParam = p.get(IMPORT_PARAMS.collection);
       void this.applyUrl(p);
     });
-    // SYNC-159 (c) / COLL-094 (h): `?add=1` opens the dialog once the page can import (list or empty state) and is
+    // SYNC-159 (c) / COLL-094 (h), COLL-132 (c): `?add=1` opens the Add menu once the page can import (list or empty state) and is
     // then removed from the address without a history entry; a page that cannot import (unreadable store, no card
     // data) opens nothing and still removes it. Any other value is left alone. The gate is open here (CollectionGate).
     effect(() => {
@@ -585,6 +637,15 @@ export class CollectionPage {
         this.mirrorUrl();
         if (decision === 'open') afterNextRender(() => this.openWhenFree(), { injector: this.injector });
       });
+    });
+    // COLL-133 (a): the Add menu closes when the page stops being importable (sign-out, a banner, Select mode) or the
+    // button it stands on goes away (the first cards replace the empty state).
+    effect(() => {
+      const open = this.addMenuOpen();
+      if (!open) return;
+      const phase = this.phase();
+      const ok = !this.guest() && (open === 'fab' ? phase === 'ready' && !this.selecting() : phase === 'empty');
+      if (!ok) untracked(() => this.addMenuRef?.close());
     });
     // SEARCH-043 / SEARCH-063: once the groups are known (and whenever the data changes them) the query is checked
     // against them: waiting URL or remembered params are applied, values no longer offered are dropped with the notice.
@@ -744,6 +805,9 @@ export class CollectionPage {
       return;
     }
     if (current()) this.testData.set(isTestCollection(collection));
+    const tagRead = await this.readTags();
+    if (!current()) return;
+    this.tagState.set(tagRead);
     if (!collection || Object.keys(collection.cards).length === 0) {
       if (!current()) return;
       this.loaded.set(null);
@@ -751,7 +815,7 @@ export class CollectionPage {
       return;
     }
     const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
-      this.stores.tags.load().catch(() => null),
+      Promise.resolve(tagRead),
       this.stores.printingCodes.load().catch(() => null),
       this.stores.decks.list().catch(() => null), // flagged
       this.stores.locks.load().then(
@@ -1075,6 +1139,8 @@ export class CollectionPage {
       // H-833 FRND-043: card-level Hide from friends / Show to friends (reads the page's signal, so it follows Undo).
       hidden: (cardKey) => isCardHidden(this.sharing(), cardKey),
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
+      // SPEC-007 0.28 COLL-128 (H-1029): the Tags section, for the clicked entry's own tag target.
+      tags: this.cardTags,
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
@@ -1106,6 +1172,134 @@ export class CollectionPage {
     });
   }
 
+  // ---------------------------------------------------------------- tags (H-1029, SPEC-007 0.28 section P)
+
+  /** The stored tags, or null when the store can't be read (COLL-126 (c), COLL-128 (f)). */
+  private async readTags(): Promise<StoredTags | null> {
+    try {
+      return (await this.stores.tags.load()) ?? EMPTY_TAGS;
+    } catch {
+      return null;
+    }
+  }
+
+  /** SYNC-016: a new short id must not reuse a tag tombstone's id. */
+  private async takenTagIds(): Promise<Set<string>> {
+    const log = await this.stores.log.load().catch(() => null);
+    return new Set(Object.keys(log?.tags ?? {}));
+  }
+
+  /**
+   * COLL-129 (a), (e): one edit = read the stored record, apply the pure edit, write it through `TagStore.save` (new
+   * `updatedAt`, `schemaVersion` 3; the collection record is never written). A failed save shows "Your tags couldn't be
+   * saved." and the page goes back to the stored state. Resolves the edit, or null when it failed.
+   */
+  private async editTags(
+    op: (stored: StoredTags, now: string, taken: Set<string>) => TagEdit,
+    saved?: (r: TagEdit & { ok: true }) => void,
+  ): Promise<TagEdit | null> {
+    let stored: StoredTags;
+    let taken: Set<string>;
+    try {
+      stored = (await this.stores.tags.load()) ?? EMPTY_TAGS;
+      taken = await this.takenTagIds();
+    } catch {
+      this.tagsFailed();
+      return null;
+    }
+    const r = op(stored, new Date().toISOString(), taken);
+    if (!r.ok || r.tags === stored) return r;
+    try {
+      await this.stores.tags.save(r.tags);
+    } catch {
+      this.tagsFailed();
+      return null;
+    }
+    // COLL-129 (b), (c): Decks counts, places, the dialog line and the Your tags filter follow on this read.
+    this.tagState.set(r.tags);
+    saved?.(r);
+    await this.load(false);
+    return r;
+  }
+
+  private tagsFailed(): void {
+    this.snackBar.open(TAG_TEXT.saveFailed, undefined, noticeOptions('error'));
+    void this.readTags().then((t) => this.tagState.set(t));
+    this.scheduleReload();
+  }
+
+  /** COLL-126 (c): the Tags button opens Your tags (COLL-127); focus returns to the button on close. */
+  protected openTags(): void {
+    if (!this.canEditTags()) return;
+    const data: TagsDialogData = {
+      tags: computed(() => this.tagState() ?? EMPTY_TAGS),
+      usage: (id) => tagUsage(this.tagState() ?? EMPTY_TAGS, this.ownedByTarget(), id),
+      create: async (label, exclude) => {
+        const r = await this.editTags((s, now, taken) => createTag(s, label, exclude, now, undefined, taken));
+        return r === null ? null : r.ok ? null : r.error;
+      },
+      rename: async (id, label) => {
+        const r = await this.editTags((s, now) => renameTag(s, id, label, now));
+        return r === null ? null : r.ok ? null : r.error;
+      },
+      setExclude: (id, on) => this.setTagExclude(id, on),
+      remove: (id) => this.deleteTag(id),
+    };
+    const ref = this.dialog.open(TagsDialog, dialogConfig('medium', { data }));
+    this.dialogOpen = true;
+    ref.afterClosed().subscribe(() => {
+      this.dialogOpen = false;
+      // Material restores focus to the opener; this covers a header re-rendered while the dialog was open.
+      if (document.activeElement === document.body) this.tagsButton()?.nativeElement.focus();
+    });
+  }
+
+  /** COLL-127 (d) / COLL-084: asks first when the flip changes how many copies count in Decks. */
+  private async setTagExclude(id: TagId, on: boolean): Promise<void> {
+    const stored = this.tagState();
+    if (!stored) return;
+    const ask = excludeConfirm(on, flagEffect(stored, this.ownedByTarget(), id));
+    if (ask && !(await confirmDialog(this.dialog, { body: ask.body, confirm: ask.confirm }))) return;
+    await this.editTags((s, now) => setExclude(s, id, on, now));
+  }
+
+  /** COLL-127 (e) / COLL-025: a danger confirmation naming the cards and copies; no Undo; the notice after. */
+  private async deleteTag(id: TagId): Promise<void> {
+    const stored = this.tagState();
+    const tag = stored?.tags.find((t) => t.id === id);
+    if (!stored || !tag) return;
+    const owned = this.ownedByTarget();
+    const q = deleteConfirm(tag, tagUsage(stored, owned, id), flagEffect(stored, owned, id));
+    if (!(await confirmDialog(this.dialog, { title: q.title, body: q.body, note: q.note, confirm: TAG_TEXT.deleteTag, danger: true }))) return;
+    // COLL-129 (c) / SEARCH-036 (j): a deleted tag leaves an active selection and the `tag` URL value with the COLL-062
+    // notice, even when the Your tags group goes with it (a hidden group's values would otherwise go silently).
+    const r = await this.editTags(
+      (s, now) => deleteTag(s, id, now),
+      () => {
+        const f = this.filters();
+        if (!f.tag.includes(id)) return;
+        this.filters.set({ ...f, tag: f.tag.filter((x) => x !== id) });
+        this.showIgnored(1);
+      },
+    );
+    if (r?.ok) this.snackBar.open(tagDeletedNotice(r.tag.label), undefined, noticeOptions('success'));
+  }
+
+  /** COLL-128: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */
+  private readonly cardTags: CardDialogTags = {
+    tags: () => this.tagState(),
+    add: async (target: TagTarget, pick): Promise<CardTagResult> => {
+      const r = await this.editTags((s, now, taken) =>
+        'id' in pick ? assignTag(s, target, pick.id, now) : addTagByLabel(s, target, pick.text, now, undefined, taken),
+      );
+      return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
+    },
+    remove: async (target, id): Promise<CardTagResult> => {
+      const r = await this.editTags((s, now) => unassignTag(s, target, id, now));
+      return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
+    },
+  };
+
   // ---------------------------------------------------------------- places (H-723)
 
   /** The address for a place, with the current search keys (`in` replaced). */
@@ -1136,12 +1330,13 @@ export class CollectionPage {
       showFolders: !!this.places(),
       atLimit: this.atFolderLimit(),
     };
-    const config = cardDialogConfig(true, { width: '100vw', maxHeight: '85dvh' });
+    // OWN-163 (d), H-1300: fits its content, capped at the shared sheet height (it was 85dvh).
+    const config = cardDialogConfig(true, { width: '100vw', maxHeight: SHEET_HEIGHT });
     const ref = this.dialog.open<PlaceSheet, PlaceSheetData, PlaceSheetResult>(PlaceSheet, {
       ...config,
       data,
       height: 'auto',
-      maxHeight: '85dvh',
+      maxHeight: SHEET_HEIGHT,
       ariaLabelledBy: 'place-sheet-title',
     });
     ref.afterClosed().subscribe((r) => {
@@ -1158,7 +1353,7 @@ export class CollectionPage {
   /** COPY-010: New folder; the app opens it (empty state) with "Folder created." (Brief H-707 §4, default, proposed). */
   protected openNewFolder(): void {
     if (this.atFolderLimit() || !this.places()) return;
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folders: this.folders() ?? [] }, autoFocus: 'input' }));
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folders: this.folders() ?? [] }, autoFocus: 'input', panelClass: TALL_SHEET_PANEL }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
       try {
@@ -1466,12 +1661,108 @@ export class CollectionPage {
 
   // ---------------------------------------------------------------- export (IMP-055)
 
-  /** `?add=1`: waits for a dialog already open (e.g. the SYNC-154 username prompt) to close, so they never stack. */
+  /**
+   * `?add=1` (COLL-132 (c)): the Add menu, focus on its first pill. Waits for a dialog already open (e.g. the SYNC-154
+   * username prompt) to close, so they never stack.
+   */
   private openWhenFree(): void {
     if (this.destroyed) return;
-    if (this.dialog.openDialogs.length === 0) return this.openImport();
+    const open = () => this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
+    if (this.dialog.openDialogs.length === 0) return open();
     this.dialog.afterAllClosed.pipe(take(1)).subscribe(() => {
-      if (!this.destroyed) this.openImport();
+      if (!this.destroyed) afterNextRender(open, { injector: this.injector });
+    });
+  }
+
+  // ---------------------------------------------------------------- the Add menu (SPEC-007 COLL-131 to COLL-134)
+
+  /** The button the menu stands on (and returns focus to): the floating button, or the empty state's button. */
+  private addAnchor(variant: AddMenuData['variant']): HTMLElement | undefined {
+    return variant === 'fab' ? this.fab()?.element() : this.emptyAdd()?.nativeElement;
+  }
+
+  /**
+   * COLL-131 / COLL-132: the floating button, the empty state's button and `?add=1` open the Add menu (not the dialog).
+   * Opened by keyboard, focus goes to Paste; by a pointer, it stays on the x (COLL-133 (b)). Opening writes nothing.
+   */
+  protected openAddMenu(variant: AddMenuData['variant'], keyboard: boolean): void {
+    if (this.guest() || this.addMenuRef || this.destroyed) return;
+    const anchor = this.addAnchor(variant);
+    if (!anchor?.isConnected) return;
+    const data: AddMenuData = { variant, anchor, pickFile: () => this.addFile()?.nativeElement.click() };
+    const box = overlayBox(this.overlayContainer.getContainerElement());
+    const ref = this.dialog.open<AddMenu, AddMenuData, AddAction>(AddMenu, addMenuConfig(data, keyboard, box));
+    this.addMenuRef = ref;
+    this.addMenuOpen.set(variant);
+    ref.afterClosed().subscribe((action) => {
+      this.addMenuRef = null;
+      this.addMenuOpen.set(null);
+      if (this.destroyed) return;
+      // COLL-134 (a), (c): Paste opens the dialog on its text box, Search for a card the add search. Import's picker
+      // is already open (from the press); the ×, Escape, the scrim and Back return focus to the button.
+      if (action === 'paste') return this.openImport();
+      if (action === 'search') return void this.openAddSearch();
+      afterNextRender(() => refocusAfterDialog(this.addAnchor(variant) ?? this.fab()?.element()), { injector: this.injector });
+    });
+  }
+
+  /** COLL-134 (b): a file chosen from the Add menu's Import goes into the dialog by the one upload path (IMP-062). */
+  protected onAddFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.openImport(file);
+  }
+
+  /** COLL-134 (b): a cancelled picker opens nothing, writes nothing; focus is on the button that opened the menu. */
+  protected onAddFileCancel(): void {
+    const target = this.fab()?.element() ?? this.emptyAdd()?.nativeElement;
+    if (target?.isConnected && document.activeElement !== target) target.focus();
+  }
+
+  /**
+   * COLL-134 (c) / SPEC-014 SEARCH-065: the add search over the card snapshot (the catalog the import commit resolves
+   * against). Its list commits through the import commit as an Add (SPEC-003 IMP-082 (c)); a commit lands as every
+   * import does (IMP-072): the list refreshes here and focus returns to the floating button.
+   */
+  private async openAddSearch(): Promise<void> {
+    if (this.guest() || this.destroyed) return;
+    if (this.testData()) return this.blockedImport(() => void this.openAddSearch());
+    const c = await this.cardData.loadSnapshotCatalog();
+    if (this.destroyed) return;
+    const refocus = (): void =>
+      void afterNextRender(
+        () => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element(), emptyButton: this.emptyAdd()?.nativeElement })),
+        { injector: this.injector },
+      );
+    if (c.status === 'error') {
+      this.snackBar.open(COMMIT_TEXT.catalogError, 'OK', noticeOptions('error'));
+      return refocus();
+    }
+    const catalog = c.catalog;
+    const phone = this.breakpoints.isMatched(SHEET_PHONE);
+    const data: CollectionAddDialogData = {
+      catalog,
+      phone,
+      ownedCopies: (printingId) => {
+        const p = catalog.printings[printingId];
+        const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
+        return Math.max(0, Math.trunc(card?.byPrinting[printingId] ?? 0));
+      },
+      commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
+    };
+    const ref = this.dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, {
+      ...cardDialogConfig(phone, { width: '64rem', maxHeight: '90vh' }),
+      autoFocus: 'input',
+      data,
+      ariaLabelledBy: COLLECTION_ADD_TITLE_ID,
+      restoreFocus: false,
+    });
+    ref.afterClosed().subscribe(async (result) => {
+      if (this.destroyed) return;
+      if (result === 'committed') await this.load(false);
+      if (this.destroyed) return;
+      refocus();
     });
   }
 
@@ -1483,7 +1774,7 @@ export class CollectionPage {
   protected openImport(file?: File): void {
     if (this.guest()) return; // H-679: imports stay sign-in only
     if (this.testData()) {
-      void this.blockedImport(file);
+      void this.blockedImport(() => this.openImport(file));
       return;
     }
     const opener = dialogOpener(document);
@@ -1567,15 +1858,18 @@ export class CollectionPage {
     return true;
   }
 
-  /** TEST-032: "Add to your collection" while test data is present asks to remove it first, then opens the import. */
-  private async blockedImport(file?: File): Promise<void> {
+  /**
+   * TEST-032: "Add to your collection" (the dialog, or the Add menu's search, H-1106) while test data is present asks
+   * to remove it first, then opens it (`next`).
+   */
+  private async blockedImport(next: () => void): Promise<void> {
     const opener = dialogOpener(document) ?? this.fab()?.element();
     const ok = await confirmTestData(this.dialog, { text: TEST_TEXT.addBlocked, confirm: TEST_TEXT.removeButton });
     if (!ok) {
       if (!this.destroyed) afterNextRender(() => refocusAfterDialog(opener ?? undefined), { injector: this.injector });
       return;
     }
-    if ((await this.runTestRemove()) && !this.destroyed && !this.testData()) this.openImport(file);
+    if ((await this.runTestRemove()) && !this.destroyed && !this.testData()) next();
   }
 
   protected exportCsv(): void {

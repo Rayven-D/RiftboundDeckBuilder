@@ -153,7 +153,9 @@ describe('HomePage (SPEC-017)', () => {
     expect(text(panel.querySelector('app-place-rail .new'))).toBe('New folder');
     const tile = panel.querySelector('app-collection-tile')!;
     expect(text(tile.querySelector('app-count-badge'))).toBe('×3');
-    expect(text(tile.querySelector('app-lock-band'))).toBe('2 in Storm Control');
+    // COLL-125 (b), H-1200: the badge is projected into the band (stacked above it), so read the band's own text.
+    expect(text(tile.querySelector('app-lock-band .text'))).toBe('2 in Storm Control');
+    expect(tile.querySelector('app-lock-band app-count-badge')).not.toBeNull();
   });
 
   it('HOME-022 / AC 5: band 5 holds two wishlist tiles: Want 2 needed for 2 decks, and Want 1 with no chip', async () => {
@@ -332,7 +334,7 @@ describe('HomePage (SPEC-017)', () => {
 
   it('SPEC-010 AC 35 / AC 63: no environment has a sign-in flag; production and development differ only in build settings', () => {
     // SPEC-013 TEST-001 (H-205): `testDataEnabled` is a feature flag for the test-data tool, not a sign-in flag.
-    const keys = ['apiBaseUrl', 'appVersion', 'authProviders', 'firebase', 'production', 'testDataEnabled'];
+    const keys = ['appVersion', 'authProviders', 'firebase', 'production', 'testDataEnabled'];
     expect(Object.keys(environment).sort()).toEqual(keys);
     expect(Object.keys(devEnvironment).sort()).toEqual(keys);
     expect(devEnvironment.authProviders).toEqual(environment.authProviders);

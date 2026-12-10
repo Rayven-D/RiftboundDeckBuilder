@@ -45,7 +45,10 @@ const VIEWPORTS = [
   { name: '375', viewport: { width: 375, height: 812 }, touch: true },
 ];
 
-type Pt = { x: number; y: number };
+interface Pt {
+  x: number;
+  y: number;
+}
 const centre = (b: { x: number; y: number; width: number; height: number }): Pt => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 /** A mouse click at 1440, a tap at 375. */
@@ -62,10 +65,19 @@ async function press(page: Page, touch: boolean, el: Locator): Promise<void> {
 const fadeOn = (page: Page) =>
   page.evaluate((f) => f.find((c) => document.documentElement.classList.contains(c)) ?? null, FADES);
 
-/** Waits for the fade (its class on <html> and animations running) and clears the click record. Fails if none runs. */
+/**
+ * Waits for the fade (its class on <html> and animations running) and clears the click record. Fails if none runs.
+ * H-1008: the running animations must include the view transition's own (a `::view-transition-*` pseudo-element):
+ * a pressed button's transitions also make `getAnimations()` non-empty, before the fade's DOM update has run, and a
+ * click then came before the change (nothing recorded yet, so nothing landed).
+ */
 async function waitFade(page: Page, cls: string | string[]): Promise<void> {
   await page.waitForFunction(
-    (names) => names.some((c) => document.documentElement.classList.contains(c)) && document.getAnimations().length > 0,
+    (names) =>
+      names.some((c) => document.documentElement.classList.contains(c)) &&
+      document
+        .getAnimations()
+        .some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition') ?? false),
     [cls].flat(),
     { timeout: 5_000 },
   );
@@ -223,10 +235,15 @@ for (const vp of VIEWPORTS) {
         await settle(page);
         let selected: string | null = null;
         if (!vp.touch) {
-          // Select a card away from P, so a click on P that lands would change the panel.
-          await page.locator('[data-card]').last().scrollIntoViewIfNeeded();
-          await page.locator('[data-card]').last().click();
+          // Select a card away from P, so a click on P that lands would change the panel. H-1008: the selection is
+          // marked on the next render, so wait for the clicked card to carry it (reading at once saw the default
+          // selection, the Legend, which is P at 1440).
+          const away = page.locator('[data-card]').last();
+          await away.scrollIntoViewIfNeeded();
+          await away.click();
+          await expect(away).toHaveAttribute('aria-current', 'true');
           selected = await selectedCard(page);
+          expect(selected).toBe(await away.getAttribute('data-card'));
           expect(selected).not.toBe(p.id);
           expect(selected).not.toBe(under);
         }

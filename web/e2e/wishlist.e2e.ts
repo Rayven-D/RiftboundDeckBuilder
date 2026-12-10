@@ -85,7 +85,7 @@ test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is e
   expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Events, Account').toEqual([false, false, false, false, true]);
 });
 
-test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards adds 1, then 2, to an Any entry', async ({ page, context }) => {
+test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty state, then Add cards "Add 1" adds 1 (×1, split overlay), then 2, to an Any entry', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -100,10 +100,15 @@ test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards a
   const dlg = page.getByRole('dialog', { name: 'Add cards' });
   await expect(dlg).toBeVisible();
   await dlg.getByRole('searchbox').or(dlg.getByRole('textbox')).first().fill(card.name);
-  const add = dlg.getByRole('button', { name: `Add ${card.name} to wishlist` });
-  await add.click();
-  await expect(dlg.getByRole('status').filter({ hasText: `Added ${card.name}.` })).toHaveCount(1);
-  await expect(dlg.locator('.badge').first()).toHaveText('Want 1');
+  // v0.2: no Add button under the card; the overlay's "Add 1" (WISH-021, WISH-023).
+  await expect(dlg.getByRole('button', { name: `Add ${card.name} to wishlist` })).toHaveCount(0);
+  const result = dlg.locator('li.result').filter({ has: page.locator('.name', { hasText: new RegExp(`^${card.name}$`) }) });
+  await result.getByRole('button', { name: `Add 1 ${card.name} to wishlist` }).click();
+  await expect(dlg.locator('.tap-status')).toHaveText(`${card.name}: 1 on your wishlist.`);
+  await expect(result.locator('app-count-badge .badge')).toHaveText('×1');
+  await expect(result.getByRole('button', { name: `Remove 1 ${card.name} from wishlist` })).toHaveCount(1);
+  // Saved at once (RJ "Save on every tap"): the page behind already lists it.
+  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 1');
   await dlg.getByRole('button', { name: 'Close' }).click();
   await expect(dlg).toBeHidden();
   // Focus returns to Add cards (the title-row button now that the list has an entry).
@@ -117,8 +122,8 @@ test('AC 19 / AC 3 (WISH-080, 021, 004, 005, 013): empty state, then Add cards a
 
   await page.getByRole('button', { name: 'Add cards' }).click();
   await dlg.getByRole('searchbox').or(dlg.getByRole('textbox')).first().fill(card.name);
-  await dlg.getByRole('button', { name: `Add ${card.name} to wishlist` }).click();
-  await expect(dlg.locator('.badge').first()).toHaveText('Want 2');
+  await result.getByRole('button', { name: `Add 1 ${card.name} to wishlist` }).click();
+  await expect(result.locator('app-count-badge .badge')).toHaveText('×2');
   await page.keyboard.press('Escape');
   await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 2');
   await expect(page.locator('#wish-count')).toHaveText('1 card · 2 copies wanted');

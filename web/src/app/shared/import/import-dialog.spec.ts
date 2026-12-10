@@ -621,7 +621,7 @@ describe('ImportDialog Deck Import Save state (H-451, critique H-341 finding 3)'
 });
 
 describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16)', () => {
-  it('H-453 / DECK-001: the Import deck dialog gets the full-screen phone panel and a 720px (45rem) width', () => {
+  it('H-453 / DECK-001 / OWN-163: the Import deck dialog gets the tall phone sheet panel and a 720px (45rem) width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -637,7 +637,7 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(el(f).classList).toContain('deck-dialog');
   });
 
-  it('H-453 / H-773 COLL-094: Add to your collection gets the full-screen phone panel but keeps its own width', () => {
+  it('H-453 / H-773 COLL-094 / OWN-163: Add to your collection gets the tall phone sheet panel but keeps its own width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],

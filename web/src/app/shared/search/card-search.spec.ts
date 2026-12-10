@@ -2,6 +2,7 @@ import {
   CardFilters,
   CardSearchInput,
   FilterGroup,
+  HOST_GROUPS,
   SearchItem,
   buildGroups,
   cardCountLine,
@@ -12,6 +13,7 @@ import {
   filterRecord,
   matchItems,
   parseFilterParams,
+  printingItems,
   pruneFilters,
   removeChip,
   searchCards,
@@ -23,8 +25,12 @@ import {
 import { buttonCount, searchButtons } from './search-sections';
 import { FixtureCard, catalogOf, fixtureCard } from './search-fixtures';
 import { TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { CardSearchBar } from './card-search-bar';
+import { CardFiltersSheet } from './card-filters-sheet';
+import { domainSwatchColor } from './domain-swatch';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 const cardItems = (cards: readonly FixtureCard[]): SearchItem[] =>
   cards.map((c) => ({ id: c.card.cardKey, card: c.card, printings: c.printings }));
@@ -102,9 +108,9 @@ describe('SPEC-014 card search model (H-710)', () => {
     const energies = [0, 2, 2, 3, 4, 9, null];
     const inp = input(energies.map((e, i) => fixtureCard(`Card ${i}`, { stats: { energy: e } })));
 
-    it('the Energy row of the Cost group offers 0 to 6, 7+ and Unknown', () => {
+    it('SEARCH-041 (v0.4.12): the Energy row of the Cost group offers 0 to 6 and 7+, no Unknown', () => {
       const g = group(buildGroups(inp), 'energy');
-      expect(values(g)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7plus', '_unknown']);
+      expect(values(g)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7plus']);
       expect(g?.options.find((o) => o.value === '7plus')?.label).toBe('7+');
       const cost = searchButtons(buildGroups(inp)).find((b) => b.id === 'cost');
       expect(cost?.label).toBe('Cost');
@@ -122,6 +128,51 @@ describe('SPEC-014 card search model (H-710)', () => {
     it('with a largest value of 5 the row is 0 to 5 with no 7+', () => {
       const small = input([0, 5].map((e, i) => fixtureCard(`S ${i}`, { stats: { energy: e } })));
       expect(values(group(buildGroups(small), 'energy'))).toEqual(['0', '1', '2', '3', '4', '5']);
+    });
+  });
+
+  describe('SPEC-014 AC 3b / SEARCH-041, SEARCH-005, SEARCH-026, SEARCH-070: no Unknown in Energy, Power and Might (H-974)', () => {
+    const cards = [
+      fixtureCard('Calm Rune', { category: 'rune', type: 'Rune', stats: { energy: null, power: null, might: null } }, [
+        { set: 'OGN', number: '1', rarity: null },
+      ]),
+      fixtureCard('Fury Brute', { stats: { energy: 3, power: 1, might: 4 } }, [{ set: 'OGN', number: '2', rarity: 'Common' }]),
+      fixtureCard('Jinx', { category: 'legend', type: 'Legend', stats: { energy: null, might: null } }, [
+        { set: 'OGN', number: '3', rarity: 'Rare' },
+      ]),
+    ];
+    for (const host of ['deck-editor', 'collection', 'wishlist'] as const) {
+      it(`SEARCH-041 ${host}: Energy, Power and Might show only numbers, never Unknown; Rarity keeps its Unknown`, () => {
+        const groups = buildGroups(input(cards, { host }));
+        expect(values(group(groups, 'energy'))).toEqual(['0', '1', '2', '3']);
+        expect(values(group(groups, 'power'))).toEqual(['0', '1']);
+        expect(values(group(groups, 'might'))).toEqual(['0', '1', '2', '3', '4']);
+        for (const id of ['energy', 'power', 'might'] as const) {
+          expect(group(groups, id)!.options.map((o) => o.label)).not.toContain('Unknown');
+        }
+        expect(values(group(groups, 'rarity'))).toContain('_unknown');
+      });
+    }
+
+    it('SEARCH-005: a card with no value drops out of any pick in that group; nothing picked shows all three', () => {
+      const inp = input(cards);
+      expect(names(inp, { energy: ['3'] })).toEqual(['Fury Brute']);
+      expect(names(inp, { might: ['4'] })).toEqual(['Fury Brute']);
+      expect(names(inp, { power: ['0', '1'] })).toEqual(['Fury Brute']);
+      expect(names(inp).sort()).toEqual(['Calm Rune', 'Fury Brute', 'Jinx']);
+    });
+
+    it('SEARCH-070: /collection?might=_unknown (or energy, power) drops the value with the "not found" count and no "Unknown might" chip', () => {
+      const groups = buildGroups(input(cards, { host: 'collection' }));
+      for (const key of ['might', 'energy', 'power']) {
+        const parsed = parseFilterParams((k) => (k === key ? '_unknown' : null), groups);
+        expect(parsed.dropped).toBe(1);
+        expect(parsed.filters[key as 'might']).toEqual([]);
+        expect(filterChips(parsed.filters, groups).map((c) => c.text)).toEqual([]);
+      }
+      // A stale value that got through still never makes an "Unknown …" chip for a number group.
+      const stale = { ...emptyFilters(), might: ['_unknown', '4'] };
+      expect(filterChips(stale, groups).map((c) => c.text)).toEqual(['Might 4']);
     });
   });
 
@@ -464,31 +515,227 @@ describe('H-864 the trade host (TRADE-011, TRADE-012 pickers; brief H-830 §7.2)
   });
 });
 
-describe('H-893 phone placeholder (SEARCH-010, SPEC-014 0.4.8)', () => {
-  async function field(phone: boolean, label?: string) {
+describe('H-998 one label "Search" (SEARCH-010, SPEC-014 0.4.15 AC 18)', () => {
+  async function field(phone: boolean) {
     TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
     const fixture = TestBed.createComponent(CardSearchBar);
     fixture.componentRef.setInput('phone', phone);
-    if (label) fixture.componentRef.setInput('label', label);
     await fixture.whenStable();
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')!;
   }
 
-  it('SEARCH-010: at 40rem and below the card-level placeholder is "Search cards" and the accessible name stays "Search cards by name"', async () => {
+  it('SEARCH-010 / AC 18: at 40rem and below the placeholder and accessible name are "Search" (no "Search cards")', async () => {
     const input = await field(true);
-    expect(input.placeholder).toBe('Search cards');
-    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
+    expect(input.placeholder).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
   });
 
-  it('SEARCH-010: above 40rem the placeholder is unchanged, "Search cards by name"', async () => {
+  it('SEARCH-010 / AC 18: above 40rem the placeholder and accessible name are "Search" (no "Search cards by name")', async () => {
     const input = await field(false);
-    expect(input.placeholder).toBe('Search cards by name');
-    expect(input.getAttribute('aria-label')).toBe('Search cards by name');
+    expect(input.placeholder).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
+  });
+});
+
+describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', () => {
+  const cards = [
+    fixtureCard('A', { domains: ['Fury'] }),
+    fixtureCard('B', { domains: ['Calm', 'Mind'] }),
+    fixtureCard('C', { domains: [] }),
+    fixtureCard('D', { domains: null }),
+    fixtureCard('E', { domains: ['Zeta'] }), // a domain in the data with no colour token
+  ];
+  const groups = buildGroups(input(cards));
+  const swatchColors = (el: Element) =>
+    Array.from(el.querySelectorAll<HTMLElement>('app-domain-swatch')).map((s) => s.style.backgroundColor);
+
+  function bar(filters: CardFilters, phone = false) {
+    TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+    const fixture = TestBed.createComponent(CardSearchBar);
+    fixture.componentRef.setInput('groups', groups);
+    fixture.componentRef.setInput('phone', phone);
+    fixture.componentRef.setInput('filters', filters);
+    return fixture;
+  }
+
+  it('SEARCH-056 (b), AC 16b: a domain name maps to its --chart token case-insensitively; others get none', () => {
+    expect(domainSwatchColor('Fury')).toBe('var(--chart-fury)');
+    expect(domainSwatchColor('CALM')).toBe('var(--chart-calm)');
+    expect(domainSwatchColor('mind')).toBe('var(--chart-mind)');
+    for (const n of ['Body', 'Chaos', 'Order']) expect(domainSwatchColor(n)).toBe(`var(--chart-${n.toLowerCase()})`);
+    for (const n of ['_none', '_unknown', 'Zeta', '', null, undefined]) expect(domainSwatchColor(n)).toBeNull();
   });
 
-  it('SEARCH-010 / COLL-108 (a): Collection keeps "Search by name" at every width', async () => {
-    const input = await field(true, 'Search by name');
-    expect(input.placeholder).toBe('Search by name');
-    expect(input.getAttribute('aria-label')).toBe('Search by name');
+  it('SEARCH-056 AC 16 (desktop): Domain options show an aria-hidden swatch in their token colour; No domain and Unknown show none but keep their space; names unchanged', async () => {
+    const fixture = bar(emptyFilters());
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-group="domain"]').click();
+    await fixture.whenStable();
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('.search-menu [role="menuitemcheckbox"]'));
+    const row = (label: string) => rows.find((r) => r.textContent!.trim().startsWith(label))!;
+    for (const [name, token] of [['Fury', 'fury'], ['Calm', 'calm'], ['Mind', 'mind']]) {
+      const sw = row(name).querySelector<HTMLElement>('app-domain-swatch')!;
+      expect(sw.getAttribute('aria-hidden')).toBe('true');
+      expect(sw.style.backgroundColor).toBe(`var(--chart-${token})`);
+      expect(sw.hasAttribute('tabindex')).toBe(false);
+      expect(sw.textContent).toBe('');
+      expect(row(name).hasAttribute('aria-label')).toBe(false);
+    }
+    // No domain, Unknown and an unknown name: the swatch element holds the space but has no colour (AC 16, AC 16c).
+    for (const name of ['No domain', 'Unknown', 'Zeta']) {
+      const sw = row(name).querySelector<HTMLElement>('app-domain-swatch')!;
+      expect(sw, name).not.toBeNull();
+      expect(sw.style.backgroundColor, name).toBe('');
+    }
+  });
+
+  it('SEARCH-056 AC 16a: a domain chip shows its swatch before the text and keeps "Remove filter: Fury"', async () => {
+    const fixture = bar({ ...emptyFilters(), domain: { values: ['Fury'], mode: 'any' } });
+    await fixture.whenStable();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chip')!;
+    expect(swatchColors(chip)).toEqual(['var(--chart-fury)']);
+    expect(chip.firstElementChild!.tagName).toBe('APP-DOMAIN-SWATCH');
+    expect(chip.getAttribute('aria-label')).toBe('Remove filter: Fury');
+    expect(chip.querySelector('app-domain-swatch')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('SEARCH-056 AC 16a / SEARCH-021: a Fits chip shows one swatch per domain in order and keeps its name', async () => {
+    const fixture = bar({ ...emptyFilters(), domain: { values: ['Fury', 'Calm'], mode: 'fits' } });
+    await fixture.whenStable();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chip')!;
+    expect(swatchColors(chip)).toEqual(['var(--chart-fury)', 'var(--chart-calm)']);
+    expect(chip.getAttribute('aria-label')).toBe('Remove filter: Fits: Fury, Calm');
+  });
+
+  it('SEARCH-056 AC 16a / AC 16c: No domain, Unknown and a colourless domain chip have no swatch', async () => {
+    const fixture = bar({ ...emptyFilters(), domain: { values: ['_none', '_unknown', 'Zeta'], mode: 'any' } });
+    await fixture.whenStable();
+    const chips = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.chip'));
+    expect(chips.length).toBe(3);
+    expect(chips.flatMap(swatchColors)).toEqual([]);
+    expect(chips.map((c) => c.getAttribute('aria-label'))).toContain('Remove filter: Zeta');
+  });
+
+  it('SEARCH-056 (d) model: filterChips lists the swatch domains of a one-domain and a Fits chip only', () => {
+    const one = filterChips({ ...emptyFilters(), domain: { values: ['Fury', '_none'], mode: 'any' } }, groups);
+    expect(one.map((c) => c.swatches)).toEqual([['Fury'], undefined]);
+    const fits = filterChips({ ...emptyFilters(), domain: { values: ['Fury', 'Calm'], mode: 'fits' } }, groups);
+    expect(fits[0].swatches).toEqual(['Fury', 'Calm']);
+  });
+
+  it('SEARCH-056 AC 16 (phone Filters sheet) and AC 16f: swatches look the same selected or not; labels unchanged', async () => {
+    const make = async (f: CardFilters) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+          { provide: MAT_DIALOG_DATA, useValue: { groups, filters: f, count: () => 1 } },
+          { provide: MatDialogRef, useValue: { close: () => undefined, afterClosed: () => EMPTY, backdropClick: () => EMPTY, keydownEvents: () => EMPTY } },
+        ],
+      });
+      const fixture = TestBed.createComponent(CardFiltersSheet);
+      await fixture.whenStable();
+      const opts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.opt'));
+      return opts.filter((o) => o.querySelector('app-domain-swatch'));
+    };
+    const off = await make(emptyFilters());
+    const on = await make({ ...emptyFilters(), domain: { values: ['Fury'], mode: 'any' } });
+    const text = (o: HTMLElement) => o.textContent!.trim();
+    expect(off.map(text)).toEqual(expect.arrayContaining(['Fury', 'Calm', 'Mind', 'No domain', 'Unknown']));
+    const fury = (list: HTMLElement[]) => list.find((o) => text(o) === 'Fury')!;
+    expect(fury(off).querySelector<HTMLElement>('app-domain-swatch')!.style.backgroundColor).toBe('var(--chart-fury)');
+    expect(fury(on).querySelector<HTMLElement>('app-domain-swatch')!.style.backgroundColor).toBe('var(--chart-fury)');
+    expect(fury(on).getAttribute('aria-checked')).toBe('true');
+    expect(fury(on).hasAttribute('aria-label')).toBe(false);
+    for (const n of ['No domain', 'Unknown', 'Zeta']) {
+      const sw = off.find((o) => text(o) === n)!.querySelector<HTMLElement>('app-domain-swatch')!;
+      expect(sw.style.backgroundColor, n).toBe('');
+    }
+    expect(off.every((o) => o.querySelector('app-domain-swatch')!.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('SEARCH-056 AC 16 / 16c: only a coloured sheet swatch carries the ring class; No domain, Unknown and a colourless name draw nothing', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { groups, filters: emptyFilters(), count: () => 1 } },
+        { provide: MatDialogRef, useValue: { close: () => undefined, afterClosed: () => EMPTY, backdropClick: () => EMPTY, keydownEvents: () => EMPTY } },
+      ],
+    });
+    const fixture = TestBed.createComponent(CardFiltersSheet);
+    await fixture.whenStable();
+    const swatch = (label: string) =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.opt'))
+        .find((o) => o.textContent!.trim() === label)!
+        .querySelector('app-domain-swatch')!;
+    for (const n of ['Fury', 'Calm', 'Mind']) expect(swatch(n).classList.contains('has-color'), n).toBe(true);
+    for (const n of ['No domain', 'Unknown', 'Zeta']) expect(swatch(n).classList.contains('has-color'), n).toBe(false);
+  });
+
+  it('SEARCH-056 AC 16e / SEARCH-054: nothing depends on the swatch (forced-colors may drop it): labels are plain text and the swatch is empty and aria-hidden', async () => {
+    const fixture = bar({ ...emptyFilters(), domain: { values: ['Fury'], mode: 'any' } });
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-group="domain"]').click();
+    await fixture.whenStable();
+    const row = Array.from(document.querySelectorAll<HTMLElement>('.search-menu [role="menuitemcheckbox"]')).find((r) =>
+      r.textContent!.includes('Fury'),
+    )!;
+    expect(row.querySelector('.row-label')!.textContent!.trim()).toBe('Fury'); // SEARCH-054: the text label carries the meaning
+    expect(row.querySelector('.row-label')!.querySelector('img, svg')).toBeNull(); // no domain icons or drawn look-alikes
+    const sw = row.querySelector('app-domain-swatch')!;
+    expect(sw.textContent).toBe('');
+    expect(sw.getAttribute('aria-hidden')).toBe('true');
+    const chip = (fixture.nativeElement as HTMLElement).querySelector('.chip')!;
+    expect(chip.getAttribute('aria-label')).toBe('Remove filter: Fury');
+    expect(chip.querySelector('span:not(app-domain-swatch)')!.textContent).toBe('Fury');
+  });
+});
+
+describe('H-1106 the collection-add host (SPEC-014 SEARCH-065 (b), (c); AC 23a to 23c, 23i)', () => {
+  const ion = fixtureCard('Ion Arc', { domains: ['fury'] }, [{ set: 'OGN', number: '012', variant: 'base' }]);
+  const kai = fixtureCard("Kai'Sa, Survivor", { domains: ['chaos'] }, [
+    { set: 'OGN', number: '007a', variant: 'alt-art' },
+    { set: 'OGN', number: '007', variant: 'base' },
+  ]);
+  const token = fixtureCard('Sand Soldier', { category: 'token', type: 'Token Unit' }, [{ set: 'SFD', number: 'T01', variant: 'base' }]);
+  const catalog = catalogOf([token, kai, ion]);
+
+  it('SEARCH-065 (b) / AC 23a: one item per printing of the whole catalog (tokens included), in name order then printing order, each with its own printing only', () => {
+    const items = printingItems(catalog);
+    expect(items.map((i) => [i.card.name, i.id])).toEqual([
+      ['Ion Arc', ion.printings[0].printingId],
+      ["Kai'Sa, Survivor", kai.printings[1].printingId], // OGN-007 before OGN-007a
+      ["Kai'Sa, Survivor", kai.printings[0].printingId],
+      ['Sand Soldier', token.printings[0].printingId],
+    ]);
+    for (const i of items) expect(i.printings.map((p) => p.printingId)).toEqual([i.id]);
+  });
+
+  it('SEARCH-065 (c) / AC 23b, 23c: Domain, Type, Set and Variant (Variant on the main row, not under More); the number search lands on one printing', () => {
+    const input = { host: 'collection-add' as const, items: printingItems(catalog), sets: catalog.sets, banStatus: null };
+    const groups = buildGroups(input);
+    expect(groups.map((g) => [g.id, g.more])).toEqual([
+      ['domain', false],
+      ['cat', false],
+      ['set', false],
+      ['variant', false],
+    ]);
+    // A printing-level group counts each printing once.
+    expect(groups.find((g) => g.id === 'variant')!.options.map((o) => [o.value, o.count])).toEqual([
+      ['base', 3],
+      ['alt-art', 1],
+    ]);
+    const q = (text: string) => matchItems(input, groups, { ...emptyFilters(), text });
+    expect(q('ogn-007a')).toEqual([kai.printings[0].printingId]);
+    expect(q('OGN007')).toEqual([kai.printings[1].printingId, kai.printings[0].printingId]);
+  });
+
+  it('SEARCH-065 / AC 23i: the other hosts keep their groups (Variant stays under More in Collection and the Wishlist)', () => {
+    expect(HOST_GROUPS.trade).toEqual(['domain', 'cat', 'set']);
+    expect(HOST_GROUPS.wishlist).toContain('variant');
+    const wish = buildGroups({ host: 'wishlist', items: catalogItems(catalog, 'wishlist'), sets: catalog.sets, banStatus: null });
+    expect(wish.find((g) => g.id === 'variant')?.more).toBe(true);
+    const coll = buildGroups({ host: 'collection', items: catalogItems(catalog, 'collection'), sets: catalog.sets, banStatus: null });
+    expect(coll.find((g) => g.id === 'variant')?.more).toBe(true);
   });
 });

@@ -9,6 +9,7 @@
     "deploy:preview": "node scripts/deploy-preview.mjs",
     "check:changelog-release": "node scripts/check-changelog-release.mjs",
     "check:privacy-release": "node scripts/check-privacy-release.mjs",
+    "report:keywords": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/keyword-report.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",

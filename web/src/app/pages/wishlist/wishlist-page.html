@@ -77,7 +77,6 @@
     <div class="layout" [class.layout--sidebar]="isDesktop()">
       <div class="main-col">
         <app-card-search
-          [label]="text.searchLabel"
           [text]="query()"
           (textChange)="setQuery($event)"
           [filters]="filters()"

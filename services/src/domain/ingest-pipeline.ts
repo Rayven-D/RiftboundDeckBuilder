@@ -21,6 +21,8 @@ function parseJson(text: string, what: string): unknown {
 export interface IngestOptions {
   store: SnapshotStore;
   region: RiotRegion;
+  /** RIOT_MEDIA_BASE_URL (CARD-055); null while unknown. */
+  mediaBaseUrl?: string | null;
   now?: () => Date;
 }
 
@@ -47,6 +49,7 @@ export async function ingest(source: ContentSource, opts: IngestOptions): Promis
       fetchedAt,
       variantRules: await opts.store.readVariantRules(),
       previous,
+      mediaBaseUrl: opts.mediaBaseUrl ?? null,
     });
   } catch (e) {
     if (!source.isLocalFile) await opts.store.writeRaw(rawFileName(`failed-${fetchedAt}`), body);
@@ -58,10 +61,10 @@ export async function ingest(source: ContentSource, opts: IngestOptions): Promis
 }
 
 /**
- * Re-derive mode (CARD-041, AC9/AC18): rebuild the snapshot from the stored raw response of the
- * current snapshot with the current variant rules. No API call. Keeps fetchedAt and region.
+ * Re-derive mode (CARD-041, CARD-055): rebuild the snapshot from the stored raw response of the current snapshot
+ * with the current variant rules and media base address. No API call. Keeps fetchedAt and region.
  */
-export async function rederive(store: SnapshotStore): Promise<IngestOutcome> {
+export async function rederive(store: SnapshotStore, opts: { mediaBaseUrl?: string | null } = {}): Promise<IngestOutcome> {
   const current = await store.readSnapshot();
   if (!current) throw new IngestionError(['no snapshot to re-derive from; run a normal ingest first']);
   const fileName = rawFileName(current.source.lastUpdated);
@@ -72,6 +75,7 @@ export async function rederive(store: SnapshotStore): Promise<IngestOutcome> {
     fetchedAt: current.fetchedAt,
     variantRules: await store.readVariantRules(),
     previous: current,
+    mediaBaseUrl: opts.mediaBaseUrl ?? null,
   });
   await store.writeSnapshot(result.snapshot, result.report);
   return { ...result, rawFile: fileName };

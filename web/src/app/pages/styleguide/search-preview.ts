@@ -1,4 +1,8 @@
-import { Component, computed, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { PHONE } from '../../shared/card-sheet/card-sheet';
 import { nameKey } from '../../core/cards/name-key';
 import { CardSearchBar, SearchSort } from '../../shared/search/card-search-bar';
 import {
@@ -57,7 +61,6 @@ const SORTS: readonly SearchSort[] = [
     <section class="sg-search" aria-labelledby="sg-search-title">
       <h2 id="sg-search-title" class="zone">Card search · every group filled</h2>
       <app-card-search
-        label="Search sample cards by name"
         [(text)]="text"
         [(filters)]="filters"
         [groups]="groups"
@@ -66,6 +69,7 @@ const SORTS: readonly SearchSort[] = [
         [countText]="countText()"
         [countMatches]="countMatches"
         countId="sg-search-count"
+        [phone]="phone()"
       />
       <ul class="sg-results" aria-label="Sample results">
         @for (r of results(); track r) {
@@ -90,6 +94,10 @@ export class StyleguideSearch {
   protected readonly text = signal('');
   protected readonly filters = signal<CardFilters>(emptyFilters());
   protected readonly sort = signal('name');
+  /** Phones get the Filters sheet, as on every page host (SEARCH-053); lets H-975 check the sheet's number buttons. */
+  protected readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE).pipe(map((s) => s.matches)), {
+    initialValue: false,
+  });
 
   private readonly items: readonly SearchItem[] = catalogItems(catalogOf(SAMPLE_CARDS), 'wishlist');
   private readonly input: CardSearchInput = {

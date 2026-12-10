@@ -16,14 +16,15 @@ import type { PlaceRef } from '../../core/copies/types';
 import { type CardPlaceDetail, NO_DECKS_NEED } from './places-view';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardArt } from '../deck/card-art';
+import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
-import { cardKeywords } from '../../core/cards/keywords';
 import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
-import { KEYWORD_INDEX, KeywordList } from './keyword-list';
+import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
+import { type CardDialogTags, CardTagsSection } from './card-tags';
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -53,6 +54,8 @@ export interface CardDialogData {
    * out, and the lead block shows the viewer's own count and Ask for this card (SPEC-019).
    */
   friend?: CardDialogFriend;
+  /** SPEC-007 0.28 COLL-128 (H-1029): the Tags section; the Collection page only (COLL-126 (b)). */
+  tags?: CardDialogTags;
 }
 
 /** H-860: what the friend mode of the card dialog needs. */
@@ -83,12 +86,12 @@ export const CARD_DIALOG_KIND = 'collection-card';
 
 /**
  * Read-only card dialog for one entry (brief §5; Collection Components §6): the clicked printing's
- * art and count, the card's other printings, Locked in, Could fit in, the ban label, Keywords (SPEC-011:
- * only keywords with a verified glossary entry, so hidden everywhere while the glossary is empty, KW-056).
+ * art and count, the card's other printings, Locked in, Could fit in, the ban label, Keywords (SPEC-011 0.3.0: the
+ * reminder text Riot prints in the card text, tier 1 or tier 2; hidden when the card has none, KW-053).
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet],
+  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection],
   template: `
     @if (detail(); as d) {
       <div
@@ -244,6 +247,14 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (d.excludedLine) {
             <p class="muted">{{ d.excludedLine }}</p>
           }
+          <!-- COLL-103 (i) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows (place: after the
+               printing lines, before the places and Keywords; *default, proposed*). -->
+          <app-card-facts class="section card-facts" [card]="d.card.card" />
+          @if (data.tags && data.tags.tags()) {
+            <!-- SPEC-007 0.28 COLL-128 (H-1029): the Tags section, Collection only (COLL-126 (b): no other host passes
+                 tags); after the Card section, before the places (*default, proposed*). -->
+            <app-card-tags class="section" [target]="entryId()" [api]="data.tags" />
+          }
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
               <section class="section">
@@ -315,7 +326,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (keywordRows().length > 0) {
             <section class="section">
               <h3>Keywords</h3>
-              <app-keyword-list [rows]="keywordRows()" />
+              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
             </section>
           }
         </div>
@@ -365,11 +376,9 @@ export class CardDialog {
   readonly entryId = signal(this.data.entryId);
   protected readonly detail = computed(() => this.data.detail(this.entryId()));
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));
-  /** SPEC-011 KW-030…053: rows from `PlayableCard.keywords` only; none hides the section and its heading. */
-  private readonly keywordIndex = inject(KEYWORD_INDEX);
-  protected readonly keywordRows = computed(() =>
-    cardKeywords(this.detail()?.card.card.keywords, this.keywordIndex),
-  );
+  /** SPEC-011 KW-030…053: rows from the card text's reminders (or `keywords[]`); none hides the section and its heading. */
+  protected readonly keywordIndex = inject(KEYWORD_INDEX);
+  protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.detail()?.card.card);
   /** H-723: the place block and sections, read from the page (so they refresh after a move). */
   protected readonly placeDetail = computed(() => this.data.places?.(this.entryId()) ?? null);
   /** H-833 FRND-043: the opened card is hidden from friends (read from the page, so it follows a hide or Undo). */

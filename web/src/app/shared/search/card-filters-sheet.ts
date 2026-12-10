@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../icon';
+import { DomainSwatch } from './domain-swatch';
 import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
 import {
   CardFilters,
@@ -47,7 +48,7 @@ export function openFiltersSheet(dialog: MatDialog, data: CardFiltersSheetData):
  */
 @Component({
   selector: 'app-card-filters-sheet',
-  imports: [Icon, MatIconButton, NgTemplateOutlet],
+  imports: [Icon, DomainSwatch, MatIconButton, NgTemplateOutlet],
   templateUrl: './card-filters-sheet.html',
   styleUrl: './card-filters-sheet.scss',
 })
