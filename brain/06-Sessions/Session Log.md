@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Builder H-1144, bulk tagging (COLL-027) (`loop/board-2026-12-10-0922`)
+- Select mode's **Tags…** (between Hide and Move to…; `sell` icon button on phones; hidden when `canEditTags()` is false; aria-disabled at n = 0) opens the new `BulkTagsDialog` (`shared/collection/bulk-tags-dialog.ts`): Add / Remove, type-ahead over all tags, chip with "On k of n selected cards.", one `TagStore.save`, exclude-flag confirmation, notice with 6 s Undo, Select mode kept. Pure `bulkTag` / `bulkUndo` / `bulkFlagEffect` / `bulkNotice` in `tag-edit.ts`. On phones Move to… gets 16 px padding so five bar buttons fit one row at 390.
+- Tests: `bulk-tags.spec.ts`, page spec (ACs 54, 70, 84 to 87), `e2e/bulk-tags.e2e.ts` (1440, 390), `tag-editor.e2e.ts` AC 70 updated. Lint, build, 3202 unit tests and the e2e pass.
+
 ## 2026-12-10: Builder H-057 + H-047, import formats and printing resolution (`loop/board-2026-12-10-0922`)
 - H-047: shared parser detects csv / piltover-code / tts / riot-text / plain-text with a reason, takes a user override (`format`), reads TTS tokens (art number, one copy each) and Piltover deck codes V1 to V6 (npm 1.5.0 layout, checked against codes the library wrote), `MULTIPLE_DECKS` for decks, `FORMAT_AMBIGUOUS` info. New `import-formats.ts`.
 - H-057: per-line resolution records (`method: 'printing'`, `printingId`, issue codes), `inputName` absent on code-only lines, signed `s` / `*` retry, Deck Import `VARIANT_UNMAPPED` note, `AMBIGUOUS_PRINTING` choices, `UNKNOWN_SET_INDEX` blocks Save. Contracts updated.

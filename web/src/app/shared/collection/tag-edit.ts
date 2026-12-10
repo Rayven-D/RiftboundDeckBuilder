@@ -297,3 +297,206 @@ export function deleteConfirm(tag: Tag, usage: TagUsage, effect: TagUsage): { ti
     ...(x >= 1 ? { note: `${plural(x, 'copy', 'copies')} will count in your decks again.` } : {}),
   };
 }
+
+// ---------------------------------------------------------------- bulk tagging (COLL-027, v0.35, H-1144)
+
+/** COLL-027 wording (*default, proposed*, Open question 24). */
+export const BULK_TAG_TEXT = {
+  action: 'Tags…',
+  whatToDo: 'What to do',
+  add: 'Add',
+  remove: 'Remove',
+  tagLabel: 'Tag',
+  clear: 'Clear tag',
+  pickTag: 'Pick a tag.',
+  allHave: 'All selected cards already have this tag.',
+  noneHas: 'None of the selected cards has a tag.',
+  allFull: 'Every selected card already has 20 tags.',
+  gone: 'That tag no longer exists.',
+  addTag: 'Add tag',
+  removeTag: 'Remove tag',
+  cancel: 'Cancel',
+} as const;
+
+export type BulkMode = 'add' | 'remove';
+/** An existing tag by id, or typed text (reused by key, else created; Add only). */
+export type BulkPick = { id: TagId } | { text: string };
+
+/** COLL-027 (l): the result of one bulk edit; the notice, the confirmation count and Undo read the same lists. */
+export interface BulkDone {
+  readonly ok: true;
+  readonly tags: StoredTags;
+  readonly tag: Tag;
+  readonly mode: BulkMode;
+  /** The action created the tag (Undo deletes it if nothing else carries it). */
+  readonly created: boolean;
+  /** The targets that changed (a). */
+  readonly changed: readonly TagTarget[];
+  /** Add: already had the tag; Remove: didn't have it (s). */
+  readonly unchanged: readonly TagTarget[];
+  /** Add only: already at 20 tags, skipped (l). */
+  readonly skipped: readonly TagTarget[];
+}
+export type BulkEdit = BulkDone | { ok: false; error: string };
+
+const cards = (n: number) => plural(n, 'card', 'cards');
+
+/** COLL-027 (d): "Tags for `<n>` cards" ("Tags for 1 card"). */
+export const bulkTitle = (n: number): string => `Tags for ${cards(n)}`;
+/** COLL-027 (d): the line under the title (count words as COLL-118 (e)). */
+export const bulkLine = (n: number, c: number): string =>
+  `${cards(n)}, ${plural(c, 'copy', 'copies')} selected. A tag goes on each printing you selected, not on the card's other printings.`;
+/** COLL-027 (d): "Add to `<n>` cards" / "Remove from `<n>` cards". */
+export const bulkPrimary = (mode: BulkMode, n: number): string => (mode === 'add' ? `Add to ${cards(n)}` : `Remove from ${cards(n)}`);
+/** COLL-027 (d): the pick's line in Add. */
+export const bulkOnLine = (k: number, n: number): string => `On ${k.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} selected cards.`;
+/** COLL-027 (d): a Remove option's count. */
+export const bulkOnOption = (k: number, n: number): string => `on ${k.toLocaleString('en-US')} of ${cards(n)}`;
+
+/** COLL-027 (c): one target per selected tile, each once, in selection order. */
+const uniqueTargets = (targets: readonly TagTarget[]): TagTarget[] => [...new Set(targets)];
+
+/** COLL-027 (d): how many of the targets carry the tag (k). */
+export function bulkCount(stored: StoredTags, targets: readonly TagTarget[], id: TagId): number {
+  return uniqueTargets(targets).filter((t) => (stored.assignments[t] ?? []).includes(id)).length;
+}
+
+/** COLL-027 (d) Add: **all** the user's tags whose key starts with the typed text (not only tags missing somewhere). */
+export function bulkSuggestions(stored: StoredTags, text: string): Tag[] {
+  const q = tagKeyOf(text);
+  return sortedTags(stored.tags.filter((t) => t.key.startsWith(q)));
+}
+
+/** COLL-027 (d) Remove: one option per tag carried by at least one target, in tag-key order, with its k. */
+export function bulkRemoveOptions(stored: StoredTags, targets: readonly TagTarget[]): { tag: Tag; k: number }[] {
+  return sortedTags(stored.tags)
+    .map((tag) => ({ tag, k: bulkCount(stored, targets, tag.id) }))
+    .filter((o) => o.k > 0);
+}
+
+/**
+ * COLL-027 (e), (l): add or remove one tag on many targets in one edit. Add: a target that has the tag is unchanged,
+ * one at 20 tags is skipped (the rest still tagged), the tag is appended; typed text reuses a tag by key, else creates
+ * it (COLL-021, COLL-022, the 200-tag limit). Remove: a target without it is unchanged; a target left with no tag loses
+ * its assignments entry. When no target would change nothing is written and no tag is created (an error instead).
+ */
+export function bulkTag(
+  stored: StoredTags,
+  targets: readonly TagTarget[],
+  mode: BulkMode,
+  pick: BulkPick,
+  now: string,
+  random: RandomInt = cryptoRandomInt,
+  taken: ReadonlySet<string> = new Set(),
+): BulkEdit {
+  const list = uniqueTargets(targets);
+  let tag: Tag | null = 'id' in pick ? (stored.tags.find((t) => t.id === pick.id) ?? null) : findByKey(stored, tagKeyOf(pick.text));
+  if ('id' in pick && !tag) return { ok: false, error: BULK_TAG_TEXT.gone };
+  const has = (t: TagTarget) => !!tag && (stored.assignments[t] ?? []).includes(tag.id);
+
+  if (mode === 'remove') {
+    if (!tag) return { ok: false, error: BULK_TAG_TEXT.noneHas };
+    const changed = list.filter(has);
+    if (!changed.length) return { ok: false, error: BULK_TAG_TEXT.noneHas };
+    const id = tag.id;
+    const assignments = { ...stored.assignments };
+    for (const t of changed) {
+      const kept = assignments[t].filter((x) => x !== id);
+      if (kept.length) assignments[t] = kept;
+      else delete assignments[t];
+    }
+    return { ok: true, mode, tag, created: false, changed, unchanged: list.filter((t) => !has(t)), skipped: [], tags: next(stored, now, { assignments }) };
+  }
+
+  const unchanged = list.filter(has);
+  const rest = list.filter((t) => !has(t));
+  const skipped = rest.filter((t) => (stored.assignments[t] ?? []).length >= LIMITS.maxTagsPerTarget);
+  const changed = rest.filter((t) => !skipped.includes(t));
+  if (!changed.length) return { ok: false, error: skipped.length ? BULK_TAG_TEXT.allFull : BULK_TAG_TEXT.allHave };
+  let base = stored;
+  let created = false;
+  if (!tag) {
+    const made = createTag(stored, 'text' in pick ? pick.text : '', false, now, random, taken);
+    if (!made.ok) return made;
+    base = made.tags;
+    tag = made.tag;
+    created = true;
+  }
+  const id = tag.id;
+  const assignments = { ...base.assignments };
+  for (const t of changed) assignments[t] = [...(assignments[t] ?? []), id];
+  return { ok: true, mode, tag, created, changed, unchanged, skipped, tags: next(base, now, { assignments }) };
+}
+
+/**
+ * COLL-027 (g): Undo reverses exactly the targets the action changed, on the **current** record (later edits are kept):
+ * an added tag comes off them (and a tag the action created is deleted if nothing else carries it); a removed tag goes
+ * back on (a target that reached 20 tags meanwhile is left alone). A tag deleted meanwhile has nothing to undo: the
+ * record comes back as it is (`tags === current`, so nothing is written).
+ */
+export function bulkUndo(current: StoredTags, done: BulkDone, now: string): TagEdit {
+  const tag = current.tags.find((t) => t.id === done.tag.id);
+  if (!tag) return { ok: true, tag: done.tag, tags: current };
+  const id = tag.id;
+  const assignments = { ...current.assignments };
+  let touched = false;
+  for (const t of done.changed) {
+    const cur = assignments[t] ?? [];
+    if (done.mode === 'add') {
+      if (!cur.includes(id)) continue;
+      const kept = cur.filter((x) => x !== id);
+      if (kept.length) assignments[t] = kept;
+      else delete assignments[t];
+      touched = true;
+    } else if (!cur.includes(id) && cur.length < LIMITS.maxTagsPerTarget) {
+      assignments[t] = [...cur, id];
+      touched = true;
+    }
+  }
+  const orphan = done.mode === 'add' && done.created && !Object.values(assignments).some((ids) => ids.includes(id));
+  if (!touched && !orphan) return { ok: true, tag, tags: current };
+  const after = next(current, now, { assignments });
+  return orphan ? deleteTag(after, id, now) : { ok: true, tag, tags: after };
+}
+
+/**
+ * COLL-027 (f): the copies whose Decks count the change alters: the changed targets that carry no **other** excluded
+ * tag (`c'`), and their cards (`k'`). Zero for a tag that isn't excluded.
+ */
+export function bulkFlagEffect(
+  before: StoredTags,
+  owned: ReadonlyMap<TagTarget, { cardKey: string; count: number }>,
+  done: BulkDone,
+): TagUsage {
+  if (!done.tag.excludeFromDecks) return { cards: 0, copies: 0 };
+  const excluded = new Set(before.tags.filter((t) => t.excludeFromDecks && t.id !== done.tag.id).map((t) => t.id));
+  const keys = new Set<string>();
+  let copies = 0;
+  for (const target of done.changed) {
+    const e = owned.get(target);
+    if (!e || (before.assignments[target] ?? []).some((x) => excluded.has(x))) continue;
+    keys.add(e.cardKey);
+    copies += e.count;
+  }
+  return { cards: keys.size, copies };
+}
+
+/** COLL-027 (f): the confirmation (COLL-127 (d) wording), or null when no Decks count changes (`c'` = 0). */
+export function bulkConfirm(mode: BulkMode, effect: TagUsage): { body: string; confirm: string } | null {
+  const ask = excludeConfirm(mode === 'add', effect);
+  return ask && { body: ask.body, confirm: mode === 'add' ? BULK_TAG_TEXT.addTag : BULK_TAG_TEXT.removeTag };
+}
+
+/** COLL-027 (g): the success notice. */
+export function bulkNotice(done: BulkDone): string {
+  const label = done.tag.label;
+  const a = cards(done.changed.length);
+  const s = done.unchanged.length;
+  const l = done.skipped.length;
+  if (done.mode === 'remove') return `Tag “${label}” removed from ${a}.${s ? ` ${s.toLocaleString('en-US')} didn't have it.` : ''}`;
+  return (
+    `Tag “${label}” added to ${a}.` +
+    (s ? ` ${s.toLocaleString('en-US')} already had it.` : '') +
+    (l ? ` ${l.toLocaleString('en-US')} already ${l === 1 ? 'has' : 'have'} 20 tags.` : '')
+  );
+}

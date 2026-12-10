@@ -432,6 +432,11 @@ cdk-virtual-scroll-viewport {
     width: 44px;
     height: 44px;
   }
+
+  /* COLL-027 (a), H-1144: with Tags… the five buttons share one row at 390 only with a narrower Move to…. */
+  .move-to {
+    --mat-button-filled-horizontal-padding: 16px;
+  }
 }
 
 .menu-row {

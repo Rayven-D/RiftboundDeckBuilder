@@ -280,12 +280,12 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   // AC 70: tiles show no tag and their accessible name is unchanged.
   await expect(tile).not.toContainText('Wishlist keeps');
   expect(await tile.getAttribute('aria-label')).toBe(tileName);
-  // AC 70: Select mode's bar has no tag action.
+  // AC 70 (v0.35): Select mode's bar has only Cancel, Hide, Tags… (COLL-027), Move to… and Remove from collection.
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await tile.click();
   const bar = page.locator('.selection-bar');
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole('button', { name: /tag/i })).toHaveCount(0);
+  await expect(bar.getByRole('button')).toHaveText(['Cancel', /Hide from friends|Show to friends/, 'Tags…', 'Move to…', 'Remove from collection']);
   expect(realErrors(errors)).toEqual([]);
 });
 
