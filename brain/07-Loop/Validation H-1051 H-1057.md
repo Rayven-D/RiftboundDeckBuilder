@@ -36,3 +36,12 @@ tags: [loop, validation]
 - Fix commit: wikilinks on the added lines of the whole range resolve (0 unresolved); parentheses balanced on the edited Depends-on lines and Spec Index rows; no code touched.
 
 Failure: H-1051 · traceability · AC 24, All mode with no value selected plus text only: expected a Given/When/Then, actual none (stays on H-1083; no new row).
+
+## Retry 2
+2026-12-09 · H-1051 · PASS · commit 5e73037
+
+- H-1083 met: Open question 17 (b) lists the mode switch; AC 24 covers Fits and Keywords "Has all" with no value selected plus text only (text message, Clear search, no Clear all, mode kept), matching SEARCH-028.
+- H-1051 Accept still met; the commit changes only AC 24 in the spec (and the Retry 1 note); wikilinks on added lines resolve.
+- Note: the trade and collection-add hosts have no Keywords group (and so no Has all case); AC 24 applies each mode case where the host offers it.
+
+Failures: none.
