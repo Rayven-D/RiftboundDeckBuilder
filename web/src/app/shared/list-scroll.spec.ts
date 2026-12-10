@@ -1,5 +1,9 @@
+import { Location } from '@angular/common';
+import { Component, EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ListItems, readListScroll, restoreListScroll } from './list-scroll';
+import { ListItems, readListScroll, restoreListScroll, scrollTopOnNewPage } from './list-scroll';
 
 /** H-699: COLL-093 (e) / OWN-084 Back restore. The navigation part (save on NavigationStart) is covered in a real
  * browser by e2e/list-scroll-back.e2e.ts; jsdom has no layout, so these tests stub the rects and the scrolling. */
@@ -79,5 +83,65 @@ describe('H-699 list scroll (COLL-093 e, OWN-084)', () => {
     window.dispatchEvent(new Event('wheel'));
     while (frames.length) frames.shift()!(0);
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+@Component({ template: '' })
+class Page {}
+
+describe('H-1055 a new page opens at its top', () => {
+  /** A router with the app's reset on it, the window scrolled to `y` and `scrollTo` recorded. */
+  async function setup(first = '/decks') {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(['decks', 'decks/:id', 'wishlist'].map((path) => ({ path, component: Page })))],
+    });
+    const router = TestBed.inject(Router);
+    router.setUpLocationChangeListener();
+    runInInjectionContext(TestBed.inject(EnvironmentInjector), () => scrollTopOnNewPage());
+    const state = { y: 900 };
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => state.y);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(((o: ScrollToOptions) => (state.y = o.top ?? 0)) as never);
+    await router.navigateByUrl(first);
+    return { router, state, scrollTo };
+  }
+
+  afterEach(() => document.documentElement.classList.remove('cdk-global-scrollblock'));
+
+  it('H-1055 a forward navigation to another path scrolls to the top; the first load does not', async () => {
+    const { router, state, scrollTo } = await setup();
+    expect(scrollTo).not.toHaveBeenCalled();
+    await router.navigateByUrl('/wishlist');
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' });
+    state.y = 400;
+    await router.navigateByUrl('/decks/a', { replaceUrl: true });
+    expect(state.y).toBe(0);
+  });
+
+  it('H-1055 a query or fragment change on the same path leaves the scroll alone', async () => {
+    const { router, scrollTo } = await setup();
+    await router.navigateByUrl('/decks?sort=name');
+    await router.navigateByUrl('/decks?sort=name#top');
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('H-1055 / OWN-084 / COLL-093 e Back (popstate) is left to the list restore', async () => {
+    const { router, state, scrollTo } = await setup();
+    await router.navigateByUrl('/wishlist');
+    scrollTo.mockClear();
+    state.y = 300;
+    TestBed.inject(Location).back(); // the router sees a popstate navigation
+    await vi.waitFor(() => expect(router.url).toBe('/decks'));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('H-1055 a link followed from an open dialog: the top comes after the CDK has put the old position back', async () => {
+    const { router, state, scrollTo } = await setup();
+    document.documentElement.classList.add('cdk-global-scrollblock');
+    state.y = 0; // blocked: the window reads 0
+    await router.navigateByUrl('/wishlist');
+    expect(scrollTo).not.toHaveBeenCalled();
+    document.documentElement.classList.remove('cdk-global-scrollblock');
+    state.y = 900; // what the CDK restores, in the same task as the class removal
+    await vi.waitFor(() => expect(state.y).toBe(0));
   });
 });

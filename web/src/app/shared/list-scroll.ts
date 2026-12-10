@@ -1,6 +1,6 @@
-import { inject } from '@angular/core';
+import { DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
 /** Where a list was: the window's `scrollY`, and the first item showing at the top of the viewport (if any). */
@@ -148,4 +148,47 @@ export function restoreListScroll(
   };
   attempt();
   return finished;
+}
+
+/**
+ * H-1055: a new page opens at its top (the window is the scroller at every width, and the router leaves it where it
+ * was). Applies to a forward navigation that changes the path only: never Back / Forward (`popstate`, the list
+ * restores above), never the first load (a reload keeps the browser's place), never a query or fragment change.
+ * Call in the app shell's constructor (injection context).
+ */
+export function scrollTopOnNewPage(router: Router = inject(Router), doc: Document | null = globalThis.document ?? null): void {
+  let path: string | null = null;
+  let back = false;
+  let unblock: MutationObserver | null = null;
+  const stopWaiting = () => {
+    unblock?.disconnect();
+    unblock = null;
+  };
+  const top = () => {
+    const win = doc?.defaultView;
+    if (win && win.scrollY !== 0) win.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  inject(DestroyRef).onDestroy(stopWaiting);
+  router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+    if (e instanceof NavigationStart) {
+      back = e.navigationTrigger === 'popstate';
+      stopWaiting();
+      return;
+    }
+    if (!(e instanceof NavigationEnd)) return;
+    const from = path;
+    path = e.urlAfterRedirects.split(/[?#]/)[0];
+    if (back || from === null || from === path || !doc) return;
+    const html = doc.documentElement;
+    const blocked = () => html.classList.contains('cdk-global-scrollblock');
+    if (!blocked()) return top();
+    // Followed from an open dialog: the CDK holds <html> still and puts the old position back when the dialog has
+    // closed, so go to the top after that.
+    unblock = new MutationObserver(() => {
+      if (blocked()) return;
+      stopWaiting();
+      top();
+    });
+    unblock.observe(html, { attributes: true, attributeFilter: ['class'] });
+  });
 }
