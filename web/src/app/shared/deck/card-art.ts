@@ -29,7 +29,7 @@ import { OwnershipState } from './ownership';
       [style.--fill]="fill()"
     >
       @if (ribbon(); as r) {
-        <!-- COLL-131: AA / ON chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
+        <!-- COLL-135: AA / ON chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
         <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" aria-hidden="true">{{ r.text }}</span>
       }
       @if (shownUrl(); as url) {
@@ -98,7 +98,7 @@ import { OwnershipState } from './ownership';
       object-fit: contain;
       background: var(--color-surface-raised);
     }
-    /* COLL-131 (f): top left, 4 px in; --ribbon-shift moves it below a top-left overlay (ban label, Select check). */
+    /* COLL-135 (f): top left, 4 px in; --ribbon-shift moves it below a top-left overlay (ban label, Select check). */
     .ribbon {
       position: absolute;
       top: calc(var(--space-1) + var(--ribbon-shift, 0px));
@@ -216,7 +216,7 @@ export class CardArt {
   readonly animateChange = input(false, { transform: booleanAttribute });
 
   /**
-   * The printing's `variant.kind` (COLL-131): 'alt-art' draws a blue "AA" chip, 'overnumbered' a green "ON" chip,
+   * The printing's `variant.kind` (COLL-135): 'alt-art' draws a blue "AA" chip, 'overnumbered' a green "ON" chip,
    * 'signature' a purple "SIG" chip (RJ 2026-12-09), every other kind (or null) none. The chip is `aria-hidden`.
    */
   readonly variant = input<string | null | undefined>(null);

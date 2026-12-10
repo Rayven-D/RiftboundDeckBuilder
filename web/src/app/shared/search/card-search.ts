@@ -14,13 +14,17 @@ import { domainDisplayName, sameSlug, slugDisplayName } from '../../core/cards/d
 import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
 import { tagMatcher } from './card-tag';
+import { makePrintingComparator } from '../collection/printing-sort';
 import type { CardCategory, CardSet, CollectionCatalogView, PlayableCard, Printing, VariantKind } from '../../core/decks';
 import type { StoredTags } from '../storage/records';
 
 // ---------------------------------------------------------------- shapes
 
-/** `trade`: the SPEC-019 trade pickers' add mode (H-864, brief H-830 §7.2; *default, proposed*, not yet in SPEC-014). */
-export type CardSearchHost = 'deck-editor' | 'collection' | 'wishlist' | 'trade';
+/**
+ * `trade`: the SPEC-019 trade pickers' add mode (H-864, brief H-830 §7.2; *default, proposed*, not yet in SPEC-014).
+ * `collection-add`: the Collection Add menu's "Search for a card" (SEARCH-065, H-1106), one result per printing.
+ */
+export type CardSearchHost = 'deck-editor' | 'collection' | 'wishlist' | 'trade' | 'collection-add';
 
 /** Multi-select groups: OR within the group (SEARCH-040), values are string tokens. */
 export type MultiGroupId =
@@ -152,6 +156,13 @@ export const HOST_GROUPS: Readonly<Record<CardSearchHost, readonly FilterGroupId
   ],
   // Brief H-830 §7.2: name search, Domain, Type and Set; Owned is off (everything listed is owned).
   trade: ['domain', 'cat', 'set'],
+  // SEARCH-065 (c): Domain, Type, Set and Variant on the main row; More holds only "Include rules text".
+  'collection-add': ['domain', 'cat', 'set', 'variant'],
+};
+
+/** Groups a host shows on the main row beyond `MAIN` (SEARCH-065 (c): Variant is a main-row group there). */
+const HOST_MAIN: Partial<Record<CardSearchHost, ReadonlySet<FilterGroupId>>> = {
+  'collection-add': new Set(['variant']),
 };
 // SEARCH-036 (f): Your tags ('tag') is in the Collection and the deck editor only; never the Wishlist or trade hosts.
 
@@ -187,6 +198,25 @@ export function catalogItems(catalog: CollectionCatalogView, host: CardSearchHos
     if (host === 'deck-editor' && card.category === 'token') continue;
     const printings = card.printingIds.map((id) => catalog.printings[id]).filter((p): p is Printing => !!p);
     items.push({ id: card.cardKey, card, printings });
+  }
+  return items;
+}
+
+/**
+ * SEARCH-065 (b) (RJ: "Per printing"): the `collection-add` base set, one item per printing of the whole catalog
+ * (tokens included; SAMPLE-only cards have no marker yet, COLL-110 (b)). The id is the `printingId`; printing-level
+ * groups and the number search read that printing only. Order: name, then printing order (CARD-070).
+ */
+export function printingItems(catalog: CollectionCatalogView): SearchItem[] {
+  const order = makePrintingComparator(catalog.sets);
+  const items: SearchItem[] = [];
+  const cards = Object.values(catalog.cards).sort((a, b) => collator.compare(a.name, b.name) || cmp(a.cardKey, b.cardKey));
+  for (const card of cards) {
+    const printings = card.printingIds
+      .map((id) => catalog.printings[id])
+      .filter((p): p is Printing => !!p)
+      .sort(order);
+    for (const p of printings) items.push({ id: p.printingId, card, printings: [p] });
   }
   return items;
 }
@@ -456,7 +486,8 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
   // SEARCH-041: last, only when present; never in Energy, Power and Might (v0.4.12, H-974), so a card with no value
   // for the field matches no pick there (SEARCH-005) and an old `_unknown` URL value is dropped (SEARCH-070).
   if (unknown > 0 && !STAT_GROUPS.has(id)) options.push(opt(UNKNOWN, 'Unknown'));
-  return { id, label: GROUP_LABEL[id], kind: STAT_GROUPS.has(id) ? 'stat' : 'multi', more: !MAIN.has(id), options };
+  const main = MAIN.has(id) || (HOST_MAIN[input.host]?.has(id) ?? false);
+  return { id, label: GROUP_LABEL[id], kind: STAT_GROUPS.has(id) ? 'stat' : 'multi', more: !main, options };
 }
 
 /** "Origins (OGN)"; the code alone when the set has no other name. */

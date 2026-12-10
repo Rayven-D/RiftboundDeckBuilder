@@ -168,7 +168,7 @@ interface SampleCard {
         }
       </div>
 
-      <h3 class="sub">Variant ribbon (COLL-131: AA blue, ON green, SIG purple)</h3>
+      <h3 class="sub">Variant ribbon (COLL-135: AA blue, ON green, SIG purple)</h3>
       <div class="frames">
         @for (k of ribbonKinds; track k) {
           <div class="frame">

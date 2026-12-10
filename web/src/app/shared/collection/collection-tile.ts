@@ -145,7 +145,7 @@ import { type DeckBand, deckBandText } from './places-view';
       color: #fff;
       font-size: 16px;
     }
-    /* COLL-131 (f): the variant ribbon sits 4 px below a top-left overlay (check 6 + 28; hidden dot 6 + 24). */
+    /* COLL-135 (f): the variant ribbon sits 4 px below a top-left overlay (check 6 + 28; hidden dot 6 + 24). */
     .frame--shift-check {
       --ribbon-shift: 34px;
     }
@@ -177,7 +177,7 @@ export class CollectionTile {
   readonly band = input<DeckBand | null | undefined>(undefined);
   /** H-1402 COLL-115: draw the deck band; off on Collection (the accessible name keeps ", n in <deck>"), on in a friend's collection and the Home sample. */
   readonly showBand = input(true);
-  /** H-1401 COLL-131: draw the AA / ON variant ribbon; on in Collection only (COLL-131 (d)). */
+  /** H-1401 COLL-135: draw the AA / ON variant ribbon; on in Collection only (COLL-135 (d)). */
   readonly ribbon = input(false);
   /** COLL-118 Select mode: the tile toggles instead of opening, and shows its check. */
   readonly selecting = input(false);

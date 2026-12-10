@@ -374,7 +374,7 @@ export interface OwnershipCard {
   banStatus: CardBan;
   card: PlayableCard | null;
   imageUrl: string | null;
-  /** COLL-131 / OWN-164: `variant.kind` of the default printing whose art the tile shows; absent = none. */
+  /** COLL-135 / OWN-164: `variant.kind` of the default printing whose art the tile shows; absent = none. */
   variantKind?: string | null;
   flags: ('unknown-card' | 'preview')[];
 }

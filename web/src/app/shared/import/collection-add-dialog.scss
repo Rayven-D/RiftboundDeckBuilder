@@ -1,0 +1,226 @@
+// SPEC-014 SEARCH-065 (H-1106): the Collection add search. The Wishlist Add cards styles come first
+// (wishlist-add-dialog.scss: head, results grid, overlay, ×N badge, phone sheet chrome); this file adds the per-printing
+// lines under a result, the footer with the list (totals, Show list, Close, Add <c> copies) and the fill step.
+// Layout *default, proposed* (no ui-engineer brief; Open question 16 (d)).
+@use '../card-sheet/card-sheet' as sheet;
+
+// Larger screens: the head and the footer stay put and only the results scroll (the phone sheet does the same through
+// the shared chrome).
+@media (min-width: 40.0625rem) {
+  :host {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: 90vh;
+    padding-bottom: var(--space-4);
+  }
+
+  .head {
+    flex: none;
+  }
+
+  .sheet-body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 calc(-1 * var(--space-5));
+    padding: 0 var(--space-5) var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.printing,
+.owned {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.owned {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+// ---- footer: the list's totals, Show list, Close, Add <c> copies (Dialog Conventions 2, 3: way out first, primary last)
+
+.foot {
+  flex: none;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+
+  @media #{sheet.$phone} {
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.totals {
+  margin: 0;
+  font-weight: 600;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+// Phones: totals and Show list on the first row, Close and the primary button on the second, right-aligned.
+@media #{sheet.$phone} {
+  .actions .grow {
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .actions .close-text,
+  .actions .fill-skip {
+    margin-inline-start: auto;
+  }
+}
+
+.list {
+  max-height: min(16rem, 30vh);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.row-text {
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.steppers {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:hover:not([aria-disabled='true']) {
+    background: var(--color-surface-raised);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+// ---- the IMP-081 fill step in place of the list (as the import dialog's, H-959 brief §2, §3)
+
+.fill-content {
+  padding-top: var(--space-2);
+
+  .lede {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  .error {
+    margin-top: var(--space-3);
+  }
+}
+
+.fill-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.fill-total {
+  margin: 0 0 var(--space-2);
+}
+
+.fill-changed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+
+  > app-icon {
+    color: var(--color-warning);
+  }
+}
+
+.fill-decks,
+.fill-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fill-deck + .fill-deck {
+  border-top: 1px solid var(--color-border);
+}
+
+.fill-deck-name {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.fill-rows {
+  padding-left: var(--space-2);
+  padding-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.fill-card {
+  font-weight: 500;
+}

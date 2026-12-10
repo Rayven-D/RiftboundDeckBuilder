@@ -13,6 +13,11 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 - Choices for RJ: only **New** folder is tall (Edit folder, the same dialog, stays content height, as the spec names New folder only); the import dialogs' top corners are now rounded like the other sheets. The 47 px notch clause of AC 92 can't be emulated in Chromium; it is covered by the token check in `src/tooling/sheet-height.spec.ts`.
 - Tests: `src/tooling/sheet-height.spec.ts` (9), `e2e/sheet-height.e2e.ts` (4, AC 92 at 390 x 844 and 1440 x 900). Screenshots in `web/test-results/H-1300/`.
 
+## 2026-12-09: H-1109 builder, the collection add search follows Wishlist 0.2.4 (`loop/H-1100-add-cards-research`)
+- After the dev merge, `collection-add-dialog.ts` passed the removed `[top]`; now `[middle]="true"` (WISH-024) and the WISH-025 touch reveal (SEARCH-065 (a) v0.5.1, AC 23d, 23j). The overlay still changes the pending list.
+- Shared the reveal: new `web/src/app/shared/wishlist/tap-reveal.ts` (`TapReveal`, keyed by the result's `data-*`), used by the Wishlist Add cards and the collection add search; the CSS was already shared (wishlist-add-dialog.scss).
+- Tests: lint clean, prod build OK, unit 3016/3016 (one unnamed failure on the first full run, green on rerun: the known flake), e2e 245 passed, 1 skipped (port 4337; another session held 4310). New unit tests AC 23d, 23j; e2e AC 23j on touch at 390 and the hover / focus reveal at 1440; screenshots H-1106-search-390 / -1440 refreshed.
+
 ## 2026-12-09: H-1043 / H-1044 Wishlist Add cards count to the middle right (`loop/wishlist-count-middle-right`)
 - RJ, chat, via the orchestrator: "Put it on the middle right". SPEC-016 0.2.3 WISH-024 + AC 30; pins in Home Page and Your Decks Ownership View; Current State question archived.
 - RJ approved the tag editor UI (H-1029 Gate 2), verbatim: "The tag looks good and I approve it."; Current State line archived. H-1030 to H-1032, H-997, H-042 and H-203 stay open (RJ: "The rest we can do later").
@@ -34,3 +39,15 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 
 ## 2026-12-09: H-1029 Collection tag editor, builder
 - RJ: "Bring the tag editor only to collection"; on the defaults "Let's keep it for now" (bulk, merge, colours are H-1030 to H-1032). Built SPEC-007 0.28.1 COLL-126 to COLL-130 (ACs 62 to 72): Tags button beside Export CSV (icon on phones, also on the empty collection), Your tags dialog (create, rename, Exclude from decks switch with confirm, delete with confirm, no Undo), Tags section in the Collection card dialog (chips, ARIA combobox, create on the fly). Pure edits in `shared/collection/tag-edit.ts`, writes through `TagStore.save` only. A deleted tag leaves the Collection `tag` selection and URL and the deck editor's selection (other tab) with "1 filter value not found and was ignored". Tests: tag-edit.spec.ts, collection-page.spec.ts (H-1029 block), e2e tag-editor.e2e.ts (1440 and 390, AC 69 other pages). API Contracts v1.65.
+
+## 2026-12-09: New ways to add cards, research only, side session (`loop/H-1100-add-cards-research`)
+- RJ asked for new ways to add cards to a collection. Researcher wrote [[Adding Cards Sources]] (facts, sources and dates). The orchestrator checked two Riot card images: the code prints at the bottom left as `OGN • 030a/298` and `OGN • 299*/298`, and there is no barcode.
+- [[Adding Cards Options]] ranks five options: quick add by number or name, set checklist, a camera read of the printed code (prototype first), presets for other apps' exports, and "I own this deck". Not recommended: artwork recognition, barcodes, precon presets, and copying a friend's collection.
+- Board H-1100…H-1104 `needs-RJ`. No code or spec changed. The PR is brain-only, left for RJ to read.
+- RJ, same day: H-1100 becomes a FAB menu on Collection (Paste, Import, Search for a card), with search results "Per printing" and "Build a list first". This is H-1105, spec-writer, started after PR #183 merged.
+
+## 2026-12-09: H-1106 builder, the Collection Add menu and the add search (`loop/H-1100-add-cards-research`)
+- Built from [[My Collection]] 0.29 COLL-131 to COLL-134 and COLL-094 (f) to (h), [[Collection Import]] 0.22 IMP-060, IMP-062, IMP-082, and [[Card Search and Filters]] 0.5 SEARCH-065. The floating button, the empty-state button and `?add=1` now open a menu with three choices, Paste, Import and Search for a card, stacked above an ×. The menu is a dialog with no visible surface: the backdrop is the scrim, and a copy of the button is drawn above it. A dropped file still opens the dialog directly.
+- Search for a card is a new `collection-add` search host with one result per printing. It builds a list of up to 99 copies per printing, with Show list, steppers and a discard confirmation. Pressing "Add <c> copies" commits through the existing import commit as an Add, with the fill step shown inside the search.
+- New code: `shared/import/add-list.ts`, `add-menu.ts` and `collection-add-dialog.ts`. `CardSheet` gained a close guard. `PageFab` gained the `popup` and `expanded` inputs.
+- Tests: unit 3013 passed. Lint is clean and the prod build succeeds. The e2e `add-menu-h1106.e2e.ts` has 14 tests and all pass. Screenshots are in `07-Loop/H-1106-*.png`. Board H-1106 is set to `verify`.

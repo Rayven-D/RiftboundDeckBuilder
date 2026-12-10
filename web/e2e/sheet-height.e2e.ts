@@ -1,7 +1,7 @@
 /**
  * H-1300 (SPEC-005 OWN-163, AC 92; RJ 2026-12-09 "Same cap, fit content"): one phone sheet height for every dialog.
- * At 390 x 844 every tall sheet (Add cards, Decks Filters, Import deck, Add to your collection, New folder, a card
- * dialog) has the same top (12 px) and its bottom on 844; a content-height dialog (Delete deck, the place sheet) has its
+ * At 390 x 844 every tall sheet (Add cards, Decks Filters, Import deck, Add to your collection, Search for a card,
+ * New folder, a card dialog) has the same top (12 px) and its bottom on 844; a content-height dialog (Delete deck, the place sheet) has its
  * top at or below that and is exactly as tall as its content. At 1440 x 900 the dialogs keep their OWN-154 sizes.
  * The 47 px notch clause can't be emulated in Chromium (env(safe-area-inset-top) is 0); the shared token that carries
  * it is checked in src/tooling/sheet-height.spec.ts. Screenshots go to test-results/H-1300/.
@@ -122,7 +122,7 @@ async function closeAll(page: Page): Promise<void> {
   await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 }
 
-test('OWN-163 (a) / SPEC-005 AC 92: at 390 x 844 every tall sheet has the same top (12 px) and its bottom on 844', async ({ page, context }) => {
+test('OWN-163 (a) / SPEC-005 AC 92 / SEARCH-065 (a): at 390 x 844 every tall sheet (Search for a card included) has the same top (12 px) and its bottom on 844', async ({ page, context }) => {
   test.setTimeout(180_000);
   await blockFirebase(context);
   const errors = watchErrors(page);
@@ -186,12 +186,22 @@ test('OWN-163 (a) / SPEC-005 AC 92: at 390 x 844 every tall sheet has the same t
   // Add to your collection (COLL-094 (k)): the test data asks to be removed first, so the signed-in look with no cards.
   const signedInOnly = { [STORAGE_KEYS.syncLog]: seed.entries[STORAGE_KEYS.syncLog]! };
   await seedStorage(page, { ...seed, entries: signedInOnly });
+  // H-1112: the button opens the Add menu (SPEC-007 COLL-131); its Paste item opens the dialog (COLL-134 (a)).
   await page.goto('/collection');
   await page.getByRole('button', { name: 'Add to your collection' }).first().click();
+  await page.getByRole('menuitem', { name: 'Paste' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Add to your collection' })).toBeVisible();
   tops['Add to your collection'] = await expectTall(page, 'Add to your collection');
   await expect(page.locator('.import-deck-panel .dialog-sheet-handle')).toHaveCount(0);
   await shot(page, 'add-to-your-collection');
+  await closeAll(page);
+
+  // Search for a card (SPEC-014 SEARCH-065 (a), COLL-134 (c)): also an OWN-163 (a) tall sheet, from the menu's last item.
+  await page.getByRole('button', { name: 'Add to your collection' }).first().click();
+  await page.getByRole('menuitem', { name: 'Search for a card' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Search for a card' })).toBeVisible();
+  tops['Search for a card'] = await expectTall(page, 'Search for a card');
+  await shot(page, 'search-for-a-card');
   await closeAll(page);
 
   const values = Object.values(tops);

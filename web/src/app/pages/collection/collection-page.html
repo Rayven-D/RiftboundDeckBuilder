@@ -172,7 +172,14 @@
      Tab reaches it before the toolbar. -->
 @if (phase() === 'ready' && !guest() && !selecting()) {
   <!-- H-679: imports stay sign-in only, so no floating button with guest test data. -->
-  <app-page-fab label="Add to your collection" icon="add" (pressed)="openImport()" />
+  <!-- COLL-094 (g), COLL-131 (H-1106): the press opens the Add menu (Paste, Import, Search for a card), not the dialog. -->
+  <app-page-fab
+    label="Add to your collection"
+    icon="add"
+    popup="menu"
+    [expanded]="addMenuOpen() === 'fab'"
+    (pressed)="openAddMenu('fab', $event)"
+  />
 }
 
 @if (phase() === 'unreadable') {
@@ -202,7 +209,16 @@
   <!-- COLL-094 (g): the empty state's own button replaces the floating button. -->
   <app-empty-state [heading]="emptyText.heading" [message]="emptyText.message">
     @if (!guest()) {
-      <button #emptyAdd type="button" class="button" aria-haspopup="dialog" (click)="openImport()">
+      <!-- COLL-132 (b): the same Add menu, its pills right-aligned above this button. -->
+      <button
+        #emptyAdd
+        type="button"
+        class="button"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="addMenuOpen() === 'inline'"
+        [class.menu-open]="addMenuOpen() === 'inline'"
+        (click)="openAddMenu('inline', $event.detail === 0)"
+      >
         Add to your collection
       </button>
     }
@@ -548,6 +564,17 @@
   </div>
   </div>
 }
+
+<!-- COLL-134 (b): the Add menu's Import opens this picker from its press; a chosen file goes into the dialog (IMP-062). -->
+<input
+  #addFile
+  type="file"
+  class="add-file"
+  hidden
+  [accept]="importAccept"
+  (change)="onAddFile($event)"
+  (cancel)="onAddFileCancel()"
+/>
 
 <!-- COLL-094 (i) SHOULD: drop a file to add it (gate open, list or empty state shown). -->
 <app-file-drop

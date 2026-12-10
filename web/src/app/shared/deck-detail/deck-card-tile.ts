@@ -184,7 +184,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       .frame--chip {
         --count-badge-lift: 24px;
       }
-      /* COLL-131 (f) / OWN-164 (b): the variant ribbon sits 4 px below the 20 px compact ban label. */
+      /* COLL-135 (f) / OWN-164 (b): the variant ribbon sits 4 px below the 20 px compact ban label. */
       .frame--ban {
         --ribbon-shift: 24px;
       }

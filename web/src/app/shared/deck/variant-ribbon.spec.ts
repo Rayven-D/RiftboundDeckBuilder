@@ -1,5 +1,5 @@
 /**
- * H-1401 (SPEC-007 COLL-131 / AC 74, COLL-115 / AC 75, SPEC-016 WISH-005 / AC 32, SPEC-005 OWN-164 / AC 93): the shared
+ * H-1401 (SPEC-007 COLL-135 / AC 81, COLL-115 / AC 82, SPEC-016 WISH-005 / AC 32, SPEC-005 OWN-164 / AC 93): the shared
  * AA / ON variant ribbon on `app-card-art` and what each host passes it. jsdom has no layout, so place and size are
  * checked as the component's CSS; the measured place on real art is the visual check in the build note.
  */
@@ -106,8 +106,8 @@ class DeckHost {
 
 const chips = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ribbon')];
 
-describe('Variant ribbon (COLL-131)', () => {
-  it('COLL-131 / AC 74: alt-art draws a blue "AA", overnumbered a green "ON"; base, showcase, unknown, null none; aria-hidden', () => {
+describe('Variant ribbon (COLL-135)', () => {
+  it('COLL-135 / AC 81: alt-art draws a blue "AA", overnumbered a green "ON"; base, showcase, unknown, null none; aria-hidden', () => {
     const f = TestBed.createComponent(ArtHost);
     const el = f.nativeElement as HTMLElement;
     const seen: Record<string, string | null> = {};
@@ -123,7 +123,7 @@ describe('Variant ribbon (COLL-131)', () => {
     for (const k of ['showcase', 'promo', 'base', 'unknown', 'null']) expect(seen[k]).toBeNull();
   });
 
-  it('COLL-131 (c)(f)(h) / AC 74: small chip (18 px), top left 4 px in, shifted by --ribbon-shift, blue / green token pairs, forced-colours text kept', () => {
+  it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), top left 4 px in, shifted by --ribbon-shift, blue / green token pairs, forced-colours text kept', () => {
     const css = stylesOf(CardArt);
     expect(css).toMatch(/\.ribbon(\[[^\]]*\])? \{[^}]*top: calc\(var\(--space-1\) \+ var\(--ribbon-shift, 0px\)\);[^}]*left: var\(--space-1\);[^}]*height: 18px;[^}]*font-weight: 700/);
     expect(css).toContain('var(--color-variant-aa)');
@@ -132,7 +132,7 @@ describe('Variant ribbon (COLL-131)', () => {
     expect(css).toMatch(/forced-colors: active\) \{ \.ribbon(\[[^\]]*\])? \{[^}]*CanvasText/);
   });
 
-  it('COLL-131 (d) / COLL-115: the Collection tile shows the chip when `ribbon` is on, none when off (a friend\'s collection, Home), and its name is unchanged', () => {
+  it('COLL-135 (d) / COLL-115: the Collection tile shows the chip when `ribbon` is on, none when off (a friend\'s collection, Home), and its name is unchanged', () => {
     const f = TestBed.createComponent(TileHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -143,7 +143,7 @@ describe('Variant ribbon (COLL-131)', () => {
     expect(chips(el)).toHaveLength(0);
   });
 
-  it('COLL-115 / AC 75: `showBand` off draws no band and keeps the ×N badge alone; on (friend, Home) still draws it; the name keeps ", n in <deck>"', () => {
+  it('COLL-115 / AC 82: `showBand` off draws no band and keeps the ×N badge alone; on (friend, Home) still draws it; the name keeps ", n in <deck>"', () => {
     const f = TestBed.createComponent(TileHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -156,13 +156,13 @@ describe('Variant ribbon (COLL-131)', () => {
     expect(el.querySelector('.band')!.textContent).toContain('1 in Jinx Aggro');
   });
 
-  it('COLL-131 (f) / COLL-118: in Select mode the check and the chip are both drawn and the frame sets the ribbon shift below the check', () => {
+  it('COLL-135 (f) / COLL-118: in Select mode the check and the chip are both drawn and the frame sets the ribbon shift below the check', () => {
     const f = TestBed.createComponent(TileHost);
     f.detectChanges();
     expect(stylesOf(CollectionTile)).toMatch(/\.frame--shift-check(\[[^\]]*\])? \{ --ribbon-shift: 34px;/);
   });
 
-  it('WISH-005 / COLL-131 / AC 32: the Wishlist tile shows "AA" on an alt-art entry and "ON" on an overnumbered one, none on showcase; the line has no variant word; the name keeps it', () => {
+  it('WISH-005 / COLL-135 / AC 32: the Wishlist tile shows "AA" on an alt-art entry and "ON" on an overnumbered one, none on showcase; the line has no variant word; the name keeps it', () => {
     const f = TestBed.createComponent(WishHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;

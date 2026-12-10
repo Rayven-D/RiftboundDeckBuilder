@@ -43,7 +43,7 @@ export function wishCountLine(views: readonly WishlistEntryView[]): string {
 
 /**
  * WISH-005 (v0.2.5, H-1400): the tile's printing text is the printing label without the variant word when the variant is
- * alt-art or overnumbered (the ribbon, COLL-131, shows "AA" / "ON" instead): "OGN-010 Alt art" becomes "OGN-010".
+ * alt-art or overnumbered (the ribbon, COLL-135, shows "AA" / "ON" instead): "OGN-010 Alt art" becomes "OGN-010".
  * Every other kind keeps its label.
  */
 export function tilePrintingText(v: WishlistEntryView): string {

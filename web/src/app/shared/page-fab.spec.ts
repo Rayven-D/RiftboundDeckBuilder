@@ -133,3 +133,45 @@ describe('PageFab docking (SPEC-007 COLL-094, SPEC-005 OWN-094, Brief H-245 D1â€
     expect((fixture.nativeElement as HTMLElement).querySelector('button.page-fab')).not.toBeNull();
   });
 });
+
+@Component({
+  imports: [PageFab],
+  template: `<app-page-fab label="Add to your collection" popup="menu" [expanded]="open()" (pressed)="presses.push($event)" />`,
+})
+class MenuHost {
+  readonly open = signal(false);
+  readonly presses: boolean[] = [];
+}
+
+describe('PageFab as a menu button (SPEC-007 COLL-094 (f), COLL-131 (b), COLL-133 (b), (c); H-1106)', () => {
+  afterEach(() => html.classList.remove('has-fab'));
+
+  it('COLL-094 (f) / COLL-133 (c): aria-haspopup="menu" with aria-expanded; open, the button steps out of sight (the menu draws the x in its place); the default stays "dialog"', async () => {
+    const fixture = TestBed.createComponent(MenuHost);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.classList).not.toContain('menu-open');
+    fixture.componentInstance.open.set(true);
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.classList).toContain('menu-open');
+    expect(button.textContent?.trim()).toBe('Add to your collection'); // the name never changes
+
+    const plain = TestBed.createComponent(Host);
+    await plain.whenStable();
+    const b = (plain.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-page-fab button')!;
+    expect(b.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(b.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('COLL-133 (b): the press says whether it came from the keyboard (Enter or Space: a click with detail 0) or a pointer', async () => {
+    const fixture = TestBed.createComponent(MenuHost);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+    button.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+    expect(fixture.componentInstance.presses).toEqual([true, false]);
+  });
+});

@@ -57,7 +57,7 @@ export interface CollectionTile {
   readonly excluded: boolean;
   readonly thumbnailUrl: string | null;
   readonly fullUrl: string | null;
-  /** COLL-131: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
+  /** COLL-135: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
   readonly variantKind?: string | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
