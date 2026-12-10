@@ -255,6 +255,22 @@ describe('Version history page (H-712)', () => {
     expect(await stores.decks.get(ID)).toEqual(deck);
   });
 
+  it('SYNC OQ 26 / H-1081: the locked-restore notice closes when the user leaves Deck history, and stays through a query change', async () => {
+    const deck = stormTest();
+    const h = await setup(URL_, { decks: [deck], locks: lock(deck) });
+    button(rowOf(h, 2), 'View')!.click();
+    await settle(h);
+    button(panel(h), 'Restore this version')!.click();
+    await settle(h);
+    expect(snack()).toBe("Can't restore. This deck is locked.");
+    await h.navigateByUrl(`${URL_}?x=1`);
+    await settle(h);
+    expect(snack()).toBe("Can't restore. This deck is locked.");
+    await h.navigateByUrl('/decks');
+    await settle(h, 10);
+    expect(snack()).toBeNull();
+  });
+
   it('SPEC-006 AC 57 / SPEC-005 AC 53 / DECK-144: New deck from version 2 needs no confirmation, the page stays, the notice offers Open; the original is unchanged', async () => {
     const before = stormTest();
     const h = await setup(URL_);

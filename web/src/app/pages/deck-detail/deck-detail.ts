@@ -1,4 +1,5 @@
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT } from '@angular/common';
 import {
@@ -261,6 +262,7 @@ export class DeckDetail {
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
@@ -1058,10 +1060,11 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d || this.guest() || this.wishlistBusy) return;
     if (d.wishlistBlocked !== null) {
-      this.snackBar.open(d.wishlistBlocked, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, d.wishlistBlocked);
       return;
     }
     this.wishlistBusy = true;
+    const from = this.pageNotices.current();
     const pin = this.app.pin();
     // H-1050 (b): the control that had focus before the action (Add to wishlist) gets it back after Undo.
     const before = this.doc.activeElement instanceof HTMLElement && this.doc.activeElement !== this.doc.body ? this.doc.activeElement : null;
@@ -1069,11 +1072,11 @@ export class DeckDetail {
       const r = await this.wishlist.addMissing(d.deck.id, d.readOnly ? d.deck : undefined);
       if (!pin.valid()) return;
       if (r.status === 'unavailable') {
-        this.snackBar.open(r.reason, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, r.reason, from);
         return;
       }
       if (r.notice.kind === 'info') {
-        this.snackBar.open(r.notice.text, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, r.notice.text, from);
         return;
       }
       const ref = this.snackBar.open(r.notice.text, 'Undo', { duration: WISH_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
@@ -1168,7 +1171,7 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d || d.readOnly) return;
     if (this.locked()) {
-      this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, EDITOR_TEXT.lockedEdit);
       return;
     }
     void this.router.navigate(['/decks', d.deck.id, 'edit']);

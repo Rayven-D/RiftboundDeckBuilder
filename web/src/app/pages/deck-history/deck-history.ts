@@ -34,6 +34,7 @@ import { isDeckHidden } from '@shared/sharing';
 import { BackLink } from '../../shared/back-link';
 import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { GuestBanner } from '../collection/guest-banner';
@@ -84,6 +85,7 @@ export class DeckHistory {
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly fillNotices = inject(FillNotices);
   private readonly sharing = inject(Sharing);
   private readonly router = inject(Router);
@@ -245,13 +247,13 @@ export class DeckHistory {
     const d = this.loaded();
     if (!d || d.readOnly || r.current || this.busy()) return; // DECK-139: aria-disabled with the reason
     if (d.locked) {
-      this.snackBar.open(HISTORY_TEXT.lockedRestore, undefined, noticeOptions('info')); // DECK-135
+      this.pageNotices.info(this.snackBar, HISTORY_TEXT.lockedRestore); // DECK-135
       return;
     }
     if (!(await confirmRestore(this.dialog, r.n))) return;
     this.busy.set(true);
     try {
-      await this.writeRestore(d.deck.id, r.n);
+      await this.writeRestore(d.deck.id, r.n, this.pageNotices.current());
     } catch (err) {
       this.snackBar.open(saveErrorText(err), undefined, noticeOptions('error'));
     } finally {
@@ -259,7 +261,7 @@ export class DeckHistory {
     }
   }
 
-  private async writeRestore(id: string, n: number): Promise<void> {
+  private async writeRestore(id: string, n: number, from: string): Promise<void> {
     const fresh = await this.read(id);
     if (!fresh) {
       this.snackBar.open(DETAIL_TEXT.deletedElsewhere, undefined, noticeOptions('error'));
@@ -267,7 +269,7 @@ export class DeckHistory {
     }
     if (fresh.locked) {
       this.loaded.set(fresh);
-      this.snackBar.open(HISTORY_TEXT.lockedRestore, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, HISTORY_TEXT.lockedRestore, from);
       return;
     }
     const based = this.loaded()!.deck;

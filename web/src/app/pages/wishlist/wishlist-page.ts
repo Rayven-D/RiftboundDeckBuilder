@@ -42,6 +42,7 @@ import { PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import {
@@ -121,6 +122,7 @@ export class WishlistPage {
   private readonly importer = inject(CollectionImport);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
@@ -626,7 +628,7 @@ export class WishlistPage {
   protected openAdd(): void {
     const blocked = this.addBlocked();
     if (blocked) {
-      this.snackBar.open(blocked, undefined, noticeOptions());
+      this.pageNotices.info(this.snackBar, blocked);
       return;
     }
     const l = this.loaded();

@@ -82,6 +82,7 @@ import { openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import {
   CardFilters,
   CardSearchInput,
@@ -158,6 +159,7 @@ export class DeckEditor {
   private readonly gate = inject(SignInGate);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
@@ -384,7 +386,7 @@ export class DeckEditor {
         if (kept.length === f.tag.length) return;
         this.searchFilters.set({ ...f, tag: kept });
         const text = ignoredNotice(f.tag.length - kept.length);
-        if (text) this.snackBar.open(text, undefined, noticeOptions('info'));
+        if (text) this.pageNotices.info(this.snackBar, text);
       });
     });
     inject(DestroyRef).onDestroy(() => {
@@ -683,6 +685,7 @@ export class DeckEditor {
   }
 
   protected async save(): Promise<void> {
+    const from = this.pageNotices.current();
     if (this.saving() || this.phase() !== 'ready') return;
     if (this.needsCard()) {
       // Brief H-706 B8: a press while disabled moves to the search (desktop / tablet) or opens Add cards (phone).
@@ -722,7 +725,7 @@ export class DeckEditor {
         return;
       }
       if (isCardChange(stored, draft) && storedLockState(locks, latest)?.locked) {
-        this.snackBar.open(EDITOR_TEXT.lockedSave, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, EDITOR_TEXT.lockedSave, from);
         return;
       }
       const record = savedRecord(stored, draft, { id: stored.id, now, catalogVersion, name: stored.name });
