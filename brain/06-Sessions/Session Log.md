@@ -7,6 +7,15 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Board run 2026-12-10-0046, `/board 10` (one session, in order, one PR; `loop/board-2026-12-10-0046`)
+- RJ: "commit those brain-curator files here with the board run. on this board run, let's do one big pr. use usage-saving mode as well". Waited for PR #193 (variant chips) to merge first. 0 done rows to trim. Brain-curator agent files committed first (CLAUDE.md, brain/Agents).
+- Round 1, card data: H-947 spec gaps (SPEC-001 0.6.6, SPEC-002 0.8.8, SPEC-003 0.23; passed on retry 2 after stale pins), H-946 (COLL-124 "Card data as of", F1 live-id tests), H-951 (CARD-004/017/067 tests), H-1115 (flavorText, championTag per card), H-1116 (prefixed `R02a` / `T01` codes), H-1117 (CARD-039 lookup in legality), H-1120 pins, H-1121 (COLL-124 (c), My Collection 0.32.1). [[Validation H-946 H-947 H-951 H-1115 H-1116 H-1117]], [[Validation H-1120 H-1121]].
+- Round 2: H-1110 and H-957 flaky tests fixed (both reproduced on the base by the validator), H-1119 ban labels use the full lookup. [[Validation H-957 H-1110 H-1119]].
+- Round 3, spec text: H-1122 (Deck Legality 0.8.9), H-1118 (Collection Import 0.23.1), H-917 (Trades 0.1.13), H-918 (Friends 0.2.4, "Trade waiting for you" chip), fixes H-1126 to H-1129 (retry 2). H-1124 (picker singular wording) parked `needs-RJ`: it changes RJ-approved text. [[Validation H-917 H-918 H-1118 H-1122]].
+- Round 4: H-1125 chip and `/friends/trades?with=<uid>` filter, H-1123 test tidy. H-132 `blocked` (no CAT-070/074 controls yet; COLL-074 withdrawn), follow-up H-1130 `blocked` on the Tournaments event list. [[Validation H-1123 H-1125]].
+- Round 5, image host: H-956 research (versioned `<data.version>/` folders exist, 1-year cache vs 32 s on `latest/`, no CORS headers; headers from the orchestrator's `curl -I`), H-1131 (SPEC-001 0.6.7 CARD-055 versioned base, CARD-072 plain `<img>` only), H-1132 (ingest default base, snapshot re-derived offline), fixes H-1133 to H-1135. [[Validation H-956 H-1131 H-1132]].
+- Board empty of actionable items at the end. One PR into `dev` (code and CLAUDE.md, so RJ merges).
+
 ## 2026-12-09: Board run 2026-12-09-2138, the UI sweep rows (orchestrator, parallel, one PR; `loop/board-2026-12-09-2138`)
 - RJ: "run as much as you can in parallel each on their subsessions. you are the orchestrator. for this board run, we're going to only have one big pr with everything we changed". Trimmed 43 done rows first.
 - Four parallel sub-sessions in worktrees: A H-1049, H-1054, H-1050 (d), H-1056 (10, 16, 17) (Add cards dialog, sign-in panel, search bar); B H-1052, H-1053, H-1050 (a, b, c, e), H-1056 (11, 12, 15) (Wishlist page, Deck detail; H-1066 found and fixed on retry); C H-1055 (pages open at the top after a forward navigation; `list-scroll.ts`, `app.ts`); D H-1051, H-1057 specs (Wishlist 0.2.7, written 0.2.5 before the merge of dev, PR #189; Card Search 0.5.2, Accounts and Sync 0.29.2) and H-1082 to H-1085 pins (passed on retry 2).
@@ -17,9 +26,3 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 ## 2026-12-09: First UI sweep, Wishlist (`/ui-sweep wishlist`, `loop/ui-sweep-2026-12-09`)
 
 - Run 1 tested the main checkout's stale `dev` (0a9bd54, 153 commits behind) and was redone; the skill now sweeps `origin/dev` in its own worktree. Run 2 on 758debd at 1440 and 390, both themes, reduced motion: 0 P1, 8 P2, 9 P3; of run 1's 16 findings 1 fixed, 4 changed, 10 still there. Rows H-1049 to H-1057. Report [[Sweep 2026-12-09-2]].
-
-## 2026-12-10: Builder, card data follow-ups (H-946, H-951, H-1115, H-1116, H-1117; `loop/board-2026-12-10-0046`)
-
-- Ingest (SPEC-001 0.6.6): `flavorText` keeps Riot's `""` and never wins or conflicts; `championTagMismatches` per printing (`OGN-235/298` while `karma channeler` is `karma`); fixture `lastUpdated` in the live `+00:00` form. `data/cards.json` re-derived from the saved 2026-12-07 raw payload (18 cards gain flavour text). Tests for CARD-004, CARD-017, CARD-067 (one request per run).
-- Web: COLL-124 "Card data as of December 7, 2026" at the end of Collection (split at the first `+`); fixture F1 on live ids from the snapshot with ACs 29 to 35, 42 and 64; IMP-064 (e) prefixed codes in the parser and the CSV export; LEGAL-019a full name lookup in LEGAL-019, LEGAL-016 and the ban-data check. [[Collection Test Data]] and [[API Contracts]] v1.68 updated.
-- Filed H-1118 (AC 33 vs Open question H-944a, spec-writer) and H-1119 (2v2 ban labels still key by `nameKey`, builder).

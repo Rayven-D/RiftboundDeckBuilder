@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -53,6 +53,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
 
 ## Waiting on RJ
+- **Board run 2026-12-10 (all *default, proposed*):** **H-1124** picker singular wording changes RJ-approved text ([[Trades]] Open question 19 (a)); Trades Open question 19 (b) giver-line "<a> of <o> can be sent"; [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
@@ -70,7 +71,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
 
 ## Next for the loop
-**Board run 2026-12-09-2138 (one PR into `dev`):** UI sweep rows H-1049 to H-1057 from [[Sweep 2026-12-09-2]], H-1066 to H-1071, H-1080 and H-1082 to H-1085 are built and validated (Wishlist focus, Add cards layout, Needed for chip, phone targets, text-only no-match state). Next sweep: other areas (`/ui-sweep`, RJ's call).
+**Board run 2026-12-10-0046 (one PR into `dev`):** card data follow-ups (COLL-124 date line, prefixed codes, CARD-039 lookup in legality and ban labels), two flaky tests fixed, Trades / Friends spec text and the "Trade waiting for you" chip with the trades filter, image base pinned to `<data.version>/` (CARD-055) with plain `<img>` only (CARD-072). No actionable items left: the open rows wait on RJ or on the Tournaments event list (H-132, H-1130).
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
