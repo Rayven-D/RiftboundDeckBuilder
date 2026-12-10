@@ -144,16 +144,19 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   const side = page.getByRole('complementary', { name: 'Card details' });
   await expect(side.getByRole('heading', { level: 2 })).toHaveText(cards[0].name);
   // AC 15: the sections in the WISH-033 order.
-  await expect(side.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+  await expect(side.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', /^You (own \d|don't own)/, 'Card']); // H-1056 (12)
   await expect(side.getByRole('combobox', { name: 'Printing' })).toHaveValue('any');
   await expect(side.getByRole('button', { name: 'Remove from wishlist' })).toBeVisible();
   // WISH-005 / AC 20 (H-797, H-802): 6 columns beside the sidebar.
   const cols = await page.locator('ul.grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   expect(cols).toBe(6);
   // No focus trap: Tab leaves the sidebar.
-  await side.getByRole('button', { name: 'Clear selection' }).click();
+  // H-1050 (c): ✕ by keyboard moves focus to the tile that was selected.
+  await side.getByRole('button', { name: 'Clear selection' }).focus();
+  await page.keyboard.press('Enter');
   await expect(side).toContainText('Select a card to see its details.');
   await expect(page.locator('app-wishlist-tile button[aria-current]')).toHaveCount(0);
+  await expect(tiles(page).first()).toBeFocused();
 
   // Enter on a tile moves focus to the sidebar heading; a click doesn't.
   await tiles(page).nth(1).focus();
@@ -176,8 +179,13 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   await side.getByRole('button', { name: 'Remove from wishlist' }).click();
   await expect(tiles(page)).toHaveCount(2);
   await expect(snack(page)).toContainText(`Removed ${name} from your wishlist.`);
-  await snack(page).getByRole('button', { name: 'Undo' }).click();
+  // H-1050 (a): focus goes to the next tile, never <body>.
+  await expect(tiles(page).nth(1)).toBeFocused();
+  await snack(page).getByRole('button', { name: 'Undo' }).focus();
+  await page.keyboard.press('Enter');
   await expect(tiles(page)).toHaveCount(3);
+  // H-1050 (b): the restored tile has focus.
+  await expect(page.locator(`app-wishlist-tile button.tile[aria-label^="${name},"]`)).toBeFocused();
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
@@ -193,7 +201,7 @@ test('AC 14 tablet 768: a tile opens the centred dialog with Previous / Next; Es
   const dlg = page.getByRole('dialog');
   await expect(dlg).toHaveAccessibleName(cards[0].name);
   await expect(dlg.getByRole('button', { name: 'Next card' }).first()).toBeVisible();
-  await expect(dlg.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+  await expect(dlg.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', /^You (own \d|don't own)/, 'Card']); // H-1056 (12)
   // The blocked sync's "Couldn't sync" notice sits over the dialog head here, so step with `]` (WISH-034).
   await page.keyboard.press(']');
   await expect(dlg.getByRole('heading', { level: 2 })).toHaveText(cards[1].name);
@@ -273,5 +281,29 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
   await page.goto('/wishlist');
   await expect(tiles(page).first()).toBeVisible();
   await expect(page.locator('app-wishlist-tile').first()).toContainText('Needed for');
+  // H-1052 (WISH-060): at 1440 (112 px tiles) and 390 the chip shows at least "Genera" of the deck name, cut with an
+  // ellipsis, and stays one 24 px line.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const chip = page.locator('app-wishlist-tile app-needed-for-chip').first();
+    await expect(chip.locator('.rest')).toHaveText('Generated Open');
+    const m = await chip.evaluate((c) => {
+      const text = c.querySelector('.text') as HTMLElement;
+      const node = c.querySelector('.rest')!.firstChild!;
+      const r = document.createRange();
+      r.setStart(node, 0);
+      r.setEnd(node, 6);
+      return {
+        sixEnd: r.getBoundingClientRect().right,
+        textEnd: text.getBoundingClientRect().right,
+        ellipsis: getComputedStyle(text).textOverflow,
+        height: (c.querySelector('.chip') as HTMLElement).getBoundingClientRect().height,
+      };
+    });
+    expect(m.sixEnd, `first 6 chars visible at ${width}`).toBeLessThanOrEqual(m.textEnd + 0.5);
+    expect(m.ellipsis).toBe('ellipsis');
+    expect(m.height).toBeLessThanOrEqual(26);
+    await page.screenshot({ path: `test-results/h1052-${width}.png` });
+  }
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });

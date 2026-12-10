@@ -124,6 +124,7 @@ export class WishlistPage {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly text = WISH_PAGE_TEXT;
   protected readonly sorts = WISHLIST_SORTS;
@@ -263,7 +264,9 @@ export class WishlistPage {
           else this.announce(WISH_TEXT.left);
           return;
         }
-        if (id && !order.includes(id)) this.selectedId.set(null);
+        // H-1056 (11), *default, proposed*: a search or filter that hides the selected card selects the first shown
+        // entry (the hint only when nothing matches).
+        if (id && !order.includes(id)) this.selectedId.set(desktop ? (order[0] ?? null) : null);
         if (desktop && !this.autoSelected && order.length > 0) {
           this.autoSelected = true;
           if (!this.selectedId()) this.selectedId.set(order[0]);
@@ -414,8 +417,10 @@ export class WishlistPage {
     this.openDialog(v.entry.id);
   }
 
-  protected clearSelection(): void {
+  /** WISH-032 (d); H-1050 (c): ✕ leaves the sidebar, so focus goes to the tile that was selected. */
+  protected clearSelection(id: string): void {
     this.selectedId.set(null);
+    this.focusEntry(id);
   }
 
   protected skipToDetails(): void {
@@ -466,15 +471,47 @@ export class WishlistPage {
     });
   }
 
-  /** Focus returns to the tile, or the first tile when it left. */
+  /** Focus returns to the tile, or the first tile when it left; with no tiles left, H-1050 (e): the next control. */
   private focusTile(entryId: string): void {
     afterNextRender(
       () => {
         const tiles = this.tiles();
-        (tiles.find((t) => t.view().entry.id === entryId) ?? tiles[0])?.focus();
+        const tile = tiles.find((t) => t.view().entry.id === entryId) ?? tiles[0];
+        if (tile) tile.focus();
+        else this.focusFallback();
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * H-1050 (WCAG 2.4.3): focus the entry's tile now, or, when it is not shown, the search field, the empty state's
+   * Add cards or the page heading, so focus never falls to `<body>`.
+   */
+  private focusEntry(entryId: string | null): void {
+    const tile = entryId ? this.tiles().find((t) => t.view().entry.id === entryId) : undefined;
+    if (tile) tile.focus();
+    else this.focusFallback();
+  }
+
+  private focusFallback(): void {
+    const candidates = [
+      this.host.querySelector<HTMLElement>('app-card-search input[type="search"]'),
+      this.emptyAdd()?.nativeElement,
+      this.addButton()?.nativeElement,
+      this.host.querySelector<HTMLElement>('h1'),
+    ];
+    for (const el of candidates) {
+      el?.focus();
+      if (el && document.activeElement === el) return;
+    }
+  }
+
+  /** Reload now (not on the next frame) and focus the entry after the render (H-1050 (a), (b)). */
+  private async focusEntryAfterLoad(entryId: string | null): Promise<void> {
+    await this.load(false);
+    if (this.destroyed) return;
+    afterNextRender(() => this.focusEntry(entryId), { injector: this.injector });
   }
 
   protected setWant(id: string, n: number): void {
@@ -497,17 +534,30 @@ export class WishlistPage {
   protected async remove(id: string): Promise<void> {
     const v = this.byId().get(id);
     if (!v) return;
+    // H-1050 (a): from the sidebar, focus goes to the next tile in the shown order (the previous one at the end).
+    const fromSidebar = !this.dialogOpen && this.isDesktop();
+    const order = this.order();
+    const at = order.indexOf(id);
+    const next = at < 0 ? null : (order[at + 1] ?? order[at - 1] ?? null);
+    const wasSelected = this.selectedId() === id;
     this.removedHere.add(id);
     const undo = await this.wishlist.remove(id);
     if (undo === 'unavailable') {
       this.removedHere.delete(id);
       return this.unavailable();
     }
+    if (fromSidebar) void this.focusEntryAfterLoad(next);
     const notice = this.snackBar.open(removedNotice(entryName(v)), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     notice.onAction().subscribe(() => {
-      void this.wishlist.undo(undo).then((r) => {
-        if (r === 'unavailable') return this.unavailable();
-        if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+      void this.wishlist.undo(undo).then(async (r) => {
+        if (r === 'unavailable') this.unavailable();
+        else if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+        // H-1050 (b): the Undo button leaves with the notice: focus goes to the restored tile (selected again in the
+        // sidebar when it was selected before the Remove, *default, proposed*).
+        await this.load(false);
+        if (this.destroyed) return;
+        if (wasSelected && this.isDesktop() && this.selectedId() === null && this.byId().has(id)) this.selectedId.set(id);
+        afterNextRender(() => this.focusEntry(id), { injector: this.injector });
       });
     });
   }

@@ -204,7 +204,9 @@ describe('WishlistPage (H-728)', () => {
     expect(search.getAttribute('aria-label')).toBe('Search');
     expect(aside.getAttribute('role')).toBeNull(); // complementary by element; not a dialog
     expect(txt(aside.querySelector('h2'))).toBe(cards[0].name);
-    expect(Array.from(aside.querySelectorAll('h3')).map(txt)).toEqual(['Want', 'Printing', 'Needed for', 'You own', 'Card']);
+    const heads = Array.from(aside.querySelectorAll('h3')).map(txt);
+    expect(heads).toEqual(['Want', 'Printing', 'Needed for', heads[3], 'Card']);
+    expect(heads[3]).toMatch(/^You (own \d|don't own any yet)/); // WISH-033 (f): the lead is the heading (H-1056 (12))
     // ✕ clears to the hint.
     (aside.querySelector('button.clear') as HTMLButtonElement).click();
     h.fixture.detectChanges();
@@ -261,5 +263,134 @@ describe('WishlistPage (H-728)', () => {
     await h.navigateByUrl('/wishlist?sort=bogus');
     await settle(h);
     expect(Array.from(el(h).querySelectorAll('app-wishlist-tile .name')).map(txt)).toEqual(cards.slice(0, 3).map((c) => c.name));
+  });
+  // ---- H-1050 (a), (b), (c), (e): focus never falls to <body> (WCAG 2.4.3)
+
+  const tileOf = (h: RouterTestingHarness, i: number) =>
+    el(h).querySelector<HTMLElement>(`app-wishlist-tile button.tile[aria-label^="${cards[i].name},"]`);
+  const snackAction = () => document.querySelector<HTMLButtonElement>('mat-snack-bar-container button');
+  const focused = () => document.activeElement as HTMLElement | null;
+  const until = async (h: RouterTestingHarness, check: () => void) =>
+    vi.waitFor(async () => {
+      await settle(h);
+      check();
+    });
+
+  it('WISH-040 / WISH-042 / H-1050 (a): the sidebar stepper Remove at Want 1 moves focus to the next tile, not <body>', async () => {
+    const h = await setup({ entries: 3 });
+    const remove = el(h).querySelector<HTMLButtonElement>(`aside button[aria-label="Remove ${cards[0].name} from wishlist"]`)!;
+    remove.focus();
+    remove.click();
+    await until(h, () => expect(focused()).toBe(tileOf(h, 1)));
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
+    expect(focused()).not.toBe(document.body);
+  });
+
+  it('WISH-042 / H-1050 (a): Remove from wishlist on the last shown tile moves focus to the previous tile; with none shown, to the search field', async () => {
+    const h = await setup({ entries: 3 });
+    // The last tile in the order: select it, then Remove from wishlist in the sidebar.
+    tileOf(h, 2)!.click();
+    await settle(h);
+    el(h).querySelector<HTMLButtonElement>('aside button.remove')!.click();
+    await until(h, () => expect(focused()).toBe(tileOf(h, 1)));
+    // A search shows one card only: removing it leaves no tile, so focus goes to the search field.
+    await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[0].name)}`);
+    await settle(h);
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(1);
+    tileOf(h, 0)!.click();
+    await settle(h);
+    el(h).querySelector<HTMLButtonElement>('aside button.remove')!.click();
+    await until(h, () => expect(focused()).toBe(el(h).querySelector('app-card-search input[type="search"]')));
+  });
+
+  it('WISH-042 / H-1050 (b): Undo in the "Removed …" notice puts focus on the restored tile and selects it again', async () => {
+    const h = await setup({ entries: 3 });
+    el(h).querySelector<HTMLButtonElement>('aside button.remove')!.click();
+    await until(h, () => expect(snackAction()).not.toBeNull());
+    expect(el(h).querySelector('aside .hint')).not.toBeNull(); // WISH-032 (g)
+    snackAction()!.focus();
+    snackAction()!.click();
+    await until(h, () => expect(focused()).toBe(tileOf(h, 0)));
+    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3);
+    expect(tileOf(h, 0)!.getAttribute('aria-current')).toBe('true');
+    expect(txt(el(h).querySelector('aside h2'))).toBe(cards[0].name);
+  });
+
+  it('WISH-042 / H-1050 (b): phone: Undo in the "Removed …" notice puts focus on the restored tile', async () => {
+    const h = await setup({ entries: 2, width: 'phone' });
+    tileOf(h, 1)!.click();
+    await settle(h);
+    document.querySelector<HTMLButtonElement>('mat-dialog-container button.remove')!.click();
+    await until(h, () => expect(snackAction()).not.toBeNull());
+    await until(h, () => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    snackAction()!.focus();
+    snackAction()!.click();
+    await until(h, () => expect(focused()).toBe(tileOf(h, 1)));
+  });
+
+  it('WISH-032 (d) / H-1050 (c): ✕ Clear selection moves focus to the tile that was selected', async () => {
+    const h = await setup({ entries: 3 });
+    tileOf(h, 1)!.click();
+    await settle(h);
+    const clear = el(h).querySelector<HTMLButtonElement>('aside button.clear')!;
+    clear.focus();
+    clear.click();
+    await settle(h);
+    expect(txt(el(h).querySelector('aside .hint'))).toBe('Select a card to see its details.');
+    expect(focused()).toBe(tileOf(h, 1));
+  });
+
+  it('WISH-080 / H-1050 (e): phone sheet Remove of the last entry moves focus to the empty state\'s Add cards', async () => {
+    const h = await setup({ entries: 1, width: 'phone' });
+    tileOf(h, 0)!.click();
+    await settle(h);
+    document.querySelector<HTMLButtonElement>('mat-dialog-container button.remove')!.click();
+    await until(h, () => expect(focused()).toBe(el(h).querySelector('app-empty-state button.empty-add')));
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('Your wishlist is empty');
+  });
+
+  // ---- H-1056 (11), (12)
+
+  it('WISH-032 / H-1056 (11): a search that hides the selected card selects the first shown entry, not the hint', async () => {
+    const h = await setup({ entries: 3 });
+    tileOf(h, 2)!.click();
+    await settle(h);
+    expect(txt(el(h).querySelector('aside h2'))).toBe(cards[2].name);
+    await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[1].name)}`);
+    await settle(h);
+    expect(el(h).querySelector('aside .hint')).toBeNull();
+    expect(txt(el(h).querySelector('aside h2'))).toBe(cards[1].name);
+    expect(tileOf(h, 1)!.getAttribute('aria-current')).toBe('true');
+    // No match: no sidebar content (WISH-032 (b)).
+    await h.navigateByUrl('/wishlist?q=zzzz-no-such-card');
+    await settle(h);
+    expect(el(h).querySelector('aside h2')).toBeNull();
+  });
+
+  it('WISH-033 (f) / H-1056 (12): Details say "You own" once: the "You own n" lead is the section heading', async () => {
+    const h = await setup({ entries: 3 });
+    const aside = el(h).querySelector('aside')!;
+    const own = Array.from(aside.querySelectorAll('section')).find((x) => /You (own|don't own)/.test(txt(x)))!;
+    expect(txt(own.querySelector('h3'))).toMatch(/^You (own \d+( of this printing · \d+ in all)?|don't own any yet)$/);
+    expect(txt(own).match(/You own|You don't own/g)).toHaveLength(1);
+  });
+
+  // ---- H-1053
+
+  it('WISH-022 / WISH-085 / H-1053: the empty-state Add cards shares the title-row disabled look and icon gap', async () => {
+    const h = await setup({ catalogError: true });
+    const add = el(h).querySelector<HTMLButtonElement>('app-empty-state button')!;
+    expect(add.classList).toContain('empty-add');
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    const style = getComputedStyle(add);
+    expect(style.opacity).toBe('0.6');
+    expect(style.cursor).toBe('not-allowed');
+    // The title-row .button--outlined gap (jsdom does not compute `gap`, so read the page's rule).
+    const css = Array.from(document.querySelectorAll('style')).map((x) => x.textContent).join(' ');
+    expect(css).toMatch(/\.empty-add\[_ngcontent-[^\]]+\]\s*\{[^}]*gap:\s*var\(--space-2\)/);
+    TestBed.resetTestingModule();
+    const t = await setup({ entries: 2, catalogError: true });
+    const title = getComputedStyle(el(t).querySelector('button.add-cards')!);
+    expect([title.opacity, title.cursor]).toEqual(['0.6', 'not-allowed']);
   });
 });

@@ -63,7 +63,7 @@
       <button
         #emptyAdd
         type="button"
-        class="button"
+        class="button empty-add"
         aria-haspopup="dialog"
         [attr.aria-disabled]="addBlocked() ? 'true' : null"
         [attr.title]="addBlocked()"
@@ -119,7 +119,7 @@
           @if (selected(); as v) {
             <div class="sidebar-head">
               <h2 #sidebarHeading class="sidebar-title" tabindex="-1">{{ v.cardName ?? text.gone }}</h2>
-              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection()">
+              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection(v.entry.id)">
                 <app-icon name="close" />
               </button>
             </div>
