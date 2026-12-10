@@ -22,7 +22,3 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 - Follow-ups as subagents in worktrees (the app refused new sessions from an automated turn): H-1080 text-only no-match with Clear search on six hosts (Opus build and validation); H-1067 WISH-060 narrow chip (0.2.8); H-1068, H-1069 spec text (Wishlist 0.2.9, Home 0.1.3, Your Decks 0.38.2; written 0.2.6, 0.2.7 and 0.37.1 before the merge of dev, PR #189); H-1070 the flaky WISH-042 Undo test (a test race, already flaky on the base); H-1071 SPEC-005 pins (retry 1 PASS).
 - Every item passed `/validate`; ledger and lessons updated (L-020 now asks for isolated reruns on the base). Open for RJ: SYNC Open question 26 (H-1081), Wishlist Open question 24 (was 23), the 99-copies line placement vs Note H-977.
 - One PR into `dev` (code, RJ merges). PR #189 (`loop/H-1400-variant-ribbons`) also edits `wishlist-tile.ts`: expect a small conflict for whichever merges second.
-
-## 2026-12-09: First UI sweep, Wishlist (`/ui-sweep wishlist`, `loop/ui-sweep-2026-12-09`)
-
-- Run 1 tested the main checkout's stale `dev` (0a9bd54, 153 commits behind) and was redone; the skill now sweeps `origin/dev` in its own worktree. Run 2 on 758debd at 1440 and 390, both themes, reduced motion: 0 P1, 8 P2, 9 P3; of run 1's 16 findings 1 fixed, 4 changed, 10 still there. Rows H-1049 to H-1057. Report [[Sweep 2026-12-09-2]].
