@@ -6,6 +6,7 @@
  * SGP, Lightning Rush Fury spell OGN.
  */
 import { clearOverlay, openTrade, overlay, root, settle, tradeCatalog, txt, type TradeTest } from './testing/trade-harness';
+import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 
 const columns = (t: TradeTest) => Array.from(root(t.h).querySelectorAll<HTMLElement>('.column'));
 const picker = () => overlay()!.querySelector<HTMLElement>('app-trade-picker')!;
@@ -142,6 +143,24 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     (Array.from(picker().querySelectorAll<HTMLElement>('app-empty-state button')).find((b) => txt(b) === 'Clear search') as HTMLElement).click();
     await settle(t.h);
     expect(resultNames()).toEqual(['Lightning Rush', 'Storm Caller']);
+    await close(t);
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB');
+    await openPicker(t, 1);
+    for (const c of NOT_FILTERS) {
+      const bar = searchBarIn(picker());
+      bar.filters.set(c.filters);
+      bar.text.set('zzzz');
+      await settle(t.h);
+      expect(noMatchState(picker()), c.name).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search'] });
+      pressNoMatch(picker(), 'Clear search');
+      await settle(t.h);
+      expect(searchBarIn(picker()).text(), c.name).toBe('');
+      expect(searchBarIn(picker()).filters(), c.name).toEqual(c.filters);
+      expect(noMatchState(picker()).buttons, c.name).toEqual([]);
+    }
     await close(t);
   });
 });

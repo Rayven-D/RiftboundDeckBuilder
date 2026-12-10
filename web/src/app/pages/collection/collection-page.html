@@ -406,7 +406,7 @@
         <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
         <button type="button" class="button button--text" (click)="selectPlace(master)">Search Master collection</button>
       </app-empty-state>
-    } @else if (results().length === 0 && unresolved().length === 0 && (filtering() || excludedOnly())) {
+    } @else if (results().length === 0 && unresolved().length === 0 && (noMatchFiltered() || excludedOnly())) {
       <!-- SEARCH-052: with a filter, the chips stay above and Clear all keeps the typed name. -->
       <app-empty-state [heading]="noMatchFilters">
         <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>

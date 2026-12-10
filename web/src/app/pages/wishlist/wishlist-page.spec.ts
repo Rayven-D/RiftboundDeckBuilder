@@ -4,6 +4,7 @@
  * Add cards) are `e2e/wishlist.e2e.ts`.
  */
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -241,7 +242,7 @@ describe('WishlistPage (H-728)', () => {
     expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
   });
 
-  it('WISH-020 / WISH-081: a name search narrows the tiles and the count; no match shows the message with Clear all', async () => {
+  it('WISH-020 / WISH-081 (b): a name search narrows the tiles and the count; text-only no match shows the text message with Clear search', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[1].name)}`);
     await settle(h);
@@ -250,9 +251,78 @@ describe('WishlistPage (H-728)', () => {
     await h.navigateByUrl('/wishlist?q=zzzz-no-such-card');
     await settle(h);
     expect(el(h).querySelector('app-wishlist-tile')).toBeNull();
-    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match these filters.');
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz-no-such-card”.');
     expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
   });
+
+  // ---- H-1080: WISH-081 / Wishlist AC 32 (SEARCH-052): text only → Clear search; a filter on → Clear all.
+
+  const emptyButtons = (h: RouterTestingHarness) => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')).map(txt);
+  const emptyButton = (h: RouterTestingHarness, label: string) =>
+    Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')).find((b) => txt(b) === label)!;
+  const field = (h: RouterTestingHarness) => el(h).querySelector<HTMLInputElement>('app-card-search input[type="search"]')!;
+  const urlQuery = () => new URLSearchParams(TestBed.inject(Location).path().split('?')[1] ?? '');
+  const FILTERS_MSG = 'No wishlist cards match these filters.';
+
+  it('WISH-081 (b), (c) / AC 32a: ?q=zzzz shows the trimmed text message with Clear search and no Clear all; Clear search empties the box, drops q, shows every entry, focus on the field', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl(`/wishlist?q=${encodeURIComponent('  zzzz ')}`);
+    await settle(h);
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.');
+    expect(emptyButtons(h)).toEqual(['Clear search']);
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
+    emptyButton(h, 'Clear search').click();
+    await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
+    expect(field(h).value).toBe('');
+    expect(urlQuery().has('q')).toBe(false);
+    expect(document.activeElement).toBe(field(h));
+    expect(el(h).querySelector('app-empty-state')).toBeNull();
+  });
+
+  it('WISH-081 (a), (c) / AC 32b: a filter only (Not owned; every entry is owned) shows the filters message with Clear all; Clear all shows every entry, focus on the field', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl('/wishlist?owned=not-owned');
+    await settle(h);
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe(FILTERS_MSG);
+    expect(emptyButtons(h)).toEqual(['Clear all']);
+    emptyButton(h, 'Clear all').click();
+    await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
+    expect(urlQuery().has('owned')).toBe(false);
+    expect(document.activeElement).toBe(field(h));
+  });
+
+  it('WISH-081 (a) / AC 32c: text + a filter shows the filters message and Clear all; Clear all keeps the text, so the text-only state shows next', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl('/wishlist?q=zzzz&owned=not-owned');
+    await settle(h);
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe(FILTERS_MSG);
+    expect(emptyButtons(h)).toEqual(['Clear all']);
+    emptyButton(h, 'Clear all').click();
+    await until(h, () => expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.'));
+    expect(field(h).value).toBe('zzzz');
+    expect(emptyButtons(h)).toEqual(['Clear search']);
+    expect(document.activeElement).toBe(field(h));
+    // A name that matches + a filter it fails: the same filters message; Clear all brings the card back.
+    await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[0].name)}&set=GNB`);
+    await settle(h);
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe(FILTERS_MSG);
+    emptyButton(h, 'Clear all').click();
+    await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(1));
+    expect(field(h).value).toBe(cards[0].name);
+  });
+
+  it('WISH-081 (b) / AC 32d / SEARCH-052 (c): text with only Include rules text on is the text state; after Clear search the toggle is still on', async () => {
+    const h = await setup({ entries: 3 });
+    await h.navigateByUrl('/wishlist?q=zzzz&rules=1');
+    await settle(h);
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.');
+    expect(emptyButtons(h)).toEqual(['Clear search']);
+    emptyButton(h, 'Clear search').click();
+    await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
+    expect(urlQuery().get('rules')).toBe('1');
+    expect(urlQuery().has('q')).toBe(false);
+  });
+
 
   it('WISH-006: ?sort=name orders by card name; an unknown sort falls back to Recently added', async () => {
     const h = await setup({ entries: 3 });
