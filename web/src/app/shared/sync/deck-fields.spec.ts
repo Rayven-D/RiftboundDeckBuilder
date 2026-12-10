@@ -27,3 +27,12 @@ describe('deck document fields (SYNC-018 (a), H-711)', () => {
     expect(validDeck(ID, { ...manual, format: 'sealed' })).toBe(false);
   });
 });
+
+describe('SPEC-006 0.32 DECK-076 legacy sourceFormat tts (H-1164)', () => {
+  it('DECK-076: a deck stored with sourceFormat tts before the withdrawal passes the pull check and round-trips unchanged', () => {
+    const legacy = deckToDoc({ ...makeDeck(ID, 'Old TTS deck', { main: [['Gust', 3]] }), sourceFormat: 'tts' });
+    expect(validDeck(ID, legacy)).toBe(true);
+    expect(deckFromDoc(ID, legacy).sourceFormat).toBe('tts');
+    expect(validDeck(ID, { ...legacy, sourceFormat: 'built' })).toBe(false);
+  });
+});

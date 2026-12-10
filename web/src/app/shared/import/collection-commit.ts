@@ -182,18 +182,42 @@ export function printingLookup(
 
 /**
  * CARD-036 for an entry's printing hint: IMP-033 tries the other signed spelling (`s` / `*`) when no printing has the
- * first.
+ * first; IMP-067 (SPEC-003 0.27) does the same for a text code (`S` ↔ `*`), looks `-STAR` up as `*`, and looks every
+ * suffix word up without the word (it is not part of the number).
  */
 export function lookupHint(
   lookup: (setCode: string, collectorNumber: string) => PrintingLookup,
   hint: PrintingHint,
 ): PrintingLookup {
-  let found = lookup(hint.setCode, hint.collectorNumber);
-  if (hint.altCollectorNumber && found.status === 'found' && found.variantUnmapped) {
-    const alt = lookup(hint.setCode, hint.altCollectorNumber);
+  const number = hint.suffixWord === 'star' ? withSuffix(hint.collectorNumber, '*') : hint.collectorNumber;
+  let found = lookup(hint.setCode, number);
+  const altNumber = hint.altCollectorNumber ?? signedAlternative(number);
+  if (altNumber && found.status === 'found' && found.variantUnmapped) {
+    const alt = lookup(hint.setCode, altNumber);
     if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
   }
   return found;
+}
+
+/** IMP-067 (1): `-p`, `-Nexus`, `-Worlds` name a promo the card data doesn't have. */
+export function isPromo(hint: PrintingHint | null): boolean {
+  return hint?.suffixWord === 'p' || hint?.suffixWord === 'nexus' || hint?.suffixWord === 'worlds';
+}
+
+/** The number with its trailing variant letters (before a fraction's `/`, else at the end) replaced by `suffix`. */
+function withSuffix(collectorNumber: string, suffix: string): string {
+  const n = collectorNumber.replace(/\s*\/\s*/gu, '/');
+  const fraction = /^(\d+)[A-Za-z*]*(\/\d+)$/u.exec(n);
+  if (fraction) return `${fraction[1]}${suffix}${fraction[2]}`;
+  return n.replace(/[A-Za-z*]*$/u, suffix);
+}
+
+/** IMP-067 (2): a signed hint `S` is tried as `*`, and `*` as `S`; null for any other number. */
+function signedAlternative(collectorNumber: string): string | null {
+  const suffix = collectorKey(collectorNumber.replace(/\s*\/\s*/gu, '/')).suffix;
+  if (suffix === 'S') return withSuffix(collectorNumber, '*');
+  if (suffix === '*') return withSuffix(collectorNumber, 'S');
+  return null;
 }
 
 const quoted = (s: string) => `"${s}"`;
@@ -220,6 +244,8 @@ export const PICK_TEXT = {
   unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-069 (b) (spec wording). */
   unknownCode: (code: string) => `${code} isn't in the card data. Add the card name or fix the code.`,
+  /** IMP-067 (1) promo suffix word (SPEC-003 0.27 wording, default, proposed). */
+  promo: (code: string, card: string) => `${code} is a promo the card data doesn't have, so it was added as ${card} with no printing.`,
 } as const;
 
 /** IMP-025 (exact and article, CARD-034), IMP-026…030, IMP-067…069 and IMP-047 / IMP-048 merge. */
@@ -228,7 +254,9 @@ export function resolveCollectionImport(
   catalog: CollectionCatalogView,
 ): ResolvedCollectionImport {
   const lookup = printingLookup(catalog);
-  const byName = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
+  const aliases = legendAliases(Object.values(catalog.cards));
+  const byName = nameLookup(Object.keys(catalog.cards), aliases);
+  const byAlias = nameLookup([], aliases);
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
   const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
   const leftOut: ReviewLine[] = [];
@@ -324,28 +352,41 @@ export function resolveCollectionImport(
     }
     const code = e.printing.text;
     const found = lookupHint(lookup, e.printing);
-    if (found.status === 'found' && found.variantUnmapped) note(e, 'VARIANT_UNMAPPED', PICK_TEXT.variantUnmapped(code));
+    // IMP-067 (1) (SPEC-003 0.27): a promo suffix word gives the card only, never a printing.
+    const promo = isPromo(e.printing);
     if (found.status === 'found') {
-      if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId, 'printing');
-      const named = exact(e.name);
+      const printingId = promo ? null : found.printingId;
+      if (found.variantUnmapped && !promo) note(e, 'VARIANT_UNMAPPED', PICK_TEXT.variantUnmapped(code));
+      // IMP-068 (a): the name is the code's card, or finds it through the CARD-039 Legend alias (0.27).
+      const alias = e.name ? byAlias(e.name) : null;
+      const aliasCards = alias?.status === 'found' ? [alias.cardKey] : alias?.status === 'ambiguous' ? alias.cardKeys : [];
+      if (!e.name || nameKey(e.name) === found.cardKey || aliasCards.includes(found.cardKey)) {
+        if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(found.cardKey)));
+        return add(found.cardKey, e.quantity, printingId, 'printing');
+      }
+      const named = exact(e.name) ?? (aliasCards.length === 1 ? aliasCards[0] : null);
       if (named) {
         // IMP-068 (b): the user picks the code's card (its printing) or the name's card; nothing counts until then.
         return void ask(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.mismatch(code, nameOf(found.cardKey), nameOf(named)), [
-          exactChoice(found.cardKey, found.printingId),
+          exactChoice(found.cardKey, printingId),
           exactChoice(named),
         ]);
       }
-      // IMP-068 (c): the code's card, with a warning.
+      // IMP-068 (c): the code's card, with a warning (a promo lists both warnings).
+      if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(found.cardKey)));
       note(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name));
-      return add(found.cardKey, e.quantity, found.printingId, 'printing');
+      return add(found.cardKey, e.quantity, printingId, 'printing');
     }
     if (found.status === 'ambiguous') {
       // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
       const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
-      if (named) return add(named.cardKey, e.quantity, named.printingId, 'printing');
+      if (named) {
+        if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(named.cardKey)));
+        return add(named.cardKey, e.quantity, promo ? null : named.printingId, 'printing');
+      }
       const all = [...found.choices]
         .sort((a, b) => nameOf(a.cardKey).localeCompare(nameOf(b.cardKey)))
-        .map((c) => exactChoice(c.cardKey, c.printingId));
+        .map((c) => exactChoice(c.cardKey, promo ? null : c.printingId));
       return void ask(e, 'AMBIGUOUS_PRINTING', PICK_TEXT.ambiguousCode(code), all);
     }
     // IMP-069

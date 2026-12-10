@@ -93,17 +93,17 @@ describe('SPEC-006 printing codes on F1 (H-057; DECK-015, DECK-041, DECK-096)', 
   });
 });
 
-describe('SPEC-006 entries by cardKey (AC 22, DECK-096)', () => {
+describe('SPEC-006 0.32 entries by cardKey (AC 22, DECK-096)', () => {
   // AC 22 names `2 OGN-265`, live a Legend (Herald of the Arcane), not a unit; the unit Mega-Mech `OGN-088` stands in (H-1158).
   const withUnit = () => fixtureF1({ megamech: ['OGN-088/298'] });
 
-  it('AC 22 / DECK-096: "2 OGN-088" (a unit printing) is stored as a DeckCard with only cardKey, name and qty 2', () => {
+  it('SPEC-006 0.32 AC 22 / DECK-096: "2 OGN-088" (Mega-Mech, a unit printing OGN-088/298) is stored as a DeckCard with only cardKey, name and qty 2', () => {
     const r = review(prep('2 OGN-088', withUnit()), { legend: 'empty' });
     expect(r.draft.main).toEqual([{ cardKey: 'megamech', name: 'Mega-Mech', qty: 2 }]);
     expect(Object.keys(r.draft.main[0]).sort()).toEqual(['cardKey', 'name', 'qty']);
   });
 
-  it('AC 22 / DECK-096: the deck takes no collection or tags input, so changing them cannot change it; the same text gives byte-identical cards', () => {
+  it('SPEC-006 0.32 AC 22 / DECK-096: the deck takes no collection or tags input, so changing them cannot change it; the same text gives byte-identical cards', () => {
     const a = JSON.stringify(review(prep('2 OGN-088', withUnit()), { legend: 'empty' }).draft.main);
     const b = JSON.stringify(review(prep('2 OGN-088', withUnit()), { legend: 'empty' }).draft.main);
     expect(a).toBe(b);
@@ -143,5 +143,62 @@ describe('SPEC-006 deck codes on F1 (H-047; DECK-012, DECK-039, DECK-041, DECK-0
     expect(open.attention.map((l) => l.attention?.code)).toEqual(['UNKNOWN_SET_INDEX']);
     expect(open.canSave).toBe(false);
     expect(review(p, { legend: 'empty', removed: new Set([open.attention[0].id]) }).canSave).toBe(true);
+  });
+});
+
+describe('SPEC-006 0.32 DECK-015 with SPEC-003 0.27 (H-1163, H-1164)', () => {
+  it('SPEC-003 AC 71 (Import deck) / DECK-015 / IMP-068 (a): "Legend: 1 Kennen, Heart of the Tempest VEN-155" resolves to Heart of the Tempest with no note', () => {
+    const p = prep('Legend: 1 Kennen, Heart of the Tempest VEN-155');
+    expect(p.lines.map((l) => [l.card?.cardKey, l.attention, l.note])).toEqual([['heart of the tempest', null, null]]);
+    const r = review(p);
+    expect(r.draft.legend?.cardKey).toBe('heart of the tempest');
+    expect(r.notes).toEqual([]);
+    expect(r.attention).toEqual([]);
+    const bare = prep('1 Kennen, Heart of the Tempest VEN-155');
+    expect(bare.lines.map((l) => [l.card?.cardKey, l.attention, l.note])).toEqual([['heart of the tempest', null, null]]);
+  });
+
+  it("SPEC-003 AC 71 (Import deck) / IMP-068 (b), (c): a Legend alias beside another card's code is PRINTING_NAME_MISMATCH; a misspelt alias keeps the code's card with the note", () => {
+    const b = prep('1 Kennen, Storm of Shuriken VEN-155');
+    expect(b.lines[0].attention?.code).toBe('PRINTING_NAME_MISMATCH');
+    const viaAlias = prep('1 Kennen, Heart of the Tempest VEN-113');
+    expect(viaAlias.lines[0].attention?.code).toBe('PRINTING_NAME_MISMATCH');
+    expect(viaAlias.lines[0].choices.map((c) => c.cardKey)).toEqual(['kennen storm of shuriken', 'heart of the tempest']);
+    const c = prep('1 Kenen, Heart of the Tempest VEN-155');
+    expect(c.lines[0]).toMatchObject({ attention: null, noteKind: 'codeUsed' });
+    expect(c.lines[0].card?.cardKey).toBe('heart of the tempest');
+  });
+
+  it('DECK-015 v0.32 / IMP-067 (1): a promo code (OGN-169-p) gives Gust with the promo note, which does not block Save', () => {
+    const r = review(prep('Main Deck:\n3 Gust OGN-169-p'), { legend: 'empty', champion: 'empty' });
+    expect(qtyOf(r.draft.main, 'gust')).toBe(3);
+    expect(r.attention).toEqual([]);
+    expect(r.notes.map((n) => n.message)).toEqual(["OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing."]);
+    expect(r.blockers.unresolvedLines).toBe(0);
+  });
+
+  it('DECK-015 v0.32 / IMP-064 (f): -Foil and -STAR codes resolve with no note; a code-only unknown promo blocks as UNKNOWN_PRINTING', () => {
+    const p = prep('1 OGN-007a-Foil\n1 VEN-197-STAR\n1 OGN-999-p');
+    expect(p.lines.map((l) => [l.card?.cardKey ?? null, l.note, l.attention?.code ?? null])).toEqual([
+      ['fury rune', null, null],
+      ['heart of the tempest', null, null],
+      [null, null, 'UNKNOWN_PRINTING'],
+    ]);
+  });
+});
+
+describe('SPEC-006 0.32 DECK-076 legacy sourceFormat tts (H-1164)', () => {
+  it('DECK-076: no import writes tts: detected and forced formats give riot-text, plain-text, piltover-code or csv only', () => {
+    const formats = new Set<string>([
+      prep('Main Deck:\n3 Gust').sourceFormat,
+      prep('3 Gust').sourceFormat,
+      prep(README_DECK_CODE).sourceFormat,
+      prepareDeckImport(parseCardText('3 Gust', { deck: true, upload: { fileName: 'deck.csv', fileType: 'csv' } }), ['3 Gust'], fixtureF1()).sourceFormat,
+      ...(['plain-text', 'riot-text', 'piltover-code'] as const).map(
+        (format) => prepareDeckImport(parseCardText('3 Gust', { deck: true, format }), ['3 Gust'], fixtureF1()).sourceFormat,
+      ),
+    ]);
+    expect([...formats].sort()).toEqual(['csv', 'piltover-code', 'plain-text', 'riot-text']);
+    expect(formats.has('tts')).toBe(false);
   });
 });

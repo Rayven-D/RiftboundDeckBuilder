@@ -236,6 +236,11 @@ describe('SYNC-112 field validation', () => {
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ format: 'sealed' })));
   });
 
+  it('SPEC-006 0.32 DECK-076 (H-1164) a deck stored with the legacy sourceFormat tts still syncs', async () => {
+    const a = db('uA');
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ sourceFormat: 'tts' })));
+  });
+
   it('SYNC-112 (H-711) a cardsEditedAt that is not a timestamp, or an unknown sourceFormat, is denied', async () => {
     const a = db('uA');
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ cardsEditedAt: '2026-11-29T10:00:00.000Z' })));

@@ -1039,7 +1039,8 @@ Not an endpoint. Pure, no catalog in the parser.
   line one base32 token that decodes) → `riot-text` (a section label) → `plain-text`. `FORMAT_LABELS`: Plain text,
   Section list, Deck code, CSV or Excel rows; `OVERRIDE_FORMATS` = `plain-text`, `riot-text`, `piltover-code` (the Change
   menu, IMP-013). `formatReason` (IMP-012): "the input is a deck code (version <n>)", "<n> lines are deck codes", "found
-  section label <Label> on line <n>", "no section labels found", "uploaded file <name>", and with `format` set = the
+  section label <Label> on line <n>", "no section labels found", "uploaded file <name>" ("uploaded file <name>, read by
+  its column names" when `upload.exportShape` is set, SPEC-003 0.27 IMP-046 (f)), and with `format` set = the
   user's choice (IMP-013): `formatDetected: false`, "you chose <label>". `deck: true` = SPEC-006 (DECK-012: more than one
   code → input-level `MULTIPLE_DECKS`, no entries). IMP-014: info `FORMAT_AMBIGUOUS` (severity `'info'`, line 0; not
   counted in `summary.errors`) when there is no section label and the whole input is one base32 word of 16+ letters that
@@ -1049,7 +1050,12 @@ Not an endpoint. Pure, no catalog in the parser.
   `OVERRIDE_FORMATS` (`menuitemradio`, current one checked); a choice re-parses with `parseCardText(text, { format })`,
   stays while the text is edited, and is cleared by an empty box or a loaded file.
 - `ParsedEntry` adds `inputName?` (absent for a code-only line or deck-code card; `name` stays, `''` there) and `token?`
-  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033). `ParseIssue`
+  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033) and (SPEC-003
+  0.27, H-1163) `suffixWord?: 'p' | 'nexus' | 'worlds' | 'star' | 'foil'` (IMP-064 (f): a `-p`, `-Nexus`, `-Worlds`,
+  `-STAR` or `-Foil` right after the code, any case; `text` keeps it, `collectorNumber` does not). `UploadInfo` adds
+  `exportShape?: 'A' | 'B' | 'C'` (IMP-046 (a): the collection-export title row `readImportFile` recognised; its rows
+  become `<count> <name> <code>` lines, counts summed for B and C; `rowsToImport(rows) → { text, exportShape? }`,
+  `rowsToText` = its `text`). `ParseIssue`
   adds `token?`; new codes `UNKNOWN_SET_INDEX` (error per card group, others import), `DECK_CODE_INVALID` (forced
   piltover-code), `MULTIPLE_DECKS`, `FORMAT_AMBIGUOUS`.
 - Deck codes (`import-formats.ts` `decodeDeckCode(code) → { version, groups[{ index, part: main|sideboard|legends, count,
@@ -1057,7 +1063,11 @@ Not an endpoint. Pure, no catalog in the parser.
   left over). Each card → code-only entry `SET-NUMBERletter`, quantity = group count, `token` = group index; sideboard →
   section `sideboard`, main and V6 legends → unsectioned (DECK-039); the chosen champion is not counted (it points at a
   main-deck card).
-- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling); `VARIANT_UNMAPPED` text "<code> isn't
+- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling; SPEC-003 0.27: `-STAR` looked up as
+  `*`, a text code's `S` and `*` tried for each other, every suffix word left out of the lookup); `isPromo(hint)` (`-p`,
+  `-Nexus`, `-Worlds`): card only, no `printingId`, warning `UNKNOWN_PRINTING` "<code> is a promo the card data doesn't
+  have, so it was added as <card> with no printing." (Deck Import: note kind `promo`, not blocking); IMP-068 (a)/(b)
+  also match a name through the CARD-039 Legend alias; `VARIANT_UNMAPPED` text "<code> isn't
   in the card data, so the closest printing was used." (IMP-067, H-1151; same in Deck Import);
   `ReviewLine` adds `code?` and `token?`; `ResolvedCollectionImport.lines: ResolvedLine[]` = SPEC-003 `ParsedLine` after
   resolution `{ line, token?, quantity, inputName?, printing (null after the exact-name guard), status: resolved |
