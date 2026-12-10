@@ -473,15 +473,44 @@ export class WishlistPage {
 
   /** Focus returns to the tile, or the first tile when it left; with no tiles left, H-1050 (e): the next control. */
   private focusTile(entryId: string): void {
-    afterNextRender(
+    this.focusWhen(
+      () => this.phase() !== 'loading',
       () => {
         const tiles = this.tiles();
         const tile = tiles.find((t) => t.view().entry.id === entryId) ?? tiles[0];
         if (tile) tile.focus();
         else this.focusFallback();
       },
-      { injector: this.injector },
     );
+  }
+
+  /**
+   * H-1050 / H-1066: focus after the page has caught up. `ready` says the data shows the change (the reload runs on
+   * a later frame); once it has held for two frames (so the view has rendered it), `focus` runs once, and again while
+   * focus is still on `<body>` (a re-render or a closing sheet can drop it), for up to about 2 s.
+   */
+  private focusWhen(ready: () => boolean, focus: () => void): void {
+    const frame = (fn: () => void) =>
+      typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16);
+    const lost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+    let readyFrames = 0;
+    let held = 0;
+    let focused = false;
+    let left = 120;
+    const step = () => {
+      if (this.destroyed || left-- <= 0) return;
+      if (readyFrames < 2) {
+        readyFrames = ready() ? readyFrames + 1 : 0;
+      } else if (!focused || lost()) {
+        focused = true;
+        held = 0;
+        focus();
+      } else if (++held >= 10) {
+        return;
+      }
+      frame(step);
+    };
+    frame(step);
   }
 
   /**
@@ -507,12 +536,6 @@ export class WishlistPage {
     }
   }
 
-  /** Reload now (not on the next frame) and focus the entry after the render (H-1050 (a), (b)). */
-  private async focusEntryAfterLoad(entryId: string | null): Promise<void> {
-    await this.load(false);
-    if (this.destroyed) return;
-    afterNextRender(() => this.focusEntry(entryId), { injector: this.injector });
-  }
 
   protected setWant(id: string, n: number): void {
     void this.wishlist.setWant(id, n).then((ok) => !ok && this.unavailable());
@@ -546,7 +569,11 @@ export class WishlistPage {
       this.removedHere.delete(id);
       return this.unavailable();
     }
-    if (fromSidebar) void this.focusEntryAfterLoad(next);
+    if (fromSidebar) {
+      // Move focus off the Remove button now (it leaves with the entry), then settle it once the page shows the change.
+      this.focusEntry(next);
+      this.focusWhen(() => !this.byId().has(id), () => this.focusEntry(next));
+    }
     const notice = this.snackBar.open(removedNotice(entryName(v)), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     notice.onAction().subscribe(() => {
       void this.wishlist.undo(undo).then(async (r) => {
@@ -554,10 +581,14 @@ export class WishlistPage {
         else if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
         // H-1050 (b): the Undo button leaves with the notice: focus goes to the restored tile (selected again in the
         // sidebar when it was selected before the Remove, *default, proposed*).
-        await this.load(false);
         if (this.destroyed) return;
-        if (wasSelected && this.isDesktop() && this.selectedId() === null && this.byId().has(id)) this.selectedId.set(id);
-        afterNextRender(() => this.focusEntry(id), { injector: this.injector });
+        this.focusWhen(
+          () => r === 'unavailable' || this.byId().has(id),
+          () => {
+            if (wasSelected && this.isDesktop() && this.selectedId() === null && this.byId().has(id)) this.selectedId.set(id);
+            this.focusEntry(id);
+          },
+        );
       });
     });
   }

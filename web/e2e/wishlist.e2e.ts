@@ -10,11 +10,13 @@ import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 
 let empty: Seed;
 let three: Seed;
+let one: Seed;
 const cards = Object.values(generateLargeSample(5000).catalog.cards);
 
 test.beforeAll(async () => {
   empty = await buildSeed();
   three = await buildSeed({ wishlist: 3 });
+  one = await buildSeed({ wishlist: 1 });
 });
 
 function watchErrors(page: Page): string[] {
@@ -304,6 +306,38 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
     expect(m.ellipsis).toBe('ellipsis');
     expect(m.height).toBeLessThanOrEqual(26);
     await page.screenshot({ path: `test-results/h1052-${width}.png` });
+  }
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('WISH-080 / WISH-042 / H-1050 (e), H-1066: removing the last entry (1440 sidebar, 390 sheet) puts focus on the empty-state Add cards, not <body>', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  const emptyAdd = page.locator('app-empty-state button.empty-add');
+  const activeTag = () => page.evaluate(() => document.activeElement?.tagName);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await seedStorage(page, one);
+    await page.goto('/wishlist');
+    await expect(tiles(page)).toHaveCount(1);
+    if (width === 1440) {
+      const remove = page.getByRole('complementary', { name: 'Card details' }).getByRole('button', { name: 'Remove from wishlist' });
+      await remove.focus();
+      await page.keyboard.press('Enter');
+    } else {
+      await tiles(page).first().click();
+      const pane = page.locator('.card-sheet-panel');
+      await expect(pane).toBeVisible();
+      await pane.getByRole('button', { name: 'Remove from wishlist' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(pane).toHaveCount(0);
+    }
+    await expect(emptyAdd).toBeVisible();
+    await expect(emptyAdd, `focus at ${width}`).toBeFocused();
+    // It stays there (nothing re-renders it away or hands focus back to <body>).
+    await page.waitForTimeout(1500);
+    await expect(emptyAdd).toBeFocused();
+    expect(await activeTag()).toBe('BUTTON');
   }
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
