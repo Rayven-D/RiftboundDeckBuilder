@@ -1,17 +1,18 @@
 ---
 tags: [loop, testing, collection]
-updated: 2026-11-25
+updated: 2026-12-10
 ---
 # Collection Test Data
 
 How to fill the Collection page with **injected sample cards**, in the browser and in unit tests.
-Use this for any review, validation or screenshot of `/collection` (and the deck engine) until
-real card data exists (H-020) and the Import page saves a collection. All sample data is
-invented. Built in H-086, fixes H-095, runes-as-cards H-098.
+Use this for any review, validation or screenshot of `/collection` (and the deck engine). The card
+data is the live Riot snapshot `data/cards.json` bundled with the build ([[ADR-0013 Card Data Snapshot]];
+no `/api` call); the owned counts, decks and locks the samples write are invented. Built in H-086,
+fixes H-095, runes-as-cards H-098, moved to the bundled snapshot H-946 (2026-12-10).
 
 > **Real-browser tests (H-431, H-440):** `cd web; npm run e2e` builds the Large set in Node and injects it, with no sign-in and Firebase blocked. How and why: [[Browser Tests]].
 
-> **On live (H-204, [[Test Data]] SPEC-013, build H-205):** signed-in testers get Small (150) and Large (5,000) generated sets from the Collection page, synced to their account and removable; the fixture sample stays dev-only (needs `/api`). The section below is the **dev-only** `/styleguide` tool.
+> **On live (H-204, [[Test Data]] SPEC-013, build H-205):** signed-in testers get Small (150) and Large (5,000) generated sets from the Collection page, synced to their account and removable; the fixture sample stays dev-only. The section below is the **dev-only** `/styleguide` tool.
 
 ## On live: Load test data (H-205)
 Signed in, on an empty **Collection**: **Load test data** under "Add to your collection" → Small (150) or Large
@@ -46,20 +47,21 @@ Rules: `web/rules-tests/test-data.test.ts` shows the Large load (generator outpu
 accepted for the owner under the unchanged `firestore.rules`, and refused for another user.
 
 ## In the browser (dev build only)
-1. **Card data:** `services/` serves the fixture. Run `npm run ingest:fixture` once (writes
-   `data/cards.json` from `data/samples/fixture/riot-contents.fixture.json`), then `npm run dev`
-   (port 3000).
-2. **App:** `web/` → `npm start` (port 4200; `/api` is proxied to :3000).
-   `.claude/launch.json` has both as `services` and `web` (start `services` first).
+1. **Card data:** nothing to start. `CardData` reads the committed snapshot `data/cards.json`
+   (live Riot data of 2026-12-07: 1,108 cards, 1,415 printings), bundled with the build as a lazy chunk;
+   the ban list and formats (`data/banlist.json`, `data/formats.json`) are bundled the same way. The
+   services API (`npm run dev`, port 3000) is **not** needed for the Collection page.
+2. **App:** `web/` → `npm start` (port 4200). `.claude/launch.json` has it as `web`. Stop the server when you are done.
 3. Open **`/styleguide`** → section **"Sample collection (dev builds only)"**:
 
-| Button | What it writes | Needs the API? |
-|---|---|---|
-| **Load fixture sample** | `sampleOverCatalog(fixture)`: most printings owned with varied counts, unassigned copies, one missing printing, one unresolved card, **two locked decks (one short)** and one unlocked deck. Shows "123 copies of 46 cards" (2026-11-24). | Yes |
-| **Load 5,000 generated entries** | `generateLargeSample(5000)`: a generated catalog (⌈5000/3⌉ cards × 3 printings), 5,000 tiles, two locked decks and one unlocked. Sets `rift.dev.sample = large`, so `CardData` uses the generated catalog instead of `/api`. | No |
-| **Clear sample data** | Asks first. Clears the collection, locks and printing codes, and deletes **only** the decks the sample wrote (ids in `rift.dev.sampleDecks`). Decks you added yourself stay. | No |
+| Button | What it writes |
+|---|---|
+| **Load fixture sample** | `sampleOverCatalog(catalog)` over the bundled live snapshot: about six of every seven cards owned, every printing of an owned card with varied counts, unassigned copies, one missing printing, one unresolved card, **two locked decks (one short)** and one unlocked deck. (The styleguide text still says it needs the services API; it doesn't since ADR-0013.) |
+| **Load 5,000 generated entries** | `generateLargeSample(5000)`: a generated catalog (⌈5000/3⌉ cards × 3 printings, placeholder art from `web/public/fixture-cards/`), 5,000 tiles, two locked decks and one unlocked. Sets `rift.dev.sample = large`, so `CardData` uses the generated catalog instead of the snapshot. |
+| **Clear sample data** | Asks first. Clears the collection, locks and printing codes, and deletes **only** the decks the sample wrote (ids in `rift.dev.sampleDecks`). Decks you added yourself stay. |
 
-4. Open **`/collection`**.
+4. Open **`/collection`**. Its last line reads "Card data as of December 7, 2026" (COLL-124) over the snapshot;
+   the generated catalog has no date, so the line is left out there.
 
 **Both Load buttons replace this browser's collection, decks and locks** after a `confirm()`.
 In an automated browser (Playwright, the browser pane), check `localStorage` is empty or
@@ -70,10 +72,10 @@ Never load samples into a browser profile that holds real data.
 `rift.printingCodes`, `rift.deck.<id>`, plus the dev keys `rift.dev.sample` and
 `rift.dev.sampleDecks`.
 
-**Expected, not bugs:** the notice "The ban list couldn't load, so ban status is unknown." shows
-on every visit: `CardData.loadBans()` returns null until a ban-list source exists. On the live
-site, `/collection` shows "Card data couldn't load" because `/api` has no production host
-(ADR-0004).
+**Expected, not bugs:** with the generated catalog the cards are invented, so names, art and ban labels
+don't match real cards. The fixture under `data/samples/fixture/` (36 real printings in the live shape) is for
+the `services/` ingest tests (`npm run ingest:fixture` writes to `data/samples/fixture/out/`, never to
+`data/cards.json`); the web app does not read it.
 
 ## In unit tests
 - `web/src/app/shared/collection/sample-data.ts`: `generateLargeSample(n)` (catalog,
@@ -82,7 +84,15 @@ site, `/collection` shows "Card data couldn't load" because `/api` has no produc
 - `web/src/app/pages/collection/collection-page.spec.ts` `setup(url, options)`: an in-memory
   `MemoryBackend` + `createBrowserStores`, seeds the sample through `stores.raw`, and stubs
   `CardData` (`loadCatalog`, `reload`, `loadBans`). Options exercise the failure states:
-  `catalogError`, `corruptCollection`, `corruptLocks`, `decksError`, `bans`.
+  `catalogError`, `catalogPending` (never loads), `corruptCollection`, `corruptLocks`, `decksError`, `bans`,
+  and `catalogVersion` (COLL-124's date).
+- Real card data in a unit test: import the committed `data/cards.json` and build the view with
+  `catalogFromSnapshot` (`core/cards/card-snapshot.ts`), as `core/legality/legality.spec.ts` (LEGAL-019a) and
+  `core/cards/keywords.spec.ts` do; the specs must not depend on a stubbed `CARD_SNAPSHOT` for this.
+- SPEC-003 fixture F1 (live ids): `web/src/app/shared/import/testing/fixture-f1.ts` `fixtureF1(extra?)` cuts the
+  F1 printings (Fury Rune `OGN-007/298`, Heart of the Tempest `VEN-197/166`, …) and the invented `Ion Arc 2` from
+  the committed snapshot; `F1_EXTRA` adds `VEN-SP1/006`, `RAD-R02a`, `SFD-T01`. Used by
+  `shared/import/collection-import-f1.spec.ts`.
 - `web/src/app/pages/styleguide/collection-samples.ts`: the tiny `SGP` "Preview" catalog behind
   the styleguide tiles and dialog samples (Storm Caller, Iron Warden, Hextech Ray, Lonely
   Lantern, Calm Rune). Calm Rune sits in a locked and an unlocked deck (runes are cards, H-098).

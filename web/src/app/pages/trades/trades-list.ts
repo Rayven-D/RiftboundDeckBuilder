@@ -3,8 +3,9 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom, map } from 'rxjs';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
@@ -44,6 +45,10 @@ interface TradeListRow {
  * for friends" (View, Cancel trade) come from the TRADE-110 listener (`TradesService.open`); "History" is read once
  * each time the tab opens (newest `closedAt` first, 20 at a time, **Show older trades**). Empty groups are left out;
  * all empty shows "No trades yet".
+ *
+ * TRADE-111 v0.1.13 (H-1125): `?with=<uid>` limits the three groups to that friend's trades (a client-side filter of the
+ * rows already loaded), under "Showing trades with {friend}" and **Show all trades**; an unknown or removed uid shows the
+ * unfiltered tab. The tab count and the badge are unchanged.
  */
 @Component({
   selector: 'app-trades-list',
@@ -69,12 +74,34 @@ export class TradesList {
   protected readonly busy = signal<string | null>(null);
   protected readonly rowError = signal<{ id: string; text: string } | null>(null);
 
-  protected readonly waitingForYou = computed(() => this.trades.awaitingMe().map((t) => this.row(t)));
-  protected readonly waitingForFriends = computed(() => this.trades.awaitingFriends().map((t) => this.row(t)));
+  private readonly withParam = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((q) => q.get('with'))), {
+    initialValue: null,
+  });
+  /**
+   * TRADE-111 filter: the friend named by `?with=`, while they are a friend (an unknown or removed uid shows the
+   * unfiltered tab). Before the friends list has loaded the uid is trusted, so the tab doesn't flash unfiltered.
+   */
+  protected readonly filter = computed<{ uid: string; name: string } | null>(() => {
+    const uid = this.withParam();
+    if (!uid) return null;
+    const friend = this.friends.friends().find((f) => f.uid === uid);
+    if (friend) return { uid, name: friend.username };
+    if (this.friends.listLoaded()) return null;
+    const me = this.trades.me() ?? '';
+    const known = [...this.trades.open(), ...this.historyRows()].find((t) => friendOf(t, me) === uid);
+    return known ? { uid, name: friendName(known, me) } : null;
+  });
+  private readonly shown = (t: TradeRow): boolean => {
+    const f = this.filter();
+    return !f || friendOf(t, this.trades.me() ?? '') === f.uid;
+  };
+
+  protected readonly waitingForYou = computed(() => this.trades.awaitingMe().filter(this.shown).map((t) => this.row(t)));
+  protected readonly waitingForFriends = computed(() => this.trades.awaitingFriends().filter(this.shown).map((t) => this.row(t)));
   protected readonly history = computed(() => {
     const open = new Set(this.trades.open().map((t) => t.id));
     return this.historyRows()
-      .filter((t) => !open.has(t.id))
+      .filter((t) => !open.has(t.id) && this.shown(t))
       .map((t) => this.row(t));
   });
   protected readonly loading = computed(() => !this.trades.loaded() && !this.trades.loadFailed());

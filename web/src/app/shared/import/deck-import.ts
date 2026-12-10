@@ -18,7 +18,7 @@
 import { type NameLookupResult, legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import { banStatus } from '../../core/decks/ban-status';
 import { verdictLabel } from '../../core/decks/deck-ownership-view';
-import { evaluateLegality, legalityCatalog, toDeckInput } from '../../core/legality/evaluate';
+import { evaluateLegality, legalityCatalog, resolverFor, toDeckInput } from '../../core/legality/evaluate';
 import type { LegalityData, LegalityResult, NotEvaluatedItem } from '../../core/legality/types';
 import { BAN_LINE_TEXT, RULE_CHECK_TEXT, ZONE_LABEL } from '../deck-detail/detail-view';
 import type { CardCategory, CollectionCatalogView, PlayableCard } from '../../core/decks/types';
@@ -839,12 +839,14 @@ export function reviewLegality(
   for (const r of result.rules) for (const i of r.notEvaluatedItems ?? []) if (!itemsByText.has(i.text)) itemsByText.set(i.text, i);
   const notCheckedItems = [...itemsByText.values()];
   const banned: ReviewLegality['banned'][number][] = [];
+  const resolve = resolverFor(legalityCatalog(catalog));
+  const banKey = (n: string) => resolve(n) ?? nameKey(n);
   const seen = new Set<string>();
   for (const { zone, card } of cards) {
     const key = `${zone}|${card.cardKey}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const b = banStatus(data.bans, card.cardKey, 'standard', 'global', asOf);
+    const b = banStatus(data.bans, card.cardKey, 'standard', 'global', asOf, banKey);
     if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(card.name, b.bannedSince), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: false });
     if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(card.name, b.effective), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: true });
   }

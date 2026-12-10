@@ -18,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { FriendsBadge } from '../../core/friends/friends-badge';
 import { FriendsService, type RowActionResult } from '../../core/friends/friends.service';
 import { SyncService } from '../../core/sync/sync.service';
+import { TradesService } from '../../core/trades/trades.service';
 import { usernameInitial } from '../../shared/account/username';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
@@ -25,6 +26,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT, type FriendRequestRow, type FriendRow } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { friendOf } from '../../shared/trades/trade-screen';
 import { TradesList } from '../trades/trades-list';
 import { AddFriendDialog, type AddFriendDialogData } from './add-friend-dialog';
 
@@ -65,6 +67,7 @@ export class FriendsPage {
   protected readonly friendsSvc = inject(FriendsService);
   protected readonly sync = inject(SyncService);
   private readonly badge = inject(FriendsBadge);
+  private readonly trades = inject(TradesService);
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -83,6 +86,26 @@ export class FriendsPage {
   /** FRND-005 (c): each tab's plain-text count of what waits for you (left out at 0). */
   protected readonly friendsCount = computed(() => this.incoming().length);
   protected readonly tradesCount = this.badge.trades;
+  /**
+   * FRND-005 (f) (H-1125): per friend, the pending trades waiting for you (TRADE-110's listener; trades waiting for the
+   * friend show nothing). One trade links to it; two or more link to the Trades tab filtered to that friend (TRADE-111).
+   */
+  protected readonly waiting = computed(() => {
+    const me = this.trades.me();
+    const out = new Map<string, { count: number; link: string[]; query: Record<string, string> | null }>();
+    if (!me) return out;
+    for (const t of this.trades.awaitingMe()) {
+      const uid = friendOf(t, me);
+      const prev = out.get(uid);
+      out.set(
+        uid,
+        prev
+          ? { count: prev.count + 1, link: ['/friends', 'trades'], query: { with: uid } }
+          : { count: 1, link: ['/friends', 'trades', t.id], query: null },
+      );
+    }
+    return out;
+  });
   /** Brief §9: skeleton rows while the friends list has not reported yet. */
   protected readonly loading = computed(() => !this.friendsSvc.listLoaded() && !this.friendsSvc.loadFailed());
 

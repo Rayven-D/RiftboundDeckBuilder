@@ -79,6 +79,10 @@ export const FRIENDS_TEXT = {
   trade: 'Trade',
   removeFriend: 'Remove friend',
   more: (name: string) => `More for ${name}`,
+  // FRND-005 (f) (H-1125): the chip on a friend's row for trades waiting for you.
+  tradeWaiting: (n: number) => (n === 1 ? 'Trade waiting for you' : `${n} trades waiting for you`),
+  tradeWaitingName: (n: number, name: string) =>
+    n === 1 ? `Trade waiting for you from ${name}` : `${n} trades waiting for you from ${name}`,
   // Add friend dialog (FRND-005 (a), FRND-010, FRND-011)
   usernameField: 'Username',
   sendRequest: 'Send request',

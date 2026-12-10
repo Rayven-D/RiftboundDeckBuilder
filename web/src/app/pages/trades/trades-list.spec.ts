@@ -5,7 +5,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends } from '../../core/friends/testing/fake-friends';
 import { FakeTradesRemote, tradeRow, withTrades } from '../../core/trades/testing/fake-trades';
 import type { TradeLine, TradeRow } from '../../shared/trades/trades';
@@ -35,7 +35,7 @@ const counterToBea = (): TradeRow => tradeRow({ id: 't-bea2', revision: 2, updat
 const closed = (id: string, status: TradeRow['status'], closedAt: number, over: Partial<TradeRow> = {}): TradeRow =>
   tradeRow({ id, status, awaiting: null, closedAt, updatedAt: closedAt, ...over });
 
-async function render(opts: { open?: TradeRow[] | 'fail' | 'none'; history?: { rows: TradeRow[]; more: boolean }[]; historyFails?: boolean } = {}) {
+async function render(opts: { open?: TradeRow[] | 'fail' | 'none'; history?: { rows: TradeRow[]; more: boolean }[]; historyFails?: boolean; url?: string; friends?: { uid: string; username: string }[] } = {}) {
   clearOverlay();
   const friendsRemote = new FakeFriendsRemote();
   const trades = new FakeTradesRemote();
@@ -51,6 +51,7 @@ async function render(opts: { open?: TradeRow[] | 'fail' | 'none'; history?: { r
     notices.push(m);
     return {} as never;
   });
+  if (opts.url) await TestBed.inject(Router).navigateByUrl(opts.url);
   const fixture = TestBed.createComponent(TradesList);
   const el = fixture.nativeElement as HTMLElement;
   const settle = async () => {
@@ -61,10 +62,11 @@ async function render(opts: { open?: TradeRow[] | 'fail' | 'none'; history?: { r
     }
   };
   await settle();
+  if (opts.friends) friendsRemote.emitFriends(opts.friends);
   if (opts.open === 'fail') trades.openListeners.forEach((l) => l.error());
   else if (opts.open !== 'none') trades.emitOpen(opts.open ?? []);
   await settle();
-  return { fixture, el, trades, sync, notices, settle };
+  return { fixture, el, trades, sync, notices, settle, friendsRemote };
 }
 
 const rows = (el: HTMLElement, list: string) => Array.from(el.querySelectorAll(`[data-list="${list}"] > li`));
@@ -217,5 +219,58 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     await settle();
     expect(overlay()?.querySelector('app-confirm-dialog') ?? null).toBeNull();
     expect(trades.calls).toEqual([]);
+  });
+});
+
+describe('SPEC-019 TRADE-111 filter by friend, /friends/trades?with=<uid> (v0.1.13, H-1125; FRND-005 (f) AC 25)', () => {
+  const FRIENDS = [
+    { uid: 'uB', username: 'Bea' },
+    { uid: 'uC', username: 'Cy' },
+  ];
+  const all = () => ({
+    open: [giftToCy(), fromBea(), counterToBea()],
+    history: [{ rows: [closed('t-old-b', 'declined', NOW - 86_400_000), closed('t-old-c', 'accepted', NOW - 2 * 86_400_000, { parties: ['uA', 'uC'], partyNames: { uA: 'Ari', uC: 'Cy' } })], more: false }],
+    friends: FRIENDS,
+  });
+  const ids = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLAnchorElement>('[data-list] a[href^="/friends/trades/t"]')).map((a) => a.getAttribute('href'));
+
+  it(`TRADE-111 / AC 25 ?with=uB lists only Bea's trades in each group, under "Showing trades with Bea" and Show all trades (to /friends/trades)`, async () => {
+    const { el } = await render({ ...all(), url: '/?with=uB' });
+    expect(txt(el.querySelector('.filter-line'))).toBe('Showing trades with Bea');
+    const showAll = el.querySelector<HTMLAnchorElement>('a.show-all')!;
+    expect(txt(showAll)).toBe('Show all trades');
+    expect(showAll.getAttribute('href')).toBe('/friends/trades');
+    expect(heads(el)).toEqual(['Waiting for you', 'Waiting for friends', 'History']);
+    expect(ids(el)).toEqual(['/friends/trades/t-bea', '/friends/trades/t-bea2', '/friends/trades/t-old-b']);
+    expect(el.textContent).not.toContain('Cy');
+  });
+
+  it('TRADE-111 an empty group is left out under the filter: ?with=uC shows only "Waiting for friends" and History', async () => {
+    const { el } = await render({ ...all(), url: '/?with=uC' });
+    expect(txt(el.querySelector('.filter-line'))).toBe('Showing trades with Cy');
+    expect(heads(el)).toEqual(['Waiting for friends', 'History']);
+    expect(ids(el)).toEqual(['/friends/trades/t-cy', '/friends/trades/t-old-c']);
+  });
+
+  it('TRADE-111 a friend with no trades in any group: "No trades with {friend}." instead of the empty state', async () => {
+    const { el } = await render({ ...all(), friends: [...FRIENDS, { uid: 'uD', username: 'Dee' }], url: '/?with=uD' });
+    expect(txt(el.querySelector('.filter-line'))).toBe('Showing trades with Dee');
+    expect(txt(el.querySelector('.no-trades-with'))).toBe('No trades with Dee.');
+    expect(el.querySelector('app-empty-state')).toBeNull();
+    expect(el.querySelectorAll('section')).toHaveLength(0);
+  });
+
+  it('TRADE-111 an unknown or removed uid shows the unfiltered tab (no filter line)', async () => {
+    const { el } = await render({ ...all(), url: '/?with=uZ' });
+    expect(el.querySelector('.filter-line')).toBeNull();
+    expect(el.querySelector('a.show-all')).toBeNull();
+    expect(ids(el)).toHaveLength(5);
+  });
+
+  it('TRADE-111 without ?with= the tab is unfiltered and shows no filter line', async () => {
+    const { el } = await render(all());
+    expect(el.querySelector('.filter-line')).toBeNull();
+    expect(ids(el)).toHaveLength(5);
   });
 });

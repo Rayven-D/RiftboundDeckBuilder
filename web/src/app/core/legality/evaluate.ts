@@ -1,4 +1,4 @@
-import { nameKey, nameLookup } from '../cards/name-key';
+import { legendAliases, nameKey, nameLookup } from '../cards/name-key';
 import { banListFor, bannedSet, listCovers, orderedWaves } from '../decks/ban-status';
 import type { BannedName } from '../decks/ban-status';
 import type { CollectionCatalogView, UserDeck } from '../decks/types';
@@ -43,11 +43,15 @@ export function verdictOf(rules: readonly RuleResult[]): LegalityResult['verdict
 
 const resolvers = new WeakMap<object, (name: string) => string | null>();
 
-/** LEGAL-019: a name resolves only when the SPEC-001 lookup (CARD-033/034, no aliases) finds exactly one `cardKey`. */
+/**
+ * LEGAL-019 / LEGAL-019a: a name resolves only when the full SPEC-001 lookup (CARD-033: exact `nameKey`, CARD-034
+ * article, CARD-039 Legend by champion name; Riot data only, no alias table) finds exactly one `cardKey`. LEGAL-B05
+ * and the ban entries of LEGAL-016 resolve the same way, so `Master Yi, Wuju Bladesman` is the Legend `wuju bladesman`.
+ */
 export function resolverFor(catalog: LegalityCatalog): (name: string) => string | null {
   let r = resolvers.get(catalog.cards);
   if (!r) {
-    const find = nameLookup(Object.keys(catalog.cards));
+    const find = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
     r = (name) => {
       const hit = find(name);
       return hit.status === 'found' ? hit.cardKey : null;
@@ -61,7 +65,13 @@ export function resolverFor(catalog: LegalityCatalog): (name: string) => string 
  * LEGAL-B08: announced-not-effective waves (`announced <= asOf < effective`) that ban a card of this deck not banned
  * now, or unban one that is. A wave announced after `asOf` is not shown.
  */
-function upcomingBans(bans: BanListFile, req: Required<Pick<LegalityRequest, 'format' | 'region' | 'asOf'>>, keys: ReadonlyMap<string, string>, banned: ReadonlyMap<string, unknown>): UpcomingBan[] {
+function upcomingBans(
+  bans: BanListFile,
+  req: Required<Pick<LegalityRequest, 'format' | 'region' | 'asOf'>>,
+  keys: ReadonlyMap<string, string>,
+  banned: ReadonlyMap<string, unknown>,
+  keyOf: (name: string) => string,
+): UpcomingBan[] {
   const list = banListFor(bans, req.format, req.region);
   if (!list) return [];
   const out: UpcomingBan[] = [];
@@ -73,7 +83,7 @@ function upcomingBans(bans: BanListFile, req: Required<Pick<LegalityRequest, 'fo
       ...w.add.map((e) => ({ e, change: 'ban' as const })),
     ];
     for (const { e, change } of changes) {
-      const key = nameKey(e.name);
+      const key = keyOf(e.name);
       const name = keys.get(key);
       if (name === undefined || seen.has(`${change}|${key}`)) continue;
       if ((change === 'ban') === banned.has(key)) continue;
@@ -119,7 +129,9 @@ export function evaluateLegality(
   // LEGAL-F05 (a): a list that does not cover asOf (2v2 before 2026-11-23) is not evaluated: no bans, no upcoming bans.
   const banList = banListFor(bans, request.format, region);
   const covered = listCovers(banList, asOf);
-  const banned = covered ? bannedSet(bans, request.format, region, asOf) : new Map<string, BannedName>();
+  // LEGAL-016 / LEGAL-019a: ban entries matched by the `cardKey` the full lookup gives (a miss keeps its `nameKey`).
+  const banKey = (name: string) => resolve(name) ?? nameKey(name);
+  const banned = covered ? bannedSet(bans, request.format, region, asOf, banKey) : new Map<string, BannedName>();
   const banCoveredFrom = covered ? null : (banList?.coveredFrom ?? null);
   const ctx: RuleContext = { entries, legend, champion, deckRules: format.deckRules, format, region, asOf, catalog, banned, banCoveredFrom };
   const rules = RULES.map((rule) => rule(ctx));
@@ -136,7 +148,7 @@ export function evaluateLegality(
     catalogVersion: catalog.catalogVersion,
     counts: { main: sum('champion') + sum('main'), sideboard: sum('sideboard'), runes: sum('runes'), battlefields: sum('battlefields') },
     rules,
-    upcomingBans: covered ? upcomingBans(bans, { format: request.format, region, asOf }, names, banned) : [],
+    upcomingBans: covered ? upcomingBans(bans, { format: request.format, region, asOf }, names, banned, banKey) : [],
     // LEGAL-T04 v0.8.1: the single-2v2-deck notice is shelved by RJ (2026-11-28); nothing is emitted.
     notices: [],
   };
@@ -160,6 +172,7 @@ export function legalityCatalog(view: CollectionCatalogView): LegalityCatalog {
       cards[key] = {
         cardKey: c.cardKey,
         name: c.name,
+        riotName: c.riotName,
         type: c.type,
         category: c.category,
         domains: c.domains,

@@ -159,6 +159,7 @@ import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@sha
 import type { StoredSharing } from '../../shared/storage/records';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText } from './collection-select';
+import { cardDataAsOf } from '../../shared/collection/card-data-as-of';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
 import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
 import {
@@ -313,6 +314,14 @@ export class CollectionPage {
 
   protected readonly sorts = SORTS;
   protected readonly phase = signal<Phase>('loading');
+  /**
+   * COLL-124: "Card data as of <date>" from the loaded catalog's `catalogVersion`; null (line left out) while loading,
+   * after a failed load, for the generated test catalog or when the text holds no real date.
+   */
+  private readonly catalogVersion = signal<string | null>(null);
+  protected readonly dataAsOf = computed(() =>
+    this.phase() === 'ready' || this.phase() === 'empty' ? cardDataAsOf(this.catalogVersion()) : null,
+  );
   /** COLL-093 (e): a Back navigation to this page restores the list's scroll position once the rows are shown. */
   private restoreScroll = keepListScroll('/collection', () => this.phase() === 'ready', COLLECTION_TILES);
   /** R-06 (H-788): rendered whenever the phase is `loading`, shown after 200 ms by CSS (shared/skeleton.ts). */
@@ -815,6 +824,10 @@ export class CollectionPage {
       if (!current()) return;
       this.loaded.set(null);
       this.phase.set('empty');
+      // COLL-124: the line shows after the empty state too, once the catalog has loaded (never while it loads).
+      void this.cardData.loadCatalog().then((r) => {
+        if (current()) this.catalogVersion.set(r.status === 'ok' ? r.catalog.catalogVersion : null);
+      });
       return;
     }
     const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
@@ -834,9 +847,11 @@ export class CollectionPage {
     const result = await this.cardData.loadCatalog();
     if (!current()) return;
     if (result.status === 'error') {
+      this.catalogVersion.set(null);
       this.phase.set('catalog-error');
       return;
     }
+    this.catalogVersion.set(result.catalog.catalogVersion);
     const banData = await this.cardData.loadBans();
     if (!current()) return;
     const ownership: DeckOwnershipInput = {

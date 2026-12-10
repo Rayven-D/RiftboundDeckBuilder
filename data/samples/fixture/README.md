@@ -5,7 +5,8 @@
 wrapper `{data:{game, version, lastUpdated, sets[]}, metadata}` (`brain/01-Research/Cards/Riot Content API Live Shape.md`, SPEC-001 0.5
 CARD-009). Each entry is there for a SPEC-001 0.5 acceptance criterion; `generate.mjs` lists which.
 
-The one change: `data.lastUpdated` is the fixture's own `2026-12-07T17:46:38Z`, so the raw copy the ingest keeps in
+The one change: `data.lastUpdated` is the fixture's own `2026-12-07T17:46:38.000000+00:00` (the live form with
+microseconds and `+00:00`, SPEC-001 0.6.6 CARD-062; the live value is `...38.192749+00:00`), so the raw copy the ingest keeps in
 `data/raw/` never overwrites the live one (CARD-042). Card data is Riot's and may be committed like `data/cards.json`
 (ADR-0013); images are only relative `media[].url` values, never image files (CARD-005).
 

@@ -7,7 +7,7 @@ import { FileContentSource } from '../src/adapters/riot-content-client.ts';
 import { IngestionError } from '../src/domain/errors.ts';
 import { ingest, rawFileName, rederive } from '../src/domain/ingest-pipeline.ts';
 import type { ContentSource } from '../src/domain/ports.ts';
-import { FIXTURE_PATH, FIXTURE_TEXT, VARIANT_RULES_PATH, fixture, setsOf } from './helpers.ts';
+import { FIXTURE_LAST_UPDATED, FIXTURE_PATH, FIXTURE_TEXT, VARIANT_RULES_PATH, fixture, setsOf } from './helpers.ts';
 
 // Built at runtime so the repo never contains the key prefix literally (V-012).
 const KEY_PREFIX = ['RGAPI', ''].join('-');
@@ -30,11 +30,10 @@ describe('ingest pipeline with FileSnapshotStore', () => {
   it('CARD-042/060/065: writes cards.json, cards.report.json and the raw response verbatim', async () => {
     const out = await ingest(new FileContentSource(FIXTURE_PATH), { store, region: 'AMERICAS', now: fixedNow });
     expect(await readdir(dir)).toEqual(expect.arrayContaining(['cards.json', 'cards.report.json', 'raw']));
-    expect(rawFileName('2026-12-07T17:46:38Z')).toBe('riot-contents-2026-12-07T17-46-38Z.json');
     expect(rawFileName('2026-12-07T17:46:38.192749+00:00')).toBe('riot-contents-2026-12-07T17-46-38.192749+00-00.json');
-    expect(await readFile(path.join(dir, 'raw', 'riot-contents-2026-12-07T17-46-38Z.json'), 'utf8')).toBe(FIXTURE_TEXT);
+    expect(await readFile(path.join(dir, 'raw', 'riot-contents-2026-12-07T17-46-38.000000+00-00.json'), 'utf8')).toBe(FIXTURE_TEXT);
     expect((await store.readSnapshot())?.catalogVersion).toBe(out.snapshot.catalogVersion);
-    expect((await store.readReport())?.catalogVersion).toBe('0.3+2026-12-07T17:46:38Z');
+    expect((await store.readReport())?.catalogVersion).toBe('0.3+2026-12-07T17:46:38.000000+00:00');
     expect((await readdir(dir)).some((f) => f.endsWith('.tmp'))).toBe(false);
   });
 
@@ -65,13 +64,13 @@ describe('ingest pipeline with FileSnapshotStore', () => {
     const bad = fixture();
     delete setsOf(bad)[0]?.cards[0]?.['name'];
     await expect(ingest(textSource(JSON.stringify(bad)), { store, region: 'AMERICAS' })).rejects.toThrow(IngestionError);
-    const flat = { lastUpdated: '2026-12-07T17:46:38Z', sets: setsOf(fixture()) };
+    const flat = { lastUpdated: FIXTURE_LAST_UPDATED, sets: setsOf(fixture()) };
     await expect(ingest(textSource(JSON.stringify(flat)), { store, region: 'AMERICAS' })).rejects.toThrow(/data\.sets/u);
     await expect(ingest(textSource('{not json'), { store, region: 'AMERICAS' })).rejects.toThrow(/not valid JSON/u);
     expect(await readFile(store.snapshotFile)).toEqual(before);
     expect(await readFile(store.reportFile)).toEqual(reportBefore);
     // the raw file of the current snapshot is untouched; failed API bodies are kept separately
-    expect(await store.readRaw(rawFileName('2026-12-07T17:46:38Z'))).toBe(FIXTURE_TEXT);
+    expect(await store.readRaw(rawFileName(FIXTURE_LAST_UPDATED))).toBe(FIXTURE_TEXT);
     expect((await readdir(store.rawDir)).filter((f) => f.startsWith('riot-contents-failed-'))).toHaveLength(3);
   });
 
@@ -89,6 +88,21 @@ describe('ingest pipeline with FileSnapshotStore', () => {
     const p = out.snapshot.printings.find((x) => x.printingId === 'OGN-205a/298');
     expect(p?.variant.kind).toBe('showcase');
     expect(p?.art.fullUrl).toBe('https://example.test/media/en/ogn205a298card_image_mockup.png');
+  });
+
+  it('CARD-067: one ingest run makes exactly one request to the content source', async () => {
+    let requests = 0;
+    const counting: ContentSource = {
+      description: 'counting stub',
+      fetchContents: () => {
+        requests += 1;
+        return Promise.resolve(FIXTURE_TEXT);
+      },
+    };
+    await ingest(counting, { store, region: 'AMERICAS', now: fixedNow });
+    expect(requests).toBe(1);
+    await rederive(store); // a re-derive reads the stored raw response and makes none
+    expect(requests).toBe(1);
   });
 
   it('CARD-005 AC15: data/ holds no image file', async () => {

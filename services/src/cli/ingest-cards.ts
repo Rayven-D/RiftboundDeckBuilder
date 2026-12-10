@@ -24,7 +24,7 @@ const HELP = `Usage: npm run ingest:cards -- [options]
   --help              show this help
 
 Without --from or --rederive, RIOT_API_KEY must be set (in the project-root .env).
-RIOT_MEDIA_BASE_URL (optional) is the base address of Riot's media[].url; unset = https://map.rgpub.io/public/riftbound/latest/,
+RIOT_MEDIA_BASE_URL (optional) is the base address of Riot's media[].url; unset = https://map.rgpub.io/public/riftbound/<data.version>/,
 set to an empty value = no image URLs.`;
 
 function summarize(o: IngestOutcome, outDir: string): string {

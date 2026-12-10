@@ -8,7 +8,7 @@ import { parseVariantRules } from '../src/domain/variant-rules.ts';
 export const FIXTURE_PATH = fileURLToPath(new URL('../../data/samples/fixture/riot-contents.fixture.json', import.meta.url));
 export const FIXTURE_TEXT = readFileSync(FIXTURE_PATH, 'utf8');
 export const fixture = (): Record<string, unknown> => JSON.parse(FIXTURE_TEXT) as Record<string, unknown>;
-export const FIXTURE_LAST_UPDATED = '2026-12-07T17:46:38Z';
+export const FIXTURE_LAST_UPDATED = '2026-12-07T17:46:38.000000+00:00';
 
 /** data/variant-rules.json, rule list v1 (CARD-045). */
 export const VARIANT_RULES_PATH = fileURLToPath(new URL('../../data/variant-rules.json', import.meta.url));
@@ -17,7 +17,7 @@ export const RULES: VariantRulesFile = parseVariantRules(JSON.parse(readFileSync
 export const FIXED_NOW = '2026-12-08T12:00:00.000Z';
 
 export function opts(over: Partial<NormalizeOptions> = {}): NormalizeOptions {
-  return { region: 'AMERICAS', fetchedAt: FIXED_NOW, variantRules: RULES, previous: null, ...over };
+  return { region: 'AMERICAS', fetchedAt: FIXED_NOW, variantRules: RULES, previous: null, mediaBaseUrl: null, ...over }; // null = no media base (tests that want the default pass undefined)
 }
 
 /** The cards of a fixture-shaped response, set by set (for tests that edit the raw payload). */

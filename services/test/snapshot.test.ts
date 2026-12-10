@@ -39,7 +39,7 @@ describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () 
   });
 
   it('AC18 CARD-055/056: every printing links its card_image_mockup on the Riot media host', () => {
-    const base = 'https://map.rgpub.io/public/riftbound/latest/';
+    const base = `https://map.rgpub.io/public/riftbound/${snapshot.source.apiVersion}/`;
     expect(snapshot.source.mediaBaseUrl).toBe(base);
     const bad = snapshot.printings.filter(
       (p) => p.media.cardImage === null || p.art.fullUrl !== `${base}${p.media.cardImage}` || p.art.thumbnailUrl !== p.art.fullUrl,

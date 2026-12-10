@@ -35,7 +35,7 @@ All settings are environment variables (see the root `.env.example`):
 | `RIOT_REGION` | `AMERICAS` | `AMERICAS`, `ASIA` or `EUROPE` (any case) |
 | `PORT` | `3000` | API server |
 | `DATA_DIR` | `<project>/data` | snapshot folder (a relative path is resolved from `services/`) |
-| `RIOT_MEDIA_BASE_URL` | `https://map.rgpub.io/public/riftbound/latest/` | base address of Riot's relative `media[].url` (SPEC-001 CARD-055; host confirmed by RJ 2026-12-09). Unset = the default. Another value overrides it; an explicit empty value (`RIOT_MEDIA_BASE_URL=`) writes every image URL as `null` (the app shows its placeholder). The join always uses exactly one `/`. The shown image is `card_image_mockup`, the full card face (`art.fullUrl`, `art.thumbnailUrl`); `illustration` is kept as `art.illustrationUrl` (art only, `null` when absent). Images are linked, never downloaded (CARD-005). |
+| `RIOT_MEDIA_BASE_URL` | `https://map.rgpub.io/public/riftbound/<data.version>/` (e.g. `1.5.21`) | base address of Riot's relative `media[].url` (SPEC-001 CARD-055; host confirmed by RJ 2026-12-09). Unset = the default. Another value overrides it; an explicit empty value (`RIOT_MEDIA_BASE_URL=`) writes every image URL as `null` (the app shows its placeholder). The join always uses exactly one `/`. The shown image is `card_image_mockup`, the full card face (`art.fullUrl`, `art.thumbnailUrl`); `illustration` is kept as `art.illustrationUrl` (art only, `null` when absent). Images are linked, never downloaded (CARD-005). |
 | `NODE_ENV` | `development` | enables CORS for `http://localhost:4200` |
 
 Development keys expire every 24 hours. A `401`/`403` from the ingest means: regenerate the key

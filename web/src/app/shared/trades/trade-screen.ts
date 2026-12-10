@@ -121,6 +121,10 @@ export const TRADE_TEXT = {
   noTradesLine: 'Start one from a friend in your list, or from a card on their wishlist.',
   review: 'Review',
   showOlder: 'Show older trades',
+  // Filter by friend (TRADE-111 v0.1.13, H-1125)
+  showingWith: (f: string) => `Showing trades with ${f}`,
+  showAll: 'Show all trades',
+  noTradesWith: (f: string) => `No trades with ${f}.`,
   historyFailed: "Couldn't load your trade history. Check your connection and try again.",
   tryAgain: 'Try again',
   loadFailed: "Couldn't load your trades. Check your connection and try again.",

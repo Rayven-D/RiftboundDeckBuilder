@@ -25,7 +25,7 @@ export interface NormalizeOptions {
   variantRules: VariantRulesFile;
   previous: CardSnapshot | null;
   /** RIOT_MEDIA_BASE_URL (CARD-055); null or '' while the address is unknown → every `art.*Url` is null. */
-  mediaBaseUrl?: string | null;
+  mediaBaseUrl?: string | null; // undefined = default for data.version
 }
 
 export interface NormalizeResult {
@@ -138,6 +138,11 @@ export function catalogVersionOf(lastUpdated: string): string {
   return `${SCHEMA_VERSION}+${lastUpdated}`;
 }
 
+/** CARD-055 (0.6.7): Riot's media host pinned to the payload's data.version (bare, no `v`). */
+export function defaultMediaBaseUrl(dataVersion: string): string {
+  return `https://map.rgpub.io/public/riftbound/${dataVersion}/`;
+}
+
 /** CARD-055: `<base>` + relative url, joined with exactly one '/'; null when the base or the url is missing. */
 export function mediaUrl(base: string | null, relative: string | null): string | null {
   if (base === null || relative === null) return null;
@@ -217,7 +222,15 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
   const problems: string[] = [];
   const { data, sets: rawSets, lastUpdated, newProperties } = unwrap(raw);
   const apiVersion = strOrNull(data['version']) ?? 'unknown';
-  const mediaBaseUrl = opts.mediaBaseUrl?.trim() ? opts.mediaBaseUrl.trim() : null;
+  // CARD-055 (0.6.7): unset = Riot's host pinned to data.version; null or '' = no image addresses.
+  const mediaBaseUrl =
+    opts.mediaBaseUrl === undefined
+      ? apiVersion === 'unknown'
+        ? null
+        : defaultMediaBaseUrl(apiVersion)
+      : opts.mediaBaseUrl?.trim()
+        ? opts.mediaBaseUrl.trim()
+        : null;
 
   // --- sets (CARD-020, CARD-021, CARD-071)
   const sets: CardSet[] = [];
@@ -347,7 +360,8 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
           tags: Array.isArray(rc['tagIds']) ? strList(rc['tagIds']) : null,
           text: typeof rc['description'] === 'string' ? rc['description'] : null,
           effect: typeof rc['effect'] === 'string' ? rc['effect'] : null,
-          flavorText: typeof rc['flavorText'] === 'string' ? rc['flavorText'] : null,
+          // CARD-015 0.6.6: Riot's "" (no flavour text) counts like null here, so it never wins and is no conflict.
+          flavorText: nonEmpty(rc['flavorText']),
           'stats.energy': numOrNull(stats['energy']),
           'stats.might': numOrNull(stats['might']),
           'stats.mightBonus': numOrNull(stats['mightBonus']),
@@ -446,7 +460,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
         tags: (chosen.tags as string[] | null) ?? [],
         text: (chosen.text as string | null) ?? '',
         effect: chosen.effect as string | null,
-        flavorText: chosen.flavorText as string | null,
+        flavorText: (chosen.flavorText as string | null) ?? '', // CARD-015 0.6.6: Riot's "", never null
         printingIds: group.map((s) => s.printing.printingId),
         defaultPrintingId: (base ?? first).printing.printingId,
       },
@@ -458,17 +472,27 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
   const championSlugs = new Set(built.filter((b) => b.card.isChampionUnit === true).map((b) => championSlug(b.card.riotName)));
   const championTagUnresolved: string[] = [];
   const championTagMismatches: string[] = [];
-  for (const { card } of built) {
+  /** The one champion tag among `tags`, or null when none or several match. */
+  const championTagOf = (tags: readonly string[]): string | null => {
+    const hits = tags.filter((t) => championSlugs.has(championSlug(t)));
+    return hits.length === 1 ? (hits[0] as string) : null;
+  };
+  for (const { card, group } of built) {
     const eligible = card.category === 'legend' || card.isChampionUnit === true || card.isSignature === true;
     if (!eligible) continue;
-    const hits = card.tags.filter((t) => championSlugs.has(championSlug(t)));
-    if (hits.length === 1) {
-      card.championTag = hits[0] as string;
-      if (card.isChampionUnit === true && championSlug(card.championTag) !== championSlug(card.riotName)) {
-        championTagMismatches.push(...card.printingIds);
-      }
-    } else {
+    // 0.6.6: a property of the card, read from the tags of the printing CARD-015 keeps (`card.tags`).
+    const tag = championTagOf(card.tags);
+    if (tag === null) {
       championTagUnresolved.push(...card.printingIds);
+      continue;
+    }
+    card.championTag = tag;
+    // 0.6.6: reported per printing, from that printing's own tagIds: a tag other than the card's, or a champion unit
+    // whose tag is not its own name (Karma tagged vi).
+    for (const s of group) {
+      const own: string = s.gameplay.tags === null ? tag : (championTagOf(s.gameplay.tags) ?? tag);
+      const wrongName = card.isChampionUnit === true && championSlug(own) !== championSlug(card.riotName);
+      if (own !== tag || wrongName) championTagMismatches.push(s.printing.printingId);
     }
   }
 

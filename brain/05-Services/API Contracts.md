@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.67
+version: 1.69
 ---
 # API Contracts
 
@@ -176,6 +176,13 @@ Notes for the UI:
 - `variant.kind` is `"unknown"` for every printing until variant rules exist (CARD-040/041).
 - Data files behind the API: `data/cards.json` (`CardSnapshot`) and `data/cards.report.json`
   (`IngestionReport`), written by `npm run ingest:cards`.
+- **v1.68 (SPEC-001 0.6.6, H-1115):** `PlayableCard.flavorText` is a `string`, never `null`: Riot's `""` (no flavour
+  text) is kept, an empty string never wins a CARD-015 conflict over text and is no `field-conflict`.
+  `PlayableCard.championTag` is per card, from the printing CARD-015 keeps; `IngestionReport.championTagMismatches`
+  lists **printings** whose own `tagIds` give another tag (or a champion unit whose tag is not its name), e.g.
+  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `cardTypeIds` is empty.
+  `source.lastUpdated` is Riot's verbatim (`2026-12-07T17:46:38.192749+00:00`), so `catalogVersion` holds a second
+  `+`: a reader splits at the **first** `+` only.
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by
@@ -435,13 +442,16 @@ Part a below states the delivery; the field model is SPEC-001 0.6 (0.5 from **H-
 - **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
   (CARD-005). The snapshot keeps the relative urls in `Printing.media` (`cardImage`, `illustration`); `art.thumbnailUrl` = `art.fullUrl` =
   media base + `media.cardImage` (the full printed card, CARD-056, RJ 2026-12-09) and `art.illustrationUrl` = media base + `media.illustration`
-  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base:** `https://map.rgpub.io/public/riftbound/latest/`
+  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base (0.6.7):** `https://map.rgpub.io/public/riftbound/<data.version>/` (bare `source.apiVersion`, today `1.5.21`; `RIOT_MEDIA_BASE_URL` overrides, empty = no addresses)
   (SPEC-001 0.6; [[Riot Content API Live Shape]] L28: named by RJ 2026-12-09, checked by GETs, not in Riot's docs), a committed default in the
   ingest, so `data/cards.json` builds the same without `.env`; `RIOT_MEDIA_BASE_URL` overrides it, and an empty value writes no image URLs
   (every `art.*Url` and `source.mediaBaseUrl` `null`, the missing-image placeholder). The base used is `source.mediaBaseUrl`. The browser loads
   each image from Riot's host; battlefields are landscape (SPEC-001 Open question 24).
 - **Date:** the snapshot's `source.lastUpdated` (Riot's `data.lastUpdated`) reaches the UI through `catalogVersion` (CARD-068) and is shown as
-  "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field.
+  "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field. Built in H-946 (v1.68):
+  `shared/collection/card-data-as-of.ts` `catalogDate(catalogVersion): string | null` (the 10 characters after the **first** `+`, when
+  they are a real `YYYY-MM-DD`) and `cardDataAsOf(catalogVersion): string | null` ("Card data as of December 7, 2026", LOG-021 form);
+  null for `generated`, `test-data-…`, `0.2+1733600000`, `0.2+2026-02-30`, and the line is left out.
 - **Refresh:** RJ runs `npm run ingest:cards` when Riot's `lastUpdated` changes, then commits `data/cards.json` and deploys. A scheduled CI job may
   run it only after the production key (H-011); not before (a development key expires in 24 hours).
 - **Ending:** if Riot's agreement ends, delete `data/cards.json` and redeploy (ADR-0013 point 6).
@@ -488,16 +498,23 @@ verdictOf(rules): 'legal' | 'illegal' | 'incomplete'            // LEGAL-R04
 supportedFormat(formats, id): FormatDef | null                    // setsSameAs resolved (sets, excludedSets from the
                                                                  // target); null if the target is missing or chained
 setStatus(def, region, catalogSets, code, asOf): SetStatus       // LEGAL-C02: legal | excluded | not-yet | preview | rotated | unknown
-bannedSet(bans, format: string, region, asOf): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by banStatus)
+bannedSet(bans, format: string, region, asOf, keyOf = nameKey): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by
+                                                                 // banStatus); the evaluator passes the LEGAL-019a lookup
+resolverFor(catalog): (name) => cardKey | null                   // LEGAL-019 / 019a: full SPEC-001 lookup (CARD-033/034/039)
 checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings,
                                                                  // 'sets-same-as' (F03: missing or chained target)
-checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve with matching kind
+checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve (LEGAL-019a lookup)
+                                                                 // with matching kind
 ```
 - `LegalityCatalog { catalogVersion, cards: Record<cardKey, LegalityCardView>, sets: LegalitySetView[], isSample? }`.
   **LEGAL-C10 is stubbed:** `isSample(card, printing)` decides SAMPLE; SPEC-001 CARD-044 has no marker yet (H-020), so
   the browser catalog uses `NO_SAMPLE_MARKER` (always false) and nothing guesses from set code or number. When the
   marker exists, set `isSample` in `legalityCatalog`.
-- Names resolve through the CARD-033/034 `nameLookup` (exactly one `cardKey`, else LEGAL-019; no aliases). Unknown
+- Names resolve through the full SPEC-001 `nameLookup` with `legendAliases` (CARD-033: exact, CARD-034 article, CARD-039 Legend as
+  `"<champion>, <title>"`; LEGAL-019a, v1.68, H-1117; Riot data only, no alias table): exactly one `cardKey`, else LEGAL-019.
+  Ban entries are keyed the same way (a miss keeps its `nameKey`), so the 2v2 entry `Master Yi, Wuju Bladesman` bans the Legend
+  `wuju bladesman` and LEGAL-016 names it "Wuju Bladesman" (LEGAL-R07). `LegalityCardView.riotName?` (CARD-019) feeds CARD-039.
+  `banStatus()` (display) still keys ban entries by `nameKey`. Unknown
   names are skipped by the other rules, which report them as `not_evaluated` ("Unknown cards not checked: …"); count
   rules (003, 008, 010, 013) still count their quantities.
 - Dates are calendar dates compared as `YYYY-MM-DD` strings (LEGAL-B12); messages use `formatIsoDate` (LEGAL-R08).
@@ -1692,6 +1709,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
 - v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
   `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
+- v1.69 (2026-12-10, H-1132, SPEC-001 0.6.7): no endpoint change. The default media base is pinned to the payload's `data.version` (`.../riftbound/1.5.21/`), not `latest/`; `source.mediaBaseUrl` and every `art.*Url` use it, `catalogVersion` unchanged. `RIOT_MEDIA_BASE_URL` still wins.
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
@@ -1716,3 +1734,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row
   text is Gutter Guardian's Show Off (AC 16m); four bare Stun rows keep their text but name Riven, Broken Blade
   (generic phrase `an enemy unit`) instead of Ki Burst as source.
+- v1.68 (2026-12-10, H-946, H-1115, H-1116, H-1117; SPEC-001 0.6.6, SPEC-002 0.8.8, SPEC-003 0.23, SPEC-007 COLL-124):
+  no endpoint change. `PlayableCard.flavorText: string` (never null), `championTagMismatches` per printing, the live
+  `lastUpdated` form and the first-`+` split ("Card snapshot in the web app" → Date; Shared types notes). IMP-064 (e):
+  the shared parser's `NUM` also takes prefixed numbers `R01`, `R01a`, `T01` (tried last), and the CSV export writes
+  `<n>,<name> <SET> <NUM>` for `collector.form` `prefixed` (`2,Calm Rune RAD R02a`). Legality: LEGAL-019a lookup,
+  `resolverFor`, `bannedSet(…, keyOf)`, `LegalityCardView.riotName?`.

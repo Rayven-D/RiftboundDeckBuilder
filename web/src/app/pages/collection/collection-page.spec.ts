@@ -38,6 +38,10 @@ interface Setup {
   binderCopy?: boolean;
   /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
   desktop?: boolean;
+  /** COLL-124: the loaded catalog's `catalogVersion` (default: the generated sample's). */
+  catalogVersion?: string;
+  /** COLL-124: the catalog never finishes loading. */
+  catalogPending?: boolean;
 }
 
 let backend: MemoryBackend;
@@ -69,11 +73,12 @@ async function setup(url: string, s: Setup = {}) {
   }
   if (s.corruptTags) backend.set(STORAGE_KEYS.tags, JSON.stringify({ schemaVersion: 99, updatedAt: '', tags: [], assignments: {} }));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
-  const catalog = sample?.catalog ?? generateLargeSample(30).catalog;
+  const base = sample?.catalog ?? generateLargeSample(30).catalog;
+  const catalog = s.catalogVersion === undefined ? base : { ...base, catalogVersion: s.catalogVersion };
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
     loadCatalog: async (): Promise<CatalogResult> =>
-      s.catalogError ? { status: 'error' } : { status: 'ok', catalog },
+      s.catalogPending ? new Promise<CatalogResult>(() => undefined) : s.catalogError ? { status: 'error' } : { status: 'ok', catalog },
     // H-233: the Owned Cards Import resolves against the card snapshot catalog (the same one here).
     loadSnapshotCatalog: async (): Promise<CatalogResult> =>
       s.catalogError ? { status: 'error' } : { status: 'ok', catalog },
@@ -1464,3 +1469,64 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(await stores.collection.load()).toBeNull();
   });
 });
+
+describe('SPEC-007 COLL-124 / AC 57: "Card data as of <date>" (H-946)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+  const LIVE = '0.3+2026-12-07T17:46:38.192749+00:00';
+  const line = (h: RouterTestingHarness) => el(h).querySelector<HTMLElement>('.data-as-of');
+
+  it('AC 57 / COLL-124 (a) (b) (c) (e): the live catalogVersion (a second "+" in it) shows "Card data as of December 7, 2026" as the last element, after the last tile; muted text, no link, no tooltip', async () => {
+    const h = await setup('/collection', { catalogVersion: LIVE });
+    const p = line(h)!;
+    expect(p.textContent?.trim()).toBe('Card data as of December 7, 2026');
+    expect(p.tagName).toBe('P');
+    expect(p.closest('a, button, header, .toolbar')).toBeNull();
+    expect(p.querySelector('a')).toBeNull();
+    expect(p.hasAttribute('title') || p.hasAttribute('mattooltip') || p.hasAttribute('aria-describedby')).toBe(false);
+    const grid = el(h).querySelector('.grid-host')!;
+    expect(grid.querySelector('app-collection-tile')).not.toBeNull();
+    expect(grid.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(p.parentElement?.lastElementChild).toBe(p);
+    expect(p.textContent).not.toContain('unknown');
+  });
+
+  it('AC 57 / COLL-124 (c): catalogVersion 0.2+2026-12-07 and 0.2+2026-12-07T09:30:00Z show the same text', async () => {
+    for (const v of ['0.2+2026-12-07', '0.2+2026-12-07T09:30:00Z']) {
+      TestBed.resetTestingModule();
+      const h = await setup('/collection', { catalogVersion: v });
+      expect(line(h)?.textContent?.trim()).toBe('Card data as of December 7, 2026');
+    }
+  });
+
+  it('AC 57 / COLL-124 (a): with the empty collection the line still shows, after the empty state', async () => {
+    const h = await setup('/collection', { sample: null, catalogVersion: LIVE });
+    const empty = el(h).querySelector('app-empty-state')!;
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(line(h)?.textContent?.trim()).toBe('Card data as of December 7, 2026');
+    });
+    expect(empty.compareDocumentPosition(line(h)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('AC 57 / COLL-124 (d): no line while the catalog is loading, nor when it failed to load (no "unknown" text either)', async () => {
+    const loading = await setup('/collection', { catalogPending: true, catalogVersion: LIVE });
+    expect(line(loading)).toBeNull();
+    TestBed.resetTestingModule();
+    const failed = await setup('/collection', { catalogError: true, catalogVersion: LIVE });
+    expect(el(failed).querySelector('[role="alert"]')).not.toBeNull();
+    expect(line(failed)).toBeNull();
+    expect(el(failed).textContent).not.toContain('Card data as of');
+  });
+
+  it('AC 57 / COLL-124 (d): the generated test catalog, 0.2+1733600000 and 0.2+2026-02-30 show no line and nothing in its place', async () => {
+    for (const v of ['generated', 'test-data-150', '0.2+1733600000', '0.2+2026-02-30']) {
+      TestBed.resetTestingModule();
+      const h = await setup('/collection', { catalogVersion: v });
+      expect(el(h).querySelector('app-collection-tile')).not.toBeNull();
+      expect(line(h)).toBeNull();
+      expect(el(h).textContent).not.toContain('Card data as of');
+      expect(el(h).textContent).not.toMatch(/as of unknown/i);
+    }
+  });
+});
+
