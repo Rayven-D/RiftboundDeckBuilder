@@ -1,20 +1,16 @@
 /**
  * SPEC-003 on fixture F1 (live ids) for H-057 and H-047: the `ParsedLine` result of resolution (status, `method`,
- * `printingId`, `confidence`, issue codes; IMP-066…069, ACs 29 to 32) and TTS tokens and deck codes resolved by
- * CARD-036 (IMP-033, IMP-036a, IMP-037; ACs 11, 12, 16, 47, 48, 49).
- *
- * ACs 16 and 48 need a real deck code with known contents, which research doesn't have yet: those parts stay BLOCKED
- * and the tests below use codes written from the library's documented layout (`testing/deck-code.ts`).
+ * `printingId`, `confidence`, issue codes; IMP-066…069, ACs 29 to 32), variants merged by name (AC 18) and deck codes
+ * resolved by CARD-036 (IMP-031…033; ACs 16, 48, 49). AC 16 and the real-code part of AC 48 use the npm 1.5.0 README
+ * example code; the other AC 48 cases use codes written from the library's documented layout (`testing/deck-code.ts`).
  */
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { addToCollection, resolveCollectionImport } from './collection-commit';
 import { type ParseOptions, parseCardText } from './parse-card-list';
-import { encodeTestDeckCode } from './testing/deck-code';
+import { README_DECK_CODE, encodeTestDeckCode } from './testing/deck-code';
 import { F1_EXTRA, fixtureF1 } from './testing/fixture-f1';
 
 const AT = '2026-12-10T12:00:00.000Z';
-/** F1 plus `Herald of the Arcane` (live `OGN-265/298`), the card behind AC 11 and AC 12's `OGN-265`. */
-const WITH_265 = { 'herald of the arcane': ['OGN-265/298'] };
 
 const resolve = (text: string, catalog: CollectionCatalogView = fixtureF1(), options: ParseOptions = {}) =>
   resolveCollectionImport(parseCardText(text, options), catalog);
@@ -74,56 +70,45 @@ describe('H-057: ParsedLine after resolution on F1 (IMP-066 to IMP-069)', () => 
   });
 });
 
-describe('H-047: TTS tokens resolved on F1 (IMP-036, IMP-036a, IMP-037, IMP-038)', () => {
-  it('AC 11: OGN-265-1 OGN-265-1 ogn-265-1 → tts, one printing OGN-265 ×3 on the cardKey CARD-036 gives, byPrinting[OGN-265/298] = 3', () => {
-    const parsed = parseCardText('OGN-265-1 OGN-265-1 ogn-265-1');
-    expect(parsed.format).toBe('tts');
-    expect(parsed.entries).toHaveLength(1);
-    const r = resolveCollectionImport(parsed, fixtureF1(WITH_265));
-    expect(r.cards).toEqual({ 'herald of the arcane': { quantity: 3, byPrinting: { 'OGN-265/298': 3 } } });
-    expect([r.notes, r.leftOut, r.toPick]).toEqual([[], [], []]);
-  });
-
-  it('AC 12 / IMP-037: OGN-265-1 OGN-999-1 → token 1 is UNKNOWN_PRINTING at {line: 1, token: 1}; OGN-265 still imports ×1', () => {
-    const r = resolve('OGN-265-1 OGN-999-1', fixtureF1(WITH_265));
-    expect(r.cards).toEqual({ 'herald of the arcane': { quantity: 1, byPrinting: { 'OGN-265/298': 1 } } });
-    expect(r.leftOut).toEqual([
-      { line: 1, token: 1, code: 'UNKNOWN_PRINTING', message: "OGN-999-1 isn't in the card data. Add the card name or fix the code." },
-    ]);
-    expect(r.lines![1]).toMatchObject({ line: 1, token: 1, status: 'error', issues: [{ code: 'UNKNOWN_PRINTING', severity: 'error' }] });
-  });
-
-  it('AC 47: OGN-007-1 OGN-007-1 OGN-007-2 → 3 copies; Fury Rune ×3 with OGN-007/298 = 2 and OGN-007a/298 = 1', () => {
-    const r = resolve('OGN-007-1 OGN-007-1 OGN-007-2');
+describe('IMP-048 variants merge by name on F1 (AC 18, text lines since SPEC-003 0.26)', () => {
+  it('AC 18: 2 OGN-007 / 1 OGN-007a → Fury Rune ×3, one cardKey, byPrinting OGN-007/298 = 2 and OGN-007a/298 = 1', () => {
+    const r = resolve('2 OGN-007\n1 OGN-007a');
     expect(r.cards).toEqual({ 'fury rune': { quantity: 3, byPrinting: { 'OGN-007/298': 2, 'OGN-007a/298': 1 } } });
     expect(r.notes).toEqual([]);
   });
 
-  it('AC 47: OGN-007-3 → base printing with VARIANT_UNMAPPED at {line: 1, token: 0}, counts 1', () => {
-    const r = resolve('OGN-007-3');
-    expect(r.cards).toEqual({ 'fury rune': { quantity: 1, byPrinting: { 'OGN-007/298': 1 } } });
+  it('AC 18 (no a printing): 2 VEN-156 / 1 VEN-156a → Lightning Rush ×3 (cardKey lightning rush), the a line on the closest printing with VARIANT_UNMAPPED', () => {
+    const r = resolve('2 VEN-156\n1 VEN-156a');
+    expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { 'VEN-156/166': 3 } } });
     expect(r.notes).toEqual([
-      { line: 1, token: 0, code: 'VARIANT_UNMAPPED', message: "OGN-007-3 isn't in the card data, so the base printing was used." },
+      { line: 2, code: 'VARIANT_UNMAPPED', message: "VEN-156a isn't in the card data, so the closest printing was used." },
     ]);
-  });
-
-  it('AC 47: OGN-007a-2 → OGN-007a/298 (letter as written) with VARIANT_UNMAPPED', () => {
-    const r = resolve('OGN-007a-2');
-    expect(r.cards).toEqual({ 'fury rune': { quantity: 1, byPrinting: { 'OGN-007a/298': 1 } } });
-    expect(r.notes.map((n) => [n.code, n.token])).toEqual([['VARIANT_UNMAPPED', 0]]);
-  });
-
-  it('AC 47: OGN-169-2 (Gust, no a printing) → base OGN-169/298 with VARIANT_UNMAPPED, total 1; forced tts OGN-007 → UNPARSEABLE_TOKEN', () => {
-    const r = resolve('OGN-169-2');
-    expect(r.cards).toEqual({ gust: { quantity: 1, byPrinting: { 'OGN-169/298': 1 } } });
-    expect(r.copies).toBe(1);
-    expect(r.notes.map((n) => n.code)).toEqual(['VARIANT_UNMAPPED']);
-    expect(parseCardText('OGN-007', { format: 'tts' }).issues.map((i) => i.code)).toEqual(['UNPARSEABLE_TOKEN']);
   });
 });
 
 describe('H-047: Piltover deck codes resolved on F1 (IMP-031 to IMP-033)', () => {
-  it('AC 16 (BLOCKED: needs a real V2 code with known contents; this uses a code written from the documented layout): piltover-code, main deck and sideboard merged by cardKey', () => {
+  it('AC 16 (npm 1.5.0 README example) on F1: numbers F1 lacks are UNKNOWN_PRINTING errors, the rest import; OGN-007 is Fury Rune ×7', () => {
+    const parsed = parseCardText(README_DECK_CODE);
+    expect(parsed.format).toBe('piltover-code');
+    const r = resolveCollectionImport(parsed, fixtureF1());
+    // F1 holds OGN-007 (Fury Rune) and OGN-009 / OGN-169 / OGN-166 / OGN-214 of the OGN numbers; check which the code names.
+    const held = new Set(['007', '009', '166', '169', '214']);
+    const expectedLeftOut = parsed.entries.filter((e) => !held.has(e.printing!.collectorNumber)).length;
+    expect(r.leftOut.length).toBe(expectedLeftOut);
+    expect(r.leftOut.every((l) => l.code === 'UNKNOWN_PRINTING' && l.line === 1)).toBe(true);
+    expect(r.cards['fury rune']).toEqual({ quantity: 7, byPrinting: { 'OGN-007/298': 7 } });
+  });
+
+  it('AC 16 / IMP-047 on F1 plus the sideboard cards: main deck and sideboard counts merge by cardKey', () => {
+    const catalog = fixtureF1({ 'thermo beam': ['OGN-022/298'], 'smoke screen': ['OGN-093/298'] });
+    const r = resolveCollectionImport(parseCardText(README_DECK_CODE), catalog);
+    const main = parseCardText(README_DECK_CODE).entries.filter((e) => e.section === null);
+    const inMain = (n: string) => main.filter((e) => e.printing!.collectorNumber === n).reduce((s, e) => s + e.quantity, 0);
+    expect(r.cards['thermo beam']?.quantity).toBe(inMain('022') + 2);
+    expect(r.cards['smoke screen']?.quantity).toBe(inMain('093') + 2);
+  });
+
+  it('IMP-047 (written code): main deck and sideboard merged by cardKey', () => {
     const code = encodeTestDeckCode({
       version: 2,
       main: [
@@ -141,7 +126,7 @@ describe('H-047: Piltover deck codes resolved on F1 (IMP-031 to IMP-033)', () =>
     });
   });
 
-  it('AC 48 (letters and SP; the real-code part is BLOCKED): a → OGN-007a/298; b → base + VARIANT_UNMAPPED; none → base; VEN 197 s → VEN-197*/166; VEN SP1a → UNKNOWN_PRINTING, others import', () => {
+  it('AC 48 (letters and SP, written code): a → OGN-007a/298; b → base + VARIANT_UNMAPPED; none → base; VEN 197 s → VEN-197*/166; VEN SP1a → UNKNOWN_PRINTING, others import', () => {
     const code = encodeTestDeckCode({
       version: 5,
       main: [

@@ -156,6 +156,14 @@ describe('SPEC-007 COLL-027 (e), (l) bulkTag', () => {
     expect(bulkTag(s, BOTH, 'add', { text: 'brand new' }, NOW, fixed)).toEqual({ ok: false, error: BULK_TAG_TEXT.allFull });
   });
 
+  it('COLL-027 (e) / AC 86 mixed case: one target has Sell, the other is at 20 tags: nothing written, "Every selected card already has this tag or has 20 tags."', () => {
+    const fill = full('f');
+    const s = record([...fill, tag('t_sell00', 'Sell')], { [GUST]: fill.map((t) => t.id), [P12]: ['t_sell00'] });
+    expect(BULK_TAG_TEXT.hasOrFull).toBe('Every selected card already has this tag or has 20 tags.');
+    expect(bulkTag(s, BOTH, 'add', { id: 't_sell00' }, NOW)).toEqual({ ok: false, error: BULK_TAG_TEXT.hasOrFull });
+    expect(bulkTag(s, BOTH, 'add', { text: 'sell' }, NOW, fixed)).toEqual({ ok: false, error: BULK_TAG_TEXT.hasOrFull });
+  });
+
   it('COLL-027 (i): a picked tag deleted elsewhere: "That tag no longer exists."', () => {
     expect(bulkTag(EMPTY, BOTH, 'add', { id: 't_gone00' }, NOW)).toEqual({ ok: false, error: BULK_TAG_TEXT.gone });
     expect(bulkTag(EMPTY, BOTH, 'remove', { id: 't_gone00' }, NOW)).toEqual({ ok: false, error: BULK_TAG_TEXT.gone });

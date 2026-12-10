@@ -1,7 +1,7 @@
 /**
  * Test-only Piltover Archive deck-code writer (H-047), for the *.spec.ts files. It writes the byte layout the npm 1.5.0
- * library documents in its README (community source; SPEC-003 IMP-031): no real deck code with known contents is in the
- * brain yet (SPEC-003 ACs 16 and 48 are BLOCKED on one), so the decoder is tested on codes written from that layout.
+ * library documents in its README (community source; SPEC-003 IMP-031). The README holds one real code (SPEC-003 AC 16,
+ * `README_DECK_CODE` below); every other case is tested on codes written from that layout (AC 48).
  * Unlike the library it takes raw set and variant bytes, so a test can write a set index the table lacks (AC 17) or a
  * version above 6 (AC 48).
  */
@@ -111,3 +111,11 @@ export function encodeTestDeckCode(d: TestDeck): string {
   }
   return base32(bytes);
 }
+
+/**
+ * SPEC-003 AC 16 / AC 48 fixture: the example code in the README of `@piltoverarchive/riftbound-deck-codes` 1.5.0 (npm,
+ * 2026-09-19; the Kai'Sa deck with sideboard; community source, read on unpkg 2026-12-10). A V2 code: main deck 21
+ * distinct cards = 56 copies, sideboard 8 copies over 5 numbers (OGN-022 ×2, OGN-024 ×2, OGN-093 ×2, OGN-088, OGN-114).
+ */
+export const README_DECK_CODE =
+  'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE';

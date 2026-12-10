@@ -1,6 +1,6 @@
 /**
- * SPEC-003 Part A token formats (H-047), shared with SPEC-006: Piltover Archive deck codes (IMP-031…035) and
- * Tabletop Simulator tokens (IMP-036…039). Pure: no catalog, no Angular. Each decoded card or token becomes a code-only
+ * SPEC-003 Part A deck codes (H-047), shared with SPEC-006: Piltover Archive deck codes (IMP-031…035). Pure: no
+ * catalog, no Angular. Each decoded card becomes a code-only
  * entry with a printing hint, which the import then resolves like a printing code on a text line (IMP-067…070).
  *
  * Deck codes follow the reading of the Apache-2.0 `@piltoverarchive/riftbound-deck-codes` library, npm 1.5.0
@@ -21,7 +21,7 @@ export const MAX_DECK_CODE_VERSION = 6;
 const FORMAT = 1;
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-/** Which part of the code a group came from. The section a V3…V6 part gets is BLOCKED (IMP-031, DECK-039). */
+/** Which part of the code a group came from. Only `sideboard` gets a section (IMP-031, DECK-039; Open question H-1155). */
 export type DeckCodePart = 'main' | 'sideboard' | 'legends';
 
 /** One set/variant card group (IMP-035: `token` = its zero-based index in the code). */
@@ -182,25 +182,3 @@ function variantLetter(b: number): string {
   return letter;
 }
 
-/** IMP-036 / IMP-011 (3): `SET-NUMBER-ART`; groups: set, number (digits + optional letter), art number. */
-export const TTS_TOKEN_RE = /^([A-Za-z]{2,4})-(\d{1,3}[a-z]?)-(\d+)$/;
-
-export interface TtsPrinting {
-  readonly setCode: string;
-  /** The number the lookup gets: as written, plus the suffix hint `a` for art 2 on a number without a letter. */
-  readonly collectorNumber: string;
-  /** IMP-036a: art 3 or more (or 0), or art above 1 on a lettered number, has no mapping. */
-  readonly variantUnmapped: boolean;
-}
-
-/** IMP-036a: a TTS token's printing hint, or null when it isn't a TTS token (IMP-039). */
-export function ttsPrinting(token: string): TtsPrinting | null {
-  const m = TTS_TOKEN_RE.exec(token);
-  if (!m) return null;
-  const [, set, number, artText] = m;
-  const art = Number(artText);
-  const lettered = /[a-z]$/.test(number);
-  if (art === 1) return { setCode: set.toUpperCase(), collectorNumber: number, variantUnmapped: false };
-  if (art === 2 && !lettered) return { setCode: set.toUpperCase(), collectorNumber: `${number}a`, variantUnmapped: false };
-  return { setCode: set.toUpperCase(), collectorNumber: number, variantUnmapped: true };
-}

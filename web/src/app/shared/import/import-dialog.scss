@@ -108,6 +108,41 @@
   color: var(--color-text-muted);
 }
 
+/* SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): one quiet line under the text box, small secondary text with Change at
+   its end; it wraps on phones and Change keeps a 44 px target on touch. */
+.format-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.format-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.format-change {
+  flex: none;
+  margin-left: calc(-1 * var(--space-2));
+
+  @media (pointer: coarse), (max-width: 39.99rem) {
+    min-height: 44px;
+  }
+}
+
+/* The menu lives in the overlay, outside :host. */
+::ng-deep .format-menu .format-check {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
 .upload {
   display: flex;
   flex-wrap: wrap;

@@ -29,7 +29,7 @@ export interface ReviewLine {
   readonly message: string;
   /** SPEC-003 `IssueCode` of the note or error (H-057). */
   readonly code?: ResolutionIssueCode;
-  /** IMP-035 / IMP-037: zero-based TTS token or deck-code card group index. */
+  /** IMP-035: zero-based deck-code card group index. */
   readonly token?: number;
 }
 
@@ -51,7 +51,7 @@ export interface ResolvedLine {
   readonly line: number;
   readonly token?: number;
   readonly quantity: number;
-  /** Absent for a code-only line, TTS token or deck-code card (IMP-066). */
+  /** Absent for a code-only line or deck-code card (IMP-066). */
   readonly inputName?: string;
   readonly printing: PrintingHint | null;
   readonly status: 'resolved' | 'needs-review' | 'error';
@@ -182,7 +182,7 @@ export function printingLookup(
 
 /**
  * CARD-036 for an entry's printing hint: IMP-033 tries the other signed spelling (`s` / `*`) when no printing has the
- * first; IMP-036a marks a TTS art number with no mapping `VARIANT_UNMAPPED` whatever the lookup finds.
+ * first.
  */
 export function lookupHint(
   lookup: (setCode: string, collectorNumber: string) => PrintingLookup,
@@ -193,7 +193,6 @@ export function lookupHint(
     const alt = lookup(hint.setCode, hint.altCollectorNumber);
     if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
   }
-  if (hint.variantUnmapped && found.status === 'found') found = { ...found, variantUnmapped: true };
   return found;
 }
 
@@ -215,8 +214,8 @@ export const PICK_TEXT = {
     `${code} is ${codeCard}; ${quoted(input)} isn't a card name, so the code was used.`,
   /** IMP-067 `AMBIGUOUS_PRINTING` (spec wording). */
   ambiguousCode: (code: string) => `${code} matches more than one card. Pick one.`,
-  /** IMP-067 `VARIANT_UNMAPPED` (H-899 wording, default, proposed). */
-  variantUnmapped: (code: string) => `${code} isn't in the card data, so the base printing was used.`,
+  /** IMP-067 `VARIANT_UNMAPPED` (SPEC-003 0.26 wording, H-1148). */
+  variantUnmapped: (code: string) => `${code} isn't in the card data, so the closest printing was used.`,
   /** IMP-069 (a) (spec wording). */
   unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-069 (b) (spec wording). */

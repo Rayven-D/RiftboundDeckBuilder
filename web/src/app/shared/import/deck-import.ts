@@ -79,7 +79,7 @@ export interface DeckImportLine {
   readonly note: string | null;
   /**
    * H-452: `codeUsed` = the code's card was used over the typed name (IMP-068 c); `nameUsed` = IMP-069 (a);
-   * `variantUnmapped` = the code's base printing was used (IMP-067 `VARIANT_UNMAPPED`, H-057).
+   * `variantUnmapped` = the code's closest printing was used (IMP-067 `VARIANT_UNMAPPED`, H-057).
    */
   readonly noteKind: 'codeUsed' | 'nameUsed' | 'variantUnmapped' | null;
   /** The printing code as written on the line (DECK-015), or null. */
@@ -269,8 +269,8 @@ export const DECK_REVIEW_TEXT = {
   ambiguousCode: (code: string) => `${code} matches more than one card in the card data.`,
   codeUsed: (code: string, card: string) => `${code} is ${card}, so that card was used.`,
   nameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
-  /** IMP-067 `VARIANT_UNMAPPED` (H-899 wording, default, proposed). */
-  variantUnmapped: (code: string) => `${code} isn't in the card data, so the base printing was used.`,
+  /** IMP-067 `VARIANT_UNMAPPED` (SPEC-003 0.26 wording, H-1148). */
+  variantUnmapped: (code: string) => `${code} isn't in the card data, so the closest printing was used.`,
   /** DECK-026 */
   token: (name: string) => `${name} is a token and can't be put in a deck`,
   /** DECK-022 */

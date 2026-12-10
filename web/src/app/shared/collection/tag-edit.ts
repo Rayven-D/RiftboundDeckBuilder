@@ -312,6 +312,8 @@ export const BULK_TAG_TEXT = {
   allHave: 'All selected cards already have this tag.',
   noneHas: 'None of the selected cards has a tag.',
   allFull: 'Every selected card already has 20 tags.',
+  /** COLL-027 (e) mixed case (SPEC-007 0.37, H-1150): some carry the tag, the rest are at 20 tags. */
+  hasOrFull: 'Every selected card already has this tag or has 20 tags.',
   gone: 'That tag no longer exists.',
   addTag: 'Add tag',
   removeTag: 'Remove tag',
@@ -412,7 +414,10 @@ export function bulkTag(
   const rest = list.filter((t) => !has(t));
   const skipped = rest.filter((t) => (stored.assignments[t] ?? []).length >= LIMITS.maxTagsPerTarget);
   const changed = rest.filter((t) => !skipped.includes(t));
-  if (!changed.length) return { ok: false, error: skipped.length ? BULK_TAG_TEXT.allFull : BULK_TAG_TEXT.allHave };
+  if (!changed.length) {
+    const error = !skipped.length ? BULK_TAG_TEXT.allHave : unchanged.length ? BULK_TAG_TEXT.hasOrFull : BULK_TAG_TEXT.allFull;
+    return { ok: false, error };
+  }
   let base = stored;
   let created = false;
   if (!tag) {

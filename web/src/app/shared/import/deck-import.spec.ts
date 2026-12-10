@@ -317,10 +317,13 @@ describe('SPEC-006 Deck Import review (H-253)', () => {
       expect(r.canSave).toBe(true);
     });
 
-    it('AC 25 / DECK-020: bold Riot labels are labels, all zones from sections', () => {
-      const r = review(
-        prep('**Legend:**\n1 Kennen, Heart of the Tempest\n**Main Deck:**\n3 Gust\n**Rune Pool:**\n9 Chaos Rune\n**Sideboard:**\n2 Decree of Unity'),
-      );
+    it('AC 25 / DECK-020: bold Riot labels are labels (format riot-text, the four label lines are not entries), all zones from sections', () => {
+      const text = '**Legend:**\n1 Kennen, Heart of the Tempest\n**Main Deck:**\n3 Gust\n**Rune Pool:**\n9 Chaos Rune\n**Sideboard:**\n2 Decree of Unity';
+      const parsed = parseCardText(text, { deck: true });
+      expect(parsed.format).toBe('riot-text');
+      expect(parsed.issues).toEqual([]);
+      expect(parsed.entries.map((e) => e.line)).toEqual([2, 4, 6, 8]);
+      const r = review(prep(text));
       expect(r.lines.map((l) => [l.name, l.zone, l.zoneMethod])).toEqual([
         ['Kennen, Heart of the Tempest', 'legend', 'section'],
         ['Gust', 'main', 'section'],

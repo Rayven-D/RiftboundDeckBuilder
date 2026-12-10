@@ -1,15 +1,12 @@
 /**
  * SPEC-006 Deck Import on SPEC-003 fixture F1 (live ids) for H-057 and H-047: printing codes in deck lines and Save
- * blocking (DECK-015, DECK-041, DECK-096; AC 23), TTS tokens and deck codes (DECK-012, DECK-039; ACs 16 and 25).
- *
- * AC 23 and AC 25 still name the pre-v0.20.1 hypothetical F1 codes (`RAD 001/167`, `OGN 299/298`, `RAD-001-1`); live,
- * `RAD-001/167` is another card and Lightning Rush is `VEN-156/166`. The tests below keep each AC's lines and swap in
- * the live code of the same card (board row filed for spec-writer).
+ * blocking (DECK-015, DECK-041, DECK-096; ACs 22 and 23, SPEC-006 0.31 with the live codes) and deck codes (DECK-012,
+ * DECK-039; AC 16).
  */
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { DECK_REVIEW_TEXT, type DeckReviewState, EMPTY_REVIEW_STATE, type PreparedDeck, prepareDeckImport, reviewDeck } from './deck-import';
 import { parseCardText, sourceLines } from './parse-card-list';
-import { encodeTestDeckCode } from './testing/deck-code';
+import { README_DECK_CODE, encodeTestDeckCode } from './testing/deck-code';
 import { fixtureF1 } from './testing/fixture-f1';
 
 const TODAY = new Date(2026, 11, 10);
@@ -51,11 +48,22 @@ describe('SPEC-006 printing codes on F1 (H-057; DECK-015, DECK-041, DECK-096)', 
     for (const c of [r.draft.legend!, ...r.draft.main]) expect(Object.keys(c).sort()).toEqual(['cardKey', 'name', 'qty']);
   });
 
-  it('AC 23 / DECK-015: "3 Lightning Rush VEN 999" is Lightning Rush ×3 with warning UNKNOWN_PRINTING, which does not block Save', () => {
-    const r = review(prep('Main Deck:\n3 Lightning Rush VEN 999'));
+  it('AC 23 / DECK-015: "3 Lightning Rush VEN 999" is Lightning Rush ×3 in main with warning UNKNOWN_PRINTING, which does not block Save (the Legend question is a separate blocker)', () => {
+    const p = prep('Main Deck:\n3 Lightning Rush VEN 999');
+    const r = review(p);
     expect(qtyOf(r.draft.main, 'lightning rush')).toBe(3);
     expect(r.notes.map((n) => n.message)).toEqual(["VEN 999 isn't in the card data, so the card name was used."]);
     expect(r.blockers.unresolvedLines).toBe(0);
+    expect(r.questions.map((q) => q.kind)).toContain('PICK_LEGEND');
+    expect(r.canSave).toBe(false);
+    expect(review(p, { legend: 'empty' }).canSave).toBe(true);
+  });
+
+  it('AC 23: with line 6 open the Save hint is "1 card needs attention"; after the pick it is "1 question to answer"', () => {
+    const p = prep(AC23);
+    expect(DECK_REVIEW_TEXT.needAttention(review(p).blockers.unresolvedLines)).toBe('1 card needs attention');
+    const picked = review(p, { picks: new Map([[review(p).attention[0].id, 'hextech ray']]) });
+    expect(DECK_REVIEW_TEXT.questions(picked.blockers.openQuestions)).toBe('1 question to answer');
   });
 
   it('DECK-015: a code-only line with an unknown code (UNKNOWN_PRINTING) blocks Save; removing it unblocks', () => {
@@ -67,7 +75,7 @@ describe('SPEC-006 printing codes on F1 (H-057; DECK-015, DECK-041, DECK-096)', 
 
   it('DECK-015 / IMP-067: VARIANT_UNMAPPED (OGN-007z) uses the base card with a note and does not block Save', () => {
     const r = review(prep('Legend: 1 Kennen, Heart of the Tempest\nChampion: 1 Kennen, Storm of Shuriken\nMain Deck:\n2 OGN-007z'));
-    expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([[4, "OGN-007z isn't in the card data, so the base printing was used.", false]]);
+    expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([[4, "OGN-007z isn't in the card data, so the closest printing was used.", false]]);
     expect(r.blockers.unresolvedLines).toBe(0);
     expect(r.canSave).toBe(true);
   });
@@ -85,17 +93,31 @@ describe('SPEC-006 printing codes on F1 (H-057; DECK-015, DECK-041, DECK-096)', 
   });
 });
 
-describe('SPEC-006 TTS tokens and deck codes on F1 (H-047; DECK-012, DECK-039, DECK-041, DECK-096)', () => {
-  it('AC 25 (TTS part, live code VEN-156 for Lightning Rush): VEN-156-1 VEN-156-1 VEN-156-2 → Lightning Rush ×3, main by inference, saved with cardKey, name, qty 3', () => {
-    const p = prep('VEN-156-1 VEN-156-1 VEN-156-2');
-    expect(p.sourceFormat).toBe('tts');
-    const r = review(p, { legend: 'empty' });
-    expect(r.draft.main).toEqual([{ cardKey: 'lightning rush', name: 'Lightning Rush', qty: 3 }]);
-    expect(r.lines.map((l) => [l.zone, l.zoneMethod])).toEqual([['main', 'inferred'], ['main', 'inferred']]);
-    // VEN-156a is not in the card data: a note that does not block (IMP-036a, DECK-015).
-    expect(r.notes.map((n) => n.message)).toEqual(["VEN-156-2 isn't in the card data, so the base printing was used."]);
-    expect(r.blockers.unresolvedLines).toBe(0);
+describe('SPEC-006 entries by cardKey (AC 22, DECK-096)', () => {
+  // AC 22 names `2 OGN-265`, live a Legend (Herald of the Arcane), not a unit; the unit Mega-Mech `OGN-088` stands in (H-1158).
+  const withUnit = () => fixtureF1({ megamech: ['OGN-088/298'] });
+
+  it('AC 22 / DECK-096: "2 OGN-088" (a unit printing) is stored as a DeckCard with only cardKey, name and qty 2', () => {
+    const r = review(prep('2 OGN-088', withUnit()), { legend: 'empty' });
+    expect(r.draft.main).toEqual([{ cardKey: 'megamech', name: 'Mega-Mech', qty: 2 }]);
+    expect(Object.keys(r.draft.main[0]).sort()).toEqual(['cardKey', 'name', 'qty']);
   });
+
+  it('AC 22 / DECK-096: the deck takes no collection or tags input, so changing them cannot change it; the same text gives byte-identical cards', () => {
+    const a = JSON.stringify(review(prep('2 OGN-088', withUnit()), { legend: 'empty' }).draft.main);
+    const b = JSON.stringify(review(prep('2 OGN-088', withUnit()), { legend: 'empty' }).draft.main);
+    expect(a).toBe(b);
+    expect(prepareDeckImport.length).toBe(3); // parse result, source lines, catalog
+  });
+
+  it('DECK-039 (README code): a deck code is read as piltover-code and its 8 sideboard copies keep section sideboard', () => {
+    expect(prep(README_DECK_CODE).sourceFormat).toBe('piltover-code');
+    const side = parseCardText(README_DECK_CODE, { deck: true }).entries.filter((e) => e.section === 'sideboard');
+    expect(side.reduce((n, e) => n + e.quantity, 0)).toBe(8);
+  });
+});
+
+describe('SPEC-006 deck codes on F1 (H-047; DECK-012, DECK-039, DECK-041, DECK-096)', () => {
 
   it('AC 16 (codes part) / DECK-012: two Piltover codes on two lines → MULTIPLE_DECKS, no lines to review', () => {
     const one = encodeTestDeckCode({ version: 2, main: [{ set: 0, number: '169', count: 3 }] });

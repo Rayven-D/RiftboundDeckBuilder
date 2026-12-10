@@ -1,15 +1,15 @@
 /**
  * SPEC-003 IMP-011…015 and IMP-031…039 in the shared parser (H-047): format detection, its reason and the user's
- * override, TTS tokens and Piltover Archive deck codes, and SPEC-006 DECK-012 (one deck code per deck). Catalog-free;
- * resolution on fixture F1 is in `collection-import-formats-f1.spec.ts` and `deck-import-f1.spec.ts`.
+ * override, Piltover Archive deck codes, and SPEC-006 DECK-012 (one deck code per deck). Catalog-free; resolution on
+ * fixture F1 is in `collection-import-formats-f1.spec.ts` and `deck-import-f1.spec.ts`.
  *
- * No real deck code with known contents is in the brain (SPEC-003 ACs 16 and 48 are BLOCKED on one). The decoder is
+ * The real code of SPEC-003 ACs 16 and 48 is the npm 1.5.0 README example (`README_DECK_CODE`). The decoder is also
  * checked against codes the npm 1.5.0 library itself wrote (community reference implementation, IMP-031) and against
  * codes written from its documented layout (`testing/deck-code.ts`).
  */
-import { PILTOVER_SETS, decodeDeckCode, ttsPrinting } from './import-formats';
-import { parseCardText } from './parse-card-list';
-import { encodeTestDeckCode } from './testing/deck-code';
+import { PILTOVER_SETS, decodeDeckCode } from './import-formats';
+import { FORMAT_LABELS, OVERRIDE_FORMATS, parseCardText } from './parse-card-list';
+import { README_DECK_CODE, encodeTestDeckCode } from './testing/deck-code';
 
 /** Written by `getCodeFromDeck` of @piltoverarchive/riftbound-deck-codes 1.5.0 (decks given in each test). */
 const LIBRARY = {
@@ -23,8 +23,8 @@ const LIBRARY = {
   v5sp: 'CUAQEAYBAEAAAAFJAEAQCAIFAEBACAIBAEAQAAAABEAA',
   /** main OGN-169 ×1; additional legends VEN-155, OGN-009 (V6). */
   v6: 'CYAACAIBAEAABKIBAAAAEBIATMAQAAAJ',
-  /** The library README's decoding example (21 main-deck cards, 8 sideboard cards). */
-  readme: 'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE',
+  /** The library README's decoding example (SPEC-003 AC 16). */
+  readme: README_DECK_CODE,
 };
 
 /** Decoded cards as `SET-NUMBERletter ×count` per part, like the library's `getDeckFromCode`. */
@@ -47,11 +47,31 @@ describe('IMP-031 Piltover deck code decoder (npm 1.5.0 reading, community)', ()
     expect([3, 3, 4, 5, 6].map((v, i) => decodeDeckCode(Object.values(LIBRARY)[i])?.version)).toEqual([3, 3, 4, 5, 6]);
   });
 
-  it('IMP-031: decodes the README example: 21 main-deck cards with 7× OGN-007 and 5× OGN-089, and the documented sideboard', () => {
+  it('AC 48 / IMP-031 / IMP-032 (real-code part, npm 1.5.0 README example): version 2, every group set index 0 (OGN), sideboard 8 copies', () => {
+    const d = decodeDeckCode(LIBRARY.readme)!;
+    expect(d.version).toBe(2);
+    expect(d.groups.every((g) => g.setIndex === 0 && g.setCode === 'OGN')).toBe(true);
+    const side = d.groups.filter((g) => g.part === 'sideboard');
+    expect(side.reduce((n, g) => n + g.count * g.numbers.length, 0)).toBe(8);
     const c = cardsOf(LIBRARY.readme);
     expect(c['main']).toHaveLength(21);
     expect(c['main'].slice(0, 2)).toEqual(['OGN-007 x7', 'OGN-089 x5']);
     expect(c['sideboard']).toEqual(['OGN-022 x2', 'OGN-024 x2', 'OGN-093 x2', 'OGN-088 x1', 'OGN-114 x1']);
+  });
+
+  it('AC 16 / IMP-031 / IMP-032 (source: npm 1.5.0 README example): piltover-code "the input is a deck code (version 2)"; 21 unsectioned entries = 56 copies, 5 sideboard entries = 8 copies; no UNKNOWN_SET_INDEX', () => {
+    const r = parseCardText(LIBRARY.readme);
+    expect([r.format, r.formatReason]).toEqual(['piltover-code', 'the input is a deck code (version 2)']);
+    expect(r.issues.map((i) => i.code)).not.toContain('UNKNOWN_SET_INDEX');
+    expect(r.entries.every((e) => e.printing?.setCode === 'OGN')).toBe(true);
+    const main = r.entries.filter((e) => e.section === null);
+    const side = r.entries.filter((e) => e.section === 'sideboard');
+    expect([main.length, main.reduce((n, e) => n + e.quantity, 0)]).toEqual([21, 56]);
+    expect([side.length, side.reduce((n, e) => n + e.quantity, 0)]).toEqual([5, 8]);
+    expect(side.map((e) => [e.printing?.text, e.quantity])).toEqual([
+      ['OGN-022', 2], ['OGN-024', 2], ['OGN-093', 2], ['OGN-088', 1], ['OGN-114', 1],
+    ]);
+    expect(main.map((e) => e.quantity).sort((a, b) => b - a)).toEqual([7, 5, ...Array(11).fill(3), 2, 2, 2, 1, 1, 1, 1, 1]);
   });
 
   it('IMP-031: the test writer gives the same bytes as the library for the same decks', () => {
@@ -71,7 +91,7 @@ describe('IMP-031 Piltover deck code decoder (npm 1.5.0 reading, community)', ()
     ).toBe(LIBRARY.v6);
   });
 
-  it('AC 48 / IMP-032 (table part; the real-code part is BLOCKED: no real code with known contents): set indexes 6 and 0…5 read RAD, OGN, OGS, ARC, SFD, UNL, VEN', () => {
+  it('AC 48 / IMP-032 (table part, written codes): set indexes 6 and 0…5 read RAD, OGN, OGS, ARC, SFD, UNL, VEN', () => {
     const code = encodeTestDeckCode({ version: 2, main: [6, 0, 1, 2, 3, 4, 5].map((set) => ({ set, number: '1', count: 1 })) });
     const sets = decodeDeckCode(code)!.groups.map((g) => [g.setIndex, g.setCode]);
     expect(sets).toEqual([[0, 'OGN'], [1, 'OGS'], [2, 'ARC'], [3, 'SFD'], [4, 'UNL'], [5, 'VEN'], [6, 'RAD']]);
@@ -91,13 +111,18 @@ describe('IMP-031 Piltover deck code decoder (npm 1.5.0 reading, community)', ()
 describe('IMP-011 / IMP-012 format detection and reason', () => {
   it('IMP-011 (2) / IMP-012: one deck code is piltover-code, with the reason', () => {
     const r = parseCardText(`  ${LIBRARY.v3}  `);
-    expect([r.format, r.formatDetected, r.formatReason]).toEqual(['piltover-code', true, 'the input is a Piltover Archive deck code (version 3)']);
+    expect([r.format, r.formatDetected, r.formatReason]).toEqual(['piltover-code', true, 'the input is a deck code (version 3)']);
   });
 
-  it('IMP-011 (3) / IMP-012: every word a SET-NUMBER-ART token is tts, across lines', () => {
-    const r = parseCardText('OGN-265-1 OGN-265-1\nogn-265-1');
-    expect(r.format).toBe('tts');
-    expect(r.formatReason).toBe('every word is a Tabletop Simulator token (SET-NUMBER-ART), like OGN-265-1');
+  it('AC 22 / IMP-012: reasons "found section label Main Deck on line 2" and "no section labels found"; an upload names its file', () => {
+    expect(parseCardText('3 Gust\nMain Deck:').formatReason).toBe('found section label Main Deck on line 2');
+    expect(parseCardText('3 Gust').formatReason).toBe('no section labels found');
+    expect(parseCardText('3 Gust', { upload: { fileName: 'owned.csv', fileType: 'csv' } }).formatReason).toBe('uploaded file owned.csv');
+  });
+
+  it('IMP-012 / IMP-013: the labels are Plain text, Section list, Deck code (CSV or Excel rows for uploads); the menu offers the first three', () => {
+    expect(FORMAT_LABELS).toEqual({ 'plain-text': 'Plain text', 'riot-text': 'Section list', 'piltover-code': 'Deck code', csv: 'CSV or Excel rows' });
+    expect(OVERRIDE_FORMATS.map((f) => FORMAT_LABELS[f])).toEqual(['Plain text', 'Section list', 'Deck code']);
   });
 
   it('IMP-011 order: csv by upload beats a token-looking text; labels make riot-text; otherwise plain-text', () => {
@@ -108,44 +133,46 @@ describe('IMP-011 / IMP-012 format detection and reason', () => {
     expect(parseCardText('GUST').format).toBe('plain-text');
   });
 
-  it('IMP-014: mostly TTS tokens but not all → plain-text with info FORMAT_AMBIGUOUS naming Tabletop Simulator', () => {
-    const r = parseCardText('OGN-265-1 OGN-265-1 OGN-265-1 Gust');
+  it('IMP-014: one base32 word of 16+ letters that does not decode → plain-text with the one FORMAT_AMBIGUOUS info, not counted as an error', () => {
+    const r = parseCardText(LIBRARY.v3.slice(0, 20));
     expect(r.format).toBe('plain-text');
     expect(r.issues.find((i) => i.code === 'FORMAT_AMBIGUOUS')).toEqual({
       line: 0,
       raw: '',
       code: 'FORMAT_AMBIGUOUS',
       severity: 'info',
-      message: 'Some of this looks like Tabletop Simulator, but not all of it, so it was read as plain text.',
+      message: 'Some of this looks like a deck code, but not all of it, so it was read as plain text.',
     });
     expect(r.summary.errors).toBe(1); // the line itself has no leading quantity; the info is not counted
   });
 
-  it('IMP-014: one long base32 word that does not decode → plain-text with info FORMAT_AMBIGUOUS naming the deck code', () => {
-    const r = parseCardText(LIBRARY.v3.slice(0, 20));
-    expect(r.format).toBe('plain-text');
-    expect(r.issues.find((i) => i.code === 'FORMAT_AMBIGUOUS')?.message).toContain('Piltover Archive deck code');
+  it('IMP-014 (a): no FORMAT_AMBIGUOUS under 16 letters, with a section label, or for several words', () => {
+    const codes = (t: string) => parseCardText(t).issues.map((i) => i.code);
+    expect(codes('GUSTGUSTGUSTGUS')).not.toContain('FORMAT_AMBIGUOUS');
+    expect(codes(`Main Deck:\n${LIBRARY.v3.slice(0, 20)}`)).not.toContain('FORMAT_AMBIGUOUS');
+    expect(codes(`${LIBRARY.v3.slice(0, 20)} Gust`)).not.toContain('FORMAT_AMBIGUOUS');
   });
 });
 
 describe('IMP-013 format override', () => {
-  it('AC 22 / IMP-013: OGN-265-1 detected as tts; forced plain-text it is re-parsed as a text line: MISSING_QUANTITY, left out', () => {
-    expect(parseCardText('OGN-265-1').format).toBe('tts');
-    const r = parseCardText('OGN-265-1', { format: 'plain-text' });
+  it('AC 22 / IMP-011: OGN-265-1 is read as plain text (MISSING_QUANTITY, left out), with no other format detected', () => {
+    const r = parseCardText('OGN-265-1');
+    expect([r.format, r.formatReason]).toEqual(['plain-text', 'no section labels found']);
+    expect(r.entries).toEqual([]);
+    expect(r.issues.map((i) => [i.line, i.code])).toEqual([[1, 'MISSING_QUANTITY']]);
+  });
+
+  it('AC 22 / IMP-013: the AC 16 deck code forced as Plain text is re-read as a text line: MISSING_QUANTITY, "you chose Plain text"', () => {
+    const r = parseCardText(LIBRARY.readme, { format: 'plain-text' });
     expect([r.format, r.formatDetected, r.formatReason]).toEqual(['plain-text', false, 'you chose Plain text']);
     expect(r.entries).toEqual([]);
     expect(r.issues.map((i) => [i.line, i.code])).toEqual([[1, 'MISSING_QUANTITY']]);
   });
 
-  it('IMP-013 / IMP-039: forced tts makes every other word UNPARSEABLE_TOKEN at its token index (no art number, a letter art number)', () => {
-    const r = parseCardText('OGN-007 OGN-265-x\nOGN-265-1', { format: 'tts' });
-    expect(r.format).toBe('tts');
-    expect(r.issues.map((i) => [i.code, i.line, i.token, i.raw])).toEqual([
-      ['UNPARSEABLE_TOKEN', 1, 0, 'OGN-007'],
-      ['UNPARSEABLE_TOKEN', 1, 1, 'OGN-265-x'],
-    ]);
-    expect(r.entries).toHaveLength(1);
-    expect(r.entries[0]).toMatchObject({ line: 2, token: 2 });
+  it('IMP-013: forced Section list and Deck code give "you chose <label>"; a deck code forced as Deck code still decodes', () => {
+    expect(parseCardText('3 Gust', { format: 'riot-text' }).formatReason).toBe('you chose Section list');
+    const r = parseCardText(LIBRARY.readme, { format: 'piltover-code' });
+    expect([r.format, r.formatDetected, r.formatReason, r.summary.totalCopies]).toEqual(['piltover-code', false, 'you chose Deck code', 64]);
   });
 
   it('IMP-034 / AC 48 (version part): a version-7 code forced as piltover-code is DECK_CODE_INVALID; nothing imports', () => {
@@ -154,34 +181,6 @@ describe('IMP-013 format override', () => {
     const r = parseCardText(v7, { format: 'piltover-code' });
     expect(r.entries).toEqual([]);
     expect(r.issues.map((i) => [i.code, i.severity, i.line])).toEqual([['DECK_CODE_INVALID', 'error', 1]]);
-  });
-});
-
-describe('IMP-036…038 TTS tokens', () => {
-  it('AC 11 / IMP-036 / IMP-038: OGN-265-1 OGN-265-1 ogn-265-1 is one code-only entry OGN-265 ×3 (one copy per token), no name', () => {
-    const r = parseCardText('OGN-265-1 OGN-265-1 ogn-265-1');
-    expect(r.entries).toEqual([
-      { line: 1, token: 0, quantity: 3, name: '', printing: { setCode: 'OGN', collectorNumber: '265', text: 'OGN-265-1' }, section: null },
-    ]);
-    expect(r.entries[0].inputName).toBeUndefined();
-    expect(r.summary).toMatchObject({ entriesParsed: 1, totalCopies: 3, errors: 0 });
-  });
-
-  it('AC 47 / IMP-036 / IMP-036a: OGN-007-1 OGN-007-1 OGN-007-2 is 3 copies, not 1 + 1 + 2; art 2 is the suffix hint a', () => {
-    const r = parseCardText('OGN-007-1 OGN-007-1 OGN-007-2');
-    expect(r.format).toBe('tts');
-    expect(r.summary.totalCopies).toBe(3);
-    expect(r.entries.map((e) => [e.token, e.quantity, e.printing?.collectorNumber, e.printing?.variantUnmapped])).toEqual([
-      [0, 2, '007', undefined],
-      [2, 1, '007a', undefined],
-    ]);
-  });
-
-  it('IMP-036a: art 3 or more, and art above 1 on a lettered number, keep the number as written and are marked VARIANT_UNMAPPED', () => {
-    expect(ttsPrinting('OGN-007-3')).toEqual({ setCode: 'OGN', collectorNumber: '007', variantUnmapped: true });
-    expect(ttsPrinting('OGN-007a-2')).toEqual({ setCode: 'OGN', collectorNumber: '007a', variantUnmapped: true });
-    expect(ttsPrinting('OGN-007a-1')).toEqual({ setCode: 'OGN', collectorNumber: '007a', variantUnmapped: false });
-    expect(ttsPrinting('OGN-007')).toBeNull();
   });
 });
 
@@ -219,7 +218,7 @@ describe('IMP-015 / DECK-012 several deck codes; IMP-031…035 entries', () => {
   it('IMP-015: several deck codes, one per line, are one piltover-code import for owned cards', () => {
     const r = parseCardText(`${LIBRARY.v3}\n\n${LIBRARY.v4rune}`);
     expect(r.format).toBe('piltover-code');
-    expect(r.formatReason).toBe('2 lines are Piltover Archive deck codes');
+    expect(r.formatReason).toBe('2 lines are deck codes');
     expect(r.entries.filter((e) => e.line === 3).map((e) => e.printing?.text)).toEqual(['RAD-R01', 'OGN-007']);
   });
 

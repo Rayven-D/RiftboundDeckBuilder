@@ -1648,6 +1648,28 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     expect(storedTags().tags).toHaveLength(21); // no tag created
   });
 
+  it('COLL-027 AC 86 mixed case: one target carries Sell and the other has 20 tags: the primary is enabled (on 1 of 2), pressing it writes nothing and shows "Every selected card already has this tag or has 20 tags."', async () => {
+    const [a, b] = await firstEntries();
+    const fill = Array.from({ length: 20 }, (_, i) => tagRec(`t_f${String(i).padStart(5, '0')}`, `fill ${i}`));
+    const sell = tagRec('t_sell00', 'Sell');
+    const { h } = await selectTwo({ tags: recordOf([...fill, sell], { [a]: ['t_sell00'], [b]: fill.map((t) => t.id) }) });
+    const save = vi.spyOn(stores.tags, 'save');
+    await openDialog(h);
+    const d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'sell');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    expect(d.textContent).toContain('On 1 of 2 selected cards.');
+    expect(primary().getAttribute('aria-disabled')).not.toBe('true');
+    primary().click();
+    await settle(h, 10);
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(clean(d.querySelector('[role="alert"]')?.textContent)).toBe('Every selected card already has this tag or has 20 tags.');
+    expect(storedTags().tags).toHaveLength(21);
+  });
+
   it('COLL-027 AC 87: an excluded tag asks first ("… will no longer count in your decks.", Cancel focused, Add tag); Cancel writes nothing and keeps the dialog', async () => {
     const { h } = await selectTwo({ tags: recordOf([tagRec('t_sell00', 'Sell', true)], {}) });
     const save = vi.spyOn(stores.tags, 'save');

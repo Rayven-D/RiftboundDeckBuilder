@@ -1,6 +1,6 @@
 /**
  * SPEC-003 Collection Import on fixture F1 with the live ids (v0.20.1, H-944; H-946 (2)): ACs 29 to 35, 42 and 64.
- * F1 is cut from the committed live snapshot (`testing/fixture-f1.ts`). ACs 47 and 48 (TTS tokens, Piltover codes) and
+ * F1 is cut from the committed live snapshot (`testing/fixture-f1.ts`). AC 48 (Piltover codes) and
  * the per-line results of ACs 29 to 32 are in `collection-import-formats-f1.spec.ts` (H-047, H-057); AC 50 is BLOCKED
  * on SPEC-001 CARD-044 (no SAMPLE marker in the live payload).
  */
@@ -93,7 +93,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     expect(r.cards).toEqual({ 'fury rune': { quantity: 4, byPrinting: { 'OGN-007/298': 1 } } });
     expect(r.notes).toEqual([
       { line: 1, message: "OGN 999 isn't in the card data, so the card name was used.", code: 'UNKNOWN_PRINTING' },
-      { line: 3, message: "OGN-007z isn't in the card data, so the base printing was used.", code: 'VARIANT_UNMAPPED' },
+      { line: 3, message: "OGN-007z isn't in the card data, so the closest printing was used.", code: 'VARIANT_UNMAPPED' },
     ]);
     expect(r.leftOut).toEqual([{ line: 2, message: "OGN 999 isn't in the card data. Add the card name or fix the code.", code: 'UNKNOWN_PRINTING' }]);
     expect(r.toPick).toEqual([]);
