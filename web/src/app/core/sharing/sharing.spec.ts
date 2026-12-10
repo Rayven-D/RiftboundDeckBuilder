@@ -57,15 +57,17 @@ describe('H-833 shared/sharing helpers (SPEC-018 FRND-040…047)', () => {
     expect(bulkHideNotice('show', 3)).toBe('3 cards shown to friends.');
   });
 
-  it('COLL-118 (i): the Remove confirmation counts cards and copies and names the place', () => {
-    const t = removeManyText(2, 5, 'Main binder');
-    expect([t.title, t.body, t.confirm, t.done(5)]).toEqual([
-      'Remove 2 cards from your collection?',
-      "5 copies will be deleted from Main binder. This can't be undone.",
-      'Remove 5 copies',
+  it('RJ 2026-12-10: the Remove confirmation asks RJ\'s question and adds the deck sentence only when some copies are in decks', () => {
+    const t = removeManyText(5, false);
+    expect([t.title, t.body, t.note, t.confirm, t.done(5)]).toEqual([
+      'Are you sure you want to delete these cards?',
+      "5 copies will be deleted from your collection. This can't be undone.",
+      undefined,
+      'Delete 5 copies',
       '5 copies removed.',
     ]);
-    expect(removeManyText(1, 1, 'Card Inbox').title).toBe('Remove 1 card from your collection?');
+    expect(removeManyText(1, true).note).toBe('Some decks contain some cards you are about to delete.');
+    expect(removeManyText(1, true).confirm).toBe('Delete 1 copy');
     expect(COLLECTION_SELECT_TEXT.none).toBe('Select at least one card.');
   });
 });

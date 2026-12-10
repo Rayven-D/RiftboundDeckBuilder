@@ -1,3 +1,5 @@
+import type { CopyMove, PlaceRef } from '../../core/copies/types';
+
 /**
  * SPEC-007 COLL-118 (v0.24, H-833): the Select mode strings. Pure, so the wording is tested on its own.
  */
@@ -9,24 +11,46 @@ export const COLLECTION_SELECT_TEXT = {
   remove: 'Remove from collection',
   /** COLL-118 (e): n = 0 (*default, proposed*). */
   none: 'Select at least one card.',
-  /** COLL-118 (f): Master collection and In decks. */
-  pickMove: 'Pick Card Inbox or a folder to move cards.',
-  pickRemove: 'Pick Card Inbox or a folder to remove cards.',
+  /** Every selected copy is in a locked deck, which keeps its copies (COPY-022) (*default, proposed*, 2026-12-10). */
+  allLocked: 'These cards are in locked decks. Unlock a deck to move or remove its cards.',
+  /** RJ 2026-12-10: moving copies out of a deck asks first (RJ's words). */
+  moveFromDecks: 'Some decks contain these cards you are about to move. Proceed?',
+  moveFromDecksConfirm: 'Move',
 } as const;
 
-const cards = (n: number) => (n === 1 ? '1 card' : `${n} cards`);
 const copies = (n: number) => (n === 1 ? '1 copy' : `${n} copies`);
 
 /**
- * COLL-118 (i): the Remove confirmation and its notice. `<place>` is the folder's name or "Card Inbox".
- * "Remove 2 cards from your collection?" / "5 copies will be deleted from Main binder. This can't be undone." /
- * **Remove 5 copies** / "5 copies removed.".
+ * RJ 2026-12-10: the Remove confirmation, always asked, in every place. The question is RJ's; when some of the copies
+ * are in decks his second sentence follows. `c` = the copies that will leave the collection.
  */
-export function removeManyText(n: number, c: number, place: string) {
+export function removeManyText(c: number, inDecks: boolean) {
   return {
-    title: `Remove ${cards(n)} from your collection?`,
-    body: `${copies(c)} will be deleted from ${place}. This can't be undone.`,
-    confirm: `Remove ${copies(c)}`,
+    title: 'Are you sure you want to delete these cards?',
+    body: `${copies(c)} will be deleted from your collection. This can't be undone.`,
+    note: inDecks ? 'Some decks contain some cards you are about to delete.' : undefined,
+    confirm: `Delete ${copies(c)}`,
     done: (removed: number) => `${copies(removed)} removed.`,
   };
+}
+
+const placeKey = (p: PlaceRef) => (p.kind === 'folder' ? `f:${p.folderId}` : p.kind === 'deck' ? `d:${p.deckId}` : 'none');
+
+/**
+ * RJ 2026-12-10: the Move dialog gives one count per printing (`picked`, its `from` unused); take it from the places
+ * the copies are in (`sources`, in order: Card Inbox, folders, decks), skipping the place they're going to.
+ */
+export function spreadMoves(picked: readonly CopyMove[], sources: readonly CopyMove[]): CopyMove[] {
+  const out: CopyMove[] = [];
+  for (const p of picked) {
+    let want = p.count;
+    for (const s of sources) {
+      if (want < 1) break;
+      if (s.cardKey !== p.cardKey || s.copyKey !== p.copyKey || placeKey(s.from) === placeKey(p.to)) continue;
+      const n = Math.min(want, s.count);
+      out.push({ cardKey: p.cardKey, copyKey: p.copyKey, count: n, from: s.from, to: p.to });
+      want -= n;
+    }
+  }
+  return out;
 }

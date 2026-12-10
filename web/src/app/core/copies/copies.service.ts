@@ -460,6 +460,73 @@ export class Copies {
     return { count: total, removed };
   }
 
+  /**
+   * RJ 2026-12-10 (Select mode's Remove from collection in every place): each listed (card, copy key, place) loses up to
+   * `count` copies, which leave the collection too. Unlike COPY-066 a deck may be a source; a locked or read-only deck
+   * keeps its copies (COPY-022, COPY-051). One write set: the decks and folders first, then the collection; a failed
+   * collection write puts the places back.
+   */
+  async deleteAcross(
+    requested: readonly CopyMove[],
+  ): Promise<{ count: number; removed: { cardKey: CardKey; ck: CopyKey; count: number }[] } | 'unavailable'> {
+    const input = await this.input();
+    if (!input) return 'unavailable';
+    const locked = lockedDecks(input.locks, input.decks);
+    const folderIds = new Set(input.folders.folders.map((f) => f.id));
+    const usable = (p: PlaceRef) => {
+      if (p.kind === 'folder') return folderIds.has(p.folderId);
+      if (p.kind !== 'deck') return true;
+      const d = input.decks.find((x) => x.id === p.deckId);
+      return !!d && !locked.has(d.id) && !input.readOnlyDeckIds?.has(d.id) && (d.schemaVersion as number) <= 1;
+    };
+    const placeKey = (p: PlaceRef) => (p.kind === 'folder' ? `f:${p.folderId}` : p.kind === 'deck' ? `d:${p.deckId}` : 'none');
+    const left = new Map<string, number>();
+    const now = this.now();
+    let collection = input.collection;
+    const moves: CopyMove[] = [];
+    const removed: { cardKey: CardKey; ck: CopyKey; count: number }[] = [];
+    for (const m of requested) {
+      if (m.count < 1 || !usable(m.from)) continue;
+      const src = `${placeKey(m.from)}\u0000${m.cardKey}\u0000${m.copyKey}`;
+      if (!left.has(src)) left.set(src, this.countsAt(input, m.cardKey, m.from)[m.copyKey] ?? 0);
+      const n = Math.min(m.count, left.get(src)!);
+      if (n < 1) continue;
+      left.set(src, left.get(src)! - n);
+      collection = removeCopies(collection, m.cardKey, m.copyKey, n, now);
+      if (m.from.kind !== 'none') pushMove(moves, { cardKey: m.cardKey, copyKey: m.copyKey, count: n, from: m.from, to: NONE });
+      const r = removed.find((x) => x.cardKey === m.cardKey && x.ck === m.copyKey);
+      if (r) r.count += n;
+      else removed.push({ cardKey: m.cardKey, ck: m.copyKey, count: n });
+    }
+    const total = removed.reduce((t, r) => t + r.count, 0);
+    if (total < 1) return { count: 0, removed: [] };
+    const s = this.app.stores;
+    if (moves.length) {
+      const applied = applyMoves({ folders: input.folders, decks: input.decks }, moves, now);
+      const before = new Map(input.decks.map((d) => [d.id, d] as const));
+      const done: UserDeck[] = [];
+      const putBack = async () => {
+        for (const d of done) await s.decks.update(before.get(d.id)!, d.updatedAt).catch(() => undefined);
+        if (applied.folders) await s.folders.save(input.folders).catch(() => undefined);
+      };
+      try {
+        for (const d of applied.decks) {
+          if ((await s.decks.update(d, d.updatedAt)) === 'conflict') throw new Error('conflict');
+          done.push(d);
+        }
+        if (applied.folders) await s.folders.save(applied.folders);
+        await s.collection.save(collection);
+      } catch (e) {
+        await putBack();
+        throw e;
+      }
+    } else {
+      await s.collection.save(collection);
+    }
+    this.changed.next();
+    return { count: total, removed };
+  }
+
   /** COPY-073 Undo: the copies come back to the collection and to the folder they left (when it still exists). */
   async undoDelete(cardKey: CardKey, ck: CopyKey, count: number, from: PlaceRef): Promise<void> {
     const input = await this.input();

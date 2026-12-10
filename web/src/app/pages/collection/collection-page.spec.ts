@@ -928,12 +928,42 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies');
   });
 
-  it('COLL-118 (f): in Master collection Hide works, Move to… and Remove from collection ask for Card Inbox or a folder', async () => {
+  it('RJ 2026-12-10: in Master collection Hide, Move to… and Remove from collection all work; a card only in locked decks says why not', async () => {
     const h = await setup('/collection');
-    await startSelecting(h, 1);
-    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
-    expect(barButton(h, 'Move to…')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to move cards.');
-    expect(barButton(h, 'Remove from collection')!.getAttribute('title')).toBe('Pick Card Inbox or a folder to remove cards.');
+    await startSelecting(h, 1); // the sample's first card sits only in the two locked decks
+    for (const label of ['Move to…', 'Remove from collection']) {
+      expect([label, barButton(h, label)!.getAttribute('aria-disabled'), barButton(h, label)!.getAttribute('title')]).toEqual([
+        label,
+        'true',
+        'These cards are in locked decks. Unlock a deck to move or remove its cards.',
+      ]);
+    }
+    for (const t of tiles(h).slice(1, 6)) {
+      t.click();
+      await settle(h);
+    }
+    for (const label of ['Hide from friends', 'Move to…', 'Remove from collection']) {
+      expect([label, barButton(h, label)!.getAttribute('aria-disabled')]).toEqual([label, null]);
+    }
+  });
+
+  it('RJ 2026-12-10: in Master collection Remove deletes every copy of the printing, wherever it is', async () => {
+    const h = await setup('/collection');
+    const total = async () => Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    const before = await total();
+    await startSelecting(h, 6); // some sample cards sit only in the locked decks: six tiles always include a free copy
+    const copies = Number(/· (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    const dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
+    await settle(h, 10);
+    // A locked deck keeps its copies (COPY-022), so at most the tiles' count leaves.
+    const gone = before - (await total());
+    expect(gone).toBeGreaterThan(0);
+    expect(gone).toBeLessThanOrEqual(copies);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
   });
 
   it('FRND-047 AC 22 / (b) (f) (g): Hide on two cards writes both cardKeys, says "2 cards hidden from friends.", turns into Show and keeps the selection', async () => {
@@ -963,9 +993,10 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     barButton(h, 'Remove from collection')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 1 card from your collection?');
-    expect(dlg.textContent).toContain(`will be deleted from Card Inbox. This can't be undone.`);
-    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Remove '))!.click();
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
+    expect(dlg.textContent).toContain(`will be deleted from your collection. This can't be undone.`);
+    expect(dlg.textContent).not.toContain('Some decks contain'); // Card Inbox copies are in no deck
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
     await settle(h, 10);
     const after = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     expect(before - after).toBe(copies);
@@ -1069,7 +1100,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     barButton(h, 'Remove from collection')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Remove 2 cards from your collection?');
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
     await settle(h, 10);
     expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
@@ -1077,18 +1108,69 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
   });
 
-  it('SPEC-007 AC 56 / COLL-118 (f): In decks offers Hide; Move to… and Remove from collection are aria-disabled with the reason', async () => {
+  /** The unlocked sample deck (TEST-025: two locked, one unlocked) and its copies, before anything changes. */
+  async function openDeck() {
+    const locks = new Set(((await stores.locks.load())?.locks ?? []).map((l) => l.deckId));
+    const decks = await stores.decks.list();
+    const open = decks.find((d) => !locks.has(d.id))!;
+    const held = (d: { copies?: Record<string, Record<string, number>> }) =>
+      Object.values(d.copies ?? {}).reduce((s, by) => s + Object.values(by).reduce((t, n) => t + n, 0), 0);
+    return { id: open.id, held, lockedHeld: decks.filter((d) => locks.has(d.id)).map(held) };
+  }
+
+  it('RJ 2026-12-10: In decks, Remove always confirms and adds "Some decks contain…"; Cancel writes nothing, Delete empties the unlocked deck and leaves locked decks alone', async () => {
     const h = await setup('/collection?in=decks');
+    const deck = await openDeck();
     expect(tiles(h).length).toBeGreaterThan(0);
-    await startSelecting(h, 1);
-    expect(barButton(h, 'Hide from friends')!.getAttribute('aria-disabled')).toBeNull();
-    const move = barButton(h, 'Move to…')!;
-    const remove = barButton(h, 'Remove from collection')!;
-    expect([move.getAttribute('aria-disabled'), move.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to move cards.']);
-    expect([remove.getAttribute('aria-disabled'), remove.getAttribute('title')]).toEqual(['true', 'Pick Card Inbox or a folder to remove cards.']);
-    remove.click();
+    await startSelecting(h, tiles(h).length);
+    const saves = [vi.spyOn(stores.collection, 'save'), vi.spyOn(stores.folders, 'save')];
+    barButton(h, 'Remove from collection')!.click();
     await settle(h);
-    expect(document.querySelector('mat-dialog-container')).toBeNull(); // a press does nothing
+    let dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
+    expect(dlg.textContent).toContain('Some decks contain some cards you are about to delete.');
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
+    await settle(h, 10);
+    expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
+    barButton(h, 'Remove from collection')!.click();
+    await settle(h);
+    dlg = document.querySelector('mat-dialog-container')!;
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
+    await settle(h, 20);
+    const decks = await stores.decks.list();
+    expect(deck.held(decks.find((d) => d.id === deck.id)!)).toBe(0);
+    const after = await openDeck();
+    expect(after.lockedHeld).toEqual(deck.lockedHeld);
+  });
+
+  it('RJ 2026-12-10: In decks, Move to… Card Inbox asks "Some decks contain these cards you are about to move. Proceed?", then takes the copies out of the unlocked deck (they stay owned)', async () => {
+    const h = await setup('/collection?in=decks');
+    const deck = await openDeck();
+    const total = async () => Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+    const before = await total();
+    await startSelecting(h, tiles(h).length);
+    barButton(h, 'Move to…')!.click();
+    await settle(h);
+    let dlg = document.querySelector('mat-dialog-container')!;
+    const dest = Array.from(dlg.querySelectorAll<HTMLLabelElement>('label.dest')).find(
+      (l) => l.querySelector('.dest-name')?.textContent?.trim() === 'Card Inbox',
+    )!;
+    const radio = dest.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(h);
+    const buttons = Array.from(dlg.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    await settle(h, 10);
+    dlg = document.querySelector('mat-dialog-container')!;
+    expect(dlg.textContent).toContain('Some decks contain these cards you are about to move. Proceed?');
+    Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Move')!.click();
+    await settle(h, 20);
+    const decks = await stores.decks.list();
+    expect(deck.held(decks.find((d) => d.id === deck.id)!)).toBe(0);
+    expect((await openDeck()).lockedHeld).toEqual(deck.lockedHeld);
+    expect(await total()).toBe(before);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
   });
 
   it('SPEC-007 AC 54 / COLL-118 (h) / COPY-024 (a): Move to… moves the selection into a folder and ends Select mode', async () => {
