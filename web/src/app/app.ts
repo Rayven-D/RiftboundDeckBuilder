@@ -19,6 +19,7 @@ import { AccountMenu } from './core/sync/account-menu';
 import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
 import { Icon, IconName } from './shared/icon';
+import { scrollTopOnNewPage } from './shared/list-scroll';
 import { startScopedTransition } from './shared/scoped-transition';
 // ---- H-832 friends (SPEC-018 FRND-002, FRND-003) ----
 import { AttentionBadge } from './shared/attention-badge';
@@ -74,6 +75,7 @@ export class App {
 
   constructor() {
     this.watchShell();
+    scrollTopOnNewPage(); // H-1055
     // SPEC-015 (H-721): the one-time copies migration (COPY-090) and the load repair (COPY-065) run on every page.
     // Loaded after the first frame, so the copies engine stays out of the initial bundle.
     const injector = inject(Injector);
