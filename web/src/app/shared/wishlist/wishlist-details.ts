@@ -179,8 +179,8 @@ export class WishlistStepper {
       </section>
 
       <section class="section">
-        <h3>You own</h3>
-        <p class="lead">{{ lead() }}</p>
+        <!-- WISH-033 (f); H-1056 (12): the lead ("You own 6") is the section heading, so "You own" is not said twice. -->
+        <h3 class="own-lead">{{ lead() }}</h3>
         @if (rows().length > 0) {
           <ul class="rows">
             @for (r of rows(); track r.key) {
@@ -314,7 +314,8 @@ export class WishlistStepper {
     .chev {
       font-size: 20px;
     }
-    .lead {
+    h3.own-lead {
+      color: var(--color-text);
       font-size: var(--font-size-md);
       font-weight: 600;
     }

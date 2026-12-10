@@ -1063,6 +1063,8 @@ export class DeckDetail {
     }
     this.wishlistBusy = true;
     const pin = this.app.pin();
+    // H-1050 (b): the control that had focus before the action (Add to wishlist) gets it back after Undo.
+    const before = this.doc.activeElement instanceof HTMLElement && this.doc.activeElement !== this.doc.body ? this.doc.activeElement : null;
     try {
       const r = await this.wishlist.addMissing(d.deck.id, d.readOnly ? d.deck : undefined);
       if (!pin.valid()) return;
@@ -1079,6 +1081,7 @@ export class DeckDetail {
       const ended = pin.ended.subscribe(() => ref.dismiss());
       ref.afterDismissed().subscribe(() => ended.unsubscribe());
       ref.onAction().subscribe(() => {
+        this.refocus(before);
         if (pin.valid()) void this.undoWishlistAdd(r.undo);
       });
     } catch (err) {
@@ -1086,6 +1089,15 @@ export class DeckDetail {
     } finally {
       this.wishlistBusy = false;
     }
+  }
+
+  /**
+   * H-1050 (b), WCAG 2.4.3: the Undo button leaves with its notice; focus goes back to the control that had it before
+   * the action, or to the Add to wishlist button when that control is gone (never to `<body>`).
+   */
+  private refocus(before: HTMLElement | null): void {
+    const target = before?.isConnected ? before : this.doc.querySelector<HTMLElement>('[data-test="add-to-wishlist"]');
+    target?.focus();
   }
 
   /** WISH-054 (a): Undo, one write; an entry changed since is left as it is. */

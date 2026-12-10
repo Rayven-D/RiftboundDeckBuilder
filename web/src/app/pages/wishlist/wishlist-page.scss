@@ -15,10 +15,24 @@
     padding: 0;
     justify-content: center;
   }
+}
 
+// WISH-022 / H-1053: both Add cards buttons (title row and empty state) share one disabled look.
+.add-cards,
+.empty-add {
   &[aria-disabled='true'] {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+}
+
+// H-1053: the empty-state Add cards has the title-row button's icon-label gap, and 44 px on phones (WISH-085) even
+// with a fine pointer (the global .button drops to 40 px for a mouse).
+.empty-add {
+  gap: var(--space-2);
+
+  @media (max-width: 40rem) {
+    min-height: 44px;
   }
 }
 
@@ -193,9 +207,10 @@
     outline: none;
   }
 
+  // H-1056 (15): the ring clears the display face's first glyph (as the Collection place heading).
   &:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline-offset: 4px;
   }
 }
 

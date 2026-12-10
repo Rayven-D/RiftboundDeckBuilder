@@ -336,3 +336,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1051 | spec-writer | sonnet | PASS | try 3 | — | — |
 | 2026-12-09 | H-1049 (+ H-1050 d, H-1056 10/16/17) | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-09 | H-1054 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1050 (a,b,c,e) | builder | sonnet | FAIL | try 1 | test-fail ((e) focus on body in a real browser, jsdom green; H-1066) | — |
+| 2026-12-09 | H-1052 | builder | sonnet | PASS | try 1 | spec-drift (WISH-060 wording, filed H-1067; Accept met) | — |
+| 2026-12-09 | H-1053 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1056 (11,12,15) | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1050 (a,b,c,e) | builder | sonnet | PASS | try 2 | — (H-1066 fixed in b868503) | — |
