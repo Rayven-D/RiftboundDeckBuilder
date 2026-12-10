@@ -31,25 +31,25 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.7 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`, base pinned to `data.version`; set order, identity and Legend names wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.6.7 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.27 `review` | Add menu paths and owned-cards import; collection exports read by column name (shapes A, B, C; IMP-046), promo / `-STAR` / `-Foil` suffix words, Legend alias beside a code (IMP-068); Read as … Change format line; all 0.27 rules *default, proposed* |
+| SPEC-003 [[Collection Import]] | 0.27 `review` | Add menu paths, owned-cards and export imports; all 0.27 rules *default, proposed* |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right of the art (RJ 2026-12-09: "Move it to the bottom right"); card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; clicks land during fades (OWN-162) |
-| SPEC-006 [[Deck Import]] | 0.32 `review` | community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); Tabletop Simulator withdrawn, old `'tts'` decks stay valid (DECK-076) |
-| SPEC-007 [[My Collection]] | 0.33 `review` | Select mode Move and Remove in every place, locked decks keep their copies (COLL-118, RJ 2026-12-10); Add menu on the FAB: Paste, Import, Search for a card (COLL-131 to COLL-134); COLL-125 `×N` badge bottom right on every host; tag editor in the Collection card dialog and a "Your tags" dialog (COLL-126 to COLL-130); OWN-014a Card section |
+| SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
+| SPEC-006 [[Deck Import]] | 0.32 `review` | Community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); Tabletop Simulator withdrawn |
+| SPEC-007 [[My Collection]] | 0.33 `review` | Select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor and "Your tags" dialog |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.30.0 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames, trade receipts; phone notices overlay dialogs and swipe away (SYNC-161 / SYNC-162) |
-| SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | definitions from Riot reminder text, option A2 (ADR-0008 accepted 2026-12-09); Empowered blank (RJ); object keywords (Show Off, Stun, Buff) borrow by object phrase (KW-012a, *default, proposed*) |
+| SPEC-010 [[Accounts and Sync]] | 0.30.0 `review` | Email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames |
+| SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | Definitions from Riot reminder text, option A2 (ADR-0008); object keywords borrow by object phrase (KW-012a, *default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | new host `collection-add` (SEARCH-065: one result per printing, a list saved once); add search follows Wishlist (count at the middle right, touch reveal); "Search" label; card-tag search ("master yi" = masteryi); Riot tag filters removed, "Your tags" filter in Collection and deck search only; Domain swatches |
-| SPEC-015 [[Physical Copies and Folders]] | 0.5 draft | decks and folders hold physical copies; Select mode may move and delete out of unlocked decks (COPY-024, COPY-066 (b)); per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
-| SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
+| SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
+| SPEC-015 [[Physical Copies and Folders]] | 0.5 draft | Decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067) |
+| SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1", saved on every tap; ×N count at the middle right (RJ, H-1043) |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
+| SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
+| SPEC-019 [[Trades]] | 0.1.13 draft | Physical trades: Sending / Receiving, counters, accept transaction; gift, picker and "N available" wording open for RJ |
 
 ## Waiting on RJ
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
@@ -58,9 +58,9 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards: approved, "will implement at a later time").
+- **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards, approved for later).
 - **Production rules check (H-683):** the AC 22 check still needs a throwaway account or the `projects.test` API; production stays `unverified` until then ([[Accounts and Sync]] SYNC-160 (g)).
-- **Import, collection exports (H-1160 to H-1164 built; all *default, proposed*):** read by column name instead of your positional rule (H-043); foil, language and condition still ignored, or track foil per printing? promo codes count with no printing; Legend alias beside a code; the hint example; old `'tts'` decks kept ([[Collection Import]] and [[Deck Import]] Open questions). Sideboard in unsectioned deck codes: H-1155.
+- **Import, collection exports (H-1160 to H-1164; all *default, proposed*):** read by column name instead of your positional rule (H-043); foil, language and condition still ignored, or track foil per printing? Promo codes count with no printing; Legend alias beside a code; the hint example; old 'tts' decks kept ([[Collection Import]], [[Deck Import]]). Sideboard in unsectioned codes: H-1155.
 - **Add menu (H-1105, specs 0.29 / 0.22 / 0.5, builder H-1106; all *default, proposed* beyond RJ's words):** `.xlsx` in Import (RJ said csv or txt), the menu on desktop too, the empty-state anchoring, the search groups, 99 per line ([[My Collection]] Open question 20, [[Card Search and Filters]] 16, [[Collection Import]] H-1105).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
