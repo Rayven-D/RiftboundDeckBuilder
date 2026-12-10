@@ -351,9 +351,11 @@ describe('WishlistPage (H-728)', () => {
     const remove = el(h).querySelector<HTMLButtonElement>(`aside button[aria-label="Remove ${cards[0].name} from wishlist"]`)!;
     remove.focus();
     remove.click();
-    await until(h, () => expect(focused()).toBe(tileOf(h, 1)));
-    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
-    expect(focused()).not.toBe(document.body);
+    await until(h, () => {
+      expect(focused()).toBe(tileOf(h, 1));
+      expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
+      expect(focused()).not.toBe(document.body);
+    });
   });
 
   it('WISH-042 / H-1050 (a): Remove from wishlist on the last shown tile moves focus to the previous tile; with none shown, to the search field', async () => {
@@ -376,14 +378,18 @@ describe('WishlistPage (H-728)', () => {
   it('WISH-042 / H-1050 (b): Undo in the "Removed …" notice puts focus on the restored tile and selects it again', async () => {
     const h = await setup({ entries: 3 });
     el(h).querySelector<HTMLButtonElement>('aside button.remove')!.click();
-    await until(h, () => expect(snackAction()).not.toBeNull());
-    expect(el(h).querySelector('aside .hint')).not.toBeNull(); // WISH-032 (g)
+    await until(h, () => {
+      expect(snackAction()).not.toBeNull();
+      expect(el(h).querySelector('aside .hint')).not.toBeNull(); // WISH-032 (g)
+    });
     snackAction()!.focus();
     snackAction()!.click();
-    await until(h, () => expect(focused()).toBe(tileOf(h, 0)));
-    expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3);
-    expect(tileOf(h, 0)!.getAttribute('aria-current')).toBe('true');
-    expect(txt(el(h).querySelector('aside h2'))).toBe(cards[0].name);
+    await until(h, () => {
+      expect(focused()).toBe(tileOf(h, 0));
+      expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3);
+      expect(tileOf(h, 0)!.getAttribute('aria-current')).toBe('true');
+      expect(txt(el(h).querySelector('aside h2'))).toBe(cards[0].name);
+    });
   });
 
   it('WISH-042 / H-1050 (b): phone: Undo in the "Removed …" notice puts focus on the restored tile', async () => {
