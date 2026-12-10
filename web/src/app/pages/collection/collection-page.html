@@ -98,7 +98,7 @@
       [attr.aria-label]="isPhone() && !selecting() ? 'Select cards' : null"
       (click)="toggleSelecting()"
     >
-      <app-icon name="checklist" />@if (!isPhone() || selecting()) {<span>{{ selecting() ? selectText.done : selectText.select }}</span>}
+      <span class="select-content"><app-icon name="checklist" />@if (!isPhone() || selecting()) {<span>{{ selecting() ? selectText.done : selectText.select }}</span>}</span>
     </button>
   }
 </ng-template>

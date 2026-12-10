@@ -13,6 +13,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2) var(--content-gutter);
+  padding-inline-end: var(--search-gutter-end, var(--content-gutter));
   border-bottom: 1px solid transparent;
   background: color-mix(in srgb, var(--color-bg) 82%, transparent);
   backdrop-filter: blur(12px) saturate(1.2);

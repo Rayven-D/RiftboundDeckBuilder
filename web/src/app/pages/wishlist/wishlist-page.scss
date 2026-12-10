@@ -84,6 +84,13 @@
   min-width: 0;
 }
 
+// The sticky search bar bleeds by the page gutter, which is wider than the column gap: stop it at the column's
+// edge beside the sidebar so it never covers the panel.
+.layout--sidebar app-card-search {
+  margin-inline-end: 0;
+  --search-gutter-end: 0px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 9rem), 1fr));
