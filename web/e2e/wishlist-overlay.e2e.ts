@@ -2,7 +2,7 @@
  * H-978 (SPEC-016 v0.2 WISH-021…028, ACs 21…27; Note H-977 ACs 1…10): the Add cards overlay in a real browser on the
  * Large test set (signed-in look, Firebase blocked). Desktop 1440 with a mouse: the overlay hides at rest and shows on
  * hover and on keyboard focus, the ×N badge always shows; Tab order, Enter and Space, focus after split and merge.
- * Phone 390 (touch, no hover): the overlay always shows, halves ≥ 44 px, label contrast over a white card in both
+ * Phone 390 (touch, no hover; WISH-025 v0.2.4): hidden until a card is tapped, the first tap only reveals, halves ≥ 44 px, label contrast over a white card in both
  * themes, the focus ring, two taps on the "Add 1" label give ×2. Reduced motion: no fade. No console errors.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -174,7 +174,7 @@ test.describe('phone 390, touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`SPEC-016 AC 22, AC 27 / WISH-025, 085 / Note H-977 AC 2, 4, 7 (${scheme}): always shown with no hover, halves ≥ 44 px, label ≥ 4.5:1 over white art, two label taps give ×2`, async ({
+    test(`SPEC-016 AC 22, AC 27 / WISH-025, 085 / Note H-977 AC 2, 4, 7 (${scheme}): hidden until tapped (the first tap only reveals), halves ≥ 44 px, label ≥ 4.5:1 over white art, two label taps give ×2`, async ({
       page,
       context,
     }) => {
@@ -185,7 +185,12 @@ test.describe('phone 390, touch', () => {
       expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
       const first = dlg.locator('li.result').nth(0);
       const name = await nameOf(first);
+      // WISH-025 v0.2.4 / AC 31: hidden at rest; the first tap on the card reveals it and adds nothing.
+      await expect.poll(() => opacity(first.locator('.overlay'))).toBe(0);
+      const faceBox = (await first.locator('.face').boundingBox())!;
+      await page.touchscreen.tap(faceBox.x + faceBox.width / 2, faceBox.y + faceBox.height / 4);
       await expect.poll(() => opacity(first.locator('.overlay'))).toBe(1);
+      await expect(first.locator('app-count-badge .badge')).toHaveCount(0);
       const add = first.locator('button.half--add');
       expect(await labelContrastOverWhite(add)).toBeGreaterThanOrEqual(4.5);
 
@@ -222,6 +227,87 @@ test.describe('phone 390, touch', () => {
       expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
     });
   }
+
+  test('WISH-024 / SPEC-016 AC 30 (RJ "Put it on the middle right"): the ×N badge is vertically centred at the right edge, covers neither label, and both halves still take a tap under and beside it', async ({
+    page,
+    context,
+  }) => {
+    await blockFirebase(context);
+    const errors = watchErrors(page);
+    const dlg = await openAdd(page);
+    const first = dlg.locator('li.result').nth(0);
+    const name = await nameOf(first);
+    const add = first.locator('button.half--add');
+    const remove = first.locator('button.half--remove');
+    await first.locator('.face').tap(); // WISH-025 v0.2.4: the first tap only reveals
+    await add.tap();
+    const badgeEl = first.locator('app-count-badge .badge');
+    await expect(badgeEl).toHaveText('×1');
+    await expect(remove).toBeVisible();
+    await page.waitForTimeout(300); // the Remove 1 label fades in
+    const face = (await first.locator('.face').boundingBox())!;
+    const badge = (await badgeEl.boundingBox())!;
+    // Middle right: centred on the art (±1 px), right edge 4 px in.
+    expect(Math.abs(badge.y + badge.height / 2 - (face.y + face.height / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(face.x + face.width - (badge.x + badge.width) - 4)).toBeLessThanOrEqual(1);
+    // It never covers a label ("Add 1" or "Remove 1").
+    for (const half of [add, remove]) {
+      const inner = await half.locator('.label').evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const b = r.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      });
+      const overlaps = badge.x < inner.x + inner.w && inner.x < badge.x + badge.width && badge.y < inner.y + inner.h && inner.y < badge.y + badge.height;
+      expect(overlaps).toBe(false);
+    }
+    // It never takes a tap: a tap on its upper half lands on "Add 1", on its lower half on "Remove 1".
+    expect(await badgeEl.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+    const cx = badge.x + badge.width / 2;
+    await page.touchscreen.tap(cx, badge.y + 3);
+    await expect(badgeEl).toHaveText('×2');
+    await page.touchscreen.tap(cx, badge.y + badge.height - 3);
+    await expect(badgeEl).toHaveText('×1');
+    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1 on your wishlist.`);
+    expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+  });
+
+  test('WISH-025 v0.2.4 / SPEC-016 AC 31 (RJ "On the phone, it only shows the overlay when that card is in focus (the user taps the card). It goes away once focus is lost"): one card at a time, another card moves it, a tap outside the cards hides it, the count stays at rest', async ({
+    page,
+    context,
+  }) => {
+    await blockFirebase(context);
+    const errors = watchErrors(page);
+    const dlg = await openAdd(page);
+    const [first, second] = [dlg.locator('li.result').nth(0), dlg.locator('li.result').nth(1)];
+    const shownCount = () => dlg.locator('li.result .overlay').evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === '1').length);
+    await expect.poll(shownCount).toBe(0);
+    // Reveal, add 1, then tap the second card: the overlay moves, nothing is added there, the first card's ×1 stays.
+    await first.locator('.face').tap();
+    await first.locator('button.half--add').tap();
+    await expect(first.locator('app-count-badge .badge')).toHaveText('×1');
+    await second.locator('.face').tap();
+    await expect.poll(() => opacity(second.locator('.overlay'))).toBe(1);
+    await expect.poll(() => opacity(first.locator('.overlay'))).toBe(0);
+    await expect(second.locator('app-count-badge .badge')).toHaveCount(0);
+    await expect(first.locator('app-count-badge .badge')).toBeVisible();
+    // A tap outside the cards (the count line) hides it.
+    await dlg.locator('#wish-add-count').tap();
+    await expect.poll(shownCount).toBe(0);
+    await expect(first.locator('app-count-badge .badge')).toHaveText('×1');
+    // A touch scroll that starts on a card reveals nothing (a scroll is no tap).
+    const box = (await second.locator('.face').boundingBox())!;
+    const before = await dlg.locator('.sheet-body').evaluate((e) => e.scrollTop);
+    const cdp = await context.newCDPSession(page);
+    const [x, y0] = [box.x + box.width / 2, box.y + box.height / 2];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+    for (let d = 10; d <= 200; d += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - d }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => dlg.locator('.sheet-body').evaluate((e) => e.scrollTop)).toBeGreaterThan(before);
+    await page.waitForTimeout(300);
+    expect(await shownCount()).toBe(0);
+    expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+  });
 });
 
 test('Note H-977 AC 9 / WISH-085 / H-982 / SYNC-161 (c): reduced motion: no fade or transition on reveal, split or merge; the dialog holds still with a notice showing', async ({ page, context }) => {

@@ -47,7 +47,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.4.23 draft | "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only (RJ 2026-12-09); Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
-| SPEC-016 [[Wishlist]] | 0.2.2 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap; Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
+| SPEC-016 [[Wishlist]] | 0.2.4 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones, H-1046), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
 | SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open |
@@ -57,9 +57,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **Open for RJ (2026-12-09 answers):** **Gate 2 UI review of the tag editor** (Collection card dialog and "Your tags" sheet, 1440 and 390; *default, proposed* choices in [[My Collection]] Open question 19 and [[Card Search and Filters]] Open question 15).
 - **H-1030 to H-1032** tag ideas for discussion (bulk tagging, merging, colours). **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
-- **Wishlist Add cards count (*default, proposed*, PR #183 merge):** the `×N` badge moved to the bottom right everywhere (H-1200), but Add cards keeps it at the top right (WISH-024, RJ "a count on the top right like collections"), since the bottom half of each result is "Remove 1". Move it too?
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
