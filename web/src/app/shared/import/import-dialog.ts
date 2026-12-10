@@ -104,7 +104,8 @@ const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: s
   collection: {
     // SPEC-003 IMP-060 (v0.12, H-174): "Add to your collection" everywhere.
     title: 'Add to your collection',
-    lede: 'Paste the cards you own, or upload a file.',
+    // RJ 2026-12-10: no Upload file in this dialog (the Add menu's Import takes files).
+    lede: 'Paste the cards you own.',
     action: 'Continue',
   },
   deck: {
@@ -352,47 +353,76 @@ export function hasFiles(event: DragEvent): boolean {
     <mat-dialog-content>
       <p class="lede">{{ copy.lede }}</p>
 
-      <mat-form-field appearance="outline" class="list-field" subscriptSizing="dynamic">
-        <mat-label>Card list</mat-label>
-        <textarea
-          #listBox
-          matInput
-          rows="12"
-          spellcheck="false"
-          [value]="text()"
-          (beforeinput)="onBeforeInput($event)"
-          (input)="onType($event)"
-          (dragover)="onDragOver($event)"
-          (drop)="onDrop($event)"
-          [placeholder]="placeholder"
-          aria-describedby="import-format-hint"
-        ></textarea>
-        <mat-hint id="import-format-hint"
-          >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
-          is optional: "3 Lightning Rush RAD 001/167".</mat-hint
-        >
-      </mat-form-field>
-
-      <div class="upload">
-        <button matButton="outlined" type="button" (click)="fileInput.click()">
-          <app-icon matButtonIcon name="upload_file" />
-          Upload file
-        </button>
-        <input
-          #fileInput
-          type="file"
-          accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          hidden
-          (change)="onFile($event)"
-        />
-        <span class="upload-hint">
+      @if (data.kind === 'collection') {
+        <!-- RJ 2026-12-10: the form style of the other dialogs (label above, plain box, hint below), and no Upload file
+             (Import in the Add menu takes files). A file dropped on the page or on the box still loads. -->
+        <div class="field">
+          <label class="field-label" for="import-list-box">Card list</label>
+          <textarea
+            id="import-list-box"
+            class="field-box"
+            #listBox
+            rows="12"
+            spellcheck="false"
+            [value]="text()"
+            (beforeinput)="onBeforeInput($event)"
+            (input)="onType($event)"
+            (dragover)="onDragOver($event)"
+            (drop)="onDrop($event)"
+            [placeholder]="placeholder"
+            aria-describedby="import-format-hint"
+          ></textarea>
+          <p class="field-hint" id="import-format-hint">
+            One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional:
+            "3 Lightning Rush RAD 001/167".
+          </p>
           @if (upload(); as u) {
-            Loaded <strong>{{ u.fileName }}</strong>
-          } @else {
-            CSV, Excel (.xlsx) or text. Rows use the same rule.
+            <p class="field-hint">Loaded <strong>{{ u.fileName }}</strong></p>
           }
-        </span>
-      </div>
+        </div>
+      } @else {
+        <mat-form-field appearance="outline" class="list-field" subscriptSizing="dynamic">
+          <mat-label>Card list</mat-label>
+          <textarea
+            #listBox
+            matInput
+            rows="12"
+            spellcheck="false"
+            [value]="text()"
+            (beforeinput)="onBeforeInput($event)"
+            (input)="onType($event)"
+            (dragover)="onDragOver($event)"
+            (drop)="onDrop($event)"
+            [placeholder]="placeholder"
+            aria-describedby="import-format-hint"
+          ></textarea>
+          <mat-hint id="import-format-hint"
+            >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
+            is optional: "3 Lightning Rush RAD 001/167".</mat-hint
+          >
+        </mat-form-field>
+
+        <div class="upload">
+          <button matButton="outlined" type="button" (click)="fileInput.click()">
+            <app-icon matButtonIcon name="upload_file" />
+            Upload file
+          </button>
+          <input
+            #fileInput
+            type="file"
+            accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            hidden
+            (change)="onFile($event)"
+          />
+          <span class="upload-hint">
+            @if (upload(); as u) {
+              Loaded <strong>{{ u.fileName }}</strong>
+            } @else {
+              CSV, Excel (.xlsx) or text. Rows use the same rule.
+            }
+          </span>
+        </div>
+      }
       @if (fileError(); as err) {
         <p class="error" role="alert"><app-icon name="error" />{{ err }}</p>
       }
@@ -531,7 +561,9 @@ export class ImportDialog {
   constructor() {
     // H-453 / H-773 / OWN-163: a tall sheet at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
     // NOT_A_SHEET in app-dialog.ts). Desktop: deck up to 720px (45rem, set here); collection keeps the 40rem its opener sets.
-    this.dialogRef.addPanelClass('import-deck-panel');
+    // RJ 2026-12-10: Add to your collection is the phone sheet every other form dialog is (handle, swipe, tall sheet:
+    // TALL_SHEET_PANEL from its opener); Import deck keeps the import panel.
+    if (this.data.kind === 'deck') this.dialogRef.addPanelClass('import-deck-panel');
     if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
     // IMP-081 (c): Cancel, Escape, phone Back or the close button on the fill step write nothing.

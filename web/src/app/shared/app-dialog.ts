@@ -289,6 +289,9 @@ export class DialogSheet {
     if (e.touches.length !== 1 || this.closing || this.drag) return;
     const el = (e.target as Element | null)?.closest?.<HTMLElement>('.mat-mdc-dialog-content');
     if (!el || !this.pane.contains(el)) return;
+    // RJ 2026-12-10 (Add to your collection as a sheet): a text box scrolls on its own; a drag in it never closes the
+    // sheet, so pasted text can't be swiped away.
+    if ((e.target as Element | null)?.closest?.('textarea')) return;
     const t = e.touches[0];
     this.body = { id: t.identifier, el, state: bodyDragStart(t.clientX, t.clientY), samples: [] };
   }
