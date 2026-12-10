@@ -367,7 +367,7 @@ describe('CSV uploads (readImportFile, IMP-040…045, IMP-062)', () => {
     expect(result.entries[0]).toMatchObject({ quantity: 3, name: 'Gust' });
   });
 
-  it('follows SPEC-003 AC 34 (codes in rows)', async () => {
+  it('IMP-040 / IMP-065 codes in rows (hypothetical names; AC 34 on F1: collection-import-f1.spec.ts)', async () => {
     const { text, result } = await uploadFile(
       'owned.csv',
       'Qty,Name\n3,Lightning Rush,RAD 001/167\nLightning Rush x2\n1,Lightning Rush,RAD,001a\n',

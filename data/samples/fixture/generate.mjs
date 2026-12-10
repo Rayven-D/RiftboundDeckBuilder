@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FIXTURE_LAST_UPDATED = '2026-12-07T17:46:38Z';
+const FIXTURE_LAST_UPDATED = '2026-12-07T17:46:38.000000+00:00';
 
 // Each id is here for a SPEC-001 0.5 acceptance criterion (AC) or rule.
 const IDS = [

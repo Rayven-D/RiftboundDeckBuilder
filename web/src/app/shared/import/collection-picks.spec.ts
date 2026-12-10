@@ -173,7 +173,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(applyPicks(r, new Map([[0, 'starcrossed']])).cards).toEqual({ starcrossed: { quantity: 2, byPrinting: {} } });
   });
 
-  it('AC 34 / IMP-026: separate set and number cells stay in the name, so it is a low suggestion (≈ 0.61)', () => {
+  it('IMP-026 (old hypothetical Lightning Rush, RAD, 001a; AC 34 on F1: collection-import-f1.spec.ts): separate set and number cells stay in the name, so it is a low suggestion (≈ 0.61)', () => {
     const r = resolve('1 Lightning Rush, RAD, 001a');
     const s = r.toPick[0].suggestions[0];
     expect(s.displayName).toBe('Lightning Rush');
@@ -181,7 +181,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(s.similarity).toBeCloseTo(0.61, 2);
   });
 
-  it('AC 31 / IMP-068 (b): code and name name two cards; picking the code\'s card keeps its printing, the name\'s card does not', () => {
+  it('IMP-068 (b) (hypothetical ids; AC 31 on F1: collection-import-f1.spec.ts): code and name name two cards; picking the code\'s card keeps its printing, the name\'s card does not', () => {
     const r = resolve('3 Hextech Ray RAD 001/167');
     expect(r.cards).toEqual({});
     expect(r.toPick[0]).toEqual(
@@ -200,7 +200,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(applyPicks(r, new Map([[0, 'hextech ray']])).cards).toEqual({ 'hextech ray': { quantity: 3, byPrinting: {} } });
   });
 
-  it('AC 31 / IMP-068 (c): a name that is no card resolves to the code\'s card with the spec\'s warning', () => {
+  it('IMP-068 (c) (hypothetical ids; AC 31 on F1: collection-import-f1.spec.ts): a name that is no card resolves to the code\'s card with the spec\'s warning', () => {
     const r = resolve('3 Lightnig Rush RAD 001/167');
     expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } } });
     expect(r.toPick).toEqual([]);

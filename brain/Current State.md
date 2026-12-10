@@ -32,9 +32,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.5 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
-| SPEC-002 [[Deck Legality]] | 0.8.7 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.22 `review` | Add menu paths and a built list committed as an Add (IMP-082, RJ 2026-12-09: "Build a list first"); owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
+| SPEC-001 [[Card Data Model]] | 0.6.6 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
+| SPEC-002 [[Deck Legality]] | 0.8.8 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
+| SPEC-003 [[Collection Import]] | 0.23 `review` | Add menu paths and a built list committed as an Add (IMP-082, RJ 2026-12-09: "Build a list first"); owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right of the art (RJ 2026-12-09, H-1200: "Move it to the bottom right"); card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; clicks land during fades (OWN-162) |
 | SPEC-006 [[Deck Import]] | 0.28.2 `review` | editor result `×n` badge at the bottom right (H-1200); editor card sheet shows the OWN-014a facts (DECK-149); community decks, editor, version history; "In deck" ribbon |

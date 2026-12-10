@@ -57,6 +57,8 @@ export interface LegalityPrinting {
 export interface LegalityCardView {
   cardKey: string;
   name: string;
+  /** Riot `name` (SPEC-001 CARD-019); CARD-039 builds `"<champion>, <Legend>"` from it (LEGAL-019a). */
+  riotName?: string;
   type: string;
   category: CardCategory;
   domains: string[] | null;

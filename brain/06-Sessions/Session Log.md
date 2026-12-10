@@ -17,3 +17,9 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 ## 2026-12-09: First UI sweep, Wishlist (`/ui-sweep wishlist`, `loop/ui-sweep-2026-12-09`)
 
 - Run 1 tested the main checkout's stale `dev` (0a9bd54, 153 commits behind) and was redone; the skill now sweeps `origin/dev` in its own worktree. Run 2 on 758debd at 1440 and 390, both themes, reduced motion: 0 P1, 8 P2, 9 P3; of run 1's 16 findings 1 fixed, 4 changed, 10 still there. Rows H-1049 to H-1057. Report [[Sweep 2026-12-09-2]].
+
+## 2026-12-10: Builder, card data follow-ups (H-946, H-951, H-1115, H-1116, H-1117; `loop/board-2026-12-10-0046`)
+
+- Ingest (SPEC-001 0.6.6): `flavorText` keeps Riot's `""` and never wins or conflicts; `championTagMismatches` per printing (`OGN-235/298` while `karma channeler` is `karma`); fixture `lastUpdated` in the live `+00:00` form. `data/cards.json` re-derived from the saved 2026-12-07 raw payload (18 cards gain flavour text). Tests for CARD-004, CARD-017, CARD-067 (one request per run).
+- Web: COLL-124 "Card data as of December 7, 2026" at the end of Collection (split at the first `+`); fixture F1 on live ids from the snapshot with ACs 29 to 35, 42 and 64; IMP-064 (e) prefixed codes in the parser and the CSV export; LEGAL-019a full name lookup in LEGAL-019, LEGAL-016 and the ban-data check. [[Collection Test Data]] and [[API Contracts]] v1.68 updated.
+- Filed H-1118 (AC 33 vs Open question H-944a, spec-writer) and H-1119 (2v2 ban labels still key by `nameKey`, builder).

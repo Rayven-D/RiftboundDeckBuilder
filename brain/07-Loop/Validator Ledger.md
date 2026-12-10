@@ -365,3 +365,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1111 | orchestrator | — | PASS | try 1 | — | — |
 | 2026-12-10 | H-1113 | spec-writer | sonnet | PASS | try 1 | — | — |
 | 2026-12-10 | H-1114 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-947 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-10 | H-946 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-951 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1115 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1116 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1117 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-947 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-011, L-019 |
+| 2026-12-10 | H-1120 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1121 | spec-writer | sonnet | PASS | try 1 | — | — |

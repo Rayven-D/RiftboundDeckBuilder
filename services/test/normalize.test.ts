@@ -26,10 +26,10 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
       region: 'AMERICAS',
       locale: 'en',
       apiVersion: '1.5.21',
-      lastUpdated: '2026-12-07T17:46:38Z',
+      lastUpdated: '2026-12-07T17:46:38.000000+00:00',
       mediaBaseUrl: null,
     });
-    expect(snapshot.catalogVersion).toBe('0.3+2026-12-07T17:46:38Z');
+    expect(snapshot.catalogVersion).toBe('0.3+2026-12-07T17:46:38.000000+00:00');
     expect(report.newProperties).toEqual([]);
     expect(snapshot.variantRulesVersion).toBe('1');
   });
@@ -221,12 +221,44 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(s.printings.every((x) => x.art.fullUrl?.endsWith('card_image_mockup.png'))).toBe(true);
   });
 
-  it('AC16 CARD-026: Karma tagged vi resolves to vi and is reported', () => {
+  it('AC16 CARD-026 (0.6.6): a champion unit that exists only as OGN-235/298 (Karma tagged vi) gets vi and is reported', () => {
     expect(card('karma channeler').championTag).toBe('vi');
     expect(report.championTagMismatches).toEqual(['OGN-235/298']);
     expect(card('dr mundo expert').championTag).toBe('dr.mundo');
     // Unresolved only where the fixture has no unit of the champion (Sett, Ahri, Annie, Ezreal, Azir).
     expect(report.championTagUnresolved).toEqual(['OGN-269/298', 'OGN-303/298', 'OGN-310*/298', 'OGN-310/298', 'OGS-017/024', 'SFD-200/221', 'VEN-190*/166']);
+  });
+
+  it('AC21 CARD-026/029 (0.6.6): RAD-009/167 with no cardTypeIds has isChampionUnit null and category unknown', () => {
+    expect(card('antagonistic apparatus')).toMatchObject({ isChampionUnit: null, category: 'unknown' });
+    expect(card('icathian rain')).toMatchObject({ category: 'spell', isChampionUnit: false });
+  });
+
+  it("CARD-004: card text, flavour text and names are Riot's strings verbatim", () => {
+    const rawCards = setsOf(fixture()).flatMap((s) => s.cards);
+    for (const c of snapshot.cards.filter((x) => x.printingIds.length === 1)) {
+      const rc = rawCards.find((r) => r['id'] === c.printingIds[0]);
+      expect(rc, c.cardKey).toBeDefined();
+      expect(c.text).toBe(rc?.['description']);
+      expect(c.flavorText).toBe(rc?.['flavorText']);
+      expect(c.riotName).toBe(rc?.['name']);
+      expect(c.name.startsWith(String(rc?.['name']))).toBe(true);
+    }
+  });
+
+  it('CARD-017: a printing keeps its own setCode, also when the card has printings in other sets', () => {
+    for (const s of setsOf(fixture())) {
+      for (const rc of s.cards) expect(printing(String(rc['id'])).setCode).toBe(s.id);
+    }
+    expect(card('calm rune').printingIds.map((id) => printing(id).setCode)).toEqual(['OGN', 'OGN', 'RAD', 'RAD', 'VEN']);
+  });
+
+  it('CARD-068 (0.6.6): catalogVersion is schemaVersion, "+", lastUpdated; the text after the first "+" is lastUpdated', () => {
+    const live = '2026-12-07T17:46:38.192749+00:00';
+    const v = normalize(rawResponse([{ id: 'OGN', cards: [rawCard()] }], live)).snapshot.catalogVersion;
+    expect(v).toBe('0.3+2026-12-07T17:46:38.192749+00:00');
+    expect(v.slice(v.indexOf('+') + 1)).toBe(live);
+    expect(v.slice(v.indexOf('+') + 1, v.indexOf('+') + 11)).toBe('2026-12-07');
   });
 
   it('CARD-006/029: isPreview is null on every card (no preview flag in the payload)', () => {
@@ -367,6 +399,53 @@ describe('SPEC-001 0.5 normalize (edge cases)', () => {
     const r = normalize(raw);
     expect(r.snapshot.cards[0]).toMatchObject({ text: 'new', domains: ['calm'] });
     expect(r.report.fieldConflicts).toEqual([{ cardKey: 'x', field: 'text', printingIds: ['OGN-a', 'SFD-b'] }]);
+  });
+
+  it('AC16 CARD-015/026 (0.6.6): championTag comes from the kept printing; the vi printing is listed per printing', () => {
+    const karma = (id: string, tagIds: string[]) =>
+      rawCard({ id, name: 'Karma', subtitle: 'Channeler', tagIds, cardTypeIds: ['unit'], superTypeIds: ['champion'] });
+    const vi = rawCard({ id: '036/298', name: 'Vi', subtitle: 'Destructive', tagIds: ['vi'], cardTypeIds: ['unit'], superTypeIds: ['champion'] });
+    const r = normalize(
+      rawResponse([
+        { id: 'OGN', cards: [karma('235/298', ['vi', 'ionia']), vi] },
+        { id: 'SFD', cards: [karma('237/221', ['karma']), karma('237*/221', ['karma'])] },
+      ]),
+    );
+    const k = r.snapshot.cards.find((c) => c.cardKey === 'karma channeler');
+    expect(k?.championTag).toBe('karma');
+    expect(k?.printingIds).toEqual(['OGN-235/298', 'SFD-237/221', 'SFD-237*/221']);
+    expect(r.report.championTagMismatches).toEqual(['OGN-235/298']);
+  });
+
+  it('AC21 CARD-015 (0.6.6): flavorText "" never wins over text, is no field-conflict, and is never null', () => {
+    const r = normalize(
+      rawResponse([
+        { id: 'OGN', cards: [rawCard({ id: 'a', name: 'X', flavorText: 'Old words.' }), rawCard({ id: 'c', name: 'Y', flavorText: '' })] },
+        { id: 'SFD', cards: [rawCard({ id: 'b', name: 'X', flavorText: '' }), rawCard({ id: 'd', name: 'Z' })] },
+      ]),
+    );
+    const byKey = (k: string) => r.snapshot.cards.find((c) => c.cardKey === k);
+    expect(byKey('x')?.flavorText).toBe('Old words.');
+    expect(byKey('y')?.flavorText).toBe('');
+    expect(r.report.fieldConflicts.filter((f) => f.field === 'flavorText')).toEqual([]);
+    expect(r.snapshot.cards.every((c) => typeof c.flavorText === 'string')).toBe(true);
+    const textConflict = normalize(
+      rawResponse([
+        { id: 'OGN', cards: [rawCard({ id: 'a', name: 'X', flavorText: 'Old.' })] },
+        { id: 'SFD', cards: [rawCard({ id: 'b', name: 'X', flavorText: 'New.' })] },
+      ]),
+    );
+    expect(textConflict.snapshot.cards[0]?.flavorText).toBe('New.');
+    expect(textConflict.report.fieldConflicts).toEqual([{ cardKey: 'x', field: 'flavorText', printingIds: ['OGN-a', 'SFD-b'] }]);
+  });
+
+  it('AC21 CARD-026/029 (0.6.6): isChampionUnit is null when cardTypeIds is empty, false for a typed non-champion', () => {
+    const r = normalize(
+      rawResponse([{ id: 'RAD', cards: [rawCard({ id: 'n', name: 'No Type', cardTypeIds: [], superTypeIds: ['champion'] }), rawCard({ id: 's', name: 'Spell' })] }]),
+    );
+    expect(r.snapshot.cards.find((c) => c.cardKey === 'no type')).toMatchObject({ isChampionUnit: null, category: 'unknown' });
+    expect(r.snapshot.cards.find((c) => c.cardKey === 'spell')?.isChampionUnit).toBe(false);
+    expect(r.report.nullCounts.isChampionUnit).toBe(1);
   });
 
   it('CARD-026: a champion card with no or two champion tags is unresolved', () => {

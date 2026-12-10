@@ -23,7 +23,8 @@ export interface CsvExport {
   readonly notices: string[];
 }
 
-const NUM_RE = /^(?:[A-Za-z]+\d*\/\d+[A-Za-z*]*|\d+[A-Za-z*]*\/\d+|\d+[A-Za-z*]*)$/;
+/** IMP-064 `NUM` without spaces: block, fraction, plain and (0.23) prefixed `R01a` / `T01`. */
+const NUM_RE = /^(?:[A-Za-z]+\d*\/\d+[A-Za-z*]*|\d+[A-Za-z*]*\/\d+|\d+[A-Za-z*]*|[A-Za-z]+\d+[A-Za-z*]*)$/;
 const MAX_ROW_QTY = 999;
 
 /** Rule 4: `<SET> <NUM>`, or null when the printing has no canonical code. */

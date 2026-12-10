@@ -482,7 +482,7 @@
       ],
       "text": "When I attack or defend, give an enemy unit here -2 [S] this turn, to a minimum of 1 [S].",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Just remember … to follow the fox.\"",
       "printingIds": [
         "OGN-119/298",
         "OGN-119a/298",
@@ -569,7 +569,7 @@
       ],
       "text": "[Empower] [2][C] ([2][C]: Empower me. Use only if not Empowered.)\nWhen I move, you may deal 1 to a unit at a battlefield I moved to or from. If I'm [Empowered], deal 2 instead.\n[Empowered][>] I have +1 [S].",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"A little star-struck?\"",
       "printingIds": [
         "VEN-021/166",
         "VEN-021a/166"
@@ -1026,7 +1026,7 @@
       ],
       "text": "[Empower] [1][C][C] ([1][C][C]: Empower me. Use only if not Empowered.)\n[Empowered][>] I have [Assault 2]. (+2 [S] while I'm an attacker.)\n[Empowered][>] When I attack, kill an enemy unit here with less Might than me.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Join your ancestors!\"",
       "printingIds": [
         "VEN-136/166",
         "VEN-136a/166",
@@ -1488,7 +1488,7 @@
       ],
       "text": "When you attach an Equipment to me, choose one that hasn't been chosen this turn —\n- Ready 2 runes.\n- Channel 1 rune exhausted.\n- Buff a friendly unit.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "(ding ding ding)",
       "printingIds": [
         "RAD-179/167",
         "SFD-049/221",
@@ -11854,7 +11854,7 @@
       ],
       "text": "When you play me, discard 1, then draw 2.\nOptional additional costs you pay cost [1] or [A] less.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Who needs a map?\"",
       "printingIds": [
         "SFD-149/221",
         "SFD-149a/221",
@@ -18827,7 +18827,7 @@
       ],
       "text": "[Accelerate]\nWhen I conquer, draw 1.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"I like it here. I just might stay.\"",
       "printingIds": [
         "OGN-039/298",
         "OGN-039a/298",
@@ -19033,7 +19033,7 @@
       ],
       "text": "[Empower] [3] ([3]: Empower me.)\nI can be [Empowered] up to three times.\nI have +2 [S] for each time I'm [Empowered].\nWhile I'm [Empowered] three times, I have [Deflect 3] and [Ganking].",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Not murder. Justice.\"",
       "printingIds": [
         "VEN-134/166",
         "VEN-185/166"
@@ -21372,7 +21372,7 @@
       ],
       "text": "[T]: [Reaction] — [Add] [2]. Spend this Energy only to play spells.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"I've been hiding my light long enough.\"",
       "printingIds": [
         "OGS-014/024",
         "VEN-SP6/006"
@@ -22112,7 +22112,7 @@
       ],
       "text": "[Level 3][>] I cost [2][C] less. (While you have 3+ XP, get the effect.)\n[Level 6][>] I cost [4][C][C] less instead.\n[Level 11][>] I cost [6][C][C][C] less instead.\n[Level 16][>] I can't be chosen by enemy spells and abilities.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"A true master is an eternal student.\"",
       "printingIds": [
         "UNL-059/219",
         "UNL-059a/219"
@@ -23391,7 +23391,7 @@
       ],
       "text": "[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault 3] (+3 [S] while I'm an attacker.)\nOnce each turn, if I would die, you may kill a friendly unit to heal me, exhaust me, and recall me instead.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "Lost in the dark\nWe've come so far ",
       "printingIds": [
         "RAD-020/167",
         "RAD-020a/167"
@@ -26412,7 +26412,7 @@
       ],
       "text": "You may spend 3 XP as an additional cost to play me. If you do, I cost [3] less.\n[Ambush] (You may play me as a [Reaction] to a battlefield where you have units.)\n[Tank] (I must be assigned combat damage first.)",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"I'm in, 100%! That's everything, right?\"",
       "printingIds": [
         "UNL-178/219",
         "UNL-178a/219"
@@ -28587,7 +28587,7 @@
       ],
       "text": "[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\nYour conquer effects for conquering here trigger an additional time.\nWhen I conquer, [Buff] a friendly unit. (Give it a +1 [S] buff if it doesn't have one.)",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"You said the only things in this valley were lizards!\"",
       "printingIds": [
         "UNL-029/219",
         "UNL-029a/219"
@@ -29066,7 +29066,7 @@
       ],
       "text": "[1]: Give me +1 [S] this turn.\nWhen my Might becomes 10 or more, empower me. (I become Empowered if I'm not already.)\n[Empowered][>] I have [Deflect] and [Ganking]. (Opponents must pay [A] to choose me with a spell or ability. I can move from battlefield to battlefield.)",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Embrace the jaws of death.\"",
       "printingIds": [
         "VEN-092/166",
         "VEN-092a/166",
@@ -29909,7 +29909,7 @@
       ],
       "text": "When I become exhausted, choose one that hasn't been chosen this turn —\n- [Buff] me. (Give me a +1 [S] buff if I don't have one.)\n- Spend my buff to [Stun] an enemy unit. (It doesn't deal combat damage this turn.)\n- Spend my buff to ready me.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "The living embodiment of order in the cosmos.",
       "printingIds": [
         "RAD-043/167",
         "RAD-043a/167"
@@ -31947,7 +31947,7 @@
       ],
       "text": "When you play me or when I conquer, buff me.\nSpend my buff: Give me +4 [S] this turn.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"Kings or beggars—all the same to me.\"",
       "printingIds": [
         "OGN-164/298",
         "OGN-164a/298",
@@ -33974,7 +33974,7 @@
       ],
       "text": "At the end of your turn, if I'm at a battlefield, ready up to 4 friendly runes.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "“The symphony never ends.”",
       "printingIds": [
         "OGN-073/298",
         "VEN-SP2/006"
@@ -41800,7 +41800,7 @@
       ],
       "text": "[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)\nWhen I conquer an open battlefield, deal damage equal to my Might to an enemy unit in a base.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "With his passion for music now reignited, Yone is determined to take this band straight to the top.",
       "printingIds": [
         "RAD-181/167",
         "SFD-116/221",
@@ -42079,7 +42079,7 @@
       ],
       "text": "When I conquer, play a 0 [S] Shadow Clone unit token to your base. (It has \"When I attack, you may banish a unit from your trash. If you do, give me [Assault 4] this turn.\")\n[Action][>] [1][C]: Move me and a Shadow Clone you control to each other's locations.",
       "effect": null,
-      "flavorText": "",
+      "flavorText": "\"The truth lies in darkness.\"",
       "printingIds": [
         "VEN-112/166",
         "VEN-112a/166"

@@ -144,8 +144,11 @@ const DECIMAL_TRAIL_RE = /\s[xX]\d*[.,]\d+$/;
 /** A second quantity left at the end of the card part, also when it is all that is left. */
 const SECOND_QTY_RE = /(?:^|\s)[xX](?:\d+|\d*[.,]\d+)$/;
 
-/** Collector number: block `SP1/005`, fraction `001/167` / `001 /167`, plain `001` / `7a`. */
-const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*`;
+/**
+ * Collector number: block `SP1/005`, fraction `001/167` / `001 /167`, plain `001` / `7a`, and (IMP-064 (e), SPEC-003
+ * 0.23) prefixed `R01`, `R01a`, `T01`, tried last.
+ */
+const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*|[A-Za-z]+\d+[A-Za-z*]*`;
 /** A printing code; groups: whole code, set code, collector number. */
 const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM}))`;
 const SEP = String.raw`(?:\s+-\s+|\s*,\s*|\s+)`;

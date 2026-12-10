@@ -190,6 +190,8 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
 
   it('TEST-010 / TEST-020 / TEST-023 / AC 3 Large: the list shows 1,667 cards, the banner with Remove test data, and the notice Test data loaded.', async () => {
     const h = await setup();
+    // COLL-124 (H-946): the empty state's "Card data as of" line read the snapshot once, before any test data.
+    const before = snapshotSpy.mock.calls.length;
     findButton(page(h), TEST_TEXT.loadButton)!.click();
     await settle(h);
     await pick(h, 'large');
@@ -203,7 +205,7 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(snack()).toContain(TEST_TEXT.loaded);
     expect((await stores.collection.load())?.catalogVersion).toBe('test-data-5000');
     expect(page(h).querySelector('app-collection-tile')).not.toBeNull();
-    expect(snapshotSpy).not.toHaveBeenCalled(); // TEST-024: no snapshot load for the generated catalog
+    expect(snapshotSpy.mock.calls.length).toBe(before); // TEST-024: no snapshot load for the generated catalog
   });
 
   it('H-680 the Test data loaded notice has no action, so it shows OK (44 px class) and OK closes it', async () => {

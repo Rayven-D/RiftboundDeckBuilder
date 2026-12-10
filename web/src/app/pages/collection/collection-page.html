@@ -231,7 +231,16 @@
       </div>
     }
   </app-empty-state>
+  <ng-container [ngTemplateOutlet]="dataAsOfLine" />
 }
+
+<!-- COLL-124: one muted line at the end of the page (after the last tile, or after the empty state); not a link, no
+     tooltip; left out while loading, after a failed load, for the test catalog, or with no real date. -->
+<ng-template #dataAsOfLine>
+  @if (dataAsOf(); as line) {
+    <p class="data-as-of">{{ line }}</p>
+  }
+</ng-template>
 
 @if (guest()) {
   <!-- SPEC-013 v0.2 TEST-063: guest test data (memory only) has its own banner, with Change set and Remove. -->
@@ -560,6 +569,7 @@
         </ul>
       </section>
     }
+    <ng-container [ngTemplateOutlet]="dataAsOfLine" />
   }
   </div>
   </div>

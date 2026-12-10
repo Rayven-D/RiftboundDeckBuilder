@@ -73,7 +73,7 @@ export interface PlayableCard {
   tags: string[]; // tagIds verbatim
   text: string; // description verbatim
   effect: string | null;
-  flavorText: string | null;
+  flavorText: string; // Riot verbatim, "" when the card has none, never null (CARD-015 0.6.6)
   printingIds: string[]; // in printingSortKey order (CARD-070)
   defaultPrintingId: string;
 }

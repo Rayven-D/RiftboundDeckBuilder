@@ -53,18 +53,24 @@ export interface BannedName {
 }
 
 /**
- * LEGAL-B02 banned set as of D, keyed by `nameKey(entry.name)`: start empty; replay every wave with
- * `effective <= D` (inclusive, zone-less dates, LEGAL-B12) in order; inside one wave every `remove`
- * runs before every `add`. A format without a list has an empty set.
+ * LEGAL-B02 banned set as of D, keyed by `keyOf(entry.name)` (default `nameKey`; the legality evaluator passes the
+ * full SPEC-001 lookup, LEGAL-019a): start empty; replay every wave with `effective <= D` (inclusive, zone-less dates,
+ * LEGAL-B12) in order; inside one wave every `remove` runs before every `add`. A format without a list has an empty set.
  */
-export function bannedSet(data: BanListFile, format: string, region: RegionId, asOf: IsoDate): Map<CardKey, BannedName> {
+export function bannedSet(
+  data: BanListFile,
+  format: string,
+  region: RegionId,
+  asOf: IsoDate,
+  keyOf: (name: string) => CardKey = nameKey,
+): Map<CardKey, BannedName> {
   const out = new Map<CardKey, BannedName>();
   const list = banListFor(data, format, region);
   if (!list) return out;
   for (const wave of orderedWaves(list)) {
     if (wave.effective > asOf) continue;
-    for (const e of wave.remove) out.delete(nameKey(e.name));
-    for (const entry of wave.add) out.set(nameKey(entry.name), { entry, wave });
+    for (const e of wave.remove) out.delete(keyOf(e.name));
+    for (const entry of wave.add) out.set(keyOf(entry.name), { entry, wave });
   }
   return out;
 }

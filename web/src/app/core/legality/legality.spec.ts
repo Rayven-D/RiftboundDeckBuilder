@@ -1,4 +1,7 @@
 import banlistJson from '../../../../../data/banlist.json';
+import committedSnapshot from '../../../../../data/cards.json';
+import { catalogFromSnapshot, type CardSnapshotFile } from '../cards/card-snapshot';
+import { resolverFor } from './evaluate';
 import formatsJson from '../../../../../data/formats.json';
 import { banStatus } from '../decks/ban-status';
 import type { CollectionCatalogView } from '../decks/types';
@@ -637,6 +640,37 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
     it('LEGAL-B06 / LEGAL-C08: the shipped files pass the data check', () => {
       expect(checkFormats(FORMATS)).toEqual([]);
       expect(checkBanList(BANS)).toEqual([]);
+    });
+
+    describe('LEGAL-019a (0.8.8, H-1117): names resolve through the full SPEC-001 lookup, CARD-039 included', () => {
+      const live = legalityCatalog(catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!);
+      const legendOnly = (legend: string): DeckInput => ({ legend, chosenChampion: null, main: [], sideboard: [], runes: [], battlefields: [] });
+
+      it('LEGAL-B05 / LEGAL-019a: the ban-data pipeline check passes on the shipped data/banlist.json against the live snapshot, no alias table', () => {
+        expect(checkBanList(BANS, live)).toEqual([]);
+        expect(BANS.lists.some((l) => l.waves.some((w) => w.add.some((e) => e.name === 'Master Yi, Wuju Bladesman')))).toBe(true);
+      });
+
+      it('LEGAL-019a / CARD-039: Master Yi, Wuju Bladesman resolves to the Legend wuju bladesman; Kennen, Heart of the Tempest to heart of the tempest', () => {
+        const resolve = resolverFor(live);
+        expect(resolve('Master Yi, Wuju Bladesman')).toBe('wuju bladesman');
+        expect(resolve('Kennen, Heart of the Tempest')).toBe('heart of the tempest');
+        expect(resolve('Wuju Bladesman')).toBe('wuju bladesman');
+        expect(live.cards['wuju bladesman'].category).toBe('legend');
+      });
+
+      it('LEGAL-019 / LEGAL-019a: a deck Legend written Kennen, Heart of the Tempest or Master Yi, Wuju Bladesman passes LEGAL-019', () => {
+        for (const legend of ['Kennen, Heart of the Tempest', 'Master Yi, Wuju Bladesman']) {
+          const r = run(legendOnly(legend), '2026-11-28', live);
+          expect(rule(r, 'LEGAL-019')).toMatchObject({ status: 'pass', violations: [] });
+        }
+      });
+
+      it('LEGAL-016 / LEGAL-019a: the 2v2 ban entry Master Yi, Wuju Bladesman matches the resolved Legend; the message shows the canonical name (LEGAL-R07)', () => {
+        const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
+        expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
+      });
     });
 
     it('LEGAL-B05: a ban name that does not resolve, or resolves to the wrong kind, is a data error', () => {

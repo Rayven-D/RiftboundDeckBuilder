@@ -45,7 +45,7 @@ describe('HTTP API v1', () => {
   it('GET /api/health', async () => {
     const res = await fetch(`${api.base}/api/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok', snapshot: 'available', catalogVersion: '0.3+2026-12-07T17:46:38Z' });
+    expect(await res.json()).toEqual({ status: 'ok', snapshot: 'available', catalogVersion: '0.3+2026-12-07T17:46:38.000000+00:00' });
     expect(await (await fetch(`${empty.base}/api/health`)).json()).toEqual({ status: 'ok', snapshot: 'missing', catalogVersion: null });
   });
 
@@ -53,7 +53,7 @@ describe('HTTP API v1', () => {
     const res = await fetch(`${api.base}/api/cards?page=2&pageSize=5`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { page: number; pageSize: number; total: number; items: { cardKey: string; printings: { art: { fullUrl: string | null } }[] }[] };
-    expect(body).toMatchObject({ catalogVersion: '0.3+2026-12-07T17:46:38Z', page: 2, pageSize: 5, total: TOTAL });
+    expect(body).toMatchObject({ catalogVersion: '0.3+2026-12-07T17:46:38.000000+00:00', page: 2, pageSize: 5, total: TOTAL });
     expect(body.items.map((c) => c.cardKey)).toEqual(['calm rune', 'dark child', 'daughter of the void', 'dr mundo expert', 'hallowed tomb']);
     expect(body.items[0]?.printings).toHaveLength(5);
     expect(body.items[0]?.printings[0]?.art.fullUrl).toBeNull();

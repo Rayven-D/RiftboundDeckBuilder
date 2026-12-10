@@ -475,7 +475,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
     expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
   });
 
-  it('AC 31 / IMP-068 (b): code and name disagree; picking the code\'s card commits its printing', async () => {
+  it('IMP-068 (b) in the dialog (hypothetical ids; AC 31 on F1: collection-import-f1.spec.ts): code and name disagree; picking the code\'s card commits its printing', async () => {
     const { f, commit } = open();
     await continueWith(f, '3 Hextech Ray RAD 001/167');
     expect(el(f).querySelector('li[data-pick="0"]')!.textContent).toContain(

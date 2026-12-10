@@ -545,3 +545,10 @@ cdk-virtual-scroll-viewport {
 .button.menu-open {
   visibility: hidden;
 }
+
+// COLL-124: "Card data as of <date>", the last element of the page.
+.data-as-of {
+  margin: var(--space-6) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
