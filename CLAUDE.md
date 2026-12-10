@@ -29,6 +29,7 @@ write when you learn.**
 | `ui-engineer` | UI/UX design advisor, **writes no code**: design briefs before a build, critiques and accessibility audits after, and RJ's sparring partner for UI/UX ideas. Uses every UI/UX skill and plugin and looks at the app with Playwright | `brain/04-UI/`, `builder` items on the Handoff Board |
 | `validator` | Verifies every item; routes failures back | `brain/07-Loop/`, Handoff Board |
 | `ui-tester` | Hands-on UI testing, **writes no code**: drives the app with Playwright at desktop and phone sizes through every element and scenario, checks specs, briefs and UX. Run only by `/ui-sweep` | `brain/07-Loop/UI Sweep/` |
+| `brain-curator` | Keeping the brain lean, **writes no specs, research or code**: moves history out of live notes into `brain/Archive/`, shortens Summaries, strips provenance breadcrumbs and redundant links, archives finished validation notes and briefs, fixes links. Never changes what a note means. Run by RJ every so often, one area per run | `brain/` (moves only), `brain/Archive/` |
 
 Flow: **researcher → spec-writer → (ui-engineer brief) → builder**, with RJ in the loop on UI and on every ADR.
 Only `builder` changes code. `ui-engineer` guides the UI design and files `builder` items.

@@ -20,7 +20,8 @@ Edit the copies here, then re-run the copy.
 | Builder (all code: UI, business logic, services) | [[builder]] |
 | UI/UX engineer (design advisor, no code) | [[ui-engineer]] |
 | Validator | [[validator]] |
+| Brain curator (debloats and restructures the brain, writes no specs or code) | [[brain-curator]] |
 
-Models (2026-11-24, `model:` in each agent file): Opus for builder and ui-engineer; Sonnet for spec-writer, riftbound-researcher and validator. Move an agent to Opus if its work quality drops.
+Models (2026-11-24, `model:` in each agent file): Opus for builder and ui-engineer; Sonnet for spec-writer, riftbound-researcher, validator and brain-curator (2026-12-10). Move an agent to Opus if its work quality drops.
 
 Commands: [[board]] (`/board`, was `/loop`), [[research-refresh]] (`/research-refresh`)
