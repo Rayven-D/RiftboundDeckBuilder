@@ -33,8 +33,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | Spec | Ver | Notes |
 |---|---|---|
 | SPEC-001 [[Card Data Model]] | 0.6.6 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
-| SPEC-002 [[Deck Legality]] | 0.8.8 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.23 `review` | Add menu paths and a built list committed as an Add (IMP-082, RJ 2026-12-09: "Build a list first"); owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
+| SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
+| SPEC-003 [[Collection Import]] | 0.23.1 `review` | Add menu paths and a built list committed as an Add (IMP-082, RJ 2026-12-09: "Build a list first"); owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right of the art (RJ 2026-12-09, H-1200: "Move it to the bottom right"); card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; clicks land during fades (OWN-162) |
 | SPEC-006 [[Deck Import]] | 0.28.2 `review` | editor result `×n` badge at the bottom right (H-1200); editor card sheet shows the OWN-014a facts (DECK-149); community decks, editor, version history; "In deck" ribbon |
@@ -49,8 +49,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones, H-1046), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
-| SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open |
+| SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
+| SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
 
 ## Waiting on RJ
 - **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
