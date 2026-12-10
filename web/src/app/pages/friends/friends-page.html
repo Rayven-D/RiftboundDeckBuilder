@@ -149,8 +149,19 @@
             @for (f of friends(); track f.uid; let i = $index) {
               <li class="row">
                 <span class="avatar" aria-hidden="true">{{ initial(f.username) }}</span>
-                <span class="who">
+                <span class="who friend-who">
                   <span class="name">{{ f.username }}</span>
+                  @if (waiting().get(f.uid); as w) {
+                    <!-- FRND-005 (f) (H-1125, brief §4.1): outlined chip; on phones the row's muted second line. -->
+                    <a
+                      class="trade-chip"
+                      [routerLink]="w.link"
+                      [queryParams]="w.query"
+                      [attr.aria-label]="text.tradeWaitingName(w.count, f.username)"
+                      (click)="$event.stopPropagation()"
+                      ><app-icon name="swap_horiz" />{{ text.tradeWaiting(w.count) }}</a
+                    >
+                  }
                 </span>
                 <span class="actions">
                   @if (friendPagesBuilt) {

@@ -109,17 +109,13 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     expect(deckOwnership(input, 'fury rune').owned).toBe(4);
   });
 
-  it(`IMP-068 (c) as written while H-944a is open: "Kennen, Heart of the Tempest (VEN 197/166)" counts on VEN-197/166 with the "isn't a card name" warning`, () => {
+  it(`AC 33 / IMP-068 (c): "Kennen, Heart of the Tempest (VEN 197/166)" counts on VEN-197/166 with the "isn't a card name" warning`, () => {
     const r = resolve('1 Kennen, Heart of the Tempest (VEN 197/166)');
     expect(r.cards).toEqual({ 'heart of the tempest': { quantity: 1, byPrinting: { 'VEN-197/166': 1 } } });
     expect(r.notes).toEqual([
       { line: 1, message: `VEN 197/166 is Heart of the Tempest; "Kennen, Heart of the Tempest" isn't a card name, so the code was used.` },
     ]);
   });
-
-  // AC 33 also says the Legend line gets no PRINTING_NAME_MISMATCH "under the Open question H-944a default", but
-  // H-944a says that IMP-068 change waits for RJ ("until then the rules stay as written"). Board row H-1118.
-  it.todo('AC 33 / H-944a: the Legend line resolves with no PRINTING_NAME_MISMATCH once RJ accepts the H-944a default');
 
   it('AC 34 / IMP-040 / IMP-044 / IMP-065 / IMP-030: CSV rows with codes; separate set and number cells stay in the name, which matches no F1 card', async () => {
     const { text, result } = await upload('owned.csv', 'Qty,Name\n3,Fury Rune,OGN 007/298\nFury Rune x2\n1,Fury Rune,OGN,007a\n');

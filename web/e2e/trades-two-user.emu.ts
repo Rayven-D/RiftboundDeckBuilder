@@ -283,6 +283,44 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(notice(b)).toContainText(`Trade sent to ${A.name}.`);
+  // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's row shows "Trade waiting for you" linking to the trade;
+  // at 1440 an outlined chip after the name, at 390 the row's muted second line (no border) under the name.
+  const tradeId = (await (await fetch(`${FIRESTORE}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'trades' }], where: { fieldFilter: { field: { fieldPath: 'parties' }, op: 'ARRAY_CONTAINS', value: { stringValue: uidA } } } } }),
+  })).json() as { document?: { name: string } }[]).find((r) => r.document)!.document!.name.split('/').pop()!;
+  await a.goto('/friends');
+  const chip = a.getByRole('link', { name: `Trade waiting for you from ${B.name}` });
+  for (const width of [1440, 390]) {
+    await a.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await expect(chip).toHaveText('Trade waiting for you');
+    await expect(chip).toHaveAttribute('href', `/friends/trades/${tradeId}`);
+    await expect(chip.locator('app-icon')).toHaveAttribute('name', 'swap_horiz');
+    const row = a.locator('[data-list="friends"] > li').filter({ has: chip });
+    const [nameBox, chipBox] = [(await row.locator('.name').boundingBox())!, (await chip.boundingBox())!];
+    const look = await chip.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const muted = getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim();
+      const probe = document.createElement('span');
+      probe.style.color = muted;
+      document.body.append(probe);
+      const mutedRgb = getComputedStyle(probe).color;
+      probe.remove();
+      return { border: cs.borderTopWidth, color: cs.color, mutedRgb };
+    });
+    if (width === 1440) {
+      expect(look.border).toBe('1px'); // outlined
+      expect(chipBox.y).toBeLessThan(nameBox.y + nameBox.height); // same line as the name
+      expect(chipBox.x).toBeGreaterThan(nameBox.x + nameBox.width - 1);
+    } else {
+      expect(look.border).toBe('0px');
+      expect(look.color).toBe(look.mutedRgb); // muted second line
+      expect(chipBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
+    }
+    await shot(a, `h1125-chip-${width}`);
+  }
+  await a.setViewportSize({ width: 1440, height: 900 });
 
   // H-901 / H-932 (TRADE-110a): A opens the app again (a new session) on B's collection. The sign-in notice is a banner at the
   // top of the page content (in flow, no timer); with it showing, the friend card dialog's Previous card, Next card and

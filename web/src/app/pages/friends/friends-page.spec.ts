@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { FriendsBadge } from '../../core/friends/friends-badge';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, settle, type FakeSync } from '../../core/friends/testing/fake-friends';
-import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
+import { FakeTradesRemote, tradeRow, withTrades } from '../../core/trades/testing/fake-trades';
 import { FriendsGate } from './friends-gate';
 import { FriendsPage, type FriendsTab } from './friends-page';
 
@@ -219,6 +219,66 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(tabs[1].getAttribute('aria-current')).toBe('page');
     expect(text(el.querySelector('app-empty-state'))).toContain('No trades yet');
     expect(el.querySelector('#friends-heading')).toBeNull();
+  });
+  describe('FRND-005 (f) / AC 25 "Trade waiting for you" chip (H-1125)', () => {
+    // A = uA ("RJ Smith"); friends B (Zoë), C (Kai), D (Dee).
+    const FRIENDS = [
+      { uid: 'uB', username: 'Zoë' },
+      { uid: 'uC', username: 'Kai' },
+      { uid: 'uD', username: 'Dee' },
+    ];
+    const fromB = (id: string, updatedAt: number) =>
+      tradeRow({ id, parties: ['uB', 'uA'], partyNames: { uA: 'RJ Smith', uB: 'Zoë' }, initiator: 'uB', proposer: 'uB', awaiting: 'uA', updatedAt });
+    const toC = () => tradeRow({ id: 'tc', parties: ['uA', 'uC'], partyNames: { uA: 'RJ Smith', uC: 'Kai' }, awaiting: 'uC' });
+    const row = (el: HTMLElement, name: string) =>
+      Array.from(el.querySelectorAll('[data-list="friends"] > li')).find((li) => text(li.querySelector('.name')) === name)!;
+
+    it(`AC 25 one trade from B waiting for A: chip on B's row only (outlined, swap_horiz), named "Trade waiting for you from Zoë", links to /friends/trades/t1; C (waiting for C) and D show none`, async () => {
+      const { fixture, el } = await render();
+      remote.emitFriends(FRIENDS);
+      tradesRemote.emitOpen([fromB('t1', 2_000), toC()]);
+      await update(fixture);
+      const chip = row(el, 'Zoë').querySelector<HTMLAnchorElement>('a.trade-chip')!;
+      expect(text(chip)).toBe('Trade waiting for you');
+      expect(chip.querySelector('app-icon')?.getAttribute('name')).toBe('swap_horiz');
+      expect(chip.getAttribute('aria-label')).toBe('Trade waiting for you from Zoë');
+      expect(chip.getAttribute('href')).toBe('/friends/trades/t1');
+      expect(chip.closest('.who')).not.toBeNull(); // under the name: on phones the row's muted second line
+      expect(row(el, 'Kai').querySelector('.trade-chip')).toBeNull();
+      expect(row(el, 'Dee').querySelector('.trade-chip')).toBeNull();
+    });
+
+    it('AC 25 two trades from B: "2 trades waiting for you" links to /friends/trades?with=uB; declining both removes the chip', async () => {
+      const { fixture, el } = await render();
+      remote.emitFriends(FRIENDS);
+      tradesRemote.emitOpen([fromB('t2', 3_000), fromB('t1', 2_000), toC()]);
+      await update(fixture);
+      const chip = row(el, 'Zoë').querySelector<HTMLAnchorElement>('a.trade-chip')!;
+      expect(text(chip)).toBe('2 trades waiting for you');
+      expect(chip.getAttribute('aria-label')).toBe('2 trades waiting for you from Zoë');
+      expect(chip.getAttribute('href')).toBe('/friends/trades?with=uB');
+      // A declines t1 and t2: the listener drops them.
+      tradesRemote.emitOpen([toC()]);
+      await update(fixture);
+      expect(el.querySelector('.trade-chip')).toBeNull();
+    });
+
+    it('AC 25 the chip stops the row click and adds nothing to the Trades tab count', async () => {
+      const { fixture, el } = await render();
+      remote.emitFriends(FRIENDS);
+      tradesRemote.emitOpen([fromB('t1', 2_000)]);
+      TestBed.inject(FriendsBadge).trades.set(1);
+      await update(fixture);
+      const li = row(el, 'Zoë');
+      const rowClick = vi.fn();
+      li.addEventListener('click', rowClick);
+      const chip = li.querySelector<HTMLAnchorElement>('a.trade-chip')!;
+      chip.addEventListener('click', (e) => e.preventDefault());
+      // Ctrl-click: RouterLink leaves it to the browser (no navigation in the test); the row still must not see it.
+      chip.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+      expect(rowClick).not.toHaveBeenCalled();
+      expect(text(el.querySelectorAll('.friends-tab')[1].querySelector('.tab-count'))).toBe('1');
+    });
   });
 });
 

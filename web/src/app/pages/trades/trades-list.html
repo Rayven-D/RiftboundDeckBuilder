@@ -6,6 +6,14 @@
   </div>
 }
 
+@if (filter(); as f) {
+  <!-- TRADE-111 v0.1.13 (H-1125): the tab filtered to one friend. -->
+  <div class="trades-filter">
+    <p class="filter-line">{{ text.showingWith(f.name) }}</p>
+    <a matButton="outlined" class="show-all" routerLink="/friends/trades">{{ text.showAll }}</a>
+  </div>
+}
+
 @if (loading()) {
   <div class="panel skeleton-delayed" aria-hidden="true">
     @for (n of [1, 2, 3]; track n) {
@@ -15,6 +23,8 @@
       </div>
     }
   </div>
+} @else if (allEmpty() && filter(); as f) {
+  <p class="empty-line no-trades-with">{{ text.noTradesWith(f.name) }}</p>
 } @else if (allEmpty()) {
   <app-empty-state [heading]="text.noTrades" [message]="text.noTradesLine" />
 } @else {
