@@ -361,3 +361,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1404 | builder | sonnet | PASS | try 1 | — | L-017 |
 | 2026-12-09 | Merge 2026-12-09-2138 | orchestrator | sonnet | FAIL | try 1 | traceability, docs (filed H-1090, H-1091) | L-007 |
 | 2026-12-09 | H-1090, H-1091 | orchestrator | — | PASS | try 1 | — | — |
+| 2026-12-10 | H-1081 | builder | sonnet | PASS | try 1 | — (filed H-1111 docs) | L-001, L-011, L-021 |
+| 2026-12-10 | H-1111 | orchestrator | — | PASS | try 1 | — | — |
