@@ -61,10 +61,10 @@
       }
     } @else if (sorts().length > 1) {
       <div class="sort">
-        <span class="sort-label" id="sort-label">Sort by</span>
+        <span class="sort-label" [id]="sortLabelId">Sort by</span>
         <mat-select
           class="sort-select"
-          aria-labelledby="sort-label"
+          [aria-labelledby]="sortLabelId"
           [value]="sort()"
           [disabled]="disabled()"
           (valueChange)="setSort($event)"

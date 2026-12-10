@@ -336,5 +336,30 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1109 | builder | sonnet | PASS | try 1 | — (run FAIL only on the unrelated tag-editor e2e flake, H-1110) | L-020 |
 | 2026-12-09 | merge PR #187 into H-1100 | orchestrator | sonnet | FAIL | try 1 | test-fail | L-002 |
 | 2026-12-09 | H-1112 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1051 | spec-writer | sonnet | FAIL | try 1 | pins, traceability | L-001, L-011 |
+| 2026-12-09 | H-1057 | ui-engineer | sonnet | FAIL | try 1 | pins, docs | L-001 |
+| 2026-12-09 | H-1051 | spec-writer | sonnet | FAIL | try 2 | traceability | L-011 |
+| 2026-12-09 | H-1057 | ui-engineer | sonnet | PASS | try 2 | — | — |
+| 2026-12-09 | H-1051 | spec-writer | sonnet | PASS | try 3 | — | — |
+| 2026-12-09 | H-1049 (+ H-1050 d, H-1056 10/16/17) | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1054 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1050 (a,b,c,e) | builder | sonnet | FAIL | try 1 | test-fail ((e) focus on body in a real browser, jsdom green; H-1066) | — |
+| 2026-12-09 | H-1052 | builder | sonnet | PASS | try 1 | spec-drift (WISH-060 wording, filed H-1067; Accept met) | — |
+| 2026-12-09 | H-1053 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1056 (11,12,15) | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1050 (a,b,c,e) | builder | sonnet | PASS | try 2 | — (H-1066 fixed in b868503) | — |
+| 2026-12-09 | H-1055 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1080 | builder | opus | PASS | try 1 | — (filed H-1068 spec-drift, H-1070 pre-existing test-fail) | L-018, L-020 |
+| 2026-12-09 | H-1067 | spec-writer | opus | PASS | try 1 | — (filed H-1069 spec-drift) | L-014 |
+| 2026-12-09 | H-1068 | spec-writer | sonnet | FAIL | try 1 | pins (filed H-1071) | L-001 |
+| 2026-12-09 | H-1069 | spec-writer | sonnet | FAIL | try 1 | pins (filed H-1071) | L-001 |
+| 2026-12-09 | H-1070 | builder | sonnet | PASS | try 1 | — | L-020 |
+| 2026-12-09 | H-1068 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-09 | H-1069 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-09 | H-1071 | spec-writer | sonnet | PASS | try 1 | — | L-001 |
 | 2026-12-09 | H-1403 | spec-writer | sonnet | PASS | try 1 | — | L-001, L-011, L-014, L-019 |
 | 2026-12-09 | H-1404 | builder | sonnet | PASS | try 1 | — | L-017 |
+| 2026-12-09 | Merge 2026-12-09-2138 | orchestrator | sonnet | FAIL | try 1 | traceability, docs (filed H-1090, H-1091) | L-007 |
+| 2026-12-09 | H-1090, H-1091 | orchestrator | — | PASS | try 1 | — | — |
+| 2026-12-10 | H-1081 | builder | sonnet | PASS | try 1 | — (filed H-1111 docs) | L-001, L-011, L-021 |
+| 2026-12-10 | H-1111 | orchestrator | — | PASS | try 1 | — | — |

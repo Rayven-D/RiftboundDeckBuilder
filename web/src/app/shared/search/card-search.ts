@@ -280,6 +280,15 @@ export function hasFilters(f: CardFilters): boolean {
   return filterChips(f, null).length > 0 || f.domain.mode !== 'any' || f.kw.mode !== 'any';
 }
 
+/**
+ * SEARCH-052 (c) (v0.5.2, H-1051): true when a filter with a value is on (a chip shows), which picks the no-match
+ * state ("… match these filters." + Clear all). Include rules text and a Fits / All mode with no value selected are
+ * not filters here, so text with only those shows the text message with Clear search.
+ */
+export function hasNoMatchFilters(f: CardFilters): boolean {
+  return filterChips(f, null).some((c) => c.group !== 'rules');
+}
+
 // ---------------------------------------------------------------- values per item
 
 const CATEGORY_ORDER: readonly CardCategory[] = [

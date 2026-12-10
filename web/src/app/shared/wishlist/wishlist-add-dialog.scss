@@ -208,6 +208,7 @@ app-card-search {
 
 @media (prefers-reduced-motion: reduce) {
   .overlay,
+  .help,
   .half,
   .half--remove .label {
     transition: none;
@@ -231,14 +232,93 @@ app-card-search {
   line-height: 1.3;
 }
 
+// H-1056 (17): the limit help ("You can want up to 99 copies.") sits on the card's bottom edge, over the art, so it
+// never makes its grid row taller than the others. Under the overlay's scrim it would double up, so it hides while
+// the overlay shows (the disabled "Add 1" and its info icon say the same; aria-describedby still points here).
 .help {
-  color: var(--color-text-muted);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--lock-scrim);
+  color: #fff;
   font-size: var(--font-size-xs);
+  line-height: 1.3;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+
+  @media (hover: hover) {
+    .result:hover &,
+    .result:focus-within & {
+      opacity: 0;
+    }
+  }
+
+  @media (hover: none) {
+    .result--revealed &,
+    .result:focus-within & {
+      opacity: 0;
+    }
+  }
+
+  @media (forced-colors: active) {
+    background: Canvas;
+    color: CanvasText;
+  }
 }
 
 .more {
   display: block;
   margin: var(--space-4) auto 0;
+
+  // H-1054 (WISH-085): 44 px on phones (the global .button is 40 px on a fine pointer).
+  @media #{sheet.$phone} {
+    min-height: 44px;
+  }
 }
 
 @include sheet.chrome();
+
+// H-1049 (sweep 2026-12-09 findings 1, 2, 9): on desktop and tablet the dialog works as the phone sheet does. It keeps
+// one height (90vh, the pane's max), so it never shrinks and re-centres while typing; the head (title, Close) stays
+// and only the body scrolls; the search bar's bleed matches the body's padding, so nothing scrolls sideways. After the
+// shared chrome, which makes the body `display: contents` above phone width.
+@media not all and #{sheet.$phone} {
+  :host {
+    display: flex;
+    flex-direction: column;
+    height: 90vh;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .head {
+    flex: none;
+    margin: 0;
+    padding: var(--space-5) var(--space-5) var(--space-3);
+    // The divider shows only while the body is scrolled (as the sheet's); an inset line takes no layout space.
+    transition: box-shadow var(--dur-fast) var(--ease-out);
+
+    &.head--scrolled {
+      box-shadow: inset 0 -1px 0 var(--color-border);
+    }
+  }
+
+  .sheet-body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-5) var(--space-5);
+  }
+
+  // The bar bleeds to the body's edges (its margin and padding read --content-gutter), not the page's gutter.
+  app-card-search {
+    --content-gutter: var(--space-5);
+  }
+}

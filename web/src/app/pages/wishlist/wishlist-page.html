@@ -63,7 +63,7 @@
       <button
         #emptyAdd
         type="button"
-        class="button"
+        class="button empty-add"
         aria-haspopup="dialog"
         [attr.aria-disabled]="addBlocked() ? 'true' : null"
         [attr.title]="addBlocked()"
@@ -90,10 +90,17 @@
           countId="wish-count"
         />
         @if (shown().length === 0) {
-          <!-- WISH-081: no match. Clear all keeps the typed text (SEARCH-050). -->
-          <app-empty-state [heading]="text.noMatch">
-            <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
-          </app-empty-state>
+          @if (noMatchText(); as heading) {
+            <!-- WISH-081 (b): only text typed; Clear search, never a dead Clear all. -->
+            <app-empty-state [heading]="heading">
+              <button type="button" class="button" (click)="clearSearch()">{{ text.clearSearch }}</button>
+            </app-empty-state>
+          } @else {
+            <!-- WISH-081 (a): a filter is on. Clear all keeps the typed text (SEARCH-050). -->
+            <app-empty-state [heading]="text.noMatch">
+              <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
+            </app-empty-state>
+          }
         } @else {
           <ul class="grid skeleton-replaced" aria-label="Wishlist cards" aria-describedby="wish-count">
             @for (v of shown(); track v.entry.id) {
@@ -119,7 +126,7 @@
           @if (selected(); as v) {
             <div class="sidebar-head">
               <h2 #sidebarHeading class="sidebar-title" tabindex="-1">{{ v.cardName ?? text.gone }}</h2>
-              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection()">
+              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection(v.entry.id)">
                 <app-icon name="close" />
               </button>
             </div>

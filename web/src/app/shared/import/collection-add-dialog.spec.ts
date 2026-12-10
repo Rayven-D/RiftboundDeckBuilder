@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
 import { HOST_GROUPS } from '../search/card-search';
+import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
 import { catalogOf, fixtureCard } from '../search/search-fixtures';
 import { listToImport } from './add-list';
 import type { CommitHooks, CommitOutcome, PreparedOk } from './collection-commit';
@@ -350,5 +351,21 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(text(container().querySelector('.commit-error'))).toBe("Couldn't save your collection. It wasn't changed. Try again.");
     expect(totals()).toBe('3 copies of 1 card');
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {
+    await open(fake().data);
+    for (const c of NOT_FILTERS) {
+      const bar = searchBarIn(container());
+      bar.filters.set(c.filters);
+      bar.text.set('zzzz');
+      await settle(400);
+      expect(noMatchState(container()), c.name).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search'] });
+      pressNoMatch(container(), 'Clear search');
+      await settle(400);
+      expect(searchBarIn(container()).text(), c.name).toBe('');
+      expect(searchBarIn(container()).filters(), c.name).toEqual(c.filters);
+      expect(noMatchState(container()).buttons, c.name).toEqual([]);
+    }
   });
 });

@@ -89,6 +89,7 @@ import {
   filterParams,
   filterRecord,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
   parseFilterParams,
   pruneFilters,
@@ -407,6 +408,8 @@ export class CollectionPage {
     return input ? buildGroups(input) : [];
   });
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
 
   // ---- H-723 places (SPEC-015 COPY-075, SPEC-007 COLL-112…119; Brief H-707)
   /** The `in` value as the URL has it; resolved against the folders once they are read. */

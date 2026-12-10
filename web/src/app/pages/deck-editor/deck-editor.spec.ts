@@ -26,6 +26,7 @@ import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
 import { EDITOR_DEBOUNCE_MS } from './deck-editor';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 import type { CollectionCatalogView } from '../../core/decks';
+import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 
@@ -583,5 +584,22 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
     await open(h);
     expect(text(q(h, 'app-deck-stats .body'))).toBe('No Main Deck cards yet.');
     expect(q(h, 'app-deck-stats .chart')).toBeNull();
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): the deck editor search, `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays', async () => {
+    const h = await setup(EDIT);
+    const scope = q(h, 'app-editor-search')!;
+    for (const c of NOT_FILTERS) {
+      const bar = searchBarIn(scope);
+      bar.filters.set(c.filters);
+      bar.text.set('zzzz');
+      await settle(h);
+      expect(noMatchState(scope), c.name).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search'] });
+      pressNoMatch(scope, 'Clear search');
+      await settle(h);
+      expect(searchBarIn(scope).text(), c.name).toBe('');
+      expect(searchBarIn(scope).filters(), c.name).toEqual(c.filters);
+      expect(noMatchState(scope).buttons, c.name).toEqual([]);
+    }
   });
 });

@@ -41,6 +41,8 @@ export interface SearchSort {
 }
 
 const DEBOUNCE_MS = 150;
+/** H-1056 (16): each bar's Sort by label gets its own id (Add cards opens a second bar over the page's). */
+let nextSortLabel = 0;
 
 /** SEARCH-021 and SEARCH-028 modes (brief A3 labels). */
 export const DOMAIN_MODES = [
@@ -92,6 +94,8 @@ export class CardSearchBar {
   readonly countText = input<string | null>(null);
   /** Id the host's list can point `aria-describedby` at. */
   readonly countId = input('search-count');
+  /** H-1056 (16): this instance's Sort by label id, so the combobox names itself from its own label. */
+  protected readonly sortLabelId = `sort-label-${++nextSortLabel}`;
 
   /** What the field shows (before the debounce commits it). */
   protected readonly draft = signal('');

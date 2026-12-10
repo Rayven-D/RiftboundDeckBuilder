@@ -1559,6 +1559,19 @@ describe('Deck detail (H-254)', () => {
       expect(await wishes()).toEqual([]);
     });
 
+    it('OWN-152 / WISH-054 (a) / H-1050 (b): Undo in the "Added …" notice puts focus back on Add to wishlist, not <body>', async () => {
+      const h = await setup(URL_, { decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')], owned: {} });
+      await openMissing(h);
+      addButton(h)!.focus();
+      await press(h);
+      expect(text(snackAction())).toBe('Undo');
+      snackAction()!.focus();
+      snackAction()!.click();
+      await settle(h);
+      expect(await wishes()).toEqual([]);
+      expect(document.activeElement).toBe(addButton(h));
+    });
+
     it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a complete deck has no button', async () => {
       const h = await setup(URL_, { owned: DETAIL_ALL_OWNED });
       await openMissing(h);

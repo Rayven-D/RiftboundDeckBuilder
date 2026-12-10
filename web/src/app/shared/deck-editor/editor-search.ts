@@ -1,6 +1,6 @@
 import { Component, Signal, WritableSignal, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { CardSearchBar, SearchSort } from '../search/card-search-bar';
-import { CardFilters, FilterGroup, NO_MATCH_FILTERS, emptyFilters, hasFilters } from '../search/card-search';
+import { CardFilters, FilterGroup, NO_MATCH_FILTERS, emptyFilters, hasNoMatchFilters } from '../search/card-search';
 import { EmptyState } from '../empty-state';
 import { EditorResult, EditorResultView } from './editor-result';
 import { EDITOR_TEXT } from './editor-draft';
@@ -168,7 +168,8 @@ export class EditorSearch {
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
   protected readonly limit = signal(RESULT_PAGE);
   protected readonly shown = computed(() => this.ctx().results().slice(0, this.limit()));
-  protected readonly filtering = computed(() => hasFilters(this.ctx().filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly filtering = computed(() => hasNoMatchFilters(this.ctx().filters()));
   private readonly bar = viewChild<CardSearchBar>('bar');
 
   constructor() {

@@ -21,6 +21,7 @@ import {
   catalogItems,
   emptyFilters,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
 } from '../search/card-search';
 import { makePrintingComparator } from '../collection/printing-sort';
@@ -56,6 +57,8 @@ export const ADD_SORTS: readonly SearchSort[] = [
   { value: 'set', label: 'Set & number' },
 ];
 const PAGE = 60;
+/** H-1056 (10): the Name sort is natural, as the wishlist page's ("Recruit 13" before "Recruit 1013"). */
+const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
 
 /**
@@ -105,13 +108,13 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
         <p class="unreadable" id="wish-add-unreadable">{{ unreadableText }}</p>
       }
       @if (results().length === 0) {
-        @if (filtering()) {
+        @if (noMatchFiltered()) {
           <app-empty-state [heading]="noMatch">
             <button type="button" class="button button--outlined" (click)="filters.set(empty())">Clear all</button>
           </app-empty-state>
         } @else if (text().trim()) {
           <app-empty-state [heading]="'No cards match “' + text().trim() + '”.'">
-            <button type="button" class="button" (click)="text.set('')">Clear search</button>
+            <button type="button" class="button" (click)="clearSearch()">Clear search</button>
           </app-empty-state>
         }
       } @else {
@@ -145,11 +148,12 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
                   }
                 </span>
                 <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [middle]="true" /></span>
+                <!-- H-1056 (17): the limit help sits on the card's bottom edge, so the grid rows stay even. -->
+                @if (!unreadable() && r.blocked; as why) {
+                  <span class="help" [id]="'wish-add-help-' + $index">{{ why }}</span>
+                }
               </span>
               <span class="name">{{ r.name }}</span>
-              @if (!unreadable() && r.blocked; as why) {
-                <span class="help" [id]="'wish-add-help-' + $index">{{ why }}</span>
-              }
             </li>
           }
         </ul>
@@ -194,11 +198,13 @@ export class WishlistAddDialog implements OnDestroy {
   };
   protected readonly groups = computed(() => buildGroups(this.input));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
   private readonly matched = computed(() => {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
     const items = this.input.items.filter((it) => ids.has(it.id));
     const cat = this.data.catalog;
-    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => a.card.name.localeCompare(b.card.name);
+    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => nameCollator.compare(a.card.name, b.card.name);
     if (this.sort() !== 'set') return items.sort(byName);
     const cmp = makePrintingComparator(cat.sets);
     return items.sort((a, b) => {
@@ -253,6 +259,12 @@ export class WishlistAddDialog implements OnDestroy {
 
   protected empty(): CardFilters {
     return emptyFilters();
+  }
+
+  /** H-1050 (d): the empty state's Clear search empties the field and keeps focus in the dialog, on the field. */
+  protected clearSearch(): void {
+    this.text.set('');
+    this.host.nativeElement.querySelector<HTMLInputElement>('app-card-search input[type="search"]')?.focus();
   }
 
   protected closeClicked(): void {

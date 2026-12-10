@@ -90,7 +90,7 @@ One static constant per panel in `pages/home/home-examples.ts` (suggested name).
 | 3 | `app-deck-stats-compact` `[stats]` (`DeckStats`) | counted 31, notInCatalog 0, noEnergy 0, averageMight 2.4, bars energy 1…8+ = **3, 6, 8, 5, 4, 2, 2, 1** (sum 31), deckDomains `['Mind', 'Chaos']`, distribution Mind 18 + Chaos 13. **Component change:** add an input `expandable` (default `true`) and pass `false` on Home, so no teal "Expand" invites a click inside an inert picture |
 | 4 | `app-place-rail` `[rows]` `[active]="master"` `[showFolders]="true"` | Master collection 120 (`stacks`), Card Inbox 4 (`inbox`), In decks 66 (`playing_cards`), Main binder 40 (binder icon), Showcase 10 (top-loader icon); 4 + 66 + 40 + 10 = 120. The "New folder" row shows (inert) |
 | 4 | `app-collection-tile` `[tile]` `[band]` `[focusable]="false"` `eager` | "Rally Banner", `×3`, band `{ copies: 2, decks: ['Storm Control'] }` → "2 in Storm Control" (one line, COLL-122) |
-| 5 | 2 × `app-wishlist-tile` `[view]` `[tabStop]="false"` | "Hextech Ray", Want 2, chip "Needed for 2 decks"; "Storm Caller", Want 1, no chip |
+| 5 | 2 × `app-wishlist-tile` `[view]` `[tabStop]="false"` | "Hextech Ray", Want 2, chip "2 decks" (tiles under 12rem hide "Needed for "; the tooltip and accessible name read "Needed for 2 decks", [[Wishlist]] WISH-060); "Storm Caller", Want 1, no chip |
 | 6 | `app-lock-badge` `[label]="'Locked'"` + 2 version rows | Rows: **"Version 3 · Current"**, "Nov 30, 2026, 6:40 PM", summary "+2 Storm Caller, −2 Rally Banner"; **"Version 2"**, "Nov 28, 2026, 8:15 PM", summary "+1 Hextech Ray". Use the deck history page's own summary format |
 | 7 | `app-top-eight-panel` (unchanged, example events as built) | as built |
 

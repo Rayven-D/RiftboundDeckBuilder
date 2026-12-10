@@ -75,6 +75,12 @@ test('H-1002 phone 390: Wishlist Add cards header-to-search gap equals the deck 
 test('H-1002 desktop 1440: the Wishlist Add cards dialog keeps its header-to-search spacing', async ({ page }) => {
   await openWishlistAdd(page, 1440);
   const g = await gap(page, 'app-wishlist-add-dialog');
-  // .head margin-bottom var(--space-3) = 12 px; the bar's own top padding var(--space-2) = 8 px.
-  expect(g).toEqual({ bar: 12, field: 20 });
+  // H-1049: the head stays put (the body scrolls), so its var(--space-3) = 12 px is now its own bottom padding (its
+  // divider sits under it) instead of a margin; the bar's own top padding var(--space-2) = 8 px. From the title the
+  // spacing is unchanged: 12 + 8 = 20 px to the field.
+  expect(g).toEqual({ bar: 0, field: 8 });
+  const fromTitle = await page
+    .locator('app-wishlist-add-dialog')
+    .evaluate((d) => Math.round(d.querySelector('app-card-search .search')!.getBoundingClientRect().top - d.querySelector('.head-row')!.getBoundingClientRect().bottom));
+  expect(fromTitle).toBe(20);
 });

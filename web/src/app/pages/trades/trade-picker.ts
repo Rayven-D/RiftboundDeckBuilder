@@ -17,6 +17,7 @@ import {
   cardCountLine,
   emptyFilters,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
   type CardFilters,
   type CardSearchInput,
@@ -83,7 +84,7 @@ export const PICKER_LIMIT = 60;
           countId="trade-pick-count"
         />
         @if (matches().length === 0) {
-          @if (filtering()) {
+          @if (noMatchFiltered()) {
             <app-empty-state [heading]="noMatch">
               <button type="button" class="button button--outlined" (click)="filters.set(empty())">Clear all</button>
             </app-empty-state>
@@ -225,6 +226,8 @@ export class TradePicker {
   );
   protected readonly groups = computed(() => buildGroups(this.input()));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
   /** The matching results, in the host's order (name, then printing). */
   protected readonly matches = computed(() => {
     const ids = new Set(matchItems(this.input(), this.groups(), { ...this.filters(), text: this.text() }));
