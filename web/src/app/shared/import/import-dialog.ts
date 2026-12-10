@@ -529,7 +529,7 @@ export class ImportDialog {
   private replacingAll = false;
 
   constructor() {
-    // H-453 / H-773: full screen at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
+    // H-453 / H-773 / OWN-163: a tall sheet at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
     // NOT_A_SHEET in app-dialog.ts). Desktop: deck up to 720px (45rem, set here); collection keeps the 40rem its opener sets.
     this.dialogRef.addPanelClass('import-deck-panel');
     if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');

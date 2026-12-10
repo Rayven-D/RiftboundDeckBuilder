@@ -51,7 +51,8 @@ import {
   CardDialogResult,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
-import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { TALL_SHEET_PANEL } from '../../shared/app-dialog';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
 import { routeTransitionDone } from '../../shared/route-transition';
@@ -1329,12 +1330,13 @@ export class CollectionPage {
       showFolders: !!this.places(),
       atLimit: this.atFolderLimit(),
     };
-    const config = cardDialogConfig(true, { width: '100vw', maxHeight: '85dvh' });
+    // OWN-163 (d), H-1300: fits its content, capped at the shared sheet height (it was 85dvh).
+    const config = cardDialogConfig(true, { width: '100vw', maxHeight: SHEET_HEIGHT });
     const ref = this.dialog.open<PlaceSheet, PlaceSheetData, PlaceSheetResult>(PlaceSheet, {
       ...config,
       data,
       height: 'auto',
-      maxHeight: '85dvh',
+      maxHeight: SHEET_HEIGHT,
       ariaLabelledBy: 'place-sheet-title',
     });
     ref.afterClosed().subscribe((r) => {
@@ -1351,7 +1353,7 @@ export class CollectionPage {
   /** COPY-010: New folder; the app opens it (empty state) with "Folder created." (Brief H-707 §4, default, proposed). */
   protected openNewFolder(): void {
     if (this.atFolderLimit() || !this.places()) return;
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folders: this.folders() ?? [] }, autoFocus: 'input' }));
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folders: this.folders() ?? [] }, autoFocus: 'input', panelClass: TALL_SHEET_PANEL }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
       try {

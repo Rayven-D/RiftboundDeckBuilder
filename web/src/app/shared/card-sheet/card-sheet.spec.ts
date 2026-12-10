@@ -14,7 +14,7 @@ describe('H-699 card sheet (Brief H-698)', () => {
     expect(c.panelClass).toEqual([CARD_DIALOG_PANEL, CARD_SHEET_PANEL]);
     expect(c.position).toEqual({ bottom: '0' });
     expect(c.width).toBe('100vw');
-    expect(c.height).toBe('calc(100dvh - env(safe-area-inset-top) - var(--space-3))');
+    expect(c.height).toBe('var(--sheet-height)'); // OWN-163 (H-1300): the shared token, styles.scss :root
     expect(c.maxHeight).toBe(c.height);
     expect(c.autoFocus).toBe('dialog');
     expect([c.enterAnimationDuration, c.exitAnimationDuration]).toEqual([0, 0]);

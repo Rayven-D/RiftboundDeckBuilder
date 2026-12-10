@@ -14,8 +14,11 @@ export const CARD_SHEET_PANEL = 'card-sheet-panel';
 export const CARD_DIALOG_RESTORED = 'card-dialog-restored';
 const CARD_SHEET_BACKDROP = 'card-sheet-backdrop';
 
-/** Sheet height: the dynamic viewport minus the top safe area and a 12 px strip of dimmed page (Brief H-698 S1). */
-const SHEET_HEIGHT = 'calc(100dvh - env(safe-area-inset-top) - var(--space-3))';
+/**
+ * Sheet height: the dynamic viewport minus the top safe area and a 12 px strip of dimmed page (Brief H-698 S1). One
+ * token for every phone sheet (SPEC-005 OWN-163, H-1300): `--sheet-height` in styles.scss `:root`.
+ */
+export const SHEET_HEIGHT = 'var(--sheet-height)';
 
 /** Brief H-698 S6: a release past this distance (or 25% of the sheet height, whichever is less) closes the sheet. */
 export const SWIPE_CLOSE_PX = 120;

@@ -27,7 +27,7 @@ export interface DeckFiltersDialogData {
 }
 
 /**
- * OWN-105 (a) phone Filters ([[Decks Components]] §4): a full-screen dialog with Ownership (with live counts, H-468 (7)),
+ * OWN-105 (a) phone Filters ([[Decks Components]] §4): a tall sheet of the shared height (OWN-163) with Ownership (with live counts, H-468 (7)),
  * Lock, Legality and Source as native radio groups (44 px rows), and a sticky footer with "Clear filters" and "Show <n> decks" (live
  * count). Closes with the chosen query on Show, nothing on Close / Escape. The search and sort stay on the toolbar.
  */
