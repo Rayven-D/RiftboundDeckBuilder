@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Board follow-up 2026-12-10-1700 (one PR, stacked on #199; `loop/board-2026-12-10-1700`)
+- RJ answered H-1148 / H-1149 / H-1150 in chat: "A", "Cleanup deck import ac with what we have now", "Both specs unsectioned", "Those are good for everything else"; on Tabletop Simulator: "Lets remove it".
+- Spec text (SPEC-003 0.26, SPEC-006 0.31, SPEC-007 0.37; fixes H-1152 to H-1157; PASS on retry 2). [[Validation H-1148 H-1150]]. Build H-1149 (Read as … Change line, both dialogs) + H-1151 (TTS removed, README deck-code fixture, wording). [[Validation H-1149 H-1151]]. Follow-up H-1158 (spec-writer).
+- Side session `csv-formats`: RJ's three collection CSV exports (Piltover Archive, RiftMana, riftbound.gg) researched on `claude/csv-formats-research-6777bb`; rows H-1160 to H-1162. GitHub refused PR creation (server errors) at the time.
+
 ## 2026-12-10: Builder H-1149 + H-1151, format line and Tabletop Simulator removal (`loop/board-2026-12-10-1700`)
 - H-1149: both import dialogs show "Read as <label>: <reason>." under the text box once it holds text, with **Change** (name "Change format") opening a `mat-menu` of Plain text, Section list, Deck code (`menuitemradio`, current checked); a choice re-parses at once, stays while editing, clears with an empty box or a file. Polite live region, no alert; Change 44 px on touch and phones.
 - H-1151: TTS removed from `shared/import` (format, detection, token parser, `ttsPrinting`, `UNPARSEABLE_TOKEN`, art-number hint, tests); labels and reasons renamed; `FORMAT_AMBIGUOUS` one deck-code text; `VARIANT_UNMAPPED` says "closest printing"; README deck code is the AC 16 / AC 48 fixture (21 cards = 56 copies, sideboard 5 = 8); BLOCKED notes dropped; COLL-027 (e) mixed-case error. `DeckSourceFormat` keeps `'tts'` for old stored decks.
