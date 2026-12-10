@@ -9,7 +9,7 @@ export function pathOf(url: string): string {
 }
 
 /**
- * SYNC OQ 26 / H-1081 (RJ 2026-12-09, default approved): a **page-bound** info notice only answers a press on the page
+ * SYNC-087 / AC 114 / H-1081 (RJ 2026-12-09, default approved): a **page-bound** info notice only answers a press on the page
  * it was raised on (nothing to add, a blocked reason, a locked-deck refusal, "Can't lock. ..."). It closes when the
  * router **path** changes (a query or fragment change does not), performs no action and moves no focus. Every other
  * notice (account, sync, copies, friends, anything with an action, success, error) uses the plain snack bar and is

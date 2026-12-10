@@ -1,5 +1,5 @@
 /**
- * SYNC OQ 26 / H-1081 (RJ 2026-12-09, Accept): the "Your wishlist already has every missing card ..." notice stays on
+ * SYNC-087 / AC 114 / H-1081 (RJ 2026-12-09, Accept): the "Your wishlist already has every missing card ..." notice stays on
  * Deck detail until OK, and closes when the user goes to Wishlist, so it never covers Wishlist's H1 and Add cards.
  * Run at 390 and 1440. Local seed, Firebase blocked.
  */
@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
 
 for (const width of [390, 1440]) {
-  test(`SYNC OQ 26 / H-1081 at ${width}: the nothing-to-add notice closes on leaving Deck detail`, async ({ page, context }) => {
+  test(`SYNC-087 / AC 114 / H-1081 at ${width}: the nothing-to-add notice closes on leaving Deck detail`, async ({ page, context }) => {
     await blockFirebase(context);
     await page.setViewportSize({ width, height: 900 });
     await seedStorage(page, await buildSeed());

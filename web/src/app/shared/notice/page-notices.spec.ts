@@ -1,5 +1,5 @@
 /**
- * SYNC OQ 26 / H-1081 (RJ 2026-12-09): page-bound info notices close when the router path changes, and only those.
+ * SYNC-087 / AC 114 / H-1081 (RJ 2026-12-09): page-bound info notices close when the router path changes, and only those.
  */
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -41,20 +41,20 @@ afterEach(() => {
   document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
 });
 
-describe('SYNC OQ 26 / H-1081 page-bound info notices', () => {
-  it('SYNC OQ 26 / H-1081: pathOf drops the query and the fragment', () => {
+describe('SYNC-087 / AC 114 / H-1081 page-bound info notices', () => {
+  it('SYNC-087 / AC 114 / H-1081: pathOf drops the query and the fragment', () => {
     expect(pathOf('/decks/a?x=1#top')).toBe('/decks/a');
     expect(pathOf('/wishlist')).toBe('/wishlist');
   });
 
-  it('SYNC OQ 26 / H-1081: a page-bound notice closes when the path changes', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a page-bound notice closes when the path changes', async () => {
     page.info(snackBar, 'Nothing to add');
     await vi.waitFor(() => expect(shown('Nothing to add')).toBe(true));
     await router.navigateByUrl('/wishlist');
     await vi.waitFor(() => expect(shown('Nothing to add')).toBe(false));
   });
 
-  it('SYNC OQ 26 / H-1081: a query or fragment change leaves it open', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a query or fragment change leaves it open', async () => {
     page.info(snackBar, 'Blocked');
     await vi.waitFor(() => expect(shown('Blocked')).toBe(true));
     await router.navigateByUrl('/decks/a?dialog=1');
@@ -63,14 +63,14 @@ describe('SYNC OQ 26 / H-1081 page-bound info notices', () => {
     expect(shown('Blocked')).toBe(true);
   });
 
-  it('SYNC OQ 26 / H-1081: a different deck id is a different path and closes it', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a different deck id is a different path and closes it', async () => {
     page.info(snackBar, 'Locked');
     await vi.waitFor(() => expect(shown('Locked')).toBe(true));
     await router.navigateByUrl('/decks/b');
     await vi.waitFor(() => expect(shown('Locked')).toBe(false));
   });
 
-  it('SYNC OQ 26 / H-1081: a notice that is not page-bound stays after a path change', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a notice that is not page-bound stays after a path change', async () => {
     snackBar.open('Account notice', undefined, noticeOptions('info'));
     snackBar.open('Undo me', 'Undo', noticeOptions('info'));
     await vi.waitFor(() => expect(shown('Undo me')).toBe(true));
@@ -79,7 +79,7 @@ describe('SYNC OQ 26 / H-1081 page-bound info notices', () => {
     expect(shown('Undo me')).toBe(true);
   });
 
-  it('SYNC OQ 26 / H-1081: a later notice that replaced it is not closed by the old one', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a later notice that replaced it is not closed by the old one', async () => {
     page.info(snackBar, 'Old bound');
     await vi.waitFor(() => expect(shown('Old bound')).toBe(true));
     snackBar.open('Newer plain', undefined, noticeOptions('info'));
@@ -89,7 +89,7 @@ describe('SYNC OQ 26 / H-1081 page-bound info notices', () => {
     expect(shown('Newer plain')).toBe(true);
   });
 
-  it('SYNC OQ 26 / H-1081: a late result for a page the user left is never shown', async () => {
+  it('SYNC-087 / AC 114 / H-1081: a late result for a page the user left is never shown', async () => {
     const from = page.current();
     await router.navigateByUrl('/wishlist');
     expect(page.info(snackBar, 'Too late', from)).toBeNull();
@@ -97,7 +97,7 @@ describe('SYNC OQ 26 / H-1081 page-bound info notices', () => {
     expect(shown('Too late')).toBe(false);
   });
 
-  it('SYNC OQ 26 / H-1081: closing on navigation moves no focus', async () => {
+  it('SYNC-087 / AC 114 / H-1081: closing on navigation moves no focus', async () => {
     const button = document.createElement('button');
     document.body.appendChild(button);
     button.focus();

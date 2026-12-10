@@ -255,7 +255,7 @@ describe('Version history page (H-712)', () => {
     expect(await stores.decks.get(ID)).toEqual(deck);
   });
 
-  it('SYNC OQ 26 / H-1081: the locked-restore notice closes when the user leaves Deck history, and stays through a query change', async () => {
+  it('SYNC-087 / AC 114 / H-1081: the locked-restore notice closes when the user leaves Deck history, and stays through a query change', async () => {
     const deck = stormTest();
     const h = await setup(URL_, { decks: [deck], locks: lock(deck) });
     button(rowOf(h, 2), 'View')!.click();
