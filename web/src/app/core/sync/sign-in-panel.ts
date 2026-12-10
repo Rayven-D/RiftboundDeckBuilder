@@ -71,6 +71,18 @@ export const GATE_TEXT = {
         transform: translateX(250%);
       }
     }
+    /*
+     * H-1054 (WISH-085, sweep 2026-12-09 finding 7): on phones Sign in and Try again are 44 px high (Material's filled
+     * button is 40), on every gated page; the running bar's margin follows so the rows keep one height.
+     */
+    @media (max-width: 40rem) {
+      :host {
+        --mat-button-filled-container-height: 44px;
+      }
+      .progress {
+        margin-block: 20px;
+      }
+    }
     /* H-115: no motion; the segment rests centred so the bar still reads as "in progress". */
     @media (prefers-reduced-motion: reduce) {
       .progress-segment {
