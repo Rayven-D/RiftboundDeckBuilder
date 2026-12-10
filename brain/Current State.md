@@ -38,7 +38,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right of the art (RJ 2026-12-09: "Move it to the bottom right"); card dialog facts (OWN-014a); full / darkened / partial fill, deck stats, ban labels; Missing behind Show / Hide below 64rem; clicks land during fades (OWN-162) |
 | SPEC-006 [[Deck Import]] | 0.28.2 `review` | editor result `×n` badge at the bottom right; editor card sheet shows the OWN-014a facts (DECK-149); community decks, editor, version history; "In deck" ribbon |
-| SPEC-007 [[My Collection]] | 0.30 `review` | Add menu on the FAB: Paste, Import, Search for a card (COLL-131 to COLL-134, H-1105); COLL-125 `×N` badge at the bottom right on every host; tag editor in the Collection card dialog and a "Your tags" dialog (COLL-126 to COLL-130); OWN-014a Card section |
+| SPEC-007 [[My Collection]] | 0.33 `review` | Select mode Move and Remove in every place, locked decks keep their copies (COLL-118, RJ 2026-12-10); Add menu on the FAB: Paste, Import, Search for a card (COLL-131 to COLL-134, H-1105); COLL-125 `×N` badge at the bottom right on every host; tag editor in the Collection card dialog and a "Your tags" dialog (COLL-126 to COLL-130); OWN-014a Card section |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.30.0 `review` | email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames, trade receipts; phone notices overlay dialogs and swipe away (SYNC-161 / SYNC-162) |
@@ -46,13 +46,14 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | new host `collection-add` (SEARCH-065: one result per printing, a list saved once; RJ 2026-12-09); the add search follows Wishlist 0.2.4 (count at the middle right, touch reveal); "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only; Domain swatches |
-| SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
+| SPEC-015 [[Physical Copies and Folders]] | 0.5 draft | decks and folders hold physical copies; Select mode may move and delete out of unlocked decks (COPY-024, COPY-066 (b)); per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
 | SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
 
 ## Waiting on RJ
+- **Select mode defaults (H-1136, H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** **H-1124** picker singular wording changes RJ-approved text ([[Trades]] Open question 19 (a)); Trades Open question 19 (b) giver-line "<a> of <o> can be sent";
   [[Friends and Visibility]] Open question 19 (chip forms);
   [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
@@ -73,7 +74,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
 
 ## Next for the loop
-**Board run 2026-12-10-0046 (one PR):** card data follow-ups (COLL-124 date line, prefixed codes, CARD-039 lookup in legality and bans), two flaky tests fixed, Trades / Friends spec text and the "Trade waiting for you" chip, image base pinned to `<data.version>/` (CARD-055) with plain `<img>` only (CARD-072). Nothing actionable left: H-132 and H-1130 wait on the Tournaments list, the rest on RJ.
+**Board run 2026-12-10-0830 (one PR, brain only):** H-1137 spec text for the Select mode change RJ asked for and H-1136 built (PR #195): SPEC-007 0.33, SPEC-015 0.5; fix row H-1138. Nothing actionable left: H-132 and H-1130 wait on the Tournaments list, the rest on RJ.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
