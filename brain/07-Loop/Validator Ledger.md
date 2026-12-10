@@ -329,3 +329,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1109 | builder | sonnet | PASS | try 1 | — (run FAIL only on the unrelated tag-editor e2e flake, H-1110) | L-020 |
 | 2026-12-09 | merge PR #187 into H-1100 | orchestrator | sonnet | FAIL | try 1 | test-fail | L-002 |
 | 2026-12-09 | H-1112 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1049 (+ H-1050 d, H-1056 10/16/17) | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1054 | builder | sonnet | PASS | try 1 | — | — |
