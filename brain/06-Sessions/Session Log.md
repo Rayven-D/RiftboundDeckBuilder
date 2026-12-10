@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: UI sweep skill (RJ asked)
+
+- New `/ui-sweep` skill (`.claude/skills/ui-sweep/`: SKILL, checks, setup) and `ui-tester` agent (no code): a manual full UI test at 1440 and 390 wide, every page, element and scenario, both themes, on the emulators with throwaway accounts A (Large), B (Small), C (empty). Area by area, one browser; findings become board rows. Inventory: [[Coverage]] in `brain/07-Loop/UI Sweep/` (built by the first run). Servers: `ui-sweep-emulators`, `ui-sweep-web` (port 4330) in `.claude/launch.json`. Not run yet.
+
 ## 2026-12-08: Preview deploy, two-user friends test, H-939 (orchestrator, `loop/H-939-friend-page-after-loss`)
 
 - Deployed `dev` (d17930f) to the `sync-test` preview channel (production untouched). New emulator test `web/e2e/friends-two-user.emu.ts`: two accounts through requests (decline, cancel, accept), friend pages, hide / show, declined and cancelled trades, Remove friend, removal by the other side and account deletion.
