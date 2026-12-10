@@ -31,13 +31,14 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
       [tabIndex]="focusable() ? 0 : -1"
       (click)="pressed.emit()"
     >
-      <div class="frame" [class.frame--dim]="card().state !== 'full'" [class.frame--chip]="!!parts()">
+      <div class="frame" [class.frame--dim]="card().state !== 'full'" [class.frame--chip]="!!parts()" [class.frame--ban]="!!ban()">
         <app-card-art
           [name]="card().name"
           [state]="card().state"
           [fill]="card().fill"
           [imageUrl]="card().imageUrl"
           [landscape]="landscape()"
+          [variant]="card().variantKind"
           animateChange
           [eager]="eager()"
           decorative
@@ -182,6 +183,10 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
          28 px (24 px lift + 4 px); the chip stays where it is. No chip (ownership unavailable): 4 px. */
       .frame--chip {
         --count-badge-lift: 24px;
+      }
+      /* COLL-131 (f) / OWN-164 (b): the variant ribbon sits 4 px below the 20 px compact ban label. */
+      .frame--ban {
+        --ribbon-shift: 24px;
       }
       .compact {
         position: absolute;

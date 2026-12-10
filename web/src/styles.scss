@@ -244,6 +244,14 @@ html {
   --color-accent-contrast: #042f2e;
   --color-accent-text: #2dd4bf;
   --color-owned: #14b8a6;
+  /* H-1401 COLL-131 variant ribbon (fixed fill + white text, the chip sits on card art): AA blue #2563eb 5.17,
+     ON green #15803d 5.02 (white text on fill, WCAG). Not the teal accent. */
+  --color-variant-aa: #2563eb;
+  --color-variant-aa-text: #ffffff;
+  --color-variant-on: #15803d;
+  --color-variant-sig: #7c3aed;
+  --color-variant-sig-text: #ffffff;
+  --color-variant-on-text: #ffffff;
   --color-missing: #9aa3ad;
   --color-focus: #2dd4bf;
   /* Danger (H-102). Fill #f09595 on bg 7.44; label #3b0a0a on the fill 7.65 (6.68 under the 8% hover
@@ -405,6 +413,13 @@ html {
   --color-accent-text: #0f766e;
   --color-accent-contrast: #ffffff;
   --color-owned: #0f766e;
+  /* Light: AA blue #1d4ed8 white text 6.70, ON green #166534 white text 7.13. */
+  --color-variant-aa: #1d4ed8;
+  --color-variant-aa-text: #ffffff;
+  --color-variant-on: #166534;
+  --color-variant-sig: #6d28d9;
+  --color-variant-sig-text: #ffffff;
+  --color-variant-on-text: #ffffff;
   --color-missing: #56606b;
   --color-focus: #0f766e;
   /* Light danger: fill #a32d2d on bg 6.53; white label on it 7.07 (hover 6.06, focus 5.58);

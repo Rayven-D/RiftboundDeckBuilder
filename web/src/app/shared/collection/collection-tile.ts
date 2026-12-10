@@ -39,7 +39,7 @@ import { type DeckBand, deckBandText } from './places-view';
       (keydown.space)="onSpace($event)"
       (keyup.space)="onSpaceUp($event)"
     >
-      <div class="frame">
+      <div class="frame" [class.frame--shift-check]="selecting()" [class.frame--shift-dot]="hiddenFromFriends() && !selecting()">
         <app-card-art
           [name]="tile().name"
           state="full"
@@ -47,6 +47,7 @@ import { type DeckBand, deckBandText } from './places-view';
           [imageUrl]="tile().thumbnailUrl"
           [landscape]="landscape()"
           [eager]="eager()"
+          [variant]="ribbon() ? tile().variantKind : null"
           decorative
         />
         @if (!bandShown()) {
@@ -67,11 +68,14 @@ import { type DeckBand, deckBandText } from './places-view';
           </span>
         }
         @if (band() !== undefined) {
+          <!-- H-1402 COLL-115: showBand off on Collection (no band, the badge stays alone at the bottom right). -->
           <!-- COLL-115 / COPY-076: the deck band replaces the lock band (Master and In decks only); COLL-122: one line. -->
           @if (band(); as b) {
+            @if (showBand()) {
             <app-lock-band [copies]="b.copies" [decks]="b.decks" [text]="bandText()" icon="playing_cards" [oneLine]="true"
               ><app-count-badge [count]="tile().count"
             /></app-lock-band>
+            }
           }
         } @else {
           <app-lock-band [copies]="card()?.lockedCopies ?? 0" [decks]="deckNames()"
@@ -141,6 +145,13 @@ import { type DeckBand, deckBandText } from './places-view';
       color: #fff;
       font-size: 16px;
     }
+    /* COLL-131 (f): the variant ribbon sits 4 px below a top-left overlay (check 6 + 28; hidden dot 6 + 24). */
+    .frame--shift-check {
+      --ribbon-shift: 34px;
+    }
+    .frame--shift-dot {
+      --ribbon-shift: 30px;
+    }
     .check--on {
       border-color: var(--color-accent);
       background: var(--color-accent);
@@ -164,6 +175,10 @@ export class CollectionTile {
   readonly open = output<void>();
   /** H-723: the deck band of this printing (null = none here); undefined = the older lock band (styleguide). */
   readonly band = input<DeckBand | null | undefined>(undefined);
+  /** H-1402 COLL-115: draw the deck band; off on Collection (the accessible name keeps ", n in <deck>"), on in a friend's collection and the Home sample. */
+  readonly showBand = input(true);
+  /** H-1401 COLL-131: draw the AA / ON variant ribbon; on in Collection only (COLL-131 (d)). */
+  readonly ribbon = input(false);
   /** COLL-118 Select mode: the tile toggles instead of opening, and shows its check. */
   readonly selecting = input(false);
   readonly selected = input(false);
@@ -199,6 +214,7 @@ export class CollectionTile {
   /** The band the tile shows (LockBand renders nothing at 0 copies); COLL-125 (b): the badge then stacks above it. */
   protected readonly bandShown = computed(() => {
     const b = this.band();
+    if (b !== undefined && !this.showBand()) return false;
     return b === undefined ? (this.card()?.lockedCopies ?? 0) > 0 : !!b && b.copies > 0;
   });
   protected readonly landscape = computed(() => landscapeFor(this.card()?.card.category));

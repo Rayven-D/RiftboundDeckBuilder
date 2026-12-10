@@ -277,21 +277,17 @@ describe('CollectionPage (H-086)', () => {
     expect(el(h).querySelectorAll('.art--partial, .art--none')).toHaveLength(0);
   });
 
-  it('COLL-115 / COPY-076 (replaces SHARE-033 S5) / COLL-122: a printing a deck holds shows the one-line deck band in Master', async () => {
+  it('COLL-115 / H-1402 / SPEC-007 AC 75: a printing a deck holds shows no deck band on Collection tiles; the accessible name keeps ", n in <deck>"', async () => {
     const s = generateLargeSample(30);
     const [cardKey, owned] = Object.entries(s.collection.cards)[0];
     const printing = Object.keys(owned.byPrinting)[0];
     const deck = { ...s.decks[0], name: 'Band Deck', copies: { [cardKey]: { [printing]: 1 } } };
     const h = await setup('/collection', { sample: { ...s, decks: [deck], locks: [] } });
-    const bands = [...el(h).querySelectorAll('app-collection-tile .band')].map((b) => b.textContent?.trim());
-    expect(bands.length).toBeGreaterThan(0);
-    expect(bands.every((b) => /^\d+ in /.test(b ?? ''))).toBe(true);
-    // COLL-122 / SPEC-007 AC 52 (R-21): the deck band is the one-line kind (ellipsis, never two lines; CSS); its text
-    // stays whole in the tile's accessible name.
-    const band = el(h).querySelector('app-collection-tile .band')!;
-    expect(band.classList).toContain('band--one-line');
-    const tile = band.closest('app-collection-tile')!.querySelector('button')!;
-    expect(tile.getAttribute('aria-label')).toContain(band.textContent!.trim());
+    expect(el(h).querySelectorAll('app-collection-tile .band')).toHaveLength(0);
+    expect(el(h).querySelectorAll('app-collection-tile app-lock-band')).toHaveLength(0);
+    // The info is not lost: the tile's accessible name still says which deck holds the copy (the card dialog lists it too).
+    const labels = [...el(h).querySelectorAll('app-collection-tile button')].map((b) => b.getAttribute('aria-label') ?? '');
+    expect(labels.some((l) => /, 1 in Band Deck$/.test(l) || l.includes(', 1 in Band Deck'))).toBe(true);
   });
 
   it('SHARE-061 S7 and COLL-008 S9: unreadable locks and missing ban data show their notices', async () => {
