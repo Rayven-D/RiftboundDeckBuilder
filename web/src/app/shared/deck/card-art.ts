@@ -30,7 +30,7 @@ import { OwnershipState } from './ownership';
     >
       @if (ribbon(); as r) {
         <!-- COLL-135: AA / ON chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
-        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" aria-hidden="true">{{ r.text }}</span>
+        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" aria-hidden="true">{{ r.text }}</span>
       }
       @if (shownUrl(); as url) {
         <img
@@ -98,11 +98,13 @@ import { OwnershipState } from './ownership';
       object-fit: contain;
       background: var(--color-surface-raised);
     }
-    /* COLL-135 (f): top left, 4 px in; --ribbon-shift moves it below a top-left overlay (ban label, Select check). */
+    /* COLL-135 (f) (H-1404, RJ: "right middle - right above the number count"): right edge 4 px in, bottom edge 4 px
+       above the ×N badge's top (24 px badge at 4 px: 32 px; 26 px at 40rem and below: 34 px), lifted with the badge
+       (--count-badge-lift). No badge: where the badge's top would be, no gap (28 px; 30 px at 40rem and below). */
     .ribbon {
       position: absolute;
-      top: calc(var(--space-1) + var(--ribbon-shift, 0px));
-      left: var(--space-1);
+      right: var(--space-1);
+      bottom: calc(var(--count-badge-lift, 0px) + 28px);
       z-index: 2;
       display: inline-flex;
       align-items: center;
@@ -114,6 +116,17 @@ import { OwnershipState } from './ownership';
       line-height: 1;
       letter-spacing: 0.02em;
       pointer-events: none;
+    }
+    .ribbon--badge {
+      bottom: calc(var(--count-badge-lift, 0px) + 32px);
+    }
+    @media (max-width: 40rem) {
+      .ribbon {
+        bottom: calc(var(--count-badge-lift, 0px) + 30px);
+      }
+      .ribbon--badge {
+        bottom: calc(var(--count-badge-lift, 0px) + 34px);
+      }
     }
     .ribbon--aa {
       background: var(--color-variant-aa);
@@ -220,6 +233,8 @@ export class CardArt {
    * 'signature' a purple "SIG" chip (RJ 2026-12-09), every other kind (or null) none. The chip is `aria-hidden`.
    */
   readonly variant = input<string | null | undefined>(null);
+  /** COLL-135 (f): the host shows a ×N badge on this art, so the chip sits 4 px above it (else where its top would be). */
+  readonly badge = input(false, { transform: booleanAttribute });
   protected readonly ribbon = computed(() => {
     const k = this.variant();
     return k === 'alt-art' ? { kind: 'aa', text: 'AA' } : k === 'overnumbered' ? { kind: 'on', text: 'ON' } : k === 'signature' ? { kind: 'sig', text: 'SIG' } : null;

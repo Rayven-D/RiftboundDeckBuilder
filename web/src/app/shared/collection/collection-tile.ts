@@ -39,7 +39,7 @@ import { type DeckBand, deckBandText } from './places-view';
       (keydown.space)="onSpace($event)"
       (keyup.space)="onSpaceUp($event)"
     >
-      <div class="frame" [class.frame--shift-check]="selecting()" [class.frame--shift-dot]="hiddenFromFriends() && !selecting()">
+      <div class="frame">
         <app-card-art
           [name]="tile().name"
           state="full"
@@ -48,6 +48,7 @@ import { type DeckBand, deckBandText } from './places-view';
           [landscape]="landscape()"
           [eager]="eager()"
           [variant]="ribbon() ? tile().variantKind : null"
+          [badge]="tile().count >= 2"
           decorative
         />
         @if (!bandShown()) {
@@ -144,13 +145,6 @@ import { type DeckBand, deckBandText } from './places-view';
       background: var(--lock-scrim);
       color: #fff;
       font-size: 16px;
-    }
-    /* COLL-135 (f): the variant ribbon sits 4 px below a top-left overlay (check 6 + 28; hidden dot 6 + 24). */
-    .frame--shift-check {
-      --ribbon-shift: 34px;
-    }
-    .frame--shift-dot {
-      --ribbon-shift: 30px;
     }
     .check--on {
       border-color: var(--color-accent);

@@ -123,9 +123,12 @@ describe('Variant ribbon (COLL-135)', () => {
     for (const k of ['showcase', 'promo', 'base', 'unknown', 'null']) expect(seen[k]).toBeNull();
   });
 
-  it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), top left 4 px in, shifted by --ribbon-shift, blue / green token pairs, forced-colours text kept', () => {
+  it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), right edge 4 px in, bottom 28 px (32 px above a badge; 30 / 34 px at 40rem and below), lifted with the badge, token pairs, forced-colours text kept', () => {
     const css = stylesOf(CardArt);
-    expect(css).toMatch(/\.ribbon(\[[^\]]*\])? \{[^}]*top: calc\(var\(--space-1\) \+ var\(--ribbon-shift, 0px\)\);[^}]*left: var\(--space-1\);[^}]*height: 18px;[^}]*font-weight: 700/);
+    expect(css).toMatch(/\.ribbon \{[^}]*right: var\(--space-1\);[^}]*bottom: calc\(var\(--count-badge-lift, 0px\) \+ 28px\);[^}]*height: 18px;[^}]*font-weight: 700/);
+    expect(css).toMatch(/\.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 32px\); \}/);
+    expect(css).toMatch(/max-width: 40rem\) \{ \.ribbon \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 30px\); \} \.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 34px\)/);
+    expect(css).not.toContain('--ribbon-shift');
     expect(css).toContain('var(--color-variant-aa)');
     expect(css).toContain('var(--color-variant-on)');
     expect(css).toContain('var(--color-variant-sig)');
@@ -156,10 +159,15 @@ describe('Variant ribbon (COLL-135)', () => {
     expect(el.querySelector('.band')!.textContent).toContain('1 in Jinx Aggro');
   });
 
-  it('COLL-135 (f) / COLL-118: in Select mode the check and the chip are both drawn and the frame sets the ribbon shift below the check', () => {
+  it('COLL-135 (f) / AC 81: the Collection chip sits above the ×N badge only when the badge shows (2+ copies); with one copy it is where the badge top would be', () => {
     const f = TestBed.createComponent(TileHost);
     f.detectChanges();
-    expect(stylesOf(CollectionTile)).toMatch(/\.frame--shift-check(\[[^\]]*\])? \{ --ribbon-shift: 34px;/);
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.ribbon')!.classList).toContain('ribbon--badge');
+    f.componentInstance.tile.set({ ...TILE, count: 1 });
+    f.detectChanges();
+    expect(el.querySelector('.badge')).toBeNull();
+    expect(el.querySelector('.ribbon')!.classList).not.toContain('ribbon--badge');
   });
 
   it('WISH-005 / COLL-135 / AC 32: the Wishlist tile shows "AA" on an alt-art entry and "ON" on an overnumbered one, none on showcase; the line has no variant word; the name keeps it', () => {
@@ -197,11 +205,16 @@ describe('Variant ribbon (COLL-135)', () => {
     }
   });
 
-  it('OWN-164 (b): a banned compact tile moves the ribbon 4 px below the 20 px ban label', () => {
-    expect(stylesOf(DeckCardTile)).toMatch(/\.frame--ban(\[[^\]]*\])? \{ --ribbon-shift: 24px;/);
+  it('OWN-164 (b) / AC 93: the Deck detail tile chip sits above the ×N badge (3 required) and is not moved by a ban label; the row has none', () => {
     const f = TestBed.createComponent(DeckHost);
     f.componentInstance.card.set(card('alt-art', { banStatus: { status: 'banned' } } as Partial<OwnershipCard>));
     f.detectChanges();
-    expect((f.nativeElement as HTMLElement).querySelector('app-deck-card-tile .frame')!.classList).toContain('frame--ban');
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('app-deck-card-tile .ribbon')!.classList).toContain('ribbon--badge');
+    expect(el.querySelector('app-deck-card-row .ribbon')!.classList).not.toContain('ribbon--badge');
+    expect(stylesOf(DeckCardTile)).not.toContain('--ribbon-shift');
+    f.componentInstance.card.set(card('alt-art', { required: 1 }));
+    f.detectChanges();
+    expect(el.querySelector('app-deck-card-tile .ribbon')!.classList).not.toContain('ribbon--badge');
   });
 });

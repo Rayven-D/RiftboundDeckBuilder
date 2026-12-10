@@ -172,7 +172,13 @@ interface SampleCard {
       <div class="frames">
         @for (k of ribbonKinds; track k) {
           <div class="frame">
-            <app-card-art name="Ribbon sample" state="full" [fill]="1" [imageUrl]="art('#4a6fb5')" [variant]="k" decorative />
+            <app-card-art name="Ribbon sample" state="full" [fill]="1" [imageUrl]="art('#4a6fb5')" [variant]="k" badge decorative />
+            <app-count-badge [count]="3" />
+          </div>
+        }
+        @for (k of ribbonKinds; track k) {
+          <div class="frame">
+            <app-card-art name="Ribbon sample, one copy" state="full" [fill]="1" [imageUrl]="art('#4a6fb5')" [variant]="k" decorative />
           </div>
         }
       </div>
