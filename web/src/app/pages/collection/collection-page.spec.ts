@@ -18,7 +18,7 @@ import type { SampleData } from '../../shared/collection/sample-data';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import type { CopyCounts } from '../../shared/storage/records';
+import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 
 interface Setup {
@@ -28,6 +28,8 @@ interface Setup {
   corruptLocks?: boolean;
   /** H-1029: a tag record from a newer schema (the tag store can't be read). */
   corruptTags?: boolean;
+  /** H-1144: a tag record saved before the page loads. */
+  tags?: StoredTags;
   decksError?: boolean;
   bans?: BanListFile | null;
   /** Phone width (below 40rem): the BreakpointObserver reports the phone query as matching. */
@@ -71,6 +73,7 @@ async function setup(url: string, s: Setup = {}) {
     if (s.binderCopy && first) copy[first[0]] = { [Object.keys(first[1].byPrinting)[0] ?? 'u']: 1 };
     await stores.raw.folders.save(ionFolders(s.binderCopy ? { [MAIN_BINDER]: copy } : {}));
   }
+  if (s.tags) backend.set(STORAGE_KEYS.tags, JSON.stringify(s.tags));
   if (s.corruptTags) backend.set(STORAGE_KEYS.tags, JSON.stringify({ schemaVersion: 99, updatedAt: '', tags: [], assignments: {} }));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
   const base = sample?.catalog ?? generateLargeSample(30).catalog;
@@ -918,10 +921,18 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h)[0].getAttribute('role')).toBeNull();
   });
 
-  it('COLL-118 (e): with nothing selected the actions are aria-disabled with the reason, never silent', async () => {
+  it('COLL-118 (e) / COLL-027 (b) / AC 84: with nothing selected the four actions (Tags… included) are aria-disabled with the reason, never silent', async () => {
     const h = await setup('/collection?in=none');
     await startSelecting(h, 0);
-    for (const label of ['Hide from friends', 'Move to…', 'Remove from collection']) {
+    // AC 84 / AC 70: Cancel, Hide from friends, Tags…, Move to…, Remove from collection, in that order.
+    expect(Array.from(el(h).querySelectorAll('.selection-bar button')).map((b) => b.textContent?.trim())).toEqual([
+      'Cancel',
+      'Hide from friends',
+      'Tags…',
+      'Move to…',
+      'Remove from collection',
+    ]);
+    for (const label of ['Hide from friends', 'Tags…', 'Move to…', 'Remove from collection']) {
       const b = barButton(h, label)!;
       expect([label, b.getAttribute('aria-disabled'), b.getAttribute('title')]).toEqual([label, 'true', 'Select at least one card.']);
     }
@@ -1274,6 +1285,12 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
     expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
     expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
+    // COLL-027 (a) / AC 84 phone: Tags… is a 44 px icon button (`sell`) named "Tags…", between Hide and Move to….
+    const tags = barButton(h, 'Tags…')!;
+    expect(tags.classList).toContain('bar-icon');
+    expect(tags.textContent?.trim()).toBe('');
+    expect(tags.previousElementSibling).toBe(barButton(h, 'Hide from friends'));
+    expect(tags.nextElementSibling).toBe(barButton(h, 'Move to…'));
   });
 });
 
@@ -1403,6 +1420,310 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(open.mock.calls.map((c) => c[0])).toContain("Your tags couldn't be saved.");
     expect(d.textContent).toContain('You have no tags yet.');
     expect(d.querySelector('li.row')).toBeNull();
+  });
+});
+
+/**
+ * H-1144 (SPEC-007 0.35 COLL-027, ACs 84 to 87; RJ 2026-12-10: "let's start the bulk tagging now"; the rest *default,
+ * proposed*): Select mode's Tags… and the bulk Tags dialog on the page, in Card Inbox of the generated sample.
+ */
+describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    vi.restoreAllMocks();
+  });
+
+  const tagRec = (id: string, label: string, excludeFromDecks = false): Tag => ({
+    id,
+    label,
+    key: label.toLowerCase(),
+    colour: null,
+    excludeFromDecks,
+    createdAt: '2026-12-01T00:00:00.000Z',
+  });
+  const recordOf = (tags: Tag[], assignments: Record<string, string[]>): StoredTags => ({
+    schemaVersion: 3,
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    tags,
+    assignments,
+  });
+  const barButton = (h: RouterTestingHarness, label: string) =>
+    Array.from(el(h).querySelectorAll<HTMLButtonElement>('.selection-bar button')).find(
+      (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+    ) ?? null;
+  const tiles = (h: RouterTestingHarness) => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile'));
+  const dialog = () => document.querySelector<HTMLElement>('app-bulk-tags-dialog');
+  const primary = () => dialog()!.querySelector<HTMLButtonElement>('button.primary')!;
+  const clean = (x: string | null | undefined) => (x ?? '').replace(/\s+/g, ' ').trim();
+  const snackText = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const storedTags = (): StoredTags => JSON.parse(backend.get(STORAGE_KEYS.tags) ?? 'null');
+  const type = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+  const reasonOf = (b: HTMLButtonElement) => clean(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent);
+
+  /** Card Inbox with the first two tiles selected; returns their entry ids (the tag targets). */
+  async function selectTwo(s: Parameters<typeof setup>[1] = {}) {
+    const h = await setup('/collection?in=none', s);
+    el(h).querySelector<HTMLButtonElement>('button.select-button')!.click();
+    await settle(h);
+    const two = tiles(h).slice(0, 2);
+    for (const t of two) {
+      t.click();
+      await settle(h);
+    }
+    const entries = Array.from(el(h).querySelectorAll('[data-entry]'))
+      .slice(0, 2)
+      .map((e) => e.getAttribute('data-entry')!);
+    return { h, entries };
+  }
+  /** The first two Card Inbox entries of the generated sample (to seed tags on them). */
+  async function firstEntries(): Promise<string[]> {
+    const h = await setup('/collection?in=none');
+    const out = Array.from(el(h).querySelectorAll('[data-entry]'))
+      .slice(0, 2)
+      .map((e) => e.getAttribute('data-entry')!);
+    TestBed.resetTestingModule();
+    return out;
+  }
+  async function openDialog(h: RouterTestingHarness) {
+    barButton(h, 'Tags…')!.click();
+    await settle(h);
+    expect(dialog()).not.toBeNull();
+  }
+
+  it('COLL-027 AC 84 desktop: Tags… opens "Tags for 2 cards"; Create “trade bait” picks without writing; Add to 2 cards writes once, notice with Undo, Select mode and focus stay; Undo removes it all', async () => {
+    const { h, entries } = await selectTwo();
+    const count = text(h, '.selection-count')!;
+    const copies = Number(/· (\d+) cop/.exec(count)![1]);
+    const tags = barButton(h, 'Tags…')!;
+    expect([tags.getAttribute('aria-disabled'), tags.getAttribute('aria-haspopup')]).toEqual([null, 'dialog']);
+    const save = vi.spyOn(stores.tags, 'save');
+    const collectionSave = vi.spyOn(stores.collection, 'save');
+    await openDialog(h);
+    const d = dialog()!;
+    expect(clean(d.querySelector('h2')?.textContent)).toBe('Tags for 2 cards');
+    expect(clean(d.querySelector('.lead')?.textContent)).toBe(
+      `2 cards, ${copies} ${copies === 1 ? 'copy' : 'copies'} selected. A tag goes on each printing you selected, not on the card's other printings.`,
+    );
+    const radios = Array.from(d.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.map((r) => [clean(r.closest('label')?.textContent), r.checked])).toEqual([
+      ['Add', true],
+      ['Remove', false],
+    ]);
+    expect(clean(d.querySelector('legend')?.textContent)).toBe('What to do');
+    const combo = d.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    expect(clean(d.querySelector(`label[for="${combo.id}"]`)?.textContent)).toBe('Tag');
+    expect(Array.from(d.querySelectorAll('button')).map((b) => clean(b.textContent))).toEqual(['Cancel', 'Add to 2 cards']);
+    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'Pick a tag.']);
+
+    type(combo, 'trade bait');
+    await settle(h);
+    const options = Array.from(d.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(options.map((o) => clean(o.textContent))).toEqual(['Create “trade bait”']);
+    options[0].click();
+    await settle(h);
+    expect(clean(d.querySelector('.chip-label')?.textContent)).toBe('trade bait');
+    expect(clean(d.querySelector('.on')?.textContent)).toBe('On 0 of 2 selected cards.');
+    expect(d.querySelector('button[aria-label="Clear tag"]')).not.toBeNull();
+    expect(primary().getAttribute('aria-disabled')).toBeNull();
+    expect(save).not.toHaveBeenCalled(); // choosing does not write
+
+    primary().click();
+    await settle(h, 10);
+    expect(save).toHaveBeenCalledTimes(1);
+    const written = save.mock.calls[0][0];
+    expect(written.schemaVersion).toBe(3);
+    expect(written.tags).toHaveLength(1);
+    expect(written.tags[0]).toMatchObject({ label: 'trade bait', excludeFromDecks: false, colour: null });
+    expect(written.tags[0].id).toMatch(/^t_[0-9A-Za-z]{6}$/);
+    expect(written.assignments).toEqual({ [entries[0]]: [written.tags[0].id], [entries[1]]: [written.tags[0].id] });
+    expect(collectionSave).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+    expect(snackText()).toBe('Tag “trade bait” added to 2 cards.');
+    expect(clean(document.querySelector('mat-snack-bar-container button')?.textContent)).toBe('Undo');
+    // COLL-027 (h): Select mode stays with the same selection; focus back on Tags….
+    expect(text(h, '.selection-count')).toBe(count);
+    await vi.waitFor(() => expect(document.activeElement).toBe(barButton(h, 'Tags…')));
+    // (j): no tile shows a tag.
+    expect(el(h).querySelector('app-collection-tile')?.textContent).not.toContain('trade bait');
+
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await settle(h, 10);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(storedTags()).toMatchObject({ tags: [], assignments: {} });
+  });
+
+  it('COLL-027 AC 85: Remove lists the selection\'s tags in key order; removing Trade bait writes once with "… removed from 1 card. 1 didn\'t have it."; Undo puts it back', async () => {
+    const [a, b] = await firstEntries();
+    const { h } = await selectTwo({
+      tags: recordOf([tagRec('t_staple', 'Staples'), tagRec('t_trade0', 'Trade bait')], { [a]: ['t_staple', 't_trade0'], [b]: ['t_staple'] }),
+    });
+    await openDialog(h);
+    const d = dialog()!;
+    d.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    await settle(h);
+    const opts = Array.from(d.querySelectorAll<HTMLLabelElement>('label[data-tag]'));
+    expect(opts.map((o) => clean(o.textContent))).toEqual(['Staples · on 2 of 2 cards', 'Trade bait · on 1 of 2 cards']);
+    expect(clean(primary().textContent)).toBe('Remove from 2 cards');
+    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'Pick a tag.']);
+    opts[1].querySelector('input')!.click();
+    await settle(h);
+    expect(primary().getAttribute('aria-disabled')).toBeNull();
+    const save = vi.spyOn(stores.tags, 'save');
+    primary().click();
+    await settle(h, 10);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(storedTags().assignments).toEqual({ [a]: ['t_staple'], [b]: ['t_staple'] });
+    expect(snackText()).toBe("Tag “Trade bait” removed from 1 card. 1 didn't have it.");
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await settle(h, 10);
+    expect(storedTags().assignments).toEqual({ [a]: ['t_staple', 't_trade0'], [b]: ['t_staple'] });
+  });
+
+  it('COLL-027 AC 85: Add with a tag both have says "All selected cards already have this tag."; Remove with no tags says "None of the selected cards has a tag."', async () => {
+    const [a, b] = await firstEntries();
+    let { h } = await selectTwo({ tags: recordOf([tagRec('t_staple', 'Staples')], { [a]: ['t_staple'], [b]: ['t_staple'] }) });
+    await openDialog(h);
+    let d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'sta');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    expect(clean(d.querySelector('.on')?.textContent)).toBe('On 2 of 2 selected cards.');
+    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'All selected cards already have this tag.']);
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    TestBed.resetTestingModule();
+    ({ h } = await selectTwo());
+    await openDialog(h);
+    d = dialog()!;
+    d.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    await settle(h);
+    expect(clean(d.querySelector('.none')?.textContent)).toBe('None of the selected cards has a tag.');
+    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'None of the selected cards has a tag.']);
+  });
+
+  it('COLL-027 AC 86: a target at 20 tags is skipped ("1 already has 20 tags."); with both full nothing is written and the dialog says "Every selected card already has 20 tags."', async () => {
+    const [a, b] = await firstEntries();
+    const fill = Array.from({ length: 20 }, (_, i) => tagRec(`t_f${String(i).padStart(5, '0')}`, `fill ${i}`));
+    const sell = tagRec('t_sell00', 'Sell');
+    let { h } = await selectTwo({ tags: recordOf([...fill, sell], { [b]: fill.map((t) => t.id), [a]: [fill[0].id, fill[1].id] }) });
+    await openDialog(h);
+    let d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'sell');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    primary().click();
+    await settle(h, 10);
+    expect(storedTags().assignments[a]).toContain('t_sell00');
+    expect(storedTags().assignments[b]).not.toContain('t_sell00');
+    expect(snackText()).toBe('Tag “Sell” added to 1 card. 1 already has 20 tags.');
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    TestBed.resetTestingModule();
+
+    ({ h } = await selectTwo({ tags: recordOf([...fill, sell], { [a]: fill.map((t) => t.id), [b]: fill.map((t) => t.id) }) }));
+    const save = vi.spyOn(stores.tags, 'save');
+    await openDialog(h);
+    d = dialog()!;
+    const combo = d.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    type(combo, 'brand new');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    primary().click();
+    await settle(h, 10);
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    const alert = d.querySelector('[role="alert"]')!;
+    expect(clean(alert.textContent)).toBe('Every selected card already has 20 tags.');
+    expect(combo.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(storedTags().tags).toHaveLength(21); // no tag created
+  });
+
+  it('COLL-027 AC 86 mixed case: one target carries Sell and the other has 20 tags: the primary is enabled (on 1 of 2), pressing it writes nothing and shows "Every selected card already has this tag or has 20 tags."', async () => {
+    const [a, b] = await firstEntries();
+    const fill = Array.from({ length: 20 }, (_, i) => tagRec(`t_f${String(i).padStart(5, '0')}`, `fill ${i}`));
+    const sell = tagRec('t_sell00', 'Sell');
+    const { h } = await selectTwo({ tags: recordOf([...fill, sell], { [a]: ['t_sell00'], [b]: fill.map((t) => t.id) }) });
+    const save = vi.spyOn(stores.tags, 'save');
+    await openDialog(h);
+    const d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'sell');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    expect(d.textContent).toContain('On 1 of 2 selected cards.');
+    expect(primary().getAttribute('aria-disabled')).not.toBe('true');
+    primary().click();
+    await settle(h, 10);
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(clean(d.querySelector('[role="alert"]')?.textContent)).toBe('Every selected card already has this tag or has 20 tags.');
+    expect(storedTags().tags).toHaveLength(21);
+  });
+
+  it('COLL-027 AC 87: an excluded tag asks first ("… will no longer count in your decks.", Cancel focused, Add tag); Cancel writes nothing and keeps the dialog', async () => {
+    const { h } = await selectTwo({ tags: recordOf([tagRec('t_sell00', 'Sell', true)], {}) });
+    const save = vi.spyOn(stores.tags, 'save');
+    await openDialog(h);
+    const d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'sell');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    expect(d.textContent).toContain('Excluded from decks');
+    primary().click();
+    await settle(h);
+    const confirm = document.querySelector<HTMLElement>('app-confirm-dialog')!;
+    expect(confirm).not.toBeNull();
+    expect(clean(confirm.textContent)).toMatch(/^\d+ cop(y|ies) of 2 cards will no longer count in your decks\./);
+    const buttons = Array.from(confirm.querySelectorAll<HTMLButtonElement>('button'));
+    expect(buttons.map((x) => clean(x.textContent))).toEqual(['Cancel', 'Add tag']);
+    await vi.waitFor(() => expect(document.activeElement).toBe(buttons[0]));
+    buttons[0].click();
+    await settle(h, 10);
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    primary().click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')).find((x) => clean(x.textContent) === 'Add tag')!.click();
+    await settle(h, 10);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(snackText()).toBe('Tag “Sell” added to 2 cards.');
+  });
+
+  it('COLL-027 AC 87: a failed save shows "Your tags couldn\'t be saved." and the dialog stays open with the mode and the pick kept', async () => {
+    const { h } = await selectTwo();
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(stores.tags, 'save').mockRejectedValue(new StorageFullError());
+    await openDialog(h);
+    const d = dialog()!;
+    type(d.querySelector<HTMLInputElement>('input[role="combobox"]')!, 'trade bait');
+    await settle(h);
+    d.querySelector<HTMLElement>('[role="option"]')!.click();
+    await settle(h);
+    primary().click();
+    await settle(h, 10);
+    expect(open.mock.calls.map((c) => c[0])).toContain("Your tags couldn't be saved.");
+    expect(open.mock.calls.map((c) => c[0])).not.toContain('Tag “trade bait” added to 2 cards.');
+    expect(dialog()).not.toBeNull();
+    expect(d.querySelector<HTMLInputElement>('input[type="radio"]')!.checked).toBe(true);
+    expect(clean(d.querySelector('.chip-label')?.textContent)).toBe('trade bait');
+  });
+
+  it('COLL-027 (a) / AC 87: with the tag store unreadable (COLL-071) neither the header Tags nor Select mode\'s Tags… shows', async () => {
+    const { h } = await selectTwo({ corruptTags: true });
+    expect(el(h).querySelector('.selection-bar')).not.toBeNull();
+    expect(barButton(h, 'Tags…')).toBeNull();
+    expect(Array.from(el(h).querySelectorAll('.page-header button')).some((b) => clean(b.textContent).endsWith('Tags'))).toBe(false);
   });
 });
 

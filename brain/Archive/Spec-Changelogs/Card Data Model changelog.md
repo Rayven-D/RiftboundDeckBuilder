@@ -9,6 +9,8 @@ superseded_by: "[[Card Data Model]]"
 
 Moved out of [[Card Data Model]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
+- 0.6.7 (2026-12-10, H-1131; research [[Riot Content API Live Shape]] L28 and Open question 1; no RJ words, *default, proposed*; `schemaVersion` stays `'0.3'`): CARD-055 media base pinned to `https://map.rgpub.io/public/riftbound/<data.version>/` (was `latest`), the ingest builds it from `data.version`, `RIOT_MEDIA_BASE_URL` still overrides; new CARD-072 (images by plain `<img>` only, no `fetch()` or canvas read, no CORS); AC 15 examples use `1.5.21` and a `1.5.22` case; data contract and glossary comments; Open question 25 settled in part (retention and hotlink permission stay `unverified`). Builder: see the board (From H-1131). Pins for consumers.
+
 ## Moved 2026-12-10
 
 - Before: 0.6.6 (2026-12-10, H-947; no RJ words, all *default, proposed* except the L25 source fact; `schemaVersion` stays `'0.3'`): CARD-062 / CARD-068 / AC 1 give the live `lastUpdated` form (`...38.192749+00:00`, split `catalogVersion` at the first `+`); CARD-026 `championTag` per card from the kept printing, `champion-tag-mismatch` per printing, AC 16; CARD-026 `isChampionUnit` is `null` when `cardTypeIds` is empty; CARD-015 and the contract keep `flavorText: ""`, an empty string never wins and is no `field-conflict`; the `text` comment names `description` and Open question 27 (new, RJ) asks about `watcherText`; CARD-028 cites L25 for the `C` pip (Open question 22); CARD-046 says "tokens can't be in a deck" is the app's rule; Open question 21 updated; new AC 21. Builder: see the board (From H-947). Pins for consumers.

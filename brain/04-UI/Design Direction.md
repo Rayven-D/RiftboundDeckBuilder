@@ -134,7 +134,7 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
 
 ## Import screen (RJ, 2026-11-23)
 - Two clickable cards (whole card is a button, with icon, accent edge and chevron): **Collection**, "Import cards to your collection", and **Deck**, "Import deck lists to your decks". Each opens a dialog (**Import collection** / **Import deck**).
-- The dialog has a text box to paste into and an **Upload file** button for CSV, Excel (.xlsx) or text. An upload is written into the text box (one line per row) so it can be checked and edited the same way. Every line needs a number then the name: `1 Name` or `1x Name`; CSV / Excel rows follow the same rule. Live summary: cards and lines found, lines that need fixing (with line numbers), and section totals for decks. Bad lines are left out; Continue needs at least one good line.
+- The dialog has a text box to paste into; Import deck also has an **Upload file** button for CSV, Excel (.xlsx) or text (Add to your collection has none since H-1139, RJ 2026-12-10: files come through the Add menu's Import or a drop). An upload is written into the text box (one line per row) so it can be checked and edited the same way. Every line needs a number then the name: `1 Name` or `1x Name`; CSV / Excel rows follow the same rule. Live summary: cards and lines found, lines that need fixing (with line numbers), and section totals for decks. Bad lines are left out; Continue needs at least one good line.
 - Until card data and storage exist, Continue shows the parsed list on the Import page marked "Not saved yet". Empty states link to `/import?type=collection` or `?type=deck`, which opens that dialog.
 - Excel support (`read-excel-file`, MIT) is loaded only when an .xlsx is picked.
 

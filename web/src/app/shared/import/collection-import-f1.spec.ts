@@ -1,7 +1,8 @@
 /**
  * SPEC-003 Collection Import on fixture F1 with the live ids (v0.20.1, H-944; H-946 (2)): ACs 29 to 35, 42 and 64.
- * F1 is cut from the committed live snapshot (`testing/fixture-f1.ts`). ACs 47 and 48 (TTS tokens, Piltover codes)
- * wait on the parser formats of H-047; AC 50 is BLOCKED on SPEC-001 CARD-044 (no SAMPLE marker in the live payload).
+ * F1 is cut from the committed live snapshot (`testing/fixture-f1.ts`). AC 48 (Piltover codes) and
+ * the per-line results of ACs 29 to 32 are in `collection-import-formats-f1.spec.ts` (H-047, H-057); AC 50 is BLOCKED
+ * on SPEC-001 CARD-044 (no SAMPLE marker in the live payload).
  */
 import { deckOwnership } from '../../core/decks';
 import type { CollectionCatalogView } from '../../core/decks/types';
@@ -84,17 +85,17 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     const r = resolve('3 Fury Rnue OGN 007/298');
     expect(r.cards).toEqual({ 'fury rune': { quantity: 3, byPrinting: { 'OGN-007/298': 3 } } });
     expect(r.toPick).toEqual([]);
-    expect(r.notes).toEqual([{ line: 1, message: `OGN 007/298 is Fury Rune; "Fury Rnue" isn't a card name, so the code was used.` }]);
+    expect(r.notes).toEqual([{ line: 1, message: `OGN 007/298 is Fury Rune; "Fury Rnue" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' }]);
   });
 
   it('AC 32 / IMP-069 / IMP-067: unknown OGN 999 uses the name (line 1) or leaves a code-only line out (line 2); OGN-007z uses the base printing with a note (line 3)', () => {
     const r = resolve('3 Fury Rune OGN 999\n2 OGN 999\n1 OGN-007z Fury Rune');
     expect(r.cards).toEqual({ 'fury rune': { quantity: 4, byPrinting: { 'OGN-007/298': 1 } } });
     expect(r.notes).toEqual([
-      { line: 1, message: "OGN 999 isn't in the card data, so the card name was used." },
-      { line: 3, message: "OGN-007z isn't in the card data, so the base printing was used." },
+      { line: 1, message: "OGN 999 isn't in the card data, so the card name was used.", code: 'UNKNOWN_PRINTING' },
+      { line: 3, message: "OGN-007z isn't in the card data, so the closest printing was used.", code: 'VARIANT_UNMAPPED' },
     ]);
-    expect(r.leftOut).toEqual([{ line: 2, message: "OGN 999 isn't in the card data. Add the card name or fix the code." }]);
+    expect(r.leftOut).toEqual([{ line: 2, message: "OGN 999 isn't in the card data. Add the card name or fix the code.", code: 'UNKNOWN_PRINTING' }]);
     expect(r.toPick).toEqual([]);
   });
 
@@ -113,7 +114,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     const r = resolve('1 Kennen, Heart of the Tempest (VEN 197/166)');
     expect(r.cards).toEqual({ 'heart of the tempest': { quantity: 1, byPrinting: { 'VEN-197/166': 1 } } });
     expect(r.notes).toEqual([
-      { line: 1, message: `VEN 197/166 is Heart of the Tempest; "Kennen, Heart of the Tempest" isn't a card name, so the code was used.` },
+      { line: 1, message: `VEN 197/166 is Heart of the Tempest; "Kennen, Heart of the Tempest" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' },
     ]);
   });
 
@@ -129,7 +130,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     const r = resolveCollectionImport(result, fixtureF1());
     expect(r.cards).toEqual({ 'fury rune': { quantity: 5, byPrinting: { 'OGN-007/298': 3 } } });
     expect(r.toPick).toEqual([]);
-    expect(r.leftOut).toEqual([{ line: 3, message: 'No card named "Fury Rune, OGN, 007a" in the card data.' }]);
+    expect(r.leftOut).toEqual([{ line: 3, message: 'No card named "Fury Rune, OGN, 007a" in the card data.', code: 'UNKNOWN_CARD' }]);
   });
 
   describe('AC 35 / IMP-055: the CSV export round-trips on F1', () => {

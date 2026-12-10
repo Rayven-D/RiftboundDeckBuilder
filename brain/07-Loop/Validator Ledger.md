@@ -400,3 +400,21 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1135 | builder | sonnet | PASS | try 1 | — | L-001, L-007 |
 | 2026-12-10 | H-1137 | spec-writer | sonnet | FAIL | try 1 | docs, over-claim | L-011, L-018 |
 | 2026-12-10 | H-1137 | spec-writer | sonnet | PASS | try 2 | — | L-011, L-018 |
+| 2026-12-10 | H-1140 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-10 | H-1140 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-10 | H-1141 | spec-writer | sonnet | FAIL | try 1 | pins | L-001 |
+| 2026-12-10 | H-1030 | spec-writer | sonnet | FAIL | try 1 | pins | L-001 |
+| 2026-12-10 | H-1141 | spec-writer | sonnet | PASS | try 2 | — | L-001 |
+| 2026-12-10 | H-1030 | spec-writer | sonnet | PASS | try 2 | — | L-001 |
+| 2026-12-10 | H-099 | riftbound-researcher | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-641 | spec-writer | sonnet | FAIL | try 1 | docs, spec-drift | L-001, L-014 |
+| 2026-12-10 | H-641 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-014 |
+| 2026-12-10 | H-057 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-10 | H-047 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-10 | H-1144 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1148 | spec-writer | sonnet | FAIL | try 1 | docs, spec-drift | L-011, L-018 |
+| 2026-12-10 | H-1150 | spec-writer | sonnet | FAIL | try 1 | docs | — |
+| 2026-12-10 | H-1148 | spec-writer | sonnet | PASS | try 3 | — | L-001, L-011 |
+| 2026-12-10 | H-1150 | spec-writer | sonnet | PASS | try 3 | — | L-011 |
+| 2026-12-10 | H-1149 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-10 | H-1151 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |

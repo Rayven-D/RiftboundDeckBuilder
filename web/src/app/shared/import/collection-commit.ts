@@ -16,7 +16,7 @@ import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
 import type { CardKey, CollectionCard, PrintingId, StoredCollection } from '../storage/records';
 import { type CatalogName, MAX_SUGGESTIONS, type Suggestion, fuzzySuggestions, sharedPrefixCards } from './fuzzy-match';
-import type { ParseResult, ParsedEntry } from './parse-card-list';
+import type { ParseResult, ParsedEntry, PrintingHint } from './parse-card-list';
 import type { AskFill } from './fill-step';
 
 export type { Suggestion } from './fuzzy-match';
@@ -27,6 +27,43 @@ export type CommitMode = 'add' | 'replace';
 export interface ReviewLine {
   readonly line: number;
   readonly message: string;
+  /** SPEC-003 `IssueCode` of the note or error (H-057). */
+  readonly code?: ResolutionIssueCode;
+  /** IMP-035: zero-based deck-code card group index. */
+  readonly token?: number;
+}
+
+/** SPEC-003 `IssueCode`s that resolution against the catalog adds (IMP-025…030, IMP-067…069). */
+export type ResolutionIssueCode =
+  | 'UNKNOWN_CARD'
+  | 'AMBIGUOUS_NAME'
+  | 'FUZZY_MATCH'
+  | 'UNKNOWN_PRINTING'
+  | 'VARIANT_UNMAPPED'
+  | 'PRINTING_NAME_MISMATCH'
+  | 'AMBIGUOUS_PRINTING';
+
+/**
+ * SPEC-003 `ParsedLine` after resolution (H-057): status, how it resolved, and its resolution issues. `printing` is the
+ * entry's hint, or null when the exact-name guard resolved the line by name (IMP-067).
+ */
+export interface ResolvedLine {
+  readonly line: number;
+  readonly token?: number;
+  readonly quantity: number;
+  /** Absent for a code-only line or deck-code card (IMP-066). */
+  readonly inputName?: string;
+  readonly printing: PrintingHint | null;
+  readonly status: 'resolved' | 'needs-review' | 'error';
+  readonly resolved?: {
+    readonly cardKey: CardKey;
+    readonly displayName: string;
+    /** Only when resolved by code (IMP-048, IMP-067). */
+    readonly printingId?: PrintingId;
+    readonly method: 'exact' | 'article' | 'legend' | 'printing';
+    readonly confidence: 1;
+  };
+  readonly issues: readonly { readonly code: ResolutionIssueCode; readonly severity: 'error' | 'warning' }[];
 }
 
 /** Why a line waits for the user's pick (SPEC-003 `IssueCode`). */
@@ -60,6 +97,14 @@ export interface ResolvedCollectionImport {
   readonly toPick: readonly PickLine[];
   /** Lines imported with a warning (IMP-068 c, IMP-069 a). */
   readonly notes: readonly ReviewLine[];
+  /**
+   * Every entry, in order, as SPEC-003 `ParsedLine` status / resolved / issues (H-057). Absent when the import was not
+   * resolved from parsed text (the Add list, IMP-082 (c)).
+   */
+  readonly lines?: readonly ResolvedLine[];
+  /** SPEC-003 `summary.resolvedExact` / `needsReview`: lines resolved with no user action / waiting for a pick. */
+  readonly resolvedExact?: number;
+  readonly needsReview?: number;
   readonly catalogVersion: string;
 }
 
@@ -135,6 +180,22 @@ export function printingLookup(
   };
 }
 
+/**
+ * CARD-036 for an entry's printing hint: IMP-033 tries the other signed spelling (`s` / `*`) when no printing has the
+ * first.
+ */
+export function lookupHint(
+  lookup: (setCode: string, collectorNumber: string) => PrintingLookup,
+  hint: PrintingHint,
+): PrintingLookup {
+  let found = lookup(hint.setCode, hint.collectorNumber);
+  if (hint.altCollectorNumber && found.status === 'found' && found.variantUnmapped) {
+    const alt = lookup(hint.setCode, hint.altCollectorNumber);
+    if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
+  }
+  return found;
+}
+
 const quoted = (s: string) => `"${s}"`;
 
 /** REVIEW_TEXT-style strings of the H-272 pick lines (SPEC-003 words them where it can; see each). */
@@ -153,8 +214,8 @@ export const PICK_TEXT = {
     `${code} is ${codeCard}; ${quoted(input)} isn't a card name, so the code was used.`,
   /** IMP-067 `AMBIGUOUS_PRINTING` (spec wording). */
   ambiguousCode: (code: string) => `${code} matches more than one card. Pick one.`,
-  /** IMP-067 `VARIANT_UNMAPPED` (H-899 wording, default, proposed). */
-  variantUnmapped: (code: string) => `${code} isn't in the card data, so the base printing was used.`,
+  /** IMP-067 `VARIANT_UNMAPPED` (SPEC-003 0.26 wording, H-1148). */
+  variantUnmapped: (code: string) => `${code} isn't in the card data, so the closest printing was used.`,
   /** IMP-069 (a) (spec wording). */
   unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-069 (b) (spec wording). */
@@ -184,17 +245,38 @@ export function resolveCollectionImport(
     printingId,
   });
 
-  const add = (key: CardKey, qty: number, printingId: PrintingId | null) => {
+  const lines: ResolvedLine[] = [];
+  type Draft = { -readonly [K in keyof ResolvedLine]: ResolvedLine[K] } & { issues: ResolvedLine['issues'][number][] };
+  let cur: Draft | null = null;
+  const where = (e: ParsedEntry) => ({ line: e.line, ...(e.token === undefined ? {} : { token: e.token }) });
+  const note = (e: ParsedEntry, code: ResolutionIssueCode, message: string) => {
+    notes.push({ ...where(e), message, code });
+    cur?.issues.push({ code, severity: 'warning' });
+  };
+  const drop = (e: ParsedEntry, code: ResolutionIssueCode, message: string) => {
+    leftOut.push({ ...where(e), message, code });
+    if (cur) cur.status = 'error';
+    cur?.issues.push({ code, severity: 'error' });
+  };
+  const add = (key: CardKey, qty: number, printingId: PrintingId | null, method: NonNullable<ResolvedLine['resolved']>['method']) => {
     const c = (cards[key] ??= { quantity: 0, byPrinting: {} });
     c.quantity += qty;
     if (printingId) c.byPrinting[printingId] = (c.byPrinting[printingId] ?? 0) + qty;
+    if (cur) {
+      const displayName = nameOf(key);
+      cur.resolved = { cardKey: key, displayName, ...(printingId ? { printingId } : {}), method, confidence: 1 };
+    }
   };
   const exact = (name: string): CardKey | null => {
     const key = nameKey(name);
     return key && catalog.cards[key] ? key : null;
   };
-  const ask = (e: ParsedEntry, code: PickReason, message: string, all: readonly Suggestion[]) =>
-    toPick.push({
+  const ask = (e: ParsedEntry, code: PickReason, message: string, all: readonly Suggestion[]) => {
+    if (cur) cur.status = 'needs-review';
+    // IMP-067 / IMP-068: the printing issues are warnings; the status says the line waits (Data contract).
+    const severity = code === 'PRINTING_NAME_MISMATCH' || code === 'AMBIGUOUS_PRINTING' ? 'warning' : 'error';
+    cur?.issues.push({ code, severity });
+    return toPick.push({
       line: e.line,
       quantity: e.quantity,
       code,
@@ -202,6 +284,7 @@ export function resolveCollectionImport(
       suggestions: all.slice(0, MAX_SUGGESTIONS),
       more: Math.max(0, all.length - MAX_SUGGESTIONS),
     });
+  };
 
   /**
    * IMP-025 (exact, then CARD-034), IMP-029 (shared prefix), IMP-026 (fuzzy), IMP-030 (nothing close). `before` is
@@ -210,9 +293,10 @@ export function resolveCollectionImport(
   const addByName = (e: ParsedEntry, before: string | null = null): void => {
     const lead = (m: string) => (before ? `${before} ${m}` : m);
     const found = byName(e.name);
+    if (before) cur?.issues.push({ code: 'UNKNOWN_PRINTING', severity: 'warning' }); // IMP-069 (a)
     if (found.status === 'found') {
-      if (before) notes.push({ line: e.line, message: before });
-      return add(found.cardKey, e.quantity, null);
+      if (before) notes.push({ ...where(e), message: before, code: 'UNKNOWN_PRINTING' });
+      return add(found.cardKey, e.quantity, null, found.method);
     }
     if (found.status === 'ambiguous') {
       const all = [...found.cardKeys].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => exactChoice(k));
@@ -224,7 +308,7 @@ export function resolveCollectionImport(
     }
     const fuzzy = fuzzySuggestions(e.name, names);
     if (fuzzy.length) return void ask(e, 'FUZZY_MATCH', lead(PICK_TEXT.fuzzy(e.name)), fuzzy);
-    leftOut.push({ line: e.line, message: lead(PICK_TEXT.unknown(e.name)) });
+    drop(e, 'UNKNOWN_CARD', lead(PICK_TEXT.unknown(e.name)));
   };
 
   const resolve = (e: ParsedEntry): void => {
@@ -233,13 +317,16 @@ export function resolveCollectionImport(
     // IMP-067 exact-name guard: the card part as typed (name and code together) is itself a card name.
     if (e.name) {
       const whole = exact(`${e.name} ${e.printing.text}`) ?? exact(`${e.printing.text} ${e.name}`);
-      if (whole) return add(whole, e.quantity, null);
+      if (whole) {
+        if (cur) cur.printing = null;
+        return add(whole, e.quantity, null, 'exact');
+      }
     }
     const code = e.printing.text;
-    const found = lookup(e.printing.setCode, e.printing.collectorNumber);
-    if (found.status === 'found' && found.variantUnmapped) notes.push({ line: e.line, message: PICK_TEXT.variantUnmapped(code) });
+    const found = lookupHint(lookup, e.printing);
+    if (found.status === 'found' && found.variantUnmapped) note(e, 'VARIANT_UNMAPPED', PICK_TEXT.variantUnmapped(code));
     if (found.status === 'found') {
-      if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId);
+      if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId, 'printing');
       const named = exact(e.name);
       if (named) {
         // IMP-068 (b): the user picks the code's card (its printing) or the name's card; nothing counts until then.
@@ -249,34 +336,50 @@ export function resolveCollectionImport(
         ]);
       }
       // IMP-068 (c): the code's card, with a warning.
-      notes.push({ line: e.line, message: PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name) });
-      return add(found.cardKey, e.quantity, found.printingId);
+      note(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name));
+      return add(found.cardKey, e.quantity, found.printingId, 'printing');
     }
     if (found.status === 'ambiguous') {
       // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
       const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
-      if (named) return add(named.cardKey, e.quantity, named.printingId);
+      if (named) return add(named.cardKey, e.quantity, named.printingId, 'printing');
       const all = [...found.choices]
         .sort((a, b) => nameOf(a.cardKey).localeCompare(nameOf(b.cardKey)))
         .map((c) => exactChoice(c.cardKey, c.printingId));
       return void ask(e, 'AMBIGUOUS_PRINTING', PICK_TEXT.ambiguousCode(code), all);
     }
     // IMP-069
-    if (!e.name) return void leftOut.push({ line: e.line, message: PICK_TEXT.unknownCode(code) });
+    if (!e.name) return drop(e, 'UNKNOWN_PRINTING', PICK_TEXT.unknownCode(code));
     addByName(e, PICK_TEXT.unknownCodeNameUsed(code));
   };
 
-  for (const e of result.entries) resolve(e);
-  return totals(cards, { leftOut, notes, toPick, catalogVersion: catalog.catalogVersion });
+  for (const e of result.entries) {
+    if (e.quantity <= 0) continue;
+    cur = {
+      ...where(e),
+      quantity: e.quantity,
+      ...(e.inputName ? { inputName: e.inputName } : {}),
+      printing: e.printing,
+      status: 'resolved',
+      issues: [],
+    };
+    resolve(e);
+    lines.push(cur);
+    cur = null;
+  }
+  return totals(cards, { leftOut, notes, toPick, lines, catalogVersion: catalog.catalogVersion });
 }
 
 function totals(
   cards: Record<CardKey, CollectionCard>,
-  rest: Pick<ResolvedCollectionImport, 'leftOut' | 'notes' | 'toPick' | 'catalogVersion'>,
+  rest: Pick<ResolvedCollectionImport, 'leftOut' | 'notes' | 'toPick' | 'lines' | 'catalogVersion'>,
 ): ResolvedCollectionImport {
   const copies = Object.values(cards).reduce((s, c) => s + c.quantity, 0);
   const { leftOut, notes, toPick, catalogVersion } = rest;
-  return { cards, copies, cardCount: Object.keys(cards).length, leftOut, notes, toPick, catalogVersion };
+  const lines = rest.lines ?? [];
+  const resolvedExact = lines.filter((l) => l.status === 'resolved').length;
+  const needsReview = lines.filter((l) => l.status === 'needs-review').length;
+  return { cards, copies, cardCount: Object.keys(cards).length, leftOut, notes, toPick, lines, resolvedExact, needsReview, catalogVersion };
 }
 
 /**

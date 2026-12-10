@@ -510,9 +510,45 @@
               }}
             </button>
           }
+          <!-- COLL-027 (a), (b) v0.35 (H-1144): Tags… between Hide and Move to…; shown exactly when the header's Tags is. -->
+          @if (canEditTags()) {
+            @if (isPhone()) {
+              <button
+                #bulkTagsButton
+                matIconButton
+                type="button"
+                class="bar-icon bulk-tags"
+                aria-haspopup="dialog"
+                [attr.aria-label]="bulkTagText.action"
+                [disabled]="!!bulkTagsReason() || selectBusy()"
+                disabledInteractive
+                [attr.aria-describedby]="bulkTagsReason() ? 'sel-tags-reason' : null"
+                [attr.title]="bulkTagsReason()"
+                (click)="openBulkTags()"
+              >
+                <app-icon name="sell" />
+              </button>
+            } @else {
+              <button
+                #bulkTagsButton
+                matButton="outlined"
+                type="button"
+                class="bulk-tags"
+                aria-haspopup="dialog"
+                [disabled]="!!bulkTagsReason() || selectBusy()"
+                disabledInteractive
+                [attr.aria-describedby]="bulkTagsReason() ? 'sel-tags-reason' : null"
+                [attr.title]="bulkTagsReason()"
+                (click)="openBulkTags()"
+              >
+                <app-icon name="sell" />{{ bulkTagText.action }}
+              </button>
+            }
+          }
           <button
             matButton="filled"
             type="button"
+            class="move-to"
             [disabled]="!!moveReason() || selectBusy()"
               disabledInteractive
             [attr.aria-describedby]="moveReason() ? 'sel-move-reason' : null"
@@ -551,6 +587,7 @@
           }
         </span>
         <span id="sel-hide-reason" hidden>{{ hideReason() }}</span>
+        <span id="sel-tags-reason" hidden>{{ bulkTagsReason() }}</span>
         <span id="sel-move-reason" hidden>{{ moveReason() }}</span>
         <span id="sel-remove-reason" hidden>{{ removeReason() }}</span>
       </div>

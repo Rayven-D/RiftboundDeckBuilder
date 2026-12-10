@@ -7,6 +7,9 @@ superseded_by: "[[Deck Import]]"
 ---
 # Deck Import changelog
 
+- 0.30 (H-641, 2026-12-10; text only, *default, proposed*; source [[Riot Content API Live Shape]] L17): DECK-106 (d) says the live API has no SAMPLE marker (SPEC-001 0.6.8 CARD-044, payload 1.5.21 as of 2026-12-07), so nothing is left out today; the rule acts when a later SPEC-001 version names a marker. Pins SPEC-001 0.6.8, SPEC-003 0.25. Builder: none; H-640 stays blocked.
+- 0.29 (H-1300, 2026-12-09; RJ 2026-12-09, chat, quoted in SPEC-005 OWN-163; behaviour change on phones only): DECK-103 and AC 38 say a tall sheet of the shared height where they said full screen; the sheet reading is *default, proposed*. Pins SPEC-005 0.37. Builder item: H-1300.
+
 Moved out of [[Deck Import]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
 ## Moved 2026-12-10

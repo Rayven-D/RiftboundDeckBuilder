@@ -804,3 +804,86 @@ describe('ImportDialog Deck Import Back keeps answers (H-480, DECK-100…102)', 
     expect(el(f).querySelectorAll('.question.open mat-select.pick-zone')).toHaveLength(1);
   });
 });
+
+describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-013; H-1149)', () => {
+  const README =
+    'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE';
+  const line = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const change = (f: Fixture) => el(f).querySelector<HTMLButtonElement>('.format-change');
+  const items = () => [...document.querySelectorAll<HTMLElement>('.format-menu [role="menuitemradio"]')];
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  for (const kind of ['collection', 'deck'] as const) {
+    it(`AC 22 (${kind}): no line with an empty box; the AC 16 code reads "Read as Deck code: the input is a deck code (version 2)." with Change; the menu lists Plain text, Section list, Deck code (Deck code marked); Plain text re-reads at once (MISSING_QUANTITY) and focus returns to Change`, async () => {
+      const f = setup(kind);
+      expect(el(f).querySelector('.format-line')).toBeNull();
+      type(f, README, 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Deck code: the input is a deck code (version 2).');
+      const btn = change(f)!;
+      expect(btn.textContent!.trim()).toBe('Change');
+      expect(btn.getAttribute('aria-label')).toBe('Change format');
+      expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+      // IMP-012: not an alert, announced politely.
+      expect(el(f).querySelector('.format-text')!.getAttribute('aria-live')).toBe('polite');
+      expect(el(f).querySelector('.format-line [role="alert"]')).toBeNull();
+
+      btn.focus();
+      btn.click();
+      f.detectChanges();
+      await settle(f);
+      expect(items().map((i) => i.textContent!.trim())).toEqual(['Plain text', 'Section list', 'Deck code']);
+      expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+
+      items()[0].click();
+      f.detectChanges();
+      await settle(f);
+      expect(line(f)).toBe('Read as Plain text: you chose Plain text.');
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+      expect(document.activeElement).toBe(change(f));
+    });
+
+    it(`AC 22 (${kind}): "3 Gust / Main Deck:" reads "Read as Section list: found section label Main Deck on line 2."; "3 Gust" reads "Read as Plain text: no section labels found."; OGN-265-1 is plain text`, () => {
+      const f = setup(kind);
+      type(f, '3 Gust\nMain Deck:');
+      expect(line(f)).toBe('Read as Section list: found section label Main Deck on line 2.');
+      type(f, '3 Gust', 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      type(f, 'OGN-265-1', 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+    });
+  }
+
+  it('IMP-013: the choice stays while the text is edited and goes when the box is cleared', async () => {
+    const f = setup('deck');
+    type(f, '3 Gust');
+    change(f)!.click();
+    f.detectChanges();
+    await settle(f);
+    items()[1].click(); // Section list
+    f.detectChanges();
+    await settle(f);
+    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    type(f, '3 Gust\n2 Hextech Ray');
+    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    type(f, '', 'deleteContentBackward', true);
+    expect(el(f).querySelector('.format-line')).toBeNull();
+    type(f, '3 Gust');
+    expect(line(f)).toBe('Read as Plain text: no section labels found.');
+  });
+
+  it('IMP-012: an uploaded CSV reads "Read as CSV or Excel rows: uploaded file <name>."; a new file clears a chosen format', async () => {
+    const f = setup('deck');
+    type(f, '3 Gust');
+    change(f)!.click();
+    f.detectChanges();
+    await settle(f);
+    items()[2].click(); // Deck code
+    f.detectChanges();
+    await settle(f);
+    expect(line(f)).toBe('Read as Deck code: you chose Deck code.');
+    await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
+    expect(line(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+  });
+});
