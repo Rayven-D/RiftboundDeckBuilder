@@ -24,3 +24,14 @@ tags: [loop, validation]
 
 ## Housekeeping
 - The validator's temporary scripts live in the session scratchpad, nothing outside the worktree was written to the repo.
+
+## Retry 1 (H-1068, H-1069, H-1070, H-1071)
+
+2026-12-09 · H-1068, H-1069, H-1070, H-1071 · **PASS** · branch `loop/board-f-followups` at 0a36cd2 · checks below · failures: none
+
+- **H-1071 PASS.** L-001 scripted scan (every live spec's Depends-on, wrapped lines joined, `pins:` and "pinned at" prose; plus the Spec Index cells) for SPEC-005 0.37.1, SPEC-016 0.2.7, SPEC-017 0.1.3, SPEC-006 0.29, SPEC-007 0.30: [[Accounts and Sync]] now pins `v0.37.1`; Friends and Visibility, Home Page, Physical Copies and Folders, Trades, Wishlist, Test Data, Your Decks Ownership View all current; no stale live pin printed. Spec Index version column current; the Spec Index cells of SPEC-010, 013, 015, 016, 017, 018 now read SPEC-005 0.37.1 (7 hits; the 0.36.3 left is in the SPEC-005 and SPEC-010 history text only); SPEC-017 cell pins SPEC-005 0.37.1, SPEC-016 0.2.7 and matches Home Page's `pins:`. The "pinned at 0.36.3 above" prose is gone.
+- **H-1068, H-1069 PASS (no regression).** The diff since try 1 touches only [[Accounts and Sync]] (1 pin) and [[Spec Index]] (6 cell lines); the AC 32b, HOME-022, AC 5 and AC 68 text is unchanged.
+- **H-1070 PASS.** One full run of `wishlist-page.spec.ts`: 25 of 25 passed; eslint on the file clean.
+- L-019: Depends-on line of Accounts and Sync balanced 28/28, the same as before the change.
+- L-002: output shows no `NG0` or unhandled error. L-003, L-007, L-011, L-014, L-016, L-017, L-018, L-020, L-021: unchanged from try 1 or not in scope (docs-only delta).
+- NOTES (not filed, pre-existing, not live pins): the SPEC-015 Spec Index cell's 0.4.5 entry says "pins SPEC-007 0.28" while its body pins 0.30; Test Data pins SPEC-015 at 0.4.4 (current 0.4.5, outside the scanned set); the Accounts and Sync 0.37.1 pin text is credited to H-1300 not H-1069 (pin-only).
