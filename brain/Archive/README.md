@@ -18,5 +18,5 @@ and the live notes always win.
 - `Sessions/`: Session Log entries older than the latest two rounds
 - `Board/`: finished Handoff Board items (older than the latest ~10)
 - `Validation/`: validation runs older than the latest round
-- `Spec-Changelogs/`: changelog sections moved out of specs
+- `Spec-Changelogs/`: changelog sections moved out of specs, plus Spec Index row history
 - `Research/`: research notes not used by the app
