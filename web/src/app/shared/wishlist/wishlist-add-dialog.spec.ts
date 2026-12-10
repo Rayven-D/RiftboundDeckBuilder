@@ -303,6 +303,57 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     expect(container().querySelectorAll('.help')).toHaveLength(0);
   });
 
+  it('H-1056 (10) / COLL-034: the Name sort is natural ("… 13" before "… 1013"), as the wishlist page', async () => {
+    const renamed = { ...catalog, cards: { ...catalog.cards } };
+    renamed.cards[ION.cardKey] = { ...ION, name: 'Cinder Recruit 1013' };
+    renamed.cards[RUSH.cardKey] = { ...RUSH, name: 'Cinder Recruit 13' };
+    await open({ ...fakePage().data, catalog: renamed });
+    const names = Array.from(container().querySelectorAll('li.result .name')).map(text);
+    expect(names.indexOf('Cinder Recruit 13')).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf('Cinder Recruit 13')).toBeLessThan(names.indexOf('Cinder Recruit 1013'));
+  });
+
+  it('H-1056 (16): two search bars (Add cards over the page) get their own Sort by label id; each combobox points at its own', async () => {
+    await open(fakePage().data);
+    await open(fakePage().data);
+    const dialogs = Array.from(document.querySelectorAll('mat-dialog-container'));
+    expect(dialogs).toHaveLength(2);
+    const labels = dialogs.map((d) => d.querySelector('.sort-label')!.id);
+    expect(labels[0]).toMatch(/^sort-label-\d+$/);
+    expect(labels[0]).not.toBe(labels[1]);
+    dialogs.forEach((d, i) => {
+      const combo = d.querySelector('mat-select')!;
+      expect(combo.getAttribute('aria-labelledby')!.split(/\s+/)).toContain(labels[i]);
+    });
+    expect(document.querySelectorAll('#sort-label')).toHaveLength(0);
+  });
+
+  it("H-1050 (d): the empty state's Clear search empties the field and leaves focus on the dialog's search input", async () => {
+    await open(fakePage().data);
+    const input = container().querySelector<HTMLInputElement>('app-card-search input[type="search"]')!;
+    input.value = 'zzzz';
+    input.dispatchEvent(new Event('input'));
+    await settle(200);
+    const clear = Array.from(container().querySelectorAll<HTMLButtonElement>('app-empty-state button')).find((b) => text(b) === 'Clear search')!;
+    expect(clear).toBeTruthy();
+    clear.focus();
+    clear.click();
+    await settle(200);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('');
+    expect(container().querySelectorAll('li.result').length).toBeGreaterThan(0);
+  });
+
+  it(`H-1056 (17) / WISH-026: at Want 99 the help sits inside the card face (out of the grid row's flow), still described by "Add 1"`, async () => {
+    let w = emptyWishlist(NOW);
+    for (let i = 0; i < 99; i++) w = addCard(w, { cardKey: ION.cardKey, defaultPrintingId: ION.defaultPrintingId }, NOW).wishlist;
+    await open(fakePage(w).data);
+    const help = resultOf(ION.name).querySelector('.help')!;
+    expect(text(help)).toBe('You can want up to 99 copies.');
+    expect(help.parentElement!.classList).toContain('face');
+    expect(addOf(ION.name).getAttribute('aria-describedby')).toBe(help.id);
+  });
+
   it('WISH-027: wishAddStatus strings', () => {
     expect(wishAddStatus('Ion Arc', 2)).toBe('Ion Arc: 2 on your wishlist.');
     expect(wishAddStatus('Ion Arc', 0)).toBe('Ion Arc removed from your wishlist.');
