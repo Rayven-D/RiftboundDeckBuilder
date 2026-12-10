@@ -57,6 +57,8 @@ export interface CollectionTile {
   readonly excluded: boolean;
   readonly thumbnailUrl: string | null;
   readonly fullUrl: string | null;
+  /** COLL-135: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
+  readonly variantKind?: string | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
   /** Position in the default order (COLL-031/033); the tie-breaker of every sort. */
@@ -216,6 +218,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           excluded: e.excluded,
           thumbnailUrl: shown?.art.thumbnailUrl ?? null,
           fullUrl: shown?.art.fullUrl ?? shown?.art.thumbnailUrl ?? null,
+          variantKind: shown?.variant.kind ?? null,
           standIn: e.kind !== 'printing',
         },
       });

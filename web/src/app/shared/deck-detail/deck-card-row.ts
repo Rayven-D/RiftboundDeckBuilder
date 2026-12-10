@@ -34,6 +34,7 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts } from './
           [fill]="card().fill"
           [imageUrl]="card().imageUrl"
           [landscape]="landscape()"
+          [variant]="card().variantKind"
           animateChange
           decorative
         />

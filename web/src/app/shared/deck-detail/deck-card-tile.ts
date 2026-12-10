@@ -38,6 +38,8 @@ import { DETAIL_TEXT, banText, cardAccessibleName, cardId, labelParts, shortBanT
           [fill]="card().fill"
           [imageUrl]="card().imageUrl"
           [landscape]="landscape()"
+          [variant]="card().variantKind"
+          [badge]="card().required >= 2"
           animateChange
           [eager]="eager()"
           decorative

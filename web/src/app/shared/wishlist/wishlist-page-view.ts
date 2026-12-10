@@ -47,9 +47,19 @@ export function wishCountLine(views: readonly WishlistEntryView[]): string {
 
 // ---------------------------------------------------------------- tile (WISH-005)
 
+/**
+ * WISH-005 (v0.2.5, H-1400): the tile's printing text is the printing label without the variant word when the variant is
+ * alt-art or overnumbered (the ribbon, COLL-135, shows "AA" / "ON" instead): "OGN-010 Alt art" becomes "OGN-010".
+ * Every other kind keeps its label.
+ */
+export function tilePrintingText(v: WishlistEntryView): string {
+  const k = v.variantKind;
+  return k === 'alt-art' || k === 'overnumbered' || k === 'signature' ? v.printingLabel.split(' ')[0] : v.printingLabel;
+}
+
 /** "Want 2", or "Want 2 · OGN-012a Showcase" for a specific entry. */
 export function wantLine(v: WishlistEntryView): string {
-  return v.entry.anyPrinting ? `Want ${n(v.entry.want)}` : `Want ${n(v.entry.want)} · ${v.printingLabel}`;
+  return v.entry.anyPrinting ? `Want ${n(v.entry.want)}` : `Want ${n(v.entry.want)} · ${tilePrintingText(v)}`;
 }
 
 /** The shown name: the card name, or the WISH-082 (b) placeholder. */

@@ -264,7 +264,7 @@ describe('WishlistPage (H-728)', () => {
   const urlQuery = () => new URLSearchParams(TestBed.inject(Location).path().split('?')[1] ?? '');
   const FILTERS_MSG = 'No wishlist cards match these filters.';
 
-  it('WISH-081 (b), (c) / AC 32a: ?q=zzzz shows the trimmed text message with Clear search and no Clear all; Clear search empties the box, drops q, shows every entry, focus on the field', async () => {
+  it('WISH-081 (b), (c) / AC 33a: ?q=zzzz shows the trimmed text message with Clear search and no Clear all; Clear search empties the box, drops q, shows every entry, focus on the field', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl(`/wishlist?q=${encodeURIComponent('  zzzz ')}`);
     await settle(h);
@@ -279,7 +279,7 @@ describe('WishlistPage (H-728)', () => {
     expect(el(h).querySelector('app-empty-state')).toBeNull();
   });
 
-  it('WISH-081 (a), (c) / AC 32b: a filter only (Not owned; every entry is owned) shows the filters message with Clear all; Clear all shows every entry, focus on the field', async () => {
+  it('WISH-081 (a), (c) / AC 33b: a filter only (Not owned; every entry is owned) shows the filters message with Clear all; Clear all shows every entry, focus on the field', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl('/wishlist?owned=not-owned');
     await settle(h);
@@ -291,7 +291,7 @@ describe('WishlistPage (H-728)', () => {
     expect(document.activeElement).toBe(field(h));
   });
 
-  it('WISH-081 (a) / AC 32c: text + a filter shows the filters message and Clear all; Clear all keeps the text, so the text-only state shows next', async () => {
+  it('WISH-081 (a) / AC 33c: text + a filter shows the filters message and Clear all; Clear all keeps the text, so the text-only state shows next', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl('/wishlist?q=zzzz&owned=not-owned');
     await settle(h);
@@ -311,7 +311,7 @@ describe('WishlistPage (H-728)', () => {
     expect(field(h).value).toBe(cards[0].name);
   });
 
-  it('WISH-081 (b) / AC 32d / SEARCH-052 (c): text with only Include rules text on is the text state; after Clear search the toggle is still on', async () => {
+  it('WISH-081 (b) / AC 33d / SEARCH-052 (c): text with only Include rules text on is the text state; after Clear search the toggle is still on', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl('/wishlist?q=zzzz&rules=1');
     await settle(h);

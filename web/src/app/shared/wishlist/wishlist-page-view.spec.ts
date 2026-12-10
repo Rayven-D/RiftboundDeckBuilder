@@ -116,6 +116,21 @@ describe('Wishlist page helpers (H-728)', () => {
     );
   });
 
+  it('WISH-005 / AC 32 (v0.2.5): the tile line drops the variant word for alt-art and overnumbered; showcase keeps its label; the accessible name keeps the full label', () => {
+    const alt = view({ want: 2, anyPrinting: false, printingId: 'OGN-010' }, { printingLabel: 'OGN-010 Alt art', variantKind: 'alt-art' });
+    const on = view({ want: 2, anyPrinting: false, printingId: 'OGN-031' }, { printingLabel: 'OGN-031 Overnumbered', variantKind: 'overnumbered' });
+    const show = view({ want: 1, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase', variantKind: 'showcase' });
+    const unknown = view({ want: 1, anyPrinting: false, printingId: 'OGN-012' }, { printingLabel: 'OGN-012', variantKind: 'unknown' });
+    expect(wantLine(alt)).toBe('Want 2 · OGN-010');
+    expect(wantLine(on)).toBe('Want 2 · OGN-031');
+    const sig = view({ want: 1, anyPrinting: false, printingId: 'OGN-040' }, { printingLabel: 'OGN-040 Signature', variantKind: 'signature' });
+    expect(wantLine(sig)).toBe('Want 1 · OGN-040'); // RJ 2026-12-09: SIG ribbon, so the word goes
+    expect(wantLine(show)).toBe('Want 1 · OGN-012a Showcase');
+    expect(wantLine(unknown)).toBe('Want 1 · OGN-012');
+    expect(tileAccessibleName(alt)).toBe('Ion Arc, OGN-010 Alt art, want 2');
+    expect(tileAccessibleName(on)).toBe('Ion Arc, OGN-031 Overnumbered, want 2');
+  });
+
   it('WISH-005 / WISH-084: the tile accessible name: printing or any printing, want, needed for, banned (Standard only)', () => {
     expect(tileAccessibleName(view({ want: 2 }))).toBe('Ion Arc, any printing, want 2');
     const one = [{ deckId: 'd1', deckName: 'Jinx Aggro', needs: 2 }];

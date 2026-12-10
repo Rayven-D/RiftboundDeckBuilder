@@ -119,6 +119,7 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
       cardName: card ? card.name : null,
       printingLabel: label ?? `Printing no longer found: ${entry.printingId}`,
       imageUrl: printing?.art.thumbnailUrl ?? null,
+      variantKind: printing?.variant.kind ?? null,
       deckLinked: deckPart(entry) >= 1,
       neededFor: nf,
       chipText: chipText(nf),
