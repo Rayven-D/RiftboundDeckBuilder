@@ -8,26 +8,25 @@ updated: 2026-12-10
 
 ## Product (ADR-0006)
 
-Product name: **Rift Builder**. Sections: **Decks**, **Collection**, **Wishlist**, **Tournaments** (left sidebar on desktop, bottom tabs on phones) and a home page at `/`. The account menu (username, Change username, Theme per device, Delete account and data, Sign out) sits at the foot of the sidebar, or in the bottom tab bar on phones (RJ 2026-12-04, [[ADR-0011 Workspace Redesign]]).
-Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]]): collection import is **"Add to your collection"** (FAB on Collection), deck import is **"Import deck"** (Decks); `/import` is removed. Username 20 characters, no emoji. RJ to confirm the defaults in **H-185**.
+Product name: **Rift Builder**. Sections: **Decks**, **Collection**, **Wishlist**, **Tournaments** (left sidebar on desktop, bottom tabs on phones) and a home page at `/`. The account menu sits at the foot of the sidebar, or in the phone tab bar ([[ADR-0011 Workspace Redesign]]).
+Collection import is **"Add to your collection"** (FAB on Collection); deck import is **"Import deck"** (Decks); `/import` is removed ([[ADR-0006 Two Imports - Collection and Decks]]). Usernames are 20 characters, no emoji. RJ to confirm the defaults in **H-185**.
 - **Collection:** cards the user owns, from **Owned Cards Import**. Every printing is its own entry with a count badge. Tags go on printings, and a tag can be marked "exclude from decks". Default order is set → collector number.
-- **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards are grouped by name and expand to show owned printings. Decks and Collection folders hold **physical copies** (SPEC-015, replaced the shared pool 2026-11-28); a lock freezes a deck's cards (per-deck locks).
-  Runes are cards like any other (RJ, 2026-11-24: imported, counted and locked; SPEC-009 withdrawn). Available cards are in full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
+- **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards group by name and expand to owned printings. Decks and folders hold **physical copies** (SPEC-015); a per-deck lock freezes a deck's cards.
+  Runes are cards like any other (SPEC-009 withdrawn). Available cards are full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
 - **Tournaments:** recent events, Top 8 with published placings. Its job is a source of winning constructed decks to add as a goal (RJ, 2026-11-23), not a feature of its own. No meta statistics, ever (ADR-0003).
-- **Account required to import (RJ 2026-11-24, [[Accounts and Sync]], [[ADR-0007 Firebase Accounts and Firestore]]):** importing cards or decks needs an account; Tournaments and Home need none; signed out, Tournaments shows no "Add to your decks"; sign-out clears the device; first sign-in clears old browser data, then downloads.
-- **Account-only (RJ 2026-11-24, ADR-0007 amendment 2):** local-only mode is dropped. All user data lives in the signed-in account (Firestore); the browser only caches it for speed; deleting the account deletes everything. Card and deck lists scroll smoothly with no pagination. Email link only at launch, no Google OAuth for now (RJ 2026-11-25).
-- **Constraints:** free; storage is account-only (ADR-0007 amendment 2). Riot API is the only card data source, no Riot logos, key server-side only, Riot data only (no curated alias or date tables).
+- **Accounts:** importing needs an account; Tournaments and Home need none, and signed out, Tournaments shows no "Add to your decks". Sign-out clears the device; first sign-in clears old browser data, then downloads. All data lives in the account (Firestore), the browser only caches it, and deleting the account deletes everything. Email link sign-in only, no Google OAuth for now; local-only mode is dropped.
+- **Constraints:** free; Riot API is the only card data source, no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
 
 ## Built
 | Area | State |
 |---|---|
-| `web/` | Workspace redesign (RJ 2026-12-04, [[Design Direction]], ADR-0011 `accepted`): left sidebar and breadcrumbs on desktop, phone bottom tab bar, sign-in and Firestore sync (account required). Collection, Decks (editor, version history, stats) and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev` (one `loop/board-<date>` PR per run); the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt` (H-056). |
+| `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt`. |
 | Friends and trades | Built on `dev`; functions, rules and indexes are live on the `sync-test` preview, not on production yet: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
-| `services/` | TypeScript API (no runtime deps): Riot card ingest pipeline, `/api/health`, `/api/sets`, `/api/cards`; tested on the fixture only. Card data ships as a static snapshot, not hosted (ADR-0013); hosting stays on Firebase (RJ 2026-12-09: "stick to firebase for now", ADR-0004 accepted). |
-| `data/` | Live card snapshot `data/cards.json` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings; [[ADR-0013 Card Data Snapshot]]); refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io` (H-948, RJ 2026-12-09). |
+| `services/` | TypeScript API (no runtime deps): Riot card ingest, `/api/health`, `/api/sets`, `/api/cards`; tested on the fixture only. Card data ships as a static snapshot, not hosted ([[ADR-0013 Card Data Snapshot]]); hosting stays on Firebase (ADR-0004). |
+| `data/` | Live snapshot `data/cards.json` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings). Refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io`. |
 
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
@@ -45,7 +44,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | definitions from Riot reminder text, option A2 (ADR-0008 accepted 2026-12-09); Empowered blank (RJ); object keywords (Show Off, Stun, Buff) borrow by object phrase (KW-012a, *default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | new host `collection-add` (SEARCH-065: one result per printing, a list saved once; RJ 2026-12-09); the add search follows Wishlist 0.2.4 (count at the middle right, touch reveal); "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only; Domain swatches |
+| SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | new host `collection-add` (SEARCH-065: one result per printing, a list saved once); add search follows Wishlist (count at the middle right, touch reveal); "Search" label; card-tag search ("master yi" = masteryi); Riot tag filters removed, "Your tags" filter in Collection and deck search only; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.5 draft | decks and folders hold physical copies; Select mode may move and delete out of unlocked decks (COPY-024, COPY-066 (b)); per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
@@ -53,10 +52,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
 
 ## Waiting on RJ
-- **Select mode defaults (H-1136, H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
-- **Board run 2026-12-10 (all *default, proposed*):** **H-1124** picker singular wording changes RJ-approved text ([[Trades]] Open question 19 (a)); Trades Open question 19 (b) giver-line "<a> of <o> can be sent";
-  [[Friends and Visibility]] Open question 19 (chip forms);
-  [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
+- **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
+- **Board run 2026-12-10 (all *default, proposed*):** **H-1124** picker singular wording changes RJ-approved text ([[Trades]] Open question 19 (a)); Trades Open question 19 (b) giver-line "<a> of <o> can be sent"; [[Friends and Visibility]] Open question 19 (chip forms).
+- **Board run 2026-12-10, continued:** [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
