@@ -1,6 +1,6 @@
 // Add cards (SPEC-016 WISH-021…028; Brief H-708 §3.5; Note H-977): a dialog on desktop and tablet, the H-698 sheet on
 // phones (the shared card-sheet chrome, end of file). Results are per card, full colour, with the "Add 1" / "Remove 1"
-// overlay over the card face and the ×N count top right.
+// overlay over the card face and the ×N count middle right. The overlay: hover / focus on desktop, tap to reveal on touch.
 @use '../card-sheet/card-sheet' as sheet;
 
 :host {
@@ -72,7 +72,7 @@ app-card-search {
   border-radius: var(--radius-md);
 }
 
-// The ×N count (app-count-badge with `top` sits top right of this slot) sits above the overlay and never takes a tap.
+// The ×N count (app-count-badge with `middle` sits middle right of this slot) sits above the overlay and never takes a tap.
 .badge-slot {
   position: absolute;
   inset: 0;
@@ -80,8 +80,10 @@ app-card-search {
   pointer-events: none;
 }
 
-// Note H-977 §1, §2, §5: the overlay. Always shown on touch; on a hover-capable pointer it shows on hover and on
-// keyboard focus (opacity only, so the buttons stay in the tab order).
+// Note H-977 §1, §2, §5: the overlay. On a hover-capable pointer it shows on hover and on keyboard focus. On touch
+// (WISH-025 v0.2.4, RJ "Stay hidden until a card is tapped") it shows on the tapped card (`.result--revealed`) and on
+// keyboard focus; hidden it takes no tap, so the first tap only reveals. Opacity only: the buttons stay in the tab
+// order and screen readers reach them.
 .overlay {
   position: absolute;
   inset: 0;
@@ -96,6 +98,18 @@ app-card-search {
     .result:hover &,
     .result:focus-within & {
       opacity: 1;
+    }
+  }
+
+  @media (hover: none) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-out);
+
+    .result--revealed &,
+    .result:focus-within & {
+      opacity: 1;
+      pointer-events: auto;
     }
   }
 }

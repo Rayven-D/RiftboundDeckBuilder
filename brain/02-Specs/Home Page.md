@@ -4,7 +4,7 @@ id: SPEC-017
 version: 0.1.2
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
-pins: "SPEC-004 0.8, SPEC-005 0.36.4, SPEC-006 0.28.2, SPEC-007 0.29, SPEC-010 0.29.1, SPEC-015 0.4.5, SPEC-016 0.2.2"
+pins: "SPEC-004 0.8, SPEC-005 0.36.4, SPEC-006 0.28.2, SPEC-007 0.29, SPEC-010 0.29.1, SPEC-015 0.4.5, SPEC-016 0.2.4"
 research: []
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]"]
@@ -133,6 +133,8 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 6. **Wording** of every heading and line in section C is *default, proposed*; RJ may rewrite.
 
 ## Changelog
+- Pin-only fix 2026-12-09 (H-1046; no version bump, no requirement change): `pins:` SPEC-016 0.2.4 (was 0.2.3; WISH-025 makes the Add cards overlay tap-to-reveal on touch, not cited here).
+- Pin-only fix 2026-12-09 (H-1043; no version bump, no requirement change): `pins:` SPEC-016 0.2.3 (pin-only, H-1043: WISH-024 moves the Add cards ×N count to the middle right, not cited here; was 0.2.2).
 - Pin-only fix 2026-12-09 (combined PR of the H-958, H-991 and H-970 branches; no version bump, no requirement change): `pins:` SPEC-005 0.36.1 (merge of 0.35.2 and 0.36; 0.36 adds OWN-014a Card facts, H-979), SPEC-006 0.28 (DECK-149), SPEC-007 0.26 (COLL-118 (k), COLL-094 (a), COLL-103 (i)), SPEC-010 0.29 (SYNC-161 (h), SYNC-162 (c)), SPEC-016 0.2.2 (merge of 0.1.17 and 0.2.1: Add cards overlay, import fill AC 29). This spec cites none of the changed rows.
 - Pin-only fix 2026-12-09 (H-958; no version bump, no requirement change): `pins:` SPEC-005 0.35.2 (was 0.35.1; text of ACs 59 and 62 only), SPEC-015 0.4.4 (H-988; 0.4.3: H-987; 0.4.2: H-986; 0.4.1 before; was 0.3; COPY-067 import fill, COPY-060 reworded; 0.4.1, H-962: AC example data and labels only) and SPEC-016 0.1.17 (H-987, Summary line only; 0.1.16: WISH-072 text; was 0.1.15). This spec cites none of the changed rows.
 - Pin-only fix 2026-12-06 (H-886, H-887; no version bump, no requirement change): `pins:` SPEC-010 0.28 (was 0.27; 0.28 adds the trade sync: the receipts query, the `acceptTrade` server exceptions, the rebase, SYNC-175) and SPEC-016 0.1.13 (was 0.1.12; the trade arrival in WISH-070 and WISH-075). This spec cites none of the changed rows (SYNC-006, SYNC-007, SYNC-009, SYNC-150, SYNC-159, SYNC-164, SYNC-166 are unchanged).

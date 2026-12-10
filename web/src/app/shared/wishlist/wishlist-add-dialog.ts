@@ -61,12 +61,17 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
  * Add cards (WISH-021…028; Brief H-708 §3.5; Note H-977): the SPEC-014 search in add mode over the whole catalog (tokens
  * included, Owned group offered), per card, full colour. No button under a result: a full-card overlay reads "Add 1"
  * while none of the card is on the wishlist and splits into "Add 1" (top) / "Remove 1" (bottom) from one on; the ×N
- * count (`app-count-badge`, from ×1) sits top right. Every tap saves at once (RJ "Save on every tap"). A dialog on
+ * count (`app-count-badge`, from ×1) sits middle right. Desktop (hover): the overlay shows on hover and focus. Touch
+ * (WISH-025 v0.2.4, RJ: "On the phone, it only shows the overlay when that card is in focus (the user taps the card).
+ * It goes away once focus is lost"): hidden until a card is tapped; that first tap only reveals it; a tap on another
+ * card moves it, a tap outside the cards or focus leaving the card hides it (*default, proposed*). Keyboard focus
+ * still reveals it (`:focus-within`). Every tap saves at once (RJ "Save on every tap"). A dialog on
  * desktop and tablet, the H-698 sheet (handle, title, Close) on phones. The page returns focus to Add cards on close.
  */
 @Component({
   selector: 'app-wishlist-add-dialog',
   imports: [CardSearchBar, CardArt, CountBadge, Icon, EmptyState, MatIconButton],
+  host: { '(click)': 'tapped($event)', '(focusout)': 'focusLeft($event)' },
   template: `
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -111,7 +116,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
       } @else {
         <ul class="results" aria-describedby="wish-add-count">
           @for (r of shown(); track r.cardKey) {
-            <li class="result" [class.result--split]="r.wanted > 0">
+            <li class="result" [class.result--split]="r.wanted > 0" [class.result--revealed]="revealed() === r.cardKey" [attr.data-card]="r.cardKey">
               <span class="face">
                 <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
                 <span class="overlay">
@@ -138,7 +143,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
                     </button>
                   }
                 </span>
-                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [top]="true" /></span>
+                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [middle]="true" /></span>
               </span>
               <span class="name">{{ r.name }}</span>
               @if (!unreadable() && r.blocked; as why) {
@@ -170,6 +175,8 @@ export class WishlistAddDialog implements OnDestroy {
   protected readonly sort = signal('name');
   protected readonly limit = signal(PAGE);
   protected readonly status = signal('');
+  /** WISH-025 v0.2.4: the card whose overlay a tap revealed (touch only; CSS reads it under `(hover: none)`). */
+  protected readonly revealed = signal<string | null>(null);
   /** Note H-977 §6: the wishlist turned unreadable while the dialog is open; both halves are disabled. */
   protected readonly unreadable = signal(false);
   protected readonly unreadableText = WISH_TEXT.addMissingUnreadable;
@@ -253,6 +260,24 @@ export class WishlistAddDialog implements OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.statusTimer);
+  }
+
+  /**
+   * WISH-025 v0.2.4 (touch): a tap on a card reveals its overlay (the hidden overlay takes no tap, so the first tap lands
+   * on the card and adds nothing); a tap on another card moves it; a tap anywhere else in the dialog hides it. A scroll
+   * is no click, so scrolling over the cards reveals nothing. Desktop never reads `revealed` (hover / focus rule).
+   */
+  protected tapped(e: MouseEvent): void {
+    const card = (e.target as Element | null)?.closest<HTMLElement>('li.result');
+    this.revealed.set(card?.dataset['card'] ?? null);
+  }
+
+  /** WISH-025 v0.2.4: focus moving off the revealed card (to another element) hides its overlay. */
+  protected focusLeft(e: FocusEvent): void {
+    const to = e.relatedTarget as Element | null;
+    const key = this.revealed();
+    if (!to || key === null) return;
+    if (to.closest<HTMLElement>('li.result')?.dataset['card'] !== key) this.revealed.set(null);
   }
 
   /** WISH-023 / WISH-026 / WISH-028: "Add 1" saves at once and keeps the search open; a limit is announced instead. */
