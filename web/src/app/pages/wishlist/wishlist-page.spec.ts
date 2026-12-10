@@ -255,7 +255,7 @@ describe('WishlistPage (H-728)', () => {
     expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
   });
 
-  // ---- H-1080: WISH-081 / Wishlist AC 32 (SEARCH-052): text only → Clear search; a filter on → Clear all.
+  // ---- H-1080: WISH-081 / Wishlist AC 33 (SEARCH-052): text only → Clear search; a filter on → Clear all.
 
   const emptyButtons = (h: RouterTestingHarness) => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')).map(txt);
   const emptyButton = (h: RouterTestingHarness, label: string) =>
