@@ -136,6 +136,7 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 3. **Page shows no build id (LOG-025).** Default: not shown. Say so if you want a small "Build `web-prod-…`" line for support.
 
 ## Changelog
+- Pin-only fix 2026-12-09 (H-1084; no version bump, no requirement change): pin SPEC-010 0.29.2 (was 0.28.3). 0.29 (SYNC-161 (h), SYNC-162 (c), ACs 89 and 111 to 113), 0.29.1 (its own pin) and 0.29.2 (Open question 26) touch no id this spec cites.
 - Pin-only fix 2026-12-06 (H-937; no version bump, no requirement change): pin SPEC-010 0.28.3 (was 0.27). The changes since 0.27 (0.28 trade sync, 0.28.1 privacy approval, 0.28.2 nav icon, 0.28.3 SYNC-161) touch no id this spec cites (SYNC-151, SYNC-158, SYNC-104). The Spec Index row already said 0.28.3.
 - 0.1.4 (H-829 / H-843, 2026-12-04, patch, text only; follows [[Accounts and Sync]] 0.27 and [[Friends and Visibility]] 0.2, RJ-approved H-830 brief §11.21): LOG-011 and AC 3 note that the phone account menu has **Friends** in its own group and 4 dividers; above 40rem the menu and its 3 dividers are unchanged; What's new keeps its place. Pin SPEC-010 0.27 (was 0.26). No requirement added or removed; no builder item.
 - 0.1 (2026-11-25, H-201): draft from RJ's request; route `/changelog`, "What's new" links, JSON data file, `0.0.X` rule, null-date placeholder with a release-time check, first entry `0.0.1`. Build item: H-202.
