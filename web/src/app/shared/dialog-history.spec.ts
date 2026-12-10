@@ -56,6 +56,7 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
   afterEach(() => resetDialogHistory());
 
   it('AC 12: open pushes one same-URL entry; Back calls onBack once and leaves the URL alone', async () => {
+    await historyQuiet(); // H-957: no stray traversal may land between open and this test's own Back
     const start = history.length;
     const url = location.href;
     const { ref, closed } = fakeRef();
@@ -67,6 +68,7 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
     const p = popped();
     history.back();
     await p;
+    await vi.waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(h.pushed()).toBe(false);
     expect(location.href).toBe(url);

@@ -238,8 +238,7 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   await combo.fill('Wishlist keeps');
   await expect(section.getByRole('option', { name: 'Create “Wishlist keeps”' })).toBeVisible();
   await combo.press('ArrowDown');
-  const active = await combo.getAttribute('aria-activedescendant');
-  expect(active).toBeTruthy();
+  await expect(combo).toHaveAttribute('aria-activedescendant', /.+/);
   await combo.press('Enter');
   await expect(section.locator('li.chip')).toHaveText(['Trade Binder', 'Wishlist keeps']);
   stored = await storedTags(page);

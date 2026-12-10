@@ -8,7 +8,8 @@
 import { ZONE_ORDER, banStatus, verdictLabel, zoneEntries } from '../../core/decks';
 import type { CollectionCatalogView, DeckZone, UserDeck } from '../../core/decks';
 import { chipText } from '../../core/legality/chips';
-import { evaluateLegality, legalityCatalog, supportedFormat, toDeckInput } from '../../core/legality/evaluate';
+import { nameKey } from '../../core/cards/name-key';
+import { evaluateLegality, legalityCatalog, resolverFor, supportedFormat, toDeckInput } from '../../core/legality/evaluate';
 import type { DeckRules, LegalityData, LegalityFormatId, LegalityResult, NotEvaluatedItem } from '../../core/legality/types';
 import { FORMAT_IDS } from '../storage/records';
 import { BAN_LINE_TEXT, RULE_CHECK_TEXT, RULE_CHECK_WORDS, ZONE_LABEL, type RuleCheckContent } from './detail-view';
@@ -89,8 +90,11 @@ export function formatLegality(
   const items = new Map<string, NotEvaluatedItem>();
   for (const r of result.rules) for (const i of r.notEvaluatedItems ?? []) if (!items.has(i.text)) items.set(i.text, i);
   const banned: RuleCheckContent['banned'] = [];
+  // H-1119: ban entries match through the full SPEC-001 lookup, as LEGAL-016 does (LEGAL-019a).
+  const resolve = resolverFor(legalityCatalog(catalog));
+  const banKey = (n: string) => resolve(n) ?? nameKey(n);
   for (const c of zoneCards(deck)) {
-    const b = banStatus(data.bans, c.cardKey, format, 'global', asOf);
+    const b = banStatus(data.bans, c.cardKey, format, 'global', asOf, banKey);
     if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(c.name, b.bannedSince), zone: ZONE_LABEL[c.zone], upcoming: false });
     if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(c.name, b.effective), zone: ZONE_LABEL[c.zone], upcoming: true });
   }

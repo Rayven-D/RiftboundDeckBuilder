@@ -1,6 +1,7 @@
 import banlistJson from '../../../../../data/banlist.json';
 import committedSnapshot from '../../../../../data/cards.json';
 import { catalogFromSnapshot, type CardSnapshotFile } from '../cards/card-snapshot';
+import { nameKey } from '../cards/name-key';
 import { resolverFor } from './evaluate';
 import formatsJson from '../../../../../data/formats.json';
 import { banStatus } from '../decks/ban-status';
@@ -670,6 +671,18 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
         const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
         expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
         expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
+      });
+
+      it('LEGAL-016 / LEGAL-019a (H-1119): banStatus with the full lookup agrees with the rule check; Standard unchanged', () => {
+        const resolve = resolverFor(live);
+        const keyOf = (n: string) => resolve(n) ?? nameKey(n);
+        const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.']);
+        expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28', keyOf)).toMatchObject({ status: 'banned' });
+        expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' }); // exact-name default misses it
+        expect(banStatus(BANS, 'wuju bladesman', 'standard', 'global', '2026-11-28', keyOf)).toEqual({ status: 'not-banned' });
+        for (const k of ['fight or flight', 'zhonyas hourglass'])
+          expect(banStatus(BANS, k, 'standard', 'global', '2026-11-28', keyOf)).toEqual(banStatus(BANS, k, 'standard', 'global', '2026-11-28'));
       });
     });
 
