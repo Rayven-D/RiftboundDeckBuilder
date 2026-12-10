@@ -135,20 +135,32 @@ describe('CollectionPage (H-086)', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')),
   );
 
-  it('COLL-001 S1 / COLL-094 (g): an empty collection shows the empty state with its own Add to your collection button, no toolbar and no floating button', async () => {
+  it('COLL-001 S1 / COLL-094 (g) / COLL-132 (b): an empty collection shows the empty state with its own Add to your collection button (it opens the Add menu), no toolbar and no floating button', async () => {
     const h = await setup('/collection', { sample: null });
     expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
     expect(text(h, 'app-empty-state p')).toBe("Add the cards you own and they'll show up here.");
     expect(text(h, '.page-lede')).toBe('Every card you own.');
     const add = el(h).querySelector<HTMLButtonElement>('app-empty-state button')!;
     expect(add.textContent?.trim()).toBe('Add to your collection');
-    expect(add.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(add.getAttribute('aria-haspopup')).toBe('menu');
+    expect(add.getAttribute('aria-expanded')).toBe('false');
     expect(el(h).querySelector('a[href^="/import"]')).toBeNull();
     expect(el(h).querySelector('app-page-fab')).toBeNull();
     expect(el(h).querySelector('.toolbar')).toBeNull();
     add.click();
     await settle(h);
-    expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe('Add to your collection');
+    expect(document.querySelector('mat-dialog-container h2')).toBeNull();
+    expect(Array.from(document.querySelectorAll('app-add-menu [role="menuitem"]')).map((m) => m.textContent?.trim())).toEqual([
+      'Paste',
+      'Import',
+      'Search for a card',
+    ]);
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe('Add to your collection');
+    });
   });
 
   it('COLL-071 SYNC-033 S8: an unreadable collection shows the alert banner with Reload', async () => {
@@ -629,12 +641,13 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
   });
   const dialogTitle = () => document.querySelector('mat-dialog-container h2')?.textContent?.trim() ?? null;
 
-  it('COLL-094 (a), (f), (g) / IMP-060: with the list shown, one floating button "Add to your collection" right after the header, before the toolbar; it opens the dialog', async () => {
+  it('COLL-094 (a), (f), (g) / IMP-060 / COLL-131 AC 74: with the list shown, one floating button "Add to your collection" right after the header, before the toolbar; it opens the Add menu, whose Paste opens the dialog', async () => {
     const h = await setup('/collection');
     const fab = el(h).querySelector<HTMLButtonElement>('app-page-fab button')!;
     expect(fab).not.toBeNull();
     expect(fab.textContent?.trim()).toBe('Add to your collection');
-    expect(fab.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(fab.getAttribute('aria-haspopup')).toBe('menu');
+    expect(fab.getAttribute('aria-expanded')).toBe('false');
     expect(fab.querySelector('app-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(document.documentElement.classList.contains('has-fab')).toBe(true); // page-end clearance (COLL-094 d, e)
     const header = el(h).querySelector('header.page-header')!;
@@ -643,7 +656,14 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     expect(fab.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fab.click();
     await settle(h);
-    expect(dialogTitle()).toBe('Add to your collection');
+    expect(dialogTitle()).toBeNull(); // the menu, not the dialog (COLL-131)
+    expect(fab.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelectorAll('app-add-menu [role="menuitem"]')).toHaveLength(3);
+    document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(dialogTitle()).toBe('Add to your collection');
+    });
     expect(TestBed.inject(Router).url).toBe('/collection'); // stays on Collection (IMP-072)
   });
 
@@ -682,22 +702,25 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     expect(el(h).querySelector('app-page-fab')).toBeNull();
   });
 
-  it('SYNC-159 (c) / AC 80: /collection?add=1 opens the dialog once and the address becomes /collection with no history entry', async () => {
+  it('SYNC-159 (c) / COLL-132 (c) / SPEC-007 AC 77: /collection?add=1 opens the Add menu once, focus on Paste, and the address becomes /collection with no history entry', async () => {
     const h = await setup('/collection?add=1');
     await vi.waitFor(async () => {
       await settle(h);
-      expect(dialogTitle()).toBe('Add to your collection');
+      expect(document.querySelector('app-add-menu [role="menu"]')).not.toBeNull();
     });
-    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    expect(dialogTitle()).toBeNull();
+    expect(document.querySelectorAll('app-add-menu')).toHaveLength(1);
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('paste'));
     expect(TestBed.inject(Location).path()).toBe('/collection');
   });
 
-  it('SYNC-159 (c) / AC 80: /collection?add=1 on an empty collection opens the dialog too (the page can import)', async () => {
+  it('SYNC-159 (c) / COLL-132 (b), (c): /collection?add=1 on an empty collection opens the menu too, over the empty state button', async () => {
     const h = await setup('/collection?add=1', { sample: null });
     await vi.waitFor(async () => {
       await settle(h);
-      expect(dialogTitle()).toBe('Add to your collection');
+      expect(document.querySelector('app-add-menu [role="menu"]')).not.toBeNull();
     });
+    expect(el(h).querySelector('app-empty-state button')?.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('SYNC-159 (c) / AC 80: /collection?add=2 opens nothing and the address is left alone', async () => {
@@ -707,10 +730,11 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     expect(TestBed.inject(Location).path()).toContain('add=2');
   });
 
-  it('SYNC-159 (c) / AC 80: card data unavailable with ?add=1: no dialog, and the parameter is removed', async () => {
+  it('SYNC-159 (c) / COLL-132 (c) / SPEC-007 AC 77: card data unavailable with ?add=1: no menu, no dialog, and the parameter is removed', async () => {
     const h = await setup('/collection?add=1', { catalogError: true });
     await settle(h, 20);
     expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('app-add-menu')).toBeNull();
     expect(TestBed.inject(Location).path()).not.toContain('add=');
   });
 });
@@ -737,10 +761,15 @@ describe('Add to your collection: commit landing and Undo (SPEC-003 IMP-072…07
     return b;
   }
 
-  /** Opens the dialog with `opener`, types the list, Continue, then the commit button. */
+  /** Opens the Add menu with `opener`, chooses Paste (COLL-134 (a)), types the list, Continue, then the commit button. */
   async function importList(h: RouterTestingHarness, opener: HTMLElement, list: string, replace = false) {
     opener.click();
     await settle(h);
+    document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(dlg()?.querySelector('textarea')).toBeTruthy();
+    });
     const box = dlg()!.querySelector('textarea')!;
     box.value = list;
     box.dispatchEvent(new InputEvent('input'));
@@ -1288,5 +1317,154 @@ describe('CollectionPage tag editor (H-1029)', () => {
     expect(open.mock.calls.map((c) => c[0])).toContain("Your tags couldn't be saved.");
     expect(d.textContent).toContain('You have no tags yet.');
     expect(d.querySelector('li.row')).toBeNull();
+  });
+});
+
+describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 (c), ACs 60 to 63; SPEC-014 SEARCH-065 AC 23h)', () => {
+  // AC 52's decks: Jinx Aggro (oldest) and Kennen Tempo, each needing 2 Ion Arc and holding none.
+  const catalog = makeCatalog(['Ion Arc', 'Gust', 'Kennen, Heart of the Tempest']);
+  const ionPrinting = catalog.cards['ion arc'].defaultPrintingId;
+  const gustPrinting = catalog.cards['gust'].defaultPrintingId;
+  const ion = { cardKey: 'ion arc', name: 'Ion Arc', qty: 2 };
+  const decks = [
+    { ...sampleDeck(1, 'Jinx Aggro', [ion]), createdAt: '2026-11-01T00:00:00.000Z' },
+    { ...sampleDeck(2, 'Kennen Tempo', [ion]), createdAt: '2026-11-10T00:00:00.000Z' },
+  ];
+
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    document.documentElement.classList.remove('has-fab');
+    vi.restoreAllMocks();
+  });
+
+  const search = () => document.querySelector<HTMLElement>('app-collection-add-dialog');
+  const snackText = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  function button(root: Element | null, label: string): HTMLButtonElement {
+    const b = Array.from(root?.querySelectorAll<HTMLButtonElement>('button') ?? []).find((x) => clean(x.textContent) === label);
+    if (!b) throw new Error(`no "${label}" button`);
+    return b;
+  }
+
+  /** The empty state's button → the Add menu → Search for a card, then `taps` "Add 1" presses per printing. */
+  async function openSearch(h: RouterTestingHarness, taps: [string, number][]) {
+    el(h).querySelector<HTMLElement>('app-empty-state button, app-page-fab button')!.click();
+    await settle(h);
+    document.querySelector<HTMLElement>('app-add-menu [data-action="search"]')!.click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).not.toBeNull();
+    });
+    for (const [printingId, n] of taps)
+      for (let i = 0; i < n; i++) {
+        search()!.querySelector<HTMLButtonElement>(`li.result[data-printing="${printingId}"] .half--add`)!.click();
+        await settle(h);
+      }
+  }
+
+  it('SPEC-003 AC 60 / IMP-082 (c) / IMP-081: Add 3 copies opens "Fill your decks?" inside the search (no review, no Add / Replace), nothing written before; Add and fill decks writes once with the notice and Undo', async () => {
+    const h = await setup('/collection', { sample: { catalog, decks, locks: [] } });
+    await openSearch(h, [[ionPrinting, 3]]);
+    const before = backend.get(STORAGE_KEYS.collection);
+    button(search(), 'Add 3 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(clean(search()?.querySelector('.fill-heading')?.textContent)).toBe('Fill your decks?');
+    });
+    expect(document.querySelector('app-import-dialog')).toBeNull(); // no review step, no mode choice
+    expect(clean(search()!.querySelector('.fill-total')?.textContent)).toBe('3 copies into 2 decks.');
+    expect(
+      Array.from(search()!.querySelectorAll('.fill-deck')).map((d) => [
+        clean(d.querySelector('.fill-deck-name')?.textContent),
+        clean(d.querySelector('.fill-rows li')?.textContent),
+      ]),
+    ).toEqual([
+      ['Jinx Aggro', 'Ion Arc · 2 · from Card Inbox'],
+      ['Kennen Tempo', 'Ion Arc · 1 · from Card Inbox'],
+    ]);
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before); // nothing written before the answer
+    button(search(), 'Add and fill decks').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).toBeNull();
+    });
+    expect(snackText()).toBe('Added 3 copies of 1 card. 3 copies went into 2 decks.');
+    expect(TestBed.inject(Location).path()).toBe('/collection');
+    const saved = (await stores.collection.load())!;
+    expect(saved.cards['ion arc']).toEqual({ quantity: 3, byPrinting: { [ionPrinting]: 3 } });
+    await vi.waitFor(() => expect(document.activeElement?.closest('app-page-fab')).not.toBeNull());
+  });
+
+  it('SPEC-003 AC 62 / IMP-081 (c): Back returns to the list with every count kept and nothing written; Add without filling puts the copies in Card Inbox with "Added 3 copies of 1 card."', async () => {
+    const h = await setup('/collection', { sample: { catalog, decks, locks: [] } });
+    await openSearch(h, [[ionPrinting, 3]]);
+    const before = backend.get(STORAGE_KEYS.collection);
+    button(search(), 'Add 3 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()?.querySelector('.fill-heading')).not.toBeNull();
+    });
+    button(search(), 'Back').click();
+    await settle(h);
+    expect(search()!.querySelector('.fill-heading')).toBeNull();
+    expect(clean(search()!.querySelector(`li.result[data-printing="${ionPrinting}"] app-count-badge`)?.textContent)).toBe('×3');
+    expect(clean(search()!.querySelector('.foot .totals')?.textContent)).toBe('3 copies of 1 card');
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before);
+    button(search(), 'Add 3 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()?.querySelector('.fill-heading')).not.toBeNull();
+    });
+    button(search(), 'Add without filling').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).toBeNull();
+    });
+    expect(snackText()).toBe('Added 3 copies of 1 card.');
+    expect((await stores.collection.load())!.cards['ion arc']).toEqual({ quantity: 3, byPrinting: { [ionPrinting]: 3 } });
+  });
+
+  it('SPEC-003 AC 61 / SEARCH-065 AC 23h: with no short deck the list is written at once, each copy under its printing, "Added 3 copies of 2 cards." with Undo; Undo restores', async () => {
+    const h = await setup('/collection', { sample: { catalog } });
+    await openSearch(h, [
+      [ionPrinting, 2],
+      [gustPrinting, 1],
+    ]);
+    button(search(), 'Add 3 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).toBeNull();
+    });
+    expect(snackText()).toBe('Added 3 copies of 2 cards.');
+    const saved = (await stores.collection.load())!;
+    expect(saved.cards['ion arc']).toEqual({ quantity: 2, byPrinting: { [ionPrinting]: 2 } });
+    expect(saved.cards['gust']).toEqual({ quantity: 1, byPrinting: { [gustPrinting]: 1 } });
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
+    });
+  });
+
+  it('SPEC-003 AC 62 / IMP-072 / IMP-080: a failed write shows "Couldn\'t save your collection. It wasn\'t changed. Try again." in the search, keeps the list, no notice', async () => {
+    const h = await setup('/collection', { sample: { catalog } });
+    await openSearch(h, [[ionPrinting, 3]]);
+    const set = backend.set.bind(backend);
+    vi.spyOn(backend, 'set').mockImplementation((k, v) => {
+      if (k === STORAGE_KEYS.collection) throw new Error('write failed');
+      set(k, v);
+    });
+    button(search(), 'Add 3 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(clean(search()?.querySelector('.commit-error')?.textContent)).toBe("Couldn't save your collection. It wasn't changed. Try again.");
+    });
+    expect(clean(search()!.querySelector('.foot .totals')?.textContent)).toBe('3 copies of 1 card');
+    expect(document.querySelector('mat-snack-bar-container')).toBeNull();
+    expect(await stores.collection.load()).toBeNull();
   });
 });

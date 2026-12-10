@@ -32,8 +32,10 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       class="page-fab"
       [class.collapsed]="collapsed()"
       [class.arriving]="arriving()"
-      aria-haspopup="dialog"
-      (click)="pressed.emit()"
+      [class.menu-open]="expanded() === true"
+      [attr.aria-haspopup]="popup()"
+      [attr.aria-expanded]="expanded()"
+      (click)="pressed.emit($event.detail === 0)"
       (animationend)="arriving.set(false)"
     >
       <app-icon [name]="icon()" />
@@ -95,6 +97,9 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
         opacity var(--dur-med) var(--ease-out);
     }
     .page-fab:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
+    /* SPEC-007 COLL-131 (b) (H-1106): while its Add menu is open, the menu draws the button as the 56 x 56 x above the
+       scrim, in this button's place; this one steps out of sight (it keeps its layout, so the menu can measure it). */
+    .page-fab.menu-open { visibility: hidden; }
     .page-fab:active { transform: translateY(0) scale(0.98); }
     @media (max-width: 40rem) {
       .page-fab {
@@ -122,7 +127,12 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
 export class PageFab {
   readonly label = input.required<string>();
   readonly icon = input<IconName>('add');
-  readonly pressed = output<void>();
+  /** What the press opens: `dialog` (Import deck, Add deck) or `menu` (Collection's Add menu, COLL-094 (f)). */
+  readonly popup = input<'dialog' | 'menu'>('dialog');
+  /** `aria-expanded` for a `menu` button (COLL-133 (c)); null leaves it off. True also hides the button (see styles). */
+  readonly expanded = input<boolean | null>(null);
+  /** Emits on a press: `true` when it came from the keyboard (Enter or Space: a click with `detail` 0), COLL-133 (b). */
+  readonly pressed = output<boolean>();
 
   private readonly doc = inject(DOCUMENT);
   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');

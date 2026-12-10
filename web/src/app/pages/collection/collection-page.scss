@@ -534,3 +534,9 @@ cdk-virtual-scroll-viewport {
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* COLL-132 (b) (H-1106): while the Add menu is open over the empty state's button, the menu draws the button in this
+   place above the scrim; this one steps out of sight and keeps its layout. */
+.button.menu-open {
+  visibility: hidden;
+}

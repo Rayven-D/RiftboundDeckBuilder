@@ -24,7 +24,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { AddAction, AddMenu, AddMenuData, addMenuConfig, overlayBox } from '../../shared/import/add-menu';
+import {
+  COLLECTION_ADD_TITLE_ID,
+  CollectionAddDialog,
+  CollectionAddDialogData,
+  CollectionAddResult,
+} from '../../shared/import/collection-add-dialog';
+import { COMMIT_TEXT } from '../../core/import/collection-import';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
@@ -340,6 +349,14 @@ export class CollectionPage {
   protected readonly emptyText = COLLECTION_EMPTY;
   private readonly fab = viewChild(PageFab);
   private readonly emptyAdd = viewChild<ElementRef<HTMLButtonElement>>('emptyAdd');
+  /** SPEC-007 COLL-131 (H-1106): which button the open Add menu stands on; null while it is closed. */
+  protected readonly addMenuOpen = signal<AddMenuData['variant'] | null>(null);
+  private addMenuRef: MatDialogRef<AddMenu, AddAction> | null = null;
+  private readonly addFile = viewChild<ElementRef<HTMLInputElement>>('addFile');
+  private readonly overlayContainer = inject(OverlayContainer);
+  /** COLL-134 (b): the picker's filter, the same as the dialog's own upload (IMP-001; `.xlsx` *default, proposed*). */
+  protected readonly importAccept =
+    '.csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   /** SYNC-159 (c): the `add` parameter as the page was opened; handled once. */
   private addParam: string | null = null;
   private addHandled = false;
@@ -605,7 +622,7 @@ export class CollectionPage {
       if (!this.addHandled) this.addParam = p.get(IMPORT_PARAMS.collection);
       void this.applyUrl(p);
     });
-    // SYNC-159 (c) / COLL-094 (h): `?add=1` opens the dialog once the page can import (list or empty state) and is
+    // SYNC-159 (c) / COLL-094 (h), COLL-132 (c): `?add=1` opens the Add menu once the page can import (list or empty state) and is
     // then removed from the address without a history entry; a page that cannot import (unreadable store, no card
     // data) opens nothing and still removes it. Any other value is left alone. The gate is open here (CollectionGate).
     effect(() => {
@@ -619,6 +636,15 @@ export class CollectionPage {
         this.mirrorUrl();
         if (decision === 'open') afterNextRender(() => this.openWhenFree(), { injector: this.injector });
       });
+    });
+    // COLL-133 (a): the Add menu closes when the page stops being importable (sign-out, a banner, Select mode) or the
+    // button it stands on goes away (the first cards replace the empty state).
+    effect(() => {
+      const open = this.addMenuOpen();
+      if (!open) return;
+      const phase = this.phase();
+      const ok = !this.guest() && (open === 'fab' ? phase === 'ready' && !this.selecting() : phase === 'empty');
+      if (!ok) untracked(() => this.addMenuRef?.close());
     });
     // SEARCH-043 / SEARCH-063: once the groups are known (and whenever the data changes them) the query is checked
     // against them: waiting URL or remembered params are applied, values no longer offered are dropped with the notice.
@@ -1633,12 +1659,108 @@ export class CollectionPage {
 
   // ---------------------------------------------------------------- export (IMP-055)
 
-  /** `?add=1`: waits for a dialog already open (e.g. the SYNC-154 username prompt) to close, so they never stack. */
+  /**
+   * `?add=1` (COLL-132 (c)): the Add menu, focus on its first pill. Waits for a dialog already open (e.g. the SYNC-154
+   * username prompt) to close, so they never stack.
+   */
   private openWhenFree(): void {
     if (this.destroyed) return;
-    if (this.dialog.openDialogs.length === 0) return this.openImport();
+    const open = () => this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
+    if (this.dialog.openDialogs.length === 0) return open();
     this.dialog.afterAllClosed.pipe(take(1)).subscribe(() => {
-      if (!this.destroyed) this.openImport();
+      if (!this.destroyed) afterNextRender(open, { injector: this.injector });
+    });
+  }
+
+  // ---------------------------------------------------------------- the Add menu (SPEC-007 COLL-131 to COLL-134)
+
+  /** The button the menu stands on (and returns focus to): the floating button, or the empty state's button. */
+  private addAnchor(variant: AddMenuData['variant']): HTMLElement | undefined {
+    return variant === 'fab' ? this.fab()?.element() : this.emptyAdd()?.nativeElement;
+  }
+
+  /**
+   * COLL-131 / COLL-132: the floating button, the empty state's button and `?add=1` open the Add menu (not the dialog).
+   * Opened by keyboard, focus goes to Paste; by a pointer, it stays on the x (COLL-133 (b)). Opening writes nothing.
+   */
+  protected openAddMenu(variant: AddMenuData['variant'], keyboard: boolean): void {
+    if (this.guest() || this.addMenuRef || this.destroyed) return;
+    const anchor = this.addAnchor(variant);
+    if (!anchor?.isConnected) return;
+    const data: AddMenuData = { variant, anchor, pickFile: () => this.addFile()?.nativeElement.click() };
+    const box = overlayBox(this.overlayContainer.getContainerElement());
+    const ref = this.dialog.open<AddMenu, AddMenuData, AddAction>(AddMenu, addMenuConfig(data, keyboard, box));
+    this.addMenuRef = ref;
+    this.addMenuOpen.set(variant);
+    ref.afterClosed().subscribe((action) => {
+      this.addMenuRef = null;
+      this.addMenuOpen.set(null);
+      if (this.destroyed) return;
+      // COLL-134 (a), (c): Paste opens the dialog on its text box, Search for a card the add search. Import's picker
+      // is already open (from the press); the ×, Escape, the scrim and Back return focus to the button.
+      if (action === 'paste') return this.openImport();
+      if (action === 'search') return void this.openAddSearch();
+      afterNextRender(() => refocusAfterDialog(this.addAnchor(variant) ?? this.fab()?.element()), { injector: this.injector });
+    });
+  }
+
+  /** COLL-134 (b): a file chosen from the Add menu's Import goes into the dialog by the one upload path (IMP-062). */
+  protected onAddFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.openImport(file);
+  }
+
+  /** COLL-134 (b): a cancelled picker opens nothing, writes nothing; focus is on the button that opened the menu. */
+  protected onAddFileCancel(): void {
+    const target = this.fab()?.element() ?? this.emptyAdd()?.nativeElement;
+    if (target?.isConnected && document.activeElement !== target) target.focus();
+  }
+
+  /**
+   * COLL-134 (c) / SPEC-014 SEARCH-065: the add search over the card snapshot (the catalog the import commit resolves
+   * against). Its list commits through the import commit as an Add (SPEC-003 IMP-082 (c)); a commit lands as every
+   * import does (IMP-072): the list refreshes here and focus returns to the floating button.
+   */
+  private async openAddSearch(): Promise<void> {
+    if (this.guest() || this.destroyed) return;
+    if (this.testData()) return this.blockedImport(() => void this.openAddSearch());
+    const c = await this.cardData.loadSnapshotCatalog();
+    if (this.destroyed) return;
+    const refocus = (): void =>
+      void afterNextRender(
+        () => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element(), emptyButton: this.emptyAdd()?.nativeElement })),
+        { injector: this.injector },
+      );
+    if (c.status === 'error') {
+      this.snackBar.open(COMMIT_TEXT.catalogError, 'OK', noticeOptions('error'));
+      return refocus();
+    }
+    const catalog = c.catalog;
+    const phone = this.breakpoints.isMatched(SHEET_PHONE);
+    const data: CollectionAddDialogData = {
+      catalog,
+      phone,
+      ownedCopies: (printingId) => {
+        const p = catalog.printings[printingId];
+        const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
+        return Math.max(0, Math.trunc(card?.byPrinting[printingId] ?? 0));
+      },
+      commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
+    };
+    const ref = this.dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, {
+      ...cardDialogConfig(phone, { width: '64rem', maxHeight: '90vh' }),
+      autoFocus: 'input',
+      data,
+      ariaLabelledBy: COLLECTION_ADD_TITLE_ID,
+      restoreFocus: false,
+    });
+    ref.afterClosed().subscribe(async (result) => {
+      if (this.destroyed) return;
+      if (result === 'committed') await this.load(false);
+      if (this.destroyed) return;
+      refocus();
     });
   }
 
@@ -1650,7 +1772,7 @@ export class CollectionPage {
   protected openImport(file?: File): void {
     if (this.guest()) return; // H-679: imports stay sign-in only
     if (this.testData()) {
-      void this.blockedImport(file);
+      void this.blockedImport(() => this.openImport(file));
       return;
     }
     const opener = dialogOpener(document);
@@ -1734,15 +1856,18 @@ export class CollectionPage {
     return true;
   }
 
-  /** TEST-032: "Add to your collection" while test data is present asks to remove it first, then opens the import. */
-  private async blockedImport(file?: File): Promise<void> {
+  /**
+   * TEST-032: "Add to your collection" (the dialog, or the Add menu's search, H-1106) while test data is present asks
+   * to remove it first, then opens it (`next`).
+   */
+  private async blockedImport(next: () => void): Promise<void> {
     const opener = dialogOpener(document) ?? this.fab()?.element();
     const ok = await confirmTestData(this.dialog, { text: TEST_TEXT.addBlocked, confirm: TEST_TEXT.removeButton });
     if (!ok) {
       if (!this.destroyed) afterNextRender(() => refocusAfterDialog(opener ?? undefined), { injector: this.injector });
       return;
     }
-    if ((await this.runTestRemove()) && !this.destroyed && !this.testData()) this.openImport(file);
+    if ((await this.runTestRemove()) && !this.destroyed && !this.testData()) next();
   }
 
   protected exportCsv(): void {

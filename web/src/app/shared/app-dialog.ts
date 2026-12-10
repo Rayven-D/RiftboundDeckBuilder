@@ -17,6 +17,11 @@ export const DIALOG_SHEET_PANEL = 'dialog-sheet-panel';
 const SHEET_BACKDROP = 'card-sheet-backdrop';
 /** Full-screen phone dialogs that keep their own layout (Back still closes them): the import dialog holds pasted text. */
 const NOT_A_SHEET = ['import-deck-panel'];
+/**
+ * A dialog that places itself (its own `position`, no sheet on phones; Back, Escape and the backdrop still close it):
+ * the Collection Add menu (SPEC-007 COLL-131, H-1106).
+ */
+export const FLOATING_DIALOG_PANEL = 'floating-dialog-panel';
 
 const DRAG_SLOP_PX = 6;
 const RUBBER_BAND_PX = 8;
@@ -50,7 +55,7 @@ export class AppDialog extends MatDialog {
     // Back is ours unless a navigation is running (a route guard's dialog) or the dialog's config says otherwise.
     const back =
       !custom && this.router.currentNavigation() === null && cfg.closeOnNavigation !== true;
-    const sheet = back && isPhone();
+    const sheet = back && isPhone() && !classes(cfg.panelClass).includes(FLOATING_DIALOG_PANEL);
     if (back) cfg.closeOnNavigation = false;
     if (sheet) {
       // The pane slides (styles.scss), so Material's scale / fade is off; the size comes from `.dialog-sheet-panel`.

@@ -2,6 +2,7 @@ import {
   CardFilters,
   CardSearchInput,
   FilterGroup,
+  HOST_GROUPS,
   SearchItem,
   buildGroups,
   cardCountLine,
@@ -12,6 +13,7 @@ import {
   filterRecord,
   matchItems,
   parseFilterParams,
+  printingItems,
   pruneFilters,
   removeChip,
   searchCards,
@@ -686,5 +688,54 @@ describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', (
     const chip = (fixture.nativeElement as HTMLElement).querySelector('.chip')!;
     expect(chip.getAttribute('aria-label')).toBe('Remove filter: Fury');
     expect(chip.querySelector('span:not(app-domain-swatch)')!.textContent).toBe('Fury');
+  });
+});
+
+describe('H-1106 the collection-add host (SPEC-014 SEARCH-065 (b), (c); AC 23a to 23c, 23i)', () => {
+  const ion = fixtureCard('Ion Arc', { domains: ['fury'] }, [{ set: 'OGN', number: '012', variant: 'base' }]);
+  const kai = fixtureCard("Kai'Sa, Survivor", { domains: ['chaos'] }, [
+    { set: 'OGN', number: '007a', variant: 'alt-art' },
+    { set: 'OGN', number: '007', variant: 'base' },
+  ]);
+  const token = fixtureCard('Sand Soldier', { category: 'token', type: 'Token Unit' }, [{ set: 'SFD', number: 'T01', variant: 'base' }]);
+  const catalog = catalogOf([token, kai, ion]);
+
+  it('SEARCH-065 (b) / AC 23a: one item per printing of the whole catalog (tokens included), in name order then printing order, each with its own printing only', () => {
+    const items = printingItems(catalog);
+    expect(items.map((i) => [i.card.name, i.id])).toEqual([
+      ['Ion Arc', ion.printings[0].printingId],
+      ["Kai'Sa, Survivor", kai.printings[1].printingId], // OGN-007 before OGN-007a
+      ["Kai'Sa, Survivor", kai.printings[0].printingId],
+      ['Sand Soldier', token.printings[0].printingId],
+    ]);
+    for (const i of items) expect(i.printings.map((p) => p.printingId)).toEqual([i.id]);
+  });
+
+  it('SEARCH-065 (c) / AC 23b, 23c: Domain, Type, Set and Variant (Variant on the main row, not under More); the number search lands on one printing', () => {
+    const input = { host: 'collection-add' as const, items: printingItems(catalog), sets: catalog.sets, banStatus: null };
+    const groups = buildGroups(input);
+    expect(groups.map((g) => [g.id, g.more])).toEqual([
+      ['domain', false],
+      ['cat', false],
+      ['set', false],
+      ['variant', false],
+    ]);
+    // A printing-level group counts each printing once.
+    expect(groups.find((g) => g.id === 'variant')!.options.map((o) => [o.value, o.count])).toEqual([
+      ['base', 3],
+      ['alt-art', 1],
+    ]);
+    const q = (text: string) => matchItems(input, groups, { ...emptyFilters(), text });
+    expect(q('ogn-007a')).toEqual([kai.printings[0].printingId]);
+    expect(q('OGN007')).toEqual([kai.printings[1].printingId, kai.printings[0].printingId]);
+  });
+
+  it('SEARCH-065 / AC 23i: the other hosts keep their groups (Variant stays under More in Collection and the Wishlist)', () => {
+    expect(HOST_GROUPS.trade).toEqual(['domain', 'cat', 'set']);
+    expect(HOST_GROUPS.wishlist).toContain('variant');
+    const wish = buildGroups({ host: 'wishlist', items: catalogItems(catalog, 'wishlist'), sets: catalog.sets, banStatus: null });
+    expect(wish.find((g) => g.id === 'variant')?.more).toBe(true);
+    const coll = buildGroups({ host: 'collection', items: catalogItems(catalog, 'collection'), sets: catalog.sets, banStatus: null });
+    expect(coll.find((g) => g.id === 'variant')?.more).toBe(true);
   });
 });
