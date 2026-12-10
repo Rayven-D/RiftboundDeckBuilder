@@ -70,6 +70,8 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
 
 ## Next for the loop
+**First (RJ 2026-12-09: "put all the created things in the current state as a higher priority"): the UI sweep rows, ahead of everything below.** The first `/ui-sweep wishlist` run ([[Sweep 2026-12-09-2]], PR #190, on 758debd) filed H-1049, H-1050, H-1052, H-1053, H-1054, H-1055 (builder, P2: Add cards dialog desktop layout, focus after actions, Needed for chip, empty-state Add cards, phone targets, phone tab scroll position), H-1051 (spec-writer, P2: text-only no-match state), H-1056 (builder, P3 polish) and H-1057 (ui-engineer, P3: info notice over the phone header). H-1050, H-1054 and H-1055 likely reach beyond Wishlist (shared sign-in panel, app shell).
+
 **RJ answers run 2026-12-09 (combined PR #183 into `dev`), parts 1 and 2:** Parts 1 and 2 built RJ's answers: ADR-0008 keyword explanations (accepted), the search changes and the Collection tag editor. Final gate green. Left for the loop: H-946, H-947 (P1), H-957, H-132 (P2), H-951, H-956, H-917, H-918 (P3).
 
 ## Biggest unknowns
@@ -78,4 +80,5 @@ The live payload (2026-12-08) shows variants as their own printings (`a` and `*`
 ## Where things live
 Board: [[Handoff Board]] · Decisions: [[Decision Log]] · Research: [[Research Index]] ·
 Loop rules: [[Loop Protocol]] · Checks: [[Validation Checks]] · History: `Archive/` (low priority)
+UI sweep: `/ui-sweep [areas|changed] [--full]` (manual, RJ only; `ui-tester` agent) · inventory [[Coverage]] in `07-Loop/UI Sweep/` (Wishlist built; other areas build on their first sweep)
 History: [[Current State History]]
