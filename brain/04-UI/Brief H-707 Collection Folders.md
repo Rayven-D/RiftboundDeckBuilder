@@ -98,7 +98,7 @@ Icon   ┌────────┐ ┌────────┐ ┌──�
      Decks can take free copies from this folder.
                                         [Cancel] [Create folder]
 ```
-- Material dialog (phone: full-screen dialog like Import deck, DECK-103 pattern; default, proposed), width 28rem.
+- Material dialog (phone: a tall sheet of the shared height, SPEC-005 OWN-163 (was full screen like Import deck, H-1300); default, proposed), width 28rem.
 - **Name:** Material outlined field, autofocus, `maxlength="40"`, a character counter. Empty → **Create folder** `aria-disabled` with "Give the folder a name." A longer paste is cut to 40 with the polite status "Names can be up to 40 characters." Duplicate (case-insensitive) → the warning line above, muted text with a `warning` icon, never red (it isn't an error; Create stays enabled) (COPY-011).
 - **Icon:** a `radiogroup` "Icon"; arrow keys move; Binder preselected (default, proposed). Selected tile: 2 px `--color-accent` border **and** a `check` corner mark; unselected: 1 px `--color-border-strong`. Tile 96 × 88, icon 32 px, label `--font-size-sm`.
 - **Switch:** `mat-slide-toggle`, on by default (RJ). Help line under it follows the state: on "Decks can take free copies from this folder." / off "Decks won't use copies in this folder. Copies already in decks stay there." linked by `aria-describedby`.
@@ -234,6 +234,6 @@ To        ( ) ⊡ Card Inbox
 ## Open choices for RJ (all default, proposed; build as written unless RJ changes them)
 1. Glyphs: Binder `menu_book`, Box `inventory_2`, Top loader `crop_portrait`; Binder preselected.
 2. "Show" in the folder tag line adds a removable "Excluded from decks" chip.
-3. Phones: the New folder dialog is full screen; the Move dialog is a bottom sheet.
+3. Phones: the New folder dialog is a tall sheet of the shared height (OWN-163, H-1300; was full screen); the Move dialog is a bottom sheet.
 4. After creating a folder the app opens it (empty state) with "Folder created."
 5. Remove from folder with several copies asks how many in a small popover, not a dialog.

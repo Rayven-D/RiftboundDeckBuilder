@@ -22,8 +22,10 @@ status: built, conventions *default, proposed*
 shell's Material title and content for its drag zones, so nothing changed there.
 
 ## Conventions (*default, proposed*)
+
+**Phone sheet height (H-1300, [[Your Decks Ownership View]] OWN-163; RJ 2026-12-09: "Same cap, fit content"):** on phones (40rem and below) every tall sheet (Add cards, Decks Filters, both import dialogs, New folder, the card sheets) has one height and top, `calc(100dvh - env(safe-area-inset-top) - var(--space-3))` (the [[Brief H-698 Card Dialog Mobile]] value: 12 px dimmed strip at 390 x 844), from one shared token; no `100svh`. Every content-height dialog (plain dialogs, the Collection place sheet) fits its content with that value as its maximum. The formula, the place sheet's cap, the kept keyboard rule and the import dialogs / Filters as sheets are *default, proposed*.
 1. **Sizes:** `small` 28rem (confirmations, one-field forms), `medium` 32rem (a few fields or short information),
-   `large` 40rem (pasted text: the import dialogs; the Import deck dialog opens `large` and `import-dialog.ts` resizes it to 45rem on desktop, H-453; the Collection import stays 40rem; both are full screen on phones, 40rem and below, with no handle and no swipe-to-close, and Back and Escape close them, H-772), `wide` 52rem (charts and tables: Deck stats). 30rem (Account
+   `large` 40rem (pasted text: the import dialogs; the Import deck dialog opens `large` and `import-dialog.ts` resizes it to 45rem on desktop, H-453; the Collection import stays 40rem; both are tall sheets of the shared phone height (OWN-163, H-1300) on phones, 40rem and below, with no handle and no swipe-to-close, and Back and Escape close them, H-772), `wide` 52rem (charts and tables: Deck stats). 30rem (Account
    Information, Move) became medium; Sign in, Sign out and Delete account, which had no width, got medium / small /
    medium.
 2. **Action order:** at the end, the way out first (Cancel / Close / Not now / Keep editing), other choices next, the
@@ -50,7 +52,7 @@ shell's Material title and content for its drag zones, so nothing changed there.
   Delete copies (no title: named by its question), the import Replace / Undo confirmation with its removal step.
 - **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor
   sheets, card filters, place rail: own layout and Back handling, per the brief); the phone Deck filters dialog
-  (full-screen with a sticky footer, own head); the two import dialogs (`ImportDialog`, Import deck and Add to your collection: both full-screen on phones with no handle and no swipe-to-close, *default, proposed*, and with pinned
+  (a tall sheet of the shared height, OWN-163, with a sticky footer, own head); the two import dialogs (`ImportDialog`, Import deck and Add to your collection: both tall sheets (OWN-163) on phones with no handle and no swipe-to-close, *default, proposed*, and with pinned
   actions and several content states styled by class; it opens at the `large` size; the deck kind is then resized to 45rem on desktop).
 - Sign out and Delete copies were listed as confirm-style; they have states a yes / no question can't hold (Sync now,
   the copies stepper), so they use the shell with the same button rules.
