@@ -116,6 +116,42 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     }
   });
 
+  it('WISH-025 v0.2.4 / SPEC-016 AC 31 (RJ "Stay hidden until a card is tapped"): a tap on a card reveals only its overlay and adds nothing; another card moves it; a tap outside the cards or focus leaving hides it', async () => {
+    const { page, data } = fakePage();
+    await open(data);
+    const revealed = () => Array.from(container().querySelectorAll('li.result.result--revealed')).map((li) => text(li.querySelector('.name')));
+    expect(revealed()).toEqual([]);
+    // The first tap lands on the card face (the hidden overlay takes no tap under (hover: none)).
+    resultOf(ION.name).querySelector<HTMLElement>('.face app-card-art')!.click();
+    await settle();
+    expect(revealed()).toEqual([ION.name]);
+    expect(page.w.entries).toHaveLength(0);
+    resultOf(RUSH.name).querySelector<HTMLElement>('.face app-card-art')!.click();
+    await settle();
+    expect(revealed()).toEqual([RUSH.name]);
+    // A tap on its "Add 1" adds and keeps it revealed.
+    addOf(RUSH.name).click();
+    await settle(300);
+    expect(page.w.entries).toHaveLength(1);
+    expect(revealed()).toEqual([RUSH.name]);
+    // A tap outside the cards (the count line) hides it.
+    container().querySelector<HTMLElement>('.results')!.parentElement!.click();
+    await settle();
+    expect(revealed()).toEqual([]);
+    // Focus leaving the revealed card for another element hides it; within the card it stays.
+    resultOf(ION.name).querySelector<HTMLElement>('.face app-card-art')!.click();
+    await settle();
+    addOf(ION.name).focus();
+    addOf(RUSH.name).focus();
+    await settle();
+    expect(revealed()).toEqual([]);
+    // Keyboard and screen readers still reach both halves: real buttons, in the tab order, never aria-hidden.
+    for (const b of [addOf(RUSH.name), removeOf(RUSH.name)!]) {
+      expect(b.tabIndex).toBe(0);
+      expect(b.closest('[aria-hidden="true"], [inert]')).toBeNull();
+    }
+  });
+
   it('WISH-023 / WISH-024 / SPEC-016 AC 22 / Note H-977 AC 3, AC 5: 0 = one "Add 1", badge hidden; Add 1 splits with ×1, keeps focus; Remove 1 at 1 merges and focuses Add 1', async () => {
     const { page, data } = fakePage();
     await open(data);

@@ -47,7 +47,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.4.23 draft | "Search" label; card-tag search with "master yi" = masteryi; Riot tag filters removed, "Your tags" filter in Collection and deck card search only (RJ 2026-12-09); Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.4.5 draft | decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks, oldest first, after an "ask first" step (COPY-067) |
-| SPEC-016 [[Wishlist]] | 0.2.3 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap, ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
+| SPEC-016 [[Wishlist]] | 0.2.4 draft | Add cards overlay "Add 1" / "Remove 1" with save on every tap (hover on desktop, tap to reveal on phones, H-1046), ×N count at the middle right (RJ, H-1043); Wishlist tab and Add to wishlist; details follow OWN-014a; 6 columns at 1440 |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.3 draft | requests never expire; "Legality not shown: N cards hidden" on a friend's deck; friends list, hide from friends, friend view (`getFriendView`) |
 | SPEC-019 [[Trades]] | 0.1.12 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open |
