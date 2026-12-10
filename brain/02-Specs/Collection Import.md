@@ -48,7 +48,7 @@ as_of: 2026-12-09
 - **v0.14.1 (H-501, text catch-up, no requirement changed):** the review step of "Add to your collection" opens with the heading **"Check the cards"** (`REVIEW_TEXT.check`, H-469), the builder's own wording, not RJ's; recorded in Open questions (RJ to confirm).
 
 **Shared types:** `CardKey`, `PrintingId`, `PrintingCode` (keys) · `ImportResult` / `ParsedLine` / `PrintingHint` / `ImportIssue` / `UploadInfo` (parser output, reused by SPEC-006) · `SourceFormat` · `StoredCollection` (`cardKey` → quantity + `byPrinting`) · `CollectionStore`.
-**Depends on:** [[Card Data Model]] v0.6.7; [[Physical Copies and Folders]] v0.5; [[Card Search and Filters]] v0.5.2; [[My Collection]] v0.34; [[Your Decks Ownership View]] v0.39 (OWN-153 (f), the phone sheet). **Consumers:** [[Deck Import]] (Part A), [[My Collection]], [[Your Decks Ownership View]].
+**Depends on:** [[Card Data Model]] v0.6.7; [[Physical Copies and Folders]] v0.5; [[Card Search and Filters]] v0.5.3; [[My Collection]] v0.35; [[Your Decks Ownership View]] v0.39 (OWN-153 (f), the phone sheet). **Consumers:** [[Deck Import]] (Part A), [[My Collection]], [[Your Decks Ownership View]].
 **BLOCKED (needs research):**
 - Real deck codes with known contents for fixtures (AC 16); which section tag the V3…V6 groups (chosen champion, runes, additional legends) get (IMP-031).
 - Whether Piltover codes and TTS art numbers name the same printings as Riot's ids (IMP-033, IMP-036a). **v0.20.1:** Riot's ids are now known (SPEC-001 0.5: `a` = Alt Art, `*` = Overnumber + Signature, `SPn/00m` Special Alt, `R01a` / `T01` prefixed numbers); the match with the community formats stays `unverified`, and a bare Piltover `SP<n>` never finds Riot's `SPn/00m` (Open question H-944c).
