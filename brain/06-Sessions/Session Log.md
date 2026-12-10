@@ -7,6 +7,14 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: First UI sweep, Wishlist (`/ui-sweep wishlist`, `loop/ui-sweep-2026-12-09`)
+
+- Run 1 tested the main checkout's stale `dev` (0a9bd54, 153 commits behind) and was redone; the skill now sweeps `origin/dev` in its own worktree. Run 2 on 758debd at 1440 and 390, both themes, reduced motion: 0 P1, 8 P2, 9 P3; of run 1's 16 findings 1 fixed, 4 changed, 10 still there. Rows H-1049 to H-1057. Report [[Sweep 2026-12-09-2]].
+
+## 2026-12-09: UI sweep skill (RJ asked)
+
+- New `/ui-sweep` skill (`.claude/skills/ui-sweep/`: SKILL, checks, setup) and `ui-tester` agent (no code): a manual full UI test at 1440 and 390 wide, every page, element and scenario, both themes, on the emulators with throwaway accounts A (Large), B (Small), C (empty). Area by area, one browser; findings become board rows. Inventory: [[Coverage]] in `brain/07-Loop/UI Sweep/` (built by the first run). Servers: `ui-sweep-emulators`, `ui-sweep-web` (port 4330) in `.claude/launch.json`. Not run yet.
+
 ## 2026-12-09: H-1300 one phone sheet height for every dialog (builder, `loop/H-1300-mobile-dialogs-full-height`)
 - RJ: "Let's unify all dialogs for mobile to go up all the way", then "Same cap, fit content". Built SPEC-005 0.37 OWN-163 (AC 92), OWN-105 (a), OWN-153 (f), OWN-154 (g), DECK-103 / AC 38, COLL-094 (k), COLL-114.
 - One token `--sheet-height` (styles.scss `:root`, the H-698 formula); `SHEET_HEIGHT` in card-sheet.ts is `var(--sheet-height)`. Add cards (EditorSearchSheet) and Decks Filters drop their `100svh`; `.import-deck-panel` is a `--sheet-height` sheet with rounded top corners (still no handle or swipe); the place sheet's cap is the token (was 85dvh); `.dialog-sheet-panel` caps at the token minus `--kb-inset`. New folder gets a `tall-sheet-panel` class (phones only: `--sheet-height` tall, the form fills it and the actions sit at the bottom). The place sheet was clipped (not scrolled) when its content passed the cap; its host is now a flex column whose body scrolls (AC 92).

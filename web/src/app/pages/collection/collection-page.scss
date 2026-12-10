@@ -310,8 +310,13 @@ cdk-virtual-scroll-viewport {
 .select-button {
   min-height: 44px;
 
+  .select-content {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   app-icon {
-    margin-inline-end: var(--space-1);
     font-size: 20px;
   }
 }
