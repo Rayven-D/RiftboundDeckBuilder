@@ -9,6 +9,7 @@ superseded_by: "[[Collection Import]]"
 
 Moved out of [[Collection Import]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
+- 0.25 (H-641, 2026-12-10; text only, *default, proposed*; source [[Riot Content API Live Shape]] L17): IMP-077 (b), its source cell and the SAMPLE open-question line say the live API has no SAMPLE marker (SPEC-001 0.6.8 CARD-044, payload 1.5.21 as of 2026-12-07), so nothing is left out today and the rule acts when a later SPEC-001 version names a marker. Pins SPEC-001 0.6.8. Builder: none; H-640 stays blocked.
 - 0.24 (H-1139, H-1140, 2026-12-10; RJ 2026-12-10, chat, verbatim in the Summary; behaviour change, catches up with PR #198): Add to your collection has no Upload file button and no file input; files come through the Add menu's Import or a drop (IMP-062, IMP-082 (b), IMP-001, IMP-060, IMP-061); on phones it is the form sheet (SPEC-005 0.39 OWN-153 (f)); Import deck unchanged. ACs 38 and 59 amended, new AC 65. RJ's words give: the dialog should be what the other dialogs are on mobile, and Upload file is removed. *Default, proposed*: that this means the form sheet (tall, handle, swipe, like New folder), the label-above style, the lede, the drop on the box, "Loaded `<file>`" under the box, the rejected-file message under the box, the text-box drag guard. Pins SPEC-007 0.34, SPEC-005 0.39. Builder: none (built in H-1139).
 - 0.19.2 (2026-11-28, H-719 validation fixes; text only): the Depends-on pin for IMP-050a now points to SPEC-015 0.1.2 instead of SPEC-008 v0.6.
 

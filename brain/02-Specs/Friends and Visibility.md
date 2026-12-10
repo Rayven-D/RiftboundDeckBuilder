@@ -52,7 +52,7 @@ Everything else here is ***default, proposed*** and listed in Open questions.
 - FRND-090…092: account deletion removes edges, requests, the username claim and open trades; a removed or deleted friend's pages show "You're no longer friends".
 
 **Shared types:** `FriendEdge`, `FriendRequest`, `SharingDoc`, `HiddenEntry`, `FriendViewInput`, `FriendView`, `FriendDeckView`, `FriendFolderView`, `FriendWishlistEntry`, `FriendViewError`. Pure function: `buildFriendView()` (shared by `web/` and `functions/`, ADR-0012 §5).
-**Depends on:** SPEC-005 0.40, SPEC-006 0.30, SPEC-007 0.36, SPEC-010 0.30.1, SPEC-015 0.5, SPEC-016 0.2.11, SPEC-019 (trades, H-835, in parallel).
+**Depends on:** SPEC-005 0.40, SPEC-006 0.31, SPEC-007 0.37, SPEC-010 0.30.1, SPEC-015 0.5, SPEC-016 0.2.11, SPEC-019 (trades, H-835, in parallel).
 **Open:** one question for RJ: 19 (the "Trade waiting for you" chip on the friend row, FRND-005 (f), *default, proposed*, v0.2.4). Open question 8 (requests never expire) was answered by RJ on 2026-12-06 ("Never expire"); open questions 4 to 7, 9, 11, 13 to 15 and 17 were answered on 2026-12-06 (the defaults stand); 1, 2, 3, 10, 12, 16 and 18 were decided earlier. Nothing is BLOCKED on research: this spec states no game rule. UI layout is the ui-engineer's brief ([[Brief H-830 Friends and Trades]]); this spec gives behaviour, data and strings, and where the two differ this spec is the contract (the brief's own status line) until RJ says otherwise (Open question 15).
 
 ## Purpose
