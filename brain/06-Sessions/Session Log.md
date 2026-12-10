@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: H-1300 one phone sheet height for every dialog (builder, `loop/H-1300-mobile-dialogs-full-height`)
+- RJ: "Let's unify all dialogs for mobile to go up all the way", then "Same cap, fit content". Built SPEC-005 0.37 OWN-163 (AC 92), OWN-105 (a), OWN-153 (f), OWN-154 (g), DECK-103 / AC 38, COLL-094 (k), COLL-114.
+- One token `--sheet-height` (styles.scss `:root`, the H-698 formula); `SHEET_HEIGHT` in card-sheet.ts is `var(--sheet-height)`. Add cards (EditorSearchSheet) and Decks Filters drop their `100svh`; `.import-deck-panel` is a `--sheet-height` sheet with rounded top corners (still no handle or swipe); the place sheet's cap is the token (was 85dvh); `.dialog-sheet-panel` caps at the token minus `--kb-inset`. New folder gets a `tall-sheet-panel` class (phones only: `--sheet-height` tall, the form fills it and the actions sit at the bottom). The place sheet was clipped (not scrolled) when its content passed the cap; its host is now a flex column whose body scrolls (AC 92).
+- Choices for RJ: only **New** folder is tall (Edit folder, the same dialog, stays content height, as the spec names New folder only); the import dialogs' top corners are now rounded like the other sheets. The 47 px notch clause of AC 92 can't be emulated in Chromium; it is covered by the token check in `src/tooling/sheet-height.spec.ts`.
+- Tests: `src/tooling/sheet-height.spec.ts` (9), `e2e/sheet-height.e2e.ts` (4, AC 92 at 390 x 844 and 1440 x 900). Screenshots in `web/test-results/H-1300/`.
+
 ## 2026-12-09: H-1043 / H-1044 Wishlist Add cards count to the middle right (`loop/wishlist-count-middle-right`)
 - RJ, chat, via the orchestrator: "Put it on the middle right". SPEC-016 0.2.3 WISH-024 + AC 30; pins in Home Page and Your Decks Ownership View; Current State question archived.
 - RJ approved the tag editor UI (H-1029 Gate 2), verbatim: "The tag looks good and I approve it."; Current State line archived. H-1030 to H-1032, H-997, H-042 and H-203 stay open (RJ: "The rest we can do later").

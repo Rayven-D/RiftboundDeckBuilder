@@ -2,7 +2,7 @@ import { Component, Signal, computed, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { DeckZone, PlayableCard } from '../../core/decks';
-import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
+import { CardSheet, SHEET_HEIGHT, cardDialogConfig } from '../card-sheet/card-sheet';
 import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
@@ -74,9 +74,8 @@ export class EditorSearchSheet {
 
 export function openEditorSearchSheet(dialog: MatDialog, data: EditorSearchSheetData): MatDialogRef<EditorSearchSheet> {
   return dialog.open(EditorSearchSheet, {
-    ...cardDialogConfig(true, { width: '100vw', maxHeight: '100svh' }),
-    height: '100svh',
-    maxHeight: '100svh',
+    // OWN-163 (H-1300): the card sheet's height and top (--sheet-height), as every tall phone sheet.
+    ...cardDialogConfig(true, { width: '100vw', maxHeight: SHEET_HEIGHT }),
     ariaLabelledBy: 'editor-search-sheet-title',
     data,
   });

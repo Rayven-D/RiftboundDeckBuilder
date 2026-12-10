@@ -15,8 +15,10 @@ import { cssMs } from './motion';
 /** The phone sheet look for a plain dialog (styles.scss); the backdrop fades like the card sheet's. */
 export const DIALOG_SHEET_PANEL = 'dialog-sheet-panel';
 const SHEET_BACKDROP = 'card-sheet-backdrop';
-/** Full-screen phone dialogs that keep their own layout (Back still closes them): the import dialog holds pasted text. */
+/** Phone dialogs with no handle or swipe (Back still closes them): the import dialogs hold pasted text (OWN-153 (f)). */
 const NOT_A_SHEET = ['import-deck-panel'];
+/** OWN-163 (H-1300): a plain dialog that is a tall sheet on phones (styles.scss `.tall-sheet-panel`): New folder. */
+export const TALL_SHEET_PANEL = 'tall-sheet-panel';
 
 const DRAG_SLOP_PX = 6;
 const RUBBER_BAND_PX = 8;

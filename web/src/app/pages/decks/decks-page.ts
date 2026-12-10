@@ -72,6 +72,7 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { OWNERSHIP_OPTION_ICON, OWNERSHIP_OPTION_LABEL } from '../../shared/deck/deck-status-chip';
 import { DeckTile } from '../../shared/deck/deck-tile';
 import { EmptyState } from '../../shared/empty-state';
+import { SHEET_HEIGHT } from '../../shared/card-sheet/card-sheet';
 import { Icon } from '../../shared/icon';
 import { FileDrop } from '../../shared/import/file-drop';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared/import/import-dialog';
@@ -621,7 +622,7 @@ export class DecksPage {
     this.afterQuery(this.patchQuery({ lock: 'locked', own: null }), () => this.searchInput()?.nativeElement.focus());
   }
 
-  /** OWN-105 (a) phone: the full-screen Filters dialog; Show applies and focus returns to the Filters button. */
+  /** OWN-105 (a) phone: the Filters dialog, a tall sheet (OWN-163); Show applies and focus returns to the Filters button. */
   protected openFilters(): void {
     const m = this.model();
     const data: DeckFiltersDialogData = {
@@ -638,8 +639,8 @@ export class DecksPage {
       ariaLabelledBy: 'deck-filters-title',
       width: '100vw',
       maxWidth: '100vw',
-      height: '100svh',
-      maxHeight: '100svh',
+      height: SHEET_HEIGHT,
+      maxHeight: SHEET_HEIGHT,
       autoFocus: 'first-tabbable',
       restoreFocus: false,
       panelClass: 'deck-filters-panel',
