@@ -52,6 +52,7 @@ import {
   emptyFilters,
   filterParams,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
   parseFilterParams,
   pruneFilters,
@@ -69,6 +70,7 @@ import {
   parseWishSort,
   sortWishlist,
   wishCountLine,
+  wishNoMatchText,
   wishlistSearchItems,
 } from '../../shared/wishlist/wishlist-page-view';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
@@ -157,6 +159,7 @@ export class WishlistPage {
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
   private readonly emptyAdd = viewChild<ElementRef<HTMLElement>>('emptyAdd');
   private readonly tiles = viewChildren(WishlistTile);
+  private readonly search = viewChild(CardSearchBar);
 
   // ---- derived
   protected readonly catalog = computed(() => this.loaded()?.catalog ?? null);
@@ -194,6 +197,13 @@ export class WishlistPage {
     return i ? buildGroups(i) : [];
   });
   protected readonly filtering = computed(() => hasFilters(this.filters()) || this.query().trim() !== '');
+  /**
+   * WISH-081 (a), (b): with a filter value on, "… match these filters." + Clear all; with only text (Include rules text
+   * and a mode with no value are not filters, SEARCH-052 (c)), the text message + Clear search.
+   */
+  protected readonly noMatchText = computed(() =>
+    !hasNoMatchFilters(this.filters()) && this.query().trim() ? wishNoMatchText(this.query()) : null,
+  );
 
   /** The entries shown, in the current order (WISH-006, WISH-020). */
   protected readonly shown = computed((): WishlistEntryView[] => {
@@ -401,8 +411,17 @@ export class WishlistPage {
     this.filters.set(pruneFilters(f, this.groups()).filters);
   }
 
+  /** WISH-081 (a), (c): Clear all keeps the typed text (SEARCH-050); focus goes to the search field. */
   protected clearFilters(): void {
-    this.filters.set(emptyFilters()); // SEARCH-050: Clear all keeps the typed text
+    this.filters.set(emptyFilters());
+    afterNextRender(() => this.search()?.focus(), { injector: this.injector });
+  }
+
+  /** WISH-081 (b), (c): Clear search empties the box (the URL drops `q`), keeps every filter and toggle, focuses the field. */
+  protected clearSearch(): void {
+    const bar = this.search();
+    if (bar) bar.clear();
+    else this.query.set('');
   }
 
   // ---------------------------------------------------------------- tiles and details

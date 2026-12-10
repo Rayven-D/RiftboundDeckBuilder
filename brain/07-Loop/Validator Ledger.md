@@ -342,3 +342,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-09 | H-1056 (11,12,15) | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-09 | H-1050 (a,b,c,e) | builder | sonnet | PASS | try 2 | — (H-1066 fixed in b868503) | — |
 | 2026-12-09 | H-1055 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-09 | H-1080 | builder | opus | PASS | try 1 | — (filed H-1068 spec-drift, H-1070 pre-existing test-fail) | L-018, L-020 |
+| 2026-12-09 | H-1067 | spec-writer | opus | PASS | try 1 | — (filed H-1069 spec-drift) | L-014 |

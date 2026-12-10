@@ -21,6 +21,7 @@ import {
   catalogItems,
   emptyFilters,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
 } from '../search/card-search';
 import { makePrintingComparator } from '../collection/printing-sort';
@@ -107,7 +108,7 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
         <p class="unreadable" id="wish-add-unreadable">{{ unreadableText }}</p>
       }
       @if (results().length === 0) {
-        @if (filtering()) {
+        @if (noMatchFiltered()) {
           <app-empty-state [heading]="noMatch">
             <button type="button" class="button button--outlined" (click)="filters.set(empty())">Clear all</button>
           </app-empty-state>
@@ -197,6 +198,8 @@ export class WishlistAddDialog implements OnDestroy {
   };
   protected readonly groups = computed(() => buildGroups(this.input));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
   private readonly matched = computed(() => {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
     const items = this.input.items.filter((it) => ids.has(it.id));

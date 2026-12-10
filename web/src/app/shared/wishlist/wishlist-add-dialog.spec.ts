@@ -10,6 +10,7 @@ import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
 import { generateLargeSample } from '../collection/sample-data';
 import { WishlistAddDialog, type WishlistAddDialogData, wishAddStatus } from './wishlist-add-dialog';
+import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
 
 @Component({ template: '' })
 class Blank {}
@@ -357,5 +358,21 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
   it('WISH-027: wishAddStatus strings', () => {
     expect(wishAddStatus('Ion Arc', 2)).toBe('Ion Arc: 2 on your wishlist.');
     expect(wishAddStatus('Ion Arc', 0)).toBe('Ion Arc removed from your wishlist.');
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {
+    await open(fakePage().data);
+    for (const c of NOT_FILTERS) {
+      const bar = searchBarIn(container());
+      bar.filters.set(c.filters);
+      bar.text.set('zzzz');
+      await settle(200);
+      expect(noMatchState(container()), c.name).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search'] });
+      pressNoMatch(container(), 'Clear search');
+      await settle(200);
+      expect(searchBarIn(container()).text(), c.name).toBe('');
+      expect(searchBarIn(container()).filters(), c.name).toEqual(c.filters);
+      expect(noMatchState(container()).buttons, c.name).toEqual([]);
+    }
   });
 });

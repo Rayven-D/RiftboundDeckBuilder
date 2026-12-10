@@ -11,6 +11,8 @@ import {
   filterChips,
   filterParams,
   filterRecord,
+  hasFilters,
+  hasNoMatchFilters,
   matchItems,
   parseFilterParams,
   printingItems,
@@ -348,6 +350,25 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(filterChips(left, groups).map((c) => c.text)).toEqual(['Fury']);
     // Clear all is emptyFilters(): the name text is not part of the filters, so it stays (RJ, H-715).
     expect(filterChips(emptyFilters(), groups)).toEqual([]);
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (c): Include rules text alone and a Fits / All mode with no value are not filters for the no-match state', () => {
+    const none = emptyFilters();
+    expect(hasNoMatchFilters(none)).toBe(false);
+    // Include rules text only: still the text-only state (Clear search).
+    expect(hasNoMatchFilters({ ...none, includeRulesText: true })).toBe(false);
+    // Domain mode Fits, no domain selected; Keywords mode Has all, no keyword selected.
+    expect(hasNoMatchFilters({ ...none, domain: { values: [], mode: 'fits' } })).toBe(false);
+    expect(hasNoMatchFilters({ ...none, kw: { values: [], mode: 'all' } })).toBe(false);
+    expect(hasNoMatchFilters({ ...none, includeRulesText: true, domain: { values: [], mode: 'fits' }, kw: { values: [], mode: 'all' } })).toBe(false);
+    // Fits + Domain = Fury, a Type, a ban or owned setting: the filters state (Clear all).
+    expect(hasNoMatchFilters({ ...none, domain: { values: ['Fury'], mode: 'fits' } })).toBe(true);
+    expect(hasNoMatchFilters({ ...none, type: ['Spell'], includeRulesText: true })).toBe(true);
+    expect(hasNoMatchFilters({ ...none, ban: 'hide' })).toBe(true);
+    expect(hasNoMatchFilters({ ...none, owned: 'not-owned' })).toBe(true);
+    // hasFilters' other uses (the count line) are unchanged: the mode and the toggle still count there.
+    expect(hasFilters({ ...none, domain: { values: [], mode: 'fits' } })).toBe(true);
+    expect(hasFilters({ ...none, includeRulesText: true })).toBe(true);
   });
 
   describe('SPEC-014 AC 13 / SEARCH-070: URL keys', () => {

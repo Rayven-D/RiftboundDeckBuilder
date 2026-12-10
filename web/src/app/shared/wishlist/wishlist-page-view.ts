@@ -22,6 +22,7 @@ export const WISH_PAGE_TEXT = {
   emptyHeading: 'Your wishlist is empty',
   emptyMessage: "Add cards you're looking for, or add a deck's missing cards from the deck page.",
   noMatch: 'No wishlist cards match these filters.',
+  clearSearch: 'Clear search',
   hint: 'Select a card to see its details.',
   skip: 'Skip to card details',
   anyHelp: 'Any printing counts.',
@@ -29,6 +30,11 @@ export const WISH_PAGE_TEXT = {
   remove: 'Remove from wishlist',
   gone: 'Card no longer in the card data',
 } as const;
+
+/** WISH-081 (b): the text-only no-match line, "No wishlist cards match “<text>”." (text trimmed). */
+export function wishNoMatchText(text: string): string {
+  return `No wishlist cards match “${text.trim()}”.`;
+}
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))
 

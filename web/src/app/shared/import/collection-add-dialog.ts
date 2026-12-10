@@ -19,6 +19,7 @@ import {
   cardCountLine,
   emptyFilters,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
   printingItems,
 } from '../search/card-search';
@@ -145,7 +146,7 @@ interface Row {
         />
         <p class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>
         @if (results().length === 0) {
-          @if (filtering()) {
+          @if (noMatchFiltered()) {
             <app-empty-state [heading]="noMatch">
               <button type="button" class="button button--outlined" (click)="setFilters(empty())">Clear all</button>
             </app-empty-state>
@@ -334,6 +335,8 @@ export class CollectionAddDialog implements OnDestroy {
   };
   protected readonly groups = computed(() => buildGroups(this.input));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
   /** SEARCH-065 (c): no sort; the base set is already in name, then printing order. */
   private readonly matched = computed(() => {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
