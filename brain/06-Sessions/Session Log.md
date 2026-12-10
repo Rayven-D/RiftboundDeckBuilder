@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Builder H-057 + H-047, import formats and printing resolution (`loop/board-2026-12-10-0922`)
+- H-047: shared parser detects csv / piltover-code / tts / riot-text / plain-text with a reason, takes a user override (`format`), reads TTS tokens (art number, one copy each) and Piltover deck codes V1 to V6 (npm 1.5.0 layout, checked against codes the library wrote), `MULTIPLE_DECKS` for decks, `FORMAT_AMBIGUOUS` info. New `import-formats.ts`.
+- H-057: per-line resolution records (`method: 'printing'`, `printingId`, issue codes), `inputName` absent on code-only lines, signed `s` / `*` retry, Deck Import `VARIANT_UNMAPPED` note, `AMBIGUOUS_PRINTING` choices, `UNKNOWN_SET_INDEX` blocks Save. Contracts updated.
+- Rows: H-1148 (spec-writer: SPEC-006 ACs 23/25 still on pre-live F1 codes; IMP-031 vs DECK-039; chosen behaviour), H-1149 (builder: format override control in the dialogs). SPEC-003 ACs 16 and 48 real-code parts stay BLOCKED.
+
 ## 2026-12-10: Board run 2026-12-10-0830, `/board` (one session, one PR; `loop/board-2026-12-10-0830`)
 - Before the run, RJ asked in chat for Collection Select mode Move to… and Remove in every place, with deck and locked-deck confirmations; built as H-1136, PR #195 (merged by RJ), and RJ said "Stay where they are" for locked decks.
 - Trimmed 1 done row (H-1136). Round 1: H-1137 spec text (My Collection 0.33, Physical Copies and Folders 0.5, pins in ten specs and the Spec Index); validation failed on try 1 (COPY-024 intro, Open questions, read-only unmarked), fix row H-1138, PASS on retry 1. [[Validation H-1137]].

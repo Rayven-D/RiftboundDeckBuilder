@@ -451,8 +451,8 @@ export function hasFiles(event: DragEvent): boolean {
           @if (result().issues.length) {
             <ul class="issues">
               @for (issue of shownIssues(); track $index) {
-                <li [class.warn]="issue.severity === 'warning'">
-                  <app-icon [name]="issue.severity === 'warning' ? 'warning' : 'error'" />
+                <li [class.warn]="issue.severity === 'warning'" [class.info]="issue.severity === 'info'">
+                  <app-icon [name]="issue.severity === 'error' ? 'error' : issue.severity" />
                   <span>
                     @if (issue.line) {
                       <strong>Line {{ issue.line }}:</strong>
@@ -541,7 +541,9 @@ export class ImportDialog {
   protected readonly fileError = signal<string | null>(null);
   protected readonly submitError = signal<string | null>(null);
 
-  protected readonly result = computed(() => parseCardText(this.text(), { upload: this.upload() }));
+  protected readonly result = computed(() =>
+    parseCardText(this.text(), { upload: this.upload(), deck: this.data.kind === 'deck' }),
+  );
   protected readonly errorCount = computed(() => this.result().summary.errors);
   protected readonly shownIssues = computed(() => this.result().issues.slice(0, MAX_ISSUES_SHOWN));
   protected readonly sections = computed(() => {

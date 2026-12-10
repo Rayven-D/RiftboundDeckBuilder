@@ -13,6 +13,7 @@
  */
 
 import { nameKey } from '../../core/cards/name-key';
+import { MAX_DECK_CODE_VERSION, TTS_TOKEN_RE, decodeDeckCode, isBase32Token, ttsPrinting } from './import-formats';
 
 export type DeckSection = 'legend' | 'champion' | 'main' | 'battlefields' | 'runes' | 'sideboard';
 
@@ -22,8 +23,15 @@ export interface PrintingHint {
   readonly setCode: string;
   /** Verbatim as typed, e.g. `001 /167`, `007a`, `SP1/005`. */
   readonly collectorNumber: string;
-  /** The code as typed without brackets, e.g. `RAD 001 /167`, `OGN-007a`. */
+  /** The code as typed without brackets, e.g. `RAD 001 /167`, `OGN-007a`; a TTS token or decoded deck-code card as written. */
   readonly text: string;
+  /**
+   * IMP-033: the other signed spelling to try when no printing has the first one's suffix (a deck-code card with
+   * variant `s` is looked up as `…s`, then `…*`). Absent for text codes and TTS tokens.
+   */
+  readonly altCollectorNumber?: string;
+  /** IMP-036a: a TTS art number with no documented mapping; the line gets `VARIANT_UNMAPPED` whatever the lookup finds. */
+  readonly variantUnmapped?: true;
 }
 
 export interface ParsedEntry {
@@ -32,6 +40,13 @@ export interface ParsedEntry {
   readonly quantity: number;
   /** Card name as typed, without quantity or code. Empty only for a code-only line (IMP-066). */
   readonly name: string;
+  /**
+   * SPEC-003 `ParsedLine.inputName`: the name as typed; **absent** for a code-only line, a TTS token or a deck-code card
+   * (IMP-066). `name` stays for the code that reads it (`''` in those cases).
+   */
+  readonly inputName?: string;
+  /** IMP-035 / IMP-037: zero-based TTS token or deck-code card group index; absent for text lines. */
+  readonly token?: number;
   /** Printing code written on the line, or null (IMP-064). */
   readonly printing: PrintingHint | null;
   /** Section label in effect for this line, or null when there was none (IMP-018). */
@@ -39,6 +54,11 @@ export interface ParsedEntry {
 }
 
 export type IssueCode =
+  | 'UNPARSEABLE_TOKEN'
+  | 'UNKNOWN_SET_INDEX'
+  | 'DECK_CODE_INVALID'
+  | 'MULTIPLE_DECKS'
+  | 'FORMAT_AMBIGUOUS'
   | 'MISSING_QUANTITY'
   | 'BAD_QUANTITY'
   | 'ZERO_QUANTITY'
@@ -51,13 +71,18 @@ export interface ParseIssue {
   /** 0 for input-level issues. */
   readonly line: number;
   readonly code: IssueCode;
-  readonly severity: 'error' | 'warning';
+  readonly severity: Severity;
   readonly message: string;
   /** Raw text excerpt, at most 120 characters (IMP-056). */
   readonly raw: string;
+  /** IMP-035 / IMP-037: zero-based TTS token or deck-code card group index. */
+  readonly token?: number;
 }
 
-/** SPEC-003 `SourceFormat`. Only `csv`, `riot-text` and `plain-text` are produced so far (H-047). */
+/** SPEC-003 `Severity`; `info` is only `FORMAT_AMBIGUOUS` (IMP-014). */
+export type Severity = 'error' | 'warning' | 'info';
+
+/** SPEC-003 `SourceFormat` (IMP-011). */
 export type SourceFormat = 'riot-text' | 'plain-text' | 'piltover-code' | 'tts' | 'csv';
 
 /** SPEC-003 `UploadInfo` (IMP-001, IMP-061, IMP-062). */
@@ -85,8 +110,10 @@ export interface ParseSummary {
 export interface ParseResult {
   readonly entries: readonly ParsedEntry[];
   readonly issues: readonly ParseIssue[];
-  /** IMP-011 (partial, H-047): `csv` for a .csv/.xlsx upload, else riot-text / plain-text. */
+  /** IMP-011, or the format the user chose (IMP-013). */
   readonly format: SourceFormat;
+  /** IMP-013: false when the user chose the format. */
+  readonly formatDetected: boolean;
   /** IMP-012. */
   readonly formatReason: string;
   /** The upload the text came from; absent for pasted or typed text. */
@@ -97,7 +124,20 @@ export interface ParseResult {
 export interface ParseOptions {
   /** Set when the text is the converted content of an upload (IMP-062). */
   readonly upload?: UploadInfo | null;
+  /** IMP-013: the format the user chose; detection (IMP-011) is skipped. */
+  readonly format?: SourceFormat | null;
+  /** SPEC-006 DECK-012: a deck import takes one deck code; more is `MULTIPLE_DECKS` (IMP-015 is owned cards only). */
+  readonly deck?: boolean;
 }
+
+/** SPEC-003 IMP-013: the formats the user can choose, with the names the dialog shows. */
+export const FORMAT_LABELS: Readonly<Record<SourceFormat, string>> = {
+  'riot-text': 'Riot deck text',
+  'plain-text': 'Plain text',
+  'piltover-code': 'Piltover Archive deck code',
+  tts: 'Tabletop Simulator',
+  csv: 'CSV or Excel rows',
+};
 
 export const MAX_INPUT_BYTES = 1024 * 1024;
 export const MAX_LINES = 10_000;
@@ -170,14 +210,69 @@ type LineOutcome =
 
 /**
  * Parses the dialog's text: pasted or typed text, or the text an upload was converted into
- * (`readImportFile`). One entry per line.
+ * (`readImportFile`). The format is detected (IMP-011) unless the user chose one (IMP-013): text formats give one entry
+ * per line; TTS tokens and deck codes one code-only entry per token or decoded card (IMP-036, IMP-031).
  */
 export function parseCardText(text: string, options: ParseOptions = {}): ParseResult {
   const upload = options.upload ?? undefined;
   const fromRows = upload?.fileType === 'csv' || upload?.fileType === 'xlsx';
   if (exceedsTextLimit(text)) return inputTooLarge(upload);
   const lines = splitLines(text);
+  const linesRead = countLines(lines);
   const builder = new ResultBuilder();
+  const done = (format: SourceFormat, reason: string, detected = true) =>
+    builder.result(linesRead, format, reason, upload, detected);
+
+  // IMP-013: the user's choice replaces detection.
+  const forced = options.format ?? null;
+  if (forced) {
+    const reason = `you chose ${FORMAT_LABELS[forced]}`;
+    if (forced === 'tts') parseTtsTokens(lines, builder, true);
+    else if (forced === 'piltover-code') parseDeckCodes(codeLines(lines), builder, options.deck === true, true);
+    else parseTextLines(lines, fromRows, builder);
+    return done(forced, reason, false);
+  }
+
+  // IMP-011 (1): csv by file type only.
+  if (fromRows) {
+    parseTextLines(lines, true, builder);
+    return done('csv', `uploaded file ${upload.fileName}`);
+  }
+  // IMP-011 (2): every non-blank line is one base32 token that decodes (one per line: IMP-015, DECK-012).
+  const codes = codeLines(lines);
+  if (codes.length && codes.every((c) => isBase32Token(c.code) && decodeDeckCode(c.code))) {
+    const version = decodeDeckCode(codes[0].code)?.version;
+    parseDeckCodes(codes, builder, options.deck === true, false);
+    const reason =
+      codes.length === 1
+        ? `the input is a Piltover Archive deck code (version ${version})`
+        : `${codes.length} lines are Piltover Archive deck codes`;
+    return done('piltover-code', reason);
+  }
+  // IMP-011 (3): every word is a TTS token.
+  const words = lines.flatMap((l) => l.split(/\s+/).filter(Boolean));
+  const tts = words.filter((w) => TTS_TOKEN_RE.test(w)).length;
+  if (words.length && tts === words.length) {
+    parseTtsTokens(lines, builder, false);
+    return done('tts', `every word is a Tabletop Simulator token (SET-NUMBER-ART), like ${excerpt(words[0])}`);
+  }
+  // IMP-011 (4), (5).
+  const firstLabel = parseTextLines(lines, false, builder);
+  // IMP-014: a partial match of (2) or (3) reads as plain text, with an info naming the other format.
+  if (!firstLabel && tts > 0 && tts * 2 > words.length) builder.ambiguous('tts');
+  else if (!firstLabel && looksLikeCode(text)) builder.ambiguous('piltover-code');
+  if (firstLabel) {
+    return done('riot-text', `found section label ${SECTION_LABELS[firstLabel.section]} on line ${firstLabel.line}`);
+  }
+  return done('plain-text', 'no section labels found');
+}
+
+/** One entry per line (Line grammar); returns the first section label, for IMP-011 (4). */
+function parseTextLines(
+  lines: readonly string[],
+  fromRows: boolean,
+  builder: ResultBuilder,
+): { line: number; section: DeckSection } | null {
   let section: DeckSection | null = null;
   let firstLabel: { line: number; section: DeckSection } | null = null;
 
@@ -201,18 +296,99 @@ export function parseCardText(text: string, options: ParseOptions = {}): ParseRe
     }
     builder.add(lineNo, raw, outcome, section);
   }
+  return firstLabel;
+}
 
-  // IMP-011 steps 1, 4 and 5 (deck codes and TTS tokens are H-047).
-  let format: SourceFormat = 'plain-text';
-  let formatReason = 'no section labels found';
-  if (fromRows) {
-    format = 'csv';
-    formatReason = `uploaded file ${upload.fileName}`;
-  } else if (firstLabel) {
-    format = 'riot-text';
-    formatReason = `found section label ${SECTION_LABELS[firstLabel.section]} on line ${firstLabel.line}`;
+/** IMP-014: one whitespace-free base32 token, long enough to be meant as a code, that did not decode. */
+function looksLikeCode(text: string): boolean {
+  const t = text.trim();
+  return t.length >= 16 && isBase32Token(t);
+}
+
+/** The non-blank lines, trimmed, with their 1-based line numbers. */
+function codeLines(lines: readonly string[]): { line: number; code: string }[] {
+  return lines.map((l, i) => ({ line: i + 1, code: l.trim() })).filter((c) => c.code);
+}
+
+/**
+ * IMP-036…039: every whitespace-separated token is one physical copy (the trailing number is an art number, IMP-036a).
+ * Identical tokens (case ignored) are merged into one entry at the first one's place (IMP-038). With `forced`, a token
+ * that isn't `SET-NUMBER-ART` is `UNPARSEABLE_TOKEN` (IMP-039).
+ */
+function parseTtsTokens(lines: readonly string[], builder: ResultBuilder, forced: boolean): void {
+  const merged = new Map<string, { line: number; token: number; text: string; quantity: number }>();
+  let token = 0;
+  for (const [i, raw] of lines.entries()) {
+    for (const word of raw.split(/\s+/).filter(Boolean)) {
+      const index = token++;
+      if (!ttsPrinting(word)) {
+        if (forced) {
+          builder.issue(i + 1, word, 'UNPARSEABLE_TOKEN', 'error', `${word} isn't a Tabletop Simulator token like OGN-007-1.`, index);
+        }
+        continue;
+      }
+      const key = word.toLowerCase();
+      const seen = merged.get(key);
+      if (seen) seen.quantity++;
+      else merged.set(key, { line: i + 1, token: index, text: word, quantity: 1 });
+    }
   }
-  return builder.result(countLines(lines), format, formatReason, upload);
+  for (const t of merged.values()) {
+    const p = ttsPrinting(t.text);
+    if (!p) continue;
+    const printing: PrintingHint = {
+      setCode: p.setCode,
+      collectorNumber: p.collectorNumber,
+      text: t.text,
+      ...(p.variantUnmapped ? { variantUnmapped: true as const } : {}),
+    };
+    builder.entry({ line: t.line, token: t.token, quantity: t.quantity, name: '', printing, section: null });
+  }
+}
+
+/**
+ * IMP-031…035: each decoded card is a code-only entry of `count` copies at `{line, token: group index}`. The decoded
+ * sideboard is `sideboard`; the main deck and the V6 additional legends are unsectioned (SPEC-006 DECK-039; which
+ * section a V3…V6 group gets is BLOCKED). The chosen champion points at a main-deck card and is not counted again.
+ * A deck import takes one code (DECK-012).
+ */
+function parseDeckCodes(
+  codes: readonly { line: number; code: string }[],
+  builder: ResultBuilder,
+  deck: boolean,
+  forced: boolean,
+): void {
+  if (deck && codes.length > 1) {
+    builder.issue(0, '', 'MULTIPLE_DECKS', 'error', 'Paste one deck at a time.');
+    return;
+  }
+  for (const { line, code } of codes) {
+    const decoded = isBase32Token(code) ? decodeDeckCode(code) : null;
+    if (!decoded) {
+      // IMP-034: only reachable when the user chose the format (detection needs a decode).
+      if (forced) {
+        builder.issue(line, code, 'DECK_CODE_INVALID', 'error', `This deck code can't be read. It needs to be a Piltover Archive code, version 1 to ${MAX_DECK_CODE_VERSION}.`);
+      }
+      continue;
+    }
+    for (const g of decoded.groups) {
+      if (!g.setCode) {
+        // IMP-032: the other groups still import.
+        builder.issue(line, code, 'UNKNOWN_SET_INDEX', 'error', `Card group ${g.index + 1} of this deck code is from a set the app doesn't know yet (set number ${g.setIndex}), so it is left out.`, g.index);
+        continue;
+      }
+      for (const number of g.numbers) {
+        const printing: PrintingHint = {
+          setCode: g.setCode,
+          collectorNumber: `${number}${g.variant}`,
+          text: `${g.setCode}-${number}${g.variant}`,
+          ...(g.variant === 's' ? { altCollectorNumber: `${number}*` } : {}),
+        };
+        const section: DeckSection | null = g.part === 'sideboard' ? 'sideboard' : null;
+        builder.entry({ line, token: g.index, quantity: g.count, name: '', printing, section });
+      }
+    }
+  }
 }
 
 /** An upload converted into text for the dialog's text box (IMP-062). */
@@ -496,20 +672,25 @@ class ResultBuilder {
   add(line: number, raw: string, outcome: LineOutcome, section: DeckSection | null): void {
     if (outcome.kind === 'entry') {
       const { quantity, name, printing } = outcome;
-      this.entries.push({ line, quantity, name, printing, section });
+      this.entry({ line, quantity, name, printing, section });
     } else if (outcome.kind === 'issue') {
       this.issue(line, raw.trim(), outcome.code, outcome.severity, outcome.message);
     }
   }
 
-  issue(
-    line: number,
-    raw: string,
-    code: IssueCode,
-    severity: 'error' | 'warning',
-    message: string,
-  ): void {
-    this.issues.push({ line, raw: excerpt(raw), code, severity, message });
+  /** `inputName` is set from `name`, and absent when there is none (IMP-066). */
+  entry(e: Omit<ParsedEntry, 'inputName'>): void {
+    this.entries.push(e.name ? { ...e, inputName: e.name } : e);
+  }
+
+  issue(line: number, raw: string, code: IssueCode, severity: Severity, message: string, token?: number): void {
+    this.issues.push({ line, raw: excerpt(raw), code, severity, message, ...(token === undefined ? {} : { token }) });
+  }
+
+  /** IMP-014: info `FORMAT_AMBIGUOUS`, naming the format the input partly looks like. */
+  ambiguous(other: SourceFormat): void {
+    const message = `Some of this looks like ${FORMAT_LABELS[other]}, but not all of it, so it was read as plain text.`;
+    this.issue(0, '', 'FORMAT_AMBIGUOUS', 'info', message);
   }
 
   result(
@@ -517,6 +698,7 @@ class ResultBuilder {
     format: SourceFormat,
     formatReason: string,
     upload: UploadInfo | undefined,
+    formatDetected: boolean,
   ): ParseResult {
     const entries = this.entries;
     const issues = this.issues;
@@ -527,7 +709,7 @@ class ResultBuilder {
       distinctNames: new Set(entries.map(entryKey)).size,
       totalCopies: entries.reduce((sum, e) => sum + e.quantity, 0),
     };
-    return { entries, issues, format, formatReason, ...(upload ? { upload } : {}), summary };
+    return { entries, issues, format, formatDetected, formatReason, ...(upload ? { upload } : {}), summary };
   }
 }
 
@@ -569,6 +751,7 @@ function inputTooLarge(upload: UploadInfo | undefined): ParseResult {
     entries: [],
     issues,
     format: upload && upload.fileType !== 'txt' ? 'csv' : 'plain-text',
+    formatDetected: true,
     formatReason: 'input too large to read',
     ...(upload ? { upload } : {}),
     summary: { linesRead: 0, entriesParsed: 0, errors: 1, distinctNames: 0, totalCopies: 0 },

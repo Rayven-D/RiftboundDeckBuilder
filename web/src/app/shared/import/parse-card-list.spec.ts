@@ -137,7 +137,7 @@ describe('quantity forms (IMP-019, IMP-020)', () => {
     const r = parseCardText(line);
     expect(r.issues).toEqual([]);
     expect(r.entries).toEqual([
-      { line: 1, quantity, name: 'Lightning Rush', printing: null, section: null },
+      { line: 1, quantity, name: 'Lightning Rush', inputName: 'Lightning Rush', printing: null, section: null },
     ]);
   });
 
@@ -230,7 +230,7 @@ describe('printing codes (IMP-064, IMP-065, IMP-066)', () => {
     const r = parseCardText(line);
     expect(r.issues).toEqual([]);
     expect(r.entries).toEqual([
-      { line: 1, quantity, name, printing: { setCode, collectorNumber, text }, section: null },
+      { line: 1, quantity, name, ...(name ? { inputName: name } : {}), printing: { setCode, collectorNumber, text }, section: null },
     ]);
   });
 

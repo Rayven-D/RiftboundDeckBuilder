@@ -1030,10 +1030,40 @@ reminder text Riot prints in the card `text` only (never `altText` / `watcherTex
   KW-055). Hosts: the Collection `CardDialog` and the Wishlist details (KW-057), each with its own "Keywords" heading
   shown only when there are rows (KW-053).
 
+## Shared import parser: formats, override, per-line resolution (SPEC-003 IMP-011…016, IMP-031…039, IMP-066…070; H-047, H-057)
+Not an endpoint. Pure, no catalog in the parser.
+- `parseCardText(text, { upload?, format?, deck? })` → `ParseResult { entries, issues, format, formatDetected, formatReason, upload?, summary }`.
+  IMP-011 order: `csv` (upload type) → `piltover-code` (every non-blank line one base32 token that decodes) → `tts` (every
+  word `^[A-Za-z]{2,4}-\d{1,3}[a-z]?-\d+$`) → `riot-text` (a section label) → `plain-text`. `format` set = the user's
+  choice (IMP-013): `formatDetected: false`, reason "you chose <FORMAT_LABELS[f]>". `deck: true` = SPEC-006 (DECK-012: more
+  than one code → input-level `MULTIPLE_DECKS`, no entries). IMP-014: info `FORMAT_AMBIGUOUS` (severity `'info'`, line 0;
+  not counted in `summary.errors`) when more than half of the words are TTS tokens, or one base32 word of 16+ letters
+  doesn't decode.
+- `ParsedEntry` adds `inputName?` (absent for a code-only line, TTS token or deck-code card; `name` stays, `''` there) and
+  `token?` (IMP-035/037). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033) and
+  `variantUnmapped?: true` (TTS art 3+ / art >1 on a lettered number, IMP-036a). `ParseIssue` adds `token?`; new codes
+  `UNPARSEABLE_TOKEN` (forced tts), `UNKNOWN_SET_INDEX` (error per card group, others import), `DECK_CODE_INVALID`
+  (forced piltover-code), `MULTIPLE_DECKS`, `FORMAT_AMBIGUOUS`.
+- TTS (`import-formats.ts` `ttsPrinting`): one copy per token; identical tokens (case ignored) merge into one entry at the
+  first token (IMP-038); art 1 = number as written, art 2 on a plain number = suffix hint `a`.
+- Deck codes (`import-formats.ts` `decodeDeckCode(code) → { version, groups[{ index, part: main|sideboard|legends, count,
+  setIndex, setCode|null, variant, numbers }], chosenChampion } | null`): the npm 1.5.0 layout (V1…V6), strict (no bytes
+  left over). Each card → code-only entry `SET-NUMBERletter`, quantity = group count, `token` = group index; sideboard →
+  section `sideboard`, main and V6 legends → unsectioned (DECK-039); the chosen champion is not counted (it points at a
+  main-deck card).
+- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling, forced `VARIANT_UNMAPPED`);
+  `ReviewLine` adds `code?` and `token?`; `ResolvedCollectionImport.lines: ResolvedLine[]` = SPEC-003 `ParsedLine` after
+  resolution `{ line, token?, quantity, inputName?, printing (null after the exact-name guard), status: resolved |
+  needs-review | error, resolved?: { cardKey, displayName, printingId?, method: exact | article | legend | printing,
+  confidence: 1 }, issues: { code, severity }[] }`; `resolvedExact` / `needsReview` counts.
+- Deck Import (`deck-import.ts`): `VARIANT_UNMAPPED` note (`noteKind: 'variantUnmapped'`, does not block);
+  `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
+  `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
+
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →
-  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, catalogVersion }`: names through the
+  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, lines?, resolvedExact?, needsReview?, catalogVersion }`: names through the
   shared name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and
   printing codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
   catalog: `found` with the first printing / `not-found` / `ambiguous` with `choices: { cardKey, printingId }[]`, each

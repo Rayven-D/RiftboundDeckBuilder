@@ -181,6 +181,11 @@
       color: var(--color-warning);
     }
 
+    // IMP-014 FORMAT_AMBIGUOUS: information, not a problem.
+    &.info > app-icon {
+      color: var(--color-text-muted);
+    }
+
     &.more {
       color: var(--color-text-muted);
     }

@@ -158,7 +158,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
 
   it('AC 8 / IMP-030: an unknown card is left out with no suggestions; the other lines still resolve', () => {
     const r = resolve('1 Gust\n2 Hextech Ray\n3 Lightning Rush\n2 Totally Fake Card');
-    expect(r.leftOut).toEqual([{ line: 4, message: 'No card named "Totally Fake Card" in the card data.' }]);
+    expect(r.leftOut).toEqual([{ line: 4, message: 'No card named "Totally Fake Card" in the card data.', code: 'UNKNOWN_CARD' }]);
     expect(r.toPick).toEqual([]);
     expect(r.copies).toBe(6);
   });
@@ -205,7 +205,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } } });
     expect(r.toPick).toEqual([]);
     expect(r.notes).toEqual([
-      { line: 1, message: `RAD 001/167 is Lightning Rush; "Lightnig Rush" isn't a card name, so the code was used.` },
+      { line: 1, message: `RAD 001/167 is Lightning Rush; "Lightnig Rush" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' },
     ]);
   });
 

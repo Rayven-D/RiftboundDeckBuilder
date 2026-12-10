@@ -409,3 +409,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-099 | riftbound-researcher | sonnet | PASS | try 1 | — | — |
 | 2026-12-10 | H-641 | spec-writer | sonnet | FAIL | try 1 | docs, spec-drift | L-001, L-014 |
 | 2026-12-10 | H-641 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-014 |
+| 2026-12-10 | H-057 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-10 | H-047 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
