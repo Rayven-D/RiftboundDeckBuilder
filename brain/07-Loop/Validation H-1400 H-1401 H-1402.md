@@ -17,3 +17,10 @@ tags: [loop, validation]
 ## Notes
 - The chip sits over the left end of the card's printed name at the top left (visible in the Collection and Deck detail screenshots); COLL-131 (f) asked the builder to confirm this on a real image and no build note records it (the builder's screenshots are styleguide-only).
 - On the real snapshot every `variant.kind` is `unknown` until H-020, so live data shows no chips yet (as the spec says).
+
+## Retry 1
+2026-12-09 · H-1400, H-1401, H-1402, H-1410, H-1411 · **PASS** (retry 1) · checks run: L-001 (scripted scan of every live spec's Depends-on and `pins:` lines, wrapped lines joined, wikilink-name and SPEC-ID pins, prose "pinned at", Spec Index cells, for SPEC-005 0.38, SPEC-007 0.30, SPEC-015 0.4.6, SPEC-016 0.2.5), L-014, L-011 over-claim check, L-019 (parentheses balanced on every edited Depends-on line), COPY-076 text check; V-008 skipped for H-1401 (no `web/` change since try 1) · failures: none
+- **L-001:** every current pin is at the new version, including Accounts and Sync (SPEC-005 v0.38, SPEC-007 v0.30) and Wishlist ("pinned at 0.38 above"); Spec Index cells current. Remaining older numbers are changelog history lines and the superseded Shared Cards and Lock-in spec (not in force; note only).
+- **L-014:** COPY-076 now has no deck band on Collection tiles, the accessible name keeps ", n in deck" (default, proposed), friend and Home band kept (Open question 21, default, proposed); matches COLL-115. SPEC-005 OWN-164 and SPEC-016 WISH-005 cite COLL-131.
+- **Over-claim:** SIG purple, AA blue, ON green and the Collection band removal are RJ's; place, size, other kinds, friend / Home band and accessible names are default, proposed.
+- **Note (carried from try 1):** the chip over the left end of the card's printed name (COLL-131 (f)) still has no real-image confirmation; not a failure.
