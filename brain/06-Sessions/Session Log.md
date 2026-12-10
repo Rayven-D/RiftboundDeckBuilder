@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-09: First UI sweep, Wishlist (`/ui-sweep wishlist`, `loop/ui-sweep-2026-12-09`)
+
+- Run 1 tested the main checkout's stale `dev` (0a9bd54, 153 commits behind) and was redone; the skill now sweeps `origin/dev` in its own worktree. Run 2 on 758debd at 1440 and 390, both themes, reduced motion: 0 P1, 8 P2, 9 P3; of run 1's 16 findings 1 fixed, 4 changed, 10 still there. Rows H-1049 to H-1057. Report [[Sweep 2026-12-09-2]].
+
 ## 2026-12-09: UI sweep skill (RJ asked)
 
 - New `/ui-sweep` skill (`.claude/skills/ui-sweep/`: SKILL, checks, setup) and `ui-tester` agent (no code): a manual full UI test at 1440 and 390 wide, every page, element and scenario, both themes, on the emulators with throwaway accounts A (Large), B (Small), C (empty). Area by area, one browser; findings become board rows. Inventory: [[Coverage]] in `brain/07-Loop/UI Sweep/` (built by the first run). Servers: `ui-sweep-emulators`, `ui-sweep-web` (port 4330) in `.claude/launch.json`. Not run yet.
