@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.68
+version: 1.69
 ---
 # API Contracts
 
@@ -442,7 +442,7 @@ Part a below states the delivery; the field model is SPEC-001 0.6 (0.5 from **H-
 - **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
   (CARD-005). The snapshot keeps the relative urls in `Printing.media` (`cardImage`, `illustration`); `art.thumbnailUrl` = `art.fullUrl` =
   media base + `media.cardImage` (the full printed card, CARD-056, RJ 2026-12-09) and `art.illustrationUrl` = media base + `media.illustration`
-  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base:** `https://map.rgpub.io/public/riftbound/latest/`
+  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base (0.6.7):** `https://map.rgpub.io/public/riftbound/<data.version>/` (bare `source.apiVersion`, today `1.5.21`; `RIOT_MEDIA_BASE_URL` overrides, empty = no addresses)
   (SPEC-001 0.6; [[Riot Content API Live Shape]] L28: named by RJ 2026-12-09, checked by GETs, not in Riot's docs), a committed default in the
   ingest, so `data/cards.json` builds the same without `.env`; `RIOT_MEDIA_BASE_URL` overrides it, and an empty value writes no image URLs
   (every `art.*Url` and `source.mediaBaseUrl` `null`, the missing-image placeholder). The base used is `source.mediaBaseUrl`. The browser loads
@@ -1709,6 +1709,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
 - v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
   `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
+- v1.69 (2026-12-10, H-1132, SPEC-001 0.6.7): no endpoint change. The default media base is pinned to the payload's `data.version` (`.../riftbound/1.5.21/`), not `latest/`; `source.mediaBaseUrl` and every `art.*Url` use it, `catalogVersion` unchanged. `RIOT_MEDIA_BASE_URL` still wins.
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").

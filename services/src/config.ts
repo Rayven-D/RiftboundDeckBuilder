@@ -29,10 +29,10 @@ export interface Config {
   riotApiKey: Secret | null;
   riotRegion: RiotRegion;
   /**
-   * RIOT_MEDIA_BASE_URL (SPEC-001 CARD-055): base for the relative `media[].url`. Unset = DEFAULT_MEDIA_BASE_URL;
-   * set to an empty value = null (no image URLs).
+   * RIOT_MEDIA_BASE_URL (SPEC-001 CARD-055): base for the relative `media[].url`. Unset = undefined (the ingest builds
+   * defaultMediaBaseUrl(data.version), CARD-055, 0.6.7); set to an empty value = null (no image URLs).
    */
-  riotMediaBaseUrl: string | null;
+  riotMediaBaseUrl: string | null | undefined;
   port: number;
   dataDir: string;
   nodeEnv: string;
@@ -44,7 +44,6 @@ const REGIONS: readonly RiotRegion[] = ['AMERICAS', 'ASIA', 'EUROPE'];
 export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DEFAULT_DATA_DIR = path.join(PROJECT_ROOT, 'data');
 /** Riot's public media host for riftbound-content-v1 `media[].url` (RJ, 2026-12-09; CARD-055). */
-export const DEFAULT_MEDIA_BASE_URL = 'https://map.rgpub.io/public/riftbound/latest/';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const region = (env['RIOT_REGION'] ?? 'AMERICAS').trim().toUpperCase();
@@ -59,7 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const key = env['RIOT_API_KEY']?.trim() ?? '';
   const dataDir = env['DATA_DIR']?.trim();
   // Unset → the default host; an explicit empty value turns image URLs off.
-  const mediaBase = env['RIOT_MEDIA_BASE_URL'] === undefined ? DEFAULT_MEDIA_BASE_URL : env['RIOT_MEDIA_BASE_URL'].trim();
+  const mediaBase = env['RIOT_MEDIA_BASE_URL']?.trim(); // undefined = unset
   return {
     riotApiKey: key === '' ? null : new Secret(key),
     riotRegion: region as RiotRegion,

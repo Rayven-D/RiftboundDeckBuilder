@@ -32,7 +32,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.6 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`; set order, identity and Legend names wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.6.7 `review` | CARD-058 one display mapping (Riot tags capitalised); live Riot payload shape; card images from `map.rgpub.io`, base pinned to `data.version` (H-1131); set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.23.1 `review` | Add menu paths and a built list committed as an Add (IMP-082, RJ 2026-12-09: "Build a list first"); owned-cards import; "Fill your decks?" step before an import that can fill short decks (IMP-081); "Card Inbox" for loose cards; CSV export round-trips per printing |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |

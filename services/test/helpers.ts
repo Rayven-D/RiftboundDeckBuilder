@@ -17,7 +17,7 @@ export const RULES: VariantRulesFile = parseVariantRules(JSON.parse(readFileSync
 export const FIXED_NOW = '2026-12-08T12:00:00.000Z';
 
 export function opts(over: Partial<NormalizeOptions> = {}): NormalizeOptions {
-  return { region: 'AMERICAS', fetchedAt: FIXED_NOW, variantRules: RULES, previous: null, ...over };
+  return { region: 'AMERICAS', fetchedAt: FIXED_NOW, variantRules: RULES, previous: null, mediaBaseUrl: null, ...over }; // null = no media base (tests that want the default pass undefined)
 }
 
 /** The cards of a fixture-shaped response, set by set (for tests that edit the raw payload). */

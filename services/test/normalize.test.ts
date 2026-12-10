@@ -171,7 +171,7 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
       if (!p) throw new Error(`no printing ${id}`);
       return p;
     };
-    const base = 'https://map.rgpub.io/public/riftbound/latest/';
+    const base = `https://map.rgpub.io/public/riftbound/${def.source.apiVersion}/`;
     expect(def.source.mediaBaseUrl).toBe(base);
     expect(at(def, 'OGN-205a/298').art.fullUrl).toBe(`${base}media/en/ogn205a298card_image_mockup.png`);
     expect(at(def, 'OGN-205a/298').art.thumbnailUrl).toBe(at(def, 'OGN-205a/298').art.fullUrl);
@@ -191,6 +191,23 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     const off = normalize(fixture(), { mediaBaseUrl: loadConfig({ RIOT_MEDIA_BASE_URL: '' }).riotMediaBaseUrl }).snapshot;
     expect(off.source.mediaBaseUrl).toBeNull();
     expect(off.printings.every((x) => x.art.fullUrl === null && x.art.thumbnailUrl === null && x.art.illustrationUrl === null)).toBe(true);
+  });
+
+  it('AC15 CARD-055: with no override the media base is pinned to data.version (1.5.21, 1.5.22); an override still wins; two runs agree', () => {
+    const withVersion = (v: string): Record<string, unknown> => {
+      const raw = fixture();
+      (raw['data'] as Record<string, unknown>)['version'] = v;
+      return raw;
+    };
+    const art = (r: Record<string, unknown>, over: Partial<Parameters<typeof normalize>[1]> = {}) =>
+      normalize(r, { mediaBaseUrl: loadConfig({}).riotMediaBaseUrl, ...over }).snapshot.printings.find((x) => x.printingId === 'OGN-205a/298')?.art.fullUrl;
+    expect(art(withVersion('1.5.21'))).toBe('https://map.rgpub.io/public/riftbound/1.5.21/media/en/ogn205a298card_image_mockup.png');
+    expect(art(withVersion('1.5.22'))).toBe('https://map.rgpub.io/public/riftbound/1.5.22/media/en/ogn205a298card_image_mockup.png');
+    expect(art(withVersion('1.5.22'), { mediaBaseUrl: 'https://example.test/' })).toBe('https://example.test/media/en/ogn205a298card_image_mockup.png');
+    const a = normalize(withVersion('1.5.21'), { mediaBaseUrl: undefined }).snapshot;
+    const b = normalize(withVersion('1.5.21'), { mediaBaseUrl: undefined }).snapshot;
+    expect(a).toEqual(b);
+    expect(a.catalogVersion).toBe(normalize(withVersion('1.5.22'), { mediaBaseUrl: undefined }).snapshot.catalogVersion);
   });
 
   it('CARD-055: the image URL is base + media url joined with exactly one slash', () => {

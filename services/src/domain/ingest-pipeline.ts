@@ -22,7 +22,7 @@ export interface IngestOptions {
   store: SnapshotStore;
   region: RiotRegion;
   /** RIOT_MEDIA_BASE_URL (CARD-055); null while unknown. */
-  mediaBaseUrl?: string | null;
+  mediaBaseUrl?: string | null; // undefined = default for data.version
   now?: () => Date;
 }
 
@@ -49,7 +49,7 @@ export async function ingest(source: ContentSource, opts: IngestOptions): Promis
       fetchedAt,
       variantRules: await opts.store.readVariantRules(),
       previous,
-      mediaBaseUrl: opts.mediaBaseUrl ?? null,
+      mediaBaseUrl: opts.mediaBaseUrl,
     });
   } catch (e) {
     if (!source.isLocalFile) await opts.store.writeRaw(rawFileName(`failed-${fetchedAt}`), body);
@@ -75,7 +75,7 @@ export async function rederive(store: SnapshotStore, opts: { mediaBaseUrl?: stri
     fetchedAt: current.fetchedAt,
     variantRules: await store.readVariantRules(),
     previous: current,
-    mediaBaseUrl: opts.mediaBaseUrl ?? null,
+    mediaBaseUrl: opts.mediaBaseUrl,
   });
   await store.writeSnapshot(result.snapshot, result.report);
   return { ...result, rawFile: fileName };

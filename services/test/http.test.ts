@@ -31,7 +31,7 @@ describe('HTTP API v1', () => {
     dir = await mkdtemp(path.join(tmpdir(), 'rb-http-'));
     emptyDir = await mkdtemp(path.join(tmpdir(), 'rb-http-empty-'));
     await writeFile(path.join(dir, 'variant-rules.json'), await readFile(VARIANT_RULES_PATH, 'utf8'));
-    await ingest({ description: 'fixture', fetchContents: () => Promise.resolve(FIXTURE_TEXT) }, { store: new FileSnapshotStore(dir), region: 'AMERICAS' });
+    await ingest({ description: 'fixture', fetchContents: () => Promise.resolve(FIXTURE_TEXT) }, { store: new FileSnapshotStore(dir), region: 'AMERICAS', mediaBaseUrl: null });
     api = await start(dir);
     empty = await start(emptyDir);
   });

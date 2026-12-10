@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DATA_DIR, DEFAULT_MEDIA_BASE_URL, loadConfig } from '../src/config.ts';
+import { DEFAULT_DATA_DIR, loadConfig } from '../src/config.ts';
 
 // Built at runtime so the repo never contains the key prefix literally (V-012).
 const KEY_PREFIX = ['RGAPI', ''].join('-');
@@ -19,8 +19,7 @@ describe('config (env vars only)', () => {
   });
 
   it('CARD-055: RIOT_MEDIA_BASE_URL defaults to the Riot media host; a value overrides it; empty turns images off', () => {
-    expect(DEFAULT_MEDIA_BASE_URL).toBe('https://map.rgpub.io/public/riftbound/latest/');
-    expect(loadConfig({}).riotMediaBaseUrl).toBe(DEFAULT_MEDIA_BASE_URL);
+    expect(loadConfig({}).riotMediaBaseUrl).toBeUndefined(); // unset: the ingest pins the default to data.version
     expect(loadConfig({ RIOT_MEDIA_BASE_URL: ' https://example.test/media-root/ ' }).riotMediaBaseUrl).toBe('https://example.test/media-root/');
     expect(loadConfig({ RIOT_MEDIA_BASE_URL: '' }).riotMediaBaseUrl).toBeNull();
     expect(loadConfig({ RIOT_MEDIA_BASE_URL: '   ' }).riotMediaBaseUrl).toBeNull();

@@ -87,7 +87,7 @@ describe('CardArt', () => {
   });
 
   it('CARD-005/055: the image is a lazy, async-decoded <img> link to the snapshot URL', () => {
-    const url = 'https://map.rgpub.io/public/riftbound/latest/media/en/ogn281298card_image_mockup.png';
+    const url = 'https://map.rgpub.io/public/riftbound/1.5.21/media/en/ogn281298card_image_mockup.png';
     const img = render({ name: "Kai'Sa", imageUrl: url }).querySelector<HTMLImageElement>('img.card-image')!;
     expect(img.getAttribute('src')).toBe(url);
     expect(img.getAttribute('loading')).toBe('lazy');

@@ -389,3 +389,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1129 | spec-writer | sonnet | PASS | try 1 | — | L-001, L-011, L-014 |
 | 2026-12-10 | H-1125 | builder | sonnet | PASS | try 1 | — | L-017 |
 | 2026-12-10 | H-1123 | builder | sonnet | PASS | try 1 | — | L-017 |
+| 2026-12-10 | H-956 | researcher | sonnet | FAIL | try 1 | docs | — |
+| 2026-12-10 | H-1131 | spec-writer | sonnet | FAIL | try 1 | spec-drift, pins | L-001 |
+| 2026-12-10 | H-1132 | builder | sonnet | FAIL | try 1 | traceability | L-007 |
+| 2026-12-10 | H-956 | researcher | sonnet | PASS | try 2 | — | L-001, L-007 |
+| 2026-12-10 | H-1131 | spec-writer | sonnet | PASS | try 2 | — | L-001, L-007 |
+| 2026-12-10 | H-1132 | builder | sonnet | PASS | try 2 | — | L-001, L-007 |
+| 2026-12-10 | H-1133 | researcher | sonnet | PASS | try 1 | — | L-001, L-007 |
+| 2026-12-10 | H-1134 | spec-writer | sonnet | PASS | try 1 | — | L-001, L-007 |
+| 2026-12-10 | H-1135 | builder | sonnet | PASS | try 1 | — | L-001, L-007 |

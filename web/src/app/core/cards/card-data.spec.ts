@@ -80,7 +80,7 @@ describe('CardData and the card snapshot (ADR-0013 decisions 2 and 3, H-942)', (
     if (!view) throw new Error('the committed snapshot holds no cards');
     for (const card of file.cards) expect(view.printings[card.defaultPrintingId]).toBeDefined();
     // CARD-055/056: every printing links its full card face (card_image_mockup) on Riot's media host (RJ 2026-12-09).
-    const base = 'https://map.rgpub.io/public/riftbound/latest/';
+    const base = 'https://map.rgpub.io/public/riftbound/1.5.21/';
     expect(file.source.mediaBaseUrl).toBe(base);
     const linked = file.printings.filter(
       (p) => p.art.fullUrl?.startsWith(`${base}media/`) && p.art.fullUrl.endsWith('card_image_mockup.png') && p.art.thumbnailUrl === p.art.fullUrl,
