@@ -53,13 +53,15 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 
 ## Waiting on RJ
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
-- **Board run 2026-12-10 (all *default, proposed*):** **H-1124** picker singular wording changes RJ-approved text ([[Trades]] Open question 19 (a)); Trades Open question 19 (b) giver-line "<a> of <o> can be sent"; [[Friends and Visibility]] Open question 19 (chip forms).
+- **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms).
 - **Board run 2026-12-10, continued:** [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
-- **H-1030 to H-1032** tag ideas for discussion (bulk tagging, merging, colours). **H-997** questions for Riot (hotlink vs cache, Riot-article decklists, TCGplayer IDs).
+- **Bulk tagging built (H-1144, COLL-027, all *default, proposed* beyond "let's start the bulk tagging now"):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Waiting at lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards: approved, "will implement at a later time").
+- **Rules deployed to production 2026-12-10 (H-683, RJ: "run it"):** the production check of AC 22 still needs a throwaway account or the `projects.test` API; until then production stays `unverified` ([[Accounts and Sync]] SYNC-160 (g)).
+- **Import (H-047, H-057 built):** SPEC-003 ACs 16 and 48 need a real deck code with known contents (the npm library README example decodes; research could accept it); H-1149 needs your input on the format override control in the dialogs; H-1148 spec text.
 - **Add menu (H-1105, specs 0.29 / 0.22 / 0.5, builder H-1106; all *default, proposed* beyond RJ's words):** `.xlsx` in Import (RJ said csv or txt), the menu on desktop too, the empty-state anchoring, the search groups, 99 per line ([[My Collection]] Open question 20, [[Card Search and Filters]] 16, [[Collection Import]] H-1105).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
@@ -69,10 +71,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
 - **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
-- **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet".
+- **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-10-0830 (one PR, brain only):** H-1137 spec text for the Select mode change RJ asked for and H-1136 built (PR #195): SPEC-007 0.33, SPEC-015 0.5; fix row H-1138. Nothing actionable left: H-132 and H-1130 wait on the Tournaments list, the rest on RJ.
+**Board run 2026-12-10-0922 (one PR, code):** RJ's 2026-12-10 answers recorded (H-1141: SEARCH-016 defaults approved, H-1124 closed unbuilt, rules deployed; H-997 archived); H-1140 paste dialog spec text; H-099 rune cards and H-641 no SAMPLE marker in API 1.5.21 (CARD-044); H-057 + H-047 import formats and printing resolution; H-1030 spec → H-1144 bulk tagging built. Next: H-1148, H-1150 (spec text), H-1149 (needs RJ on layout); H-640 waits for a SAMPLE marker.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

@@ -7,6 +7,14 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Board run 2026-12-10-0922, `/board` (one session, one PR; `loop/board-2026-12-10-0922`)
+- Before the run: H-1139 paste dialog as the phone form sheet without Upload file (PR #198, merged by RJ). RJ answered the blockers in chat: "the defaults i accept" (SEARCH-016), "yes to all, but will implement at a later time" (H-1101 to H-1104), "if I approved it, it's approved" (H-1124 closed unbuilt), "run it" (H-683: `main`'s rules deployed to production with `firebase deploy --only firestore:rules`; production AC 22 check still open), "archive this. Not needed anymore" (H-997), "let's start the bulk tagging now" (H-1030; H-1031, H-1032, H-203, H-042 wait at lower priority).
+- Round 1: H-1140 spec text for the paste dialog (Collection Import 0.24, SPEC-005 0.39, My Collection 0.34; fixes H-1142, H-1143; PASS on retry 1). [[Validation H-1140]].
+- Round 2: H-1141 RJ's answers in the specs and H-1030 bulk tagging spec (My Collection 0.35, builder row H-1144; fix H-1145; PASS on retry 1). [[Validation H-1141 H-1030]].
+- Round 3: H-099 rune cards in the live payload (30 basic runes, OGN/RAD alt arts, no foil field) and H-641 (no SAMPLE marker in API 1.5.21, CARD-044, Deck Legality 0.8.10; fixes H-1146, H-1147; PASS on retry 1). [[Validation H-099 H-641]].
+- Round 4: H-057 + H-047 import (Opus). [[Validation H-057 H-047]]. Round 5: H-1144 bulk tagging (Opus), follow-up H-1150. [[Validation H-1144]].
+- One PR into `dev` (code, so RJ merges).
+
 ## 2026-12-10: Builder H-1144, bulk tagging (COLL-027) (`loop/board-2026-12-10-0922`)
 - Select mode's **Tags…** (between Hide and Move to…; `sell` icon button on phones; hidden when `canEditTags()` is false; aria-disabled at n = 0) opens the new `BulkTagsDialog` (`shared/collection/bulk-tags-dialog.ts`): Add / Remove, type-ahead over all tags, chip with "On k of n selected cards.", one `TagStore.save`, exclude-flag confirmation, notice with 6 s Undo, Select mode kept. Pure `bulkTag` / `bulkUndo` / `bulkFlagEffect` / `bulkNotice` in `tag-edit.ts`. On phones Move to… gets 16 px padding so five bar buttons fit one row at 390.
 - Tests: `bulk-tags.spec.ts`, page spec (ACs 54, 70, 84 to 87), `e2e/bulk-tags.e2e.ts` (1440, 390), `tag-editor.e2e.ts` AC 70 updated. Lint, build, 3202 unit tests and the e2e pass.
