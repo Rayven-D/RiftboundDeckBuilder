@@ -97,7 +97,7 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 
 ## Uncertainties
 - Policy silence (fact 2.2) is from a fetch summary of the Riftbound policy page. Re-read the raw page before relying on it.
-- The code line was checked on two Unit cards only (fact 1.8). Legends, Battlefields, Runes and Tokens may place it elsewhere, which matters for the camera guide box.
+- The code line was checked on a Unit and a signed overnumber only (fact 1.8). Legends, Battlefields, Runes and Tokens may place it elsewhere, which matters for the camera guide box.
 - OCR accuracy and download size are unknown (facts 6.4, 6.6); the spike exists to measure them.
 - Third-party app formats and terms are mostly unverified (facts 3.x, 4.x).
 

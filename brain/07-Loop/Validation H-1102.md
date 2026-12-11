@@ -12,3 +12,13 @@ tags: [loop, validation]
 - NOTE: Q1 quote and the words of questions Q6 to Q9 could not be checked against chat text given; only RJ's answers ("Approve (Recommended)", "Import review first", "Torch button" and "Chime mute") match.
 - NOTE: the privacy 0.8 mute sentence was added after RJ's approval and is marked default, proposed only in the changelog line, not at the block itself (SCAN-084 says it too). The notice's status header says 0.8 approved.
 - NOTE: Adding Cards Sources 1.8 says "a Unit and a signed overnumber"; SCAN Definitions and Open question 11 say "two Units". Small, pre-existing wording in Adding Cards Options.
+
+## Retry 2
+
+2026-12-11 · H-1102 (spec stage, f028615) · **PASS** · checks: lessons L-001 (scripted pin scan, joined Depends-on lines, of every live spec for SPEC-003 0.31, SPEC-007 0.41, SPEC-020 0.2, SPEC-010 0.36.1, notice 0.8; only dated history mentions are older; Spec Index cells all 0.36.1), L-003, L-007 (63 SCAN IDs, ranges expanded: 0 missing from the 29 ACs), L-011, L-014 (sign-out and storage rules vs SYNC-091 and SYNC-141 (d): now consistent, mute not cleared, scan list cleared), L-019 (parens balanced); V-009 (wikilinks resolve); SCAN-100 values vs spike (unchanged, match); RJ quotes (unchanged, match).
+- H-1231 fixed: SCAN-044, SCAN-063, SYNC-091, SYNC-141 (d), privacy 0.8 sentence agree; Accounts and Sync 0.36.1 pinned in consumers.
+- H-1232 fixed: My Collection pin is Camera Card Scan 0.2; no live note cites 0.1 as current.
+- H-1233 fixed: ADR-0014 says 0.8 approved by RJ.
+- H-1234 fixed: ACs 21 to 29 name all 18 IDs (written checks, spot-read; each has Given/When/Then).
+- NOTE: [[Adding Cards Options]] line 100 still says "two Unit cards" for fact 1.8 (fact says a Unit and a signed overnumber); not in SPEC-020 any more, trivial.
+- NOTE: SPEC-020 AC 24 names `0GN 03Oa/298` read twice; AC 4's distance 0.6 is consistent.
