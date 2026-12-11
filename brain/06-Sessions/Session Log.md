@@ -9,7 +9,7 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 
 ## 2026-12-10: Release 2026-12-10 (PR #206, merge `29a740b`)
 - Shipped 442 commits: friends and trades, unique usernames, real Riot card data and images, Add menu, collection export import, bulk tagging, foil and promo marks (not shown). Hosting deploy succeeded; /changelog shows 0.0.4 dated December 10, 2026; `origin/dev` kept.
-- RJ merged #206 before the functions deploy; `firebase deploy --only functions,firestore` ran right after (14 functions updated in us-south1, rules and indexes released). Username migration waits on RJ's `gcloud auth application-default login`.
+- RJ merged #206 before the functions deploy; `firebase deploy --only functions,firestore` ran right after (14 functions updated in us-south1, rules and indexes released). No username migration: RJ (verbatim) "Nah I'll just save them myself so we don't have to do the migration" (only his two accounts; re-saving a name writes its `usernames/` claim).
 - riot.txt retired: RJ (verbatim) "We don't have to do riot.txt anymore since we have the API key".
 
 ## 2026-12-10: Release fixes and prep (`loop/board-2026-12-10-release-fixes`)
