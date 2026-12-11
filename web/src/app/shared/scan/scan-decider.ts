@@ -168,6 +168,8 @@ export class ScanDecider {
   /** When the current stretch of sharp frames without a lock began (null = none). */
   private noLockSince: number | null = null;
   private softSince: number | null = null;
+  /** Until this time a missing code or a soft frame is not a gap (the guide box just changed size). */
+  private gapHoldUntil = -Infinity;
   private pauseUntil = 0;
   private lastLockAt = 0;
   /** SCAN-031: the orientation that last locked is tried first. */
@@ -222,6 +224,16 @@ export class ScanDecider {
   }
 
   /** The orientation to read first: the read in progress, else the one that last locked (SCAN-031). */
+  /**
+   * SCAN-028 (H-1229, *default, proposed*): the guide box changed size (the phone tray opened or closed, Brief §1.1),
+   * so the code band moved off the card for a moment. Until `until`, a read with no code or a soft frame does not count
+   * as the card leaving: the card in view is not added again.
+   */
+  holdGaps(until: number): void {
+    this.gapHoldUntil = until;
+    this.softSince = null;
+  }
+
   preferredOrientation(): Orientation {
     for (let i = this.recent.length - 1; i >= 0; i--) {
       const r = this.recent[i].read;
@@ -243,7 +255,7 @@ export class ScanDecider {
     const full = !!p && !read?.snap.partial;
     const c = full && p ? p.printingId : null;
     // No code, or another card: the last one has left the frame.
-    if (!this.lastAdded.has(p?.printingId ?? '')) this.gapSeen = true;
+    if (!this.lastAdded.has(p?.printingId ?? '') && (full || now >= this.gapHoldUntil)) this.gapSeen = true;
     if (full && p && !this.lastAddedName.has(p.name)) this.nameGapSeen = true;
 
     if (this.phase === 'paused') return { kind: 'idle', status: 'paused' };
@@ -286,6 +298,7 @@ export class ScanDecider {
    * 0.8 s: then the card has most likely left the frame (an empty table counts as soft too).
    */
   private handleSoft(now: number): Decision {
+    if (now < this.gapHoldUntil) return { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'steady' };
     this.softSince ??= now;
     if (now - this.softSince >= this.t.softGapMs) {
       this.gapSeen = true;

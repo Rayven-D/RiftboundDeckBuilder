@@ -1,0 +1,525 @@
+/**
+ * H-1229 (SPEC-020 Camera Card Scan 0.2; SPEC-003 IMP-084; SPEC-007 COLL-131 (a), COLL-134 (g); SPEC-010 SYNC-091):
+ * Scan cards in a real browser on the REAL card snapshot (`real-cards.ts`), with a fake rear camera (`fake-camera.ts`:
+ * a canvas stream with a synthetic card drawn inside the guide box) and the REAL self-hosted reader (Tesseract.js,
+ * served from /scan-reader/5.1.1/). Checked at 390 x 844 and 1440 x 900. A real phone camera is RJ's check.
+ */
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
+import type { StoredCollection } from '../src/app/shared/storage/records';
+import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
+import { camState, installFakeCamera, removeCameraApi, showCard, type FakeCamState } from './fake-camera';
+
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const SHOTS = resolve(__dirname, '../../brain/07-Loop');
+const READY = 60_000;
+
+let seed: Seed;
+test.beforeAll(async () => {
+  seed = await buildRealSeed();
+});
+
+const fab = (page: Page) => page.locator('app-page-fab button');
+const pills = (page: Page) => page.getByRole('menuitem');
+const screen = (page: Page) => page.locator('app-scan-screen');
+const pill = (page: Page) => screen(page).locator('.pill');
+const strip = (page: Page) => screen(page).locator('.strip');
+const live = (page: Page) => screen(page).getByRole('status');
+const stored = (page: Page) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as StoredCollection | null, STORAGE_KEYS.collection);
+
+async function open(page: Page, size = DESKTOP, cam: Parameters<typeof installFakeCamera>[1] = {}, motion: 'reduce' | 'no-preference' = 'reduce'): Promise<void> {
+  await blockFirebase(page.context());
+  await installFakeCamera(page, cam);
+  await page.setViewportSize(size);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: motion });
+  await seedStorage(page, seed);
+  await page.goto('/collection');
+  await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+}
+
+async function openScan(page: Page): Promise<void> {
+  await fab(page).click();
+  await pills(page).filter({ hasText: 'Scan cards' }).click();
+  await expect(page.getByRole('dialog', { name: 'Scan cards' })).toBeVisible();
+}
+
+/** SCAN-018: scanning has started (the spinner is gone, the status pill shows; an empty frame is soft, SCAN-029). */
+async function ready(page: Page): Promise<void> {
+  await expect(pill(page)).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: READY });
+  await expect(screen(page).locator('mat-progress-spinner')).toHaveCount(0);
+}
+
+/** The rows' "<name> <code>" text and counts, in order (the tray is opened on phones). */
+async function rows(page: Page): Promise<string[]> {
+  const toggle = screen(page).locator('.toggle');
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  return screen(page)
+    .locator('.row')
+    .evaluateAll((els) => els.map((e) => `${e.querySelector('.row-code')?.textContent?.trim()} x${e.querySelector('.count')?.textContent?.trim()}`));
+}
+
+const box = async (page: Page, sel: string) => (await screen(page).locator(sel).first().boundingBox())!;
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+const DAUGHTER = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
+const KAISA = { code: 'OGN • 039/298', name: ["Kai'Sa", 'SURVIVOR'] };
+
+for (const size of [PHONE, DESKTOP]) {
+  const at = `${size.width}`;
+
+  test.describe(`H-1229 Scan cards at ${at}`, () => {
+    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74 (${at}): four pills with Scan cards last; without navigator.mediaDevices three, no Scan cards`, async ({ page }) => {
+      await open(page, size);
+      await fab(page).click();
+      await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+      for (const p of await pills(page).all()) expect((await p.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      await expect(pills(page).last().locator('app-icon')).toHaveAttribute('aria-hidden', 'true');
+      // SCAN-005: the menu never touches the camera.
+      expect((await camState(page)).constraints).toEqual([]);
+      await page.keyboard.press('Escape');
+
+      const other = await page.context().newPage();
+      await removeCameraApi(other);
+      await other.setViewportSize(size);
+      await other.goto('/collection');
+      await expect(other.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+      await other.locator('app-page-fab button').click();
+      await expect(other.getByRole('menuitem')).toHaveText(['Paste', 'Import', 'Search for a card']);
+      await other.close();
+    });
+
+    test(`SCAN-010 to SCAN-014, SCAN-016, SCAN-018 / SPEC-020 AC 3, AC 21, AC 22, AC 29 (${at}): the full-screen view, rear camera request, warm-up lines, 5:7 guide at 55 %, zoom 2 and continuous focus, the ultra-wide switch, tap to focus, the tray clear of the guide; Escape closes an empty list with every track stopped`, async ({ page }) => {
+      await open(page, size, {
+        label: 'Ultra Wide Camera',
+        devices: [
+          { deviceId: 'uw', kind: 'videoinput', label: 'Ultra Wide Camera', groupId: 'g' },
+          { deviceId: 'main', kind: 'videoinput', label: 'Back Camera', groupId: 'g' },
+        ],
+      });
+      const before = await stored(page);
+      // The reader is held back so the warm-up can be seen (it is cached after the first test).
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((r) => (release = r));
+      await page.route('**/scan-reader/**', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await openScan(page);
+      // SCAN-010: full screen, above the header, sidebar and tab bar; titled; focus inside.
+      // The overlay's box (a desktop window keeps its scrollbar gutter beside it); the screen fills the pane.
+      const overlay = (await page.locator('.cdk-overlay-container').boundingBox())!;
+      await expect.poll(async () => (await screen(page).boundingBox())!).toEqual({ x: 0, y: 0, width: overlay.width, height: size.height });
+      expect(overlay.width).toBeGreaterThanOrEqual(size.width - 16);
+      await expect(screen(page).getByRole('heading', { name: 'Scan cards' })).toBeFocused();
+      // SCAN-018: the spinner ("Loading") with a status line, aria-busy, until ready; no guide meanwhile.
+      await expect(screen(page).locator('mat-progress-spinner')).toHaveAttribute('aria-label', 'Loading');
+      await expect(screen(page).locator('.overlay')).toHaveAttribute('aria-busy', 'true');
+      await expect(screen(page).locator('.loading-text')).toHaveText(/Loading the card reader…|Starting the camera…|Loading the card data…/);
+      await expect(screen(page).locator('.guide')).toHaveCount(0);
+      release();
+      await ready(page);
+      await expect(live(page)).toHaveText(/Ready/);
+      await expect(screen(page).locator('mat-progress-spinner')).toHaveCount(0);
+      // AC 3 / AC 21: the request, then the one silent switch off the ultra-wide lens.
+      const cam = await camState(page);
+      expect(cam.constraints[0]).toMatchObject({ audio: false, video: { facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      expect(cam.constraints.some((c) => JSON.stringify(c).includes('"exact":"main"'))).toBe(true);
+      expect(cam.live).toBe(1);
+      expect(cam.applied).toContainEqual({ advanced: [{ focusMode: 'continuous' }] });
+      expect(cam.applied).toContainEqual({ advanced: [{ zoom: 2 }] });
+      // AC 21: the guide is 5:7, 55 % of the view's height (plus or minus 2 %), centred; the hint under it.
+      const g = await box(page, '.guide');
+      expect(Math.abs(g.width / g.height - 63 / 88)).toBeLessThan(0.01);
+      expect(Math.abs(g.height / size.height - 0.55)).toBeLessThanOrEqual(0.02);
+      const stage = await box(page, '.stage');
+      expect(Math.abs(g.x + g.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(16);
+      await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+      // AC 29 / SCAN-016: the tray (or panel) never overlaps the guide; no control inside the box.
+      expect(overlaps(g, await box(page, '.tray'))).toBe(false);
+      for (const b of await screen(page).locator('.bar button').all()) expect(overlaps(g, (await b.boundingBox())!)).toBe(false);
+      // SCAN-019: the chime button (icon only, pressed = on); no torch without the capability.
+      const chime = screen(page).getByRole('button', { name: 'Chime' });
+      await expect(chime).toHaveAttribute('aria-pressed', 'true');
+      await expect(chime).toHaveText('');
+      await expect(screen(page).getByRole('button', { name: 'Torch' })).toHaveCount(0);
+      // AC 21: a tap at 30 % across and 40 % down sends a single-shot focus there and shows the ring.
+      const vid = await box(page, 'video');
+      await page.mouse.click(vid.x + vid.width * 0.3, vid.y + vid.height * 0.4);
+      await expect(screen(page).locator('.ring')).toBeVisible();
+      await expect.poll(async () => JSON.stringify((await camState(page)).applied)).toContain('single-shot');
+      await expect(screen(page).locator('.ring')).toHaveCount(0, { timeout: 3000 });
+      // AC 18: no testing tools anywhere on the screen.
+      for (const s of ['Settings', 'Export', 'Wrong', 'Sharpness', 'Raw']) await expect(screen(page).getByText(s, { exact: false })).toHaveCount(0);
+      await screen(page).locator('.title').focus();
+      await page.screenshot({ path: `${SHOTS}/H-1229-scan-ready-${at}.png` });
+      // AC 3: Escape on an empty list closes at once; every track stopped; focus on the button; nothing written.
+      await page.keyboard.press('Escape');
+      await expect(screen(page)).toHaveCount(0);
+      expect((await camState(page)).live).toBe(0);
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(fab(page)).toBeFocused();
+      expect(await stored(page)).toEqual(before);
+    });
+
+    test(`SCAN-020 to SCAN-022, SCAN-028, SCAN-030, SCAN-040 to SCAN-043, SCAN-091 / SPEC-020 AC 10, AC 17 (${at}): a lock shows the card, buzzes 80 ms, plays the bright triad once, lists x1 and counts down; the same card stays x1; after a swap it is x2`, async ({ page }) => {
+      await open(page, size);
+      await openScan(page);
+      await ready(page);
+      await showCard(page, DAUGHTER);
+      await expect(strip(page)).toBeVisible({ timeout: 30_000 });
+      await expect(strip(page).locator('.strip-name')).toHaveText('Daughter of the Void');
+      await expect(strip(page).locator('.strip-code')).toHaveText('OGN-247/298');
+      await expect(strip(page).locator('.added-chip')).toHaveText('Added');
+      await expect(strip(page).locator('app-card-art img').first()).toHaveAttribute('src', /map\.rgpub\.io/);
+      await expect(pill(page)).toHaveText(/^Next card in \d\.\d s$/);
+      await expect(screen(page).locator('.guide--locked')).toHaveCount(1);
+      await expect(live(page)).toHaveText('Added Daughter of the Void, OGN-247/298. Now 1.');
+      let cam: FakeCamState = await camState(page);
+      expect(cam.vibrate).toEqual([80]);
+      // SCAN-042 (RJ 2026-12-11): a confident lock plays the bright triad.
+      expect(cam.oscillators).toBe(3);
+      expect(cam.notes).toEqual([1047, 1319, 1568]);
+      await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
+      // The same card through the pause and after it: still x1, the status says it is still in view.
+      await expect(pill(page)).toHaveText('Already added. Show the next card.', { timeout: 10_000 });
+      await expect(live(page)).toHaveText(/Next card/);
+      await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
+      // A swap: the frame is soft for over 0.8 s, then the card again.
+      await showCard(page, null);
+      await expect(pill(page)).toHaveText('Hold the card steady');
+      await page.waitForTimeout(1200);
+      await showCard(page, DAUGHTER);
+      await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 30_000 });
+      await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x2']);
+      cam = await camState(page);
+      expect(cam.vibrate).toEqual([80, 80]);
+      expect(cam.oscillators).toBe(6);
+      // The video was never stopped.
+      expect(cam.stopped).toBe(0);
+      expect(cam.live).toBe(1);
+    });
+  });
+}
+
+test.describe('H-1229 Scan cards: the rest (one size each)', () => {
+  test('SCAN-018 / SPEC-020 AC 19, AC 22 (1440): a slow reader: spinner and "Loading the card reader…" over the dimmed preview, Close works, no lock, card view, list line or picker while it loads; then scanning starts and the next read locks', async ({ page }) => {
+    await open(page, DESKTOP, { card: DAUGHTER });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/scan-reader/**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openScan(page);
+    await expect(screen(page).locator('.loading-text')).toHaveText('Loading the card reader…', { timeout: 15_000 });
+    await expect(screen(page).locator('.overlay--preview')).toBeVisible();
+    await expect(live(page)).toHaveText(/Loading the card reader…/);
+    await expect(screen(page).locator('.guide')).toHaveCount(0);
+    await expect(pill(page)).toHaveCount(0);
+    await page.waitForTimeout(6000);
+    await expect(strip(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toHaveCount(0);
+    await expect(screen(page).locator('.row')).toHaveCount(0);
+    await expect(screen(page).locator('.panel-totals')).toHaveText('No cards yet');
+    // Close works during the warm-up (shown here by focus, pressed in the next test).
+    await expect(screen(page).getByRole('button', { name: 'Close' })).toBeEnabled();
+    release();
+    await expect(screen(page).locator('.row')).toHaveCount(1, { timeout: READY });
+    await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
+  });
+
+  test('SCAN-073 / SPEC-020 AC 15, AC 19, AC 26 (390): the reader files fail: "The card reader couldn\'t load…" with Search for a card and Try again; focus on the message; Close works', async ({ page }) => {
+    await open(page, PHONE);
+    await page.route('**/scan-reader/**', (route) => route.abort());
+    await openScan(page);
+    const msg = screen(page).locator('.error-message');
+    await expect(msg).toHaveText("The card reader couldn't load. Check your connection and try again.", { timeout: 30_000 });
+    await expect(msg).toBeFocused();
+    await expect(screen(page).getByRole('button', { name: 'Search for a card' })).toBeVisible();
+    await expect(screen(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(live(page)).toHaveText(/The card reader couldn't load/);
+    await page.screenshot({ path: `${SHOTS}/H-1229-reader-error-390.png` });
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    await expect(screen(page)).toHaveCount(0);
+  });
+
+  test('SCAN-070 to SCAN-072 / SPEC-020 AC 15 (390): denied, no usable camera, and an unanswered prompt', async ({ page }) => {
+    await open(page, PHONE, { fail: 'NotAllowedError' });
+    await openScan(page);
+    const msg = screen(page).locator('.error-message');
+    await expect(msg).toHaveText('Camera access was denied. Allow the camera for this site in your browser settings, then try again.');
+    await expect(msg).toBeFocused();
+    await expect(screen(page).locator('.error-icon')).toBeVisible();
+    // Try again with another failure: no usable camera.
+    await page.evaluate(() => ((window as unknown as { __cam: { fail: string } }).__cam.fail = 'NotFoundError'));
+    await screen(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(msg).toHaveText('No usable camera was found, or another app is using it.');
+    // Search for a card closes the scanner and opens the SEARCH-065 search.
+    await screen(page).getByRole('button', { name: 'Search for a card' }).click();
+    await expect(screen(page)).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('SCAN-072 / SPEC-020 AC 15 (1440): no answer for 10 s shows "Still waiting for the camera…"', async ({ page }) => {
+    await open(page, DESKTOP, { hang: true });
+    await openScan(page);
+    await expect(screen(page).locator('.waiting-text')).toHaveText(
+      'Still waiting for the camera. Allow camera access in the prompt or in your browser settings.',
+      { timeout: 15_000 },
+    );
+    await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…');
+  });
+
+  test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
+    await open(page, PHONE);
+    await openScan(page);
+    await ready(page);
+    await showCard(page, { code: null, name: ['Jinx', 'DEMOLITIONIST'] });
+    const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await expect(picker.locator('.reason')).toHaveText("Read by name only (the code wasn't readable). Tap the right printing.");
+    await expect(picker).toHaveAttribute('aria-describedby', 'scan-picker-reason');
+    const best = picker.locator('.opt-best');
+    await expect(best).toBeFocused();
+    await expect(best).toHaveAttribute('aria-label', /^Jinx, Demolitionist, OGN-030.*, best guess$/);
+    expect(await picker.locator('.grid .opt').count()).toBeLessThanOrEqual(9);
+    // SCAN-042 (RJ 2026-12-11): the picker opening plays the two-note; nothing is on the list yet, no buzz.
+    expect((await camState(page)).notes).toEqual([880, 1320]);
+    expect((await camState(page)).vibrate).toEqual([]);
+    // Arrow keys move between the options; Skip and None of these are 48 px.
+    await page.keyboard.press('ArrowDown');
+    await expect(picker.locator('.grid .opt').first()).toBeFocused();
+    expect((await picker.getByRole('button', { name: 'Skip' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await picker.getByRole('button', { name: 'None of these' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: `${SHOTS}/H-1229-picker-390.png` });
+    await picker.getByRole('button', { name: 'None of these' }).click();
+    const field = picker.getByLabel('Card name or code');
+    await expect(field).toBeFocused();
+    await field.fill('ogn 30a');
+    const hit = picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art' });
+    await expect(hit).toBeVisible();
+    await hit.click();
+    await expect(picker).toHaveCount(0);
+    await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030a/298 Alt Art');
+    const cam = await camState(page);
+    // One buzz for the card added; no second sound after the choice (the two-note played when the picker opened).
+    expect(cam.notes).toEqual([880, 1320]);
+    expect(cam.vibrate).toEqual([80]);
+    await expect.poll(() => rows(page)).toEqual(['OGN-030a/298 Alt Art x1']);
+  });
+
+  test('SCAN-031 / SPEC-020 AC 24 (1440): a Battlefield held portrait, turned clockwise and then counter-clockwise, locks both ways with no orientation control', async ({ page }) => {
+    await open(page, DESKTOP);
+    await openScan(page);
+    await ready(page);
+    const altar = { code: 'OGN • 275/298', name: ['Altar to Unity'] };
+    await showCard(page, { ...altar, turn: 'cw' });
+    await expect(strip(page).locator('.strip-code')).toHaveText('OGN-275/298', { timeout: 40_000 });
+    await expect(screen(page).getByText(/portrait|landscape/i)).toHaveCount(0);
+    await showCard(page, null);
+    await page.waitForTimeout(4500);
+    await showCard(page, { ...altar, turn: 'ccw' });
+    await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 40_000 });
+  });
+
+  test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
+    await open(page, PHONE);
+    const before = await stored(page);
+    await page.evaluate(() =>
+      sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 2 }, { p: 'OGN-265/298', n: 1 }] })),
+    );
+    await openScan(page);
+    await expect(screen(page).locator('.toggle')).toContainText('3 copies of 2 cards', { timeout: READY });
+    await screen(page).locator('.toggle').click();
+    await expect(screen(page).locator('.toggle')).toHaveAttribute('aria-expanded', 'true');
+    const jinx = screen(page).locator('.row').first();
+    await expect(jinx.locator('.row-change')).toHaveAttribute('aria-label', 'Change printing of Jinx, Demolitionist');
+    await jinx.getByRole('button', { name: 'One more Jinx, Demolitionist' }).click();
+    await expect(jinx.locator('.count')).toHaveText('3');
+    await jinx.getByRole('button', { name: 'One fewer Jinx, Demolitionist' }).click();
+    await jinx.getByRole('button', { name: 'One fewer Jinx, Demolitionist' }).click();
+    await expect(jinx.locator('.count')).toHaveText('1');
+    await expect(jinx.getByRole('button', { name: 'One fewer Jinx, Demolitionist' })).toHaveAttribute('aria-disabled', 'true');
+    for (const b of await jinx.locator('button').all()) {
+      const r = (await b.boundingBox())!;
+      expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+    }
+    // Change printing: the Jinx row moves to OGN-030/298.
+    await jinx.locator('.row-change').click();
+    const change = page.getByRole('dialog', { name: 'Change printing' });
+    await expect(change.locator('.opt-best app-meta-chip')).toHaveText('On your list');
+    await change.getByRole('button', { name: /^Jinx, Demolitionist, OGN-030\/298/ }).click();
+    await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
+    // Remove: announced, focus to the next row.
+    await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
+    await expect(live(page)).toHaveText(/Removed Jinx, Demolitionist\./);
+    await expect(screen(page).locator('.row-change').first()).toBeFocused();
+    await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
+    // Close asks.
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm.locator('h2')).toHaveText('Discard your list?');
+    await expect(confirm.getByText("1 copy of 1 card won't be added.")).toBeVisible();
+    await expect(confirm.getByRole('button', { name: 'Keep adding' })).toBeFocused();
+    await confirm.getByRole('button', { name: 'Keep adding' }).click();
+    await expect(screen(page)).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    await expect(screen(page)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    expect((await camState(page)).live).toBe(0);
+    expect(await stored(page)).toEqual(before);
+  });
+
+  test('SCAN-064 / IMP-084 / SPEC-020 AC 13 / SPEC-003 AC 78 (1440): Add hands the list to the review (camera stopped, nothing written); Back returns with the list and the camera restarts; Add cards writes once, lands on /collection with the notice and Undo', async ({ page }) => {
+    await open(page, DESKTOP);
+    const before = await stored(page);
+    await page.evaluate(() =>
+      sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-039/298', n: 2 }, { p: 'OGN-039a/298', n: 1 }] })),
+    );
+    await openScan(page);
+    await ready(page);
+    await expect(screen(page).locator('.kept-text')).toHaveText('Your earlier scan list (1 card) is still here.');
+    await screen(page).getByRole('button', { name: 'Add 3 copies' }).click();
+    const review = page.getByRole('dialog', { name: 'Add to your collection' });
+    await expect(review.locator('.review-heading')).toHaveText('Check the cards');
+    await expect(review.locator('.totals')).toHaveText('Ready: 3 copies of 1 card.');
+    await expect(review.locator('.scanned-heading')).toHaveText('Scanned cards');
+    await expect(review.locator('.scanned-row')).toHaveCount(2);
+    await expect(review.locator('.scanned-row').first()).toHaveAttribute('aria-label', "Kai'Sa, Survivor, OGN-039/298, 2 copies");
+    await expect(review.locator('.scanned-row').first()).toContainText('×2');
+    await expect(review.locator('textarea')).toHaveCount(0);
+    await expect(review.getByRole('radio')).toHaveCount(0);
+    await expect(review.getByText('Replace')).toHaveCount(0);
+    await expect(review.getByRole('button', { name: 'Add cards' })).toBeVisible();
+    expect((await camState(page)).live).toBe(0);
+    expect(await stored(page)).toEqual(before);
+    await page.screenshot({ path: `${SHOTS}/H-1229-review-1440.png` });
+    // Back: the scan screen with the list; the camera warms up again.
+    await review.getByRole('button', { name: 'Back' }).click();
+    await expect(review).toHaveCount(0);
+    await ready(page);
+    expect((await camState(page)).live).toBe(1);
+    await expect.poll(() => rows(page)).toEqual(['OGN-039/298 x2', 'OGN-039a/298 Alt Art x1']);
+    // Add cards: one write, the scan screen closes, the notice with Undo, focus on the button.
+    await screen(page).getByRole('button', { name: 'Add 3 copies' }).click();
+    await page.getByRole('dialog', { name: 'Add to your collection' }).getByRole('button', { name: 'Add cards' }).click();
+    await expect(screen(page)).toHaveCount(0);
+    await expect(page.getByText('Added 3 copies of 1 card.')).toBeVisible();
+    await expect(fab(page)).toBeFocused();
+    expect(new URL(page.url()).pathname).toBe('/collection');
+    const after = await stored(page);
+    const had = before!.cards['kaisa survivor']?.byPrinting ?? {};
+    expect(after!.cards['kaisa survivor'].byPrinting['OGN-039/298']).toBe((had['OGN-039/298'] ?? 0) + 2);
+    expect(after!.cards['kaisa survivor'].byPrinting['OGN-039a/298']).toBe((had['OGN-039a/298'] ?? 0) + 1);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    expect((await camState(page)).live).toBe(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await stored(page))!.cards['kaisa survivor']?.quantity ?? 0).toBe(before!.cards['kaisa survivor']?.quantity ?? 0);
+  });
+
+  test('SCAN-063 / SPEC-020 AC 14 (390): the list survives a reload with "Your earlier scan list (3 cards) is still here." and Start over; a new tab starts empty', async ({ page }) => {
+    await open(page, PHONE);
+    await page.evaluate(() =>
+      sessionStorage.setItem(
+        'rift.scan-list.e2e-local-only-user',
+        JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 1 }, { p: 'OGN-265/298', n: 1 }, { p: 'OGN-247/298', n: 1 }] }),
+      ),
+    );
+    await page.reload();
+    await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+    await openScan(page);
+    await expect(screen(page).locator('.kept-text')).toHaveText('Your earlier scan list (3 cards) is still here.', { timeout: READY });
+    await expect(screen(page).locator('.toggle')).toContainText('3 copies of 3 cards');
+    await ready(page);
+    await screen(page).getByRole('button', { name: 'Start over' }).click();
+    await expect(screen(page).locator('.kept')).toHaveCount(0);
+    await expect(screen(page).locator('.toggle')).toContainText('No cards yet. Hold a card in the box.');
+    await expect(live(page)).toHaveText(/List cleared\./);
+    expect(await page.evaluate(() => sessionStorage.getItem('rift.scan-list.e2e-local-only-user'))).toBeNull();
+  });
+
+  test('SCAN-019, SCAN-044 / SPEC-020 AC 18, AC 20 (390): the torch (only with the capability) and the chime mute, remembered on the device; a muted lock still buzzes and shows the card', async ({ page }) => {
+    await open(page, PHONE, { caps: { focusMode: ['continuous'], torch: true } });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    await expect(torch).toHaveAttribute('aria-pressed', 'false');
+    await expect(torch).toHaveText('');
+    const t = (await torch.boundingBox())!;
+    expect(Math.min(t.width, t.height)).toBeGreaterThanOrEqual(44);
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    expect((await camState(page)).applied).toContainEqual({ advanced: [{ torch: true }] });
+    const chime = screen(page).getByRole('button', { name: 'Chime' });
+    const icon = () => chime.locator('app-icon path').getAttribute('d');
+    const speaker = await icon();
+    await chime.click();
+    await expect(chime).toHaveAttribute('aria-pressed', 'false');
+    expect(await icon()).not.toBe(speaker); // the muted speaker
+    const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('rift.')));
+    expect(keys).toContain('device-scan-chime');
+    expect(await page.evaluate(() => localStorage.getItem('device-scan-chime'))).toBe('off');
+    await showCard(page, DAUGHTER);
+    await expect(strip(page)).toBeVisible({ timeout: 30_000 });
+    const cam = await camState(page);
+    expect(cam.vibrate).toEqual([80]);
+    expect(cam.oscillators).toBe(0);
+    await page.screenshot({ path: `${SHOTS}/H-1229-lock-390.png` });
+    // Closed and opened again: still off; the torch is off again.
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    await openScan(page);
+    await expect(screen(page).getByRole('button', { name: 'Chime' })).toHaveAttribute('aria-pressed', 'false');
+    await ready(page);
+    await expect(screen(page).getByRole('button', { name: 'Torch' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('SCAN-017 / SPEC-020 AC 23 (1440): while the page is hidden nothing is read; visible again, reads resume and the camera was never stopped', async ({ page }) => {
+    await open(page, DESKTOP);
+    await openScan(page);
+    await ready(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await showCard(page, DAUGHTER);
+    await page.waitForTimeout(5000);
+    await expect(strip(page)).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(strip(page)).toBeVisible({ timeout: 30_000 });
+    expect((await camState(page)).stopped).toBe(0);
+  });
+
+  test('SCAN-081, SCAN-080 / SPEC-020 AC 16, AC 27 (1440): no reader request on page load; on open the worker, core and English data come from our own origin, no other host, nothing uploaded', async ({ page }) => {
+    const requests: { url: string; method: string }[] = [];
+    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    await open(page, DESKTOP);
+    expect(requests.filter((r) => /scan-reader|tesseract|traineddata/i.test(r.url))).toEqual([]);
+    const from = requests.length;
+    await openScan(page);
+    await ready(page);
+    await showCard(page, DAUGHTER);
+    await expect(strip(page)).toBeVisible({ timeout: 30_000 });
+    const after = requests.slice(from);
+    const origin = new URL(page.url()).origin;
+    const reader = after.filter((r) => /scan-reader/.test(r.url)).map((r) => r.url);
+    expect(reader.some((u) => u.endsWith('/scan-reader/5.1.1/worker.min.js'))).toBe(true);
+    expect(reader.some((u) => /\/scan-reader\/5\.1\.1\/tesseract-core-(simd-)?lstm\.wasm\.js$/.test(u))).toBe(true);
+    expect(reader.some((u) => u.endsWith('/scan-reader/5.1.1/lang/eng.traineddata.gz'))).toBe(true);
+    for (const u of reader) expect(new URL(u).origin).toBe(origin);
+    // Every other host: Riot's image host only (the blocked Firebase hosts are the app's own sign-in, not the scan).
+    const foreign = after.filter((r) => !r.url.startsWith(origin) && !r.url.startsWith('data:') && !r.url.startsWith('blob:'));
+    for (const r of foreign) expect(new URL(r.url).hostname).toMatch(/^map\.rgpub\.io$|(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|gstatic\.com|google\.com)$/);
+    expect(foreign.filter((r) => /jsdelivr|unpkg|cdn|tessdata|projectnaptha/i.test(r.url))).toEqual([]);
+    expect(after.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.method !== 'OPTIONS')).toEqual([]);
+  });
+});

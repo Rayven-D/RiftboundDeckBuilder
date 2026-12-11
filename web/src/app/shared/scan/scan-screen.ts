@@ -92,6 +92,9 @@ const ZWSP = '\u200b';
 const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
   Promise.race([p, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), ms))]);
 
+/** SCAN-028: how long after the tray opens or closes a missing code is not the card leaving (*default, proposed*). */
+const LAYOUT_SETTLE_MS = 1500;
+
 @Component({
   selector: 'app-scan-screen',
   imports: [NgTemplateOutlet, MatButton, MatProgressSpinner, MatTooltip, Icon, CardArt],
@@ -568,6 +571,8 @@ export class ScanScreen {
 
   protected toggleList(): void {
     this.expanded.update((v) => !v);
+    // SCAN-028: the guide resizes with the tray; the card in view is not counted again for that (*default, proposed*).
+    this.decider.holdGaps(performance.now() + LAYOUT_SETTLE_MS);
   }
 
   protected more(row: Row): void {

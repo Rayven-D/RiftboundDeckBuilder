@@ -242,6 +242,28 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(lockOf(d.handle(tick(r), 3600))?.printing.code).toBe('OGN-247/298');
   });
 
+  it('SCAN-028 (H-1229) while the guide resizes (the tray opened) a missing code or soft frames are not the card leaving; another card still is', () => {
+    const d = decider();
+    const r = codeRead('OGN 247/298', 90);
+    d.handle(tick(r), 0);
+    d.holdGaps(1500);
+    d.handle(tick(null), 1000);
+    for (let t = 1000; t < 1500; t += 100) d.handle({ soft: true }, t);
+    d.endPauseIfDue(3500);
+    expect(d.handle(tick(r), 3600)).toEqual({ kind: 'idle', status: 'same-card' });
+    // After the hold, a real gap counts again.
+    d.handle(tick(null), 3700);
+    expect(lockOf(d.handle(tick(r), 3800))?.printing.code).toBe('OGN-247/298');
+  });
+
+  it('SCAN-028 (H-1229) during the hold another full code is still a different card', () => {
+    const d = decider();
+    d.handle(tick(codeRead('OGN 247/298', 90)), 0);
+    d.endPauseIfDue(3500);
+    d.holdGaps(5000);
+    expect(lockOf(d.handle(tick(codeRead('OGN 265/298', 90)), 3600))?.printing.code).toBe('OGN-265/298');
+  });
+
   it('SCAN-029 a soft frame is not read: the status says "Hold the card steady" (steady) and nothing locks', () => {
     const d = decider();
     expect(d.handle({ soft: true }, 0)).toEqual({ kind: 'idle', status: 'steady' });
