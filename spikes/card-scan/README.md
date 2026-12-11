@@ -52,25 +52,37 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
    on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
 4. Right after the lock the name is read. If it points at another card (or finds no name) and the
    code read was not a confident exact one, **"Is this the right card?"** opens: the guess first,
-   then up to 4 alternatives (runner-up codes, cards whose names matched, other printings of the
-   card), **None of these** (opens Add by code) and **Skip** (adds nothing). Scanning waits while
+   then every printing of that card (base, alt-art, overnumbered, signed), every printing of other
+   cards whose names matched and the runner-up codes (up to 9), **None of these** (opens Add by code) and **Skip** (adds nothing). Scanning waits while
    it is open; the pause starts after the choice.
-5. **Light cards** (RJ): when the code can't be read for 3 sharp reads in a row, the name area is
-   read too. A name match identifies the card (not the printing) and always opens the picker,
-   with that card's printings as the options. Name-only results never lock by themselves.
-6. A card left in view is not added twice. A second copy of the same card is added once a read
+5. **Name fallback** (round 6): once a sharp card has been in view 1.2 s without a lock, worker B
+   reads the name area on 2 of 3 ticks, whatever the code band is producing. Code and name reads
+   from the last 3 s are combined:
+   - a code candidate (even a partial or low-confidence one) whose card name matches the name read
+     locks at once (rule **code + name**), no picker;
+   - a name match of 0.8 or more with no agreeing code opens the picker with every printing of
+     that name. Name-only results never lock by themselves.
+6. **Partial codes** (round 6): a read with a cut-short size ("SFD 203/2") or none ("SFD 203")
+   and a plain number is matched against the start of the full codes (SFD-203/221), never against
+   tokens and runes; only a T/R/SP-looking number ("SFD T03") goes to tokens and runes. A partial
+   read never locks by itself: it needs the name to agree, or after 2.5 s (2 of the last 3 reads)
+   the picker opens with that card's printings and the other close codes.
+7. A card left in view is not added twice. A second copy of the same card is added once a read
    sees no code or another code between them, or the frame stays soft for 0.8 s (swapping cards
    does that). For name-only cards only a soft gap or another card counts.
-7. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
-8. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports
-   and how often tracking worked.
+8. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
+9. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports,
+   how often tracking worked, `stageSummary` (p50/p90 per stage: sharpness, frame grab + scale,
+   binarisation and OCR per worker and job), `stages` (each tick) and `trackDrops` (why the
+   tracked code spot was dropped each time).
 
 ## How a tick works
 - Two Tesseract workers run side by side, each with its own canvas. Per tick:
   - worker A reads the preferred orientation (the read in progress, else the one that last
     locked): a tight crop where the code was last found, else the full band;
   - worker B takes a rotating second job: the band behind a tight read, the upright band in the
-    other threshold polarity, the turned Battlefield bands, or (after 3 code misses) the name.
+    other binarisations, the turned Battlefield bands, or (after 1.2 s without a lock, 2 ticks in
+    3) the name.
   - The first hit wins. During the pause only worker A reads, to watch for the card changing.
 - The bands are deliberately generous because a real card is rarely lined up with the box:
   upright, the bottom ~20% of the box plus 10% below it and the left 2/3; turned, a similar band
@@ -78,8 +90,13 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
   code is searched for anywhere in the result.
 - Crops are scaled so the code text is about 32 px tall (setting). On a 4K stream that means
   downscaling, which keeps OCR fast. Measurements are in the H-1102 report.
-- A read without the "/size" part only matches codes without one (runes, tokens), so OCR that
-  drops "/167" can't snap to RAD-167/167 (seen in RJ's first log).
+- Binarisation: 'otsu' (one threshold, background made white), 'flip' (the other polarity) and
+  'adapt' (a local threshold: a pixel is text when it is 40 levels lighter than the mean around
+  it). Otsu loses light text on light or busy art; 'adapt' read the code and name of all 18 Riot
+  images tried, including every full-art one. A band keeps the binarisation that last found the
+  code there until it misses; otherwise 'adapt' and 'otsu' take turns. The name read alternates too.
+- Partial reads: see step 6. A read that drops the size ("RAD 167") is now a partial match to
+  RAD-167/167, which can't lock without the name agreeing (the round-1 log case stays safe).
 - Sharpness first (Laplacian variance of the band scaled to 64 px). Below the minimum (default
   15) the frame is skipped as clearly blurry. Under the video: resolution, sharpness and the raw
   text of the last read. Crop boxes are shown by default.
@@ -88,7 +105,12 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
   each end), as a single line. After 1 tight miss worker A reads the band again and re-learns.
   Changing the guide size, zoom or camera resets it.
 - Name area: the name banner sits at about 53–61% of the card height on Units, Spells and Gear
-  and 66–73% on Legends (Riot images, OGN, SFD, RAD, UNL). Each OCR line, and each pair of lines,
+  and 66–73% on Legends (Riot images, OGN, SFD, RAD, UNL). Measured again in round 6 (OCR
+  line boxes on Riot images): Legends 69–77% whether base, overnumbered or signed (OGN-247,
+  OGN-265, OGN-299*, OGN-308, SFD-203, SFD-240, SFD-250); Units 52–62% whether base, alt-art,
+  overnumbered or special (OGN-001, OGN-030a, RAD-020a, RAD-SP1). The code line is at 96–98%, left
+  5–28%, on every printing where it was found. No variant moves the name, so the area is 50–80% of
+  the box (was 50–77%, which clipped Legends' 77% line when the card sat a little low). Each OCR line, and each pair of lines,
   is matched against every card name.
 
 ## Camera controls (shown only when the phone offers them; built for Chrome on Android)

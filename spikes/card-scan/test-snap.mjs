@@ -29,21 +29,28 @@ const cases = [
   ['When you play me, discard 2.\nLeague Splash Team 2025RGI', null],
   ['ee a OGN * 247/298 7 Nudos Prod', 'OGN-247/298'], // the bullet read as "*"
   // RJ's log 2026-12-11: OCR dropped the /size; these must not snap to RAD-010/167 or RAD-167/167.
-  ['2 I\n\n4\n\nRAD 1d Bae EN\n\nof Rudd Productions', null],
-  ['i They pledged to serve the dynasty\n\nRAD 167 EN\n\n/ Kudos Productic', null],
+  ['2 I\n\n4\n\nRAD 1d Bae EN\n\nof Rudd Productions', 'RAD-010/167', 'partial'],
+  ['i They pledged to serve the dynasty\n\nRAD 167 EN\n\n/ Kudos Productic', 'RAD-167/167', 'partial'],
   ['RAD 120/167 * EN', 'RAD-120/167'],
+  // RJ's log 2026-12-11 (round 6): partial reads of Battle Mistress SFD-203/221, not the Gold token.
+  ['SFD 203/2', 'SFD-203/221'],
+  ['SFD 203', 'SFD-203/221'],
+  ['SFD T03', 'SFD-T03'],
+  ['Finis probe trsapipear VEN 31/166 EN', 'VEN-031/166'],
+  ['SFD\n240/221 ayy a My', 'SFD-240/221'], // sparse OCR split the code over two lines
   ['#@! ~~ ..', null],
   ['the quick brown fox', null],
   ['', null],
 ];
 
 let fail = 0;
-for (const [raw, want] of cases) {
+// A third column 'partial' means: the read must be flagged partial (it can never lock by itself).
+for (const [raw, want, mustBePartial] of cases) {
   const r = snapCode(raw, index, 2);
   const got = r.printing?.code ?? null;
-  const ok = got === want;
+  const ok = got === want && (!mustBePartial || r.partial === true) && !(want && /^SFD-203/.test(want) && !r.partial);
   if (!ok) fail++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${JSON.stringify(raw).padEnd(26)} -> ${String(got).padEnd(14)} dist=${r.dist ?? '-'} next=${r.runnerUp ?? '-'} parsed=${r.parsed?.code ?? '-'} ${r.reason ?? ''}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${JSON.stringify(raw).padEnd(26)} -> ${String(got).padEnd(14)} dist=${r.dist ?? '-'} next=${r.runnerUp ?? '-'} parsed=${r.parsed?.code ?? '-'}${r.partial ? ' PARTIAL' : ''} ${r.reason ?? ''}`);
 }
 
 // The add-by-code box may match short forms.
@@ -53,7 +60,7 @@ for (const [raw, want] of [['ogn 30a', 'OGN-030a/298'], ['rad 30', 'RAD-030/167'
   console.log(`${got === want ? 'ok  ' : 'FAIL'} manual ${JSON.stringify(raw)} -> ${got}`);
 }
 const names = buildNameIndex(printings);
-for (const [raw, want] of [['vw - oy\nReady your units and give them this turn\nRaucous Anthem\nMake them remember you', 'Raucous Anthem'], ['N B gear\nSanctum Conservator\nWhen you play a card', 'Sanctum Conservator'], ['Jinx\nDEMOLITIONIST', 'Jinx, Demolitionist'], ['a ee ss\n!! r', null]]) {
+for (const [raw, want] of [['vw - oy\nReady your units and give them this turn\nRaucous Anthem\nMake them remember you', 'Raucous Anthem'], ['N B gear\nSanctum Conservator\nWhen you play a card', 'Sanctum Conservator'], ['Jinx\nDEMOLITIONIST', 'Jinx, Demolitionist'], ['a ee ss\n!! r', null], ['LEGEND SIVIR\nBattle Mistress', 'Battle Mistress'], ['LEGEND SIVIR', null]]) {
   const m = matchNames(raw, names)[0];
   const got = m && m.score >= 0.8 ? m.card.name : null;
   if (got !== want) fail++;

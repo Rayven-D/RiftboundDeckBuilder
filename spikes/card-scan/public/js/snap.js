@@ -20,20 +20,27 @@ const toDigits = (s) => [...s].map((ch) => (ch === 'g' || ch === 'q' ? '9' : TO_
 export function parseCodes(raw) {
   if (!raw) return [];
   const out = [];
-  const lines = raw.split(/[\r\n]+/);
-  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{3})[\s.,:;_\-'"`~*]*([A-Za-z0-9|!]{1,4}\*?)(?:\s*[\/\\]\s*([A-Za-z0-9|!]{2,3}))?/g;
+  // Each line, and all lines joined (sparse OCR can put "SFD" and "240/221" on separate lines).
+  const lines = [...raw.split(/[\r\n]+/), raw.replace(/\s+/g, ' ')];
+  // m[3] = the slash, m[4] = the set size, which OCR may cut short ("SFD 203/2") or drop.
+  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{3})[\s.,:;_\-'"`~*]*([A-Za-z0-9|!]{1,4}\*?)(?:\s*([\/\\])\s*([A-Za-z0-9|!]{0,3}))?/g;
+  const seen = new Set();
   for (const line of lines) {
     const text = line.replace(/[•·∙●◦°]/g, ' ').replace(/\s+/g, ' ').trim();
     for (const m of text.matchAll(re)) {
       // Needs a real digit in the number, or the "/size" part; plain words are not codes.
-      if (!/[0-9]/.test(m[2]) && !m[3]) continue;
+      if (!/[0-9]/.test(m[2]) && !m[4]) continue;
       const set = toLetters(m[1]);
       const num = normaliseNumber(m[2]);
-      const size = m[3] ? toDigits(m[3]) : null;
-      out.push({ set, num, size, code: `${set}-${num}${size ? '/' + size : ''}` });
+      const size = m[4] ? toDigits(m[4]) : null;
+      const code = `${set}-${num}${m[3] ? '/' + (size ?? '') : ''}`;
+      if (seen.has(code)) continue;
+      seen.add(code);
+      out.push({ set, num, size, slash: !!m[3], special: /^(SP|R|T)/.test(num), code });
     }
   }
-  return out.sort((a, b) => (b.size ? 1 : 0) - (a.size ? 1 : 0)).slice(0, 12);
+  const rank = (p) => (p.size?.length >= 3 ? 2 : p.slash ? 1 : 0);
+  return out.sort((a, b) => rank(b) - rank(a)).slice(0, 12);
 }
 
 /** The best-looking candidate, or null. */
@@ -92,37 +99,53 @@ export function snapCode(raw, index, maxDist = 2, { allowShort = false } = {}) {
   let best = null;
   for (const parsed of cands) {
     const r = snapOne(parsed, index, allowShort);
-    if (r.e && (!best || r.d < best.d)) best = r;
+    // At equal distance a full read beats a partial one.
+    if (r.e && (!best || r.d + (r.partial ? 0.01 : 0) < best.d + (best.partial ? 0.01 : 0))) best = r;
   }
-  if (!best) return { parsed: cands[0], printing: null, reason: 'no "/size" read, so no match', top: [] };
-  const { parsed, e, d, second, top } = best;
+  if (!best) return { parsed: cands[0], printing: null, reason: 'nothing to compare with', top: [] };
+  const { parsed, e, d, second, top, partial } = best;
   const dist = round(d), runnerUp = round(second);
   const topList = top.map((x) => ({ printing: x.e.p, dist: round(x.d) }));
-  if (d > maxDist) return { parsed, printing: null, dist, runnerUp, reason: `too far (${dist} > ${maxDist})`, top: topList };
-  if (second - d < 0.01) return { parsed, printing: null, dist, runnerUp, reason: 'tie between codes', top: topList };
-  return { parsed, printing: e.p, dist, runnerUp, top: topList };
+  if (d > maxDist) return { parsed, printing: null, dist, runnerUp, partial, reason: `too far (${dist} > ${maxDist})`, top: topList };
+  if (second - d < 0.01) return { parsed, printing: null, dist, runnerUp, partial, reason: 'tie between codes', top: topList };
+  return { parsed, printing: e.p, dist, runnerUp, partial, top: topList };
 }
 
-// A read with the "/size" part is compared with full codes. A read without it is compared only
-// with codes that have no size (runes RAD-R01, tokens UNL-T04): OCR that dropped "/167" from
-// "RAD 030/167" must never snap to RAD-167/167 at distance 0 (seen in RJ's log 2026-12-11).
-// allowShort (the add-by-code box) also lets "ogn 30a" match the short form of any code.
+// How a read is compared:
+//  - with a full "/size" (3 digits): against full codes;
+//  - with a cut-short size ("SFD 203/2") or none ("SFD 203") and a plain number: against the
+//    start of sized codes (SFD-203/2.., SFD-203), as a PARTIAL read, which never locks on its own
+//    (RJ's log 2026-12-11: "SFD 203" went to the token SFD-T03 when only size-less codes counted);
+//  - a T/R/SP-looking number without a size ("SFD T03", "RAD R01"): against size-less codes
+//    (tokens, runes) only.
+// allowShort (the add-by-code box) compares the short form with every code and is never partial.
 function snapOne(parsed, index, allowShort) {
   const read = parsed.code.toUpperCase();
   const readShort = read.replace(/\/.*$/, '');
+  const full = parsed.size?.length >= 3;
+  const partial = !allowShort && !full && !(parsed.special && !parsed.slash);
   let top = []; // the 5 closest, best first
   for (const x of index) {
+    const sized = x.full !== x.short;
     let dx;
-    if (parsed.size) dx = editDistance(read, x.full);
-    else if (allowShort || x.full === x.short) dx = editDistance(readShort, x.short);
-    else continue;
+    if (allowShort) dx = editDistance(readShort, x.short);
+    else if (full) dx = editDistance(read, x.full);
+    else if (partial) {
+      if (!sized) continue;
+      dx = parsed.slash
+        ? editDistance(read, x.full.slice(0, x.short.length + 1 + (parsed.size?.length ?? 0)))
+        : editDistance(readShort, x.short);
+    } else {
+      if (sized) continue;
+      dx = editDistance(readShort, x.short);
+    }
     if (top.length < 5 || dx < top[top.length - 1].d) {
       top.push({ e: x, d: dx });
       top.sort((a, b) => a.d - b.d);
       if (top.length > 5) top.pop();
     }
   }
-  return { parsed, e: top[0]?.e ?? null, d: top[0]?.d ?? Infinity, second: top[1]?.d ?? Infinity, top };
+  return { parsed, e: top[0]?.e ?? null, d: top[0]?.d ?? Infinity, second: top[1]?.d ?? Infinity, top, partial };
 }
 
 const round = (x) => Math.round(x * 100) / 100;
@@ -169,7 +192,9 @@ export function buildNameIndex(printings) {
   for (const p of printings) {
     let c = byName.get(p.name);
     if (!c) {
-      const targets = [...new Set([p.name, p.riotName, p.subtitle ? `${p.riotName} ${p.subtitle}` : null].map(normName).filter((x) => x && x.length >= 3))];
+      // A bare champion name ("Sivir") is shared by several cards and is also printed on Legends'
+      // type line ("LEGEND • SIVIR"), so cards with a subtitle only match on name + subtitle.
+      const targets = [...new Set((p.subtitle ? [p.name, `${p.riotName} ${p.subtitle}`] : [p.name, p.riotName]).map(normName).filter((x) => x && x.length >= 3))];
       c = { name: p.name, printings: [], targets };
       byName.set(p.name, c);
     }

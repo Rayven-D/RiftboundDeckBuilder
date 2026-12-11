@@ -65,8 +65,11 @@ export function turnedCrop(f, dir) {
  * short side is about `targetShort` px), then grayscale + Otsu threshold. The polarity is chosen
  * so the background (the majority) is white and the text dark, which Tesseract likes; `flip`
  * forces the other polarity, for a retry when the first one read nothing.
+ * `adaptive` uses a local threshold instead (light text on a lighter or uneven background, as on
+ * full-art printings; see adaptiveThreshold). Returns drawMs (frame grab) and binMs for timing.
  */
-export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, scale = null, flip = false } = {}) {
+export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, scale = null, flip = false, adaptive = false, textPx = 32, adaptiveC = 12, adaptiveR = 0.9 } = {}) {
+  const t0 = performance.now();
   const turned = angle !== 0;
   const uprightW = turned ? r.h : r.w;
   const uprightH = turned ? r.w : r.h;
@@ -86,6 +89,8 @@ export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, sca
   ctx.drawImage(video, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
   const img = ctx.getImageData(0, 0, w, h);
+  const t1 = performance.now();
+  const drawMs = Math.round(t1 - t0);
   const d = img.data;
   const gray = new Uint8Array(w * h);
   const hist = new Uint32Array(256);
@@ -93,6 +98,11 @@ export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, sca
     const g = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0;
     gray[p] = g;
     hist[g]++;
+  }
+  if (adaptive) {
+    adaptiveThreshold(gray, w, h, Math.max(4, Math.round(textPx * adaptiveR)), flip, d, adaptiveC);
+    ctx.putImageData(img, 0, 0);
+    return { adaptive: true, s, angle, rect: r, w, h, drawMs, binMs: Math.round(performance.now() - t1) };
   }
   const t = otsu(hist, gray.length);
   let dark = 0;
@@ -105,7 +115,7 @@ export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, sca
     d[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  return { threshold: t, inverted: invert, s, angle, rect: r, w, h };
+  return { threshold: t, inverted: invert, s, angle, rect: r, w, h, drawMs, binMs: Math.round(performance.now() - t1) };
 }
 
 /**
@@ -129,6 +139,39 @@ export function boxesOf(data) {
   if (!lines?.length && data.blocks) lines = data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
   lines = (lines ?? []).map((l) => ({ text: l.text, bbox: l.bbox, words: (l.words ?? []).map((w) => ({ text: w.text, bbox: w.bbox, confidence: w.confidence })) }));
   return { lines, words: lines.flatMap((l) => l.words) };
+}
+
+/**
+ * Local (adaptive) threshold: a pixel is text when it is lighter than the mean of its
+ * neighbourhood (radius ~ the text height) by more than C (or darker, with `dark`). Output: black
+ * text on white. Handles white text on a light-grey full-art background (Herald of the Arcane
+ * OGN-308/298, where Otsu turns the code white-on-white) and on gradient name banners.
+ * Measured on Riot images (round 6): C 40 read every code and name of 18 printings; C 12 lost
+ * OGN-308 and read VEN-167 as VEN-007.
+ */
+function adaptiveThreshold(gray, w, h, radius, dark, out, C = 12) {
+  const W = w + 1;
+  const integral = new Float64Array(W * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += gray[y * w + x];
+      integral[(y + 1) * W + x + 1] = integral[y * W + x + 1] + row;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius), y1 = Math.min(h, y + radius + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius), x1 = Math.min(w, x + radius + 1);
+      const sum = integral[y1 * W + x1] - integral[y0 * W + x1] - integral[y1 * W + x0] + integral[y0 * W + x0];
+      const mean = sum / ((x1 - x0) * (y1 - y0));
+      const g = gray[y * w + x];
+      const text = dark ? g < mean - C : g > mean + C;
+      const i = (y * w + x) * 4;
+      out[i] = out[i + 1] = out[i + 2] = text ? 0 : 255;
+      out[i + 3] = 255;
+    }
+  }
 }
 
 function otsu(hist, total) {
