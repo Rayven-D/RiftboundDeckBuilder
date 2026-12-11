@@ -110,7 +110,7 @@ describe('H-679 guest test data (signed out, memory only)', () => {
     expect(clean(topDialog()!.textContent)).not.toContain(TEST_TEXT.dialogText);
   });
 
-  it('H-679 the flag off hides the guest Load test data', async () => {
+  it('H-679 / TEST-068 / TEST-080 / AC 32 the flag off hides the guest Load test data', async () => {
     const h = await setup({ flag: false });
     expect(findButton(page(h), TEST_TEXT.loadButton)).toBeNull();
   });
