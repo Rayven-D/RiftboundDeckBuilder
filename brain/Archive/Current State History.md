@@ -264,3 +264,7 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt`. |
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
+
+## Moved 2026-12-10 (migration skipped)
+
+- **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
