@@ -15,7 +15,8 @@ list, settings and log live in the phone's localStorage only.
   variant, orientation, Riot image path for each of the printings).
 - `public/index.html`, `public/css/app.css`, `public/js/app.js`: the page and the scan loop.
 - `public/js/snap.js`: parse the OCR text and snap it to the nearest code (pure functions).
-- `public/js/ocr.js`: guide box, crop + threshold, the Tesseract worker.
+- `public/js/ocr.js`: guide box, crops for upright and turned cards, sharpness, crop + threshold, the Tesseract worker.
+- `public/js/camera.js`: open the camera (up to 4K), lens list, continuous focus, tap to focus, zoom, manual focus, torch, capabilities readout.
 - `test-snap.mjs`: sample strings through the snap logic.
 
 ## Rebuild the data (after the card snapshot changes)
@@ -40,14 +41,39 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
 (`riftbound-deckbuilder`). Add `--project riftbound-deckbuilder` if you prefer to be explicit.
 
 ## Using it
-1. Allow the camera. Hold the card inside the white box; the orange box is the code strip,
-   the blue box the name area (turn on **Show crops** in Settings to see them).
-2. When the same code reads on 2 ticks in a row it locks: the phone buzzes, Riot's image shows,
+1. Allow the camera. Hold the card **upright in the white box, about 20 to 30 cm away**
+   (the box is 55% of the video height by default, so the card stays beyond the lens's
+   minimum focus distance). Battlefields go in the same box, turned either way; no button.
+2. Let it focus, or tap the video to focus there. The **Focus** bar shows the sharpness of the
+   code strip; frames below the minimum are skipped without OCR.
+3. When the same code reads on 2 ticks in a row it locks: the phone buzzes, Riot's image shows,
    the card goes on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
-3. A card left in view is not added twice. A second copy of the same card is added once a read
-   sees no code or another code between them (swapping cards does that).
-4. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
-5. **Export JSON / CSV** when done and share the file.
+4. A card left in view is not added twice. A second copy of the same card is added once a read
+   sees no code or another code between them, or the frame stays soft for 0.8 s (swapping cards
+   does that).
+5. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
+6. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports.
 
-Settings: pause seconds, reads to lock, max edit distance, name threshold, crop rectangles for
-portrait and landscape cards (use **Card: landscape** for Battlefields), show crops.
+## How a tick works
+- Sharpness first (Laplacian variance of the code strip scaled to 64 px). Below the minimum
+  (default 40) the strip is skipped. On Riot's images: sharp 1,300 to 2,300, 1 px blur (still
+  read) 110 to 205, 2 px blur (no longer read) 14 to 21, empty table 0.
+- OCR the code strip in the orientation of the read in progress (else the one that last locked).
+  On a miss, try one other orientation: upright, or a landscape card turned clockwise (its code
+  then runs down the box's left edge, at the top) or counter-clockwise (up the right edge, at the
+  bottom). The crop is turned upright before OCR. A turned read must match a landscape printing
+  and an upright read a portrait one.
+- Only when the code snapped, OCR the name area (turned the same way) as a cross-check.
+
+## Camera controls (shown only when the phone offers them; built for Chrome on Android)
+- Continuous autofocus is switched on where `focusMode` offers it; tap to focus uses
+  `pointsOfInterest` with single-shot focus, then goes back to continuous.
+- **Zoom** slider (hardware zoom), default 2× when the range allows.
+- **Camera** picker (back cameras from `enumerateDevices`), remembered. On first run, if the
+  browser opened an ultra-wide lens (by its label), the page switches to another back camera.
+- **Manual focus** slider when `focusDistance` and manual focus are offered.
+- The Debug panel shows the camera label, settings and capabilities. On iOS Safari most of these
+  are missing and the controls stay hidden.
+
+Settings: guide size, min sharpness, soft-gap time, pause seconds, reads to lock, max edit
+distance, name threshold, portrait crop rectangles, show crops.

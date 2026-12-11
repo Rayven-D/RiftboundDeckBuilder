@@ -1,14 +1,18 @@
-// H-1102 spike: guide-box geometry, crop + preprocess, and the Tesseract.js worker.
+// H-1102 spike: guide-box geometry, crop + preprocess, sharpness, and the Tesseract.js worker.
 // Tesseract.js v5 is loaded as a global from jsdelivr in index.html.
 
 export const CARD_ASPECT = 63 / 88; // width / height of a portrait card
 
-/** The guide box in video pixels: a card-shaped box centred in the frame. */
-export function guideRect(vw, vh, landscape) {
-  const aspect = landscape ? 1 / CARD_ASPECT : CARD_ASPECT;
-  let h = vh * 0.86;
-  let w = h * aspect;
-  if (w > vw * 0.9) { w = vw * 0.9; h = w / aspect; }
+/**
+ * The guide box in video pixels: always a portrait card shape, centred. `size` is its height as
+ * a share of the video height. Smaller box = card held farther away = inside the focus range.
+ * A landscape card (Battlefield) is held in the same portrait position, turned 90°, so it fills
+ * the same box.
+ */
+export function guideRect(vw, vh, size = 0.55) {
+  let h = vh * size;
+  let w = h * CARD_ASPECT;
+  if (w > vw * 0.9) { w = vw * 0.9; h = w / CARD_ASPECT; }
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
@@ -18,20 +22,60 @@ export function cropRect(guide, f) {
 }
 
 /**
- * Copy a region of the video onto `canvas`, upscaled, then grayscale + Otsu threshold,
- * flipped if needed so the text ends up dark on a light background (what Tesseract likes).
+ * Orientations of the card inside the portrait box.
+ *  - 'up': a portrait card, upright.
+ *  - 'cw': a landscape card turned 90° clockwise (its top edge on the box's right side).
+ *  - 'ccw': a landscape card turned 90° counter-clockwise (its top edge on the box's left side).
+ * `angle` turns the crop back upright before OCR.
  */
-export function preprocess(video, r, canvas, scale = 3) {
-  const maxW = 1400;
-  const s = Math.min(scale, maxW / Math.max(1, r.w));
-  const w = Math.max(1, Math.round(r.w * s));
-  const h = Math.max(1, Math.round(r.h * s));
+export const ORIENTATIONS = {
+  up: { landscape: false, angle: 0 },
+  cw: { landscape: true, angle: -Math.PI / 2 },
+  ccw: { landscape: true, angle: Math.PI / 2 },
+};
+
+// Crops on an upright landscape card, as fractions of that card ({x,y,w,h}), measured on Riot's
+// Battlefield image OGN-275 (code "OGN • 275/298" at bottom left, name band at about 70% height).
+export const LANDSCAPE_CROPS = {
+  code: { x: 0.02, y: 0.91, w: 0.24, h: 0.07 },
+  name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 },
+};
+
+/**
+ * Map a crop on an upright landscape card to the portrait box it sits in when turned.
+ * Card point (u, v) lands at box (1 - v, u) when turned clockwise and at (v, 1 - u) when turned
+ * counter-clockwise. So the code strip ends up along the box's left edge, at the top (cw), or
+ * along its right edge, at the bottom (ccw).
+ */
+export function turnedCrop(f, dir) {
+  return dir === 'cw'
+    ? { x: 1 - (f.y + f.h), y: f.x, w: f.h, h: f.w }
+    : { x: f.y, y: 1 - (f.x + f.w), w: f.h, h: f.w };
+}
+
+/**
+ * Copy a region of the video onto `canvas`, turned upright by `angle`, scaled so its short side
+ * is about `targetShort` px (small crops keep OCR fast), then grayscale + Otsu threshold, flipped
+ * if needed so the text ends up dark on a light background (what Tesseract likes).
+ */
+export function preprocess(video, r, canvas, { angle = 0, targetShort = 100 } = {}) {
+  const turned = angle !== 0;
+  const uprightW = turned ? r.h : r.w;
+  const uprightH = turned ? r.w : r.h;
+  const s = Math.min(3, Math.max(0.5, targetShort / Math.max(1, Math.min(uprightW, uprightH))), 1400 / Math.max(1, uprightW));
+  const w = Math.max(1, Math.round(uprightW * s));
+  const h = Math.max(1, Math.round(uprightH * s));
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(angle);
+  const dw = r.w * s, dh = r.h * s;
+  ctx.drawImage(video, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const gray = new Uint8Array(w * h);
@@ -70,6 +114,37 @@ function otsu(hist, total) {
     if (between > best) { best = between; t = i; }
   }
   return t;
+}
+
+/**
+ * Sharpness of a crop: variance of the 4-neighbour Laplacian on a grayscale copy scaled so its
+ * short side is SHARP_PX, so the number does not depend on the camera resolution or the turn.
+ * Sharp printed text scores high; a defocused frame or an empty table scores low.
+ * Calibrated on Riot's OGN-030a and OGN-247 images: sharp 1,300 to 2,300; 1 px blur (still read)
+ * 110 to 205; 2 px blur (no longer read) 14 to 21; flat table 0.
+ */
+const SHARP_PX = 64;
+export function sharpness(video, r, canvas) {
+  const k = SHARP_PX / Math.max(1, Math.min(r.w, r.h));
+  const w = Math.max(8, Math.round(r.w * k));
+  const h = Math.max(8, Math.round(r.h * k));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const g = new Float32Array(w * h);
+  for (let i = 0, p = 0; p < g.length; i += 4, p++) g[p] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      const lap = g[p - 1] + g[p + 1] + g[p - w] + g[p + w] - 4 * g[p];
+      sum += lap; sum2 += lap * lap; n++;
+    }
+  }
+  const mean = sum / n;
+  return Math.round(sum2 / n - mean * mean);
 }
 
 const CODE_WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/*• ';

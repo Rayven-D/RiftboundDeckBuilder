@@ -36,6 +36,13 @@ h2 { font-size: 1rem; margin: 0 0 .25rem; }
 .guide.locked { border-color: var(--accent); }
 .crop { position: absolute; border: 2px dashed rgba(245, 183, 79, .9); }
 .crop-name { border-color: rgba(120, 180, 255, .9); }
+.crop-turned { border-style: dotted; border-color: rgba(245, 183, 79, .6); }
+.stage { cursor: crosshair; touch-action: manipulation; }
+.focus-ring { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border: 2px solid #ffd54a; border-radius: 50%; pointer-events: none; }
+.focus-ring[hidden] { display: none; }
+.focus-ring.pulse { animation: ring .6s ease-out; }
+@keyframes ring { from { transform: scale(1.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .focus-ring.pulse { animation: none; } }
 .overlay.hide-crops .crop { display: none; }
 
 .camera-msg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 1.5rem; text-align: center; background: #000; }
@@ -99,3 +106,16 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 700
 .settings input[type="range"] { width: 100%; min-height: 32px; }
 .settings fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: .5rem; }
 .settings legend { font-weight: 700; font-size: .9rem; }
+
+.hint { margin: 0 0 .5rem; font-size: .9rem; color: var(--muted); }
+.focus-meter { display: flex; align-items: center; gap: .5rem; font-size: .85rem; margin-bottom: .5rem; }
+.focus-meter .bar { flex: 1; height: 10px; background: #2a3039; border-radius: 5px; overflow: hidden; }
+#sharp-fill { height: 100%; width: 0; background: var(--warn); }
+#sharp-fill.ok { background: var(--accent); }
+#sharp-text { min-width: 9ch; font-variant-numeric: tabular-nums; }
+.cam-tools { display: grid; gap: .5rem; margin-top: .5rem; }
+.cam-tools label { display: grid; gap: .2rem; font-size: .9rem; }
+.cam-tools label[hidden], .cam-tools button[hidden] { display: none; }
+.cam-tools select { min-height: 48px; font: inherit; color: var(--text); background: #0d0f12; border: 1px solid var(--line); border-radius: 8px; padding: 0 .5rem; }
+.cam-tools input[type="range"] { width: 100%; min-height: 36px; }
+.cam-info { font: .75rem/1.3 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; background: #0d0f12; padding: .5rem; border-radius: 6px; max-height: 40vh; overflow: auto; }

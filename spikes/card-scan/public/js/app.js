@@ -2,9 +2,10 @@
 // Flow per tick: crop the code strip -> OCR -> snap to a known code -> (if snapped) OCR the
 // name area as a cross-check -> same code on N ticks in a row = lock -> add to pending ->
 // pause (video keeps running) -> scan again. A card left in view is not re-added until a
-// tick reads no code or a different code.
+// tick reads no code or a different code. Frames too soft to read are skipped before OCR.
 import { buildIndex, snapCode, nameScore, bestByName } from './snap.js';
-import { guideRect, cropRect, preprocess, createOcr } from './ocr.js';
+import { guideRect, cropRect, turnedCrop, ORIENTATIONS, LANDSCAPE_CROPS, preprocess, sharpness, createOcr } from './ocr.js';
+import * as cam from './camera.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -18,22 +19,28 @@ const DEFAULTS = {
   readName: true,
   watchGapDuringPause: true,
   showCrops: false,
-  landscape: false,
-  // Fractions of the guide box, measured on Riot's card images (OGN-030a, OGN-247, OGN-275).
-  crops: {
-    portrait: { code: { x: 0.02, y: 0.935, w: 0.36, h: 0.06 }, name: { x: 0.04, y: 0.54, w: 0.92, h: 0.24 } },
-    landscape: { code: { x: 0.02, y: 0.91, w: 0.24, h: 0.07 }, name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 } },
-  },
+  // Focus (H-1102 follow-up, RJ: "the cameras aren't focusing enough to read the texts")
+  guideSize: 0.55, // guide box height as a share of the video height; smaller = hold the card farther away
+  minSharpness: 40, // skip OCR below this (Laplacian variance of the code strip); 0 = off
+  softGapMs: 800, // soft frames for this long count as "card gone" for the same-card rule
+  zoom: null, // hardware zoom; null = 2x when the camera allows it
+  deviceId: null, // chosen camera; null = browser default (or the non-ultra-wide back camera)
+  // Portrait card crops, as fractions of the guide box, measured on Riot's card images
+  // (OGN-030a, OGN-247). Landscape cards held turned use LANDSCAPE_CROPS in ocr.js.
+  crops: { code: { x: 0.02, y: 0.935, w: 0.36, h: 0.06 }, name: { x: 0.04, y: 0.54, w: 0.92, h: 0.24 } },
 };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let settings = { ...structuredClone(DEFAULTS), ...load('scan.settings', {}) };
-settings.crops = { ...structuredClone(DEFAULTS.crops), ...settings.crops };
+// Older saves kept { portrait, landscape } crops; only the portrait ones carry over.
+settings.crops = { ...structuredClone(DEFAULTS.crops), ...(settings.crops?.portrait ?? (settings.crops?.code ? settings.crops : {})) };
+delete settings.landscape;
 
 // ---------- data ----------
 let printings = [], index = [], byCode = new Map(), imageBase = '';
 let pending = load('scan.pending', []); // [{ code, count, wrong }]
 let log = load('scan.log', { events: [], tickMs: [] });
+log.skippedSoft ??= 0;
 const saveLog = () => save('scan.log', log);
 const savePending = () => { save('scan.pending', pending); renderPending(); };
 
@@ -49,8 +56,14 @@ let pauseUntil = 0;
 let unlockAt = 0;
 let lastLockAt = 0;
 let countdownTimer = 0;
+let track = null;
+let softSince = 0; // when the current run of too-soft frames started
 let cameraMsg = ''; // set while the camera has a problem, so other status text does not hide it
-const crops = () => settings.crops[settings.landscape ? 'landscape' : 'portrait'];
+let lastOrient = 'up'; // the orientation that last locked is tried first
+let turnPick = 0; // cycles the second attempt through the other orientations
+const sharpCanvas = document.createElement('canvas');
+// The crop for one strip ('code' or 'name') of a card in orientation o, in guide-box fractions.
+const stripFraction = (o, which) => (o === 'up' ? settings.crops[which] : turnedCrop(LANDSCAPE_CROPS[which], o));
 
 // ---------- startup (init() runs at the end of this file, after every const is defined) ----------
 
@@ -59,7 +72,7 @@ async function init() {
   renderSettings();
   renderPending();
   renderStats();
-  applyOrientation();
+  applyShowCrops();
   setStatus('Loading card data…');
   try {
     const res = await fetch('printings.json');
@@ -90,26 +103,37 @@ async function init() {
   loop();
 }
 
-async function startCamera() {
+async function startCamera(deviceId = settings.deviceId) {
   const msg = $('camera-msg');
   msg.hidden = true;
   if (!navigator.mediaDevices?.getUserMedia) {
     return cameraProblem('This browser has no camera access here. Open the page over HTTPS in Chrome or Safari on your phone.');
   }
+  stopCamera();
   const slow = setTimeout(() => cameraProblem('Still waiting for the camera. Allow camera access in the prompt or in the browser settings.', true), 10000);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-    });
+    try {
+      stream = await cam.openCamera(deviceId);
+    } catch (e) {
+      if (!deviceId) throw e;
+      settings.deviceId = null; // the saved camera is gone; fall back to the default
+      save('scan.settings', settings);
+      stream = await cam.openCamera(null);
+    }
     clearTimeout(slow);
     msg.hidden = true;
     cameraMsg = '';
+    track = stream.getVideoTracks()[0];
+    // First run: if the browser opened the ultra-wide, switch to another back camera once.
+    if (!deviceId) {
+      const better = cam.betterThanUltra(track, await cam.backCameras().catch(() => []));
+      if (better) return startCamera(better.deviceId);
+    }
     video.srcObject = stream;
     await video.play().catch(() => {});
     video.addEventListener('loadedmetadata', layoutStage);
     layoutStage();
-    setupTorch(stream.getVideoTracks()[0]);
+    await setupCameraTools();
     window.__scan.camera = 'on';
   } catch (e) {
     clearTimeout(slow);
@@ -123,6 +147,12 @@ async function startCamera() {
   }
 }
 
+function stopCamera() {
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+  track = null;
+}
+
 function cameraProblem(text, keepWaiting = false) {
   cameraMsg = text;
   $('camera-msg-text').textContent = text;
@@ -132,19 +162,105 @@ function cameraProblem(text, keepWaiting = false) {
   setStatus(text, 'bad');
 }
 
-function setupTorch(track) {
-  const caps = track?.getCapabilities?.() ?? {};
+// Focus, zoom, lens, manual focus and torch: each control shows only when the camera offers it.
+async function setupCameraTools() {
+  const c = cam.caps(track);
+  await cam.continuousFocus(track);
+
+  // Lens picker
+  const cams = await cam.backCameras().catch(() => []);
+  const sel = $('cam-select');
+  sel.replaceChildren(...cams.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId)));
+  sel.value = cam.settingsOf(track).deviceId ?? '';
+  $('cam-select-wrap').hidden = cams.length < 2;
+  sel.onchange = () => {
+    settings.deviceId = sel.value;
+    settings.zoom = null; // zoom ranges differ per lens
+    save('scan.settings', settings);
+    startCamera(sel.value);
+  };
+
+  // Hardware zoom: default 2x when the range allows, so the card can sit beyond the minimum focus distance.
+  const zr = c.zoom;
+  const zoomInput = $('zoom');
+  if (zr && zr.max > zr.min) {
+    Object.assign(zoomInput, { min: zr.min, max: zr.max, step: zr.step || 0.1 });
+    const want = settings.zoom ?? Math.min(zr.max, Math.max(zr.min, 2));
+    zoomInput.value = want;
+    await cam.setZoom(track, want);
+    const show = () => { $('zoom-label').textContent = `Zoom ${Number(zoomInput.value).toFixed(1)}×`; };
+    show();
+    zoomInput.oninput = async () => {
+      show();
+      settings.zoom = Number(zoomInput.value);
+      save('scan.settings', settings);
+      await cam.setZoom(track, settings.zoom);
+      renderCamInfo();
+    };
+    $('zoom-wrap').hidden = false;
+  } else $('zoom-wrap').hidden = true;
+
+  // Manual focus fallback
+  const fd = c.focusDistance;
+  const mf = $('mf');
+  if (fd && fd.max > fd.min && (c.focusMode ?? []).includes('manual')) {
+    Object.assign(mf, { min: fd.min, max: fd.max, step: fd.step || (fd.max - fd.min) / 100 });
+    mf.value = cam.settingsOf(track).focusDistance ?? fd.min;
+    $('mf-label').textContent = 'Manual focus (off: auto)';
+    mf.oninput = async () => {
+      await cam.setManualFocus(track, Number(mf.value));
+      $('mf-label').textContent = `Manual focus ${Number(mf.value).toFixed(2)}`;
+      $('btn-af').hidden = false;
+      renderCamInfo();
+    };
+    $('btn-af').onclick = async () => {
+      await cam.continuousFocus(track);
+      $('mf-label').textContent = 'Manual focus (off: auto)';
+      $('btn-af').hidden = true;
+      renderCamInfo();
+    };
+    $('mf-wrap').hidden = false;
+  } else $('mf-wrap').hidden = true;
+
+  // Torch
   const btn = $('btn-torch');
-  if (!caps.torch) { btn.hidden = true; return; }
-  btn.hidden = false;
+  btn.hidden = !c.torch;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.textContent = 'Torch off';
   btn.onclick = async () => {
     const on = btn.getAttribute('aria-pressed') !== 'true';
-    try {
-      await track.applyConstraints({ advanced: [{ torch: on }] });
+    if (await cam.setTorch(track, on)) {
       btn.setAttribute('aria-pressed', String(on));
       btn.textContent = on ? 'Torch on' : 'Torch off';
-    } catch { /* some phones refuse; leave the button as is */ }
+    }
   };
+  renderCamInfo();
+}
+
+function renderCamInfo() {
+  const info = track ? cam.describe(track) : null;
+  if (window.__scan) window.__scan.cameraInfo = info;
+  $('cam-info').textContent = info ? JSON.stringify(info, null, 1) : 'No camera.';
+}
+
+// Tap the video to focus there; a ring shows where.
+async function tapToFocus(e) {
+  if (!track) return;
+  const r = $('stage').getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const ring = $('focus-ring');
+  ring.style.left = `${x * 100}%`;
+  ring.style.top = `${y * 100}%`;
+  ring.hidden = false;
+  ring.classList.remove('pulse');
+  void ring.offsetWidth;
+  ring.classList.add('pulse');
+  clearTimeout(tapToFocus.t);
+  tapToFocus.t = setTimeout(() => { ring.hidden = true; }, 1200);
+  const how = await cam.focusAt(track, x, y);
+  $('focus-how').textContent = `Tap focus: ${how}`;
+  renderCamInfo();
 }
 
 // The stage takes the video's own aspect ratio, so overlay percentages line up with video pixels.
@@ -159,10 +275,12 @@ function layoutStage() {
 
 function drawOverlay() {
   const vw = video.videoWidth || 1080, vh = video.videoHeight || 1440;
-  const g = guideRect(vw, vh, settings.landscape);
+  const g = guideRect(vw, vh, settings.guideSize);
   place($('guide'), g, vw, vh);
-  place($('crop-code'), cropRect(g, crops().code), vw, vh);
-  place($('crop-name'), cropRect(g, crops().name), vw, vh);
+  place($('crop-code'), cropRect(g, stripFraction('up', 'code')), vw, vh);
+  place($('crop-name'), cropRect(g, stripFraction('up', 'name')), vw, vh);
+  place($('crop-code-cw'), cropRect(g, stripFraction('cw', 'code')), vw, vh);
+  place($('crop-code-ccw'), cropRect(g, stripFraction('ccw', 'code')), vw, vh);
   $('overlay').classList.toggle('hide-crops', !settings.showCrops);
 }
 
@@ -191,27 +309,63 @@ async function loop() {
   }
 }
 
+// One tick: try the code strip in the orientation that last locked; if that does not snap, try
+// one other orientation (a Battlefield is held turned inside the portrait box). A strip too soft
+// to read is skipped before OCR. The name is read only when the code snapped.
 async function tick() {
   const vw = video.videoWidth, vh = video.videoHeight;
-  const g = guideRect(vw, vh, settings.landscape);
+  const g = guideRect(vw, vh, settings.guideSize);
   const t0 = performance.now();
-  preprocess(video, cropRect(g, crops().code), $('cv-code'));
-  const code = await ocr.readCode($('cv-code'));
-  const snap = snapCode(code.text, index, settings.maxDist);
+  // First choice: the orientation of the read in progress, else the one that last locked.
+  const first = streak.length ? streak[streak.length - 1].orient : lastOrient;
+  const others = Object.keys(ORIENTATIONS).filter((o) => o !== first);
+  const order = [first, others[turnPick++ % others.length]];
+  const attempts = [];
+  let hit = null;
+  for (const o of order) {
+    const rect = cropRect(g, stripFraction(o, 'code'));
+    const sharp = sharpness(video, rect, sharpCanvas);
+    if (settings.minSharpness > 0 && sharp < settings.minSharpness) { attempts.push({ o, sharp, skipped: true }); continue; }
+    preprocess(video, rect, $('cv-code'), { angle: ORIENTATIONS[o].angle, targetShort: 100 });
+    const code = await ocr.readCode($('cv-code'));
+    let snap = snapCode(code.text, index, settings.maxDist);
+    // Codes are unique, but a turned read must match a landscape printing and an upright read a
+    // portrait one: a cheap guard against false matches.
+    if (snap.printing && snap.printing.landscape !== ORIENTATIONS[o].landscape) {
+      snap = { ...snap, printing: null, reason: `orientation mismatch (${snap.printing.code} read ${o})` };
+    }
+    const a = { o, sharp, code, snap };
+    attempts.push(a);
+    if (snap.printing) { hit = a; break; }
+  }
+  const sharp = Math.max(...attempts.map((a) => a.sharp));
+  renderSharp(sharp);
+  // No hit and the first-choice strip was too soft: treat the whole tick as soft (neutral), so a
+  // miss on the other orientation cannot count as "card gone" while the card is still there.
+  const read = hit ?? (attempts[0].skipped ? null : attempts[0]);
+  if (!read) {
+    log.skippedSoft++;
+    return { at: performance.now(), skipped: true, sharp, attempts, ms: Math.round(performance.now() - t0) };
+  }
   let name = null, score = null;
-  // The name is read only when the code snapped, to keep empty ticks fast.
-  if (snap.printing && settings.readName) {
-    preprocess(video, cropRect(g, crops().name), $('cv-name'));
+  if (hit && settings.readName) {
+    preprocess(video, cropRect(g, stripFraction(hit.o, 'name')), $('cv-name'), { angle: ORIENTATIONS[hit.o].angle, targetShort: hit.o === 'up' ? 170 : 100 });
     name = await ocr.readName($('cv-name'));
-    score = nameScore(name.text, snap.printing);
+    score = nameScore(name.text, hit.snap.printing);
   }
   const ms = Math.round(performance.now() - t0);
   log.tickMs.push(ms);
   if (log.tickMs.length > 3000) log.tickMs.splice(0, log.tickMs.length - 3000);
-  return { at: performance.now(), code, snap, name, score, ms };
+  return { at: performance.now(), orient: read.o, code: read.code, snap: read.snap, name, score, ms, sharp: read.sharp, attempts };
 }
 
 function handle(r) {
+  // Per-tick timing for the local check and the debug panel (last 200 ticks, not saved).
+  const tried = (r.attempts ?? []).map((a) => a.o + (a.skipped ? '(soft)' : a.snap?.printing ? '(hit)' : '(miss)')).join('>');
+  (window.__scan.ticks ??= []).push({ ms: r.ms, tried, phase });
+  if (window.__scan.ticks.length > 200) window.__scan.ticks.shift();
+  if (r.skipped) return handleSoft(r);
+  softSince = 0;
   const c = r.snap.printing?.code ?? null;
   if (c !== lastAdded) gapSeen = true; // no code, or another card: the last one has left the frame
   let note;
@@ -234,6 +388,29 @@ function handle(r) {
     else setStatus(`Reading… ${c}`, '');
   }
   renderDebug(r, note);
+}
+
+// A soft frame is neutral (keeps the streak and the same-card rule) unless frames stay soft
+// for softGapMs: then the card has most likely left the frame (an empty table is also "soft").
+function handleSoft(r) {
+  const now = performance.now();
+  softSince ||= now;
+  let note = `too soft to read (${r.sharp} < ${settings.minSharpness}), skipped`;
+  if (now - softSince >= settings.softGapMs && lastAdded && !gapSeen) {
+    gapSeen = true;
+    note += '; soft long enough: counts as card gone';
+  }
+  if (now - softSince >= settings.softGapMs) streak = [];
+  if (phase === 'scanning' && running) setStatus('Focusing… hold the card steady, about 20–30 cm away (tap to focus)', 'warn');
+  renderDebug(r, note);
+}
+
+function renderSharp(v) {
+  const t = settings.minSharpness || 40;
+  $('sharp-fill').style.width = `${Math.min(100, (v / (t * 4)) * 100)}%`;
+  const ok = v >= (settings.minSharpness || 0);
+  $('sharp-fill').className = ok ? 'ok' : 'soft';
+  $('sharp-text').textContent = `${ok ? 'sharp' : 'soft'} (${v})`;
 }
 
 function lock(ticks) {
@@ -273,12 +450,18 @@ function lock(ticks) {
     msSinceUnlock: Math.round(now - unlockAt),
     msSincePrevLock: lastLockAt ? Math.round(now - lastLockAt) : null,
     ocrMs: ticks.map((t) => t.ms),
+    sharpness: ticks.map((t) => t.sharp),
+    orientation: last.orient,
+    attempts: ticks.map((t) => t.attempts.map((a) => a.o + (a.skipped ? '(soft)' : a.snap?.printing ? '(hit)' : '(miss)')).join('>')),
+    zoom: cam.settingsOf(track).zoom ?? null,
     codeConfidence: Math.round(last.code.confidence),
   });
   saveLog();
   renderStats();
 
   lastAdded = p.code;
+  lastOrient = last.orient;
+  turnPick = 0;
   gapSeen = false;
   lastLockAt = now;
   streak = [];
@@ -325,19 +508,14 @@ function setStatus(text, kind = '') {
 }
 
 function wireUi() {
-  $('camera-retry').onclick = startCamera;
+  $('camera-retry').onclick = () => startCamera();
+  $('stage').addEventListener('click', tapToFocus);
   $('btn-run').onclick = () => {
     running = !running;
     $('btn-run').setAttribute('aria-pressed', String(running));
     $('btn-run').textContent = running ? 'Pause scanning' : 'Resume scanning';
     if (!running) setStatus('Scanning paused (camera still on).', 'warn');
     else { streak = []; if (phase === 'scanning') unlockAt = performance.now(); setStatus('Looking for a card…'); }
-  };
-  $('btn-orient').onclick = () => {
-    settings.landscape = !settings.landscape;
-    save('scan.settings', settings);
-    applyOrientation();
-    renderSettings();
   };
   $('add-form').onsubmit = (e) => {
     e.preventDefault();
@@ -367,7 +545,7 @@ function wireUi() {
   $('btn-export-csv').onclick = () => download(`scan-log-${stamp()}.csv`, 'text/csv', toCsv(log.events));
   $('btn-clear-log').onclick = () => {
     if (!confirm('Clear the measurement log? Export it first if you need it.')) return;
-    log = { events: [], tickMs: [] };
+    log = { events: [], tickMs: [], skippedSoft: 0 };
     saveLog();
     renderStats();
   };
@@ -375,13 +553,12 @@ function wireUi() {
     settings = structuredClone(DEFAULTS);
     save('scan.settings', settings);
     renderSettings();
-    applyOrientation();
+    applyShowCrops();
   };
   window.addEventListener('resize', drawOverlay);
 }
 
-function applyOrientation() {
-  $('btn-orient').textContent = settings.landscape ? 'Card: landscape' : 'Card: portrait';
+function applyShowCrops() {
   $('crops-view').hidden = !settings.showCrops;
   drawOverlay();
 }
@@ -486,12 +663,14 @@ function renderDebug(r, note) {
   const rows = [
     ['state', `${phase}${running ? '' : ' (stopped)'} · ${note}`],
     ['gap seen', `${gapSeen} (last added ${lastAdded ?? '–'})`],
-    ['raw code', JSON.stringify(r.code.text)],
-    ['parsed', r.snap.parsed?.code ?? '–'],
-    ['snapped', r.snap.printing ? `${r.snap.printing.code} (dist ${r.snap.dist}, next ${r.snap.runnerUp})` : `– ${r.snap.reason ?? ''} ${r.snap.dist != null ? `(dist ${r.snap.dist})` : ''}`],
+    ['sharpness', `${r.sharp} (min ${settings.minSharpness}) · skipped soft frames ${log.skippedSoft}`],
+    ['tried', (r.attempts ?? []).map((a) => `${a.o}:${a.skipped ? 'soft' : a.snap?.printing ? 'hit' : 'miss'}(${a.sharp})`).join(' > ') + ` · first next: ${lastOrient}`],
+    ['raw code', r.code ? JSON.stringify(r.code.text) : '– (skipped)'],
+    ['parsed', r.snap?.parsed?.code ?? '–'],
+    ['snapped', !r.snap ? '–' : r.snap.printing ? `${r.snap.printing.code} (dist ${r.snap.dist}, next ${r.snap.runnerUp})` : `– ${r.snap.reason ?? ''} ${r.snap.dist != null ? `(dist ${r.snap.dist})` : ''}`],
     ['raw name', r.name ? JSON.stringify(r.name.text) : '–'],
     ['name score', r.score ?? '–'],
-    ['OCR', `${r.ms} ms · code conf ${Math.round(r.code.confidence)}`],
+    ['OCR', r.code ? `${r.ms} ms · code conf ${Math.round(r.code.confidence)}` : '–'],
   ];
   $('debug').replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement('dt'); dt.textContent = k;
@@ -504,6 +683,9 @@ function renderDebug(r, note) {
 function renderSettings() {
   const f = $('settings');
   f.replaceChildren();
+  num(f, 'Guide size (share of the video height; smaller = hold the card farther away)', 'guideSize', 0.3, 0.9, 0.05, drawOverlay);
+  num(f, 'Min sharpness to read (0 = read every frame)', 'minSharpness', 0, 2000, 5);
+  num(f, 'Soft this long counts as card gone (ms)', 'softGapMs', 200, 5000, 100);
   num(f, 'Pause after a lock (seconds)', 'pauseSec', 0, 10, 0.5);
   num(f, 'Same code on this many reads in a row to lock', 'framesToLock', 1, 6, 1);
   num(f, 'Max edit distance to snap', 'maxDist', 0, 4, 0.5);
@@ -511,11 +693,10 @@ function renderSettings() {
   check(f, 'Read the name as a cross-check', 'readName');
   check(f, 'Keep watching during the pause, to see the card change', 'watchGapDuringPause');
   check(f, 'Show crops (boxes on the video + processed images in Debug)', 'showCrops');
-  const o = settings.landscape ? 'landscape' : 'portrait';
   for (const which of ['code', 'name']) {
     const fs = document.createElement('fieldset');
     const lg = document.createElement('legend');
-    lg.textContent = `${which === 'code' ? 'Code strip' : 'Name area'} crop (${o} card, % of the guide box)`;
+    lg.textContent = `${which === 'code' ? 'Code strip' : 'Name area'} crop (portrait card, % of the guide box)`;
     fs.append(lg);
     for (const k of ['x', 'y', 'w', 'h']) {
       const label = document.createElement('label');
@@ -523,11 +704,11 @@ function renderSettings() {
       const input = document.createElement('input');
       input.type = 'range';
       input.min = 0; input.max = 100; input.step = 0.5;
-      input.value = settings.crops[o][which][k] * 100;
+      input.value = settings.crops[which][k] * 100;
       const show = () => { span.textContent = `${k}: ${Number(input.value).toFixed(1)}%`; };
       show();
       input.oninput = () => {
-        settings.crops[o][which][k] = Number(input.value) / 100;
+        settings.crops[which][k] = Number(input.value) / 100;
         show();
         save('scan.settings', settings);
         drawOverlay();
@@ -539,14 +720,14 @@ function renderSettings() {
   }
 }
 
-function num(f, text, key, min, max, step) {
+function num(f, text, key, min, max, step, after) {
   const label = document.createElement('label');
   label.textContent = text;
   const input = document.createElement('input');
   Object.assign(input, { type: 'number', min, max, step, value: settings[key], inputMode: 'decimal' });
   input.onchange = () => {
     const v = Number(input.value);
-    if (Number.isFinite(v)) { settings[key] = Math.min(max, Math.max(min, v)); save('scan.settings', settings); }
+    if (Number.isFinite(v)) { settings[key] = Math.min(max, Math.max(min, v)); save('scan.settings', settings); after?.(); }
     input.value = settings[key];
   };
   label.append(input);
@@ -559,7 +740,7 @@ function check(f, text, key) {
   const input = document.createElement('input');
   input.type = 'checkbox';
   input.checked = settings[key];
-  input.onchange = () => { settings[key] = input.checked; save('scan.settings', settings); applyOrientation(); };
+  input.onchange = () => { settings[key] = input.checked; save('scan.settings', settings); applyShowCrops(); };
   label.append(input, document.createTextNode(text));
   f.append(label);
 }
@@ -572,6 +753,8 @@ function exportData() {
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
     video: { width: video.videoWidth, height: video.videoHeight },
+    camera: track ? cam.describe(track) : null,
+    skippedSoftFrames: log.skippedSoft,
     settings,
     pending,
     events: log.events,
@@ -579,7 +762,7 @@ function exportData() {
   };
 }
 
-const CSV_COLS = ['type', 'time', 'code', 'name', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'codeConfidence', 'wrong', 'delta', 'count'];
+const CSV_COLS = ['type', 'time', 'code', 'name', 'orientation', 'attempts', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'sharpness', 'zoom', 'codeConfidence', 'wrong', 'delta', 'count'];
 function toCsv(events) {
   const cell = (v) => {
     if (v == null) return '';
