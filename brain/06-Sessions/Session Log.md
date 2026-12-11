@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Silent hotfix (PR #213, merge `b66e5cb`)
+- RJ: "lets make it a hotfix with no release version". Shipped the short Riot footer line (H-1186 to H-1189, PR #212). Hosting deploy succeeded; live check: /decks footer shows "Not endorsed by Riot Games." → /privacy#who-we-are (heading at 64 px, below the 57 px header); Home shows the full text. `origin/dev` kept.
+
 ## 2026-12-10: Shorter Riot footer notices (`loop/board-2026-12-10-footer-short`)
 - RJ asked whether the long Riot text must be on every page; told the General Policies ask only "where players can readily see it"; RJ chose "Middle ground". Spec H-1186 (+ H-1188 wording fix), PASS on retry 2: [[Validation H-1186]]. Build H-1187 (+ H-1189 anchor offset under the sticky header), PASS on retry 2: [[Validation H-1187]]. Home keeps both full paragraphs; every other page shows "Not endorsed by Riot Games." linking to /privacy#who-we-are. Unit 3304.
 
