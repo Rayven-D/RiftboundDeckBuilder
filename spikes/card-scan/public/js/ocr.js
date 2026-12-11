@@ -41,8 +41,10 @@ export const ORIENTATIONS = {
 
 // Crops on an upright landscape card, as fractions of that card ({x,y,w,h}), measured on Riot's
 // Battlefield image OGN-275 (code "OGN • 275/298" at bottom left, name band at about 70% height).
+// The code band is deliberately generous (like the upright one): the bottom ~28% plus 10% past the
+// edge, from 12% past the left end to 60% along; OCR searches it for the code anywhere.
 export const LANDSCAPE_CROPS = {
-  code: { x: 0.02, y: 0.91, w: 0.24, h: 0.07 },
+  code: { x: -0.12, y: 0.72, w: 0.72, h: 0.38 },
   name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 },
 };
 
@@ -125,7 +127,7 @@ export function canvasBoxToVideo(b, info) {
 export function boxesOf(data) {
   let lines = data.lines;
   if (!lines?.length && data.blocks) lines = data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
-  lines = (lines ?? []).map((l) => ({ text: l.text, bbox: l.bbox, words: (l.words ?? []).map((w) => ({ text: w.text, bbox: w.bbox })) }));
+  lines = (lines ?? []).map((l) => ({ text: l.text, bbox: l.bbox, words: (l.words ?? []).map((w) => ({ text: w.text, bbox: w.bbox, confidence: w.confidence })) }));
   return { lines, words: lines.flatMap((l) => l.words) };
 }
 

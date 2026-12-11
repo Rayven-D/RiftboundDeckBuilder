@@ -47,35 +47,49 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
 2. Let it focus, or tap the video to focus there. The **Focus** bar shows the sharpness of the
    code strip; frames below the minimum are skipped without OCR.
 3. It locks on one read when the code reads exactly (edit distance 0.3 or less, i.e. at most one
-   O/0-style swap), otherwise when the same code reads on 2 of the last 3 reads. No name read is
-   needed: the name is read right after the lock, only to add a "Name looks like X" flag. The lock
-   rule is logged. Then the phone buzzes, Riot's image shows,
-   the card goes on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
-4. A card left in view is not added twice. A second copy of the same card is added once a read
+   O/0-style swap) **and** Tesseract is confident in those words (60 or more); otherwise when the
+   same code reads on 2 of the last 3 reads. The phone buzzes, Riot's image shows, the card goes
+   on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
+4. Right after the lock the name is read. If it points at another card (or finds no name) and the
+   code read was not a confident exact one, **"Is this the right card?"** opens: the guess first,
+   then up to 4 alternatives (runner-up codes, cards whose names matched, other printings of the
+   card), **None of these** (opens Add by code) and **Skip** (adds nothing). Scanning waits while
+   it is open; the pause starts after the choice.
+5. **Light cards** (RJ): when the code can't be read for 3 sharp reads in a row, the name area is
+   read too. A name match identifies the card (not the printing) and always opens the picker,
+   with that card's printings as the options. Name-only results never lock by themselves.
+6. A card left in view is not added twice. A second copy of the same card is added once a read
    sees no code or another code between them, or the frame stays soft for 0.8 s (swapping cards
-   does that).
-5. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
-6. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports.
+   does that). For name-only cards only a soft gap or another card counts.
+7. Mark wrong matches with **Wrong** in the list, fix misses with **Add by code**.
+8. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports
+   and how often tracking worked.
 
 ## How a tick works
-- The upright code band is deliberately generous: the bottom ~20% of the box plus 10% below it,
-  and the left 2/3, because a real card is rarely lined up with the box. OCR reads it as sparse
-  text (page mode 11) and the code is searched for anywhere in the result. The crop is upscaled so
-  the code text is about 48 px tall. If one threshold polarity finds no code, the other is tried.
+- Two Tesseract workers run side by side, each with its own canvas. Per tick:
+  - worker A reads the preferred orientation (the read in progress, else the one that last
+    locked): a tight crop where the code was last found, else the full band;
+  - worker B takes a rotating second job: the band behind a tight read, the upright band in the
+    other threshold polarity, the turned Battlefield bands, or (after 3 code misses) the name.
+  - The first hit wins. During the pause only worker A reads, to watch for the card changing.
+- The bands are deliberately generous because a real card is rarely lined up with the box:
+  upright, the bottom ~20% of the box plus 10% below it and the left 2/3; turned, a similar band
+  along the long edge, reaching past the box. OCR reads bands as sparse text (page mode 11) and the
+  code is searched for anywhere in the result.
+- Crops are scaled so the code text is about 32 px tall (setting). On a 4K stream that means
+  downscaling, which keeps OCR fast. Measurements are in the H-1102 report.
+- A read without the "/size" part only matches codes without one (runes, tokens), so OCR that
+  drops "/167" can't snap to RAD-167/167 (seen in RJ's first log).
 - Sharpness first (Laplacian variance of the band scaled to 64 px). Below the minimum (default
-  15) the band is skipped as clearly blurry. Under the video: resolution, sharpness and the raw
-  OCR text of the last read. Crop boxes are shown by default.
-- Tracking: on a band hit, Tesseract's word boxes show where the code text is. Later ticks first
-  OCR a tight crop there (pink box; 40% of the text height above and below, 15% of its length at
-  each end), as a single line. After 2 tight misses in a row it reads the full band again and
-  re-learns. Changing the guide size, zoom or camera resets it.
-- OCR the code band in the orientation of the read in progress (else the one that last locked).
-  On a miss, try one other orientation: upright, or a landscape card turned clockwise (its code
-  then runs down the box's left edge, at the top) or counter-clockwise (up the right edge, at the
-  bottom). The crop is turned upright before OCR. A turned read must match a landscape printing
-  and an upright read a portrait one.
-- After a lock, the name area of the locked frame (turned the same way) is OCR'd on the next loop
-  turn, as a cross-check for the flag only.
+  15) the frame is skipped as clearly blurry. Under the video: resolution, sharpness and the raw
+  text of the last read. Crop boxes are shown by default.
+- Tracking: on a band hit, Tesseract's word boxes show where the code text is. Later ticks read a
+  tight crop there first (pink box; 40% of the text height above and below, 15% of its length at
+  each end), as a single line. After 1 tight miss worker A reads the band again and re-learns.
+  Changing the guide size, zoom or camera resets it.
+- Name area: the name banner sits at about 53–61% of the card height on Units, Spells and Gear
+  and 66–73% on Legends (Riot images, OGN, SFD, RAD, UNL). Each OCR line, and each pair of lines,
+  is matched against every card name.
 
 ## Camera controls (shown only when the phone offers them; built for Chrome on Android)
 - Continuous autofocus is switched on where `focusMode` offers it; tap to focus uses
@@ -88,4 +102,6 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
   are missing and the controls stay hidden.
 
 Settings: guide size, min sharpness, soft-gap time, pause seconds, reads to lock, max edit
-distance, name threshold, portrait crop rectangles, show crops.
+distance, exact-lock distance and confidence, tight-miss limit, code and name text height,
+name-fallback trigger and threshold, camera resolution, name threshold, crop rectangles, show
+crops.

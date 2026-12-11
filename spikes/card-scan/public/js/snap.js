@@ -86,32 +86,43 @@ export function buildIndex(printings) {
  * Snap raw OCR text to the nearest known code. Every code-like candidate in the text is tried;
  * the closest one wins. Returns { parsed, printing, dist, runnerUp } or { ..., printing: null, reason }.
  */
-export function snapCode(raw, index, maxDist = 2) {
+export function snapCode(raw, index, maxDist = 2, { allowShort = false } = {}) {
   const cands = parseCodes(raw);
-  if (!cands.length) return { parsed: null, printing: null, reason: 'no code-like text' };
+  if (!cands.length) return { parsed: null, printing: null, reason: 'no code-like text', top: [] };
   let best = null;
   for (const parsed of cands) {
-    const r = snapOne(parsed, index);
-    if (!best || r.d < best.d) best = r;
+    const r = snapOne(parsed, index, allowShort);
+    if (r.e && (!best || r.d < best.d)) best = r;
   }
-  const { parsed, e, d, second } = best;
+  if (!best) return { parsed: cands[0], printing: null, reason: 'no "/size" read, so no match', top: [] };
+  const { parsed, e, d, second, top } = best;
   const dist = round(d), runnerUp = round(second);
-  if (d > maxDist) return { parsed, printing: null, dist, runnerUp, reason: `too far (${dist} > ${maxDist})` };
-  if (second - d < 0.01) return { parsed, printing: null, dist, runnerUp, reason: 'tie between codes' };
-  return { parsed, printing: e.p, dist, runnerUp };
+  const topList = top.map((x) => ({ printing: x.e.p, dist: round(x.d) }));
+  if (d > maxDist) return { parsed, printing: null, dist, runnerUp, reason: `too far (${dist} > ${maxDist})`, top: topList };
+  if (second - d < 0.01) return { parsed, printing: null, dist, runnerUp, reason: 'tie between codes', top: topList };
+  return { parsed, printing: e.p, dist, runnerUp, top: topList };
 }
 
-function snapOne(parsed, index) {
+// A read with the "/size" part is compared with full codes. A read without it is compared only
+// with codes that have no size (runes RAD-R01, tokens UNL-T04): OCR that dropped "/167" from
+// "RAD 030/167" must never snap to RAD-167/167 at distance 0 (seen in RJ's log 2026-12-11).
+// allowShort (the add-by-code box) also lets "ogn 30a" match the short form of any code.
+function snapOne(parsed, index, allowShort) {
   const read = parsed.code.toUpperCase();
   const readShort = read.replace(/\/.*$/, '');
-  let e = null, d = Infinity, second = Infinity;
+  let top = []; // the 5 closest, best first
   for (const x of index) {
-    // Compare with the set size when OCR read one; without it, compare the short form.
-    const dx = parsed.size ? editDistance(read, x.full) : editDistance(readShort, x.short);
-    if (dx < d) { second = d; d = dx; e = x; }
-    else if (dx < second) second = dx;
+    let dx;
+    if (parsed.size) dx = editDistance(read, x.full);
+    else if (allowShort || x.full === x.short) dx = editDistance(readShort, x.short);
+    else continue;
+    if (top.length < 5 || dx < top[top.length - 1].d) {
+      top.push({ e: x, d: dx });
+      top.sort((a, b) => a.d - b.d);
+      if (top.length > 5) top.pop();
+    }
   }
-  return { parsed, e, d, second };
+  return { parsed, e: top[0]?.e ?? null, d: top[0]?.d ?? Infinity, second: top[1]?.d ?? Infinity, top };
 }
 
 const round = (x) => Math.round(x * 100) / 100;
@@ -150,4 +161,41 @@ export function bestByName(rawName, printings) {
     if (s > score) { score = s; best = p; }
   }
   return best ? { printing: best, score } : null;
+}
+
+/** One entry per card name (a card can have several printings), for matching names read by OCR. */
+export function buildNameIndex(printings) {
+  const byName = new Map();
+  for (const p of printings) {
+    let c = byName.get(p.name);
+    if (!c) {
+      const targets = [...new Set([p.name, p.riotName, p.subtitle ? `${p.riotName} ${p.subtitle}` : null].map(normName).filter((x) => x && x.length >= 3))];
+      c = { name: p.name, printings: [], targets };
+      byName.set(p.name, c);
+    }
+    c.printings.push(p);
+  }
+  return [...byName.values()];
+}
+
+/**
+ * Match every OCR line (and each pair of neighbouring lines, for name + subtitle) against every
+ * card name. Returns the best cards, best first: [{ card, score, line }].
+ */
+export function matchNames(raw, nameIndex, k = 5) {
+  const lines = (raw || '').split(/\n+/).map(normName).filter((l) => l.length >= 3);
+  const probes = [...lines, ...lines.slice(1).map((l, i) => lines[i] + l)];
+  const scored = [];
+  for (const c of nameIndex) {
+    let best = 0, bestLine = '';
+    for (const t of c.targets) {
+      for (const l of probes) {
+        if (Math.abs(l.length - t.length) > Math.max(3, t.length * 0.5)) continue;
+        const s = similarity(l, t);
+        if (s > best) { best = s; bestLine = l; }
+      }
+    }
+    if (best > 0.5) scored.push({ card: c, score: round(best), line: bestLine });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, k);
 }

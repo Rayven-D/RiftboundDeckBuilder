@@ -5,8 +5,10 @@
 const ULTRA = /ultra|0[.,]5|wide[\s-]?angle/i;
 
 /** Open a camera (Chrome Android first; iOS Safari degrades quietly). With a deviceId, open that one; otherwise the browser's default back camera. */
-export async function openCamera(deviceId) {
-  const size = { width: { ideal: 3840 }, height: { ideal: 2160 } }; // more pixels for a card held farther away
+const SIZES = { '4k': [3840, 2160], '1440p': [2560, 1440], '1080p': [1920, 1080] };
+export async function openCamera(deviceId, resolution = '4k') {
+  const [w, h] = SIZES[resolution] ?? SIZES['4k'];
+  const size = { width: { ideal: w }, height: { ideal: h } };
   const video = deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: 'environment', ...size };
   // Chrome only offers zoom control when zoom is asked for up front (pan-tilt-zoom permission).
   // If a browser rejects that, open the camera without it.

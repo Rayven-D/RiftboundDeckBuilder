@@ -1,9 +1,12 @@
 // H-1102 spike: continuous camera scan of the bottom-left printing code.
-// Flow per tick: crop the code strip -> OCR -> snap to a known code -> (if snapped) OCR the
-// name area as a cross-check -> same code on N ticks in a row = lock -> add to pending ->
-// pause (video keeps running) -> scan again. A card left in view is not re-added until a
-// tick reads no code or a different code. Frames too soft to read are skipped before OCR.
-import { buildIndex, snapCode, nameScore, bestByName } from './snap.js';
+// Per tick (two Tesseract workers in parallel): read the code (tight crop where it was last
+// found, else a forgiving band; turned bands for Battlefields) -> snap to a known code -> lock
+// (one confident exact read, or 2 of the last 3) -> add to pending -> pause (video keeps
+// running) -> scan again. After a lock the name is read to confirm; if it points elsewhere and
+// the code read was not a confident exact one, a picker asks. When the code cannot be read at
+// all, the name area identifies the card and the picker asks which printing. A card left in view
+// is not re-added until the frame changes. Frames too soft to read are skipped before OCR.
+import { buildIndex, snapCode, nameScore, buildNameIndex, matchNames } from './snap.js';
 import { guideRect, cropRect, turnedCrop, ORIENTATIONS, LANDSCAPE_CROPS, preprocess, canvasBoxToVideo, sharpness, createOcr } from './ocr.js';
 import * as cam from './camera.js';
 
@@ -23,7 +26,13 @@ const DEFAULTS = {
   guideSize: 0.55, // guide box height as a share of the video height; smaller = hold the card farther away
   minSharpness: 15, // skip OCR only when clearly blurry (Laplacian variance of the code band); 0 = off
   exactDist: 0.3, // lock on one read at this edit distance or less (0 = exact; 0.3 = one O/0-style swap)
-  tightMissLimit: 2, // tight crop misses in a row before going back to the full band
+  minCodeConf: 60, // ...and only when Tesseract's confidence in those words is at least this
+  tightMissLimit: 1, // tight crop misses in a row before going back to the full band
+  codeTextPx: 32, // code text height fed to OCR (downscaled on a 4K stream); measured, see README
+  nameTextPx: 32, // name text height fed to OCR
+  nameFallbackAfter: 3, // code misses in a row (sharp frames) before the name area is read too
+  nameFallbackMin: 0.85, // a name read this close to a card name identifies the card (-> picker)
+  resolution: '4k', // camera request: 4k | 1440p | 1080p
   softGapMs: 800, // soft frames for this long count as "card gone" for the same-card rule
   zoom: null, // hardware zoom; null = 2x when the camera allows it
   deviceId: null, // chosen camera; null = browser default (or the non-ultra-wide back camera)
@@ -31,8 +40,10 @@ const DEFAULTS = {
   // rarely lined up with the box, so the code band is the bottom ~20% plus 10% below the box and
   // the left 2/3; OCR then looks for the code anywhere in it. Landscape cards held turned use
   // LANDSCAPE_CROPS in ocr.js.
-  crops: { code: { x: -0.03, y: 0.78, w: 0.68, h: 0.32 }, name: { x: 0.0, y: 0.44, w: 1.0, h: 0.42 } },
-  v: 3, // settings version: saves from older builds (stricter crops and gates) are not reused
+  // Name area: the name banner sits at about 53-61% of the card height on Units, Spells and Gear
+  // and 66-73% on Legends (Riot images, OGN/SFD/RAD/UNL); the right side holds icons.
+  crops: { code: { x: -0.03, y: 0.78, w: 0.68, h: 0.32 }, name: { x: 0.03, y: 0.5, w: 0.75, h: 0.27 } },
+  v: 4, // settings version: saves from older builds (stricter crops and gates) are not reused
 };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -51,12 +62,21 @@ const saveLog = () => save('scan.log', log);
 const savePending = () => { save('scan.pending', pending); renderPending(); };
 
 // ---------- scan state ----------
-let ocr = null;
+let workers = []; // two Tesseract workers: [{ name, ocr, canvas, busy }]
+let nameIndex = [];
 let stream = null;
 let running = true;
-let phase = 'starting'; // starting | scanning | paused
+let phase = 'starting'; // starting | scanning | paused | picker
 let recent = []; // the last few non-soft reads (a read with no code counts too)
-let lastAdded = null; // code of the last locked card
+// The card just added. After a picker correction the card in view still reads as the scanner's
+// guess, so both the guess and the choice count as "the card in view".
+let lastAdded = new Set(); // codes
+let lastAddedName = new Set(); // card names (the name fallback uses its own same-card rule)
+let nameGapSeen = true; // the frame changed since lastAddedName (soft gap, or another card read)
+let codeMissTicks = 0; // sharp ticks in a row without a code
+let nameTurn = 0, cyclePick = 0; // rotate the second job
+let bandFlip = {}; // o -> the threshold polarity that last found the code in that band
+let pickerCtx = null;
 let gapSeen = true; // a tick read no code / another code since lastAdded
 let pauseUntil = 0;
 let unlockAt = 0;
@@ -66,13 +86,11 @@ let track = null;
 let softSince = 0; // when the current run of too-soft frames started
 let cameraMsg = ''; // set while the camera has a problem, so other status text does not hide it
 let lastOrient = 'up'; // the orientation that last locked is tried first
-let turnPick = 0; // cycles the second attempt through the other orientations
 const sharpCanvas = document.createElement('canvas');
 const nameCanvas = document.createElement('canvas');
 // Where the code text was last found, per orientation, in guide-box fractions (learned from
 // Tesseract's word boxes on a band hit). Later ticks OCR a tight crop there first.
 let tracked = {}; // o -> { x, y, w, h, textH (fraction of the box, along the text height), flip, misses }
-let nameCheck = null; // a name read queued after a lock; runs on the next tick, never before the lock
 const resetTracking = () => { tracked = {}; drawOverlay(); };
 // The crop for one strip ('code' or 'name') of a card in orientation o, in guide-box fractions.
 const stripFraction = (o, which) => (o === 'up' ? settings.crops[which] : turnedCrop(LANDSCAPE_CROPS[which], o));
@@ -93,6 +111,7 @@ async function init() {
     printings = data.printings;
     index = buildIndex(printings);
     byCode = new Map(printings.map((p) => [p.code, p]));
+    nameIndex = buildNameIndex(printings);
     window.__scan = { printingsLoaded: printings.length }; // for the local Playwright check
   } catch (e) {
     setStatus(`Could not load printings.json: ${e.message}`, 'bad');
@@ -101,9 +120,14 @@ async function init() {
   startCamera();
   setStatus('Loading the text reader (first time downloads ~ a few MB)…');
   try {
-    ocr = await createOcr((m) => {
+    const progress = (m) => {
       if (m.status && m.progress != null && phase === 'starting' && !cameraMsg) setStatus(`Text reader: ${m.status} ${Math.round(m.progress * 100)}%`);
-    });
+    };
+    const [a, b] = await Promise.all([createOcr(progress), createOcr()]);
+    workers = [
+      { name: 'A', ocr: a, canvas: document.createElement('canvas'), busy: false },
+      { name: 'B', ocr: b, canvas: document.createElement('canvas'), busy: false },
+    ];
     window.__scan.ocrReady = true;
     setStatus(cameraMsg || 'Looking for a card… hold its bottom-left corner in the orange box', cameraMsg ? 'bad' : '');
   } catch (e) {
@@ -126,12 +150,12 @@ async function startCamera(deviceId = settings.deviceId) {
   const slow = setTimeout(() => cameraProblem('Still waiting for the camera. Allow camera access in the prompt or in the browser settings.', true), 10000);
   try {
     try {
-      stream = await cam.openCamera(deviceId);
+      stream = await cam.openCamera(deviceId, settings.resolution);
     } catch (e) {
       if (!deviceId) throw e;
       settings.deviceId = null; // the saved camera is gone; fall back to the default
       save('scan.settings', settings);
-      stream = await cam.openCamera(null);
+      stream = await cam.openCamera(null, settings.resolution);
     }
     clearTimeout(slow);
     msg.hidden = true;
@@ -313,69 +337,108 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 async function loop() {
   for (;;) {
-    if (!running || !ocr || video.readyState < 2 || !video.videoWidth || document.hidden) { await sleep(150); continue; }
+    if (!running || !workers.length || video.readyState < 2 || !video.videoWidth || document.hidden || phase === 'picker') { await sleep(100); continue; }
     if (phase === 'paused') {
       if (performance.now() >= pauseUntil) endPause();
       else if (!settings.watchGapDuringPause) { await sleep(100); continue; }
     }
     try {
-      if (nameCheck) { await runNameCheck(); await nextFrame(); continue; }
-      handle(await tick());
+      const r = await tick();
+      if (r) handle(r);
+      else await sleep(15); // both workers busy (a job from an earlier tick is finishing)
     } catch (e) {
       setStatus(`Read failed: ${e.message}`, 'bad');
       await sleep(500);
     }
-    await nextFrame(); // never overlap: the next tick starts only after this one finished
+    await nextFrame(); // the next tick starts only after this one finished
   }
 }
 
-// One tick, per orientation (first the one of the read in progress, else the one that last
-// locked, then one other): OCR a tight crop where the code was last found; if there is none yet,
-// or it missed tightMissLimit times in a row, OCR the full forgiving band and learn where the code
-// sits from Tesseract's word boxes. The upright band also retries the other threshold polarity.
-// A band too soft to read is skipped before OCR. No name read here (it runs after a lock).
+// ---------- two OCR workers ----------
+// Each worker has its own canvas, so two reads never draw over each other. A job marks its
+// worker busy until it finishes; a tick only hands jobs to free workers.
+function runJob(w, job) {
+  w.busy = true;
+  return job(w).finally(() => { w.busy = false; });
+}
+async function acquireWorker() {
+  for (;;) {
+    const w = workers.find((x) => !x.busy);
+    if (w) { w.busy = true; return w; } // marked busy before anything else can take it
+    await sleep(15);
+  }
+}
+
+// Resolves with the first attempt that hits (code snapped, or a strong name match), or with
+// null once every job has finished without one. Jobs still running keep their worker busy.
+function firstHit(promises, attempts) {
+  return new Promise((resolve) => {
+    let left = promises.length;
+    for (const p of promises) {
+      p.then((a) => {
+        attempts.push(a);
+        if (a.snap?.printing || a.nameHit) resolve(a);
+      }).catch(() => {}).finally(() => { if (--left === 0) resolve(null); });
+    }
+  });
+}
+
+// ---------- one tick ----------
+// Sharpness gate on the band of the preferred orientation, then up to two jobs in parallel:
+//  1. the preferred orientation: a tight crop where the code was last found, else the full band
+//     (with the polarity that last worked there);
+//  2. a rotating second job: the band behind a tight read, the upright band in the other
+//     polarity, the turned bands of a Battlefield, or, after a few code misses in a row, the
+//     name area (RJ: "some cards are too light to not see the bottom left text").
+// During the pause only job 1 runs (it only watches for the card to change).
 async function tick() {
   const vw = video.videoWidth, vh = video.videoHeight;
   const g = guideRect(vw, vh, settings.guideSize);
   const t0 = performance.now();
   const lastHit = [...recent].reverse().find((x) => x.snap?.printing);
-  const first = lastHit ? lastHit.orient : lastOrient;
-  const others = Object.keys(ORIENTATIONS).filter((o) => o !== first);
-  const order = [first, others[turnPick++ % others.length]];
-  // Upscale so the code text is about 48 px tall (it is about 1.8% of the card height).
-  const bandScale = Math.min(4, Math.max(1, 48 / (0.018 * g.h)));
-  const attempts = [];
-  let hit = null;
-  for (const o of order) {
-    const band = cropRect(g, stripFraction(o, 'code'), vw, vh);
-    const sharp = sharpness(video, band, sharpCanvas);
-    if (settings.minSharpness > 0 && sharp < settings.minSharpness) { attempts.push({ o, sharp, skipped: true }); continue; }
-    const tr = tracked[o];
-    let a;
-    if (tr && tr.misses < settings.tightMissLimit) {
-      a = await readTight(g, o, tr, sharp);
-      tr.misses = a.snap.printing ? 0 : tr.misses + 1;
-    } else {
-      a = await readBand(g, o, band, bandScale, sharp);
-    }
-    attempts.push(a);
-    if (a.snap.printing) { hit = a; break; }
-  }
-  const sharp = Math.max(...attempts.map((a) => a.sharp));
+  const pref = lastHit ? lastHit.orient : lastOrient;
+  const prefBand = cropRect(g, stripFraction(pref, 'code'), vw, vh);
+  const sharp = sharpness(video, prefBand, sharpCanvas);
   renderSharp(sharp);
-  // No hit and the first-choice band was too soft: treat the whole tick as soft (neutral), so a
-  // miss on the other orientation cannot count as "card gone" while the card is still there.
-  const read = hit ?? (attempts[0].skipped ? null : attempts[0]);
-  const ms = Math.round(performance.now() - t0);
-  if (!read) {
+  if (settings.minSharpness > 0 && sharp < settings.minSharpness) {
     log.skippedSoft++;
     renderLive(null, sharp);
-    return { at: performance.now(), skipped: true, sharp, attempts, ms };
+    return { skipped: true, sharp, attempts: [], ms: Math.round(performance.now() - t0) };
   }
+  const free = workers.filter((w) => !w.busy);
+  if (!free.length) return null;
+  const jobs = planJobs(g, pref, sharp).slice(0, free.length);
+  const attempts = [];
+  const hit = await firstHit(jobs.map((job, i) => runJob(free[i], job)), attempts);
+  const ms = Math.round(performance.now() - t0);
   log.tickMs.push(ms);
   if (log.tickMs.length > 3000) log.tickMs.splice(0, log.tickMs.length - 3000);
-  renderLive(read, sharp);
-  return { at: performance.now(), orient: read.o, code: read.code, snap: read.snap, flip: read.flip, how: read.how, name: null, score: null, ms, sharp: read.sharp, attempts, g };
+  const codeRead = hit && !hit.nameHit ? hit : attempts.find((a) => a.how !== 'name' && a.o === pref) ?? attempts.find((a) => a.how !== 'name');
+  renderLive(hit ?? codeRead ?? attempts[0], sharp);
+  return {
+    orient: codeRead?.o ?? pref, code: codeRead?.code ?? null, snap: codeRead?.snap ?? { printing: null, reason: 'no code read' },
+    flip: codeRead?.flip, how: codeRead?.how, codeConf: codeRead?.codeConf ?? null,
+    nameHit: hit?.nameHit ? hit : null, ms, sharp, attempts, g,
+  };
+}
+
+function planJobs(g, pref, sharp) {
+  const jobs = [];
+  const tr = tracked[pref];
+  const useTight = tr && tr.misses < settings.tightMissLimit;
+  const flip = bandFlip[pref] ?? false;
+  jobs.push(useTight ? (w) => readTight(w, g, pref, tr, sharp) : (w) => readBand(w, g, pref, flip, sharp));
+  if (phase !== 'scanning') return jobs; // the pause: one cheap read only
+  if (codeMissTicks >= settings.nameFallbackAfter && settings.readName && (nameTurn++ % 2 === 0)) {
+    jobs.push((w) => readNameJob(w, g, sharp));
+    return jobs;
+  }
+  const cycle = [];
+  if (useTight) cycle.push((w) => readBand(w, g, pref, flip, sharp));
+  if (pref === 'up') cycle.push((w) => readBand(w, g, 'up', !flip, sharp));
+  for (const o of Object.keys(ORIENTATIONS)) if (o !== pref) cycle.push((w) => readBand(w, g, o, bandFlip[o] ?? false, sharp));
+  jobs.push(cycle[cyclePick++ % cycle.length]);
+  return jobs;
 }
 
 // Snap, with the guard that a turned read must match a landscape printing and an upright read a
@@ -388,26 +451,62 @@ function snapFor(text, o) {
   return snap;
 }
 
-async function readBand(g, o, band, scale, sharp) {
-  const polarities = o === 'up' ? [false, true] : [false];
-  let a = null;
-  for (const flip of polarities) {
-    const info = preprocess(video, band, $('cv-code'), { angle: ORIENTATIONS[o].angle, scale, flip });
-    const code = await ocr.readCode($('cv-code'), o === 'up' ? '11' : '7', true);
-    const snap = snapFor(code.text, o);
-    a = { o, sharp, code, snap, flip, how: 'band' };
-    if (snap.printing) { learn(g, o, code.boxes, info, snap, flip); break; }
+// Scale so the code text is about codeTextPx tall (it is about 1.8% of the card height); on a 4K
+// stream this downscales, which keeps OCR fast.
+const bandScale = (g) => Math.min(4, Math.max(0.2, settings.codeTextPx / (0.018 * g.h)));
+
+async function readBand(w, g, o, flip, sharp) {
+  const band = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
+  const info = preprocess(video, band, w.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), flip });
+  const code = await w.ocr.readCode(w.canvas, '11', true);
+  const snap = snapFor(code.text, o);
+  let codeConf = code.confidence;
+  if (snap.printing) {
+    bandFlip[o] = flip;
+    codeConf = learn(g, o, code.boxes, info, snap, flip) ?? code.confidence;
+    showCrop(w.canvas);
   }
-  return a;
+  return { o, sharp, code, snap, flip, how: 'band', codeConf };
 }
 
-async function readTight(g, o, tr, sharp) {
+async function readTight(w, g, o, tr, sharp) {
   const rect = cropRect(g, tightFraction(o), video.videoWidth, video.videoHeight);
   const textPx = tr.textH * (ORIENTATIONS[o].landscape ? g.w : g.h);
-  const scale = Math.min(4, Math.max(0.5, 48 / Math.max(1, textPx)));
-  preprocess(video, rect, $('cv-code'), { angle: ORIENTATIONS[o].angle, scale, flip: tr.flip });
-  const code = await ocr.readCode($('cv-code'), '7');
-  return { o, sharp, code, snap: snapFor(code.text, o), flip: tr.flip, how: 'tight' };
+  const scale = Math.min(4, Math.max(0.2, settings.codeTextPx / Math.max(1, textPx)));
+  preprocess(video, rect, w.canvas, { angle: ORIENTATIONS[o].angle, scale, flip: tr.flip });
+  const code = await w.ocr.readCode(w.canvas, '7');
+  const snap = snapFor(code.text, o);
+  if (snap.printing) { tr.misses = 0; log.tightHits = (log.tightHits ?? 0) + 1; showCrop(w.canvas); }
+  else { tr.misses++; log.tightMisses = (log.tightMisses ?? 0) + 1; }
+  return { o, sharp, code, snap, flip: tr.flip, how: 'tight', codeConf: code.confidence };
+}
+
+// Name area: Tesseract lines, each matched against every card name. A strong match identifies a
+// card (not a printing) and always goes to the picker.
+async function readNameJob(w, g, sharp) {
+  const rect = cropRect(g, settings.crops.name, video.videoWidth, video.videoHeight);
+  preprocess(video, rect, w.canvas, { scale: nameScale(g) });
+  const name = await w.ocr.readName(w.canvas);
+  const matches = matchNames(name.text, nameIndex);
+  const top = matches[0];
+  const nameHit = !!top && top.score >= settings.nameFallbackMin;
+  if (nameHit) showName(w.canvas);
+  return { o: 'up', sharp, how: 'name', nameText: name.text, matches, nameHit, snap: null };
+}
+// The name text is about 3% of the card height.
+const nameScale = (g) => Math.min(2, Math.max(0.2, settings.nameTextPx / (0.03 * g.h)));
+
+function showCrop(canvas) {
+  if (!settings.showCrops) return;
+  const cv = $('cv-code');
+  cv.width = canvas.width; cv.height = canvas.height;
+  cv.getContext('2d').drawImage(canvas, 0, 0);
+}
+function showName(canvas) {
+  if (!settings.showCrops) return;
+  const cv = $('cv-name');
+  cv.width = canvas.width; cv.height = canvas.height;
+  cv.getContext('2d').drawImage(canvas, 0, 0);
 }
 
 // The tight crop: the learned code box plus ~40% of the text height above and below and ~15% of
@@ -421,25 +520,22 @@ function tightFraction(o) {
     : { x: tr.x - padL, y: tr.y - padH, w: tr.w + 2 * padL, h: tr.h + 2 * padH };
 }
 
-// Find the words that make up the snapped code (a whole line, or 1 to 3 words in a row) and
-// store their box, in guide-box fractions, for this orientation.
+// Find the words that make up the snapped code (a whole line, or 1 to 3 words in a row), store
+// their box in guide-box fractions for this orientation, and return their mean confidence.
 function learn(g, o, boxes, info, snap, flip) {
-  if (!boxes) return;
+  if (!boxes) return null;
   const want = snap.printing.code;
   const ok = (text) => snapFor(text, o).printing?.code === want;
-  let box = boxes.lines.find((l) => ok(l.text) && l.words.length <= 4)?.bbox;
+  let group = boxes.lines.find((l) => ok(l.text) && l.words.length <= 4)?.words;
   const ws = boxes.words;
-  for (let i = 0; !box && i < ws.length; i++) {
+  for (let i = 0; !group && i < ws.length; i++) {
     for (const [a, b] of [[i, i], [i - 1, i], [i, i + 1], [i - 1, i + 1]]) {
       if (a < 0 || b >= ws.length) continue;
-      const group = ws.slice(a, b + 1);
-      if (ok(group.map((w) => w.text).join(' '))) {
-        box = { x0: Math.min(...group.map((w) => w.bbox.x0)), y0: Math.min(...group.map((w) => w.bbox.y0)), x1: Math.max(...group.map((w) => w.bbox.x1)), y1: Math.max(...group.map((w) => w.bbox.y1)) };
-        break;
-      }
+      if (ok(ws.slice(a, b + 1).map((x) => x.text).join(' '))) { group = ws.slice(a, b + 1); break; }
     }
   }
-  if (!box) return;
+  if (!group?.length) { log.learnFailed = (log.learnFailed ?? 0) + 1; return null; }
+  const box = { x0: Math.min(...group.map((x) => x.bbox.x0)), y0: Math.min(...group.map((x) => x.bbox.y0)), x1: Math.max(...group.map((x) => x.bbox.x1)), y1: Math.max(...group.map((x) => x.bbox.y1)) };
   const v = canvasBoxToVideo(box, info);
   const turned = ORIENTATIONS[o].landscape;
   tracked[o] = {
@@ -447,70 +543,99 @@ function learn(g, o, boxes, info, snap, flip) {
     textH: turned ? v.w / g.w : v.h / g.h, // text height runs across the box for a turned card
     flip, misses: 0,
   };
+  log.learned = (log.learned ?? 0) + 1;
   drawOverlay();
+  return group.reduce((s, x) => s + (x.confidence ?? 0), 0) / group.length;
 }
 
-// Under the video: resolution, sharpness and the last raw code text, so RJ sees what it sees.
-function renderLive(read, sharp) {
-  const raw = read ? read.code.text.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
-  $('live').textContent = `${video.videoWidth}×${video.videoHeight} · sharp ${sharp} · ${read ? read.how + ' ' : ''}read: ${read ? (raw ? `"${raw}"` : '(nothing)') : '(soft, skipped)'}${read?.snap?.printing ? ` → ${read.snap.printing.code}` : ''}`;
+// Under the video: resolution, sharpness and the last raw text, so RJ sees what it sees.
+function renderLive(a, sharp) {
+  const res = `${video.videoWidth}×${video.videoHeight} · sharp ${sharp}`;
+  if (!a) { $('live').textContent = `${res} · (soft, skipped)`; return; }
+  if (a.how === 'name') {
+    const top = a.matches?.[0];
+    $('live').textContent = `${res} · name read: "${a.nameText.replace(/\s+/g, ' ').slice(0, 50)}"${top ? ` → ${top.card.name} (${top.score})` : ''}`;
+    return;
+  }
+  const raw = a.code ? a.code.text.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  $('live').textContent = `${res} · ${a.how ?? ''} read: ${raw ? `"${raw}"` : '(nothing)'}${a.snap?.printing ? ` → ${a.snap.printing.code}` : ''}`;
 }
 
+// ---------- decisions ----------
 function handle(r) {
   // Per-tick timing for the local check and the debug panel (last 200 ticks, not saved).
-  const tried = (r.attempts ?? []).map((a) => a.o + (a.skipped ? '(soft)' : `(${a.how} ${a.snap?.printing ? 'hit' : 'miss'})`)).join('>');
-  (window.__scan.ticks ??= []).push({ ms: r.ms, tried, phase });
+  const tried = (r.attempts ?? []).map((a) => `${a.o}(${a.how}${a.how === 'band' && a.flip ? ' flipped' : ''} ${a.snap?.printing || a.nameHit ? 'hit' : 'miss'})`).join('+');
+  (window.__scan.ticks ??= []).push({ ms: r.ms, tried: r.skipped ? 'soft' : tried, phase });
   if (window.__scan.ticks.length > 200) window.__scan.ticks.shift();
   if (r.skipped) return handleSoft(r);
   softSince = 0;
-  const c = r.snap.printing?.code ?? null;
-  if (c !== lastAdded) gapSeen = true; // no code, or another card: the last one has left the frame
+  const p = r.snap.printing;
+  const c = p?.code ?? null;
+  if (!lastAdded.has(c)) gapSeen = true; // no code, or another card: the last one has left the frame
+  if (p && !lastAddedName.has(p.name)) nameGapSeen = true;
+  if (c) codeMissTicks = 0;
+  else codeMissTicks++;
   let note;
 
   if (phase === 'paused') {
     note = 'paused (only watching for the card to change)';
-  } else if (c && c === lastAdded && !gapSeen) {
+  } else if (c && lastAdded.has(c) && !gapSeen) {
     recent = [];
     note = 'same card still in view, not counted again';
     setStatus(`Same card still in view (${c}). Swap in the next card.`, 'warn');
-  } else {
+  } else if (c) {
     recent.push(r);
     if (recent.length > settings.framesToLock + 1) recent.shift();
-    const rule = c && lockRule(r, c);
+    const rule = lockRule(r, c);
     if (rule) {
       lock(recent.filter((x) => x.snap.printing?.code === c), rule);
       note = `locked (${rule})`;
-    } else if (c) {
+    } else {
       note = `read ${c}; ${recent.filter((x) => x.snap.printing?.code === c).length}/${settings.framesToLock} of the last ${recent.length}`;
       setStatus(`Reading… ${c}`, '');
-    } else {
-      note = r.snap.parsed ? `no match: ${r.snap.reason}` : 'no code read';
-      setStatus('Looking for a card… hold it upright in the white box', '');
     }
+  } else if (r.nameHit) {
+    const card = r.nameHit.matches[0].card;
+    if (lastAddedName.has(card.name) && !nameGapSeen) {
+      note = `name ${card.name}: same card still in view`;
+      setStatus(`Same card still in view (${card.name}). Swap in the next card.`, 'warn');
+    } else {
+      note = `name only: ${card.name} (${r.nameHit.matches[0].score})`;
+      recent = [];
+      openNamePicker(r);
+    }
+  } else {
+    recent.push(r);
+    if (recent.length > settings.framesToLock + 1) recent.shift();
+    note = r.snap.parsed ? `no match: ${r.snap.reason}` : 'no code read';
+    setStatus('Looking for a card… hold it upright in the white box', '');
   }
   renderDebug(r, note);
 }
 
-// Lock rules: one read is enough when the code reads exactly (or with one O/0-style swap);
-// otherwise the same code on framesToLock of the last framesToLock + 1 reads. No name needed.
+// Lock rules: one read is enough when the code reads exactly (or with one O/0-style swap) AND
+// Tesseract is confident about those words; otherwise the same code on framesToLock of the last
+// framesToLock + 1 reads. No name needed.
 function lockRule(r, c) {
-  if (r.snap.dist <= settings.exactDist) return 'exact code';
+  if (r.snap.dist <= settings.exactDist && (r.codeConf ?? 0) >= settings.minCodeConf) return 'exact code';
   const n = recent.filter((x) => x.snap.printing?.code === c).length;
   if (n >= settings.framesToLock) return `${n} of last ${recent.length}`;
   return null;
 }
 
-// A soft frame is neutral (keeps the streak and the same-card rule) unless frames stay soft
+// A soft frame is neutral (keeps the reads and the same-card rule) unless frames stay soft
 // for softGapMs: then the card has most likely left the frame (an empty table is also "soft").
 function handleSoft(r) {
   const now = performance.now();
   softSince ||= now;
   let note = `too soft to read (${r.sharp} < ${settings.minSharpness}), skipped`;
-  if (now - softSince >= settings.softGapMs && lastAdded && !gapSeen) {
+  if (now - softSince >= settings.softGapMs) {
+    if (lastAdded.size && !gapSeen) note += '; soft long enough: counts as card gone';
     gapSeen = true;
-    note += '; soft long enough: counts as card gone';
+    nameGapSeen = true;
+    recent = [];
+    codeMissTicks = 0;
   }
-  if (now - softSince >= settings.softGapMs) recent = [];
   if (phase === 'scanning' && running) setStatus('Focusing… hold the card steady, about 20–30 cm away (tap to focus)', 'warn');
   renderDebug(r, note);
 }
@@ -523,30 +648,35 @@ function renderSharp(v) {
   $('sharp-text').textContent = `${ok ? 'sharp' : 'soft'} (${v})`;
 }
 
+function addToPending(code, delta = 1) {
+  const row = pending.find((x) => x.code === code);
+  if (row) row.count += delta;
+  else if (delta > 0) pending.unshift({ code, count: delta, wrong: false });
+  pending = pending.filter((x) => x.count > 0);
+  savePending();
+  return pending.find((x) => x.code === code)?.count ?? 0;
+}
+
 function lock(ticks, rule) {
   const last = ticks[ticks.length - 1];
   const p = last.snap.printing;
   const now = performance.now();
-  const nameConfirm = null, flag = ''; // filled in by the name check after the lock
-  const row = pending.find((x) => x.code === p.code);
-  if (row) row.count++;
-  else pending.unshift({ code: p.code, count: 1, wrong: false });
-  savePending();
-
-  log.events.push({
+  const count = addToPending(p.code);
+  const event = {
     type: 'lock',
     time: new Date().toISOString(),
     code: p.code,
     name: p.name,
-    rawCode: last.code.text,
-    rawName: last.name?.text ?? null,
+    rawCode: last.code?.text ?? null,
+    rawName: null,
     parsed: last.snap.parsed?.code ?? null,
     dist: last.snap.dist,
     runnerUp: last.snap.runnerUp,
-    nameScore: last.score,
-    nameConfirm,
-    flag,
+    nameScore: null,
+    nameConfirm: null,
+    flag: '',
     lockRule: rule,
+    readHow: last.how,
     ticksToLock: ticks.length,
     polarityFlipped: !!last.flip,
     msSinceUnlock: Math.round(now - unlockAt),
@@ -554,32 +684,170 @@ function lock(ticks, rule) {
     ocrMs: ticks.map((t) => t.ms),
     sharpness: ticks.map((t) => t.sharp),
     orientation: last.orient,
-    attempts: ticks.map((t) => t.attempts.map((a) => a.o + (a.skipped ? '(soft)' : `(${a.how} ${a.snap?.printing ? 'hit' : 'miss'})`)).join('>')),
-    readHow: last.how,
+    attempts: ticks.map((t) => t.attempts.map((a) => `${a.o}(${a.how}${a.flip ? ' flipped' : ''} ${a.snap?.printing || a.nameHit ? 'hit' : 'miss'})`).join('+')),
     zoom: cam.settingsOf(track).zoom ?? null,
-    codeConfidence: Math.round(last.code.confidence),
-  });
+    codeConfidence: Math.round(last.codeConf ?? 0),
+    textPx: settings.codeTextPx,
+  };
+  log.events.push(event);
   saveLog();
   renderStats();
 
-  lastAdded = p.code;
+  lastAdded = new Set([p.code]);
+  lastAddedName = new Set([p.name]);
   lastOrient = last.orient;
-  turnPick = 0;
   gapSeen = false;
+  nameGapSeen = false;
   lastLockAt = now;
   recent = [];
+  codeMissTicks = 0;
   phase = 'paused';
   pauseUntil = now + settings.pauseSec * 1000;
-  showLock(p, flag, row ? row.count : 1);
-  // Name cross-check after the lock: snapshot the name area of this frame now (a few ms), OCR it
-  // on the next loop turn. It only adds the flag; it never delays the lock or the pause.
+  showLock(p, '', count);
+  navigator.vibrate?.(80);
+  // Name cross-check after the lock, on a free worker, from a snapshot of this frame. It never
+  // delays the lock or the pause; it only sets the flag, or opens the picker when the name points
+  // elsewhere and the code read was not a confident exact one.
   if (settings.readName) {
     const g = last.g;
     preprocess(video, cropRect(g, stripFraction(last.orient, 'name'), video.videoWidth, video.videoHeight), nameCanvas,
-      { angle: ORIENTATIONS[last.orient].angle, scale: Math.min(2, Math.max(0.6, 40 / (0.035 * g.h))) });
-    nameCheck = { printing: p, event: log.events[log.events.length - 1], lockedAt: now };
+      { angle: ORIENTATIONS[last.orient].angle, scale: nameScale(g) });
+    postLockNameCheck({ printing: p, event, lockedAt: now, snapTop: last.snap.top ?? [] });
   }
-  navigator.vibrate?.(80);
+}
+
+async function postLockNameCheck(job) {
+  const w = await acquireWorker();
+  const t0 = performance.now();
+  let name;
+  try { name = await w.ocr.readName(nameCanvas); } finally { w.busy = false; }
+  const p = job.printing;
+  const matches = matchNames(name.text, nameIndex);
+  const own = matches.find((m) => m.card.name === p.name);
+  const score = own?.score ?? nameScore(name.text, p);
+  const nameConfirm = score >= settings.nameThreshold;
+  const other = matches.find((m) => m.card.name !== p.name && m.score >= settings.nameThreshold && m.score > score);
+  const flag = nameConfirm ? '' : other ? `Name looks like "${other.card.name}".` : 'Name not confirmed.';
+  Object.assign(job.event, { rawName: name.text, nameScore: score, nameConfirm, flag, nameMs: Math.round(performance.now() - t0) });
+  saveLog();
+  renderStats();
+  showName(nameCanvas);
+  const stillShowing = phase === 'paused' && lastLockAt === job.lockedAt;
+  if (stillShowing) $('lock-flag').textContent = flag;
+  // "Not confirmed" (RJ: ask the user): the name read found another card's name or no name,
+  // AND the code read was not a confident exact read.
+  const confidentExact = job.event.lockRule === 'exact code';
+  if (!nameConfirm && !confidentExact && stillShowing) {
+    const options = pickerOptions(p, { snapTop: job.snapTop, matches });
+    openPicker({ mode: 'confirm', reason: other ? `name looks like ${other.card.name}` : 'name not found', best: p, options, event: job.event });
+  }
+}
+
+// Best guess first, then up to 4 alternatives: runner-up codes, cards whose names matched the
+// name read, other printings of the same card.
+function pickerOptions(best, { snapTop = [], matches = [] }) {
+  const seen = new Set([best.code]);
+  const out = [];
+  const add = (p) => { if (p && !seen.has(p.code) && out.length < 4) { seen.add(p.code); out.push(p); } };
+  const sameCard = printings.filter((x) => x.name === best.name);
+  for (const m of matches) if (m.card.name !== best.name && m.score >= 0.6) add(m.card.printings[0]);
+  for (const t of snapTop) add(t.printing);
+  for (const x of sameCard) add(x);
+  return out;
+}
+
+function openNamePicker(r) {
+  const matches = r.nameHit.matches;
+  const card = matches[0].card;
+  // The card's printings (base, alt-art, overnumbered, signed) are the options; then other names.
+  const [best, ...rest] = card.printings;
+  const seen = new Set([best.code]);
+  const options = [];
+  for (const p of rest) if (options.length < 4) { options.push(p); seen.add(p.code); }
+  for (const m of matches.slice(1)) if (options.length < 4 && m.score >= 0.6 && !seen.has(m.card.printings[0].code)) options.push(m.card.printings[0]);
+  openPicker({ mode: 'name', reason: `name only: ${card.name} (${matches[0].score})`, best, options, nameText: r.nameHit.nameText, g: r.g });
+}
+
+// ---------- "Is this the right card?" picker (RJ) ----------
+function openPicker(ctx) {
+  phase = 'picker';
+  clearInterval(countdownTimer);
+  ctx.openedAt = performance.now();
+  pickerCtx = ctx;
+  $('lock').hidden = true;
+  setStatus('Is this the right card?', 'warn');
+  const sheet = $('picker');
+  $('picker-reason').textContent = ctx.mode === 'confirm'
+    ? `The name didn't match (${ctx.reason}). Added as the first card; tap the right one.`
+    : `Read by name only (the code wasn't readable). Tap the right printing.`;
+  const opts = $('picker-options');
+  opts.replaceChildren(...[ctx.best, ...ctx.options].map((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `pick${i === 0 ? ' pick-best' : ''}`;
+    b.setAttribute('aria-label', `${p.name}, ${p.code}${i === 0 ? ', best guess' : ''}`);
+    const img = document.createElement('img');
+    img.src = imageBase + p.img;
+    img.alt = '';
+    img.className = p.landscape ? 'landscape' : '';
+    const cap = document.createElement('span');
+    cap.textContent = `${p.code} ${p.name}${p.variant !== 'base' ? ` (${p.variant})` : ''}`;
+    b.append(img, cap);
+    b.onclick = () => choosePicker(p.code);
+    return b;
+  }));
+  sheet.hidden = false;
+  opts.firstChild?.focus();
+  window.__scan.picker = { mode: ctx.mode, best: ctx.best.code, options: ctx.options.map((p) => p.code) };
+}
+
+function choosePicker(choice) {
+  const ctx = pickerCtx;
+  if (!ctx) return;
+  pickerCtx = null;
+  $('picker').hidden = true;
+  const now = performance.now();
+  let shown = null;
+  if (ctx.mode === 'confirm') {
+    if (choice !== ctx.best.code) addToPending(ctx.best.code, -1); // undo the guess
+    if (choice && choice !== 'none' && choice !== ctx.best.code) addToPending(choice);
+  } else if (choice && choice !== 'none') {
+    addToPending(choice);
+    const p = byCode.get(choice);
+    log.events.push({ type: 'lock', time: new Date().toISOString(), code: p.code, name: p.name, lockRule: 'name + picker', rawName: ctx.nameText, msSinceUnlock: Math.round(now - unlockAt), msSincePrevLock: lastLockAt ? Math.round(now - lastLockAt) : null });
+    lastLockAt = now;
+  }
+  if (choice && choice !== 'none') {
+    shown = byCode.get(choice);
+    lastAdded = new Set([choice, ctx.best.code]);
+    lastAddedName = new Set([shown.name, ctx.best.name]);
+    gapSeen = false;
+    nameGapSeen = false;
+  }
+  log.events.push({ type: 'picker', time: new Date().toISOString(), mode: ctx.mode, reason: ctx.reason, best: ctx.best.code, options: ctx.options.map((p) => p.code), choice: choice ?? 'skip', msOpen: Math.round(now - ctx.openedAt) });
+  saveLog();
+  renderStats();
+  if (choice === 'none') {
+    $('add-input').focus();
+    $('add-form').scrollIntoView({ block: 'center' });
+  }
+  // The pause starts after the choice.
+  phase = 'paused';
+  pauseUntil = now + settings.pauseSec * 1000;
+  recent = [];
+  codeMissTicks = 0;
+  if (shown) showLock(shown, '', pending.find((x) => x.code === shown.code)?.count ?? 1);
+  else showCountdownOnly();
+}
+
+function showCountdownOnly() {
+  clearInterval(countdownTimer);
+  const tickDown = () => {
+    const left = Math.max(0, (pauseUntil - performance.now()) / 1000);
+    if (phase === 'paused') setStatus(`Next card in ${left.toFixed(1)} s`, '');
+  };
+  tickDown();
+  countdownTimer = setInterval(tickDown, 100);
 }
 
 function showLock(p, flag, count) {
@@ -602,30 +870,6 @@ function showLock(p, flag, count) {
   countdownTimer = setInterval(tickDown, 100);
 }
 
-async function runNameCheck() {
-  const job = nameCheck;
-  nameCheck = null;
-  const t0 = performance.now();
-  const name = await ocr.readName(nameCanvas);
-  const p = job.printing;
-  const score = nameScore(name.text, p);
-  const nameConfirm = score >= settings.nameThreshold;
-  let flag = '';
-  if (!nameConfirm && name.text.length >= 3) {
-    const other = bestByName(name.text, printings);
-    flag = other && other.score >= settings.nameThreshold && other.printing.name !== p.name
-      ? `Name looks like "${other.printing.name}"; kept the code.`
-      : 'Name not confirmed; kept the code.';
-  }
-  Object.assign(job.event, { rawName: name.text, nameScore: score, nameConfirm, flag, nameMs: Math.round(performance.now() - t0) });
-  saveLog();
-  renderStats();
-  if (phase === 'paused' && lastLockAt === job.lockedAt) $('lock-flag').textContent = flag;
-  const cv = $('cv-name');
-  cv.width = nameCanvas.width; cv.height = nameCanvas.height;
-  cv.getContext('2d').drawImage(nameCanvas, 0, 0);
-}
-
 function endPause() {
   clearInterval(countdownTimer);
   phase = 'scanning';
@@ -644,6 +888,8 @@ function setStatus(text, kind = '') {
 
 function wireUi() {
   $('camera-retry').onclick = () => startCamera();
+  $('picker-none').onclick = () => choosePicker('none');
+  $('picker-skip').onclick = () => choosePicker(null);
   $('stage').addEventListener('click', tapToFocus);
   $('btn-run').onclick = () => {
     running = !running;
@@ -656,7 +902,7 @@ function wireUi() {
     e.preventDefault();
     const raw = $('add-input').value.trim();
     if (!raw) return;
-    const r = snapCode(raw, index, settings.maxDist);
+    const r = snapCode(raw, index, settings.maxDist, { allowShort: true });
     if (!r.printing) { $('add-msg').textContent = `No card for "${raw}" (${r.reason}).`; return; }
     const row = pending.find((x) => x.code === r.printing.code);
     if (row) row.count++;
@@ -783,11 +1029,12 @@ function renderStats() {
   const manual = log.events.filter((e) => e.type === 'manual-add').length;
   const wrongNow = pending.filter((r) => r.wrong).length;
   const flagged = locks.filter((e) => e.flag).length;
+  const pickers = log.events.filter((e) => e.type === 'picker').length;
   const scan = median(locks.map((e) => e.msSinceUnlock));
   const perCard = median(locks.map((e) => e.msSincePrevLock).filter((x) => x != null));
   const ocrMs = median(log.tickMs);
   $('stats').textContent =
-    `Locks ${locks.length} · marked wrong ${wrongNow} · manual adds ${manual} · name flags ${flagged}\n` +
+    `Locks ${locks.length} · marked wrong ${wrongNow} · manual adds ${manual} · name flags ${flagged} · pickers ${pickers}\n` +
     `Median: scan ${fmt(scan)} (unlock→lock), per card ${fmt(perCard)} (lock→lock), OCR ${ocrMs ?? '–'} ms/tick over ${log.tickMs.length} ticks`;
   $('stats').style.whiteSpace = 'pre-line';
 }
@@ -797,14 +1044,15 @@ function renderDebug(r, note) {
   if (!$('debug-panel').open) return;
   const rows = [
     ['state', `${phase}${running ? '' : ' (stopped)'} · ${note}`],
-    ['gap seen', `${gapSeen} (last added ${lastAdded ?? '–'})`],
+    ['gap seen', `${gapSeen} (last added ${[...lastAdded].join(', ') || '–'})`],
     ['sharpness', `${r.sharp} (min ${settings.minSharpness}) · skipped soft frames ${log.skippedSoft}`],
-    ['tried', (r.attempts ?? []).map((a) => `${a.o}:${a.skipped ? 'soft' : a.snap?.printing ? 'hit' : 'miss'}(${a.sharp})`).join(' > ') + ` · first next: ${lastOrient}`],
+    ['tried', (r.attempts ?? []).map((a) => `${a.o}:${a.how}${a.flip ? ' flipped' : ''} ${a.snap?.printing || a.nameHit ? 'hit' : 'miss'}`).join(' + ') + ` · code misses in a row ${codeMissTicks}`],
+    ['name read', (r.attempts ?? []).filter((a) => a.how === 'name').map((a) => `${JSON.stringify(a.nameText.slice(0, 80))} → ${a.matches[0]?.card.name ?? '–'} (${a.matches[0]?.score ?? '-'})`).join(' ') || '–'],
     ['raw code', r.code ? JSON.stringify(r.code.text) : '– (skipped)'],
     ['parsed', r.snap?.parsed?.code ?? '–'],
     ['snapped', !r.snap ? '–' : r.snap.printing ? `${r.snap.printing.code} (dist ${r.snap.dist}, next ${r.snap.runnerUp})` : `– ${r.snap.reason ?? ''} ${r.snap.dist != null ? `(dist ${r.snap.dist})` : ''}`],
-    ['tracked', Object.entries(tracked).map(([o, x]) => `${o}: misses ${x.misses}`).join(' · ') || 'none yet'],
-    ['OCR', r.code ? `${r.ms} ms · code conf ${Math.round(r.code.confidence)}` : '–'],
+    ['tracked', (Object.entries(tracked).map(([o, x]) => `${o}: misses ${x.misses}`).join(' · ') || 'none yet') + ` · learned ${log.learned ?? 0}, learn failed ${log.learnFailed ?? 0}, tight hits ${log.tightHits ?? 0}, tight misses ${log.tightMisses ?? 0}`],
+    ['OCR', `${r.ms} ms · code conf ${r.codeConf != null ? Math.round(r.codeConf) : '–'}`],
   ];
   $('debug').replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement('dt'); dt.textContent = k;
@@ -823,7 +1071,13 @@ function renderSettings() {
   num(f, 'Pause after a lock (seconds)', 'pauseSec', 0, 10, 0.5);
   num(f, 'Lock when the same code reads this many times in the last (this + 1) reads', 'framesToLock', 1, 6, 1);
   num(f, 'Lock on one read when the edit distance is at most this', 'exactDist', 0, 2, 0.1);
+  num(f, '…and Tesseract word confidence is at least (0–100)', 'minCodeConf', 0, 100, 5);
   num(f, 'Tight-crop misses in a row before reading the full band again', 'tightMissLimit', 1, 10, 1);
+  num(f, 'Code text height fed to OCR (px)', 'codeTextPx', 16, 64, 2);
+  num(f, 'Name text height fed to OCR (px)', 'nameTextPx', 16, 64, 2);
+  num(f, 'Code misses in a row before also reading the name', 'nameFallbackAfter', 1, 10, 1);
+  num(f, 'Name match needed to identify a card by name (0–1)', 'nameFallbackMin', 0.5, 1, 0.05);
+  sel(f, 'Camera resolution (applies on the next camera start)', 'resolution', ['4k', '1440p', '1080p'], () => startCamera());
   num(f, 'Max edit distance to snap', 'maxDist', 0, 4, 0.5);
   num(f, 'Name match needed to confirm (0–1)', 'nameThreshold', 0, 1, 0.05);
   check(f, 'Read the name as a cross-check', 'readName');
@@ -854,6 +1108,17 @@ function renderSettings() {
     }
     f.append(fs);
   }
+}
+
+function sel(f, text, key, values, after) {
+  const label = document.createElement('label');
+  label.textContent = text;
+  const s = document.createElement('select');
+  for (const v of values) s.append(new Option(v, v));
+  s.value = settings[key];
+  s.onchange = () => { settings[key] = s.value; save('scan.settings', settings); after?.(); };
+  label.append(s);
+  f.append(label);
 }
 
 function num(f, text, key, min, max, step, after) {
@@ -891,6 +1156,7 @@ function exportData() {
     video: { width: video.videoWidth, height: video.videoHeight },
     camera: track ? cam.describe(track) : null,
     skippedSoftFrames: log.skippedSoft,
+    tracking: { learned: log.learned ?? 0, learnFailed: log.learnFailed ?? 0, tightHits: log.tightHits ?? 0, tightMisses: log.tightMisses ?? 0 },
     settings,
     pending,
     events: log.events,
@@ -898,7 +1164,7 @@ function exportData() {
   };
 }
 
-const CSV_COLS = ['type', 'time', 'code', 'name', 'lockRule', 'readHow', 'orientation', 'attempts', 'polarityFlipped', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'nameMs', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'sharpness', 'zoom', 'codeConfidence', 'wrong', 'delta', 'count'];
+const CSV_COLS = ['type', 'time', 'code', 'name', 'lockRule', 'mode', 'reason', 'best', 'options', 'choice', 'msOpen', 'textPx', 'readHow', 'orientation', 'attempts', 'polarityFlipped', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'nameMs', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'sharpness', 'zoom', 'codeConfidence', 'wrong', 'delta', 'count'];
 function toCsv(events) {
   const cell = (v) => {
     if (v == null) return '';

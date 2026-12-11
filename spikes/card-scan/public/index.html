@@ -105,5 +105,15 @@
       <button id="btn-reset-settings" type="button" class="btn btn-quiet">Reset settings</button>
     </details>
   </main>
+
+  <div id="picker" class="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" hidden>
+    <h2 id="picker-title">Is this the right card?</h2>
+    <p id="picker-reason" class="small"></p>
+    <div id="picker-options" class="picker-options"></div>
+    <div class="controls">
+      <button id="picker-none" type="button" class="btn">None of these</button>
+      <button id="picker-skip" type="button" class="btn btn-quiet">Skip (don't add)</button>
+    </div>
+  </div>
 </body>
 </html>
