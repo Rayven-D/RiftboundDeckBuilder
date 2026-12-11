@@ -14,7 +14,7 @@ tags: [ui, brief, rj-requested, copy, typography]
 - **RJ decided (2026-12-11, chat, verbatim):** on the card dialog line "Origins (OGN) · #042 · Epic": "why are there so many dots?"; then "yeah i hate it. i want to remove it. run a session detached from here to remove it with the UI-engineer"; after seeing three ideas: **"Go with idea B (layout does the separating) i like those chips too"**.
 - **What idea B means:** chips, muted second lines and right alignment separate the parts. No glyph separates parts in page text. "|" is used only in browser tab titles, which are plain text.
 - **What RJ was shown for B:** tab "Kennen Tempo | Rift Builder"; the deck source date on a second muted line; Trades row = bold name, status chip, time muted and right-aligned; select bar "3 cards selected" + "12 copies" chip; editor zone heading "Main Deck" + "37 / 40" chip; move dialog option = name left, muted "3 copies" right; chip = small neutral tint, about 12 px text, secondary text colour.
-- **Inventory:** 120 user-visible dot lines in 56 files (§4), plus 6 code lines that parse the dot and must change with it. Excluded: 64 comment lines, 1 test harness, the H-1205/H-1206 card dialog line, and 54 `*.spec.ts` files (§6). All dots found are separators. None is a decimal point or a bullet.
+- **Inventory:** 121 user-visible dot lines in 57 files (§4; the 121st is the bundled `core/privacy/privacy-notice.md:3`, found by the H-1210 validation because the first grep skipped `*.md`), plus 6 code lines that parse the dot and must change with it. Excluded: 64 comment lines, 1 test harness, the H-1205/H-1206 card dialog line, and 54 `*.spec.ts` files (§6). All dots found are separators. None is a decimal point or a bullet.
 - **Everything below the RJ lines is *default, proposed*:** the chip, which pattern each string gets, the 390 behaviour and the exact wording. RJ approves it through the PR.
 
 Other options shown to RJ on 2026-12-11, not picked: A, plain words and commas only; C, a mix chosen per context.
@@ -148,8 +148,18 @@ Paths are under `web/src/app/`. [x] = an `app-meta-chip`. "2nd line" = a muted s
 | `pages/styleguide/styleguide-page.ts:67` | "Component preview · sample data, not real cards" | "Component preview" [Sample data, not real cards] | B2 | – (internal preview page) |
 | `pages/styleguide/styleguide-page.ts:71,74` | sample source line, sample copies line | follow the real components (B5, B2) | – | – |
 | `pages/styleguide/dialog-samples.ts:18`, `search-preview.ts:62` | "Dialog shell · m", "Card search · every group filled" | "Dialog shell (m)", "Card search: every group filled" | plain text | – |
+| `core/privacy/privacy-notice.md:3` (bundled, rendered on /privacy by `shared/privacy/notice-markdown.ts` and `pages/privacy/privacy-page.ts:67`) | "Effective 2026-11-25 · Last updated 2026-12-10" | two lines, no glyph: "Effective 2026-11-25" then "Last updated 2026-12-10" (**B5 stacked**, decided by ui-engineer, *default, proposed*). In the .md: two paragraphs, a blank line between, "Effective 2026-11-25" and "Last updated 2026-12-10". The notice wording is RJ-approved, so only the separator goes; no words change. See the notes under the table | B5; the page puts the muted `.dates` style on both paragraphs (the template has `[class.dates]="$index === 1"`, which must become index 1 and 2), with a small gap between them (`var(--space-1)`) and `var(--space-5)` under the second | SPEC-010 SYNC-174 (b, c), AC 66; [[Privacy Notice Draft]] line 100 (`Effective \`[set on release: …]\` · Last updated \`[set on release: …]\``, H-1214) |
 
-Count check: 120 visible dots on the rows above (several rows hold more than one line).
+Count check: 121 visible dots on the rows above (several rows hold more than one line).
+
+**Privacy notice notes (H-1213), for builder:**
+- **Why two paragraphs:** `parseNoticeMarkdown` joins consecutive lines of a paragraph with a space, so two lines in one paragraph would render as one line. A blank line between them makes two `p` blocks; no parser change.
+- **Page:** `privacy-page.ts` marks only block index 1 as `.dates`. Mark index 1 and 2, and give the first a bottom margin of `var(--space-1)` and the second `var(--space-5)` (today's `.dates` margin). The h1 stays first; nothing else moves. 390 and 1440 look the same (two short lines).
+- **Release date stamp keeps working:** nothing replaces by line. `/release prep` replaces each "[set on release…" placeholder with the date, and `check-privacy-release.mjs` / `privacy-notice-checks.mjs` only search for the substring "[set on release" (and "[RJ", "[builder"). Two lines hold one placeholder each, so both are still found and replaced. The `.md` is CRLF; keep it.
+- **Tests to update:** `privacy-page.spec.ts:11,40,45-47` and `tooling/privacy-notice-checks.spec.ts:23,28` use the one-line `SHIPPED_LINE`. Split it into an effective line and an updated line (replace each separately; `h1 + p.dates` is the effective line, `p.dates + p.dates` the updated line). Keep `'Last updated 2026-12-10'` replaced in `privacy-notice-checks.spec.ts:89`; it still matches. Do not add `
+` to a replace string, because the file is CRLF.
+- **Spec (spec-writer, H-1214):** [[Privacy Notice Draft]] line 100 becomes two lines with the same placeholders; SYNC-174 (c) and AC 66 quote "Effective 2026-11-25 · Last updated 2026-12-10": restate them as two lines.
+- **Not bundled UI, left alone:** `web/public/fixture-cards/*.svg` use `·` inside fake card art ("OGN · 001 · Rare"). They are test fixtures served from `public/`, not from `web/src/app`; builder may leave them.
 
 ## 5. Spec-pinned strings, per spec (for spec-writer)
 Each quoted string below contains a `·` and needs the idea B form. The quoted examples are what an AC checks. The visible text in the spec can describe the layout ("Missing" with a "32 copies" chip).
@@ -157,7 +167,8 @@ Each quoted string below contains a `·` and needs the idea B form. The quoted e
 - **SPEC-006 Deck Import:** DECK-112 tray; DECK-125 / DECK-146 / DECK-147 "Own N · M in deck · F free" (AC 50, 63, 65, 68); DECK-145 summary line; Q6 note (line 42). DECK-149 "no '·'" already agrees.
 - **SPEC-007 My Collection:** COLL-103 heading (AC 34); COLL-112 count line (AC 46); COLL-113 tab title; COLL-116 (AC 48); COLL-117 (AC 50); COLL-118 select bar (AC 54, 56, 84); COLL-027 bulk tags (AC 85).
 - **SPEC-008 Shared Cards and Lock-in:** SHARE-043 "`<deck>` · needs n · Locked, holds h" (AC 1, 2, 4, 8, 17, 22, 24); SHARE-033/040 tile label (AC 6).
-- **SPEC-010 Accounts and Sync:** SYNC-084 / SYNC-126 status text (AC 19, 41, 54, 83, 85, 86).
+- **SPEC-010 Accounts and Sync:** SYNC-084 / SYNC-126 status text (AC 19, 41, 54, 83, 85, 86); SYNC-174 (b, c) and AC 66 date line "Effective … · Last updated …" (two lines).
+- **SPEC-010-NOTICE Privacy Notice Draft:** line 100 "Effective … · Last updated …" (two lines; H-1214).
 - **SPEC-003 Collection Import:** IMP-050 / IMP-075 removal lines (AC 51); IMP-081 (b) fill rows (AC 52, 55, 57, 60).
 - **SPEC-012 Changelog:** LOG-002 tab title (AC 1).
 - **SPEC-014 Card Search and Filters:** SEARCH-051 Wishlist count line; SEARCH-064 / SEARCH-065 / SEARCH-066 trade meta (AC 23, 25).
@@ -189,7 +200,7 @@ These only need their text cleaned when the spec is next edited.
 - Specs and brain prose: see §5.
 
 ## 7. Acceptance (for the reviewer)
-1. `grep -rn "·" web/src/app --include=*.ts --include=*.html --include=*.scss` returns only comments, `*.spec.ts`, the test harness and (until H-1205/H-1206 land) `collection-view.ts:206`.
+1. `grep -rn "·" web/src/app` with **no `--include` filter** (every file type bundled from `web/src/app`: `*.ts`, `*.html`, `*.scss`, `*.md`, `*.json`) returns only comments, `*.spec.ts`, the test harness and (until H-1205/H-1206 land) `collection-view.ts:206`. Also grep for the escapes `\u00b7`, `&middot;` and `&#183;` (none today). Then open /privacy: the two date lines show with no dot (L-022).
 2. Tab titles read "`<page>` | Rift Builder", and the desktop breadcrumbs are unchanged (1440, `/decks/<id>`, `/friends/<uid>/collection`, `/collection` in a folder).
 3. 1440 and 390, both themes:
    - deck detail: the source date on a muted second line, the meta line without dots, the Missing heading "Missing" + chip;
