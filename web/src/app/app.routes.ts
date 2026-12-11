@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { pageTitle } from './core/page-title';
 
 export const routes: Routes = [
   {
@@ -9,43 +10,43 @@ export const routes: Routes = [
   },
   {
     path: 'collection',
-    title: 'Collection · Rift Builder',
+    title: pageTitle('Collection'),
     loadComponent: () => import('./pages/collection/collection-gate').then((m) => m.CollectionGate),
   },
   {
     // SPEC-016 WISH-001, WISH-003: the Wishlist, gated like Collection.
     path: 'wishlist',
-    title: 'Wishlist · Rift Builder',
+    title: pageTitle('Wishlist'),
     loadComponent: () => import('./pages/wishlist/wishlist-gate').then((m) => m.WishlistGate),
   },
   {
     path: 'decks',
-    title: 'Decks · Rift Builder',
+    title: pageTitle('Decks'),
     loadComponent: () => import('./pages/decks/decks-page').then((m) => m.DecksPage),
   },
   {
     // SPEC-006 DECK-124: New deck (before `decks/:id`, so "new" is never read as a deck id).
     path: 'decks/new',
-    title: 'New deck · Rift Builder',
+    title: pageTitle('New deck'),
     loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
     canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
   },
   {
     // SPEC-006 DECK-110: the deck editor.
     path: 'decks/:id/edit',
-    title: 'Edit cards · Rift Builder',
+    title: pageTitle('Edit cards'),
     loadComponent: () => import('./pages/deck-editor/deck-editor-page').then((m) => m.DeckEditorPage),
     canDeactivate: [(page: { canLeave(): Promise<boolean> | boolean }) => page.canLeave()],
   },
   {
     // SPEC-005 OWN-127 / SPEC-006 DECK-131: version history (Brief H-706 Part C; route default, proposed).
     path: 'decks/:id/history',
-    title: 'Version history · Rift Builder',
+    title: pageTitle('Version history'),
     loadComponent: () => import('./pages/deck-history/deck-history-page').then((m) => m.DeckHistoryPage),
   },
   {
     path: 'decks/:id',
-    title: 'Deck detail · Rift Builder',
+    title: pageTitle('Deck detail'),
     loadComponent: () =>
       import('./pages/deck-detail/deck-detail-page').then((m) => m.DeckDetailPage),
   },
@@ -54,13 +55,13 @@ export const routes: Routes = [
   {
     path: 'friends',
     pathMatch: 'full',
-    title: 'Friends · Rift Builder',
+    title: pageTitle('Friends'),
     data: { friendsTab: 'friends' },
     loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
   },
   {
     path: 'friends/trades',
-    title: 'Trades · Rift Builder',
+    title: pageTitle('Trades'),
     data: { friendsTab: 'trades' },
     loadComponent: () => import('./pages/friends/friends-gate').then((m) => m.FriendsGate),
   },
@@ -110,25 +111,25 @@ export const routes: Routes = [
   // ---- end H-860 ----
   {
     path: 'tournaments',
-    title: 'Tournaments · Rift Builder',
+    title: pageTitle('Tournaments'),
     loadComponent: () =>
       import('./pages/tournaments/tournaments-page').then((m) => m.TournamentsPage),
   },
   {
     // SPEC-012 LOG-001: public, never gated; loads no Firebase.
     path: 'changelog',
-    title: "What's new · Rift Builder",
+    title: pageTitle("What's new"),
     loadComponent: () => import('./pages/changelog/changelog-page').then((m) => m.ChangelogPage),
   },
   {
     // SPEC-010 SYNC-104 (a): public, never gated (SYNC-009); static text, loads no Firebase.
     path: 'privacy',
-    title: 'Privacy notice · Rift Builder',
+    title: pageTitle('Privacy notice'),
     loadComponent: () => import('./pages/privacy/privacy-page').then((m) => m.PrivacyPage),
   },
   {
     path: 'styleguide',
-    title: 'Component preview · Rift Builder',
+    title: pageTitle('Component preview'),
     loadComponent: () => import('./pages/styleguide/styleguide-page').then((m) => m.StyleguidePage),
   },
   // SYNC-159 (a): every unknown path goes to Home, `/import` included (no not-found page, no special rule).

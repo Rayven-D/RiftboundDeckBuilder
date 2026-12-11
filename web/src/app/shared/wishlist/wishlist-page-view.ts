@@ -39,11 +39,12 @@ export function wishNoMatchText(text: string): string {
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))
 
-/** "23 cards · 41 copies wanted" over the entries shown (c = distinct cards, n = Σ want). */
-export function wishCountLine(views: readonly WishlistEntryView[]): string {
+/** WISH-004 (b) v0.2.15 (H-1212): "23 cards" with the chip "41 copies wanted", over the entries shown (c = distinct
+ *  cards, n = Σ want). */
+export function wishCountLine(views: readonly WishlistEntryView[]): { text: string; chip: string } {
   const cards = new Set(views.map((v) => v.entry.cardKey)).size;
   const copies = views.reduce((s, v) => s + v.entry.want, 0);
-  return `${plural(cards, 'card', 'cards')} · ${plural(copies, 'copy', 'copies')} wanted`;
+  return { text: plural(cards, 'card', 'cards'), chip: `${plural(copies, 'copy', 'copies')} wanted` };
 }
 
 // ---------------------------------------------------------------- tile (WISH-005)
@@ -57,9 +58,10 @@ export function tilePrintingText(v: WishlistEntryView): string {
   return variantChipKey(v.variantRecordTypes, v.variantKind) ? v.printingLabel.split(' ')[0] : v.printingLabel;
 }
 
-/** "Want 2", or "Want 2 · OGN-012a Showcase" for a specific entry. */
-export function wantLine(v: WishlistEntryView): string {
-  return v.entry.anyPrinting ? `Want ${n(v.entry.want)}` : `Want ${n(v.entry.want)} · ${tilePrintingText(v)}`;
+/** WISH-005 v0.2.15 (H-1212, B5): "Want 2", and for a specific entry the printing "OGN-012a Showcase" on a muted
+ *  second line (`printing`, null for any printing). */
+export function wantLine(v: WishlistEntryView): { want: string; printing: string | null } {
+  return { want: `Want ${n(v.entry.want)}`, printing: v.entry.anyPrinting ? null : tilePrintingText(v) };
 }
 
 /** The shown name: the card name, or the WISH-082 (b) placeholder. */
@@ -167,11 +169,12 @@ export function wishBanLabel(v: WishlistEntryView, formatDate: (iso: string) => 
   return null;
 }
 
-/** WISH-033 (f): "You own 3", "You own 1 of this printing · 3 in all", or "You don't own any yet". */
-export function ownLead(v: WishlistEntryView): string {
-  if (v.owned < 1) return WISH_PAGE_TEXT.ownNone;
-  if (v.ownedThisPrinting !== null) return `You own ${n(v.ownedThisPrinting)} of this printing · ${n(v.owned)} in all`;
-  return `You own ${n(v.owned)}`;
+/** WISH-033 (f) v0.2.15 (H-1212): "You own 3", "You own 1 of this printing" with the chip "3 in all", or "You don't
+ *  own any yet". */
+export function ownLead(v: WishlistEntryView): { text: string; chip: string | null } {
+  if (v.owned < 1) return { text: WISH_PAGE_TEXT.ownNone, chip: null };
+  if (v.ownedThisPrinting !== null) return { text: `You own ${n(v.ownedThisPrinting)} of this printing`, chip: `${n(v.owned)} in all` };
+  return { text: `You own ${n(v.owned)}`, chip: null };
 }
 
 export interface OwnRow {
@@ -211,5 +214,5 @@ export function printingOptions(
   return [{ value: 'any', label: 'Any printing' }, ...card.printingIds.map((id) => ({ value: id, label: label(id) }))];
 }
 
-/** WISH-061: "Jinx Aggro · needs 2" (the visible text is split in two cells; this is the row's accessible text). */
-export const neededRowText = (deckName: string, needs: number): string => `${deckName} · needs ${n(needs)}`;
+/** WISH-061: "Jinx Aggro, needs 2" (the visible text is split in two cells; this is the row's accessible text, B6). */
+export const neededRowText = (deckName: string, needs: number): string => `${deckName}, needs ${n(needs)}`;

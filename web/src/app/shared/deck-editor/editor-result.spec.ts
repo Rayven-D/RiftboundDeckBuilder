@@ -13,7 +13,7 @@ const RUSH: EditorResultView = {
   imageUrl: null,
   landscape: false,
   inDeck: 2,
-  ownership: 'Own 6 · 2 in deck',
+  ownership: ['Own 6', '2 in deck'],
   addLabel: 'Add Lightning Rush to Main Deck',
   banned: null,
 };
@@ -22,7 +22,7 @@ const VOID: EditorResultView = {
   cardKey: 'void gate',
   name: 'Void Gate',
   inDeck: 0,
-  ownership: 'Not owned',
+  ownership: ['Not owned'],
   addLabel: 'Add Void Gate to Main Deck',
 };
 
@@ -40,7 +40,7 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
   it('DECK-146 / DECK-147 / SPEC-006 AC 65: the accessible name is the name, the ownership text as a list, then "in deck"', () => {
     expect(resultAccessibleName(RUSH)).toBe('Lightning Rush, Own 6, 2 in deck, in deck');
     expect(resultAccessibleName(VOID)).toBe('Void Gate, Not owned');
-    expect(resultAccessibleName({ ...RUSH, ownership: 'Own 3 · 2 in deck · 1 free' })).toBe(
+    expect(resultAccessibleName({ ...RUSH, ownership: ['Own 3', '2 in deck', '1 free'] })).toBe(
       'Lightning Rush, Own 3, 2 in deck, 1 free, in deck',
     );
     expect(resultAccessibleName({ ...VOID, banned: 'Banned' })).toBe('Void Gate, Banned, Not owned');
@@ -59,11 +59,14 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
     const body = el.querySelector('button.body')!;
     expect(body.getAttribute('aria-label')).toMatch(/, in deck$/);
     expect(body.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(text(el.querySelector('.own'))).toBe('Own 6 · 2 in deck');
+    // DECK-125 v0.36 (H-1212): "Own 6" with the chip "2 in deck", no "·".
+    expect(el.querySelector('.own')!.firstChild!.textContent!.trim()).toBe('Own 6');
+    expect(Array.from(el.querySelectorAll('.own app-meta-chip')).map((c) => text(c))).toEqual(['2 in deck']);
+    expect(el.querySelector('.own')!.textContent).not.toContain('·');
     // DECK-147: Add stays its own button with its accessible name (icon only on phones, CSS).
     expect(el.querySelector('button.add')!.getAttribute('aria-label')).toBe('Add Lightning Rush to Main Deck');
 
-    fixture.componentInstance.result.set({ ...RUSH, inDeck: 0, ownership: 'Own 6 · 0 in deck' });
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 0, ownership: ['Own 6', '0 in deck'] });
     fixture.detectChanges();
     expect(el.querySelector('.in-deck')).toBeNull();
     expect(el.querySelector('.art .badge')).toBeNull();
@@ -78,7 +81,7 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
 
   it('DECK-125 / DECK-146 / DECK-147 / COLL-125 / SPEC-006 AC 68: ×n is the shared count badge from 1 copy, stacked 24 px up over the "In deck" pill (bottom edge at 28 px), and it bumps when the count goes up', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.result.set({ ...RUSH, inDeck: 1, ownership: 'Own 6 · 1 in deck' });
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 1, ownership: ['Own 6', '1 in deck'] });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     // The same component as every other host (COLL-125: one shared badge), shown at 1 together with the pill.
@@ -97,7 +100,7 @@ describe('EditorResult (DECK-146, DECK-147)', () => {
     expect(text(el.querySelector('.art .badge'))).toBe('×2');
     expect(el.querySelector('.art .badge')!.classList).toContain('bump');
 
-    fixture.componentInstance.result.set({ ...RUSH, inDeck: 0, ownership: 'Own 6 · 0 in deck' });
+    fixture.componentInstance.result.set({ ...RUSH, inDeck: 0, ownership: ['Own 6', '0 in deck'] });
     fixture.detectChanges();
     expect(el.querySelector('app-count-badge')).toBeNull();
     expect(el.querySelector('.in-deck')).toBeNull();

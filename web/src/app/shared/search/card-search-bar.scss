@@ -233,8 +233,9 @@
     border-color: var(--color-accent);
   }
 
+  // The chip's own spacer (a word-spaced space, about 8.8 px here) is the gap; pull it in to about 7 px (H-1219).
   .n {
-    font-variant-numeric: tabular-nums;
+    margin-left: -2px;
   }
 
   @media (pointer: coarse) {

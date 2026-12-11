@@ -87,7 +87,7 @@ function asker(...answers: (FillAnswer | ((step: FillStep) => Promise<FillAnswer
   };
   return { hooks, shown };
 }
-const groups = (s: FillStep) => s.groups.map((g) => [g.deckName, ...g.rows.map((r) => r.card + r.rest)]);
+const groups = (s: FillStep) => s.groups.map((g) => [g.deckName, ...g.rows.map((r) => `${r.card} | ${r.count} | ${r.from}`)]);
 
 const dialogText = () => (document.querySelector('mat-dialog-container')?.textContent ?? '').replace(/\s+/g, ' ');
 function dialogButton(label: string): HTMLButtonElement {
@@ -120,8 +120,8 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
     expect(storedWhileAsked).toBe(0); // nothing written while the step was open
     expect(shown).toHaveLength(1);
     expect(groups(shown[0].step)).toEqual([
-      ['Jinx Aggro', 'Ion Arc · 2 · from Card Inbox'],
-      ['Kennen Tempo', 'Ion Arc · 1 · from Card Inbox'],
+      ['Jinx Aggro', 'Ion Arc | 2 | From Card Inbox'],
+      ['Kennen Tempo', 'Ion Arc | 1 | From Card Inbox'],
     ]);
     expect(shown[0].step.total).toBe('3 copies into 2 decks.');
     expect(shown[0].step.mode).toBe('add');
@@ -177,7 +177,7 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
     expect(shown).toHaveLength(0); // the confirmation comes first
     dialogButton('Replace').click();
     expect(await out).toEqual({ status: 'written' });
-    expect(groups(shown[0].step)).toEqual([['Kennen Tempo', 'Ion Arc · 2 · from Card Inbox']]);
+    expect(groups(shown[0].step)).toEqual([['Kennen Tempo', 'Ion Arc | 2 | From Card Inbox']]);
     expect(shown[0].step.mode).toBe('replace');
     expect(await deckHas(JINX)).toBe(2);
     expect(await deckHas(KENNEN)).toBe(2);
@@ -250,7 +250,7 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
     expect(await importer.commit(importOf(3), 'add', hooks)).toEqual({ status: 'written' });
     expect(shown).toHaveLength(2);
     expect(shown[1].note).toEqual({ changed: true });
-    expect(groups(shown[1].step)).toEqual([['Kennen Tempo', 'Ion Arc · 2 · from Card Inbox']]);
+    expect(groups(shown[1].step)).toEqual([['Kennen Tempo', 'Ion Arc | 2 | From Card Inbox']]);
     expect(await ionOwned()).toBe(5);
     expect(await deckHas(JINX)).toBe(2);
     expect(await deckHas(KENNEN)).toBe(2);

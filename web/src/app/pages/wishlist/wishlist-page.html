@@ -27,7 +27,7 @@
   </div>
   @if (phase() === 'ready') {
     <!-- WISH-004 (b) / SEARCH-051, SEARCH-055: the matching entries; the page's one polite live region. -->
-    <p id="wish-count" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+    <p id="wish-count" class="count-line" role="status" aria-live="polite">@let ct = countText();<span class="chip-row">{{ ct.text }}<app-meta-chip [text]="ct.chip" /></span></p>
   }
 </header>
 

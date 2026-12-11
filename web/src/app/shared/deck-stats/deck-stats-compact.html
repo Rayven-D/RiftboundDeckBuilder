@@ -7,7 +7,8 @@
       </button>
     }
   </div>
-  <p class="line">{{ summary() }}</p>
+  @let sm = summary();
+  <p class="line chip-row">{{ sm.text }}@if (sm.chip) {<app-meta-chip [text]="sm.chip" />}</p>
 
   @if (ready(); as r) {
     @if (hasEnergy()) {

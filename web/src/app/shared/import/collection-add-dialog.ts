@@ -103,7 +103,8 @@ interface Row {
                 <h4 class="fill-deck-name">{{ g.deckName }}</h4>
                 <ul class="fill-rows">
                   @for (row of g.rows; track $index) {
-                    <li><span class="fill-card">{{ row.card }}</span>{{ row.rest }}</li>
+                    <!-- IMP-081 (b) v0.30 (H-1212): the card and its count at the right, "From <place>" on a second line. -->
+                    <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from" aria-hidden="true">{{ row.from }}</span><span class="visually-hidden">{{ 'f' + row.from.slice(1) }}</span></li>
                   }
                 </ul>
               </li>
@@ -183,7 +184,9 @@ interface Row {
             <ul class="list" id="collection-add-list" aria-label="Your list">
               @for (row of rows(); track row.printingId) {
                 <li class="list-row" [attr.data-line]="row.printingId">
-                  <span class="row-text">{{ row.name }} · {{ row.code }} · {{ row.count }}</span>
+                  <!-- SEARCH-065 v0.8 (H-1212, B3): the name over its code (muted second line); the count sits between
+                       the steppers, as their value. -->
+                  <span class="row-text"><span>{{ row.name }}<span class="visually-hidden sr-zero">, </span></span><span class="row-code">{{ row.code }}</span></span>
                   <span class="steppers">
                     <button
                       type="button"
@@ -193,6 +196,7 @@ interface Row {
                     >
                       <app-icon name="remove" />
                     </button>
+                    <span class="row-count">{{ row.count }}</span>
                     <button
                       type="button"
                       class="icon-button step step--up"

@@ -185,10 +185,10 @@ describe('Version history page (H-712)', () => {
     expect(text(v4.querySelector('.lines'))).toContain('Added 2 Ion Arc to Main Deck');
     expect(text(rowOf(h, 2).querySelector('.lines'))).toBe('Added 1 Gust to Main Deck');
     // desktop: the current version is open in the panel, with no Restore
-    expect(text(panel(h).querySelector('h2'))).toBe('Version 4 · Current');
+    expect(text(panel(h).querySelector('h2'))).toBe('Version 4, Current');
     expect(button(panel(h), 'Restore this version')).toBeUndefined();
     expect(byLabel(panel(h), 'New deck from version 4')).toBeTruthy();
-    expect(document.title).toBe('Version history: Storm test · Rift Builder');
+    expect(document.title).toBe('Version history: Storm test | Rift Builder');
   });
 
   it('DECK-131 View opens a version in the panel read-only, by zone, without ownership fill', async () => {

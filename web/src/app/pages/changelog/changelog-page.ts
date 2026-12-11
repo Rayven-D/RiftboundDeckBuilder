@@ -20,8 +20,8 @@ import { formatReleaseDate, showableEntries } from '../../shared/changelog/chang
           <li class="entry">
             <h2>{{ entry.title }}</h2>
             <p class="meta">
+              <!-- H-1212 (idea B B4): separate items, no glyph; the gap separates them. -->
               <span>Version {{ entry.version }}</span>
-              <span aria-hidden="true">·</span>
               @if (entry.date; as date) {
                 <time [attr.datetime]="date">{{ formatDate(date) }}</time>
               } @else {
@@ -68,7 +68,7 @@ import { formatReleaseDate, showableEntries } from '../../shared/changelog/chang
     .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 var(--space-2);
+      gap: 0 var(--space-3);
       margin: 0 0 var(--space-3);
       font-size: var(--font-size-sm);
       color: var(--color-text-muted);

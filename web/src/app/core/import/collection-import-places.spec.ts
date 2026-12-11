@@ -114,9 +114,9 @@ describe('H-724 import removal: Card Inbox first, then "Where should the rest co
     await flush();
     const text = dialogText();
     expect(text).toContain('Where should the rest come from?');
-    expect(text).toContain('Ion Arc · OGN-012 · 1 more to remove');
-    expect(text).toContain('Main binder · has 1');
-    expect(text).toContain('Jinx Aggro · has 1 (unlocks this deck)');
+    expect(text).toContain('Ion Arc, 1 more to remove, OGN-012');
+    expect(text).toContain('Main binder, Has 1');
+    expect(text).toContain('Jinx Aggro (unlocks this deck), Has 1');
     expect(text).not.toContain('Card Inbox'); // the Card Inbox copy is taken without asking
     expect(steppers()).toEqual([1, 0]);
     expect(text).not.toContain('These decks will be unlocked');
@@ -252,8 +252,8 @@ describe('H-724 import removal: Card Inbox first, then "Where should the rest co
     await flush();
     const text = dialogText();
     expect(text).toContain('Where should the rest come from?');
-    expect(text).toContain('Ion Arc · OGN-012 · 1 more to remove');
-    expect(text).toContain('Kennen Tempo · has 2');
+    expect(text).toContain('Ion Arc, 1 more to remove, OGN-012');
+    expect(text).toContain('Kennen Tempo, Has 2');
     expect(() => button('Back')).toThrow();
     button('Undo import').click();
     await flush();

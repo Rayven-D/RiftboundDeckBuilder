@@ -56,8 +56,8 @@ describe('SPEC-019 the trade page (H-834)', () => {
   it('TRADE-010 / TRADE-018 / TRADE-032 waiting for Bea\'s answer, as Bea: "Trade from Ari", "New trade", "Waiting for you"; the columns from her side (Sending = what she gives); read-only lines; Decline · Counter · Accept trade in that order, no Cancel', async () => {
     const t = await open(ac2(), 'uB');
     expect(txt(root(t.h).querySelector('h1'))).toBe('Trade from Ari');
-    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^New trade · .+ · Waiting for you$/);
-    expect(columns(t).map((c) => txt(c.querySelector('h2')))).toEqual(['Sending · 1 card', 'Receiving · 2 cards']);
+    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^New trade, .+, Waiting for you$/);
+    expect(columns(t).map((c) => txt(c.querySelector('h2')))).toEqual(['Sending, 1 card', 'Receiving, 2 cards']);
     expect(txt(columns(t)[0].querySelector('.name'))).toBe(RUSH);
     expect(txt(columns(t)[1].querySelector('.name'))).toBe(ION);
     expect(root(t.h).querySelector('.stepper, .remove')).toBeNull();
@@ -67,13 +67,13 @@ describe('SPEC-019 the trade page (H-834)', () => {
   it('TRADE-018 / TRADE-032 / AC 15 the proposer (Ari): "Trade with Bea", "Waiting for Bea", only Cancel trade', async () => {
     const t = await open(ac2(), 'uA');
     expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Bea');
-    expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('Waiting for Bea');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Waiting for Bea');
     expect(actionLabels(t)).toEqual(['Cancel trade']);
   });
 
   it('TRADE-018 / AC 7 Accept trade asks "Accept Bea\'s trade?" / "4 cards leave your collection and 1 card arrives in your Card Inbox." with "Jinx Aggro will be missing 1 Ion Arc."; Cancel changes nothing', async () => {
     const t = await open(ac5(), 'uA');
-    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^Counter-offer · round 2 · /);
+    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^Counter-offer, Round 2, /);
     await click(t, '.accept');
     const d = confirmDlg()!;
     expect(txt(d.querySelector('h2'))).toBe("Accept Bea's trade?");
@@ -135,7 +135,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     const alert = root(t.h).querySelector<HTMLElement>('.alert')!;
     expect(alert.getAttribute('role')).toBe('alert');
     expect(txt(alert.querySelector('p'))).toBe(
-      "This trade can't go ahead, so nothing changed. You no longer have enough of: Ion Arc · OGN-012 (you have 3). You can counter or decline it.",
+      "This trade can't go ahead, so nothing changed. You no longer have enough of: Ion Arc (OGN-012) (you have 3). You can counter or decline it.",
     );
     expect(document.activeElement).toBe(alert);
     expect(columns(t)[0].querySelector('.line')!.classList).toContain('short');
@@ -144,13 +144,13 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
   });
 
-  it('TRADE-099 a friend-side shortfall names the friend: "Bea no longer has enough of: Lightning Rush · OGN-030."', async () => {
+  it('TRADE-099 a friend-side shortfall names the friend: "Bea no longer has enough of: Lightning Rush (OGN-030)."', async () => {
     const t = await open(ac5(), 'uA');
     t.trades.reply = () => ({ ok: false, code: 'failed-precondition', details: { reason: 'ACCEPT_UNAVAILABLE', lines: [{ side: 'friend', cardKey: RUSH, copyKey: 'OGN-030', available: null }] } });
     await click(t, '.accept');
     await click(t, 'app-confirm-dialog .confirm', true);
     expect(txt(root(t.h).querySelector('.alert p'))).toBe(
-      "This trade can't go ahead, so nothing changed. Bea no longer has enough of: Lightning Rush · OGN-030. You can counter or decline it.",
+      "This trade can't go ahead, so nothing changed. Bea no longer has enough of: Lightning Rush (OGN-030). You can counter or decline it.",
     );
   });
 
@@ -305,14 +305,14 @@ describe('SPEC-019 the trade page (H-834)', () => {
     mine.places.byCard[ION].rows = mine.places.byCard[ION].rows.slice(1); // 4 left, 1 locked → 3 available
     const t = await open(ac5(), 'uA', { mine });
     const l = columns(t)[0].querySelector('.line')!;
-    expect(txt(l.querySelector('.meta'))).toBe('OGN-012 · You have 3 available');
+    expect(txt(l.querySelector('.meta'))).toBe('OGN-012, You have 3 available');
     expect(l.classList).toContain('short');
     const ok = await (async () => {
       TestBed.resetTestingModule();
       clearOverlay();
       return open(ac5(), 'uA');
     })();
-    expect(txt(columns(ok)[0].querySelector('.line .meta'))).toBe('OGN-012 · 4 available');
+    expect(txt(columns(ok)[0].querySelector('.line .meta'))).toBe('OGN-012, 4 available');
   });
 
   it('TRADE-115 Bea counters while Ari looks: "Bea sent a counter-offer." (role status), actions aria-disabled; Show it shows round 2', async () => {
@@ -326,7 +326,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^New trade/);
     await click(t, '.show-it');
     expect(root(t.h).querySelector('.live-alert')).toBeNull();
-    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^Counter-offer · round 2 · .+ · Waiting for you$/);
+    expect(txt(root(t.h).querySelector('.trade-meta'))).toMatch(/^Counter-offer, Round 2, .+, Waiting for you$/);
     expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
   });
 
@@ -351,7 +351,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     t.trades.emitTrade({ ...ac2(), status: 'declined', awaiting: null, closedAt: 3_000, history: [...ac2().history, { revision: 1, by: 'uB', action: 'declined', at: 3_000 }] });
     await settle(t.h);
     expect(root(t.h).querySelector('.live-alert')).toBeNull();
-    expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('You declined');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('You declined');
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
   });
 
@@ -374,14 +374,14 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(details.open).toBe(false);
   });
 
-  it('TRADE-112 / AC 22 History newest first ("Round 2 · Bea countered", "Round 1 · You proposed"); a compacted round reads "Offer details not kept"', async () => {
+  it('TRADE-112 / AC 22 History newest first (the chip "Round 2" with "Bea countered", "Round 1" with "You proposed"); a compacted round reads "Offer details not kept"', async () => {
     const t0 = ac5();
     const compacted: TradeRow = { ...t0, history: [{ revision: 1, by: 'uA', action: 'proposed', at: 1_000, emptySide: 'none' }, t0.history[1]] };
     const t = await open(compacted, 'uA');
     const items = Array.from(root(t.h).querySelectorAll('.rounds > li'));
-    expect(items.map((li) => txt(li.querySelector('summary > span, :scope > span')))).toEqual(['Round 2 · Bea countered', 'Round 1 · You proposed']);
-    expect(txt(items[0].querySelectorAll('.round-side')[0])).toBe('Bea sends: 1 × Lightning Rush · OGN-030');
-    expect(txt(items[0].querySelectorAll('.round-side')[1])).toBe('Bea gets: 4 × Ion Arc · OGN-012');
+    expect(items.map((li) => txt(li.querySelector('summary > span, :scope > span')))).toEqual(['Round 2, Bea countered', 'Round 1, You proposed']);
+    expect(txt(items[0].querySelectorAll('.round-side')[0])).toBe('Bea sends: 1 × Lightning Rush (OGN-030)');
+    expect(txt(items[0].querySelectorAll('.round-side')[1])).toBe('Bea gets: 4 × Ion Arc (OGN-012)');
     expect(txt(items[1].querySelector('.muted'))).toBe('Offer details not kept');
   });
 
@@ -405,7 +405,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
           decksShort: [],
         }),
     });
-    expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('Accepted');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Accepted');
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
     expect(Array.from(root(t.h).querySelectorAll('.taken, .receipt')).map(txt)).toEqual([
       'Taken from: Card Inbox 1, Trade binder 1, Main binder 1, Jinx Aggro 1',
@@ -441,21 +441,21 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(TestBed.inject(Router).url).toBe('/collection?in=none');
   });
 
-  it('H-912 / TRADE-016 waiting for me: "Waiting for you" shows once (the meta line); the bar shows "You give 1 · You get 2" from my side', async () => {
+  it('H-912 / TRADE-016 waiting for me: "Waiting for you" shows once (the meta line); the bar shows "You give 1" and "You get 2" from my side', async () => {
     const t = await open(ac2(), 'uB');
-    expect(txt(root(t.h).querySelector('.trade-meta .status'))).toBe('Waiting for you');
-    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 1 · You get 2');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Waiting for you');
+    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 1, You get 2');
     expect((txt(root(t.h)).match(/Waiting for you/g) ?? []).length).toBe(1);
   });
 
-  it('H-912 the proposer\'s bar shows the totals from his side ("You give 2 · You get 1"), and a gift adds "(gift)"', async () => {
+  it('H-912 the proposer\'s bar shows the totals from his side ("You give 2", "You get 1"), and a gift adds the "Gift" chip', async () => {
     const t = await open(ac2(), 'uA');
-    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 2 · You get 1');
+    expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 2, You get 1');
     expect(txt(root(t.h).querySelector('.trade-bar'))).not.toContain('Waiting for Bea');
     TestBed.resetTestingModule();
     clearOverlay();
     const g = await open(gift(), 'uB');
-    expect(txt(root(g.h).querySelector('.trade-bar .totals'))).toBe('You give 0 · You get 1 (gift)');
+    expect(txt(root(g.h).querySelector('.trade-bar .totals'))).toBe('You give 0, You get 1, Gift');
   });
 
   it('H-905 Decline, the alert\'s Decline and Cancel trade carry the danger-text class (the outlined label colour token is set on it)', async () => {

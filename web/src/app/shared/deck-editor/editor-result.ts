@@ -2,6 +2,7 @@ import { Component, computed, effect, input, output, signal, untracked } from '@
 import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
 
 /** What one result tile shows (SPEC-006 DECK-125; Brief H-706 B5). */
@@ -12,8 +13,8 @@ export interface EditorResultView {
   readonly landscape: boolean;
   /** Copies already in the draft, any zone (badge hidden at 0). */
   readonly inDeck: number;
-  /** "Own 3 · 2 in deck · 1 free" / "Not owned". */
-  readonly ownership: string;
+  /** ["Own 3", "2 in deck", "1 free"] / ["Not owned"] (DECK-125 v0.36: the first part text, the rest chips). */
+  readonly ownership: readonly string[];
   /** "Add Ion Arc to Main Deck". */
   readonly addLabel: string;
   /** "Banned" under the name when banned in the draft's format; null otherwise. */
@@ -22,13 +23,13 @@ export interface EditorResultView {
 
 /**
  * The result's accessible name (DECK-146, DECK-147; SPEC-006 AC 65): the name, "Banned" when banned, the ownership
- * text as a list ("Own 6 · 2 in deck" → "Own 6, 2 in deck"), then ", in deck" when the draft holds the card. The compact phone tile
+ * text parts as a list ("Own 6, 2 in deck"), then ", in deck" when the draft holds the card. The compact phone tile
  * shows neither the name nor that text, so the name carries both.
  */
 export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownership' | 'inDeck' | 'banned'>): string {
   const parts = [r.name];
   if (r.banned) parts.push(r.banned);
-  parts.push(...r.ownership.split(' · '));
+  parts.push(...r.ownership);
   if (r.inDeck > 0) parts.push('in deck');
   return parts.join(', ');
 }
@@ -44,7 +45,7 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
  */
 @Component({
   selector: 'app-editor-result',
-  imports: [CardArt, CountBadge, Icon, StatusLabel],
+  imports: [CardArt, CountBadge, Icon, MetaChip, StatusLabel],
   template: `
     @let r = result();
     <button type="button" class="body" aria-haspopup="dialog" [attr.aria-label]="label()" (click)="details.emit()">
@@ -62,7 +63,7 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
     @if (r.banned; as b) {
       <app-status-label variant="banned" [text]="b" />
     }
-    <p class="own" aria-hidden="true">{{ r.ownership }}</p>
+    <p class="own chip-row" aria-hidden="true">{{ r.ownership[0] }}@for (o of r.ownership.slice(1); track $index) {<app-meta-chip [text]="o" [lead]="false" />}</p>
     <button type="button" class="add" [attr.aria-label]="r.addLabel" (click)="add.emit()"><app-icon name="add" /><span class="add-text">Add</span></button>
   `,
   styles: `
@@ -136,6 +137,7 @@ export function resultAccessibleName(r: Pick<EditorResultView, 'name' | 'ownersh
       margin: 0;
       color: var(--color-text-muted);
       font-size: var(--font-size-xs);
+      column-gap: var(--space-1);
     }
     .add {
       display: inline-flex;

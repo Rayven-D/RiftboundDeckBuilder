@@ -202,13 +202,13 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const h = await setup('/friends/uB/collection');
     const e = el(h);
     expect(txt(e.querySelector('h1'))).toContain('Zoë');
-    expect(txt(e.querySelector('.read-only'))).toBe('Friend · read-only');
+    expect(txt(e.querySelector('.read-only'))).toBe('Friend, Read-only');
     expect(txt(e.querySelector('.as-of'))).toMatch(/^As of \d/);
     expect(e.querySelector('button.refresh')?.getAttribute('aria-label')).toBe("Refresh Zoë's cards");
     expect(e.querySelector('a.trade')?.getAttribute('href')).toBe('/friends/trades/new?with=uB');
     expect(Array.from(e.querySelectorAll('.friend-tab')).map(txt)).toEqual(['Collection', 'Decks', 'Wishlist']);
     expect(e.querySelector('.friend-tab[aria-current="page"]')?.textContent?.trim()).toBe('Collection');
-    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Collection · Rift Builder');
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë | Collection | Rift Builder');
     expect(e.textContent).not.toContain('uB ');
   });
 
@@ -429,7 +429,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(txt(e.querySelector('.deck-copies'))).toContain('2 of 3 copies');
     expect(e.querySelectorAll('app-card-tile')).toHaveLength(1);
     expect(e.textContent).not.toContain(nameOf(kD));
-    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Open Deck · Rift Builder');
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë | Open Deck | Rift Builder');
     expectReadOnly(e);
   });
 
@@ -644,7 +644,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
 
   it('FRND-001 /friends/:uid redirects to the collection; /friends/trades/new?with=uB opens the H-834 trade screen with Zoë', async () => {
     const h = await setup('/friends/uB');
-    expect(TestBed.inject(Title).getTitle()).toBe('Zoë · Collection · Rift Builder');
+    expect(TestBed.inject(Title).getTitle()).toBe('Zoë | Collection | Rift Builder');
     await h.navigateByUrl('/friends/trades/new?with=uB');
     await settle(h);
     expect(txt(el(h).querySelector('h1'))).toBe('Trade with Zoë');

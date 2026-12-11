@@ -35,7 +35,9 @@ export type FriendViewFailure = 'not-friends' | 'no-username' | 'sharing-unreada
 
 /** SPEC-018 strings for the friend pages (FRND-025, 053, 056, 059, 064, 067, 069, 070; brief §5 where the spec is silent). */
 export const FRIEND_TEXT = {
-  readOnly: 'Friend · read-only',
+  /** FRND-025 v0.2.6 (H-1212): "Friend" with the chip "Read-only". */
+  readOnly: 'Friend',
+  readOnlyChip: 'Read-only',
   collection: 'Collection',
   decks: 'Decks',
   wishlist: 'Wishlist',
@@ -47,7 +49,8 @@ export const FRIEND_TEXT = {
   trade: 'Trade',
   tradeWith: (name: string) => `Trade with ${name}`,
   asOf: (time: string) => `As of ${time}`,
-  offlineSuffix: " · You're offline",
+  /** H-1212 (idea B): a chip after "As of …". */
+  offlineChip: "You're offline",
   partial: (name: string) => `Some of ${name}'s data couldn't be shown.`,
   notFriendsHeading: (name: string) => `You're no longer friends with ${name}.`,
   notFriendsLine: (name: string) => `You can't see ${name}'s cards anymore.`,

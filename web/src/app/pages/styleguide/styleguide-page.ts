@@ -21,6 +21,7 @@ import { CardArt } from '../../shared/deck/card-art';
 import { StatusLabel } from '../../shared/status-label';
 import { styleguideCollection } from './collection-samples';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { CardTile } from '../../shared/deck/card-tile';
 import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
@@ -49,6 +50,7 @@ interface SampleCard {
   selector: 'app-styleguide-page',
   imports: [
     CardTile,
+    MetaChip,
     DeckHeading,
     MatButton,
     Icon,
@@ -64,14 +66,15 @@ interface SampleCard {
     StyleguideDialogs,
   ],
   template: `
-    <p class="page-eyebrow sample">Component preview · sample data, not real cards</p>
+    <p class="page-eyebrow sample chip-row">Component preview<app-meta-chip text="Sample data, not real cards" /></p>
     <header class="page-header deck-header">
       <app-deck-heading
         name="Kennen: ASC Evansrhim"
-        source="1st, Riftbound Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026"
+        source="1st, Riftbound Regional Championship: Europe"
+        dates="Nov 6, 2026 – Nov 8, 2026"
       />
-      <p class="summary">
-        21 of 40 copies available · 9 of 18 cards fully available · Not fully checked
+      <p class="summary fact-row">
+        <span>21 of 40 copies available</span><span>9 of 18 cards fully available</span><span>Not fully checked</span>
       </p>
       <div class="actions">
         <button matButton="filled">

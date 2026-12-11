@@ -170,10 +170,10 @@ test('OWN-161 / SPEC-005 AC 86 (H-800): below 64rem Missing is one collapsed row
   ] as const) {
     await open(page, `/decks/${OPEN_DECK_ID}`, size, scheme);
     const toggle = page.locator('[data-test="missing-toggle"]');
-    const title = (await page.locator('.missing-flow h2').innerText()).trim();
-    expect(title).toMatch(/^Missing · \d+ cop(y|ies)$/);
+    const title = ((await page.locator('.missing-flow h2').textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    expect(title).toMatch(/^Missing, \d+ cop(y|ies)$/); // H-1212: the count is a chip, its hidden ", " leads it
     await expect(toggle).toHaveText(/^\s*Show/);
-    await expect(toggle).toHaveAccessibleName(`Show missing cards, ${title.replace('Missing · ', '')}`);
+    await expect(toggle).toHaveAccessibleName(`Show missing cards, ${title.replace('Missing, ', '')}`);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const copy = page.locator('.missing-flow .copy-main');
     const wish = page.locator('.missing-flow .wishlist-add');

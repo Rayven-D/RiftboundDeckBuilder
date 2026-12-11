@@ -166,12 +166,13 @@
         <app-icon [name]="l.verdict === 'legal' ? 'check_circle' : l.verdict === 'illegal' ? 'block' : 'help'" />
         <span role="status" aria-live="polite">{{ verdictLabel() }}</span>
         @if (l.problems.length > 0) {
-          <span class="count" aria-hidden="true">&nbsp;· {{ l.problems.length }} {{ l.problems.length === 1 ? 'problem' : 'problems' }}</span>
+          <!-- DECK-117 v0.36 (H-1212): the problem count is a chip, aria-hidden as before. -->
+          <app-meta-chip class="count" aria-hidden="true" [lead]="false" [text]="l.problems.length + ' ' + (l.problems.length === 1 ? 'problem' : 'problems')" />
         }
       </p>
       @if (l.problems.length > 0 || l.notChecked.length > 0) {
         <button type="button" class="text-button" aria-controls="editor-problems" [attr.aria-expanded]="problemsOpen()" (click)="problemsOpen.set(!problemsOpen())">
-          {{ l.problems.length > 0 ? 'Problems' : 'What was not checked' }}<span class="visually-hidden">: {{ verdictText() }}</span>
+          <span>{{ l.problems.length > 0 ? 'Problems' : 'What was not checked' }}<span class="visually-hidden sr-zero">: {{ verdictText() }}</span></span>
           <app-icon [name]="problemsOpen() ? 'expand_more' : 'chevron_right'" />
         </button>
         @if (problemsOpen()) {
@@ -205,7 +206,8 @@
 <ng-template #zoneList>
   @for (z of zoneRows(); track z.zone) {
     <section class="zone" [attr.aria-labelledby]="'zone-' + z.zone">
-      <h2 class="zone-heading" [id]="'zone-' + z.zone" tabindex="-1">{{ zoneLabel[z.zone] }} · {{ z.count }}@if (z.target) { / {{ z.target }}}</h2>
+      <!-- DECK-117 v0.36 (H-1212): "Main Deck" with the chip "37 / 40" ("37" with no target). -->
+      <h2 class="zone-heading chip-row" [id]="'zone-' + z.zone" tabindex="-1">{{ zoneLabel[z.zone] }}<app-meta-chip [text]="z.target ? z.count + ' / ' + z.target : '' + z.count" /></h2>
       @for (r of z.rows; track r.entry.cardKey) {
         <app-editor-row
           [attr.data-row]="rowId(z.zone, r.entry.cardKey)"

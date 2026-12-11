@@ -104,7 +104,7 @@ export class NeededForChip {
         }
       </span>
       <span class="name">{{ name() }}</span>
-      <span class="want">{{ want() }}</span>
+      <span class="want">{{ want().want }}@if (want().printing; as p) {<span class="want-printing">{{ p }}</span>}</span>
       @if (v.chipText; as chip) {
         <app-needed-for-chip [text]="chip" [title]="chip" />
       }
@@ -196,6 +196,10 @@ export class NeededForChip {
       color: var(--color-text-muted);
       font-size: var(--font-size-xs);
       font-variant-numeric: tabular-nums;
+    }
+    /* WISH-005 v0.2.15 (H-1212, B5): the printing on its own muted line under "Want 2". */
+    .want-printing {
+      display: block;
     }
   `,
 })

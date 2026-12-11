@@ -295,7 +295,7 @@ test('R-27 CAT-080: Tournaments shows the line and the example Top 8 panel (labe
       await open(page, '/tournaments', size, scheme, { signedOut });
       await expect(page.getByText('Winning decks will appear here.')).toBeVisible();
       const figure = page.locator('main figure.panel');
-      await expect(figure.locator('.panel-caption')).toHaveText('Rift Builder / Tournaments · example');
+      await expect(figure.locator('.panel-caption')).toHaveText('Rift Builder / Tournaments, Example');
       await expect(figure.locator('.panel-body')).toHaveAttribute('inert', '');
       const w = await figure.evaluate((f) => Math.round(f.getBoundingClientRect().width));
       expect(w).toBeLessThanOrEqual(736);

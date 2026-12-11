@@ -98,9 +98,9 @@ export class TradeCards {
     return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey;
   }
 
-  /** TRADE-150: "`<card name>` · `<printing label>`" ("· no printing" for `u`). */
+  /** TRADE-150 v0.1.19 (H-1212, plain text B6): "`<card name>` (`<printing label>`)" ("(no printing)" for `u`). */
   label(cardKey: string, copyKey: string): string {
-    return `${this.name(cardKey)} · ${copyKey === 'u' ? 'no printing' : this.printing(copyKey)}`;
+    return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey)})`;
   }
 
   /** The art of the printing (or the card's default printing for `u`). */

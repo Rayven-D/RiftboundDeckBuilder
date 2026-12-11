@@ -73,8 +73,9 @@ export function otherFormatChips(
   return deckFormats(data, catalog, draft, format, asOf).chips;
 }
 
-/** Brief H-706 B4 verdict line: the label, plus " · n problems" when not legal. */
+/** Brief H-706 B4 verdict line as plain text (OWN-170 B6): the label, plus ", n problems" when not legal. On screen the
+ *  count is a chip (DECK-117 v0.36). */
 export function verdictLine(l: EditorLegality): string {
   const n = l.problems.length;
-  return l.verdict === 'illegal' && n > 0 ? `${l.label} · ${n} ${n === 1 ? 'problem' : 'problems'}` : l.label;
+  return l.verdict === 'illegal' && n > 0 ? `${l.label}, ${n} ${n === 1 ? 'problem' : 'problems'}` : l.label;
 }

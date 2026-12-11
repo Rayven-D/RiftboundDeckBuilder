@@ -38,6 +38,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
+import { pageTitle } from '../../core/page-title';
 import type { DeckOwnershipInput, AnyLock, StoredTags } from '../../core/decks';
 import { AppStores } from '../../core/storage/app-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
@@ -104,6 +105,7 @@ import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '
 import { CollectionImport } from '../../core/import/collection-import';
 import { PageFab } from '../../shared/page-fab';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import type { StoredPrintingCodes } from '../../shared/storage/records';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { TEST_TEXT, TestSetId, isTestCollection } from '../../shared/collection/test-data';
@@ -280,6 +282,7 @@ interface Loaded {
     GuestBanner,
     EmptyState,
     Icon,
+    MetaChip,
     PageFab,
     FileDrop,
     CollectionTile,
@@ -512,13 +515,13 @@ export class CollectionPage {
     const ids = this.selected();
     return this.placeTilesAll().filter((t) => ids.has(t.entryId));
   });
-  /** COLL-118 (e): "`<n>` cards selected · `<c>` copies" (phones: "`<n>` selected · `<c>` copies"). */
+  /** COLL-118 (e) v0.40 (H-1212): "`<n>` cards selected" with the chip "`<c>` copies" (phones: "`<n>` selected"). */
   protected readonly selectionText = computed(() => {
     const tiles = this.selectedTiles();
     const copies = tiles.reduce((s, t) => s + t.count, 0);
-    const c = `${copies} ${copies === 1 ? 'copy' : 'copies'}`;
-    if (this.isPhone()) return `${tiles.length} selected · ${c}`;
-    return `${tiles.length} ${tiles.length === 1 ? 'card' : 'cards'} selected · ${c}`;
+    const chip = `${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+    if (this.isPhone()) return { text: `${tiles.length} selected`, chip };
+    return { text: `${tiles.length} ${tiles.length === 1 ? 'card' : 'cards'} selected`, chip };
   });
   /** FRND-047 (a): K, the distinct cardKeys of the selection. */
   protected readonly selectedKeys = computed(() => distinctCardKeys(this.selectedTiles()));
@@ -752,7 +755,7 @@ export class CollectionPage {
       const p = this.place();
       const name = this.placeName();
       untracked(() => {
-        this.title.setTitle(p.kind === 'master' ? 'Collection · Rift Builder' : `${name} · Collection · Rift Builder`);
+        this.title.setTitle(p.kind === 'master' ? pageTitle('Collection') : pageTitle(name, 'Collection'));
         if (this.placeChanges++ === 0) return;
         this.selecting.set(false);
         this.selected.set(new Set());
@@ -1751,7 +1754,9 @@ export class CollectionPage {
     const items: MoveItem[] = this.selectedTiles().map((t) => ({
       cardKey: t.cardKey,
       copyKey: copyKeyOf(t.entryId),
-      label: `${t.name} · ${t.printingLabel}`,
+      label: `${t.name} (${t.printingLabel})`,
+      name: t.name,
+      code: t.printingLabel,
       max: t.count,
     }));
     if (!items.length) return;

@@ -8,7 +8,9 @@ import * as dialogs from './sync-dialogs';
 import { DeleteAccountDialog, SignInDialog, SignOutDialog } from './sync-dialogs';
 import { SYNC_ADAPTERS, SyncService, isEmailLinkUrl } from './sync.service';
 import { environment } from '../../../environments/environment';
-import { enabledProviders } from '../../shared/sync/sync-types';
+import { enabledProviders, type SyncStatus } from '../../shared/sync/sync-types';
+import { statusParts } from '../../shared/sync/status-text';
+import { spokenText } from '../../shared/spoken-text';
 import type { StoredSyncLog } from '../../shared/sync/sync-types';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
@@ -305,6 +307,7 @@ describe('AccountMenu delete outcomes (SPEC-010 SYNC-096)', () => {
             signedIn: () => true,
             online: () => true,
             statusLine: () => '',
+            statusParts: () => ({ line: '', sub: null, chip: null }),
             status: () => ({ kind: 'synced', at: 0, pendingCount: 0 }),
             currentEmail: () => null,
             username: signal<string | null>(null),
@@ -351,6 +354,7 @@ describe('AccountMenu delete outcomes (SPEC-010 SYNC-096)', () => {
             signedIn: () => true,
             online: () => true,
             statusLine: () => '',
+            statusParts: () => ({ line: '', sub: null, chip: null }),
             status: () => ({ kind: 'synced', at: 0, pendingCount: 0 }),
             currentEmail: () => null,
             username: signal<string | null>(null),
@@ -432,7 +436,8 @@ describe('AccountMenu during an unfinished deletion (SPEC-010 SYNC-096, AC 43)',
             start: () => undefined,
             signedIn: () => true,
             online: () => online,
-            statusLine: () => (deletion ? "Some data couldn't be deleted. Try again." : 'Synced · 9:41 AM'),
+            statusLine: () => (deletion ? "Some data couldn't be deleted. Try again." : 'Synced at 9:41 AM'),
+            statusParts: () => statusParts(status as SyncStatus, () => '9:41 AM'),
             status: () => status,
             currentEmail: () => email,
             username: signal<string | null>(null),
@@ -586,7 +591,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     Array.from(panel().children).map((el) => {
       const tag = el.tagName.toLowerCase();
       if (tag === 'mat-divider') return 'divider';
-      return tag === 'button' || tag === 'a' ? `item:${text(el)}` : `text:${text(el)}`;
+      return tag === 'button' || tag === 'a' ? `item:${text(el)}` : `text:${spokenText(el)}`;
     });
 
   const trigger = (fixture: ComponentFixture<AccountMenu>) =>
@@ -658,7 +663,9 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     expect(first.classList.contains('mat-mdc-menu-item')).toBe(false);
     const status = first.nextElementSibling as HTMLElement;
     expect(status.getAttribute('role')).toBe('status');
-    expect(text(status)).toMatch(/^Synced · /);
+    // SYNC-084 v0.36 (H-1212): "Synced" with the time on a muted second line (read "Synced, <time>"), no "·".
+    expect(text(status)).toMatch(/^Synced, \d/);
+    expect(status.textContent).not.toContain('·');
     // Brief H-141 decision 3: opening the menu reads who is signed in, then the status.
     expect(document.querySelector('.mat-mdc-menu-panel')!.getAttribute('aria-describedby')).toBe(`${first.id} ${status.id}`);
 
@@ -798,8 +805,8 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     const line = opts.deletion
       ? "Some data couldn't be deleted. Try again."
       : opts.online
-        ? 'Synced · 9:41 AM'
-        : 'Offline · changes are saved on this device';
+        ? 'Synced at 9:41 AM'
+        : 'Offline, changes are saved on this device';
     TestBed.configureTestingModule({
       imports: [AccountMenu],
       providers: [
@@ -816,6 +823,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
             online: () => opts.online,
             status: () => status,
             statusLine: () => line,
+            statusParts: () => statusParts(status as SyncStatus, () => '9:41 AM'),
             currentEmail: () => opts.email,
             username: signal<string | null>(null),
             accountReady: signal(true),
@@ -835,7 +843,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     const l = await stubMenu({ deletion: null, online: true, email: 'rj@example.com' });
     expect(l).toEqual([
       'text:Signed in as rj@example.com',
-      'text:Synced · 9:41 AM',
+      'text:Synced, 9:41 AM',
       'divider',
       'item:Sync now',
       'divider',
@@ -875,7 +883,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     const l = await stubMenu({ deletion: null, online: false, email: 'rj@example.com' });
     expect(l).toEqual([
       'text:Signed in as rj@example.com',
-      'text:Offline · changes are saved on this device',
+      'text:Offline, changes are saved on this device',
       "text:You're offline.",
       'divider',
       'item:Sync now',
@@ -961,6 +969,7 @@ describe('AccountMenu header trigger (H-123)', () => {
             signedIn,
             online: () => true,
             statusLine: () => '',
+            statusParts: () => ({ line: '', sub: null, chip: null }),
             status: () => ({ kind: 'synced', at: 0, pendingCount: 0 }),
             currentEmail: () => null,
             username: signal<string | null>(null),
@@ -986,5 +995,50 @@ describe('AccountMenu header trigger (H-123)', () => {
       .find((css) => css.includes('.header-account'));
     expect(styles).toMatch(/--mat-button-outlined-container-height:\s*44px/);
     expect(styles).toMatch(/--mat-button-outlined-outline-color:\s*var\(--color-border-strong\)/);
+  });
+});
+
+describe('AccountMenu status text (SPEC-010 SYNC-084, H-1219: exact names)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((el) => (el.innerHTML = '')));
+
+  async function statusFor(status: SyncStatus): Promise<string> {
+    TestBed.configureTestingModule({
+      imports: [AccountMenu],
+      providers: [
+        provideRouter([]),
+        {
+          provide: SyncService,
+          useValue: {
+            enabled: true,
+            start: () => undefined,
+            signedIn: () => true,
+            online: () => true,
+            statusLine: () => '',
+            statusParts: () => statusParts(status, () => '9:41 AM'),
+            status: () => status,
+            currentEmail: () => null,
+            username: signal<string | null>(null),
+            accountReady: signal(true),
+            deletion: signal(null),
+            pendingCount: () => 0,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountMenu);
+    await fixture.whenStable();
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find((b) => text(b) === 'Account')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return spokenText(document.querySelector('.cdk-overlay-container [role="status"]'));
+  }
+
+  it('SYNC-084: a status that ends in a full stop gets no comma before the chip ("...Try again. 43 changes not synced yet")', async () => {
+    const msg = "Couldn't sync. Your changes are saved on this device. Try again.";
+    expect(await statusFor({ kind: 'error', message: msg, pendingCount: 43 })).toBe(`${msg}43 changes not synced yet`) // the visible gap is CSS (.gap), added to Chrome's name by the e2e check;
+  });
+
+  it('SYNC-084: a status without a full stop keeps the comma, and the second line reads in lowercase ("Offline, changes are saved on this device, 2 changes not synced yet")', async () => {
+    expect(await statusFor({ kind: 'offline', pendingCount: 2 } as SyncStatus)).toBe('Offline, 2 changes not synced yet, changes are saved on this device');
   });
 });

@@ -18,16 +18,22 @@ export const REMOVAL_TEXT = {
   undoContinue: 'Undo import',
 } as const;
 
-/** "`<card name>` · `<printing label>` · `<r>` more to remove". */
-export const removalLineText = (card: string, printing: string, r: number): string => `${card} · ${printing} · ${r} more to remove`;
-/** "`<place>` · has `<h>`". */
-export const removalRowText = (place: string, has: number): string => `${place} · has ${has}`;
+/** IMP-050 / IMP-075 v0.30 as plain text (B6): "`<card name>` (`<printing label>`), `<r>` more to remove". On screen:
+ *  the card with the chip "`<r>` more to remove" and the printing on a muted second line. */
+export const removalLineText = (card: string, printing: string, r: number): string => `${card} (${printing}), ${removalChipText(r)}`;
+export const removalChipText = (r: number): string => `${r} more to remove`;
+/** Plain text (B6): "`<place>`, has `<h>`". On screen: the place with "Has `<h>`" on a muted second line. */
+export const removalRowText = (place: string, has: number): string => `${place}, has ${has}`;
 /** "These decks will be unlocked: `<names>`." (also for one deck, as IMP-050b words it). */
 export const unlockedLineText = (names: readonly string[]): string => `These decks will be unlocked: ${names.join(', ')}.`;
 
 export interface RemovalStepRow {
   readonly place: PlaceRef;
+  /** Plain text, "Main binder, has 1". */
   readonly text: string;
+  /** The place's name, and "Has 1" for its muted second line. */
+  readonly name: string;
+  readonly hasText: string;
   readonly has: number;
   readonly suggested: number;
   /** A locked deck's row: "(unlocks this deck)"; the deck's name for the last line. */
@@ -36,7 +42,12 @@ export interface RemovalStepRow {
 export interface RemovalStepLine {
   readonly cardKey: CardKey;
   readonly copyKey: CopyKey;
+  /** Plain text, "Ion Arc (OGN-012), 1 more to remove". */
   readonly text: string;
+  /** The parts on screen: the card, the printing (second line), the chip. */
+  readonly card: string;
+  readonly printing: string;
+  readonly chip: string;
   readonly toRemove: number;
   readonly rows: readonly RemovalStepRow[];
 }
@@ -72,11 +83,16 @@ export function removalStep(input: PlacesInput, plan: RemovalPlan, continueLabel
       copyKey: l.copyKey,
       toRemove: l.toRemove,
       text: removalLineText(input.catalog?.cards[l.cardKey]?.name ?? l.cardKey, copyKeyLabel(input, l.copyKey), l.toRemove),
+      card: input.catalog?.cards[l.cardKey]?.name ?? l.cardKey,
+      printing: copyKeyLabel(input, l.copyKey),
+      chip: removalChipText(l.toRemove),
       rows: l.options.map((o) => ({
         place: o.place,
         has: o.has,
         suggested: o.suggested,
         text: removalRowText(placeName(o.place), o.has),
+        name: placeName(o.place),
+        hasText: `Has ${o.has}`,
         unlocksDeck: o.unlocksDeck ? placeName(o.place) : null,
       })),
     })),

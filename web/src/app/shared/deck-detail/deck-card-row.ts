@@ -167,7 +167,7 @@ export class DeckCardRow {
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly preview = computed(() => this.card().flags.includes('preview'));
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));
-  protected readonly parts = computed(() => (this.card().label ? labelParts(this.card().label) : null));
+  protected readonly parts = computed(() => (this.card().label ? labelParts(this.card()) : null));
   protected readonly ban = computed(() => {
     const b = this.card().banStatus;
     if (b.status !== 'banned' && b.status !== 'upcoming') return null;

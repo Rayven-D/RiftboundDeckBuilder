@@ -8,6 +8,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
+import { pageTitle } from '../../core/page-title';
 import { storedLockState, type CollectionCatalogView, type AnyLock, type UserDeck } from '../../core/decks';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
@@ -29,6 +30,7 @@ import { openVersionDialog } from '../../shared/deck-history/version-dialog';
 import { localDateText } from '../../shared/deck/local-date';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { Sharing } from '../../core/sharing/sharing.service';
 import { isDeckHidden } from '@shared/sharing';
 import { BackLink } from '../../shared/back-link';
@@ -70,7 +72,7 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [RouterLink, BackLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
+  imports: [RouterLink, BackLink, MatButton, Icon, MetaChip, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })
@@ -145,7 +147,7 @@ export class DeckHistory {
     });
     effect(() => {
       const d = this.loaded();
-      if (d) this.title.setTitle(`Version history: ${d.deck.name} · Rift Builder`);
+      if (d) this.title.setTitle(pageTitle(`Version history: ${d.deck.name}`));
     });
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
   }

@@ -7,6 +7,7 @@ import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { LIMITS } from '../storage/records';
 import { EditorSearch, EditorSearchContext } from './editor-search';
 
@@ -14,8 +15,15 @@ import { EditorSearch, EditorSearchContext } from './editor-search';
 
 export interface EditorSearchSheetData {
   readonly ctx: EditorSearchContext;
-  /** "Main Deck 37 · 52 cards" (muted, not a live region). */
-  readonly tray: Signal<string>;
+  /** "Main Deck" [37 / 40] … "52 cards" (muted, not a live region). */
+  readonly tray: Signal<EditorTray>;
+}
+
+/** DECK-112 v0.35 (H-1212): the tray's parts, the zone label, its count chip and the total muted at the right. */
+export interface EditorTray {
+  readonly label: string;
+  readonly count: string;
+  readonly total: string;
 }
 
 /**
@@ -24,7 +32,7 @@ export interface EditorSearchSheetData {
  */
 @Component({
   selector: 'app-editor-search-sheet',
-  imports: [EditorSearch, Icon, MatButton, MatIconButton],
+  imports: [EditorSearch, Icon, MetaChip, MatButton, MatIconButton],
   template: `
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -41,7 +49,9 @@ export interface EditorSearchSheetData {
       <app-editor-search class="in-sheet" [ctx]="data.ctx" />
     </div>
     <div class="tray">
-      <span class="tray-text">{{ data.tray() }}</span>
+      @let t = data.tray();
+      <span class="tray-text chip-row">{{ t.label }}<app-meta-chip [text]="t.count" /><span class="visually-hidden sr-zero">, </span></span>
+      <span class="tray-total">{{ t.total }}</span>
       <button matButton="filled" type="button" (click)="close()">Done</button>
     </div>
   `,

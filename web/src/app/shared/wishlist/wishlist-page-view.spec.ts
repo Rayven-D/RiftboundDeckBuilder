@@ -98,22 +98,20 @@ function view(e: Partial<WishlistEntry>, over: Partial<WishlistEntryView> = {}):
 
 describe('Wishlist page helpers (H-728)', () => {
   it('WISH-004 (b) / AC 3: the count line counts the shown entries: cards and copies, singular and plural', () => {
-    expect(wishCountLine([])).toBe('0 cards · 0 copies wanted');
-    expect(wishCountLine([view({ want: 1 })])).toBe('1 card · 1 copy wanted');
+    expect(wishCountLine([])).toEqual({ text: '0 cards', chip: '0 copies wanted' }); // OWN-170 / WISH-004 v0.x: the copies are a chip
+    expect(wishCountLine([view({ want: 1 })])).toEqual({ text: '1 card', chip: '1 copy wanted' });
     expect(
       wishCountLine([
         view({ id: 'w_000001', want: 2 }),
         view({ id: 'w_000002', anyPrinting: false, printingId: 'OGN-012a', want: 1 }),
         view({ id: 'w_000003', cardKey: RUSH, printingId: 'OGN-030', want: 38 }),
       ]),
-    ).toBe('2 cards · 41 copies wanted');
+    ).toEqual({ text: '2 cards', chip: '41 copies wanted' });
   });
 
-  it('WISH-005: "Want n" (also at 1), the printing label only for a specific entry', () => {
-    expect(wantLine(view({ want: 1 }))).toBe('Want 1');
-    expect(wantLine(view({ want: 2, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase' }))).toBe(
-      'Want 2 · OGN-012a Showcase',
-    );
+  it('WISH-005 / OWN-170: "Want n" (also at 1), the printing label only for a specific entry', () => {
+    expect(wantLine(view({ want: 1 }))).toEqual({ want: 'Want 1', printing: null });
+    expect(wantLine(view({ want: 2, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase' }))).toEqual({ want: 'Want 2', printing: 'OGN-012a Showcase' });
   });
 
   it('WISH-005 / AC 32 (v0.2.5): the tile line drops the variant word for alt-art and overnumbered; showcase keeps its label; the accessible name keeps the full label', () => {
@@ -121,12 +119,12 @@ describe('Wishlist page helpers (H-728)', () => {
     const on = view({ want: 2, anyPrinting: false, printingId: 'OGN-031' }, { printingLabel: 'OGN-031 Overnumbered', variantKind: 'overnumbered' });
     const show = view({ want: 1, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase', variantKind: 'showcase' });
     const unknown = view({ want: 1, anyPrinting: false, printingId: 'OGN-012' }, { printingLabel: 'OGN-012', variantKind: 'unknown' });
-    expect(wantLine(alt)).toBe('Want 2 · OGN-010');
-    expect(wantLine(on)).toBe('Want 2 · OGN-031');
+    expect(wantLine(alt)).toEqual({ want: 'Want 2', printing: 'OGN-010' });
+    expect(wantLine(on)).toEqual({ want: 'Want 2', printing: 'OGN-031' });
     const sig = view({ want: 1, anyPrinting: false, printingId: 'OGN-040' }, { printingLabel: 'OGN-040 Signature', variantKind: 'signature' });
-    expect(wantLine(sig)).toBe('Want 1 · OGN-040'); // RJ 2026-12-09: SIG ribbon, so the word goes
-    expect(wantLine(show)).toBe('Want 1 · OGN-012a Showcase');
-    expect(wantLine(unknown)).toBe('Want 1 · OGN-012');
+    expect(wantLine(sig)).toEqual({ want: 'Want 1', printing: 'OGN-040' }); // RJ 2026-12-09: SIG ribbon, so the word goes
+    expect(wantLine(show)).toEqual({ want: 'Want 1', printing: 'OGN-012a Showcase' });
+    expect(wantLine(unknown)).toEqual({ want: 'Want 1', printing: 'OGN-012' });
     expect(tileAccessibleName(alt)).toBe('Ion Arc, OGN-010 Alt art, want 2');
     expect(tileAccessibleName(on)).toBe('Ion Arc, OGN-031 Overnumbered, want 2');
   });
@@ -208,12 +206,10 @@ describe('Wishlist page helpers (H-728)', () => {
     expect(wishBanLabel(view({}), fmt)).toBeNull();
   });
 
-  it('WISH-033 (f) / AC 15: "You own n", "You own p of this printing · n in all", "You don\'t own any yet"', () => {
-    expect(ownLead(view({}, { owned: 0 }))).toBe("You don't own any yet");
-    expect(ownLead(view({}, { owned: 1 }))).toBe('You own 1');
-    expect(ownLead(view({ anyPrinting: false, printingId: 'OGN-012a' }, { owned: 3, ownedThisPrinting: 1 }))).toBe(
-      'You own 1 of this printing · 3 in all',
-    );
+  it('WISH-033 (f) / AC 15: "You own n", "You own p of this printing" with the "n in all" chip, "You don\'t own any yet"', () => {
+    expect(ownLead(view({}, { owned: 0 }))).toEqual({ text: "You don't own any yet", chip: null });
+    expect(ownLead(view({}, { owned: 1 }))).toEqual({ text: 'You own 1', chip: null });
+    expect(ownLead(view({ anyPrinting: false, printingId: 'OGN-012a' }, { owned: 3, ownedThisPrinting: 1 }))).toEqual({ text: 'You own 1 of this printing', chip: '3 in all' });
   });
 
   it('WISH-033 (f) / AC 15: place rows Card Inbox, folders, decks, counts summed per place', () => {

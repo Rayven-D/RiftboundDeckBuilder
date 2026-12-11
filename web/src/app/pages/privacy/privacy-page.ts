@@ -27,7 +27,9 @@ import { type NoticeInline, parseNoticeMarkdown } from '../../shared/privacy/not
           }
         }
         @default {
-          {{ part.text }}
+          <!-- No whitespace around the text: a part that starts with "," or "." follows a strong or link directly
+               (it read "Account Information , then", H-1219). -->
+          <ng-container>{{ part.text }}</ng-container>
         }
       }
     }
@@ -63,8 +65,8 @@ export class NoticeInlines {
             <h2 [attr.id]="headingId(block)"><app-notice-inlines [parts]="block.inlines" /></h2>
           }
           @case ('p') {
-            <!-- The paragraph right under the heading is the effective / last-updated line (SYNC-104 b). -->
-            <p [class.dates]="$index === 1"><app-notice-inlines [parts]="block.inlines" /></p>
+            <!-- The two paragraphs under the heading are "Effective" and "Last updated", stacked (SYNC-104 b, H-1215). -->
+            <p [class.dates]="$index === 1 || $index === 2" [class.dates-last]="$index === 2"><app-notice-inlines [parts]="block.inlines" /></p>
           }
           @case ('ul') {
             <ul>
@@ -94,9 +96,12 @@ export class NoticeInlines {
       margin: 0 0 var(--space-1);
     }
     .dates {
-      margin: 0 0 var(--space-5);
+      margin: 0 0 var(--space-1);
       font-size: var(--font-size-sm);
       color: var(--color-text-muted);
+    }
+    .dates-last {
+      margin-bottom: var(--space-5);
     }
     h2 {
       margin: var(--space-6) 0 var(--space-2);

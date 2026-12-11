@@ -123,7 +123,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await expect(tiles(page)).toHaveCount(1);
   await expect(page.locator('app-wishlist-tile .name')).toHaveText(card.name);
   await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 1');
-  await expect(page.locator('#wish-count')).toHaveText('1 card · 1 copy wanted');
+  await expect(page.locator('#wish-count')).toHaveText('1 card, 1 copy wanted');
   await expect(tiles(page).first()).toHaveAccessibleName(new RegExp(`^${card.name}, any printing, want 1`));
 
   await page.getByRole('button', { name: 'Add cards' }).click();
@@ -132,7 +132,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await expect(result.locator('app-count-badge .badge')).toHaveText('×2');
   await page.keyboard.press('Escape');
   await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 2');
-  await expect(page.locator('#wish-count')).toHaveText('1 card · 2 copies wanted');
+  await expect(page.locator('#wish-count')).toHaveText('1 card, 2 copies wanted');
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
@@ -144,7 +144,7 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   await seedStorage(page, three);
   await page.goto('/wishlist');
   await expect(tiles(page)).toHaveCount(3);
-  await expect(page.locator('#wish-count')).toHaveText('3 cards · 6 copies wanted');
+  await expect(page.locator('#wish-count')).toHaveText('3 cards, 6 copies wanted');
   // Recently added: the newest first (cards[0] was stamped now, the others earlier).
   await expect(tiles(page).first()).toHaveAttribute('aria-current', 'true');
   const side = page.getByRole('complementary', { name: 'Card details' });

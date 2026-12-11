@@ -5,9 +5,11 @@ import { DialogShell } from '../../shared/dialog/dialog-shell';
 import { Icon } from '../../shared/icon';
 import { TRADE_TEXT } from '../../shared/trades/trade-screen';
 
-/** One line of the Review dialog: "2 × Ion Arc · OGN-012a Showcase", plus a deck note on Sending. */
+/** One line of the Review dialog: "2 × Ion Arc" with "OGN-012a Showcase" on a muted second line (H-1212), plus a deck
+ *  note on Sending. */
 export interface ReviewLine {
   readonly text: string;
+  readonly code?: string | null;
   readonly deckNote: string | null;
 }
 
@@ -46,7 +48,7 @@ export interface TradeReviewData {
       @if (data.give.length) {
         <ul>
           @for (l of data.give; track $index) {
-            <li>{{ l.text }}@if (l.deckNote) {<span class="deck-note"> — <app-icon name="warning" />{{ l.deckNote }}</span>}</li>
+            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}@if (l.deckNote) {<span class="deck-note"> — <app-icon name="warning" />{{ l.deckNote }}</span>}</li>
           }
         </ul>
       } @else {
@@ -56,7 +58,7 @@ export interface TradeReviewData {
       @if (data.get.length) {
         <ul>
           @for (l of data.get; track $index) {
-            <li>{{ l.text }}</li>
+            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}</li>
           }
         </ul>
       } @else {
@@ -113,6 +115,11 @@ export interface TradeReviewData {
     }
     .deck-note {
       color: var(--color-warning-text, var(--color-warning));
+    }
+    .code {
+      display: block;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
     }
     .error {
       color: var(--color-danger);

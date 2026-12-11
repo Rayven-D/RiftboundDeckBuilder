@@ -197,7 +197,7 @@ export async function openTrade(
     readMine: async () => undefined,
     name: (k: string) => k,
     printing: (c: string) => (c === 'u' ? 'Printing not specified' : c),
-    label: (k: string, c: string) => `${k} · ${c === 'u' ? 'no printing' : c}`,
+    label: (k: string, c: string) => `${k} (${c === 'u' ? 'no printing' : c})`,
     thumb: () => null,
   };
   TestBed.configureTestingModule({

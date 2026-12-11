@@ -136,7 +136,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     expect(countLine(h)).toBe('Showing 3 of 4');
     expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
     expect(path()).toBe('/collection?domain=Fury');
-    expect(groupButton(h, 'domain')!.textContent).toContain('Domain · 1');
+    expect(groupButton(h, 'domain')!.textContent).toContain('Domain1, 1 selected') // the count chip is aria-hidden; the hidden text speaks it;
 
     await removeChip(h, 'Fury');
     await pick(h, 'set', 'Spiritforged (SFD)');
@@ -372,7 +372,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     await settle(h);
     expect(power1.getAttribute('aria-checked')).toBe('true');
     expect(countLine(h)).toBe('Showing 2 of 4');
-    expect(groupButton(h, 'cost')!.textContent).toContain('Cost · 4');
+    expect(groupButton(h, 'cost')!.textContent).toContain('Cost4, 4 selected');
   });
 
   describe('SPEC-014 AC 11 / SEARCH-053: the phone Filters sheet applies on Show', () => {

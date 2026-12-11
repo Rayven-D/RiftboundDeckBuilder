@@ -237,7 +237,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     expect(text(el.querySelector('#own-hint'))).toBe('Not available while ownership is unavailable');
   });
 
-  it('H-521: a deck tile whose required total is 1 reads "1 of 1 copy available", and "1 of 1 copy locked in" when locked', async () => {
+  it('SPEC-005 AC 38 / OWN-050 / H-521: a deck tile whose required total is 1 reads "1 of 1 copy available", and "1 of 1 copy locked in" when locked, with no middle dot', async () => {
     const one = makeDeck(id(7), 'One copy', { main: [['Lightning Rush', 1]] });
     let tile = (await setup({ decks: [one], owned: { 'Lightning Rush': 1 } })).tiles()[0];
     expect(text(tile.querySelector('.copies'))).toBe('1 of 1 copy available');
@@ -324,7 +324,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     const imported = { ...makeDeck(id(6), 'Imported deck', { main: [['Gust', 1]] }), updatedAt: '2026-11-19T12:00:00Z' };
     const { el, harness } = await setup({ decks: [t, imported], bans: BANS });
     const tile = tileOf(el, t.name);
-    expect(text(tile.querySelector('.source'))).toBe('1st, Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026');
+    expect(text(tile.querySelector('.source'))).toBe('1st, Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026');
     expect(text(tile.querySelector('.pilot'))).toBe('ASC Evansrhim');
     // No SPEC-002 data loaded in this setup: OWN-004 "Not fully checked" (never a legal colour or icon).
     expect(text(tile.querySelector('.legality'))).toBe('Not fully checked');

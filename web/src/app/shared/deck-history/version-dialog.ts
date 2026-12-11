@@ -3,6 +3,7 @@ import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { HISTORY_TEXT, type HistoryZones, type VersionRow } from './deck-history';
 import { VersionCards } from './version-cards';
 
@@ -24,7 +25,7 @@ export interface VersionDialogData {
  */
 @Component({
   selector: 'app-version-dialog',
-  imports: [Icon, MatButton, MatIconButton, VersionCards],
+  imports: [Icon, MetaChip, MatButton, MatIconButton, VersionCards],
   template: `
     @let r = data.row;
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
@@ -37,7 +38,8 @@ export interface VersionDialogData {
           </button>
         </div>
       </div>
-      <p class="sub">{{ data.when }}@if (r.label) { · {{ r.label }} }@if (r.current) { · {{ text.current }} }</p>
+      <!-- H-1212 (idea B B4): the time, the label and the chip "Current" as separate items. -->
+      <p class="sub fact-row"><span>{{ data.when }}@if (r.label || r.current) {<span class="visually-hidden sr-zero">, </span>}</span>@if (r.label) {<span>{{ r.label }}@if (r.current) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.current) {<app-meta-chip [text]="text.current" [lead]="false" />}</p>
     </div>
     <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
       <app-version-cards [zones]="data.zones" [imageOf]="data.imageOf" />
