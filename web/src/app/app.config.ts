@@ -64,7 +64,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      // H-1187: the footer's /privacy#who-we-are link scrolls to the heading (under the header via scroll-padding-top).
+      // H-1187: the footer's /privacy#who-we-are link scrolls to the heading (the offset under the header is set in App).
       withInMemoryScrolling({ anchorScrolling: 'enabled' }),
       withViewTransitions({
         skipInitialTransition: true,

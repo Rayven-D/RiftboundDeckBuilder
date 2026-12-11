@@ -1,5 +1,5 @@
 import { MatTooltip } from '@angular/material/tooltip';
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, ViewportScroller } from '@angular/common';
 import {
   ApplicationRef,
   Component,
@@ -75,6 +75,8 @@ export class App {
 
   constructor() {
     this.watchShell();
+    // H-1189: the router's anchor scrolling ignores scroll-padding-top; keep a fragment target below the sticky header.
+    inject(ViewportScroller).setOffset([0, 64]);
     scrollTopOnNewPage(); // H-1055
     // SPEC-015 (H-721): the one-time copies migration (COPY-090) and the load repair (COPY-065) run on every page.
     // Loaded after the first frame, so the copies engine stays out of the initial bundle.
