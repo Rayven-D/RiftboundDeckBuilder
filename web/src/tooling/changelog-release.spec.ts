@@ -23,9 +23,11 @@ describe('SPEC-012 check:changelog-release (LOG-053)', () => {
     expect(checkChangelogRelease(JSON.stringify(undated))).toEqual({ ok: false, message: UNDATED_MESSAGE });
   });
 
-  it('LOG-053 / AC 8 fails on the shipped file once 0.0.3 is dated for release, with every entry dated', () => {
-    expect((changelog as { date: string | null }[]).map((e) => e.date)).toEqual(['2026-12-01', '2026-11-26', '2026-11-25']);
-    expect(checkChangelogRelease(JSON.stringify(changelog))).toEqual({ ok: true });
+  it('LOG-053 / AC 8 fails on the shipped file while 0.0.4 is undated (LOG-055), and passes once it is dated', () => {
+    expect((changelog as { date: string | null }[]).map((e) => e.date)).toEqual([null, '2026-12-01', '2026-11-26', '2026-11-25']);
+    expect(checkChangelogRelease(JSON.stringify(changelog))).toEqual({ ok: false, message: UNDATED_MESSAGE });
+    const dated = (changelog as { date: string | null }[]).map((e, i) => (i === 0 ? { ...e, date: '2026-12-12' } : e));
+    expect(checkChangelogRelease(JSON.stringify(dated))).toEqual({ ok: true });
   });
 
   it('LOG-053 / AC 8 passes once every date is filled', () => {

@@ -2,6 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { PRIVACY_NOTICE_TEXT } from '../../core/privacy/privacy-notice-text';
+import committedSnapshot from '../../../../../data/cards.json';
 import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -87,6 +88,22 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     ]) {
       expect(all, s).toContain(s);
     }
+  });
+
+  it('SYNC-104 (e) / SYNC-103 items 9, 13, 22 / AC 116 (H-1176, H-1177) the page holds the General Policies line, the picture-server sentence and the narrowed Do Not Track ending, verbatim', async () => {
+    const all = text(await render());
+    const L = "Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
+    const jibber = 'Riot Games does not endorse or sponsor this project.';
+    expect(all).toContain(jibber + ' ' + L);
+    expect(all).toContain("Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. No one else receives it, and no one buys it.");
+    expect(all).toContain(`No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").`);
+    expect(all).not.toMatch(/\[RJ|\[builder/);
+    expect(all).toContain(FRIENDS_MARKER);
+  });
+
+  it('SYNC-103 item 9 / AC 116 the host the notice names is the host of the card snapshot mediaBaseUrl', () => {
+    const base = (committedSnapshot as unknown as { source: { mediaBaseUrl: string } }).source.mediaBaseUrl;
+    expect(new URL(base).host).toBe('map.rgpub.io');
   });
 
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {

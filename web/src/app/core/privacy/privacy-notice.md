@@ -4,7 +4,7 @@ Effective 2026-11-25 · Last updated [set on release: date dev → main ships fr
 
 ## Who we are
 
-Rift Builder, an independent fan project, is responsible for your data. It is free and non-commercial, and based in the United States. Contact: [riftbuilder.support@gmail.com](mailto:riftbuilder.support@gmail.com). Rift Builder is not affiliated with Riot Games. *Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.*
+Rift Builder, an independent fan project, is responsible for your data. It is free and non-commercial, and based in the United States. Contact: [riftbuilder.support@gmail.com](mailto:riftbuilder.support@gmail.com). Rift Builder is not affiliated with Riot Games. *Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.* Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
 ## What we store
 
@@ -44,7 +44,7 @@ We use your data to give you the service you ask for, and, for security logs, be
 
 ## Who receives it
 
-Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". No one else receives it, and no one buys it.
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. No one else receives it, and no one buys it.
 
 ## Where it is stored
 
@@ -60,7 +60,7 @@ While you are signed in, your browser keeps a copy of your account's data (so pa
 
 ## Do Not Track and Global Privacy Control
 
-We do not track you across websites or over time, and we do not sell your data or share it, other than showing it to the friends you accept, so there is nothing to opt out of. Do Not Track and Global Privacy Control signals therefore change nothing. No other party tracks you on this site through us.
+We do not track you across websites or over time, and we do not sell your data or share it, other than showing it to the friends you accept, so there is nothing to opt out of. Do Not Track and Global Privacy Control signals therefore change nothing. No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").
 
 ## How long we keep it
 

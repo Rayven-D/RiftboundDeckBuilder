@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.0.4",
+    "date": null,
+    "title": "Friends, trades and real cards",
+    "bullets": [
+      "Add friends by username, choose what they can see, and trade cards with them. Usernames are now unique.",
+      "Real card data and pictures, and an Add menu to paste a list, import a file or search for cards.",
+      "Import collection exports from riftbound.gg, RiftMana and Piltover Archive, and decks from deck codes.",
+      "Tag many cards at once, and use Select mode to move or remove copies.",
+      "The privacy notice now covers friends and trades and names the server that sends the card pictures."
+    ]
+  },
+  {
     "version": "0.0.3",
     "date": "2026-12-01",
     "title": "Build and edit your decks",
