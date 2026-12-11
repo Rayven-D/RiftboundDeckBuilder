@@ -92,7 +92,7 @@ function addFailedText(err: unknown): string {
           <app-lock-badge [label]="e.summary.lockBadge" />
         </p>
         <!-- OWN-101 (d) / OWN-170 (H-1212): the percentage is a chip (aria-hidden; the hidden ", 51 percent" speaks it). -->
-        <p class="deck-copies chip-row">{{ header().copies }}@if (header().percent !== null) {<app-meta-chip [text]="header().percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden">, {{ header().percent }} percent</span>}</p>
+        <p class="deck-copies chip-row">{{ header().copies }}@if (header().percent !== null) {<app-meta-chip [text]="header().percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, {{ header().percent }} percent</span>}</p>
         @if (hiddenLine(); as hidden) {
           <!-- FRND-053: under the copies line; the hidden cards' names are never sent. -->
           <p class="hidden-cards"><app-icon name="visibility_off" />{{ hidden }}</p>

@@ -162,7 +162,7 @@
                 <!-- OWN-010 (f) / OWN-170 (c): the percentage is a chip, aria-hidden; the hidden ", 51 percent" speaks it. -->
                 <span class="copies chip-row">{{ h.copies
                 }}@if (h.percent !== null) {
-                  <app-meta-chip [text]="h.percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden">, {{ h.percent }} percent</span>
+                  <app-meta-chip [text]="h.percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, {{ h.percent }} percent</span>
                 }</span>
                 @if (h.cards) {
                   <span class="cards">{{ h.cards }}</span>

@@ -30,6 +30,25 @@ async function accessibleName(page: Page, selector: string): Promise<string> {
   return (nodes[0].name?.value as string) ?? '';
 }
 
+/** The text Chrome's accessibility tree exposes under `selector` (its StaticText nodes joined as they are), for a plain element that has no name of its own. */
+async function accessibleText(page: Page, selector: string): Promise<string> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  const { node } = await cdp.send('DOM.describeNode', { nodeId });
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const walk = (id: string): string => {
+    const n = byId.get(id);
+    if (!n) return '';
+    if (n.role?.value === 'StaticText') return (n.name?.value as string) ?? '';
+    return (n.childIds ?? []).map(walk).join('');
+  };
+  const start = nodes.find((n) => n.backendDOMNodeId === node.backendNodeId)!;
+  return walk(start.nodeId);
+}
+
 for (const width of [1440, 390]) {
   test(`SPEC-005 AC 36 (${width}): the deck tile's completion % is 16px weight 600 like the deck name, and its spoken text is "<p> percent of copies available"`, async ({ page }) => {
     await open(page, '/decks', width);
@@ -91,5 +110,36 @@ for (const width of [1440, 390]) {
     expect(offset.left).toBe(0);
     const name = await accessibleName(page, '.missing-title.chip-row');
     expect(name).toMatch(/^Missing, \d+ cop(y|ies)$/);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 OWN-011 (H-1219, ${width}): a zone heading with its chip reads "<zone>, <n> cards, <n> available" in Chrome (no space before a comma), and the label-to-chip gap is about 8 px`, async ({ page }) => {
+    await open(page, `/decks/${OPEN_DECK_ID}`, width);
+    const title = page.locator('.zone-title.chip-row').first();
+    await expect(title).toBeVisible();
+    const snap = await title.ariaSnapshot();
+    expect(snap).not.toMatch(/\s,/);
+    expect(snap).toMatch(/^- heading "[A-Za-z ]+, \d+ cards?(, \d+ available)?" \[level=2\]/);
+    const gap = await title.evaluate((h) => {
+      const chip = h.querySelector('.mc') as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(h.firstChild!.nodeType === 3 ? h.firstChild! : h);
+      const text = h.firstChild as Text;
+      range.setStart(text, 0);
+      range.setEnd(text, text.length);
+      const rects = range.getClientRects();
+      const last = rects[rects.length - 1];
+      return chip.getBoundingClientRect().left - last.right;
+    });
+    expect(gap).toBeGreaterThan(6.5);
+    expect(gap).toBeLessThan(10);
+  });
+
+  test(`SPEC-005 OWN-010 (f) (H-1219, ${width}): the header copies line reads "x of y copies available, n percent" in Chrome (no space before the comma)`, async ({ page }) => {
+    await open(page, `/decks/${OPEN_DECK_ID}`, width);
+    await expect(page.locator('.copies.chip-row').first()).toBeVisible();
+    const text = await accessibleText(page, '.summary .copies.chip-row');
+    expect(text).toMatch(/^\d+ of \d+ copies (available|locked in), \d+ percent$/);
   });
 }

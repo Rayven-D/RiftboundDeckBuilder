@@ -140,7 +140,7 @@
               <details>
                 <summary>
                   <!-- TRADE-112 v0.1.19 (H-1212): the chip "Round n" first. -->
-                  <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">,<span class="sr-sp">{{ ' ' }}</span></span><span>{{ r.label }}</span></span>
+                  <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">{{ ', ' }}</span><span>{{ r.label }}</span></span>
                   @if (r.oneSided) {
                     <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
                   }
@@ -156,7 +156,7 @@
                 </p>
               </details>
             } @else {
-              <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">,<span class="sr-sp">{{ ' ' }}</span></span><span>{{ r.label }}</span></span>
+              <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">{{ ', ' }}</span><span>{{ r.label }}</span></span>
               @if (r.oneSided) {
                 <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
               }

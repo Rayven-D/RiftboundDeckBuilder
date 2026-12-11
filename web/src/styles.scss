@@ -796,8 +796,21 @@ h1 {
 }
 /* Inline flow, not flex: Chrome puts a space before every flex item, so a flex row read "Missing , 11 copies".
  * The gap is a real space (in `app-meta-chip`, after its hidden comma), so a wrapped chip starts at 0 (H-1219). */
-/* A hidden comma that stays in flow at zero size, so Chrome adds no space before it (same trick as the chip's). */
+/* A comma that stays in flow, transparent, so Chrome adds no space before it (same as the chip's lead); its trailing
+ * space is the visual gap and the one real space the screen reader hears. */
 .sr-comma {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  color: transparent;
+  user-select: none;
+  white-space: normal;
+}
+/* Hidden text that follows an aria-hidden chip ("52%" then ", 52 percent"): in flow at zero size, so Chrome adds no space
+ * before its comma. */
+.sr-zero {
   position: static;
   width: auto;
   height: auto;
@@ -805,11 +818,7 @@ h1 {
   clip-path: none;
   font-size: 0;
   line-height: 0;
-}
-/* ...followed by the visual gap, a real space (collapses at a line start, so a wrapped part starts at 0). */
-.sr-comma .sr-sp {
-  white-space: normal;
-  font-size: 1rem;
+  white-space: pre;
 }
 .fact-row {
   display: flex;

@@ -373,7 +373,7 @@ export const DECK_REVIEW_WORDS = {
           <ul class="legality-list banned">
             @for (b of lg.banned; track $index) {
               <!-- OWN-170 B3 + B2 (H-1212): the card, then its zone on a muted second line with the wave as a chip. -->
-              <li [class.upcoming]="b.upcoming">{{ b.text }}<span class="ban-meta chip-row"><span class="visually-hidden sr-comma">,<span class="sr-sp">{{ ' ' }}</span></span><span class="muted">{{ b.zone }}</span>@if (b.waveName) {<app-meta-chip [text]="b.waveName" />}</span></li>
+              <li [class.upcoming]="b.upcoming">{{ b.text }}<span class="ban-meta chip-row"><span class="visually-hidden sr-comma">{{ ', ' }}</span><span class="muted">{{ b.zone }}</span>@if (b.waveName) {<app-meta-chip [text]="b.waveName" />}</span></li>
             }
           </ul>
         }
