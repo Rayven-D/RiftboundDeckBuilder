@@ -283,6 +283,35 @@ describe('App', () => {
     expect(lines[0].parentElement).toBe(lines[1].parentElement);
   });
 
+  it('SYNC-104 (e) / AC 118 / AC 116 Home shows both full paragraphs and no short line; every other page only the short link to /privacy#who-we-are', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const footer = () => (fixture.nativeElement as HTMLElement).querySelector('footer')!;
+    await router.navigateByUrl('/?x=1#top');
+    await fixture.whenStable();
+    expect(footer().querySelectorAll('.legal')).toHaveLength(2);
+    expect(footer().querySelector('.legal-short')).toBeNull();
+    for (const path of ['/decks', '/collection', '/wishlist', '/friends', '/tournaments', '/changelog', '/styleguide', '/privacy']) {
+      await router.navigateByUrl(path);
+      await fixture.whenStable();
+      const lines = Array.from(footer().querySelectorAll('.legal'));
+      expect(lines, path).toHaveLength(1);
+      expect(lines[0].textContent?.trim(), path).toBe('Not endorsed by Riot Games.');
+      expect(lines[0].tagName).toBe('A');
+      expect(lines[0].getAttribute('href'), path).toBe('/privacy#who-we-are');
+      expect(footer().textContent).not.toContain('Legal Jibber Jabber');
+      expect(footer().textContent).not.toContain('trademarks or registered trademarks');
+      expect(Array.from(footer().querySelectorAll('.footer-links a')).map((a) => a.textContent?.trim())).toEqual([
+        'Privacy notice',
+        "What's new",
+        'Assets',
+      ]);
+    }
+    await router.navigateByUrl('/');
+    await fixture.whenStable();
+    expect(footer().querySelectorAll('.legal')).toHaveLength(2);
+  });
+
   it('should show the Legal Jibber Jabber notice in the footer', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

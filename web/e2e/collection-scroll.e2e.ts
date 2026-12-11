@@ -89,7 +89,7 @@ test('COLL-093 e / H-173 5: opening a card and going Back on /collection at 390 
   await page.goto('/collection');
   await expect(page.locator('[data-entry]').first()).toBeVisible();
   const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), Math.round(max / 2));
+  await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), Math.round(max / 2) + 60); // H-1187: the shorter footer moved the old midpoint onto a tile gap
   const before = await scrollSettled(page);
   expect(before).toBeGreaterThan(1000);
   // The tile under the middle of the viewport, so the click itself scrolls nothing.

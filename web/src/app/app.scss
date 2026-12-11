@@ -408,6 +408,15 @@
   text-align: start;
 }
 
+.legal-short {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -12px;
+  color: inherit;
+  text-decoration: underline;
+}
+
 .footer-links {
   flex: none;
 }

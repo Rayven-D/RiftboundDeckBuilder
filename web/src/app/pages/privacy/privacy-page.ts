@@ -60,7 +60,7 @@ export class NoticeInlines {
             <h1><app-notice-inlines [parts]="block.inlines" /></h1>
           }
           @case ('h2') {
-            <h2><app-notice-inlines [parts]="block.inlines" /></h2>
+            <h2 [attr.id]="headingId(block)"><app-notice-inlines [parts]="block.inlines" /></h2>
           }
           @case ('p') {
             <!-- The paragraph right under the heading is the effective / last-updated line (SYNC-104 b). -->
@@ -118,4 +118,9 @@ export class NoticeInlines {
 })
 export class PrivacyPage {
   protected readonly blocks = parseNoticeMarkdown(inject(PRIVACY_NOTICE_TEXT));
+
+  /** SYNC-104 (e) / AC 118: the "Who we are" heading is the target of the footer link. */
+  protected headingId(block: { inlines: readonly NoticeInline[] }): string | null {
+    return block.inlines.map((p) => p.text).join('') === 'Who we are' ? 'who-we-are' : null;
+  }
 }
