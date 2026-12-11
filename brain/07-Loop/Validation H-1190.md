@@ -52,3 +52,15 @@ All new `[[...]]` targets resolve.
 
 ## Result
 FAIL, one docs row: H-1194 (spec-writer, P1).
+
+## Retry 2
+2026-12-10 · H-1190 / H-1194 · FAIL (minor, docs) · checks: SPEC-014 0.6 changelog vs diff, OWN-163 (a), F2 (iii), Open question 18 (h), L-011, L-001 (scripted), L-019 (scripted), L-014, Spec Index · failures: 1 (H-1197)
+
+- Changelog "Impacts (applied)": now names only DECK-112 as changed, with DECK-125, DECK-146, DECK-147 "checked, no change needed": matches the diff. PASS (H-1194 part 1).
+- OWN-163 (a) names Collection's Search for a card, labelled *default, proposed*; SPEC-005 0.41.1 in frontmatter, changelog, Summary and Spec Index; the changelog impact line cites it. PASS (part 2).
+- F2 item (iii) and Open question 18 (h) now say the help is a sibling of the art, placed against a far ancestor, and the fix puts it on the art's bottom edge. PASS.
+- L-011: new text in SPEC-005 0.41.1, SPEC-014 changelog and the Spec Index cell marks every added clause *default, proposed* and credits no RJ words. PASS.
+- L-001 scripted (joined Depends-on and `pins:` lines of all live specs, first pin per spec; Spec Index version and Depends cells; "pinned at" prose; non-done board rows) for SPEC-014 0.6, SPEC-016 0.2.13, SPEC-007 0.39, SPEC-006 0.34, SPEC-005 0.41.1, SPEC-010 0.35, SPEC-017 0.1.7: every live spec's primary pin is current; Spec Index versions match; only SPEC-008 (superseded) has older cells. Board: H-1193 cites SPEC-005 0.41 (already H-1195, todo); H-1191 and H-1194 current. Other old numbers in H-1031, H-1032, H-132, H-1130, H-640 are history mentions, not pins.
+- L-001 prose miss: SEARCH-065 (a) in SPEC-014 still pins "SPEC-005 0.37 OWN-163 (a)" and says "OWN-163 does not name this dialog". Untrue since 0.41.1. FAIL, H-1197.
+- L-019 scripted over all 13 edited spec files (new vs `dev`): every Depends-on / `pins:` line balanced. PASS.
+- L-014: Impacts list now consistent with the diff. PASS.

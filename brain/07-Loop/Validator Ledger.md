@@ -452,3 +452,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1189 | builder | sonnet | PASS | try 1 | — | — |
 | 2026-12-10 | H-1190 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-014 |
 | 2026-12-10 | H-1192 | spec-writer | sonnet | FAIL | try 1 | pins, docs | L-001, L-014 |
+| 2026-12-10 | H-1190 | spec-writer | opus | FAIL | try 2 | pins | L-001 |
+| 2026-12-10 | H-1194 | spec-writer | opus | PASS | try 1 | — | — |
