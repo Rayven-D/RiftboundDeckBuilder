@@ -160,21 +160,25 @@ import { MetaChip } from '../meta-chip';
                     @for (row of na.rows; track $index) {
                       <li>
                         <!-- OWN-126 v0.42 (H-1212, B3): the name left, the attribute muted at the right ("Holds 2"); a
-                             folder adds "Not used for decks" on a muted second line. -->
+                             folder adds "Not used for decks" on a muted second line. Spoken "<deck name>, holds <h>":
+                             the visible attribute is aria-hidden and a zero-size .sr-zero span right after the name, in
+                             the same inline span (not a flex item of its own), carries the spoken text, so Chrome adds
+                             no space before its comma (H-1219). -->
                         @if (row.deckId) {
                           <a class="attr-row" [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
                             ><span class="link-text"
                               >@if (row.locked) {
                                 <app-icon name="lock" class="lock" aria-label="Locked" />
-                              }{{ row.name }}</span
-                            ><span class="row-attr"><span class="visually-hidden">, </span>{{ row.attr }}</span
+                              }<span>{{ row.name }}<span class="visually-hidden sr-zero">, {{ row.attr.toLowerCase() }}</span></span></span
+                            ><span class="row-attr" aria-hidden="true">{{ row.attr }}</span
                             ><app-icon name="chevron_right" class="chev" aria-hidden="true"
                           /></a>
                         } @else {
                           <span class="attr-row"
                             ><span class="link-text stack"
-                              >{{ row.name }}@if (row.note) {<span class="visually-hidden">, </span><span class="muted note">{{ row.note }}</span>}</span
-                            ><span class="row-attr"><span class="visually-hidden">, </span>{{ row.attr }}</span></span
+                              ><span>{{ row.name }}<span class="visually-hidden sr-zero">, {{ row.attr }}@if (row.note) {, {{ row.note }}}</span></span
+                              >@if (row.note) {<span class="muted note" aria-hidden="true">{{ row.note }}</span>}</span
+                            ><span class="row-attr" aria-hidden="true">{{ row.attr }}</span></span
                           >
                         }
                       </li>
@@ -199,7 +203,7 @@ import { MetaChip } from '../meta-chip';
                       @let u = useParts(use);
                       <a [routerLink]="['/decks', use.deckId]" (click)="navigated.emit()"
                         ><span class="link-text stack"
-                          >{{ u.name }}<span class="visually-hidden">{{ spoken(use) }}</span
+                          ><span>{{ u.name }}<span class="visually-hidden sr-zero">{{ spoken(use) }}</span></span
                           ><span class="use-line" aria-hidden="true"
                             ><span class="muted">{{ u.need }}</span
                             ><app-meta-chip [text]="u.status" [lead]="false" [icon]="use.locked ? 'lock' : null" /></span></span

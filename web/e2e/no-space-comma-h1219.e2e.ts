@@ -1,0 +1,188 @@
+/**
+ * H-1219 (SPEC-005 OWN-170 (c), Brief No Middle Dot): a sweep of Chrome's own accessibility tree. Every round of H-1212
+ * found one more place where Chrome inserts a space before a hidden comma (an absolute `.visually-hidden`, or a comma
+ * next to a flex, block or inline-flex box), so this test reads every computed name (CDP `Accessibility.getFullAXTree`)
+ * on every route that renders chips or hidden commas, at 1440 and 390, and fails on any name matching /\s,/.
+ *
+ * Real card snapshot seed (`buildRealSeed`, Small test set: "Generated Open" plus the locked decks), with a few wishlist
+ * entries and one deck added from a tournament (the OWN-003 source line with dates). Firebase is blocked, so the friends pages show their signed-out or offline state; the friend deck and trade
+ * rows need two users (friends-two-user.emu.ts, trades-two-user.emu.ts).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+let seed: Seed;
+test.beforeAll(async () => {
+  seed = await buildRealSeed({ wishlist: 4, tournament: true });
+});
+
+interface Hit {
+  where: string;
+  role: string;
+  name: string;
+}
+
+/**
+ * Every computed name in Chrome's full accessibility tree that has a space before a comma, plus every line of the page's
+ * ARIA snapshot that has one (the snapshot joins the text of unnamed blocks such as a paragraph, where Chrome's own
+ * names are only the separate text runs).
+ */
+async function sweep(page: Page, where: string, hits: Hit[]): Promise<void> {
+  await page.waitForTimeout(300); // animations and deferred blocks settle
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  for (const n of nodes) {
+    if (n.ignored) continue;
+    const name = (n.name?.value as string | undefined) ?? '';
+    if (/\s,/.test(name)) hits.push({ where, role: (n.role?.value as string) ?? '', name });
+  }
+  for (const line of (await page.locator('body').ariaSnapshot()).split('\n')) {
+    if (/\s,/.test(line)) hits.push({ where, role: 'ariaSnapshot', name: line.trim() });
+  }
+}
+
+async function dismissNotice(page: Page): Promise<void> {
+  const ok = page.locator('mat-snack-bar-container button');
+  if (await ok.count()) await ok.first().click({ force: true }).catch(() => undefined);
+}
+
+async function go(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(500);
+  await dismissNotice(page);
+}
+
+async function closeDialogs(page: Page): Promise<void> {
+  for (let i = 0; i < 3 && (await page.locator('mat-dialog-container, mat-bottom-sheet-container').count()); i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+}
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 OWN-170 (c): no space before a comma in any accessible name (${width})`, async ({ page }) => {
+    test.setTimeout(480_000);
+    const hits: Hit[] = [];
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedStorage(page, seed);
+
+    for (const path of ['/', '/decks', '/wishlist', '/friends', '/friends/trades', '/styleguide', '/privacy', '/changelog']) {
+      await go(page, path);
+      await sweep(page, path, hits);
+    }
+
+    // Deck detail (each deck, locked and unlocked), its card details (OWN-126 rows), Missing, editor and history.
+    for (const deck of seed.decks) {
+      const base = `/decks/${deck.id}`;
+      await go(page, base);
+      await sweep(page, `${base} (${deck.name})`, hits);
+      const missing = width >= 1024 ? page.getByRole('tab', { name: 'Missing' }) : page.locator('[data-test="missing-toggle"]');
+      if (await missing.count()) {
+        await missing.first().click();
+        await page.waitForTimeout(400);
+        await sweep(page, `${base} Missing`, hits);
+      }
+      const cards = page.locator('[data-card]');
+      const n = Math.min(await cards.count(), 6);
+      for (let i = 0; i < n; i++) {
+        await cards.nth(i).scrollIntoViewIfNeeded();
+        await cards.nth(i).click();
+        await page.waitForTimeout(400);
+        await sweep(page, `${base} card ${i}`, hits);
+        await closeDialogs(page);
+      }
+      await go(page, `${base}/edit`);
+      await sweep(page, `${base}/edit`, hits);
+      await go(page, `${base}/history`);
+      await sweep(page, `${base}/history`, hits);
+    }
+
+    // Collection: the page, the card dialog with its details, Select mode with two cards selected, a filter group.
+    await go(page, '/collection');
+    await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+    await sweep(page, '/collection', hits);
+    await page.locator('[data-entry]').nth(1).click();
+    await page.waitForTimeout(500);
+    const dialog = page.locator('mat-dialog-container, mat-bottom-sheet-container').first();
+    const closed = dialog.locator('[aria-expanded="false"]');
+    for (let i = 0; i < Math.min(await closed.count(), 4); i++) await closed.first().click().catch(() => undefined);
+    await sweep(page, '/collection card dialog', hits);
+    await closeDialogs(page);
+    await page.getByRole('button', { name: width >= 1024 ? 'Select' : 'Select cards', exact: true }).click();
+    await page.locator('[data-entry]').nth(0).click();
+    await page.locator('[data-entry]').nth(1).click();
+    await page.waitForTimeout(300);
+    await sweep(page, '/collection select bar', hits);
+    await page.keyboard.press('Escape');
+    if (width >= 1024) {
+      await go(page, '/collection');
+      await page.locator('app-card-search .filter-button[data-group="cat"]').click();
+      await page.locator('.mat-mdc-menu-panel').getByRole('menuitemcheckbox', { name: /^Unit/ }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.mat-mdc-menu-panel')).toHaveCount(0);
+      await page.waitForTimeout(300);
+      await sweep(page, '/collection filter Type → Unit', hits);
+    }
+
+    console.log(`${width}: ${hits.length} hit(s)\n${hits.map((h) => `  ${h.where} | ${h.role} | ${JSON.stringify(h.name)}`).join('\n')}`);
+    expect(hits.map((h) => `${h.where} | ${h.role} | ${h.name}`)).toEqual([]);
+  });
+}
+
+/** Chrome's computed names of the nodes with `role` (CDP full tree). */
+async function namesWithRole(page: Page, role: string): Promise<string[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  return nodes.filter((n) => !n.ignored && n.role?.value === role).map((n) => (n.name?.value as string) ?? '');
+}
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 OWN-126 / OWN-003 (H-1219, ${width}): an "owned but not available" deck row reads "<deck name>, holds <h>", and the source line reads "1st, Riftbound Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026"`, async ({ page }) => {
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedStorage(page, seed);
+    // Deck 3 ("Generated Locked B"): its second card is also held by other decks (the sweep above).
+    await go(page, `/decks/${seed.decks[2].id}`);
+    await page.locator('[data-card]').nth(1).click();
+    const rows = page.locator('a.attr-row');
+    await expect(rows.first()).toBeVisible();
+    const names = (await namesWithRole(page, 'link')).filter((n) => /holds \d+$/i.test(n));
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) expect(n).toMatch(/^[^,]+[^\s,], holds \d+$/); // lowercase "holds", as the spec writes it
+    await expect(rows.first().locator('.row-attr')).toHaveText(/^Holds \d+$/); // the visible text keeps its capital
+
+    await go(page, '/styleguide');
+    const source = page.locator('app-deck-heading .source');
+    await source.evaluate((e) => e.setAttribute('role', 'heading')); // a role that names from content, so Chrome computes it
+    expect(await namesWithRole(page, 'heading')).toContain('1st, Riftbound Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026');
+    await expect(page.locator('app-deck-heading .dates')).toHaveCSS('display', 'block'); // the dates stay on their own line
+  });
+}
+
+test('SEARCH-053 / Brief No Middle Dot §4 (H-1219, 1440): the filter group button reads "Type, 1 selected" and its label-to-chip gap is 6 to 8 px', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedStorage(page, seed);
+  await go(page, '/collection');
+  const type = page.locator('app-card-search .filter-button[data-group="cat"]');
+  await type.click();
+  await page.locator('.mat-mdc-menu-panel').getByRole('menuitemcheckbox', { name: /^Unit/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(type).toHaveAccessibleName('Type, 1 selected');
+  const gap = await type.evaluate((b) => {
+    const label = b.querySelector('span')!.firstChild as Text;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const rects = range.getClientRects();
+    return b.querySelector('.mc')!.getBoundingClientRect().left - rects[rects.length - 1].right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(6);
+  expect(gap).toBeLessThanOrEqual(8);
+});

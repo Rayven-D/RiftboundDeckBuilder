@@ -109,7 +109,7 @@
               <!-- OWN-003 / OWN-170 v0.42 (H-1212, idea B): separate items, no "·"; a tournament deck's dates sit on a
                    muted second line under its title. -->
               <span class="source">{{ d.tile.sourceTitle
-              }}@if (d.tile.sourceDates; as dates) {<span class="visually-hidden">, </span><span class="source-dates">{{ dates }}</span>}</span>
+              }}@if (d.tile.sourceDates; as dates) {<span class="visually-hidden sr-zero">, </span><span class="source-dates">{{ dates }}</span>}</span>
               @if (source().pilot; as pilot) {
                 <span class="pilot">{{ pilot }}</span>
               }

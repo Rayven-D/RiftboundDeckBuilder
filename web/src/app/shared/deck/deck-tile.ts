@@ -90,7 +90,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
           @if (!friend()) {
           <p class="source" [title]="s.sourceLine">
             <!-- OWN-003 v0.42 (H-1212): the dates on a muted second line (the whole line is muted here). -->
-            <span class="source-text">{{ s.sourceTitle }}@if (s.sourceDates) {<span class="visually-hidden">, </span><span class="source-dates">{{ s.sourceDates }}</span>}</span>
+            <span class="source-text">{{ s.sourceTitle }}@if (s.sourceDates) {<span class="visually-hidden sr-zero">, </span><span class="source-dates">{{ s.sourceDates }}</span>}</span>
             @if (s.edited) {
               <!-- OWN-124 (H-711): right after the source line. -->
               <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
@@ -337,7 +337,8 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
     .ban--upcoming {
       color: var(--color-warning);
     }
-    .visually-hidden {
+    /* Not the in-flow .sr-zero comma (global styles): an absolute one makes Chrome read "Europe , Nov 6" (H-1219). */
+    .visually-hidden:not(.sr-zero) {
       position: absolute;
       width: 1px;
       height: 1px;

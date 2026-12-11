@@ -27,7 +27,9 @@ import { type NoticeInline, parseNoticeMarkdown } from '../../shared/privacy/not
           }
         }
         @default {
-          {{ part.text }}
+          <!-- No whitespace around the text: a part that starts with "," or "." follows a strong or link directly
+               (it read "Account Information , then", H-1219). -->
+          <ng-container>{{ part.text }}</ng-container>
         }
       }
     }

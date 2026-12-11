@@ -601,8 +601,9 @@
         <ul>
           @for (u of unresolved(); track u.cardKey) {
             <li>
-              <!-- H-1212 (idea B B3): the key left, "×3" muted at the right. -->
-              <span class="unresolved-row"><span class="key">{{ u.cardKey }}</span><span class="qty"><span class="visually-hidden">, </span>×{{ u.quantity.toLocaleString('en-US') }}</span></span>
+              <!-- H-1212 (idea B B3): the key left, "×3" muted at the right. The hidden comma is in flow at zero size
+                   right after the key (.sr-zero), so Chrome adds no space before it (H-1219). -->
+              <span class="unresolved-row"><span class="key">{{ u.cardKey }}<span class="visually-hidden sr-zero">, </span></span><span class="qty">×{{ u.quantity.toLocaleString('en-US') }}</span></span>
             </li>
           }
         </ul>
