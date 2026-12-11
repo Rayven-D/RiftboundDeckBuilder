@@ -2,6 +2,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Location } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { NavigationStart, Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
@@ -904,6 +905,21 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     }
   }
 
+  it('SPEC-007 AC 56 / COLL-118 (e) (idea B): selecting a tile in Master shows "1 card selected" with a copies chip (read "1 card selected, 3 copies"), two tiles "2 cards selected", no dot', async () => {
+    const h = await setup('/collection');
+    await startSelecting(h, 1);
+    const count = el(h).querySelector('.selection-count')!;
+    expect(count.firstChild!.textContent!.trim()).toBe('1 card selected');
+    expect(count.querySelector('app-meta-chip .t')!.textContent!.trim()).toMatch(/^[0-9]+ cop(y|ies)$/);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected, [0-9]+ cop(y|ies)$/);
+    expect(el(h).querySelector('.selection-bar')!.textContent).not.toContain('·');
+    selectButton(h)!.click(); // Done
+    await settle(h);
+    await startSelecting(h, 2);
+    expect(el(h).querySelector('.selection-count')!.firstChild!.textContent!.trim()).toBe('2 cards selected');
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected, [0-9]+ cop(y|ies)$/);
+  });
+
   it('COLL-118 (a) / (b): Select turns tiles into checkboxes; a press toggles one; Done leaves Select mode and clears it', async () => {
     const h = await setup('/collection?in=none');
     expect(selectButton(h)!.textContent?.trim()).toBe('Select');
@@ -1205,6 +1221,18 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     await settle(h, 20);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
+  });
+
+  it('SPEC-007 COLL-113 (H-1211, idea B): a folder tab reads "Main binder | Collection | Rift Builder", Master reads "Collection | Rift Builder", and the count line has chips, no dot', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    expect(TestBed.inject(Title).getTitle()).toBe('Main binder | Collection | Rift Builder');
+    const line = el(h).querySelector('#count-line')!;
+    expect(Array.from(line.querySelectorAll('app-meta-chip .t')).map((c) => c.textContent?.trim())).toContain('Used for decks');
+    expect(line.textContent).not.toContain('·');
+    expect(document.title).not.toContain('·');
+    await h.navigateByUrl('/collection');
+    await settle(h);
+    expect(TestBed.inject(Title).getTitle()).toBe('Collection | Rift Builder');
   });
 
   it('FRND-045 (b) (H-833): deleting a hidden folder tombstones its entry; the folder Undo restores the folder and hides it again', async () => {

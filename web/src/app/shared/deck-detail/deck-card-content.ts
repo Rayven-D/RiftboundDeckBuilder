@@ -3,7 +3,7 @@ import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import type { PlaceRef } from '../../core/copies/types';
 import type { DeckCardCopiesView } from './copies-view';
-import type { OwnershipCard } from '../../core/decks';
+import type { CardUse, OwnershipCard } from '../../core/decks';
 import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
@@ -18,6 +18,7 @@ import {
   labelParts,
   notAvailableView,
   otherUseParts,
+  otherUseText,
   printingRowLabel,
   printingRowTags,
   printingRowText,
@@ -198,9 +199,10 @@ import { MetaChip } from '../meta-chip';
                       @let u = useParts(use);
                       <a [routerLink]="['/decks', use.deckId]" (click)="navigated.emit()"
                         ><span class="link-text stack"
-                          >{{ u.name }}<span class="use-line"
-                            ><span class="visually-hidden">, </span><span class="muted">{{ u.need }}</span
-                            ><app-meta-chip [text]="u.status" [icon]="use.locked ? 'lock' : null" /></span></span
+                          >{{ u.name }}<span class="visually-hidden">{{ spoken(use) }}</span
+                          ><span class="use-line" aria-hidden="true"
+                            ><span class="muted">{{ u.need }}</span
+                            ><app-meta-chip [text]="u.status" [lead]="false" [icon]="use.locked ? 'lock' : null" /></span></span
                         ><app-icon name="chevron_right" class="chev" aria-hidden="true"
                       /></a>
                     </li>
@@ -469,6 +471,8 @@ export class DeckCardContent {
   protected readonly rowLabel = printingRowLabel;
   protected readonly rowTags = printingRowTags;
   protected readonly useParts = otherUseParts;
+  /** SPEC-005 AC 40: the link reads "Kennen Tempo, needs 3, locked, holds 3" (the visible lines are aria-hidden). */
+  protected spoken = (use: CardUse): string => otherUseText(use).slice(use.deckName.length);
   protected readonly notAvailable = computed(() => {
     const cv = this.copies();
     return cv ? cv.notAvailable : notAvailableView(this.card());

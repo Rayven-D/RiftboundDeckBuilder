@@ -478,7 +478,7 @@ describe('Deck detail (H-254)', () => {
       expect(lr.querySelector('.compact-ban')).toBeNull();
     });
 
-    it('H-663: with other decks (one locked) using the cards, no tile or row shows other-deck information in Card or List view, nor in its name; the dialog still does', async () => {
+    it('H-663 / SPEC-005 AC 40 (idea B): with other decks (one locked) using the cards, no tile or row shows other-deck information in Card or List view, nor in its name; the dialog still does, and its link reads "Jinx Aggro, needs 3, locked, holds 3"', async () => {
       const deck2Id = '0b7c0000-0000-4000-8000-0000000000a2';
       const h = await setup(URL_, { decks: [detailDeck(), detailDeck(deck2Id, 'Jinx Aggro')], owned: { ...DETAIL_OWNED, 'Lightning Rush': 3 }, locks: [deck2Id], width: 'phone' });
       const noOther = (els: HTMLElement[]) => {
@@ -502,7 +502,11 @@ describe('Deck detail (H-254)', () => {
       const d = text(dialogEl());
       expect(d).toContain('Other decks using this card');
       expect(d).toContain('Jinx Aggro');
-      expect(d).toContain('Jinx Aggro, Needs 3, Locked, holds 3');
+      expect(d).toContain('Jinx Aggro, needs 3, locked, holds 3'); // AC 40: the accessible name, no dot
+      expect(d).not.toContain('·');
+      const link = dialogEl()!.querySelector('.use-line')!.closest('a')!;
+      expect(text(link.querySelector('.use-line'))).toBe('Needs 3Locked, holds 3'); // the visible muted line and the chip
+      expect(link.querySelector('.use-line')!.getAttribute('aria-hidden')).toBe('true');
       expect(d).toContain('Locked by other decks: 3');
     });
 
@@ -1182,7 +1186,7 @@ describe('Deck detail (H-254)', () => {
       expect(await stores.locks.load()).toBeNull();
     });
 
-    it('SPEC-008 AC 22 / SHARE-025: renaming locked Deck 1 keeps its lock, lockedAt and holds; Deck 2 still reads "0 of 3 available" and its other-deck row names "Kennen budget"', async () => {
+    it('SPEC-008 AC 22 / SHARE-025 / SPEC-005 AC 40: renaming locked Deck 1 keeps its lock, lockedAt and holds; Deck 2 still reads "0 of 3 available" and its other-deck row names "Kennen budget, needs 3, locked, holds 3"', async () => {
       const deck2Id = '0b7c0000-0000-4000-8000-0000000000a2';
       const h = await setup(URL_, { decks: [detailDeck(), detailDeck(deck2Id, 'Jinx Aggro')], owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
       await openMore(h);
@@ -1206,7 +1210,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(tile(h, 'main:lightning rush').querySelector('app-ownership-chip'))).toBe('0 of 3 available');
       tile(h, 'main:lightning rush').click();
       await settle(h);
-      expect(text(q(h, '.tabpanel'))).toContain('Kennen budget, Needs 3, Locked, holds 3');
+      expect(text(q(h, '.tabpanel'))).toContain('Kennen budget, needs 3, locked, holds 3');
     });
 
     it('SHARE-024 / AC 87: deleting a locked deck writes no lock change (the locks leave with the deck tombstone after the Undo window) and the page leaves for /decks', async () => {
@@ -1315,7 +1319,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, '.tabpanel .cards'))).toBe('1 of 1 card fully available');
     });
 
-    it('H-521: a deck whose required total is 1 reads "1 of 1 copy available" in the header and the Missing tab, "1 of 1 copy locked in" when locked', async () => {
+    it('SPEC-005 AC 38 / OWN-050 / H-521: a deck whose required total is 1 reads "1 of 1 copy available" with the chip "100%" in the header and "1 of 1 copy available" in the Missing tab, "1 of 1 copy locked in" when locked', async () => {
       const one = makeDeck(DETAIL_DECK_ID, 'One card', { main: [['Lightning Rush', 1]] });
       let h = await setup(URL_, { decks: [one], owned: { 'Lightning Rush': 1 } });
       expect(text(q(h, '.deck-header .copies'))).toMatch(/^1 of 1 copy available100%/);

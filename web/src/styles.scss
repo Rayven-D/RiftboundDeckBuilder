@@ -792,10 +792,12 @@ h1 {
  * facts. Layout separates the parts (no glyph). Items wrap whole (a chip never breaks inside) and share the first
  * baseline; a chip that doesn't fit drops left-aligned under the label. */
 .chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  display: block;
+}
+/* Inline flow, not flex: Chrome puts a space before every flex item, so a flex row read "Missing , 11 copies". */
+.chip-row > app-meta-chip,
+.chip-row > * + * {
+  margin-inline-start: var(--space-2);
 }
 .fact-row {
   display: flex;

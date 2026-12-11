@@ -57,11 +57,11 @@ function render(d: CardDetail): HTMLElement {
 }
 
 describe('SPEC-007 card dialog printing lines (COLL-103 (c) v0.40, COLL-004, H-1207, H-1212)', () => {
-  it('SPEC-007 COLL-004 / AC 88: the rarity "Epic" renders on its own line under the details line "Origins (OGN) 042"', () => {
-    const el = render(detail({ details: 'Origins (OGN) 042', rarityLine: 'Epic' }));
+  it('SPEC-007 COLL-004 / AC 88: the rarity "Epic" renders on its own line under the details line "Origins (OGN) 042/298"', () => {
+    const el = render(detail({ details: 'Origins (OGN) 042/298', rarityLine: 'Epic' }));
     const details = el.querySelector('p.details-line');
     const rarity = el.querySelector('p.rarity-line');
-    expect(text(details)).toBe('Origins (OGN) 042');
+    expect(text(details)).toBe('Origins (OGN) 042/298');
     expect(text(rarity)).toBe('Epic');
     // Its own <p>, right after the details line, and not part of it.
     expect(details!.nextElementSibling).toBe(rarity);
@@ -70,14 +70,14 @@ describe('SPEC-007 card dialog printing lines (COLL-103 (c) v0.40, COLL-004, H-1
   });
 
   it('SPEC-007 COLL-004 / AC 88: a printing with no rarity renders no rarity line (and no empty paragraph)', () => {
-    const el = render(detail({ details: 'Origins (OGN) 042', rarityLine: null }));
-    expect(text(el.querySelector('p.details-line'))).toBe('Origins (OGN) 042');
+    const el = render(detail({ details: 'Origins (OGN) 042/298', rarityLine: null }));
+    expect(text(el.querySelector('p.details-line'))).toBe('Origins (OGN) 042/298');
     expect(el.querySelector('p.rarity-line')).toBeNull();
     expect([...el.querySelectorAll('.info p')].filter((p) => text(p) === '')).toEqual([]);
   });
 
   it('SPEC-007 COLL-103 (c) v0.40 / OWN-170: the heading is "OGN-042" with the "3 copies" chip, read as "OGN-042, 3 copies"; no middle dot', () => {
-    const el = render(detail({ details: 'Origins (OGN) 042', rarityLine: 'Epic' }));
+    const el = render(detail({ details: 'Origins (OGN) 042/298', rarityLine: 'Epic' }));
     const heading = el.querySelector('p.printing')!;
     expect(heading.firstChild!.textContent!.trim()).toBe('OGN-042');
     const chip = heading.querySelector('app-meta-chip')!;

@@ -385,7 +385,7 @@ export class TradeDetailPage {
     return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 
-  /** TRADE-112: a round's lines, "2 × Ion Arc · OGN-012, 1 × Lightning Rush · OGN-030". */
+  /** TRADE-112: a round's lines, "2 × <card label>, 1 × <card label>", no dot between the lines. */
   protected linesText(lines: readonly TradeLine[]): string {
     return lines.map((l) => `${l.count} × ${this.cards.label(l.cardKey, l.copyKey)}`).join(', ');
   }

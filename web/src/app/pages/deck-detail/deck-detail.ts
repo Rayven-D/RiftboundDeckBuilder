@@ -424,7 +424,7 @@ export class DeckDetail {
       }
     });
 
-    // Document title: "<deck name> · Rift Builder" (brief §6).
+    // Document title: "<deck name> | Rift Builder" (brief §6; the pipe joins tab-title parts only).
     effect(() => {
       const d = this.loaded();
       const phase = this.phase();

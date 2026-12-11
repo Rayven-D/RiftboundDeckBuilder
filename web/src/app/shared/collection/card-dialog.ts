@@ -315,7 +315,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                     <li>
                       <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.deckName }}</a>
                       <!-- COLL-117 v0.40 (H-1212, B3): "Needs 2 more" muted at the right; read "Kennen Tempo, needs 2 more". -->
-                      <span class="end"><span class="visually-hidden">, </span>Needs {{ row.missing }} more</span>
+                      <span class="end"><span class="visually-hidden">, needs {{ row.missing }} more</span><span aria-hidden="true">Needs {{ row.missing }} more</span></span>
                     </li>
                   }
                 </ul>

@@ -1,0 +1,68 @@
+/**
+ * H-1217 (H-1212 idea B, no middle dot), in a real browser because jsdom has no layout or accessibility tree:
+ * - SPEC-005 AC 36: the deck tile's completion % is 16 px, weight 600, the same as the deck name; its spoken text is
+ *   "<p> percent of copies available" (the visible % is aria-hidden).
+ * - SPEC-005 OWN-170 / SPEC-007 COLL-113: a heading plus its meta chip reads "Missing, 11 copies" (no space before the
+ *   comma) in Chrome's accessibility tree, and the place tab title is "<place> | Collection | Rift Builder".
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+
+let seed: Seed;
+test.beforeAll(async () => {
+  seed = await buildSeed();
+});
+
+async function open(page: Page, path: string, width: number): Promise<void> {
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width, height: 900 });
+  await seedStorage(page, seed);
+  await page.goto(path);
+}
+
+/** Chrome's computed accessible name of the element matching `selector`. */
+async function accessibleName(page: Page, selector: string): Promise<string> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+  return (nodes[0].name?.value as string) ?? '';
+}
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 AC 36 (${width}): the deck tile's completion % is 16px weight 600 like the deck name, and its spoken text is "<p> percent of copies available"`, async ({ page }) => {
+    await open(page, '/decks', width);
+    const tile = page.locator('a.deck-tile').first();
+    await expect(tile).toBeVisible();
+    const pct = tile.locator('.percent');
+    await expect(pct).toHaveText(/^\d+%$/);
+    const style = (l: ReturnType<Page['locator']>) => l.evaluate((e) => ({ size: getComputedStyle(e).fontSize, weight: getComputedStyle(e).fontWeight }));
+    const p = await style(pct);
+    expect(p).toEqual({ size: '16px', weight: '600' });
+    expect(p).toEqual(await style(tile.locator('.name-text')));
+    await expect(tile.locator('.percent-text')).toHaveText(/^\d+ percent of copies (available|locked in)$/);
+    await expect(pct).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test(`SPEC-005 OWN-170 (c) / H-1215 polish (${width}): "Missing" with its chip reads "Missing, <n> copies" in the accessibility tree`, async ({ page }) => {
+    await open(page, `/decks/${OPEN_DECK_ID}`, width);
+    if (width >= 1024) await page.getByRole('tab', { name: 'Missing' }).click(); // a tab beside the card
+    else {
+      await page.locator('[data-test="missing-toggle"]').click(); // collapsed on open (OWN-161)
+      await page.waitForTimeout(400);
+    }
+    await expect(page.locator('.missing-title.chip-row').first()).toBeVisible();
+    const name = await accessibleName(page, '.missing-title.chip-row');
+    expect(name).toMatch(/^Missing, \d+ cop(y|ies)$/);
+  });
+}
+
+test('SPEC-007 COLL-113 (H-1211, idea B): a place tab reads "<place> | Collection | Rift Builder", Master reads "Collection | Rift Builder", and the place header has chips with no dot', async ({ page }) => {
+  await open(page, '/collection?in=f_test01', 1440);
+  await expect(page).toHaveTitle('Generated Binder | Collection | Rift Builder');
+  await expect(page.locator('#count-line app-meta-chip').first()).toBeVisible();
+  expect(await page.locator('#count-line').textContent()).not.toContain('·');
+  await page.goto('/collection');
+  await expect(page).toHaveTitle('Collection | Rift Builder');
+});
