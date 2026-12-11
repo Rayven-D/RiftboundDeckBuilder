@@ -1,11 +1,11 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.7.1
-status: approved   # 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+version: 0.8
+status: approved   # 0.8 (H-1102, camera) is PROPOSED and not approved: the approved text (0.7 / 0.7.1) is what the built notice shows until RJ approves 0.8; 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.32.1)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177, H-1214
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177, H-1214, H-1102, H-1229
 as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
@@ -16,6 +16,7 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.8 (2026-12-11, H-1102; PROPOSED, needs RJ's approval; no RJ words about the notice, so every wording is *default, proposed*):** the camera. RJ asked for card scanning in the Add button on 2026-12-11 ([[Camera Card Scan]], H-1102; "Let's implement it in the add your collections button"), which reads cards with the phone's camera on the device. New blocks are in **"Proposed 0.8 changes"** below: a bullet in "What we do not collect" (no pictures, no recordings, nothing uploaded), a new "Your camera" section, one sentence in "What your browser keeps", and one in "Who receives it". Nothing is built until RJ approves them, then the builder swaps the text in ([[Accounts and Sync]] SYNC-103; build H-1229, which also needs [[ADR-0014 On-Device Card Scanning]] approved). The approved 0.7 / 0.7.1 text above stays the live notice meanwhile, so the pin of [[Accounts and Sync]] SPEC-010 stays at 0.7 until RJ approves 0.8. Facts stated: the camera is used only while the scan screen is open; pictures are read on the device; none is sent or stored; the text reader is served from our own hosting (SCAN-080, SCAN-081). The sentence that Riot has not answered the App Note question is **not** in the notice (it is not a privacy fact).
 - **0.7.1 (2026-12-11, H-1214; layout only, no wording change; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"):** the page text's date line "Effective `[…]` · Last updated `[…]`" had a `·` separator, which RJ removed everywhere in UI text. It is now two paragraphs, "Effective `[set on release: …]`" and "Last updated `[set on release: …]`", one placeholder each, no glyph between them ([[Brief No Middle Dot]] §4, B5 stacked). The notice wording is RJ-approved and unchanged (every word of 0.7 stands, so the 0.7 approval stands); only the separator and the layout change, and that **form is *default, proposed*** (the stacked form is the ui-engineer's, [[Brief No Middle Dot]] H-1213). The release step still finds and fills each `[set on release` placeholder ([[Accounts and Sync]] SYNC-101, SYNC-174 (c)). Builder: H-1215. This note's version is separate from [[Accounts and Sync]] (SPEC-010), which keeps 0.36.
 - **0.7 (2026-12-10, H-1180; approved by RJ 2026-12-10, chat, verbatim: "Ok I approve all", asked about the image-host sentence, the narrowed "no other party" sentence, Riot's General Policies boilerplate in the footer and notice, the 0.0.4 What's new entry and the release date 2026-12-10; SYNC-174 (e)):** the card-image host and Riot's General Policies line ([[Riot Policy Compliance 2026-12-10]] fact 2). The blocks are in **"Proposed 0.7 changes"** below (the heading is kept so links still work), approved as written (the wordings are the spec-writer's text); the builder (H-1176, H-1177) swaps the sentences in. "Last updated" stays `[set on release: date dev → main ships friends]`.
 - **Approved by RJ (2026-12-06):** "All defaults good", confirmed by selecting "Privacy notice 0.6.1". The text of 0.6 and 0.6.1 is approved as written; no wording was changed, so the version stays 0.6.1. Not yet in the built notice (builder item H-891).
@@ -276,6 +277,21 @@ Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io,
 
 **Do Not Track and Global Privacy Control**, replace the last sentence ("No other party tracks you on this site through us."):
 No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").
+
+## Proposed 0.8 changes (H-1102, camera; PROPOSED, not approved; every wording *default, proposed*)
+Each block replaces or adds to the named section. No Google product is named. They apply only when the builder ships Scan cards (H-1229); the footer needs no change.
+
+**What we do not collect**, add a bullet:
+- No pictures or recordings. If you use Scan cards, your phone's or computer's camera is read on your device, only while the scan screen is open. The pictures, and the text read from them, are never sent to us or to anyone else and are never saved.
+
+**Your camera** (new section, after "What we do not collect"):
+Scan cards asks your browser for permission to use your camera, and only when you open it. While the scan screen is open, Rift Builder looks at the camera's pictures on your device to read the number printed on each card and match it to a card in our card list. Nothing from the camera is uploaded, saved or shared: the pictures and the text read from them exist only in your browser while you scan and are gone when you close the screen. What is kept is what you choose to add: the cards on your list, once you press Add. The text-reading tool runs from our own pages, not from another company's server, so using Scan cards sends no information to anyone but us and, for card pictures, Riot Games (see "Who receives it"). You can stop the camera at any time by closing the scan screen, and you can turn the permission off in your browser's settings. If you don't use Scan cards, the camera is never used.
+
+**What your browser keeps**, add a sentence at the end:
+While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab (SCAN-063).
+
+**Who receives it**, add before the closing sentence "No one else receives it, and no one buys it.":
+Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages.
 
 ## Sign-in dialog age line (SYNC-104 f)
 "For ages 16 and over." and the link "Privacy notice" under the form.
