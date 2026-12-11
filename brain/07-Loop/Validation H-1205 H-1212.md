@@ -172,3 +172,38 @@ Branch `loop/board-2026-12-11-no-dot` (1959e35, H-1219: sweep e2e `no-space-comm
 - **Pre-existing on `dev`:** the Friends nav badge (`app.html:33`, account menu `:212`) and the Friends / Trades tabs (`friends-page.html:35, 39`) use the same shape; synthetic: "Friends , 3 waiting for you" (FRND-003 quotes "Friends, 3 waiting for you"). Not this branch's change; needs a row.
 - The folder row in card details now speaks "Showcase, 1 copy, Not used for decks" (was "…, Not used for decks, 1 copy"). COPY-078 quotes no folder-row name.
 - Home figure ". Example:" (pre-existing): no `/\s\.\s/` hit in this sweep.
+
+## Retry 7
+Branch `loop/board-2026-12-11-no-dot` (51a7235, H-1219: about 45 hidden separators moved to the in-flow `.sr-zero` form, the Friends badge, the `hidden-separators.spec.ts` guard and the dialog sweep). Lessons applied: L-023 (full-tree sweep, plus every dialog, sheet and select the diff touches, spec strings compared character for character), L-017 (forced wrap), L-022, L-002, L-007.
+
+2026-12-11 · H-1219 · PASS · guard proven, lint, unit 3334/3334, forced wrap at 390 (0 px), test "OWN-170 (d)" passes, "Missing, n copies" in Chrome, e2e 44/44 (1 skipped) · none
+2026-12-11 · H-1212 · FAIL · own CDP sweep at 1440/390 in light and dark (87 views, including the Move selects and To list, Tags remove, rule check, editor tray, version, account menu, import totals, review, removal confirm and fill step, Add cards), compiled trade and friend shapes, exact spec strings · COPY-021: the Move dialog's To rows read `radio "E2E Tournament Deck needs 2 more"` (expected "E2E Tournament Deck, needs 2 more"); COLL-027 AC 85: `radio "Staples, On 2 of 2 cards"` (expected "Staples, on 2 of 2 cards"); IMP-081 (b): the fill row reads "Affectionate Poro, 2, From Card Inbox" (expected "…, 2, from Card Inbox"); COLL-116: 51a7235 moved the hidden ", " into the where-row deck link, so the link is named `"Kennen Tempo,"` (regression; it was "Kennen Tempo"); SYNC-084: the account menu status reads "…Try again., 43 changes not synced yet" (a comma after the full stop, which `statusText` itself avoids)
+
+### Checks run
+- **The guard works.** I removed `sr-zero` from `move-dialog.ts:59` and the guard failed with `shared/collection/move-dialog.ts:59: <span class="visually-hidden">, </span>…`. I reverted it with `git checkout`, so the tree is clean. Run alone (`--include` of the guard only), the spec fails to compile ("Cannot find name 'node:fs'"): it has no `/// <reference types="node" />`, and the full suite compiles only because other specs bring in the Node types. Note, not blocking.
+- **V-008:** lint is clean. Unit: 216 files, 3334 tests pass, with no `NG0` and nothing unhandled (L-002).
+- **Sweep (L-023), CDP `getFullAXTree` names plus `ariaSnapshot`, `E2E_PORT=4386`, real-card seed:** 85 views at 1440 and 87 at 390, in light and dark. It covered every chip route, deck detail for each of the 4 decks (Missing, up to 8 card details, rule check, editor, history and the version dialog), the editor tray at 390, the decks filters sheet at 390, 8 Collection card dialogs with their details open, Move with its From select for 3 cards, the select bar, Tags, the Type filter, Add cards, import (totals with an error line, review, the Replace removal confirm, then the fill step) and the account menu. No computed name has whitespace before `,`, `;`, `:` or ` . `. The OWN-170 (c) options read "Generated Binder, 1 copy" and "Jinx Aggro, 2 copies"; COLL-117 reads "E2E Tournament Deck, needs 2 more"; OWN-126 reads "Kennen Tempo, holds 3"; OWN-003 is exact; the version dialog reads "Dec 11, 2026, 08:39 AM, Before version history, Current"; the tray reads "Main Deck, 12 / 40, 12 cards"; "Type, 1 selected"; the decks filter reads "Ready to build, 0 decks". Rule check showed only "What was not checked" items with no verdict suffix.
+- **Shapes I couldn't reach in the app (need two users or a badge count):** I built them in the live page from the compiled `app-meta-chip` (lead and `.gap`) and the global `.sr-zero`, then read them in Chrome:
+  - trades row: "Ana, Round 2, 3h ago Give 2 cards, Get 3 cards, One-sided"
+  - trade meta: "Round 2, Bea countered, 3 hours ago, Waiting for you"
+  - trade line: "OGN-012, 4 of 5 can be sent, 1 in locked decks" (TRADE quote exact)
+  - review item: "2 × Ion Arc, OGN-012"
+  - Friends tab: "Friends, 3 waiting"
+  - menu item: "Friends, 3 waiting for you"
+  - real sidebar Friends link with the hidden text injected into its `.nav-label`: "Friends, 3 waiting for you" (FRND-003 exact)
+- **Exact spec strings that fail** (all four runs, and in a dedicated Tags probe at 1440 and 390):
+  - COPY-021 To rows (`move-dialog.ts:146` `.dest-name` / `.dest-note`, no separator; on `dev` the CSS `·` sat there): "E2E Tournament Deck needs 2 more", "Generated Binder Here now", "Generated Box not used for decks".
+  - COLL-027 AC 85: "Sell Excluded from decks, On 1 of 2 cards", "Staples, On 2 of 2 cards", "Trade bait, On 1 of 2 cards". `bulk-tags.e2e.ts:183` expects the capital form too.
+  - IMP-081 (b): "Affectionate Poro, 2, From Card Inbox".
+  - COLL-116 where-rows (`card-dialog.ts:274`): `link "Kennen Tempo,"` and `link "Draven Midrange,"`, with the printing outside the link.
+  - SYNC-084 (`account-menu.ts` chip lead after `sp.line`): "Couldn't sync. Your changes are saved on this device. Try again., 43 changes not synced yet".
+- **Layout, compared with 10af123 by checking out its `web/src` temporarily and measuring the same views at 1440 and 390, dark theme:**
+  - Unchanged: the zone heading gaps (9.5 px; Missing 7.6 px) and baseline, forced wrap at 390 (every chip on every heading starts at 0 px at widths of 1, 60 and 120 px), the sidebar Friends item (the label box is unchanged with the hidden text injected, which is 0 px wide), the rule check rows, the card dialog where-rows, the editor tray, and the Move dialog and its options. The Move option names are 0.2 to 1 px wider; nothing else moves.
+  - One visible change: in the version dialog the "Current" chip now sits 7 px closer ([lead]=false). Its gap now matches the row's other gaps (12 px). Screenshots are in the scratchpad.
+- **Targeted e2e (`E2E_PORT=4386`):** `no-space-comma-h1219`, `idea-b-h1217`, `deck-detail-section-bar`, `card-search`, `collection-places` and `redesign-h788`: 44 passed, 1 skipped, no flake (H-1218 and H-1220 tests included). The H-1106 PNGs were not rewritten. I deleted the probe specs and left no server on 4386 or 4387.
+- **L-022:** `grep "·"` over `web/src/app` (every file type, outside `*.spec.ts`) finds code comments only.
+
+### Notes (not failures)
+- The builder's dialog sweep didn't catch the COPY-021, COLL-027, IMP-081 and COLL-116 names: a `/\s,/` sweep can't see a missing comma, a capital letter or a trailing comma. Check those strings with exact assertions.
+- At 390 the version dialog's date line starts at x = 0 with no side padding, the same on 10af123 (pre-existing).
+- The Move To row "Kennen Tempo Locked, complete" (a disabled locked deck) has no comma either; COPY-021 quotes no name for it.
