@@ -104,7 +104,7 @@ function expectPlaced(m: Measure, opts: { height: number; lift: number }, label:
   for (const [name, o] of Object.entries(m.overlays)) expect(intersects(m.badge, o), `${label}: badge vs ${name}`).toBe(false);
 }
 
-test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 73: Collection ×N at the bottom right, 24 px (26 px on phones), 4 px above the art or the deck band, on portrait and battlefield art, clear of every overlay', async ({ page }) => {
+test('COLL-125 / COLL-016 / COLL-123 / COLL-115 / SPEC-007 AC 73, AC 82: Collection ×N at the bottom right, 24 px (26 px on phones), 4 px above the art (no deck band on Collection tiles, also on deck-held printings), on portrait and battlefield art, clear of every overlay', async ({ page }) => {
   test.setTimeout(180_000);
   const overlays = { band: '.band', check: '.check', hidden: '.hidden-dot' };
   for (const [size, height] of [[DESKTOP, 24], [PHONE, 26], [NARROW, 26]] as const) {
@@ -112,7 +112,7 @@ test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 73: Collection ×N at the bot
     await expect(page.locator('app-collection-tile').first()).toBeVisible();
     const tiles = page.locator('app-collection-tile');
     let plain = 0;
-    let banded = 0;
+    let inDecks = 0;
     let landscape = 0;
     let single = 0;
     // The grid is virtual: measure the rendered tiles, scroll a screen, repeat until the end (each entry once).
@@ -130,15 +130,15 @@ test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 73: Collection ×N at the bot
           continue;
         }
         const m = await measure(t, '.frame', overlays);
-        const band = m.overlays['band'];
         const isLandscape = (await t.locator('.art--landscape').count()) > 0;
-        expectPlaced(m, { height, lift: band ? band.top : 0 }, `collection ${size.width} ${id}${isLandscape ? ' landscape' : ''}`);
+        // COLL-115 v0.31 (H-1402) / AC 82: a Collection tile draws no deck band, so the badge is always 4 px above the art.
+        expect(m.overlays['band'], `collection ${size.width} ${id}: no deck band`).toBeUndefined();
+        expectPlaced(m, { height, lift: 0 }, `collection ${size.width} ${id}${isLandscape ? ' landscape' : ''}`);
         expect(m.badge.text).toMatch(/^×\d+$/);
-        if (band) {
-          // COLL-122: the one-line deck band, measured: 20 px; the badge's bottom edge is 4 px above its top edge.
-          expect(Math.round(band.top - band.bottom)).toBe(20);
-          banded++;
-        } else plain++;
+        // AC 82: a printing that decks hold keeps ", n in <deck>" in its accessible name, with nothing drawn.
+        const name = (await t.locator('button.tile').getAttribute('aria-label')) ?? '';
+        if (/, \d+ in /.test(name)) inDecks++;
+        else plain++;
         if (isLandscape) landscape++;
       }
       const atEnd = await page.evaluate(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2);
@@ -146,9 +146,9 @@ test('COLL-125 / COLL-016 / COLL-123 / SPEC-007 AC 73: Collection ×N at the bot
       await page.evaluate(() => scrollBy(0, innerHeight * 0.8));
       await page.waitForTimeout(250);
     }
-    console.log(`collection ${size.width}: ${plain} plain, ${banded} banded, ${landscape} landscape, ${single} single-copy tiles`);
+    console.log(`collection ${size.width}: ${plain} plain, ${inDecks} held by decks (no band), ${landscape} landscape, ${single} single-copy tiles`);
     expect(plain).toBeGreaterThan(0);
-    expect(banded).toBeGreaterThan(0);
+    expect(inDecks).toBeGreaterThan(0);
     expect(single).toBeGreaterThan(0);
     expect(landscape).toBeGreaterThan(0);
     if (size === NARROW) {

@@ -99,7 +99,10 @@ for (const vp of VIEWPORTS) {
       await page.goto('/collection');
       await expect(page.locator('app-collection-tile').first()).toBeVisible();
       await page.waitForTimeout(300);
-      const firstBefore = await page.locator('app-collection-tile').first().innerText();
+      // COLL-115 v0.31 (H-1402) / COLL-123: a Collection tile shows no text (no name, no deck band); its accessible name says which card it is.
+      const firstTile = page.locator('app-collection-tile button.tile').first();
+      const firstBefore = (await firstTile.getAttribute('aria-label')) ?? '';
+      expect(firstBefore).not.toBe('');
       await page.evaluate(() => (window as unknown as Rec).__anims = []);
 
       if (vp.width < 640) {
@@ -109,7 +112,7 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('combobox', { name: 'Sort by' }).click();
         await page.getByRole('option', { name: 'Name' }).click();
       }
-      await expect(page.locator('app-collection-tile').first()).not.toHaveText(firstBefore); // the order changed
+      await expect(firstTile).not.toHaveAttribute('aria-label', firstBefore); // the order changed
       await page.waitForTimeout(400);
 
       const anims = await page.evaluate(() => (window as unknown as Rec).__anims);

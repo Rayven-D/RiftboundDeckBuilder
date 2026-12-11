@@ -33,7 +33,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 |---|---|---|
 | SPEC-001 [[Card Data Model]] | 0.6.7 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.28.1 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed) |
+| SPEC-003 [[Collection Import]] | 0.29 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.33 `review` | Community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
@@ -49,7 +49,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1", saved on every tap; ×N count at the middle right (RJ, H-1043) |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
-| SPEC-019 [[Trades]] | 0.1.15 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+| SPEC-019 [[Trades]] | 0.1.16 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 
 ## Waiting on RJ
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
@@ -60,7 +60,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
 - **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards, approved for later).
 - **Production rules check (H-683):** the AC 22 check still needs a throwaway account or the `projects.test` API; production stays `unverified` until then ([[Accounts and Sync]] SYNC-160 (g)).
-- **Import, foil and promo (RJ 2026-12-10 answered; H-1167, H-1168 built):** the rest is *default, proposed*: "per card" = copies with no printing, marks per collection card not per place, Delete / trades take unmarked copies first, Add adds and Replace sets marks, export writes none, promo keeps no code, language and condition unread ([[Collection Import]] Open question H-1167); the build's choices are H-1165 and H-1172. Sideboard in unsectioned deck codes: H-1155.
+- **Import, foil and promo (RJ 2026-12-10 answered; H-1167, H-1168 built):** the rest is *default, proposed*: "per card" = copies with no printing, marks per collection card not per place, Delete / trades take unmarked copies first, Add adds and Replace sets marks, export writes none, promo keeps no code, language and condition unread ([[Collection Import]] Open question H-1167); the builds' choices are in [[Collection Import]] Open question (15) and [[Trades]] Open question 20 (e), (f). Sideboard in unsectioned deck codes: H-1155.
 - **Add menu (H-1105, specs 0.29 / 0.22 / 0.5, builder H-1106; all *default, proposed* beyond RJ's words):** `.xlsx` in Import (RJ said csv or txt), the menu on desktop too, the empty-state anchoring, the search groups, 99 per line ([[My Collection]] Open question 20, [[Card Search and Filters]] 16, [[Collection Import]] H-1105).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
@@ -73,7 +73,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-10-1545 (one PR, code):** CSV export import (H-1158, H-1160 to H-1164), then RJ's answers with foil and promo marks per copy (H-1167 to H-1171 spec, H-1168 build). Next: **H-1173, H-1174 (P1, e2e failures already on dev: sort / banded tiles, bulk-tags selection)**, H-1165 and H-1172 (spec the builds' choices), H-1166.
+**Board run 2026-12-10-1824 (one PR, code):** e2e fixes (H-1173 stale band tests after SPEC-007 v0.31, H-1174 bulk-tags test race), the duplicate Import deck hint id (H-1166), and the builds' choices written into SPEC-003 0.29 and SPEC-019 0.1.16 (H-1165, H-1172). Full e2e green. The board has no agent-owned todo rows left; everything open waits on RJ or a blocker.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

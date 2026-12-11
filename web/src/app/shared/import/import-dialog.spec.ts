@@ -901,6 +901,13 @@ describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP
       expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(HINT);
       expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
     });
+
+    it(`H-1166 / AC 72 (${kind}): the text box's aria-describedby lists each id once: exactly "import-format-hint"`, () => {
+      const f = setup(kind);
+      const ids = textarea(f).getAttribute('aria-describedby')!.trim().split(/\s+/);
+      expect(ids).toEqual(['import-format-hint']);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
   }
 
   it('AC 66 (collection, Add menu Import): a shape-A file fills the text box and the format line reads "…uploaded file <name>, read by its column names."', async () => {

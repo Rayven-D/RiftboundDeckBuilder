@@ -106,7 +106,7 @@ test('R-03 OWN-158 / SPEC-005 AC 82: Deck detail Card view is three compact tile
   expect(face.chip).toBe('none');
 });
 
-test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123 / SPEC-007 ACs 52, 53: Collection on phones: three tiles across, the switcher heading row, first tile top, a pinned search row and one-line bands', async ({ page }) => {
+test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123, COLL-115 / SPEC-007 ACs 52, 53, 82: Collection on phones: three tiles across, the switcher heading row, first tile top, a pinned search row and no deck band (the deck stays in the accessible name)', async ({ page }) => {
   test.setTimeout(180_000);
   for (const [size, scheme] of [[PHONE, 'dark'], [PHONE, 'light'], [SMALL, 'dark']] as const) {
     await open(page, '/collection', size, scheme);
@@ -141,11 +141,11 @@ test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123 / SPEC-007 ACs 52, 53: Col
     expect(head.sideScroll).toBeLessThanOrEqual(0);
     // Brief target (SHOULD): first tile top <= 240 px at 375 x 812.
     if (size === PHONE) expect(head.firstTile - head.testBanner).toBeLessThanOrEqual(240);
-    // COLL-122: no band is taller than one line.
-    const bands = await page.locator('app-collection-tile .band').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-    console.log(`COLL-122 band heights ${size.width}`, JSON.stringify([...new Set(bands)]));
-    expect(bands.length).toBeGreaterThan(0);
-    for (const h of bands) expect(h).toBeLessThanOrEqual(20);
+    // COLL-115 v0.31 (H-1402) / ACs 52, 53, 82: no Collection tile draws a deck band; a deck-held tile keeps ", n in <deck>" in its accessible name.
+    await expect(page.locator('app-collection-tile .band')).toHaveCount(0);
+    const inDeck = await page.locator('app-collection-tile button.tile').evaluateAll((bs) => bs.filter((b) => /, \d+ in /.test(b.getAttribute('aria-label') ?? '')).length);
+    console.log(`COLL-115 deck-held tiles without a band ${size.width}`, inDeck);
+    expect(inDeck).toBeGreaterThan(0);
     await shot(page, `collection-${size.width}-${scheme}`);
     if (size === PHONE && scheme === 'dark') {
       await page.mouse.wheel(0, 2000);
@@ -161,11 +161,10 @@ test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123 / SPEC-007 ACs 52, 53: Col
       await shot(page, 'collection-375-dark-scrolled');
     }
   }
-  // COLL-122 at 1440 too: the longest band stays one line.
+  // COLL-115 v0.31 / AC 82 at 1440 too: no deck band on a Collection tile.
   await open(page, '/collection');
-  await expect(page.locator('app-collection-tile .band').first()).toBeVisible();
-  const wide = await page.locator('app-collection-tile .band').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-  for (const h of wide) expect(h).toBeLessThanOrEqual(20);
+  await expect(page.locator('app-collection-tile').first()).toBeVisible();
+  await expect(page.locator('app-collection-tile .band')).toHaveCount(0);
   const cols = await grid(page, 'app-collection-tile button.tile', 12);
   console.log('COLL-123 1440', JSON.stringify(cols));
   expect(cols.across).toBeGreaterThan(3);

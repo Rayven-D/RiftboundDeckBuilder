@@ -252,3 +252,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-019 [[Trades]] | 0.1.13 draft | Physical trades: Sending / Receiving, counters, accept transaction; gift, picker and "N available" wording open for RJ |
 - **Import, collection exports (H-1160 to H-1164; all *default, proposed*):** read by column name instead of your positional rule (H-043); foil, language and condition still ignored, or track foil per printing? Promo codes count with no printing; Legend alias beside a code; the hint example; old 'tts' decks kept ([[Collection Import]], [[Deck Import]]). Sideboard in unsectioned codes: H-1155.
 **Board run 2026-12-10-1545 (one PR, code):** CSV export rules and live-data AC fixes specced (H-1158, H-1160 to H-1162; SPEC-003 0.27, SPEC-006 0.32) and built (H-1163, H-1164). Next: H-1165 (spec the build's three choices), H-1166 (duplicate hint id); H-640 waits for a SAMPLE marker.
+
+## Moved 2026-12-10 (board run 2026-12-10-1824)
+
+| SPEC-003 [[Collection Import]] | 0.28.1 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed) |
+| SPEC-019 [[Trades]] | 0.1.15 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+**Board run 2026-12-10-1545 (one PR, code):** CSV export import (H-1158, H-1160 to H-1164), then RJ's answers with foil and promo marks per copy (H-1167 to H-1171 spec, H-1168 build). Next: **H-1173, H-1174 (P1, e2e failures already on dev: sort / banded tiles, bulk-tags selection)**, H-1165 and H-1172 (spec the builds' choices), H-1166.
