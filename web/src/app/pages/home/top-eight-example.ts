@@ -27,7 +27,7 @@ export const TOP_EIGHT_EXAMPLE_TEXT = {
   host: { class: 'panel' },
   template: `
     <figcaption class="panel-bar">
-      <span class="panel-caption chip-row">{{ text.caption }}<app-meta-chip [text]="text.chip" /><span class="visually-hidden sr-zero">{{ text.alt }}</span></span>
+      <span class="panel-caption chip-row">{{ text.caption }}<app-meta-chip [text]="text.chip" /></span><span class="visually-hidden sr-zero">{{ text.alt }}</span>
     </figcaption>
     <div class="panel-body" inert>
       <app-top-eight-panel />
@@ -56,8 +56,12 @@ export const TOP_EIGHT_EXAMPLE_TEXT = {
       text-transform: uppercase;
       color: var(--color-accent-text);
     }
-    /* The text alternative ends the caption in flow (.sr-zero, H-1219), in sentence case. */
-    .sr-zero {
+    /* The text alternative follows the caption in flow (.sr-zero, H-1219), outside it, in sentence case; the caption
+     * is inline so Chrome reads no space before the alternative's ".". */
+    .panel-bar > .panel-caption {
+      display: inline;
+    }
+    .panel-bar > .sr-zero {
       text-transform: none;
       letter-spacing: normal;
     }

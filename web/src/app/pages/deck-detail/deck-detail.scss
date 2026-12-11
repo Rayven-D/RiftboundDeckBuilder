@@ -217,14 +217,17 @@ p {
 
 
 
+// The verdict text sets the item's baseline, so it lines up with the other items of the baseline-aligned meta line
+// (Validation H-1212 retry 9: the centred icon set it, 2.5 px high); the icon stays centred on the text line.
 .legality {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-1);
   color: var(--color-text);
   font-weight: 600;
 
   app-icon {
+    align-self: center;
     font-size: 16px;
   }
 }

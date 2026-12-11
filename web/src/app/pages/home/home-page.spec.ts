@@ -221,7 +221,8 @@ describe('HomePage (SPEC-017)', () => {
     for (const p of panels) {
       const caption = p.querySelector('figcaption')!;
       expect(caption.closest('[inert]')).toBeNull();
-      expect(text(caption.querySelector('.panel-caption > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/); // in flow, right after the chip (H-1219)
+      expect(text(caption.querySelector(':scope > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/); // in flow, after the caption (H-1219)
+      expect(caption.querySelector('.panel-caption .sr-zero')).toBeNull(); // CAT-080: the caption itself reads only "<place>, Example"
       const body = p.querySelector('.panel-body')!;
       expect(body.hasAttribute('inert')).toBe(true);
       // Nothing in a panel sits outside the inert body except the caption.

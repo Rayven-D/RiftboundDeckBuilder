@@ -836,6 +836,10 @@ h1 {
 .mat-mdc-select-value-text:has(.opt-row) > mat-select-trigger {
   display: block;
 }
+/* The right-aligned attribute keeps a gap from the select arrow (Validation H-1212 retry 9: it touched it, 0 px). */
+.mat-mdc-select-value-text:has(.opt-row) {
+  padding-inline-end: var(--space-2);
+}
 
 /* H-788 (R-01): reading pages (What's new, Privacy) keep their text to 44rem, left-aligned to the content edge. */
 .reading-column {

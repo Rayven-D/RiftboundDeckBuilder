@@ -108,7 +108,7 @@
     <span class="name"
       ><span class="name-group chip-row"
         ><span class="who-name">{{ r.name }}</span
-        >@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" />} @else {<app-meta-chip class="round" [text]="r.round" />}<span class="visually-hidden sr-zero">, </span></span
+        ><span class="visually-hidden sr-zero">, </span>@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" [lead]="false" />} @else {<app-meta-chip class="round" [text]="r.round" [lead]="false" />}<span class="visually-hidden sr-zero">, </span></span
       ><span class="row-time"><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span></span
     >
     <span class="line summary"

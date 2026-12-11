@@ -110,6 +110,10 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     const page2 = [closed('h1', 'cancelled', NOW - 86_400_000 * 3, { cancelReason: 'byProposer', history: [{ revision: 1, by: 'uA', action: 'cancelled', at: 0 }] })];
     const { el, trades, settle } = await render({ history: [{ rows: page1, more: true }, { rows: page2, more: false }] });
     expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined by Bea']);
+    // The status element reads exactly its status; the hidden ", " sits before it, so the row still reads "<name>, Accepted" (H-1219).
+    const first = rows(el, 'trades-history')[0];
+    expect(first.querySelector('.closed-status')!.textContent).toBe('Accepted');
+    expect(txt(first.querySelector('.name-group'))).toMatch(/^\S.*, Accepted,$/);
     expect(rows(el, 'trades-history')[0].querySelector('a')!.getAttribute('href')).toBe('/friends/trades/h3');
     expect(trades.historyCalls).toEqual([null]);
     (el.querySelector('.show-older') as HTMLElement).click();
