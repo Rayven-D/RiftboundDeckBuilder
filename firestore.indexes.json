@@ -240,7 +240,12 @@
       "collectionGroup": "decks",
       "fieldPath": "deletedAt",
       "ttl": false,
-      "indexes": []
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
     },
     {
       "collectionGroup": "decks",
