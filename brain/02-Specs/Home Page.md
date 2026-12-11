@@ -1,14 +1,14 @@
 ---
 tags: [spec]
 id: SPEC-017
-version: 0.1.3
+version: 0.1.4
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
-pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.33, SPEC-007 0.38, SPEC-010 0.32.1, SPEC-015 0.6, SPEC-016 0.2.11"
+pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.33, SPEC-007 0.38, SPEC-010 0.33, SPEC-015 0.6, SPEC-016 0.2.12"
 research: []
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]"]
-board: H-785, H-786, H-787, H-1069
+board: H-785, H-786, H-787, H-1069, H-1182, H-1184
 as_of: 2026-12-01
 ---
 # SPEC-017: Home Page
@@ -102,7 +102,7 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 ## Acceptance criteria
 1. **Order** (HOME-001, HOME-002) **Given** Home at 1440 x 900 and at 375 x 812, signed out **When** the headings are listed in DOM order **Then** they are: `h1` "Know what you own. Own what you need."; "How it works" (eyebrow); `h2`s "Build a deck and see how it plays out.", "Keep your cards where they belong.", "Keep track of the cards you still need.", "Lock a deck. Go back any time.", "Pick a winning deck to work towards."; the Top 8 band is the last band before the footer; the page has exactly one `h1`.
 2. **Same page signed in or out** (HOME-003) **Given** a signed-out visitor and a signed-in user with 3 decks and 412 cards **When** each opens `/` **Then** both see the same seven blocks in the same order, the same two hero buttons and the note "Free account"; no "Your decks" strip, no sign-in panel; **Given** a session lost or a first sync running **Then** Home still shows at once.
-3. **Actions and routes** (HOME-010, HOME-011, HOME-020 to HOME-024) **Given** Home **Then** the links are: hero "Add to your collection" `/collection?add=1`, "Import deck" `/decks?import=1`; steps `/collection?add=1`, `/decks?import=1`, `/decks`; "Build a deck" `/decks/new`; "Open Collection" `/collection`; "Open Wishlist" `/wishlist`; "Open Decks" `/decks`; "See winning decks" `/tournaments`; each showcase band has exactly one action; no link goes to `/styleguide` or `/import`.
+3. **Actions and routes** (HOME-010, HOME-011, HOME-020 to HOME-024) **Given** Home **Then** the links are: hero "Add to your collection" `/collection?add=1`, "Import deck" `/decks?import=1`; steps `/collection?add=1`, `/decks?import=1`, `/decks`; "Build a deck" `/decks/new`; "Open Collection" `/collection`; "Open Wishlist" `/wishlist`; "Open Decks" `/decks`; "See winning decks" `/tournaments`; each showcase band has exactly one action; no link in the page body goes to `/styleguide` or `/import` (v0.1.4, H-1182: the site footer's **Assets** link, [[Accounts and Sync]] SYNC-104 (e), AC 117, goes to `/styleguide` on every page, Home included, and is not part of Home's own content).
 4. **Gate** (HOME-004) **Given** a signed-out visitor **When** they press "Open Wishlist" **Then** the URL is `/wishlist` and the page shows its header and the sign-in panel line (SYNC-009); **When** they press "See winning decks" **Then** `/tournaments` opens with no panel. **Given** a signed-in user (gate open) **When** they press "Open Collection" **Then** Collection opens at once.
 5. **Example data is real components and labelled** (HOME-040, HOME-041) **Given** Home **Then** the band 3 panel holds one Decks list tile "Storm Control (example)" with "55 of 66 copies available · 83%" and the compact Deck stats card "31 cards · Average might 2.4", whose energy bars read 3, 6, 8, 5, 4, 2, 2, 1 (sum 31); the band 4 panel holds the rail rows Master collection 120, Card Inbox 4, In decks 66, Main binder 40, Showcase 10 and one tile "x3" with "2 in Storm Control"; the band 5 panel holds a "Want 2" entry whose chip shows "2 decks" (the panel's tiles are under 12rem wide, so [[Wishlist]] WISH-060 hides the words "Needed for "; the chip's tooltip and the tile's accessible name read "Needed for 2 decks"; *default, proposed*, H-1069); every caption ends with "example"; **When** Tab is pressed through the page **Then** focus visits only the header, the hero buttons, the step links, the five actions and the footer, never an element inside a panel.
 6. **No user data read** (HOME-040) **Given** a signed-in user with a large collection and the network log open **When** Home loads **Then** Home itself makes no Firestore read or write and reads no collection, deck or wishlist store; with the network offline Home still renders.
@@ -133,6 +133,7 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 6. **Wording** of every heading and line in section C is *default, proposed*; RJ may rewrite.
 
 ## Changelog
+- 0.1.4 (2026-12-10, H-1184 after H-1182; text only, no RJ decision on Home; follows [[Accounts and Sync]] 0.33): AC 3 allows the footer's Assets link to `/styleguide` (the footer is not Home's body); "See winning decks" stays (SPEC-010 Open question 29 (a)). Pin SPEC-010 0.33 already moved.
 - 0.1.3 (H-1069, 2026-12-09; text only, no RJ decision, *default, proposed*): HOME-022 and AC 5 say what the band 5 chip shows after [[Wishlist]] 0.2.8 (WISH-060): "2 decks" on these tiles (under 12rem), with "Needed for 2 decks" in the tooltip and the accessible name. No behaviour change. Pins SPEC-005 0.38.2, SPEC-016 0.2.9 (written as 0.37.1 and 0.2.7, and the Wishlist version as 0.2.6, before the merge of dev, PR #189, which renumbered them; the same merge moves the pins SPEC-007 0.31.1, SPEC-015 0.4.6, pin-only: COLL-135 and WISH-005 ribbons, COLL-115 / COPY-076 no deck band on Collection tiles, none cited here). Builder: none (a check on text content should expect "2 decks").
 
 History: [[Home Page changelog]]

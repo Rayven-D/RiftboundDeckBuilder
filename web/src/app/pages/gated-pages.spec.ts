@@ -3,6 +3,7 @@
  * v0.14, SYNC-159), and
  * Tournaments' deck controls. Account-only since v0.12 (SYNC-001, SYNC-007): there is no build without the gate.
  */
+import { TEST_DATA_ENABLED } from '../core/test-data/test-data-flag';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -80,6 +81,8 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        // SPEC-013 AC 32 (H-1183): the unit build uses the dev environment (flag on); these tests model production.
+        { provide: TEST_DATA_ENABLED, useValue: false },
         {
           provide: SYNC_ADAPTERS,
           useValue: async () => {
@@ -154,8 +157,8 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect(section.hasAttribute('aria-label')).toBe(false);
       expect(section.hasAttribute('aria-labelledby')).toBe(false);
       expect(section.getAttribute('role')).toBeNull();
-      // SPEC-013 v0.2 TEST-060 (H-679): Load test data under Sign in (testDataEnabled is on in this build).
-      expect(buttons(el)).toEqual(['Sign in', 'Load test data']);
+      // SPEC-013 AC 32 / TEST-080 (H-1183): production config has testDataEnabled false, so Sign in only, no Load test data.
+      expect(buttons(el)).toEqual(['Sign in']);
       expect(content(el)).toBeNull();
       expect(adapterLoads).toBe(0); // no firebase chunk (SYNC-002)
     });
@@ -396,9 +399,9 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const el = fixture.nativeElement as HTMLElement;
       const hrefs = (selector: string) =>
         Array.from(el.querySelectorAll(selector)).map((a) => a.getAttribute('href'));
-      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
-      // The phone tab bar (H-085) has the same four tabs (SYNC-150: no Import tab; WISH-001: Wishlist), then the account (SYNC-150 g).
-      expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/friends']);
+      // The phone tab bar (H-085) has three tabs (SYNC-150: no Import tab; WISH-001: Wishlist), then the account (SYNC-150 g).
+      expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/wishlist']);
       expect(el.querySelector('header .import-action')).toBeNull();
       await vi.waitFor(() => {
         fixture.detectChanges();

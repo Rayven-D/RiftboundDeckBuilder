@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SignInGate } from '../../core/sync/sign-in-gate';
@@ -332,12 +334,17 @@ describe('HomePage (SPEC-017)', () => {
     }
   });
 
-  it('SPEC-010 AC 35 / AC 63: no environment has a sign-in flag; production and development differ only in build settings', () => {
+  it('SPEC-010 AC 35 / AC 63 / SPEC-013 AC 34: no environment has a sign-in flag; production and development differ only in build settings', () => {
     // SPEC-013 TEST-001 (H-205): `testDataEnabled` is a feature flag for the test-data tool, not a sign-in flag.
     const keys = ['appVersion', 'authProviders', 'firebase', 'production', 'testDataEnabled'];
     expect(Object.keys(environment).sort()).toEqual(keys);
     expect(Object.keys(devEnvironment).sort()).toEqual(keys);
     expect(devEnvironment.authProviders).toEqual(environment.authProviders);
-    expect(devEnvironment.testDataEnabled).toBe(environment.testDataEnabled);
+    // SPEC-013 AC 34 / TEST-080 / TEST-082 / TEST-083 (H-1183): off in production and preview, on in the dev config; nothing else differs.
+    const prodEnvironmentSource = readFileSync(resolve(process.cwd(), 'src/environments/environment.ts'), 'utf8');
+    // (the unit build swaps environment.ts for the dev file, so read the production file's source)
+    expect(prodEnvironmentSource).toMatch(/^\s*testDataEnabled: false,/m);
+    expect(prodEnvironmentSource).not.toMatch(/testDataEnabled: true/);
+    expect(devEnvironment.testDataEnabled).toBe(true);
   });
 });

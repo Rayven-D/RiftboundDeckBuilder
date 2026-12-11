@@ -18,11 +18,11 @@ export const environment = {
    */
   authProviders: ['email-link'] as ('email-link' | 'google')[],
   /**
-   * SPEC-013 TEST-001 / TEST-042: offer "Load test data" on Collection. Public config, not a secret. True in
-   * production and preview until real imports can save; the build item that turns real imports on (after H-020)
-   * sets it to false (the Remove banner stays for anyone who still has test data, TEST-041).
+   * SPEC-013 TEST-001 / TEST-080 (H-1183): "Load test data" is off for every user in production and preview. Public config,
+   * not a secret. Remove, the banner and the generated catalog stay for anyone who still holds test data (TEST-041, TEST-081);
+   * the dev config keeps it true for developers and e2e (TEST-082).
    */
-  testDataEnabled: true,
+  testDataEnabled: false,
   firebase: {
     // H-063: RJ fills in the web app config from the Firebase console (Project settings → Your apps).
     apiKey: 'AIzaSyDR1geWEP0jhSLW4pmbBcWDQsLjj-Vtnw8',
