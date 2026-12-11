@@ -18,9 +18,9 @@ import {
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const notice = () => read(NOTICE_PATH);
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** H-891 (SYNC-174 c): the shipped notice keeps "Effective 2026-11-25"; "Last updated" waits for the friends release. */
+/** SYNC-174 (c): the shipped notice keeps "Effective 2026-11-25"; "Last updated" is the 2026-12-10 release date. */
 const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
-const SHIPPED_LINE = `Effective 2026-11-25 · Last updated ${FRIENDS_MARKER}`;
+const SHIPPED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-10';
 /** The notice text with both release-day markers, as it was before a release step. */
 const unreleased = () => {
   const text = notice();
@@ -82,11 +82,14 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-174 (c) / SYNC-101 / AC 66 (H-891) the shipped notice is not yet released: effective 2026-11-25, last updated is the friends marker, and check 2 fails only on it', () => {
+  it('SYNC-174 (c) / SYNC-101 / AC 66 (H-891) the shipped notice is released: effective 2026-11-25, last updated 2026-12-10, no marker, and check 2 passes; the friends marker put back fails it', () => {
     expect(notice()).toContain(SHIPPED_LINE);
-    expect(notice().split(RELEASE_MARKER)).toHaveLength(2);
-    expect(checkPrivacyRelease(notice())).toEqual({ ok: false, message: RELEASE_MESSAGE });
-    expect(checkPrivacyRelease(notice().replace(FRIENDS_MARKER, '2026-12-10'))).toEqual({ ok: true });
+    expect(notice()).not.toContain(RELEASE_MARKER);
+    expect(checkPrivacyRelease(notice())).toEqual({ ok: true });
+    expect(checkPrivacyRelease(notice().replace('Last updated 2026-12-10', `Last updated ${FRIENDS_MARKER}`))).toEqual({
+      ok: false,
+      message: RELEASE_MESSAGE,
+    });
   });
 
   it('SYNC-101 check 2 is an npm script run by the main deploy workflow and the firebase.json hosting predeploy, never by build, test, lint or the preview deploy', () => {

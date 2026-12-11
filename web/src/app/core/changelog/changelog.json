@@ -1,7 +1,7 @@
 [
   {
     "version": "0.0.4",
-    "date": null,
+    "date": "2026-12-10",
     "title": "Friends, trades and real cards",
     "bullets": [
       "Add friends by username, choose what they can see, and trade cards with them. Usernames are now unique.",

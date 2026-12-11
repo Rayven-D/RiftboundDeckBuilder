@@ -83,14 +83,14 @@ describe('SPEC-012 ChangelogPage', () => {
     expect(text(el.querySelector('h2'))).toBe('<b>Bold</b>');
   });
 
-  it('LOG-055 / LOG-050 / LOG-020 / AC 6 / AC 11 with the shipped file the entries are 0.0.4 (Coming soon), 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026)', async () => {
+  it('LOG-055 / LOG-050 / LOG-020 / AC 6 / AC 11 with the shipped file the entries are 0.0.4 (December 10, 2026), 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026)', async () => {
     const el = await render();
     const all = el.querySelectorAll('ol.entries > li');
     expect(all).toHaveLength(4);
     expect(text(all[0].querySelector('h2'))).toBe('Friends, trades and real cards');
     expect(text(all[0].querySelector('.meta'))).toContain('Version 0.0.4');
-    expect(text(all[0].querySelector('.meta'))).toContain('Coming soon');
-    expect(all[0].querySelector('time')).toBeNull();
+    expect(text(all[0].querySelector('.meta'))).not.toContain('Coming soon');
+    expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-10');
     expect(all[0].querySelectorAll('ul > li')).toHaveLength(5);
     expect(text(all[1].querySelector('h2'))).toBe('Build and edit your decks');
     expect(text(all[1].querySelector('.meta'))).toContain('Version 0.0.3');

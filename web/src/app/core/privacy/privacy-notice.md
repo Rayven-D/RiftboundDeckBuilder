@@ -1,6 +1,6 @@
 # Privacy notice
 
-Effective 2026-11-25 · Last updated [set on release: date dev → main ships friends]
+Effective 2026-11-25 · Last updated 2026-12-10
 
 ## Who we are
 

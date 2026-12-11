@@ -28,11 +28,11 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / AC 11 the file ships the undated 0.0.4 on top, word for word, then the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / AC 11 the file ships the 0.0.4 release (2026-12-10) on top, word for word, then the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
       {
         version: '0.0.4',
-        date: null,
+        date: '2026-12-10',
         title: 'Friends, trades and real cards',
         bullets: [
           'Add friends by username, choose what they can see, and trade cards with them. Usernames are now unique.',
