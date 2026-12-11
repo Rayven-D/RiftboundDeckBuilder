@@ -96,6 +96,7 @@ export const EXAMPLE_COLLECTION_TILE: CollectionTile = {
   printingId: null,
   printingLabel: 'Example printing',
   details: null,
+  rarityLine: null,
   count: 3,
   excluded: false,
   thumbnailUrl: sampleCardArt('#b8563a', 2),
