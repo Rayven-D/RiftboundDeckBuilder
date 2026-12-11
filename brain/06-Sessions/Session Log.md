@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Silent release (PR #210, merge `d10cd00`)
+- RJ: "Let's just do a silent release. No need to release notes". 13 commits: Tournaments out of the nav, Assets footer link, test data off (H-1182 to H-1184). Hosting deploy succeeded; live check: sidebar Decks · Collection · Wishlist · Friends, footer Privacy notice · What's new · Assets, no Load test data. `origin/dev` kept.
+
 ## 2026-12-10: Nav and footer clean-up, test data off (`loop/board-2026-12-10-nav-cleanup`, parallel builders)
 - RJ asked for Tournaments out of the nav, /styleguide as a footer link "Assets", and no "add test data"; then "Run multiple subsessions and builders at once that can run parallel". Spec H-1182 (+ fixes H-1184), PASS on retry 2: [[Validation H-1182]]. Two builders in parallel worktrees (shell: nav, tabs, Assets link; test data: `testDataEnabled: false` in production), merged cleanly; H-1183 PASS: [[Validation H-1183]] (unit 3302, production build probed at 1440 and 390). Pre-existing e2e failure filed: H-1185 (motion AC 85 at 375, fails on dev too).
 
