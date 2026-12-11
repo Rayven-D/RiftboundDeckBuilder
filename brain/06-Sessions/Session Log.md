@@ -7,6 +7,14 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Nav and footer clean-up, test data off (`loop/board-2026-12-10-nav-cleanup`, parallel builders)
+- RJ asked for Tournaments out of the nav, /styleguide as a footer link "Assets", and no "add test data"; then "Run multiple subsessions and builders at once that can run parallel". Spec H-1182 (+ fixes H-1184), PASS on retry 2: [[Validation H-1182]]. Two builders in parallel worktrees (shell: nav, tabs, Assets link; test data: `testDataEnabled: false` in production), merged cleanly; H-1183 PASS: [[Validation H-1183]] (unit 3302, production build probed at 1440 and 390). Pre-existing e2e failure filed: H-1185 (motion AC 85 at 375, fails on dev too).
+
+## 2026-12-10: Release 2026-12-10 (PR #206, merge `29a740b`)
+- Shipped 442 commits: friends and trades, unique usernames, real Riot card data and images, Add menu, collection export import, bulk tagging, foil and promo marks (not shown). Hosting deploy succeeded; /changelog shows 0.0.4 dated December 10, 2026; `origin/dev` kept.
+- RJ merged #206 before the functions deploy; `firebase deploy --only functions,firestore` ran right after (14 functions updated in us-south1, rules and indexes released). No username migration: RJ (verbatim) "Nah I'll just save them myself so we don't have to do the migration" (only his two accounts; re-saving a name writes its `usernames/` claim).
+- riot.txt retired: RJ (verbatim) "We don't have to do riot.txt anymore since we have the API key".
+
 ## 2026-12-10: Release fixes and prep (`loop/board-2026-12-10-release-fixes`)
 - Release check: tests green on origin/dev; Riot policy audit (PR #204, rows H-1175 to H-1179). RJ (verbatim): "They only give production key to riftbound api" (H-1175 done).
 - H-1180 spec (SPEC-010 0.32.1, SPEC-012 0.1.6, Privacy Notice Draft 0.7), RJ: "Ok I approve all". Built H-1176 (Riot General Policies line), H-1177 (image host in the notice), H-1181 (What's new 0.0.4): PASS. Release dated 2026-12-10 (changelog 0.0.4, notice Last updated); release-state tests moved to the dated state as in #162.

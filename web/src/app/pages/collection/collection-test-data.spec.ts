@@ -136,7 +136,7 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(page(h).querySelector('app-collection-page')).toBeNull();
   });
 
-  it('TEST-001 signed out with the flag off: the sign-in panel and no Load test data', async () => {
+  it('TEST-001 / TEST-080 / AC 32 signed out with the flag off: the sign-in panel and no Load test data', async () => {
     const h = await setup({ signedOut: true, flag: false });
     expect(page(h).textContent).not.toContain(TEST_TEXT.loadButton);
   });
@@ -367,12 +367,12 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(await stores.decks.list()).toEqual([]);
   });
 
-  it('TEST-040 / TEST-041 / AC 13 flag off: no Load test data on an empty collection', async () => {
+  it('TEST-040 / TEST-080 / AC 32 / AC 13 flag off (production): no Load test data on an empty collection', async () => {
     const h = await setup({ flag: false });
     expect(buttonsIn(page(h).querySelector('app-empty-state'))).toEqual(['Add to your collection']);
   });
 
-  it('TEST-041 / AC 13 flag off with test data still present: the banner and Remove test data stay, no Change set', async () => {
+  it('TEST-041 / TEST-081 / AC 33 / AC 13 flag off with test data still present: the banner and Remove test data stay, no Change set', async () => {
     const h = await setup({ flag: false, preload: 'small' });
     expect(buttonsIn(banner(h))).toEqual([TEST_TEXT.removeButton]);
   });

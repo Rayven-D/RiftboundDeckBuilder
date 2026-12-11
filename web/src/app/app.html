@@ -118,7 +118,7 @@
 
   <footer class="site-footer">
     <!-- SYNC-104 (e) / LOG-010 (Brief H-247 F1): one row on the content edges. Above 40rem the Riot legal notice sits
-         on the left and the links on the right (Privacy notice, then What's new; RJ 2026-11-25). At 40rem and below the
+         on the left and the links on the right (Privacy notice, What's new, then Assets; RJ 2026-11-25). At 40rem and below the
          links show above the notice, centred (CSS order only: the DOM and reading order stay legal, then links). -->
     <div class="footer-row">
       <div class="legal-block">
@@ -138,6 +138,9 @@
           <li>
             <a routerLink="/changelog" routerLinkActive="active" ariaCurrentWhenActive="page">What's new</a>
           </li>
+          <li>
+            <a routerLink="/styleguide" routerLinkActive="active" ariaCurrentWhenActive="page">Assets</a>
+          </li>
         </ul>
       </nav>
     </div>
@@ -150,8 +153,7 @@
   <ul>
     @for (item of tabs; track item.path) {
       <li>
-        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
-          [attr.title]="item.path === '/tournaments' ? 'Tournaments' : null">
+        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
           <span class="tab-icon"><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="item.icon" /></span>
           <span class="tab-label">{{ item.label }}</span>
         </a>

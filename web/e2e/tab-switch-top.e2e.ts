@@ -16,7 +16,7 @@ test.beforeEach(async ({ page, context }) => {
   await seedStorage(page, seed);
 });
 
-const TABS = ['decks', 'collection', 'wishlist', 'tournaments'];
+const TABS = ['decks', 'collection', 'wishlist'];
 const tab = (page: Page, name: string) => page.locator(`nav.tab-bar a[href="/${name}"]`);
 const scrollTo = async (page: Page, y: number) => {
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);

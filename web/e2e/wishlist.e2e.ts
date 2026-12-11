@@ -1,6 +1,6 @@
 /**
  * H-728 (SPEC-016 WISH-001…007, 020…034, 080…085; SPEC-010 SYNC-150 (h); Brief H-708 §10): the Wishlist page in a real
- * browser on the Large test set (signed-in look, Firebase blocked). Phone tabs (five, "Events"), desktop tabs, the
+ * browser on the Large test set (signed-in look, Firebase blocked). Phone tabs (four, no Events), desktop tabs, the
  * empty state and Add cards (AC 3, AC 19), the desktop sidebar, the tablet dialog and the phone sheet (AC 14), the
  * details order (AC 15), Remove with Undo (AC 12). No console errors.
  */
@@ -29,7 +29,7 @@ function watchErrors(page: Page): string[] {
 const snack = (page: Page) => page.locator('mat-snack-bar-container').last();
 const tiles = (page: Page) => page.locator('app-wishlist-tile button.tile');
 
-test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; Events opens Tournaments; desktop tabs', async ({ page, context }) => {
+test('AC 1 (WISH-001, 002; SYNC-150 h): H-1183: four equal phone columns (Decks, Collection, Wishlist, Account), none truncated; no Events tab, /tournaments opens by URL; desktop tabs without Tournaments; footer Assets link', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await seedStorage(page, three);
@@ -38,34 +38,38 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): five equal phone tabs, none truncated; E
     await page.goto('/wishlist');
     const bar = page.locator('nav.tab-bar');
     const items = bar.locator('li');
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(4);
     // SYNC-150 v0.25 (H-789): the signed-in account tab has a label too, "Account" with no username.
-    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Events', 'Account']);
-    // Five equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
+    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Account']);
+    // Four equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
     const boxes = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
     for (const w of boxes) expect(Math.abs(w - boxes[0])).toBeLessThan(1);
     // 64 px each on a phone; a desktop browser's classic scrollbar takes 15 px of a 320 px window.
     const room = await bar.locator('ul').evaluate((u) => u.getBoundingClientRect().width);
-    expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 5 - 0.5));
+    expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 4 - 0.5));
     const cut = await bar.locator('.tab-label').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
     expect(cut, `labels truncated at ${width}`).toBe(0);
     // The active Wishlist tab: aria-current; the icon stays outlined (WISH-002).
     await expect(bar.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
   }
-  await page.locator('nav.tab-bar').getByRole('link', { name: 'Events' }).click();
+  await expect(page.locator('nav.tab-bar').getByRole('link', { name: /Events|Tournaments/ })).toHaveCount(0);
+  await page.goto('/tournaments');
   await expect(page).toHaveURL(/\/tournaments$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tournaments');
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/wishlist');
-  // WISH-001 v0.1.12 / AC 1 (H-829, H-832, H-934): Friends sits right after Wishlist in the desktop sidebar; the phone bar keeps five tabs.
-  await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Friends', 'Tournaments']);
+  // WISH-001 v0.1.12 / AC 1 (H-829, H-832, H-934): Friends sits right after Wishlist in the desktop sidebar; the phone bar has three tabs and the account (H-1183).
+  await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Friends']);
   await expect(page.locator('nav.site-nav').getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
+  // SYNC-104 (e) / AC 117: the footer links, in order; Assets opens /styleguide in the same tab
+  await expect(page.locator('footer .footer-links a')).toHaveText(['Privacy notice', "What's new", 'Assets']);
+  await expect(page.locator('footer .footer-links a', { hasText: 'Assets' })).toHaveAttribute('href', '/styleguide');
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other four labels are not cut', async ({ page, context }) => {
+test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other three labels are not cut', async ({ page, context }) => {
   await blockFirebase(context);
   const username = 'A'.repeat(20);
   await seedStorage(page, three);
@@ -78,13 +82,13 @@ test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is e
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/wishlist');
   const bar = page.locator('nav.tab-bar');
-  await expect(bar.locator('li')).toHaveCount(5);
-  const account = bar.locator('li').nth(4);
+  await expect(bar.locator('li')).toHaveCount(4);
+  const account = bar.locator('li').nth(3);
   await expect(account.locator('.tab-label')).toHaveText(username);
   await expect(bar.getByRole('button', { name: `Account: ${username}`, exact: true })).toBeVisible();
   await expect(account.locator('button.account-tab')).toHaveAttribute('aria-label', `Account: ${username}`);
   const cut = await bar.locator('.tab-label').evaluateAll((els) => els.map((e) => e.scrollWidth > e.clientWidth));
-  expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Events, Account').toEqual([false, false, false, false, true]);
+  expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Account').toEqual([false, false, false, true]);
 });
 
 test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty state, then Add cards "Add 1" adds 1 (×1, split overlay), then 2, to an Any entry', async ({ page, context }) => {

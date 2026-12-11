@@ -258,3 +258,13 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-003 [[Collection Import]] | 0.28.1 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed) |
 | SPEC-019 [[Trades]] | 0.1.15 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 **Board run 2026-12-10-1545 (one PR, code):** CSV export import (H-1158, H-1160 to H-1164), then RJ's answers with foil and promo marks per copy (H-1167 to H-1171 spec, H-1168 build). Next: **H-1173, H-1174 (P1, e2e failures already on dev: sort / banded tiles, bulk-tags selection)**, H-1165 and H-1172 (spec the builds' choices), H-1166.
+
+## Moved 2026-12-10 (release after-checks)
+
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app. Every Actions deploy of `main` removes `riot.txt`. |
+- Kept local by RJ (2026-11-26): `brain/Build Matching.md`, `web/public/import/riot.txt`.
+- **riot.txt** stays out of git (RJ 2026-12-01): after every GitHub Actions deploy of `main`, run `firebase deploy --only hosting` locally to restore `/import/riot.txt`.
+
+## Moved 2026-12-10 (migration skipped)
+
+- **Friends and trades:** the username migration in production is still to do (until then existing names are not claimed as unique). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
