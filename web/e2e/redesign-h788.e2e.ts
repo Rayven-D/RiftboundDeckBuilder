@@ -208,14 +208,24 @@ test('OWN-161 / SPEC-005 AC 86 (H-800): below 64rem Missing is one collapsed row
       await expect(toggle).toBeFocused();
       await expect(copy).toBeHidden();
     }
-    // The whole row is the target; under reduced motion nothing animates.
+    // The whole row is the target; under reduced motion nothing animates. H-1220: the height animations of the presses
+    // above (motion on) must have ended first, so only what the click starts is counted. The global reduced-motion
+    // block turns every CSS transition and animation into a 0.01 ms step, which is instant, not motion, and can still
+    // read as running until the next frame; any animation longer than 1 ms counts, whenever it is read.
+    await page.evaluate(() => Promise.all(document.querySelector('app-deck-missing')!.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
     const title2 = (await page.locator('.missing-flow h2').boundingBox())!;
     await page.mouse.click(title2.x + 4, title2.y + title2.height / 2);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(
-      await page.evaluate(() => document.querySelector('app-deck-missing')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length),
-    ).toBe(0);
+      await page.evaluate(() =>
+        document
+          .querySelector('app-deck-missing')!
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime ?? 0) > 1)
+          .map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'script'} on ${(a.effect as KeyframeEffect | null)?.target?.className}`),
+      ),
+    ).toEqual([]);
     await page.emulateMedia({ reducedMotion: null });
     // Left and come back: collapsed.
     await page.reload();

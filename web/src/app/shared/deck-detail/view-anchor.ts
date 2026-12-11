@@ -31,9 +31,11 @@ export function captureAnchor(sections: readonly SectionBox[], line: number, scr
   // Heading still on screen: keep it exactly where it is (check 1: within 4 px).
   if (s.top >= 0 || s.top > line) return { index, offset: s.top, fraction: null };
   // Heading scrolled away above: the same share of the section stays at the reading line, because the two views
-  // differ in height and the heading's old offset could land in another section.
+  // differ in height and the heading's old offset could land in another section. H-1185: the line can sit in the gap
+  // below the section (above the next heading); the share is then over 1 and is kept as it is (OWN-160 (a): the same
+  // share before and after). Capping it at 1 moved the line up to the section's bottom edge (a 5 % miss at 375).
   const height = Math.max(1, s.bottom - s.top);
-  return { index, offset: s.top, fraction: Math.min(1, (line - s.top) / height) };
+  return { index, offset: s.top, fraction: (line - s.top) / height };
 }
 
 /** How far to scroll (px, positive = down) after the switch so the anchor is back in place. */

@@ -89,10 +89,12 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
   it('TRADE-111 / AC 14 a row: the friend, "New trade" or "Counter-offer", a relative time, and "You get b" and "You give a"', async () => {
     const { el } = await render({ open: [fromBea(), counterToBea()] });
     const you = rows(el, 'trades-you')[0];
-    expect(txt(you.querySelector('.name'))).toBe('Bea, New trade, 5 min ago');
+    expect(txt(you.querySelector('.name'))).toBe('Bea, New trade, 5 min ago,');
     expect(txt(you.querySelector('.summary'))).toBe('You get 1, You give 2');
+    // H-1222: no hidden separator is a direct child of .name (it would be a flex item and push the time off the right edge).
+    expect(you.querySelectorAll('.name > .sr-zero').length).toBe(0);
     expect(you.querySelector('time')!.getAttribute('datetime')).toBe(new Date(fromBea().updatedAt).toISOString());
-    expect(txt(rows(el, 'trades-friends')[0].querySelector('.name'))).toBe('Bea, Counter-offer, 2 min ago');
+    expect(txt(rows(el, 'trades-friends')[0].querySelector('.name'))).toBe('Bea, Counter-offer, 2 min ago,');
   });
 
   it('TRADE-014a / TRADE-111 a one-sided row: "You give 1", "You get 0", the "Gift" chip and the One-sided tag', async () => {

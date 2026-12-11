@@ -126,6 +126,32 @@ for (const { name, width, height } of WIDTHS) {
       });
     }
 
+    test(`OWN-110 (e), (f) / H-1218: a long main-thread task during a smooth jump to a late section does not end it; it stays current on arrival (${name})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await openDeck(page, width, height);
+      // H-1218 (the race behind the flaky H-791 test): the page is busy for 250 ms once the smooth scroll is under way,
+      // so the 150 ms quiet-moment timer runs before the scroll event of the still-moving page.
+      await page.evaluate(() => {
+        let n = 0;
+        const onScroll = () => {
+          if (++n !== 2) return;
+          removeEventListener('scroll', onScroll);
+          const end = performance.now() + 250;
+          while (performance.now() < end) {
+            // a long task
+          }
+        };
+        addEventListener('scroll', onScroll);
+        document.querySelector<HTMLElement>('.section-nav a[data-zone="sideboard"]')!.click();
+      });
+      await scrollSettled(page);
+      const g = await geometry(page, 'sideboard');
+      expect(g.scrollY).toBeGreaterThanOrEqual(g.maxScroll - 1);
+      expect(g.current).toEqual(['sideboard']);
+    });
+
     test(`OWN-110: aria-current follows a plain page scroll (${name})`, async ({ page }) => {
       await openDeck(page, width, height);
       for (const zone of ZONES) {
