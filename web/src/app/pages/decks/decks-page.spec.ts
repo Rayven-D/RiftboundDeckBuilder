@@ -76,14 +76,15 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     vi.restoreAllMocks();
   });
 
-  it('OWN-008 / DECK-001 no decks: "No decks yet", its line, an Import deck button and a Tournaments link; no floating button', async () => {
+  it('OWN-008 / DECK-001 no decks: "No decks yet", its line, an Import deck button only (no Tournaments link, AC 22); no floating button', async () => {
     const { el, harness } = await setup('/decks');
     expect(text(el.querySelector('app-empty-state h2'))).toBe('No decks yet');
     expect(text(el.querySelector('app-empty-state p'))).toBe('Import a deck list to see which of its cards you own.');
     const button = Array.from(el.querySelectorAll('app-empty-state button')).find((b) => text(b) === 'Import deck') as HTMLButtonElement;
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
-    // OWN-008 / H-189 finding 3: one filled main action; Tournaments is the shared outlined (link) variant.
-    expect(el.querySelector('app-empty-state a[href="/tournaments"]')!.classList).toContain('button--outlined');
+    // OWN-008 / AC 22 (v0.41, H-1193): no link to /tournaments; Import deck is the one filled main action.
+    expect(el.querySelector('app-empty-state a[href="/tournaments"]')).toBeNull();
+    expect(Array.from(el.querySelectorAll('app-empty-state a, app-empty-state button')).map(text)).not.toContain('Tournaments');
     expect(button.classList).not.toContain('button--outlined');
     expect(el.querySelector('app-page-fab')).toBeNull();
     expect(el.querySelector('a[href^="/import"]')).toBeNull();

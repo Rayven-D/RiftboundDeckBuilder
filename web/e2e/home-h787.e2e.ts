@@ -97,7 +97,7 @@ test('HOME-062 / HOME-025 / AC 10: at 1440 the content is at most the app canvas
 test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its action, no horizontal scroll, 44 px actions, readable tiles, no one-word h1 line', async ({ page }) => {
   await openSignedOut(page, PHONE);
   const m = await page.evaluate(() => {
-    const bands = [...document.querySelectorAll<HTMLElement>('app-home-page section.feature')].map((s) => {
+    const bands = [...document.querySelectorAll<HTMLElement>('app-home-page section.feature:not(#winning-decks)')].map((s) => {
       const action = s.querySelector('.feature-actions a')!.getBoundingClientRect();
       const p = s.querySelector(':scope > figure')!.getBoundingClientRect();
       return { panelBelow: p.top >= action.bottom - 1, actionH: Math.round(action.height), panelW: Math.round(p.width) };
@@ -200,17 +200,15 @@ test('HOME-071 / AC 11: scrolling the page changes nothing on Home (no animation
   expect(await state()).toEqual(before);
 });
 
-test('HOME-004 / AC 4: signed out, Open Wishlist lands on /wishlist with its header and the sign-in panel; See winning decks opens Tournaments with no panel', async ({ page }) => {
+test('HOME-004 / AC 4: signed out, Open Wishlist lands on /wishlist with its header and the sign-in panel; the winning decks band has no link (HOME-024)', async ({ page }) => {
   await openSignedOut(page);
   await page.getByRole('link', { name: 'Open Wishlist', exact: true }).click();
   await expect(page).toHaveURL(/\/wishlist$/);
   await expect(page.locator('main h1')).toHaveText('Wishlist');
   await expect(page.locator('app-sign-in-panel')).toBeVisible();
   await page.goto('/');
-  await page.getByRole('link', { name: 'See winning decks', exact: true }).click();
-  await expect(page).toHaveURL(/\/tournaments$/);
-  await expect(page.locator('main h1')).toHaveText('Tournaments');
-  await expect(page.locator('app-sign-in-panel')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'See winning decks' })).toHaveCount(0);
+  await expect(page.locator('#winning-decks a[href]')).toHaveCount(0);
 });
 
 test('HOME-004 / AC 4: signed in (gate open), Open Collection opens Collection at once with no sign-in panel', async ({ page }) => {
@@ -284,4 +282,34 @@ test('HOME-070 / AC 11: with reduced motion, a signed-out first visit shows the 
   console.log('HOME-070 reduced motion', JSON.stringify(m));
   expect(m.running).toBe(0);
   expect(new Set(m.opacities)).toEqual(new Set(['1']));
+});
+
+// SYNC-150 (i) / AC 117 (v0.35, H-1193): no `a[href]` anywhere goes to /tournaments (the route itself still opens by URL).
+test('SYNC-150 (i) / AC 117: no href to /tournaments on Home, the empty Decks page, the sidebar, the phone bar, the account menu or the footer, at 1440 and 390, signed out and in', async ({ page, context }) => {
+  await blockFirebase(context);
+  const noDecks: Seed = { ...seed, entries: Object.fromEntries(Object.entries(seed.entries).filter(([k]) => !k.startsWith('rift.deck.'))) };
+  const hrefs = () => page.evaluate(() => [...document.querySelectorAll('a[href], area[href]')].map((e) => e.getAttribute('href') ?? ''));
+  for (const size of [DESKTOP, { width: 390, height: 844 }]) {
+    for (const signedIn of [false, true]) {
+      await page.setViewportSize(size);
+      if (signedIn) await seedStorage(page, noDecks);
+      else {
+        await page.goto(STATIC_PAGE);
+        await page.evaluate(() => localStorage.clear());
+      }
+      for (const path of ['/', '/decks', '/collection']) {
+        await page.goto(path);
+        await expect(page.locator('footer .footer-links a').first()).toBeVisible();
+        if (signedIn && path === '/decks') await expect(page.getByRole('heading', { name: 'No decks yet' })).toBeVisible();
+        const menu = page.locator('button[aria-haspopup="menu"]').filter({ hasText: /Account|Sign in/i }).first();
+        if (signedIn && (await menu.isVisible())) await menu.click({ timeout: 3000 }).catch(() => undefined);
+        const bad = (await hrefs()).filter((h) => /(^|\/)tournaments(\/|\?|#|$)/.test(h));
+        expect(bad, `${path} ${size.width} ${signedIn ? 'in' : 'out'}`).toEqual([]);
+        await page.keyboard.press('Escape');
+      }
+    }
+  }
+  await page.goto('/tournaments');
+  await expect(page).toHaveURL(/\/tournaments$/);
+  await expect(page.locator('main h1')).toHaveText('Tournaments');
 });

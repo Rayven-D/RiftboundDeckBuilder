@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: One shared Add cards element; no links to Tournaments (`loop/board-2026-12-10-add-cards`, parallel builders)
+- RJ: "i thought we would use the same reusable elemtn for both and for decks too"; answers "1) yes it's good to take thw wishlilst spacing 2) 3 across all 3) tap to add overlay 4) yes"; "if you're searching for any card to add it somewhere, that will look the same no matter where"; then "actually just keep the deck editor the same as it is now". And "let's remove all tournaments page linkage anywhere". Specs H-1190 / H-1192 / H-1199 (+ fixes H-1194, H-1195 to H-1198, H-1202 to H-1204). Builds in parallel worktrees: H-1191 (+ H-1201) shared element in `web/src/app/shared/add-cards/` for Collection's Search for a card, the Wishlist's Add cards and the trade pickers (deck editor untouched); H-1193 removes the Decks empty-state and Home links (route stays). Validation: [[Validation H-1190]], [[Validation H-1192]], [[Validation H-1191]] (unit 3318, e2e, trades emulator suite). The last text fixes (H-1204) were made by the orchestrator after the final check and are not re-validated.
+
+## 2026-12-10: Silent hotfix (PR #213, merge `b66e5cb`)
+- RJ: "lets make it a hotfix with no release version". Shipped the short Riot footer line (H-1186 to H-1189, PR #212). Hosting deploy succeeded; live check: /decks footer shows "Not endorsed by Riot Games." → /privacy#who-we-are (heading at 64 px, below the 57 px header); Home shows the full text. `origin/dev` kept.
+
 ## 2026-12-10: Shorter Riot footer notices (`loop/board-2026-12-10-footer-short`)
 - RJ asked whether the long Riot text must be on every page; told the General Policies ask only "where players can readily see it"; RJ chose "Middle ground". Spec H-1186 (+ H-1188 wording fix), PASS on retry 2: [[Validation H-1186]]. Build H-1187 (+ H-1189 anchor offset under the sticky header), PASS on retry 2: [[Validation H-1187]]. Home keeps both full paragraphs; every other page shows "Not endorsed by Riot Games." linking to /privacy#who-we-are. Unit 3304.
 

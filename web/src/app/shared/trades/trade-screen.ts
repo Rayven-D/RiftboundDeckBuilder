@@ -136,6 +136,7 @@ export const TRADE_TEXT = {
   pickerNone: (whose: string) => `${whose} no cards to trade.`,
   add: 'Add',
   added: (card: string) => `Added ${card}.`,
+  removed: (card: string) => `Removed one ${card}.`,
   onTrade: (n: number) => `On trade: ${n}`,
   close: 'Close',
   changedTag: 'changed',
@@ -233,6 +234,17 @@ export function addCopy(d: TradeDraft, side: Side, cardKey: string, copyKey: str
 export function setCount(d: TradeDraft, side: Side, cardKey: string, copyKey: string, count: number, max: number): TradeDraft {
   const n = Math.max(1, Math.min(Math.trunc(count), Math.max(1, stepMax(max))));
   return { ...d, [side]: d[side].map((l) => (sameKey(l, cardKey, copyKey) ? { ...l, count: n } : l)) };
+}
+
+/**
+ * SPEC-014 SEARCH-069 (e), AC 25i (H-1201; *default, proposed*): the picker's "Remove 1" lowers the line by 1 and
+ * removes it at 0.
+ */
+export function removeCopy(d: TradeDraft, side: Side, cardKey: string, copyKey: string): TradeDraft {
+  const line = d[side].find((l) => sameKey(l, cardKey, copyKey));
+  if (!line) return d;
+  if (line.count <= 1) return removeLine(d, side, cardKey, copyKey);
+  return { ...d, [side]: d[side].map((l) => (l === line ? { ...l, count: l.count - 1 } : l)) };
 }
 
 /** TRADE-013: ✕ removes the line. */

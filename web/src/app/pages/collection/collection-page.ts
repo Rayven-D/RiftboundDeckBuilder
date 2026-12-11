@@ -52,6 +52,7 @@ import {
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
 import { TALL_SHEET_PANEL } from '../../shared/app-dialog';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
@@ -1880,8 +1881,8 @@ export class CollectionPage {
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
     };
     const ref = this.dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, {
-      ...cardDialogConfig(phone, { width: '64rem', maxHeight: '90vh' }),
-      autoFocus: 'input',
+      // SEARCH-067 (a), (d): the shared Add cards shell's size and focus on open (the sheet, not the box, on phones).
+      ...addCardsDialogConfig(phone),
       data,
       ariaLabelledBy: COLLECTION_ADD_TITLE_ID,
       restoreFocus: false,

@@ -107,7 +107,8 @@ const setTheme = (page: Page, theme: 'light' | 'dark') => page.evaluate((t) => d
 /** H-908: the open picker's content doesn't scroll sideways. */
 async function pickerFits(page: Page, open: () => Promise<void>): Promise<void> {
   await open();
-  const content = page.locator('mat-dialog-content').last();
+  // H-1191: the picker is the shared Add cards shell; its scrolling body is .sheet-body.
+  const content = page.locator('mat-dialog-container .sheet-body').last();
   await expect(content).toBeVisible();
   const { sw, cw } = await content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   expect(sw).toBeLessThanOrEqual(cw);
@@ -277,8 +278,23 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   await b.getByRole('button', { name: `Add ${A.name}'s cards` }).click();
   const picker = b.getByRole('dialog');
   await picker.getByRole('searchbox').fill(ASKED.name);
-  await picker.getByRole('button', { name: new RegExp(`${ASKED.name} \\(${ASKED.copy}`) }).click();
-  await picker.getByRole('button', { name: 'Close' }).click();
+  const askAdd = picker.getByRole('button', { name: new RegExp(`^Add ${ASKED.name} \\(${ASKED.copy}`) });
+  const askRemove = picker.getByRole('button', { name: new RegExp(`^Remove 1 ${ASKED.name} \\(${ASKED.copy}`) });
+  const receiving = b.locator('.column').nth(1);
+  await expect(askRemove).toHaveCount(0); // SEARCH-069 (e): "Add 1" alone at 0
+  await askAdd.click();
+  // SEARCH-069 (e) / AC 25i (H-1201): at a count of 1 the overlay splits into Add 1 over Remove 1, at 1440 and 390.
+  await expect(askRemove).toHaveCount(1);
+  await expect(receiving.locator('.line .name')).toHaveText(ASKED.name);
+  await b.setViewportSize({ width: 390, height: 844 });
+  await expect(askRemove).toHaveCount(1);
+  await b.setViewportSize({ width: 1440, height: 900 });
+  await askRemove.click({ force: true }); // Remove 1 lowers the trade line; at 0 the line goes and the split closes
+  await expect(receiving.locator('.line')).toHaveCount(0);
+  await expect(askRemove).toHaveCount(0);
+  await askAdd.click();
+  await expect(receiving.locator('.line .name')).toHaveText(ASKED.name);
+  await picker.getByRole('button', { name: 'Close' }).first().click(); // H-1191: the head's Close (the footer has one too)
   await b.getByRole('button', { name: 'Review trade' }).click();
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();

@@ -129,12 +129,26 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(Array.from(container().querySelectorAll<HTMLElement>('li.result')).map((li) => li.dataset['printing'])).toEqual([kaiBase, kaiAlt]);
   });
 
-  it('SEARCH-065 (c) / AC 23c: the groups are Domain, Type, Set and Variant on the main row; More holds only Include rules text; no sort control', async () => {
+  it('SEARCH-065 (c) / AC 23c (v0.6): the groups are Domain, Type, Set and Variant on the main row; More holds only Include rules text; the sort offers Name (selected) and Set & number', async () => {
     await open(fake().data);
     const buttons = Array.from(container().querySelectorAll<HTMLElement>('.row--groups .filter-button')).map((b) => text(b));
     expect(buttons).toEqual(['Domain', 'Type', 'Set', 'Variant', 'More']);
     expect(HOST_GROUPS['collection-add']).toEqual(['domain', 'cat', 'set', 'variant']);
-    expect(container().querySelector('.sort-select, .sort-button')).toBeNull();
+    expect(container().querySelector('.sort-select')).not.toBeNull();
+    expect(text(container().querySelector('.sort-select'))).toBe('Name');
+    expect(container().querySelector('app-card-search')!.querySelector('.sort-label')).not.toBeNull();
+  });
+
+  it('SEARCH-065 (c) v0.6 / AC 25e: Set & number lists OGN-007 before OGN-007a before OGN-012; Name keeps name, then printing order', async () => {
+    const { ref } = await open(fake().data);
+    (ref.componentInstance as unknown as { sort: { set(v: string): void } }).sort.set('set');
+    await settle();
+    const order = () => Array.from(container().querySelectorAll<HTMLElement>('li.result')).map((li) => li.dataset['printing']);
+    const ogn = order().filter((id) => id === kaiBase || id === kaiAlt || id === ion);
+    expect(ogn).toEqual([kaiBase, kaiAlt, ion]);
+    (ref.componentInstance as unknown as { sort: { set(v: string): void } }).sort.set('name');
+    await settle();
+    expect(order().filter((id) => id === kaiBase || id === kaiAlt || id === ion)).toEqual([ion, kaiBase, kaiAlt]);
   });
 
   it('SEARCH-065 (d) / AC 23d: "Add 1" builds the list: ×1 and the split overlay, the footer "1 copy of 1 card" and "Add 1 copy"; ×3; a second printing; Remove 1; nothing is committed', async () => {
