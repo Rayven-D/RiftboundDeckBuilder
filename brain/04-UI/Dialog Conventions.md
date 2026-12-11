@@ -1,6 +1,6 @@
 ---
 tags: [ui, dialogs, conventions]
-updated: 2026-12-04 (Redesign B: title weight 700, 20 px corners, scrim exit; item 9)
+updated: 2026-12-10 (H-1191: the shared Add cards element in What uses what)
 status: built, conventions *default, proposed*
 ---
 # Dialog Conventions
@@ -50,6 +50,7 @@ shell's Material title and content for its drag zones, so nothing changed there.
 - **DialogShell:** Sign in, Finish signing in, Sign out (`stackActions` while the unsynced warning shows), Delete
   account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, New / Edit folder, Move,
   Delete copies (no title: named by its question), the import Replace / Undo confirmation with its removal step.
+- **Add cards element** ([[Card Search and Filters]] SEARCH-066 to SEARCH-069, H-1191): one shell, body and tile frame in `web/src/app/shared/add-cards/` for the Wishlist's Add cards, Collection's Search for a card (with its list footer) and the two trade pickers (Add your cards, Add `<friend>`'s cards); the deck editor keeps its own search (RJ). A card-sheet-family dialog (Back, swipe), so not `DialogShell`; what differs per host is SPEC-014's host table.
 - **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor
   sheets, card filters, place rail: own layout and Back handling, per the brief); the phone Deck filters dialog
   (a tall sheet of the shared height, OWN-163, with a sticky footer, own head); the two import dialogs (`ImportDialog`, Import deck and Add to your collection: both tall sheets (OWN-163) on phones; Import deck with no handle and no swipe-to-close, *default, proposed*; Add to your collection with the handle and swipe since H-1139, RJ 2026-12-10, and with pinned

@@ -173,7 +173,7 @@ async function pick(page: Page, button: string, card: { name: string; copy: stri
   const picker = page.getByRole('dialog');
   await picker.getByRole('searchbox').fill(card.name);
   await picker.getByRole('button', { name: new RegExp(`${card.name} \\(${card.copy}`) }).first().click();
-  await picker.getByRole('button', { name: 'Close' }).click();
+  await picker.getByRole('button', { name: 'Close' }).first().click(); // H-1191: the head's Close (the footer has one too)
   await expect(page.getByRole('dialog')).toBeHidden();
 }
 

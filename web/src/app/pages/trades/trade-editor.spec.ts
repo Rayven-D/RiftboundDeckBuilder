@@ -38,13 +38,13 @@ async function addFromPicker(t: TradeTest, col: 0 | 1, name: string): Promise<vo
   (columns(t)[col].querySelector('.add-cards') as HTMLElement).click();
   await settle(t.h);
   const result = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === name)!;
-  (result.querySelector('.add') as HTMLElement).click();
+  (result.querySelector('.half--add') as HTMLElement).click();
   await settle(t.h);
   await closePicker(t);
 }
 
 async function closePicker(t: TradeTest): Promise<void> {
-  (Array.from(overlay()!.querySelectorAll<HTMLElement>('app-trade-picker button')).find((b) => txt(b) === 'Close') as HTMLElement).click();
+  overlay()!.querySelector<HTMLElement>('app-trade-picker .close-button')!.click();
   await settle(t.h);
 }
 
@@ -239,7 +239,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     const ion = mine.find((r) => txt(r.querySelector('.name')) === ION)!;
     expect(txt(ion.querySelector('.line'))).toBe('OGN-012 · 4 of 5 can be sent · 1 in locked decks');
     const lone = mine.find((r) => txt(r.querySelector('.name')) === 'Lone Card')!;
-    const add = lone.querySelector('.add')!;
+    const add = lone.querySelector('.half--add')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
     expect(txt(overlay()!.querySelector(`#${add.getAttribute('aria-describedby')}`))).toBe('All 1 are in locked decks.');
     (add as HTMLElement).click();
@@ -259,7 +259,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     (columns(t)[0].querySelector('.add-cards') as HTMLElement).click();
     await settle(t.h);
     const ion = () => Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === ION)!;
-    (ion().querySelector('.add') as HTMLElement).click();
+    (ion().querySelector('.half--add') as HTMLElement).click();
     await settle(t.h);
     expect(overlay()!.querySelector('app-trade-picker')).not.toBeNull();
     expect(txt(overlay()!.querySelector('app-trade-picker [role="status"]'))).toBe('Added Ion Arc.');

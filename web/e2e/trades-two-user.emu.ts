@@ -107,7 +107,8 @@ const setTheme = (page: Page, theme: 'light' | 'dark') => page.evaluate((t) => d
 /** H-908: the open picker's content doesn't scroll sideways. */
 async function pickerFits(page: Page, open: () => Promise<void>): Promise<void> {
   await open();
-  const content = page.locator('mat-dialog-content').last();
+  // H-1191: the picker is the shared Add cards shell; its scrolling body is .sheet-body.
+  const content = page.locator('mat-dialog-container .sheet-body').last();
   await expect(content).toBeVisible();
   const { sw, cw } = await content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   expect(sw).toBeLessThanOrEqual(cw);
@@ -278,7 +279,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   const picker = b.getByRole('dialog');
   await picker.getByRole('searchbox').fill(ASKED.name);
   await picker.getByRole('button', { name: new RegExp(`${ASKED.name} \\(${ASKED.copy}`) }).click();
-  await picker.getByRole('button', { name: 'Close' }).click();
+  await picker.getByRole('button', { name: 'Close' }).first().click(); // H-1191: the head's Close (the footer has one too)
   await b.getByRole('button', { name: 'Review trade' }).click();
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();

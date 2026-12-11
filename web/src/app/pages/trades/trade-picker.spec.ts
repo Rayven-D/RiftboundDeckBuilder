@@ -43,7 +43,7 @@ async function type(t: TradeTest, text: string): Promise<void> {
 
 /** Closes the picker (a test that leaves it open would have its buttons outlive the test's injector). */
 async function close(t: TradeTest): Promise<void> {
-  (Array.from(picker().querySelectorAll<HTMLElement>('button')).find((b) => txt(b) === 'Close') as HTMLElement).click();
+  picker().querySelector<HTMLElement>('.close-button')!.click();
   await settle(t.h);
 }
 
@@ -79,7 +79,7 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     expect(resultNames()).toEqual(['Lone Card']);
     const lone = results()[0];
     expect(txt(lone.querySelector('.line'))).toBe('LON-001 · 0 of 1 can be sent · 1 in locked decks');
-    const add = lone.querySelector('.add')!;
+    const add = lone.querySelector('.half--add')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
     const why = picker().querySelector(`#${add.getAttribute('aria-describedby')}`)!;
     expect(txt(why)).toBe('All 1 are in locked decks.');
@@ -95,7 +95,7 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     await tick(t, 'set', 'Sample Grounds (SGP)');
     expect(resultNames()).toEqual(['Storm Caller']);
     expect(txt(results()[0].querySelector('.line'))).toBe('SGP-007 · Bea can send 1 · 2 in locked decks');
-    expect(results()[0].querySelector('.add')!.getAttribute('aria-disabled')).toBeNull();
+    expect(results()[0].querySelector('.half--add')!.getAttribute('aria-disabled')).toBeNull();
     await close(t);
   });
 
@@ -119,7 +119,7 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     await openPicker(t, 0);
     await type(t, 'ion');
     expect(resultNames()).toEqual(['Ion Arc']);
-    (results()[0].querySelector('.add') as HTMLElement).click();
+    (results()[0].querySelector('.half--add') as HTMLElement).click();
     await settle(t.h);
     expect(overlay()!.querySelector('app-trade-picker')).not.toBeNull();
     expect(txt(picker().querySelector('.pick-status'))).toBe('Added Ion Arc.');

@@ -1,0 +1,222 @@
+// SPEC-014 SEARCH-069 (H-1191): the result tile of the shared Add cards element (Wishlist, Collection, trade pickers). Numbers *default, proposed*
+// (Open question 18). The overlay is the Wishlist's (Note H-977 §1, §2, §5; WISH-025 v0.2.4), shared with Collection.
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.face {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-md);
+}
+
+// The ×N count sits above the overlay and never takes a tap.
+.badge-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.line {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.line--strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+// ---- the shared overlay (Wishlist, Collection). Hover pointer: shows on hover and on keyboard focus. Touch (WISH-025
+// v0.2.4, RJ "Stay hidden until a card is tapped"): shows on the tapped card and on keyboard focus; hidden it takes no
+// tap, so the first tap only reveals. Opacity only: the buttons stay in the tab order and screen readers reach them.
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+
+  @media (hover: hover) {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+
+    :host(:hover) &,
+    :host(:focus-within) & {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: none) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-out);
+
+    :host(.add-cards-tile--revealed) &,
+    :host(:focus-within) & {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+}
+
+.half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  // A flex column, so the label sits where its box says (a button centres its content otherwise).
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--lock-scrim);
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-out);
+
+  &:hover:not([aria-disabled='true']) {
+    background: rgb(0 0 0 / 82%);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -6px;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    .label {
+      opacity: 0.6;
+    }
+  }
+}
+
+// Single state: the whole card adds, with the label in the top half (where "Add 1" stays after the split).
+.half--add {
+  top: 0;
+  height: 100%;
+
+  .label {
+    height: 50%;
+  }
+
+  :host(.add-cards-tile--split) & {
+    height: 50%;
+
+    .label {
+      height: 100%;
+    }
+  }
+}
+
+.half--remove {
+  bottom: 0;
+  height: 50%;
+  border-top: 1px solid rgb(255 255 255 / 40%);
+
+  .label {
+    height: 100%;
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+}
+
+.label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+
+  app-icon {
+    font-size: 20px;
+  }
+}
+
+// SEARCH-069 (c) (H-1056 (17)): the limit help sits on the art's bottom edge, so it never makes its grid row taller.
+// Under the overlay's scrim it would double up, so it hides while the overlay shows (aria-describedby still points here).
+.help {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--lock-scrim);
+  color: #fff;
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+
+  app-icon {
+    margin-right: 2px;
+    font-size: 14px;
+    vertical-align: -2px;
+  }
+
+  @media (hover: hover) {
+    :host(:hover) &,
+    :host(:focus-within) & {
+      opacity: 0;
+    }
+  }
+
+  @media (hover: none) {
+    :host(.add-cards-tile--revealed) &,
+    :host(:focus-within) & {
+      opacity: 0;
+    }
+  }
+
+  @media (forced-colors: active) {
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+@media (forced-colors: active) {
+  .half {
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .half--remove {
+    border-top-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .help,
+  .half,
+  .half--remove .label {
+    transition: none;
+    animation: none;
+  }
+}
