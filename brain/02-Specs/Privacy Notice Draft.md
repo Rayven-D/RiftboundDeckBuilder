@@ -1,11 +1,11 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.6.1
-status: review   # 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
-spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.28)"
+version: 0.7
+status: approved   # 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.32.1)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177
 as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
@@ -16,6 +16,7 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.7 (2026-12-10, H-1180; approved by RJ 2026-12-10, chat, verbatim: "Ok I approve all", asked about the image-host sentence, the narrowed "no other party" sentence, Riot's General Policies boilerplate in the footer and notice, the 0.0.4 What's new entry and the release date 2026-12-10; SYNC-174 (e)):** the card-image host and Riot's General Policies line ([[Riot Policy Compliance 2026-12-10]] fact 2). The blocks are in **"Proposed 0.7 changes"** below (the heading is kept so links still work), approved as written (the wordings are the spec-writer's text); the builder (H-1176, H-1177) swaps the sentences in. "Last updated" stays `[set on release: date dev → main ships friends]`.
 - **Approved by RJ (2026-12-06):** "All defaults good", confirmed by selecting "Privacy notice 0.6.1". The text of 0.6 and 0.6.1 is approved as written; no wording was changed, so the version stays 0.6.1. Not yet in the built notice (builder item H-891).
 - **0.6.1 (2026-12-06, H-887; approved by RJ 2026-12-06 with the rest of 0.6):** the proposed "How long we keep it" block gains
   one sentence: a finished trade stays in both histories for one year, and after an account is deleted the other person
@@ -69,8 +70,9 @@ as_of: 2026-12-04
 |---|---|
 | Text approved by RJ | **approved 2026-11-25** (version 0.4; RJ in chat: "yes, mark the privacy notice approved"; recorded by the orchestrator at his request, H-182) |
 | **0.6 friends text (H-829)** | **approved by RJ 2026-12-06** (0.6 and 0.6.1: "All defaults good", confirmed by selecting "Privacy notice 0.6.1"); the built notice does not carry it yet (builder item H-891). No build that lets users send friend requests, view friends or trade goes to production before RJ approves it and the built notice carries it (SPEC-010 SYNC-174). No script checks this approval: `check:privacy-release` only fails while `[set on release` is in the built notice file, and the build check only fails on `[RJ` or `[builder` |
+| **0.7 text (H-1180)** | **approved by RJ 2026-12-10** ("Ok I approve all"): the `map.rgpub.io` sentence in "Who receives it", the narrower closing sentence in "Do Not Track and Global Privacy Control", and Riot's General Policies line in "Who we are" (and the footer). The gate of SPEC-010 SYNC-174 (e) is passed; the built notice still carries the release-date placeholder until the release step; no script checks the approval |
 | RJ-supplied blanks | **none left** (H-182 answers applied, 0.3); the page text has no image-host blank either (H-208): that line is added only if a build loads card images from a third-party host (SYNC-103 item 9, release condition below) |
-| Card-image host line | **not in the text; a manual release step, no automated check** (AC 70, SYNC-103 item 9). If any card image is loaded from a host other than Rift Builder's own hosting, the notice must name that host (see "Not in this text on purpose") and RJ re-approves before that build ships; the source is undecided until H-020 |
+| Card-image host line | **0.7 (H-1180): proposed in "Proposed 0.7 changes", names `map.rgpub.io`, approved by RJ 2026-12-10; still a manual release step, no automated check (AC 70).** Before 0.7: **not in the text; a manual release step, no automated check** (AC 70, SYNC-103 item 9). If any card image is loaded from a host other than Rift Builder's own hosting, the notice must name that host (see "Not in this text on purpose") and RJ re-approves before that build ships; the source is undecided until H-020 |
 | Release-day date | `[set on release: date dev → main ships sign-in]` stays until the release step replaces it with the real date (effective and last-updated) |
 | Built page matches this text | yes: `/privacy` built in H-180, text updated to 0.4 in H-250 (AC 66 checks pass) |
 
@@ -260,11 +262,23 @@ friend's trade history after one of you deletes the account; if it does, "How lo
 **v0.6.1 (H-887):** checked against [[Trades]] 0.1.5: it does stay (TRADE-131, anonymised, until TRADE-057's 365 days), so
 "How long we keep it" above now has that sentence ([[Accounts and Sync]] SYNC-174 (a) v0.28).
 
+## Proposed 0.7 changes (H-1180; heading kept for links; approved by RJ 2026-12-10, "Ok I approve all")
+Each block replaces or adds to the named section. No Google product is named. The footer carries the same General Policies line (SPEC-010 SYNC-104 (e)).
+
+**Who we are**, add after the last sentence (Riot's General Policies line, from https://developer.riotgames.com/policies/general, read 2026-12-10, with `Rift Builder` for "[Your product]"):
+Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+**Who receives it**, add before the closing sentence "No one else receives it, and no one buys it.":
+Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does.
+
+**Do Not Track and Global Privacy Control**, replace the last sentence ("No other party tracks you on this site through us."):
+No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").
+
 ## Sign-in dialog age line (SYNC-104 f)
 "For ages 16 and over." and the link "Privacy notice" under the form.
 
 ## Not in this text on purpose
-- A line naming the card-image host (H-208). The image source is undecided until H-020, and
+- ~~A line naming the card-image host (H-208).~~ **Superseded in 0.7 (H-1180): the host is `map.rgpub.io` and the line is in "Proposed 0.7 changes" (approved).** The original reasoning, kept: the image source was undecided until H-020, and
   [[Card Data & Images]] only says images are hotlinked from Riot's CDN for prototyping, with no final choice. If a
   build loads card images from a host other than Rift Builder's own hosting, add a sentence to "Who receives it" before
   that build ships, naming the real host and saying that when your browser fetches the pictures that host sees your IP

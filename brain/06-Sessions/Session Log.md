@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-10: Release fixes and prep (`loop/board-2026-12-10-release-fixes`)
+- Release check: tests green on origin/dev; Riot policy audit (PR #204, rows H-1175 to H-1179). RJ (verbatim): "They only give production key to riftbound api" (H-1175 done).
+- H-1180 spec (SPEC-010 0.32.1, SPEC-012 0.1.6, Privacy Notice Draft 0.7), RJ: "Ok I approve all". Built H-1176 (Riot General Policies line), H-1177 (image host in the notice), H-1181 (What's new 0.0.4): PASS. Release dated 2026-12-10 (changelog 0.0.4, notice Last updated); release-state tests moved to the dated state as in #162.
+
 ## 2026-12-10: Board run 2026-12-10-1824 (one PR, code; `loop/board-2026-12-10-1824`)
 - H-1173 (stale band e2e tests, SPEC-007 v0.31), H-1174 (bulk-tags test race), H-1166 (duplicate `import-format-hint` in Import deck): PASS [[Validation H-1166 H-1173 H-1174]]; full e2e 284 pass, unit 3298.
 - H-1165, H-1172: the H-1163 / H-1168 builds' seven choices written into SPEC-003 0.29 Open question (15) and SPEC-019 0.1.16 Open question 20 (e), (f), all *default, proposed*: PASS [[Validation H-1165 H-1172]].

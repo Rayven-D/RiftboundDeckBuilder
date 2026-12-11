@@ -395,8 +395,13 @@
 }
 
 /* Riot's required notice: wording kept exactly as Riot gives it, set small and muted. */
-.legal {
+.legal-block {
   flex: 1 1 auto;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.legal {
   margin: 0;
   font-size: var(--font-size-xs);
   line-height: 1.4;

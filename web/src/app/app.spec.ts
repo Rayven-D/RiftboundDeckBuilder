@@ -201,7 +201,7 @@ describe('App', () => {
     expect(link.tabIndex).toBe(0);
     // v0.17.0 / Brief H-247 F1: the links share the legal line's row, after it in the DOM (reading order legal → links)
     const row = link.closest('.footer-row')!;
-    expect(row.querySelector(':scope > .legal + nav.footer-links')).not.toBeNull();
+    expect(row.querySelector(':scope > .legal-block + nav.footer-links')).not.toBeNull();
     expect(footer.querySelector('.legal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       `Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.`,
     );
@@ -247,14 +247,27 @@ describe('App', () => {
     expect(Array.from(footer.children).map((c) => c.className)).toEqual(['footer-row']);
     const row = footer.querySelector('.footer-row')!;
     expect(Array.from(row.children).map((c) => c.tagName.toLowerCase() + '.' + c.className)).toEqual([
-      'p.legal',
+      'div.legal-block',
       'nav.footer-links',
     ]);
     // the rendered legal wording is byte-identical to before H-247 (Riot's required notice; Angular collapses the
     // template's line break and indent to one space, so the surrounding spaces are part of the rendered text)
+    expect(row.querySelector('.legal-block')!.children).toHaveLength(2);
     expect(row.querySelector('.legal')!.textContent).toBe(
       ` Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. `,
     );
+  });
+
+  it('SYNC-104 (e) / AC 116 / H-1176 the footer shows Riot General Policies line under the Legal Jibber Jabber line, verbatim, in the same style', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('footer .legal'));
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toContain('"Legal Jibber Jabber"');
+    expect(lines[1].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`,
+    );
+    expect(lines[0].parentElement).toBe(lines[1].parentElement);
   });
 
   it('should show the Legal Jibber Jabber notice in the footer', async () => {

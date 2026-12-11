@@ -83,14 +83,20 @@ describe('SPEC-012 ChangelogPage', () => {
     expect(text(el.querySelector('h2'))).toBe('<b>Bold</b>');
   });
 
-  it('LOG-050 / LOG-020 / AC 6 with the shipped file the entries are 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026), 5 bullets each', async () => {
+  it('LOG-055 / LOG-050 / LOG-020 / AC 6 / AC 11 with the shipped file the entries are 0.0.4 (December 10, 2026), 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026)', async () => {
     const el = await render();
     const all = el.querySelectorAll('ol.entries > li');
-    expect(all).toHaveLength(3);
-    expect(text(all[0].querySelector('h2'))).toBe('Build and edit your decks');
+    expect(all).toHaveLength(4);
+    expect(text(all[0].querySelector('h2'))).toBe('Friends, trades and real cards');
+    expect(text(all[0].querySelector('.meta'))).toContain('Version 0.0.4');
     expect(text(all[0].querySelector('.meta'))).not.toContain('Coming soon');
-    expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-01');
-    const items = [all[1], all[2]];
+    expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-10');
+    expect(all[0].querySelectorAll('ul > li')).toHaveLength(5);
+    expect(text(all[1].querySelector('h2'))).toBe('Build and edit your decks');
+    expect(text(all[1].querySelector('.meta'))).toContain('Version 0.0.3');
+    expect(text(all[1].querySelector('.meta'))).not.toContain('Coming soon');
+    expect(all[1].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-01');
+    const items = [all[2], all[3]];
     expect(text(items[0].querySelector('h2'))).toBe('Decks are here');
     expect(text(items[0].querySelector('.meta'))).toContain('Version 0.0.2');
     expect(items[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-11-26');
@@ -107,7 +113,7 @@ describe('SPEC-012 ChangelogPage', () => {
   });
 
   it('LOG-052 / AC 6 before release (the shipped 0.0.1 with a null date) the same entry shows "Coming soon" and no <time>', async () => {
-    const el = await render([{ ...CHANGELOG_JSON[2], date: null }]);
+    const el = await render([{ ...CHANGELOG_JSON[3], date: null }]);
     const items = el.querySelectorAll('ol.entries > li');
     expect(items).toHaveLength(1);
     expect(text(items[0].querySelector('h2'))).toBe('Accounts are here');
