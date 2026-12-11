@@ -52,13 +52,21 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}` });
 }
 
-/** Select mode on, the first two tiles selected; returns their entry ids (the tag targets). */
+/**
+ * Select mode on, the first two tiles selected; returns their entry ids (the tag targets). H-1174: each step waits on the
+ * app's state (the tiles are checkboxes, each press checks its tile, the count line says 2), not on timing.
+ */
 async function selectTwo(page: Page, phone = false): Promise<string[]> {
   await page.getByRole('button', { name: phone ? 'Select cards' : 'Select', exact: true }).click();
   const tiles = page.locator('[data-entry]');
   const entries = [(await tiles.nth(0).getAttribute('data-entry'))!, (await tiles.nth(1).getAttribute('data-entry'))!];
-  await page.locator('app-collection-tile button.tile').nth(0).click();
-  await page.locator('app-collection-tile button.tile').nth(1).click();
+  for (const [i, entry] of entries.entries()) {
+    const tile = page.locator(`app-collection-tile button.tile[data-entry="${entry}"]`);
+    await expect(tile).toHaveAttribute('aria-checked', 'false');
+    await tile.click();
+    await expect(tile).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.selection-count')).toHaveText(new RegExp(`^${i + 1} (cards? )?selected`));
+  }
   return entries;
 }
 
@@ -80,8 +88,8 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   const entries = await selectTwo(page);
+  await expect(page.locator('.selection-count')).toHaveText(/^2 cards selected · \d+ copies$/);
   const count = (await page.locator('.selection-count').textContent())!.trim();
-  expect(count).toMatch(/^2 cards selected · \d+ copies$/);
   const copies = /· (\d+) copies/.exec(count)![1];
   await expect(tagsAction).not.toHaveAttribute('aria-disabled', 'true');
   await tagsAction.click();
@@ -137,6 +145,8 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await expect(combo).toBeFocused();
   await page.keyboard.type('x');
   await page.keyboard.press('Enter');
+  // H-1174: Tab only once the pick's chip (and its Clear tag button) is in the dialog.
+  await expect(dialog.locator('.chip-label')).toHaveText('x');
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Clear tag' })).toBeFocused();
   await page.keyboard.press('Tab');

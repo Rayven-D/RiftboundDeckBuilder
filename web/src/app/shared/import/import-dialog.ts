@@ -413,8 +413,8 @@ export function hasFiles(event: DragEvent): boolean {
             (dragover)="onDragOver($event)"
             (drop)="onDrop($event)"
             [placeholder]="placeholder"
-            aria-describedby="import-format-hint"
           ></textarea>
+          <!-- H-1166: matInput adds the mat-hint's id to aria-describedby itself; a static one listed it twice. -->
           <mat-hint id="import-format-hint"
             >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
             is optional: "3 Lightning Rush VEN 156/166".</mat-hint
