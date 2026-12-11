@@ -1,28 +1,17 @@
 import { Component, DestroyRef, ElementRef, Injector, OnDestroy, afterNextRender, computed, inject, signal } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { CardSheet } from '../card-sheet/card-sheet';
-import { CardArt } from '../deck/card-art';
-import { CountBadge } from '../collection/count-badge';
 import { TapReveal } from '../wishlist/tap-reveal';
 import { printingCode } from '../collection/collection-view';
+import { makePrintingComparator } from '../collection/printing-sort';
 import { confirmDialog } from '../dialog/confirm-dialog';
-import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
-import { CardSearchBar } from '../search/card-search-bar';
-import {
-  CardFilters,
-  CardSearchInput,
-  NO_MATCH_FILTERS,
-  buildGroups,
-  cardCountLine,
-  emptyFilters,
-  hasFilters,
-  hasNoMatchFilters,
-  matchItems,
-  printingItems,
-} from '../search/card-search';
+import { AddCardsBody, AddCardsResultDef } from '../add-cards/add-cards-body';
+import { AddCardsShell } from '../add-cards/add-cards-shell';
+import { AddCardsLine, AddCardsTile } from '../add-cards/add-cards-tile';
+import { CardFilters, CardSearchInput, buildGroups, cardCountLine, emptyFilters, hasFilters, matchItems, printingItems } from '../search/card-search';
 import {
   ADD_LIST_TEXT,
   AddList,
@@ -54,7 +43,6 @@ export interface CollectionAddDialogData {
 export type CollectionAddResult = 'committed';
 
 export const COLLECTION_ADD_TITLE_ID = 'collection-add-title';
-const PAGE = 60;
 /** Rapid taps speak only the latest count (as Note H-977 §4). */
 const STATUS_COALESCE_MS = 300;
 
@@ -68,6 +56,8 @@ interface Result {
   readonly count: number;
   readonly owned: number;
   readonly atMax: boolean;
+  /** SEARCH-065 (b), (f): the printing label, then "You own <n>" (text colour, weight 600) from 1. */
+  readonly lines: readonly AddCardsLine[];
 }
 
 interface Row {
@@ -83,28 +73,19 @@ interface Row {
  * SPEC-014 SEARCH-065 (H-1106; RJ 2026-12-09: "Search for a card, which pulls up the same dialog llto add a card to
  * wishlist"; "Per printing"; "Build a list first"): the Collection Add menu's search. The Wishlist's Add cards dialog
  * (WISH-021 to WISH-025: the dialog / phone sheet, the "Add 1" / "Remove 1" overlay over the card face, the ×N count middle
- * right from 1 (WISH-024), on touch the overlay hidden until a card is tapped (WISH-025, `TapReveal`), shared styles) over the whole catalog, one result per printing, full colour. Each tap changes a list;
+ * right from 1 (WISH-024), on touch the overlay hidden until a card is tapped (WISH-025, `TapReveal`)) over the whole catalog, one
+ * result per printing, full colour. The shell (with the list footer), body and tile frame are the shared Add cards element
+ * (SEARCH-066 to SEARCH-069, H-1191); the sort is Name or Set & number (SEARCH-065 (c) v0.6). Each tap changes a list;
  * nothing is written until **Add `<c>` copies**, which commits the list through the import commit as an Add (SPEC-003
  * IMP-082 (c)): no review, no Replace, the IMP-081 fill step inside this dialog, notice and Undo. Closing a non-empty
  * list asks "Discard your list?" (SEARCH-065 (e)). Everything beyond RJ's three answers is *default, proposed*.
  */
 @Component({
   selector: 'app-collection-add-dialog',
-  imports: [CardSearchBar, CardArt, CountBadge, Icon, EmptyState, MatIconButton, MatButton],
+  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, Icon, MatButton],
   host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
-    <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="head-row">
-        <h2 class="title" [id]="titleId">{{ words.title }}</h2>
-        <div class="head-actions">
-          <button matIconButton type="button" class="close-button" aria-label="Close" (click)="closeClicked()">
-            <app-icon name="close" />
-          </button>
-        </div>
-      </div>
-    </div>
-    <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
+    <app-add-cards-shell [heading]="words.title" [headingId]="titleId" [sheet]="sheet" [footer]="true">
       @if (fill(); as f) {
         <!-- SPEC-003 IMP-081 / IMP-082 (c): "Fill your decks?" in place of the list (H-959 brief layout). -->
         <section class="fill-content">
@@ -133,168 +114,135 @@ interface Row {
           }
         </section>
       } @else {
-        <app-card-search
-          [text]="text()"
-          (textChange)="setText($event)"
-          [filters]="filters()"
-          (filtersChange)="setFilters($event)"
+        <app-add-cards-body
+          [(text)]="text"
+          [(filters)]="filters"
+          [(sort)]="sort"
           [groups]="groups()"
           [phone]="data.phone"
           [countMatches]="countMatches()"
           [countText]="countText()"
           countId="collection-add-count"
-        />
-        <p class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>
-        @if (results().length === 0) {
-          @if (noMatchFiltered()) {
-            <app-empty-state [heading]="noMatch">
-              <button type="button" class="button button--outlined" (click)="setFilters(empty())">Clear all</button>
-            </app-empty-state>
-          } @else if (text().trim()) {
-            <app-empty-state [heading]="'No cards match “' + text().trim() + '”.'">
-              <button type="button" class="button" (click)="setText('')">Clear search</button>
-            </app-empty-state>
-          }
+          [results]="results()"
+          [trackKey]="key"
+        >
+          <p addCardsStatus class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>
+          <ng-template appAddCardsResult let-r let-i="index">
+            <li class="result" [class.result--split]="r.count > 0" [class.result--revealed]="reveal.revealed() === r.printingId" [attr.data-printing]="r.printingId">
+              <app-add-cards-tile
+                [name]="r.name"
+                [imageUrl]="r.imageUrl"
+                [landscape]="r.landscape"
+                [lines]="r.lines"
+                [count]="r.count"
+                [addLabel]="'Add 1 ' + r.name + ' ' + r.label + ' to your list'"
+                [removeLabel]="'Remove 1 ' + r.name + ' ' + r.label + ' from your list'"
+                [addKey]="r.printingId"
+                [addDisabled]="r.atMax"
+                [addDescribedBy]="r.atMax ? 'collection-add-help-' + i : null"
+                [help]="r.atMax ? words.atMax : null"
+                [helpId]="'collection-add-help-' + i"
+                [revealed]="reveal.revealed() === r.printingId"
+                (add)="add(r)"
+                (remove)="remove(r, $event)"
+              />
+            </li>
+          </ng-template>
+        </app-add-cards-body>
+      }
+      <div addCardsFoot class="foot-content">
+        @if (fill(); as f) {
+          <div class="actions">
+            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+              {{ fillWords.back }}
+            </button>
+            <span class="grow"></span>
+            <button
+              matButton="outlined"
+              type="button"
+              class="fill-skip"
+              [disabled]="busy()"
+              disabledInteractive
+              (click)="answerFill('skip')"
+            >
+              {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip.add }}
+            </button>
+            <button
+              matButton="filled"
+              type="button"
+              class="fill-accept"
+              [disabled]="busy()"
+              disabledInteractive
+              (click)="answerFill('fill')"
+            >
+              {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill.add }}
+            </button>
+          </div>
         } @else {
-          <ul class="results" aria-describedby="collection-add-count">
-            @for (r of shown(); track r.printingId) {
-              <li class="result" [class.result--split]="r.count > 0" [class.result--revealed]="reveal.revealed() === r.printingId" [attr.data-printing]="r.printingId">
-                <span class="face">
-                  <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
-                  <span class="overlay">
+          @if (listOpen() && rows().length) {
+            <ul class="list" id="collection-add-list" aria-label="Your list">
+              @for (row of rows(); track row.printingId) {
+                <li class="list-row" [attr.data-line]="row.printingId">
+                  <span class="row-text">{{ row.name }} · {{ row.code }} · {{ row.count }}</span>
+                  <span class="steppers">
                     <button
                       type="button"
-                      class="half half--add"
-                      [attr.data-add]="r.printingId"
-                      [attr.aria-label]="'Add 1 ' + r.name + ' ' + r.label + ' to your list'"
-                      [attr.aria-disabled]="r.atMax ? 'true' : null"
-                      [attr.aria-describedby]="r.atMax ? 'collection-add-help-' + $index : null"
-                      (click)="add(r)"
+                      class="icon-button step step--down"
+                      [attr.aria-label]="'Remove 1 ' + row.name + ' ' + row.code"
+                      (click)="stepDown(row)"
                     >
-                      <span class="label"><app-icon [name]="r.atMax ? 'info' : 'add'" />Add 1</span>
+                      <app-icon name="remove" />
                     </button>
-                    @if (r.count > 0) {
-                      <button
-                        type="button"
-                        class="half half--remove"
-                        [attr.aria-label]="'Remove 1 ' + r.name + ' ' + r.label + ' from your list'"
-                        (click)="remove(r, $event)"
-                      >
-                        <span class="label"><app-icon name="remove" />Remove 1</span>
-                      </button>
-                    }
+                    <button
+                      type="button"
+                      class="icon-button step step--up"
+                      [attr.aria-label]="'Add 1 ' + row.name + ' ' + row.code"
+                      [attr.aria-disabled]="row.atMax ? 'true' : null"
+                      [attr.title]="row.atMax ? words.atMax : null"
+                      (click)="stepUp(row)"
+                    >
+                      <app-icon name="add" />
+                    </button>
+                    <button matButton type="button" class="remove-line" (click)="dropLine(row)">{{ words.removeLine }}</button>
                   </span>
-                  <span class="badge-slot"><app-count-badge [count]="r.count" [from]="1" [middle]="true" /></span>
-                </span>
-                <span class="name">{{ r.name }}</span>
-                <span class="printing">{{ r.label }}</span>
-                @if (r.owned > 0) {
-                  <span class="owned">{{ words.owned(r.owned) }}</span>
-                }
-                @if (r.atMax) {
-                  <span class="help" [id]="'collection-add-help-' + $index">{{ words.atMax }}</span>
-                }
-              </li>
-            }
-          </ul>
-          @if (shown().length < results().length) {
-            <button type="button" class="button button--outlined more" (click)="limit.set(limit() + page)">Show more cards</button>
+                </li>
+              }
+            </ul>
           }
+          @if (error(); as err) {
+            <p class="error commit-error" role="alert"><app-icon name="error" />{{ err }}</p>
+          }
+          <div class="actions">
+            <p class="totals">{{ totalsText() }}</p>
+            <button
+              matButton
+              type="button"
+              class="show-list"
+              aria-controls="collection-add-list"
+              [attr.aria-expanded]="listOpen() && rows().length > 0"
+              [disabled]="rows().length === 0"
+              (click)="listOpen.set(!listOpen())"
+            >
+              {{ listOpen() && rows().length ? words.hideList : words.showList }}
+            </button>
+            <span class="grow"></span>
+            <button matButton type="button" class="close-text" (click)="closeClicked()">{{ words.close }}</button>
+            <button
+              matButton="filled"
+              type="button"
+              class="commit"
+              [disabled]="totals().copies === 0 || busy()"
+              disabledInteractive
+              (click)="commit()"
+            >
+              {{ busy() ? words.saving : words.add(totals().copies || 1) }}
+            </button>
+          </div>
         }
-      }
-    </div>
-    <div class="foot">
-      @if (fill(); as f) {
-        <div class="actions">
-          <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
-            {{ fillWords.back }}
-          </button>
-          <span class="grow"></span>
-          <button
-            matButton="outlined"
-            type="button"
-            class="fill-skip"
-            [disabled]="busy()"
-            disabledInteractive
-            (click)="answerFill('skip')"
-          >
-            {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip.add }}
-          </button>
-          <button
-            matButton="filled"
-            type="button"
-            class="fill-accept"
-            [disabled]="busy()"
-            disabledInteractive
-            (click)="answerFill('fill')"
-          >
-            {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill.add }}
-          </button>
-        </div>
-      } @else {
-        @if (listOpen() && rows().length) {
-          <ul class="list" id="collection-add-list" aria-label="Your list">
-            @for (row of rows(); track row.printingId) {
-              <li class="list-row" [attr.data-line]="row.printingId">
-                <span class="row-text">{{ row.name }} · {{ row.code }} · {{ row.count }}</span>
-                <span class="steppers">
-                  <button
-                    type="button"
-                    class="icon-button step step--down"
-                    [attr.aria-label]="'Remove 1 ' + row.name + ' ' + row.code"
-                    (click)="stepDown(row)"
-                  >
-                    <app-icon name="remove" />
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-button step step--up"
-                    [attr.aria-label]="'Add 1 ' + row.name + ' ' + row.code"
-                    [attr.aria-disabled]="row.atMax ? 'true' : null"
-                    [attr.title]="row.atMax ? words.atMax : null"
-                    (click)="stepUp(row)"
-                  >
-                    <app-icon name="add" />
-                  </button>
-                  <button matButton type="button" class="remove-line" (click)="dropLine(row)">{{ words.removeLine }}</button>
-                </span>
-              </li>
-            }
-          </ul>
-        }
-        @if (error(); as err) {
-          <p class="error commit-error" role="alert"><app-icon name="error" />{{ err }}</p>
-        }
-        <div class="actions">
-          <p class="totals">{{ totalsText() }}</p>
-          <button
-            matButton
-            type="button"
-            class="show-list"
-            aria-controls="collection-add-list"
-            [attr.aria-expanded]="listOpen() && rows().length > 0"
-            [disabled]="rows().length === 0"
-            (click)="listOpen.set(!listOpen())"
-          >
-            {{ listOpen() && rows().length ? words.hideList : words.showList }}
-          </button>
-          <span class="grow"></span>
-          <button matButton type="button" class="close-text" (click)="closeClicked()">{{ words.close }}</button>
-          <button
-            matButton="filled"
-            type="button"
-            class="commit"
-            [disabled]="totals().copies === 0 || busy()"
-            disabledInteractive
-            (click)="commit()"
-          >
-            {{ busy() ? words.saving : words.add(totals().copies || 1) }}
-          </button>
-        </div>
-      }
-    </div>
+      </div>
+    </app-add-cards-shell>
   `,
-  styleUrls: ['../wishlist/wishlist-add-dialog.scss', './collection-add-dialog.scss'],
+  styleUrl: './collection-add-dialog.scss',
 })
 export class CollectionAddDialog implements OnDestroy {
   protected readonly data = inject<CollectionAddDialogData>(MAT_DIALOG_DATA);
@@ -305,14 +253,14 @@ export class CollectionAddDialog implements OnDestroy {
   protected readonly words = ADD_LIST_TEXT;
   protected readonly fillWords = FILL_TEXT;
   protected readonly titleId = COLLECTION_ADD_TITLE_ID;
-  protected readonly noMatch = NO_MATCH_FILTERS;
-  protected readonly page = PAGE;
+  protected readonly key = (r: Result) => r.printingId;
   /** SEARCH-065 (e): asked before any close while the list holds copies. */
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close(), {}, () => this.confirmClose());
 
   protected readonly text = signal('');
   protected readonly filters = signal<CardFilters>(emptyFilters());
-  protected readonly limit = signal(PAGE);
+  /** SEARCH-065 (c) v0.6 (H-1190, *default, proposed*): Name (name, then printing order) or Set & number. */
+  protected readonly sort = signal('name');
   protected readonly status = signal('');
   /** SEARCH-065 (d): the list; lives only while the dialog is open. */
   protected readonly list = signal<AddList>([]);
@@ -335,32 +283,40 @@ export class CollectionAddDialog implements OnDestroy {
   };
   protected readonly groups = computed(() => buildGroups(this.input));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
-  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
-  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
-  /** SEARCH-065 (c): no sort; the base set is already in name, then printing order. */
+  private readonly byPrinting = makePrintingComparator(this.data.catalog.sets);
+  /**
+   * SEARCH-065 (c): Name keeps the base set's order (name, then printing order); Set & number sorts by the result's
+   * own printing (`printingSortKey`, CARD-070), then name.
+   */
   private readonly matched = computed(() => {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
-    return this.input.items.filter((it) => ids.has(it.id));
+    const items = this.input.items.filter((it) => ids.has(it.id));
+    if (this.sort() !== 'set') return items;
+    return items.sort((a, b) => this.byPrinting(a.printings[0], b.printings[0]) || a.card.name.localeCompare(b.card.name));
   });
   protected readonly results = computed<Result[]>(() => {
     const list = this.list();
     const cat = this.data.catalog;
     return this.matched().map(({ card, printings }) => {
       const p = printings[0];
+      const label = printingLabel(p);
+      const owned = this.data.ownedCopies(p.printingId);
+      const lines: AddCardsLine[] = [{ text: label, cls: 'printing' }];
+      if (owned > 0) lines.push({ text: ADD_LIST_TEXT.owned(owned), kind: 'strong', cls: 'owned' });
       return {
         printingId: p.printingId,
         cardKey: card.cardKey,
         name: card.name,
-        label: printingLabel(p),
+        label,
         imageUrl: cat.printings[p.printingId]?.art.fullUrl ?? p.art.thumbnailUrl ?? null,
         landscape: card.category === 'battlefield',
         count: listCount(list, p.printingId),
-        owned: this.data.ownedCopies(p.printingId),
+        owned,
         atMax: atLimit(list, p.printingId),
+        lines,
       };
     });
   });
-  protected readonly shown = computed(() => this.results().slice(0, this.limit()));
   protected readonly countText = computed(() =>
     cardCountLine(this.results().length, this.input.items.length, this.filtering() || this.text().trim() !== ''),
   );
@@ -400,20 +356,6 @@ export class CollectionAddDialog implements OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.statusTimer);
-  }
-
-  protected empty(): CardFilters {
-    return emptyFilters();
-  }
-
-  protected setText(t: string): void {
-    this.text.set(t);
-    this.limit.set(PAGE);
-  }
-
-  protected setFilters(f: CardFilters): void {
-    this.filters.set(f);
-    this.limit.set(PAGE);
   }
 
   protected closeClicked(): void {

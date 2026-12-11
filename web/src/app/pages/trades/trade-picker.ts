@@ -2,27 +2,17 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogClose } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { map } from 'rxjs';
 import type { CollectionCatalogView } from '../../core/decks';
-import { PHONE } from '../../shared/card-sheet/card-sheet';
-import { CardArt } from '../../shared/deck/card-art';
-import { DialogShell } from '../../shared/dialog/dialog-shell';
-import { EmptyState } from '../../shared/empty-state';
-import { Icon } from '../../shared/icon';
-import { CardSearchBar } from '../../shared/search/card-search-bar';
-import {
-  NO_MATCH_FILTERS,
-  buildGroups,
-  cardCountLine,
-  emptyFilters,
-  hasFilters,
-  hasNoMatchFilters,
-  matchItems,
-  type CardFilters,
-  type CardSearchInput,
-} from '../../shared/search/card-search';
+import { ADD_CARDS_PAGE, AddCardsBody, AddCardsResultDef } from '../../shared/add-cards/add-cards-body';
+import { AddCardsShell } from '../../shared/add-cards/add-cards-shell';
+import { AddCardsLine, AddCardsTile } from '../../shared/add-cards/add-cards-tile';
+import { CardSheet, PHONE } from '../../shared/card-sheet/card-sheet';
+import { makePrintingComparator } from '../../shared/collection/printing-sort';
+import { buildGroups, cardCountLine, emptyFilters, hasFilters, matchItems, type CardFilters, type CardSearchInput } from '../../shared/search/card-search';
 import { TRADE_TEXT, pickId, pickSearchItems } from '../../shared/trades/trade-screen';
+import { TapReveal } from '../../shared/wishlist/tap-reveal';
 
 /** One printing a picker offers (TRADE-011, TRADE-012). */
 export interface PickRow {
@@ -52,167 +42,103 @@ export interface TradePickerData {
   readonly none: string;
 }
 
-/** Results shown at once; "Show more cards" adds as many again (the Wishlist add mode's page, *default, proposed*). */
-export const PICKER_LIMIT = 60;
+export const TRADE_PICKER_TITLE_ID = 'trade-pick-title';
+
+/** Results shown at once; "Show more cards" adds as many again (the shared Add cards page, SEARCH-068 (d)). */
+export const PICKER_LIMIT = ADD_CARDS_PAGE;
+
 
 /**
  * SPEC-019 TRADE-011 / TRADE-012 (brief H-830 §7.2): "Add your cards" / "Add `<friend>`'s cards". The SPEC-014 search
- * in add mode (`app-card-search`, host `trade`: name search, Domain, Type and Set; Owned is off since everything listed
- * is owned) over the side's results, **per printing**, full colour, with the counts and the locked-deck reason (results
- * are shown, never hidden). **Add** adds one copy and keeps the picker open with a polite "Added `<card>`." status. A
- * dialog on desktop and tablet; `AppDialog` makes it the phone sheet (H-864, replacing H-834's name-only search).
+ * in add mode (host `trade`: name search, Domain, Type and Set; Owned is off since everything listed is owned) over the
+ * side's results, **per printing**, full colour, with the counts and the locked-deck reason (results are shown, never
+ * hidden). Since H-1191 (RJ 2026-12-10: "if you're searching for any card to add it somewhere, that will look the same
+ * no matter where you're searching it from") it is the shared Add cards element (SPEC-014 0.7 SEARCH-066 to SEARCH-069, TRADE-011, TRADE-012 0.1.17): the same
+ * dialog / phone sheet, grid and tile as the Wishlist's Add cards, with the tap-to-add overlay's **Add 1** (no Remove 1:
+ * the trade's own steppers lower a line), the ×N on-trade count, and the locked-deck or limit reason on the art's
+ * bottom edge; the footer keeps its Close. **Add 1** adds one copy and keeps the picker open with a polite "Added `<card>`." status. The Name /
+ * Set & number sort is the shared element's (*default, proposed*).
  */
 @Component({
   selector: 'app-trade-picker',
-  imports: [CardArt, CardSearchBar, DialogShell, EmptyState, Icon, MatButton, MatDialogClose],
+  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, MatButton],
+  host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
-    <app-dialog-shell [title]="data.title">
+    <app-add-cards-shell [heading]="data.title" [headingId]="titleId" [sheet]="sheet" [footer]="true">
       <!-- First in the content, so it is the picker's own status (the search's count line follows). -->
       <p class="visually-hidden pick-status" role="status" aria-live="polite">{{ status() }}</p>
       @if (data.rows().length === 0) {
         <p class="none">{{ data.none }}</p>
       } @else {
-        <app-card-search
-          [text]="text()"
-          (textChange)="text.set($event)"
-          [filters]="filters()"
-          (filtersChange)="filters.set($event)"
+        <app-add-cards-body
+          [(text)]="text"
+          [(filters)]="filters"
+          [(sort)]="sort"
           [groups]="groups()"
           [phone]="phone()"
           [countMatches]="countMatches()"
           [countText]="countText()"
           countId="trade-pick-count"
-        />
-        @if (matches().length === 0) {
-          @if (noMatchFiltered()) {
-            <app-empty-state [heading]="noMatch">
-              <button type="button" class="button button--outlined" (click)="filters.set(empty())">Clear all</button>
-            </app-empty-state>
-          } @else {
-            <app-empty-state [heading]="'No cards match “' + text().trim() + '”.'">
-              <button type="button" class="button" (click)="text.set('')">Clear search</button>
-            </app-empty-state>
-          }
-        } @else {
-          <ul class="results" aria-describedby="trade-pick-count">
-            @for (r of shown(); track r.cardKey + '|' + r.copyKey; let i = $index) {
-              <li class="result">
-                <app-card-art class="art" [name]="r.name" state="full" [fill]="1" [imageUrl]="r.thumb" decorative />
-                <span class="who">
-                  <span class="name">{{ r.name }}</span>
-                  <span class="line">{{ r.printing }} · {{ r.countText }}</span>
-                  @if (r.onTrade > 0) {
-                    <span class="line on-trade">{{ words.onTrade(r.onTrade) }}</span>
-                  }
-                  @if (r.blocked) {
-                    <span class="line reason" [id]="'pick-why-' + i"><app-icon name="lock" />{{ r.blocked }}</span>
-                  } @else if (r.full) {
-                    <span class="line reason" [id]="'pick-why-' + i">{{ r.full }}</span>
-                  }
-                </span>
-                <button
-                  matButton="outlined"
-                  type="button"
-                  class="add"
-                  [attr.aria-label]="words.add + ' ' + r.name + ' (' + r.printing + ')'"
-                  [disabled]="r.blocked || r.full" disabledInteractive
-                  [attr.aria-describedby]="r.blocked || r.full ? 'pick-why-' + i : null"
-                  (click)="add(r)"
-                >
-                  {{ words.add }}
-                </button>
-              </li>
-            }
-          </ul>
-          @if (shown().length < matches().length) {
-            <button type="button" class="button button--outlined more" (click)="limit.set(limit() + page)">Show more cards</button>
-          }
-        }
+          [results]="matches()"
+          [trackKey]="key"
+        >
+          <ng-template appAddCardsResult let-r let-i="index">
+            <li class="result" [class.result--revealed]="reveal.revealed() === key(r)" [attr.data-pick]="key(r)">
+              <app-add-cards-tile
+                [name]="r.name"
+                [imageUrl]="r.thumb"
+                [lines]="lines(r)"
+                [count]="r.onTrade"
+                [addLabel]="words.add + ' ' + r.name + ' (' + r.printing + ')'"
+                [addKey]="key(r)"
+                [addDisabled]="!!(r.blocked || r.full)"
+                [addDescribedBy]="r.blocked || r.full ? 'pick-why-' + i : null"
+                [help]="r.blocked || r.full"
+                [helpIcon]="r.blocked ? 'lock' : null"
+                [helpId]="'pick-why-' + i"
+                [revealed]="reveal.revealed() === key(r)"
+                (add)="add(r)"
+              />
+            </li>
+          </ng-template>
+        </app-add-cards-body>
       }
-      <ng-container dialogActions>
-        <button matButton type="button" [mat-dialog-close]="undefined">{{ words.close }}</button>
-      </ng-container>
-    </app-dialog-shell>
+      <!-- SEARCH-066 host table: the footer as built (the Close text button, Dialog Conventions 2). -->
+      <div addCardsFoot class="actions">
+        <button matButton type="button" class="close-text" (click)="sheet.dismiss()">{{ words.close }}</button>
+      </div>
+    </app-add-cards-shell>
   `,
   styles: `
-    // The bar sticks to the dialog's own scroll top, not under the page header (as in the Wishlist add mode).
-    // H-908: the bar bleeds by --content-gutter to reach the edges; in this dialog the edge is Material's 24 px content
-    // padding (Dialog Conventions), not the page gutter (32 px from 64rem), which made the content scroll sideways by 8 px.
-    app-card-search {
-      top: 0;
-      --content-gutter: var(--space-5);
-    }
-
-    .results {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .result {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-2) 0;
-
-      & + & {
-        border-top: 1px solid var(--color-border);
-      }
-    }
-
-    .art {
-      flex: none;
-      width: 40px;
-    }
-
-    .who {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .name {
-      font-size: var(--font-size-sm);
-      font-weight: 600;
-    }
-
-    .line {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .reason {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-    }
-
-    .add[aria-disabled='true'] {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
     .none {
-      margin: var(--space-3) 0 0;
+      margin: 0;
       color: var(--color-text-muted);
     }
-
-    .more {
-      margin-top: var(--space-3);
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+    @media (max-width: 40rem) {
+      .actions button {
+        min-height: 44px;
+      }
     }
   `,
 })
 export class TradePicker {
   protected readonly data = inject<TradePickerData>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<TradePicker>>(MatDialogRef);
+  protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
+  protected readonly titleId = TRADE_PICKER_TITLE_ID;
   protected readonly words = TRADE_TEXT;
-  protected readonly noMatch = NO_MATCH_FILTERS;
-  protected readonly page = PICKER_LIMIT;
   protected readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
+  protected readonly key = (r: PickRow) => pickId(r);
+  /** WISH-025 (touch): the overlay shows on the tapped result, as in every Add cards host. */
+  protected readonly reveal = new TapReveal('pick');
 
   protected readonly text = signal('');
   protected readonly filters = signal<CardFilters>(emptyFilters());
-  protected readonly limit = signal(PICKER_LIMIT);
+  protected readonly sort = signal('name');
   protected readonly status = signal('');
 
   /** The base set: the side's results, one per printing (SEARCH-002 as the trade host reads it). */
@@ -226,14 +152,20 @@ export class TradePicker {
   );
   protected readonly groups = computed(() => buildGroups(this.input()));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
-  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
-  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
-  /** The matching results, in the host's order (name, then printing). */
+  /** The matching results: Name keeps the host's order (name, then printing); Set & number sorts by the printing. */
   protected readonly matches = computed(() => {
+    const items = this.input().items;
     const ids = new Set(matchItems(this.input(), this.groups(), { ...this.filters(), text: this.text() }));
-    return this.data.rows().filter((r) => ids.has(pickId(r)));
+    const rows = this.data.rows().filter((r) => ids.has(pickId(r)));
+    if (this.sort() !== 'set') return rows;
+    const cmp = makePrintingComparator(this.data.catalog()?.sets ?? []);
+    const printingOf = new Map(items.map((it) => [it.id, it.printings[0]]));
+    return [...rows].sort((a, b) => {
+      const pa = printingOf.get(pickId(a));
+      const pb = printingOf.get(pickId(b));
+      return (pa && pb ? cmp(pa, pb) : pa ? -1 : pb ? 1 : a.printing.localeCompare(b.printing)) || a.name.localeCompare(b.name);
+    });
   });
-  protected readonly shown = computed(() => this.matches().slice(0, this.limit()));
   protected readonly countText = computed(() =>
     cardCountLine(this.matches().length, this.data.rows().length, this.filtering() || this.text().trim() !== ''),
   );
@@ -242,8 +174,22 @@ export class TradePicker {
     return (f: CardFilters) => matchItems(this.input(), this.groups(), { ...f, text: t }).length;
   });
 
-  protected empty(): CardFilters {
-    return emptyFilters();
+  constructor() {
+    this.ref.disableClose = true;
+    this.ref.backdropClick().subscribe(() => this.sheet.dismiss());
+    this.ref.keydownEvents().subscribe((e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.sheet.dismiss();
+      }
+    });
+  }
+
+  /** The lines under the name: the printing and its counts, then "On trade: n" (TRADE-011, TRADE-012). */
+  protected lines(r: PickRow): AddCardsLine[] {
+    const out: AddCardsLine[] = [{ text: `${r.printing} · ${r.countText}`, cls: 'counts' }];
+    if (r.onTrade > 0) out.push({ text: TRADE_TEXT.onTrade(r.onTrade), cls: 'on-trade' });
+    return out;
   }
 
   protected add(r: PickRow): void {

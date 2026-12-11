@@ -1,29 +1,15 @@
 import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks/types';
 import { banStatus } from '../../core/decks';
 import { WISH_TEXT } from '../../core/wishlist/wishlist';
 import { WISH_MAX_WANT } from '../storage/wishlist-entries';
 import { CardSheet } from '../card-sheet/card-sheet';
-import { CardArt } from '../deck/card-art';
-import { CountBadge } from '../collection/count-badge';
 import { TapReveal } from './tap-reveal';
-import { Icon } from '../icon';
-import { EmptyState } from '../empty-state';
-import { CardSearchBar, SearchSort } from '../search/card-search-bar';
-import {
-  CardFilters,
-  CardSearchInput,
-  NO_MATCH_FILTERS,
-  buildGroups,
-  cardCountLine,
-  catalogItems,
-  emptyFilters,
-  hasFilters,
-  hasNoMatchFilters,
-  matchItems,
-} from '../search/card-search';
+import { ADD_CARDS_SORTS, AddCardsBody, AddCardsResultDef } from '../add-cards/add-cards-body';
+import { AddCardsShell } from '../add-cards/add-cards-shell';
+import { AddCardsTile } from '../add-cards/add-cards-tile';
+import { CardFilters, CardSearchInput, buildGroups, cardCountLine, catalogItems, emptyFilters, hasFilters, matchItems } from '../search/card-search';
 import { makePrintingComparator } from '../collection/printing-sort';
 
 /** What the page gives the Add cards search (WISH-021). The functions read the page's live wishlist. */
@@ -52,11 +38,8 @@ export const wishAddStatus = (name: string, n: number): string =>
 /** Note H-977 §4: rapid taps speak only the latest count. */
 const STATUS_COALESCE_MS = 300;
 
-export const ADD_SORTS: readonly SearchSort[] = [
-  { value: 'name', label: 'Name' },
-  { value: 'set', label: 'Set & number' },
-];
-const PAGE = 60;
+/** The Add cards sorts (SEARCH-066 host table; the shared element's). */
+export const ADD_SORTS = ADD_CARDS_SORTS;
 /** H-1056 (10): the Name sort is natural, as the wishlist page's ("Recruit 13" before "Recruit 1013"). */
 const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
@@ -69,101 +52,64 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
  * (WISH-025 v0.2.4, RJ: "On the phone, it only shows the overlay when that card is in focus (the user taps the card).
  * It goes away once focus is lost"): hidden until a card is tapped; that first tap only reveals it; a tap on another
  * card moves it, a tap outside the cards or focus leaving the card hides it (*default, proposed*). Keyboard focus
- * still reveals it (`:focus-within`). Every tap saves at once (RJ "Save on every tap"). A dialog on
+ * still reveals it (`:focus-within`). Every tap saves at once (RJ "Save on every tap"). The shell, body and tile are the
+ * shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069, H-1191): a dialog on
  * desktop and tablet, the H-698 sheet (handle, title, Close) on phones. The page returns focus to Add cards on close.
  */
 @Component({
   selector: 'app-wishlist-add-dialog',
-  imports: [CardSearchBar, CardArt, CountBadge, Icon, EmptyState, MatIconButton],
+  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile],
   host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
-    <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="head-row">
-        <h2 class="title" [id]="titleId">Add cards</h2>
-        <div class="head-actions">
-          <button matIconButton type="button" class="close-button" aria-label="Close" (click)="closeClicked()">
-            <app-icon name="close" />
-          </button>
-        </div>
-      </div>
-    </div>
-    <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
-      <app-card-search
-        [text]="text()"
-        (textChange)="text.set($event)"
-        [filters]="filters()"
-        (filtersChange)="filters.set($event)"
+    <app-add-cards-shell heading="Add cards" [headingId]="titleId" [sheet]="sheet">
+      <app-add-cards-body
+        [(text)]="text"
+        [(filters)]="filters"
+        [(sort)]="sort"
         [groups]="groups()"
-        [sorts]="sorts"
-        [sort]="sort()"
-        (sortChange)="sort.set($event)"
         [phone]="data.phone"
         [countMatches]="countMatches()"
         [countText]="countText()"
         countId="wish-add-count"
-      />
-      <p class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>
-      @if (unreadable()) {
-        <p class="unreadable" id="wish-add-unreadable">{{ unreadableText }}</p>
-      }
-      @if (results().length === 0) {
-        @if (noMatchFiltered()) {
-          <app-empty-state [heading]="noMatch">
-            <button type="button" class="button button--outlined" (click)="filters.set(empty())">Clear all</button>
-          </app-empty-state>
-        } @else if (text().trim()) {
-          <app-empty-state [heading]="'No cards match “' + text().trim() + '”.'">
-            <button type="button" class="button" (click)="clearSearch()">Clear search</button>
-          </app-empty-state>
+        [results]="results()"
+        [trackKey]="key"
+      >
+        <p addCardsStatus class="visually-hidden tap-status" role="status" aria-live="polite">{{ status() }}</p>
+        @if (unreadable()) {
+          <p addCardsNotice class="unreadable" id="wish-add-unreadable">{{ unreadableText }}</p>
         }
-      } @else {
-        <ul class="results" aria-describedby="wish-add-count">
-          @for (r of shown(); track r.cardKey) {
-            <li class="result" [class.result--split]="r.wanted > 0" [class.result--revealed]="reveal.revealed() === r.cardKey" [attr.data-card]="r.cardKey">
-              <span class="face">
-                <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.imageUrl" [landscape]="r.landscape" decorative />
-                <span class="overlay">
-                  <button
-                    type="button"
-                    class="half half--add"
-                    [attr.data-add]="r.cardKey"
-                    [attr.aria-label]="'Add 1 ' + r.name + ' to wishlist'"
-                    [attr.aria-disabled]="r.blocked ? 'true' : null"
-                    [attr.aria-describedby]="unreadable() ? 'wish-add-unreadable' : r.blocked ? 'wish-add-help-' + $index : null"
-                    (click)="add(r)"
-                  >
-                    <span class="label"><app-icon [name]="r.blocked ? 'info' : 'add'" />Add 1</span>
-                  </button>
-                  @if (r.wanted > 0) {
-                    <button
-                      type="button"
-                      class="half half--remove"
-                      [attr.aria-label]="'Remove 1 ' + r.name + ' from wishlist'"
-                      [attr.aria-disabled]="unreadable() ? 'true' : null"
-                      (click)="remove(r, $event)"
-                    >
-                      <span class="label"><app-icon name="remove" />Remove 1</span>
-                    </button>
-                  }
-                </span>
-                <span class="badge-slot"><app-count-badge [count]="r.wanted" [from]="1" [middle]="true" /></span>
-                <!-- H-1056 (17): the limit help sits on the card's bottom edge, so the grid rows stay even. -->
-                @if (!unreadable() && r.blocked; as why) {
-                  <span class="help" [id]="'wish-add-help-' + $index">{{ why }}</span>
-                }
-              </span>
-              <span class="name">{{ r.name }}</span>
-            </li>
-          }
-        </ul>
-        @if (shown().length < results().length) {
-          <button type="button" class="button button--outlined more" (click)="limit.set(limit() + page)">Show more cards</button>
-        }
-      }
-    </div>
+        <ng-template appAddCardsResult let-r let-i="index">
+          <li class="result" [class.result--split]="r.wanted > 0" [class.result--revealed]="reveal.revealed() === r.cardKey" [attr.data-card]="r.cardKey">
+            <app-add-cards-tile
+              [name]="r.name"
+              [imageUrl]="r.imageUrl"
+              [landscape]="r.landscape"
+              [count]="r.wanted"
+              [addLabel]="'Add 1 ' + r.name + ' to wishlist'"
+              [removeLabel]="'Remove 1 ' + r.name + ' from wishlist'"
+              [addKey]="r.cardKey"
+              [addDisabled]="!!r.blocked"
+              [removeDisabled]="unreadable()"
+              [addDescribedBy]="unreadable() ? 'wish-add-unreadable' : r.blocked ? 'wish-add-help-' + i : null"
+              [help]="unreadable() ? null : r.blocked"
+              [helpId]="'wish-add-help-' + i"
+              [revealed]="reveal.revealed() === r.cardKey"
+              (add)="add(r)"
+              (remove)="remove(r, $event)"
+            />
+          </li>
+        </ng-template>
+      </app-add-cards-body>
+    </app-add-cards-shell>
   `,
-  styleUrl: './wishlist-add-dialog.scss',
+  styles: `
+    /* Note H-977 §6: the notice's words; its place is the shared body's notice slot (SEARCH-068 (b)). */
+    .unreadable {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+  `,
 })
 export class WishlistAddDialog implements OnDestroy {
   protected readonly data = inject<WishlistAddDialogData>(MAT_DIALOG_DATA);
@@ -171,14 +117,11 @@ export class WishlistAddDialog implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
   protected readonly titleId = WISHLIST_ADD_TITLE_ID;
-  protected readonly sorts = ADD_SORTS;
-  protected readonly noMatch = NO_MATCH_FILTERS;
-  protected readonly page = PAGE;
+  protected readonly key = (r: Result) => r.cardKey;
 
   protected readonly text = signal('');
   protected readonly filters = signal<CardFilters>(emptyFilters());
   protected readonly sort = signal('name');
-  protected readonly limit = signal(PAGE);
   protected readonly status = signal('');
   /** WISH-025 v0.2.4: the card whose overlay a tap revealed (touch only; CSS reads it under `(hover: none)`). */
   protected readonly reveal = new TapReveal('card');
@@ -198,8 +141,6 @@ export class WishlistAddDialog implements OnDestroy {
   };
   protected readonly groups = computed(() => buildGroups(this.input));
   protected readonly filtering = computed(() => hasFilters(this.filters()));
-  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
-  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
   private readonly matched = computed(() => {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
     const items = this.input.items.filter((it) => ids.has(it.id));
@@ -213,7 +154,7 @@ export class WishlistAddDialog implements OnDestroy {
       return (pa && pb ? cmp(pa, pb) : pa ? -1 : pb ? 1 : 0) || byName(a, b);
     });
   });
-  protected readonly results = computed(() => {
+  protected readonly results = computed<Result[]>(() => {
     this.version();
     const cat = this.data.catalog;
     const full = this.data.full();
@@ -237,7 +178,6 @@ export class WishlistAddDialog implements OnDestroy {
       };
     });
   });
-  protected readonly shown = computed(() => this.results().slice(0, this.limit()));
   protected readonly countText = computed(() =>
     cardCountLine(this.results().length, this.input.items.length, this.filtering() || this.text().trim() !== ''),
   );
@@ -255,20 +195,6 @@ export class WishlistAddDialog implements OnDestroy {
         this.sheet.dismiss();
       }
     });
-  }
-
-  protected empty(): CardFilters {
-    return emptyFilters();
-  }
-
-  /** H-1050 (d): the empty state's Clear search empties the field and keeps focus in the dialog, on the field. */
-  protected clearSearch(): void {
-    this.text.set('');
-    this.host.nativeElement.querySelector<HTMLInputElement>('app-card-search input[type="search"]')?.focus();
-  }
-
-  protected closeClicked(): void {
-    if (!this.sheet.swallowClick()) this.sheet.dismiss();
   }
 
   ngOnDestroy(): void {
@@ -316,8 +242,11 @@ export class WishlistAddDialog implements OnDestroy {
 }
 
 interface Result {
-  cardKey: string;
-  defaultPrintingId: string;
-  name: string;
-  blocked: string | null;
+  readonly cardKey: string;
+  readonly defaultPrintingId: string;
+  readonly name: string;
+  readonly imageUrl: string | null;
+  readonly landscape: boolean;
+  readonly wanted: number;
+  readonly blocked: string | null;
 }

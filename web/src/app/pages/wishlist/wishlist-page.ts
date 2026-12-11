@@ -39,6 +39,7 @@ import {
   wantedCopies,
 } from '../../core/wishlist/wishlist';
 import { PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
@@ -662,8 +663,8 @@ export class WishlistPage {
       },
     };
     const ref = this.dialog.open(WishlistAddDialog, {
-      ...cardDialogConfig(phone, { width: '64rem', maxHeight: '90vh' }),
-      autoFocus: phone ? 'dialog' : 'input',
+      // SEARCH-067 (a), (d): the shared Add cards shell's size and focus on open.
+      ...addCardsDialogConfig(phone),
       data,
       ariaLabelledBy: WISHLIST_ADD_TITLE_ID,
       restoreFocus: false,

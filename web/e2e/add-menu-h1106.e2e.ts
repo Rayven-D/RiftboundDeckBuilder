@@ -321,7 +321,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
   const dlg = (page: Page) => page.locator('app-collection-add-dialog');
   const result = (page: Page, printingId: string) => dlg(page).locator(`li.result[data-printing="${printingId}"]`);
 
-  test('COLL-134 (c) / AC 80 / SEARCH-065 AC 23a-23c: per printing, full colour, focus in the search box, Domain / Type / Set / Variant, no sort, nothing written', async ({ page }) => {
+  test('COLL-134 (c) / AC 80 / SEARCH-065 AC 23a-23c (v0.6, AC 25e): per printing, full colour, focus in the search box, Domain / Type / Set / Variant, the Name / Set & number sort, nothing written', async ({ page }) => {
     await openSearch(page);
     const before = await stored(page);
     const box = dlg(page).getByRole('searchbox', { name: 'Search' });
@@ -340,7 +340,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(dlg(page).getByRole('button', { name: 'Show more cards' })).toBeVisible();
     // 23c: groups.
     await expect(dlg(page).locator('.row--groups .filter-button')).toHaveText([/Domain/, /Type/, /Set/, /Variant/, /More/]);
-    await expect(dlg(page).locator('.sort-select')).toHaveCount(0);
+    await expect(dlg(page).locator('.sort-select')).toHaveText('Name'); // SEARCH-065 (c) v0.6
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/collection');
     expect(await stored(page)).toEqual(before);
   });

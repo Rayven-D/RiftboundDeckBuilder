@@ -1,0 +1,101 @@
+// SPEC-014 SEARCH-067 (H-1191): the shell of the shared Add cards element (Wishlist Add cards, Collection Search for a
+// card, the trade pickers; the deck editor keeps its own, RJ 2026-12-10). Every number *default, proposed* (Open question 18 (g)).
+@use '../card-sheet/card-sheet' as sheet;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: 1.15;
+}
+
+.head-actions button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  font-size: 24px;
+}
+
+// The footer bar: it does not scroll; the way out first and the primary action last (the host's content).
+.foot {
+  flex: none;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+// The phone sheet chrome (handle, head row, the body that alone scrolls), shared with the other card sheets.
+@include sheet.chrome();
+
+// (a) Above 40rem: one fixed height (90vh), so the dialog never shrinks or re-centres while typing (H-1049); only the
+// body scrolls (no sideways scroll); results, the bar's text and the footer's buttons all start 24 px in.
+@media not all and #{sheet.$phone} {
+  :host {
+    height: 90vh;
+    overflow: hidden;
+  }
+
+  .head {
+    flex: none;
+    padding: var(--space-5) var(--space-5) var(--space-3);
+    // The divider shows only while the body is scrolled; an inset line takes no layout space.
+    transition: box-shadow var(--dur-fast) var(--ease-out);
+
+    &.head--scrolled {
+      box-shadow: inset 0 -1px 0 var(--color-border);
+    }
+  }
+
+  .sheet-body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-5) var(--space-5);
+    // The search bar bleeds to the body's edges (its margin and padding read --content-gutter); it sticks to the top.
+    --content-gutter: var(--space-5);
+    --add-cards-bar-top: 0px;
+  }
+
+  :host(.add-cards-shell--foot) .sheet-body {
+    padding-bottom: var(--space-4);
+  }
+
+  .foot {
+    padding: var(--space-3) var(--space-5) var(--space-4);
+  }
+}
+
+// (b) 40rem and below: the OWN-163 tall sheet. The bar sticks flush under the head (H-1002: no band between them, so it
+// lifts over the body's 8 px top padding). The bottom safe area is counted once: in the footer when there is one.
+@media #{sheet.$phone} {
+  .sheet-body {
+    --content-gutter: var(--space-4);
+    --add-cards-bar-top: calc(var(--space-2) * -1);
+  }
+
+  :host(.add-cards-shell--foot) .sheet-body {
+    padding-bottom: var(--space-4);
+  }
+
+  .foot {
+    min-height: 56px;
+    box-sizing: border-box;
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+}

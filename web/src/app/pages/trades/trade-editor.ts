@@ -59,7 +59,10 @@ import {
 import { offeredBefore } from '@shared/trades';
 import { TRADE_MAX_LINES, copiesOf, tradeErrorText, type TradeCallFailure, type TradeLine, type TradeRow } from '../../shared/trades/trades';
 import { TradeCards } from './trade-cards';
-import { TradePicker, type PickRow, type TradePickerData } from './trade-picker';
+import { TRADE_PICKER_TITLE_ID, TradePicker, type PickRow, type TradePickerData } from './trade-picker';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
+import { PHONE } from '../../shared/card-sheet/card-sheet';
 import { TradeReview, type TradeReviewData } from './trade-review';
 
 /** TRADE-019 after TRADE-099: counters opened from a failed accept start with the amounts reduced to what can be sent now. */
@@ -102,6 +105,7 @@ export class TradeEditorPage {
   private readonly views = inject(FriendViews);
   protected readonly cards = inject(TradeCards);
   private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -366,7 +370,9 @@ export class TradeEditorPage {
       },
       none: side === 'give' ? "You don't have any cards to trade yet." : `${f} has no cards to trade right now.`,
     };
-    const ref = this.dialog.open(TradePicker, dialogConfig('large', { data, restoreFocus: opener, autoFocus: 'first-tabbable' }));
+    // SEARCH-067 (H-1191): the shared Add cards shell's size and focus on open (the sheet, not the box, on phones).
+    const phone = this.breakpoints.isMatched(PHONE);
+    const ref = this.dialog.open(TradePicker, { ...addCardsDialogConfig(phone), data, ariaLabelledBy: TRADE_PICKER_TITLE_ID, restoreFocus: opener });
     await firstValueFrom(ref.afterClosed());
     if (opener.isConnected && document.activeElement !== opener) opener.focus();
   }

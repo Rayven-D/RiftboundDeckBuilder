@@ -42,7 +42,8 @@ async function openAdd(page: Page, s: Seed = seed): Promise<Locator> {
 const surfaceWidths = (page: Page) =>
   page.locator('.mat-mdc-dialog-surface').evaluate((s) => {
     const body = s.querySelector('.sheet-body')!;
-    const host = s.querySelector('app-wishlist-add-dialog')!;
+    // H-1191: the dialog's host is `display: contents`; the shared Add cards shell is the box that keeps the height.
+    const host = s.querySelector('app-wishlist-add-dialog app-add-cards-shell')!;
     return {
       surface: [s.scrollWidth, s.clientWidth],
       body: [body.scrollWidth, body.clientWidth],
