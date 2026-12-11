@@ -508,8 +508,8 @@
       /* Round 6 (RM-07): the icons and labels are their own layer, above the sliding pill. */
       view-transition-name: tab-items;
       display: grid;
-      /* SYNC-150 (g, h) / WISH-001: Decks, Collection, Wishlist, Events, then the account. */
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      /* SYNC-150 (g, h) / WISH-001: Decks, Collection, Wishlist, then the account. */
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       margin: 0;
       padding: 0;
       list-style: none;

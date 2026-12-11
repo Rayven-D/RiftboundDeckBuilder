@@ -111,9 +111,9 @@ export class App {
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
-    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist, before Tournaments; on phones it is in the account menu instead.
+    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist; on phones it is in the account menu instead.
+    // H-1183 (SYNC-150 g): Tournaments is not in the nav; /tournaments still works by URL.
     { path: '/friends', label: 'Friends', icon: 'group', badge: true },
-    { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
   ];
 
   // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
@@ -132,9 +132,8 @@ export class App {
   protected readonly tabs: TabItem[] = [
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
-    // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h): five tabs; "Events" is Tournaments' phone label only.
+    // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h), H-1183: three tabs, then the account.
     { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
-    { path: '/tournaments', label: 'Events', icon: 'trophy' },
   ];
 
   protected readonly accountTab = inject(AccountTab);
