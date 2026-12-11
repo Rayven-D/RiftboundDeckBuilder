@@ -1,0 +1,117 @@
+/**
+ * SPEC-020 SCAN-041 to SCAN-044 (H-1229): the buzz, the chime and the chime's mute. RJ 2026-12-11: "keep the scan
+ * vibration, but also make a small chime once scanned"; "a sound symbol for the chime".
+ */
+import { SCAN_TUNING } from './scan-tuning';
+
+/**
+ * SCAN-044 (*default, proposed*): the one remembered choice, in `localStorage` under one key, "on" or "off", nothing
+ * else; written only when the user toggles it. A device setting like the theme (`device-theme`): not under the
+ * `rift.` prefix, so sign-out's clear (SYNC-091, SYNC-141 (d)) never touches it.
+ */
+export const CHIME_KEY = 'device-scan-chime';
+
+type KeyStore = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** SCAN-044: on unless the device remembers "off". */
+export function readChimeOn(storage: KeyStore | null | undefined): boolean {
+  try {
+    return storage?.getItem(CHIME_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function writeChimeOn(storage: KeyStore | null | undefined, on: boolean): void {
+  try {
+    storage?.setItem(CHIME_KEY, on ? 'on' : 'off');
+  } catch {
+    // Blocked storage: the choice holds for this screen only.
+  }
+}
+
+/** SCAN-041: one short buzz where the browser can; nothing (and no message) where it can't. */
+export function buzz(nav: { vibrate?: (pattern: number) => boolean } | null | undefined = globalThis.navigator as never): void {
+  try {
+    nav?.vibrate?.(SCAN_TUNING.vibrateMs);
+  } catch {
+    // No vibration here.
+  }
+}
+
+/** The part of the Web Audio API the chime uses (so the tests can count notes without a sound card). */
+export interface ChimeAudio {
+  readonly currentTime: number;
+  readonly state: string;
+  readonly destination: AudioNode;
+  resume(): Promise<void>;
+  createOscillator(): OscillatorNode;
+  createGain(): GainNode;
+}
+
+/**
+ * SCAN-042: two soft sine notes, about 880 Hz then 1320 Hz, about 0.2 s in all, at a gain of about 0.1, made in the
+ * browser (no audio file). Returns the number of notes scheduled (0 when audio can't play).
+ */
+export function playChime(ctx: ChimeAudio): number {
+  const { notesHz, durationMs, gain } = SCAN_TUNING.chime;
+  const note = durationMs / 1000 / notesHz.length;
+  let started = 0;
+  notesHz.forEach((hz, i) => {
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    const t0 = ctx.currentTime + i * note;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(hz, t0);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + note);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + note + 0.02);
+    started++;
+  });
+  return started;
+}
+
+/**
+ * The chime's audio context, created or resumed from the press that opened the scan screen (browsers allow sound only
+ * after a press, SCAN-042). If audio can't start the card is still added and nothing is shown.
+ */
+export class Chime {
+  private ctx: ChimeAudio | null = null;
+
+  constructor(private readonly make: () => ChimeAudio | null = defaultAudio) {}
+
+  /** Call inside a user press (the menu's Scan cards, the mute button). */
+  prime(): void {
+    try {
+      this.ctx ??= this.make();
+      if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  play(): number {
+    try {
+      this.prime();
+      return this.ctx ? playChime(this.ctx) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  close(): void {
+    const ctx = this.ctx as unknown as { close?: () => Promise<void> } | null;
+    this.ctx = null;
+    void ctx?.close?.().catch(() => undefined);
+  }
+}
+
+function defaultAudio(): ChimeAudio | null {
+  const Ctor = (globalThis as { AudioContext?: new () => AudioContext; webkitAudioContext?: new () => AudioContext }).AudioContext
+    ?? (globalThis as { webkitAudioContext?: new () => AudioContext }).webkitAudioContext;
+  return Ctor ? (new Ctor() as unknown as ChimeAudio) : null;
+}

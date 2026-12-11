@@ -1,0 +1,375 @@
+/**
+ * SPEC-020 SCAN-017, SCAN-020 to SCAN-032 (H-1229): the continuous read loop. A typed port of the tick part of the
+ * spike's `app.js` (two workers in parallel, the sharpness gate, band and tracked reads, the name read, tracking, the
+ * post-lock name check). The decisions are `ScanDecider`'s; this only grabs crops from the live video and reads them.
+ *
+ * SCAN-080: frames, crops and the binarised images live in two in-memory canvases per worker and are overwritten on
+ * the next read; the text read goes to the decider and nowhere else. Nothing is stored, sent or logged.
+ */
+import { SCAN_TUNING } from './scan-tuning';
+import { adaptiveBinarise, isSoft, laplacianVariance, otsuBinarise, toGray } from './image-ops';
+import type { OcrWorker, ReadLine } from './scan-reader';
+import { JobPlanner, type Job } from './scan-jobs';
+import {
+  ORIENTATIONS,
+  bandScale,
+  canvasBoxToStream,
+  cropCanvasSize,
+  cropRect,
+  nameScale,
+  stripFraction,
+  tightFraction,
+  type Binarisation,
+  type CropInfo,
+  type Orientation,
+  type Rect,
+  type Tracked,
+} from './scan-geometry';
+import { matchNames, type CodeIndex, type NameIndex } from './snap';
+import { snapFor, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
+
+/** What the loop needs from the screen. */
+export interface ScanLoopHost {
+  readonly video: HTMLVideoElement;
+  /** The guide box in the stream's pixels (SCAN-012), or null while it can't be measured. */
+  guide(): Rect | null;
+  /** SCAN-017: the page is hidden. */
+  hidden(): boolean;
+  status(status: IdleStatus): void;
+  lock(lock: Lock): void;
+  picker(request: PickerRequest): void;
+  /** SCAN-030: the pause just ended ("Next card"). */
+  nextCard(): void;
+}
+
+interface Slot {
+  readonly ocr: OcrWorker;
+  readonly canvas: HTMLCanvasElement;
+  busy: boolean;
+}
+
+type Attempt =
+  | { readonly kind: 'code'; readonly read: CodeRead; readonly hit: boolean }
+  | { readonly kind: 'name'; readonly read: NameRead; readonly hit: boolean };
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const nextFrame = () => new Promise<void>((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
+
+/**
+ * Draws a region of the source onto `canvas`, turned upright by `angle` and scaled, then binarises it ('adapt': local
+ * threshold; 'otsu' / 'flip': global threshold and its other polarity). Returns how it was drawn (to map boxes back).
+ */
+export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }): CropInfo {
+  const { s, w, h } = cropCanvasSize(r, opts.angle, opts.scale);
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { s, angle: opts.angle, rect: r, w, h };
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(opts.angle);
+  const dw = r.w * s;
+  const dh = r.h * s;
+  ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
+  const img = ctx.getImageData(0, 0, w, h);
+  const { gray, hist } = toGray(img.data, w, h);
+  if (opts.bin === 'adapt') adaptiveBinarise(gray, w, h, Math.max(4, Math.round(opts.textPx * 0.9)), img.data);
+  else otsuBinarise(gray, hist, img.data, opts.bin === 'flip');
+  ctx.putImageData(img, 0, 0);
+  return { s, angle: opts.angle, rect: r, w, h };
+}
+
+/** SCAN-029: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
+export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
+  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
+  const w = Math.max(8, Math.round(r.w * k));
+  const h = Math.max(8, Math.round(r.h * k));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return 0;
+  ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  return laplacianVariance(ctx.getImageData(0, 0, w, h).data, w, h);
+}
+
+export class ScanLoop {
+  private running = false;
+  private readonly slots: Slot[];
+  private readonly planner = new JobPlanner();
+  /** SCAN-032: where the code was last found, per orientation (guide-box fractions). */
+  private tracked: Partial<Record<Orientation, Tracked>> = {};
+  /** The binarisation that last found the code in each band (forgotten on a miss). */
+  private bandBin: Partial<Record<Orientation, Binarisation>> = {};
+  private readonly sharpCanvas: HTMLCanvasElement;
+  private readonly nameCanvas: HTMLCanvasElement;
+
+  constructor(
+    private readonly host: ScanLoopHost,
+    workers: readonly OcrWorker[],
+    private readonly decider: ScanDecider,
+    private readonly index: CodeIndex,
+    private readonly names: NameIndex,
+    private readonly now: () => number = () => performance.now(),
+  ) {
+    const doc = host.video.ownerDocument;
+    this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false }));
+    this.sharpCanvas = doc.createElement('canvas');
+    this.nameCanvas = doc.createElement('canvas');
+  }
+
+  /** SCAN-032: the number of reader workers (2). */
+  get workerCount(): number {
+    return this.slots.length;
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    void this.run();
+  }
+
+  stop(): void {
+    this.running = false;
+  }
+
+  /** A new camera or a resized view means new geometry: forget where the code was. */
+  resetTracking(): void {
+    this.tracked = {};
+    this.bandBin = {};
+  }
+
+  private async run(): Promise<void> {
+    const video = this.host.video;
+    while (this.running) {
+      const d = this.decider;
+      if (this.host.hidden() || d.phase === 'warming' || d.phase === 'picker' || video.readyState < 2 || !video.videoWidth) {
+        await sleep(100);
+        continue;
+      }
+      if (d.endPauseIfDue(this.now())) this.host.nextCard();
+      const g = this.host.guide();
+      if (!g || g.w < 8 || g.h < 8) {
+        await sleep(100);
+        continue;
+      }
+      try {
+        if (!(await this.tick(g))) await sleep(15);
+      } catch {
+        await sleep(500);
+      }
+      await nextFrame();
+    }
+  }
+
+  private emit(decision: Decision, g: Rect): void {
+    if (!this.running) return;
+    if (decision.kind === 'idle') this.host.status(decision.status);
+    else if (decision.kind === 'picker') this.host.picker(decision.picker);
+    else {
+      // The name check reads a snapshot of this frame, taken now (SCAN-027).
+      const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
+      this.host.lock(decision.lock);
+      if (snapshot) void this.checkName(decision.lock);
+    }
+  }
+
+  /** One tick: the sharpness gate, then up to two reads in parallel; the first hit wins. False when no worker was free. */
+  private async tick(g: Rect): Promise<boolean> {
+    const video = this.host.video;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const d = this.decider;
+    const pref = d.preferredOrientation();
+    const band = cropRect(g, stripFraction(pref, 'code'), vw, vh);
+    const sharp = sharpnessOf(video, band, this.sharpCanvas);
+    if (isSoft(sharp)) {
+      this.emit(d.handle({ soft: true }, this.now()), g);
+      return true;
+    }
+    const free = this.slots.filter((s) => !s.busy);
+    if (!free.length) return false;
+    const jobs = this.planner
+      .plan({ pref, scanning: d.phase === 'scanning', nameDue: d.nameDue(this.now()), tracked: this.tracked, bandBin: this.bandBin })
+      .slice(0, free.length);
+    const attempts: Attempt[] = [];
+    const hit = await firstHit(
+      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
+      attempts,
+    );
+    if (!this.running) return true;
+    const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
+    const chosen =
+      hit?.kind === 'code'
+        ? hit
+        : (codes.find((a) => a.hit && a.read.orient === pref) ?? codes.find((a) => a.hit) ?? codes.find((a) => a.read.orient === pref) ?? codes[0]);
+    // Evidence was noted as each read finished (a late read still counts, as in the spike).
+    this.emit(d.handle({ code: chosen?.read ?? null, codes: [] }, this.now()), g);
+    return true;
+  }
+
+  private runOn<T>(slot: Slot, job: (slot: Slot) => Promise<T>): Promise<T> {
+    slot.busy = true;
+    return job(slot).finally(() => {
+      slot.busy = false;
+    });
+  }
+
+  private read(job: Job, slot: Slot, g: Rect): Promise<Attempt> {
+    if (job.kind === 'name') return this.readName(slot, g, job.bin);
+    if (job.kind === 'tight') return this.readTight(slot, g, job.o);
+    return this.readBand(slot, g, job.o, job.bin);
+  }
+
+  private async readBand(slot: Slot, g: Rect, o: Orientation, bin: Binarisation): Promise<Attempt> {
+    const video = this.host.video;
+    const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
+    const info = preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
+    const code = await slot.ocr.readCode(slot.canvas, '11', true);
+    const snap = snapFor(code.text, o, this.index);
+    let confidence: number | null = code.confidence;
+    const hit = !!snap.printing && !snap.partial;
+    if (hit) {
+      this.bandBin[o] = bin;
+      confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
+    } else if (this.bandBin[o] === bin) delete this.bandBin[o]; // another card: try them in turn again
+    const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text };
+    this.decider.noteCode(read, this.now());
+    return { kind: 'code', read, hit };
+  }
+
+  private async readTight(slot: Slot, g: Rect, o: Orientation): Promise<Attempt> {
+    const video = this.host.video;
+    const tr = this.tracked[o]!;
+    const rect = cropRect(g, tightFraction(tr, o), video.videoWidth, video.videoHeight);
+    const textPx = tr.textH * (ORIENTATIONS[o].landscape ? g.w : g.h);
+    const scale = Math.min(4, Math.max(0.2, SCAN_TUNING.codeTextPx / Math.max(1, textPx)));
+    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale, bin: tr.bin, textPx: SCAN_TUNING.codeTextPx });
+    const code = await slot.ocr.readCode(slot.canvas, '7', false);
+    const snap = snapFor(code.text, o, this.index);
+    const hit = !!snap.printing && !snap.partial;
+    if (hit) tr.misses = 0;
+    else tr.misses++;
+    const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };
+    this.decider.noteCode(read, this.now());
+    return { kind: 'code', read, hit };
+  }
+
+  private async readName(slot: Slot, g: Rect, bin: Binarisation): Promise<Attempt> {
+    const video = this.host.video;
+    const rect = cropRect(g, SCAN_TUNING.crops.name, video.videoWidth, video.videoHeight);
+    preprocess(video, rect, slot.canvas, { angle: 0, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
+    const name = await slot.ocr.readName(slot.canvas);
+    const matches = matchNames(name.text, this.names);
+    const read: NameRead = { matches, text: name.text };
+    this.decider.noteName(read, this.now());
+    return { kind: 'name', read, hit: !!matches[0] && matches[0].score >= SCAN_TUNING.nameStrong };
+  }
+
+  /**
+   * SCAN-032 tracking: find the words that make up the snapped code (a whole line, or 1 to 3 words in a row), keep
+   * their box in guide-box fractions for this orientation, and return their mean confidence (SCAN-021).
+   */
+  private learn(g: Rect, o: Orientation, lines: readonly ReadLine[] | null, info: CropInfo, want: string, bin: Binarisation): number | null {
+    if (!lines) return null;
+    const ok = (text: string) => snapFor(text, o, this.index).printing?.printingId === want;
+    let group = lines.find((l) => l.words.length <= 4 && ok(l.text))?.words;
+    const ws = lines.flatMap((l) => l.words);
+    for (let i = 0; !group && i < ws.length; i++) {
+      for (const [a, b] of [
+        [i, i],
+        [i - 1, i],
+        [i, i + 1],
+        [i - 1, i + 1],
+      ]) {
+        if (a < 0 || b >= ws.length) continue;
+        if (ok(ws.slice(a, b + 1).map((x) => x.text).join(' '))) {
+          group = ws.slice(a, b + 1);
+          break;
+        }
+      }
+    }
+    if (!group?.length) return null;
+    const box = {
+      x0: Math.min(...group.map((x) => x.bbox.x0)),
+      y0: Math.min(...group.map((x) => x.bbox.y0)),
+      x1: Math.max(...group.map((x) => x.bbox.x1)),
+      y1: Math.max(...group.map((x) => x.bbox.y1)),
+    };
+    const v = canvasBoxToStream(box, info);
+    const turned = ORIENTATIONS[o].landscape;
+    this.tracked[o] = {
+      x: (v.x - g.x) / g.w,
+      y: (v.y - g.y) / g.h,
+      w: v.w / g.w,
+      h: v.h / g.h,
+      textH: turned ? v.w / g.w : v.h / g.h,
+      bin,
+      misses: 0,
+    };
+    return group.reduce((s, x) => s + (x.confidence ?? 0), 0) / group.length;
+  }
+
+  /** SCAN-027: the name area of the locked frame, copied before the pause lets the card move. */
+  private snapshotName(g: Rect, o: Orientation): boolean {
+    const video = this.host.video;
+    try {
+      const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
+      preprocess(video, rect, this.nameCanvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin: 'adapt', textPx: SCAN_TUNING.nameTextPx });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async checkName(lock: Lock): Promise<void> {
+    const slot = await this.acquire();
+    if (!slot) return;
+    let text = '';
+    try {
+      text = (await slot.ocr.readName(this.nameCanvas)).text;
+    } catch {
+      return;
+    } finally {
+      slot.busy = false;
+    }
+    if (!this.running) return;
+    const request = this.decider.checkName(lock, { matches: matchNames(text, this.names), text });
+    if (request) this.host.picker(request);
+  }
+
+  private async acquire(): Promise<Slot | null> {
+    while (this.running) {
+      const s = this.slots.find((x) => !x.busy);
+      if (s) {
+        s.busy = true;
+        return s;
+      }
+      await sleep(15);
+    }
+    return null;
+  }
+}
+
+/**
+ * The first read that hits (a full code snapped, or a strong name), or null once every read has finished without one.
+ * A partial code is not a hit: the other read may still get the whole code. Reads still running keep their worker.
+ */
+function firstHit(promises: readonly Promise<Attempt>[], attempts: Attempt[]): Promise<Attempt | null> {
+  return new Promise((resolve) => {
+    let left = promises.length;
+    if (!left) resolve(null);
+    for (const p of promises) {
+      p.then((a) => {
+        attempts.push(a);
+        if (a.hit) resolve(a);
+      })
+        .catch(() => undefined)
+        .finally(() => {
+          if (--left === 0) resolve(null);
+        });
+    }
+  });
+}
