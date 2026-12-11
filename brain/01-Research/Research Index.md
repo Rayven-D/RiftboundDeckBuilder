@@ -30,6 +30,7 @@ Owner: **researcher**. Every note needs sources and an *as-of* date. Status: `to
 |---|---|---|---|
 | Applying for a production key | [[Riot App Application]] | verified | Register Product, then the application; needs a reachable URL to a prototype or mockup |
 | Riot developer rules | [[Riot Developer Rules]] | verified | Development key = prototype only; the app stays free; no Riot logos or lookalike design; Riot API is the only data source |
+| Riot policy compliance audit (2026-12-10) | [[Riot Policy Compliance 2026-12-10]] | partial | App meets notice, branding, key handling, Riot-only snapshot, no meta data; gaps: product Approved / production key unconfirmed (H-1175, blocks release), General Policies boilerplate (H-1176), image host in privacy notice (H-1177), "riftbound" in hosting name (H-1178), public styleguide fixtures (H-1179) |
 | Privacy notice for accounts (H-069) | [[Privacy Notice Requirements]] | partial | Not legal advice. CalOPPA most likely applies; write to GDPR standard anyway; Google = processor; no cookie banner needed (strictly necessary storage, no analytics); Riot sets no user-data rule; ends with the SYNC-101 checklist |
 
 ## Decklists
