@@ -236,6 +236,11 @@ describe('SYNC-112 field validation', () => {
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ format: 'sealed' })));
   });
 
+  it('SPEC-006 0.32 DECK-076 (H-1164) a deck stored with the legacy sourceFormat tts still syncs', async () => {
+    const a = db('uA');
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ sourceFormat: 'tts' })));
+  });
+
   it('SYNC-112 (H-711) a cardsEditedAt that is not a timestamp, or an unknown sourceFormat, is denied', async () => {
     const a = db('uA');
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ cardsEditedAt: '2026-11-29T10:00:00.000Z' })));
@@ -480,6 +485,32 @@ describe('SYNC-112 field validation', () => {
         'syncedAt',
         serverTimestamp(),
       ),
+    );
+  });
+
+  it('SPEC-010 AC 115 / SYNC-114 v0.31: a collection whose cards carry m (a printing key and a u key) is allowed as set() and as a one-card update(); user B is still denied', async () => {
+    // SYNC-013 v0.31 (SPEC-003 IMP-083): foil and promo marks per copy key; invented counts on the live printing OGN-007a/298.
+    const a = db('uA');
+    const cards = {
+      'fury rune': { q: 3, t: 10, p: { 'OGN-007a/298': 3 }, m: { 'OGN-007a/298': { f: 1 } } },
+      gust: { q: 1, t: 10, p: {}, m: { u: { p: 1 } } },
+    };
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/collection'), { ...collectionDoc(), cards }));
+    await assertSucceeds(
+      updateDoc(
+        ref(a, 'users/uA/state/collection'),
+        new FieldPath('cards', 'fury rune'),
+        { q: 1, t: 11, p: { 'OGN-007a/298': 1 }, m: { 'OGN-007a/298': { f: 1 } } },
+        'updatedAt',
+        T,
+        'syncedAt',
+        serverTimestamp(),
+      ),
+    );
+    const b = db('uB');
+    await assertFails(setDoc(ref(b, 'users/uA/state/collection'), { ...collectionDoc(), cards }));
+    await assertFails(
+      updateDoc(ref(b, 'users/uA/state/collection'), new FieldPath('cards', 'gust'), { q: 1, t: 12, p: {}, m: { u: { fp: 1 } } }, 'updatedAt', T, 'syncedAt', serverTimestamp()),
     );
   });
 

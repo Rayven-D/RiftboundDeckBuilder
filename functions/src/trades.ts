@@ -307,7 +307,7 @@ function receiptReply(r: TradeReceipt<unknown>): AcceptTradeResult['receipt'] {
 }
 
 /** SYNC-013 / SYNC-020 / SYNC-021 values as Firestore stores them. */
-const cardValue = (c: PlanCard) => ({ q: c.q, t: c.t, p: c.p });
+const cardValue = (c: PlanCard) => ({ q: c.q, t: c.t, p: c.p, ...(c.m ? { m: c.m } : {}) });
 const wishValue = (e: PlanWish) =>
   'deleted' in e
     ? { deleted: true, updatedAt: Timestamp.fromMillis(e.updatedAt) }

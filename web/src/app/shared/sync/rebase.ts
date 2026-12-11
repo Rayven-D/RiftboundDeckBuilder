@@ -55,6 +55,8 @@ import {
   PendingReceipt,
   PulledReceipt,
   StoredSyncLog,
+  cardFromCloud,
+  cardToCloud,
   docChangeTime,
   isWishlistTombstone,
   parsePlacementKey,
@@ -212,7 +214,10 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
   const folders = local.folders && local.folders !== 'unreadable' ? local.folders : null;
   const wishlist = local.wishlist && local.wishlist !== 'unreadable' ? local.wishlist : null;
   const rl: RebaseLocal = { cards: {}, placements: {}, decks: {}, wishlist: {}, deckOrder: deckOrder(local.decks) };
-  for (const [k, c] of Object.entries(collection?.cards ?? {})) rl.cards[k] = { q: c.quantity, p: { ...c.byPrinting } };
+  for (const [k, c] of Object.entries(collection?.cards ?? {})) {
+    const { q, p, m } = cardToCloud(c, 0);
+    rl.cards[k] = { q, p, ...(m ? { m } : {}) };
+  }
   for (const [folderId, cards] of Object.entries(folders?.placements ?? {})) {
     for (const [cardKey, c] of Object.entries(cards)) if (Object.keys(c).length) rl.placements[placementKey(folderId, cardKey)] = { ...c };
   }
@@ -237,7 +242,7 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
     for (const k of wanted('cards')) {
       const c = pulled.collection?.cards?.[k];
       if (!validCard(c)) continue;
-      cloud.stamps.cards[k] = { t: c.t, h: c.q > 0 ? hashCard({ quantity: c.q, byPrinting: c.p }) : '' };
+      cloud.stamps.cards[k] = { t: c.t, h: c.q > 0 ? hashCard(cardFromCloud(c)) : '' };
     }
   }
   if (refs.includes('folders')) {
@@ -285,7 +290,7 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
       ? { ...collection, cards: { ...collection.cards } }
       : { schemaVersion: 1, updatedAt: iso, catalogVersion: pulled.collection?.catalogVersion ?? '', cards: {} };
     for (const [k, { value, t }] of cards) {
-      const v = value ? { quantity: value.q, byPrinting: value.p } : null;
+      const v = value ? cardFromCloud(value) : null;
       if (v) next.cards[k] = v;
       else delete next.cards[k];
       log.cards[k] = { t, deleted: !v, h: v ? hashCard(v) : '' };

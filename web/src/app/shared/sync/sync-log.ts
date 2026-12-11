@@ -89,8 +89,9 @@ export function fnv1a(s: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+/** SYNC-013 v0.31: `m` is hashed only when the card has marks, so a card without marks hashes as before (no re-push). */
 export const hashCard = (c: CollectionCard): string =>
-  fnv1a(canonicalJson({ q: c.quantity, p: c.byPrinting }));
+  fnv1a(canonicalJson(c.marks ? { q: c.quantity, p: c.byPrinting, m: c.marks } : { q: c.quantity, p: c.byPrinting }));
 export const hashTag = (t: Tag): string =>
   fnv1a(
     canonicalJson({ label: t.label, key: t.key, colour: t.colour, x: t.excludeFromDecks, c: Date.parse(t.createdAt) }),

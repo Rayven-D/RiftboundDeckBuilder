@@ -70,14 +70,14 @@ describe('H-057: ParsedLine after resolution on F1 (IMP-066 to IMP-069)', () => 
   });
 });
 
-describe('IMP-048 variants merge by name on F1 (AC 18, text lines since SPEC-003 0.26)', () => {
-  it('AC 18: 2 OGN-007 / 1 OGN-007a → Fury Rune ×3, one cardKey, byPrinting OGN-007/298 = 2 and OGN-007a/298 = 1', () => {
+describe('IMP-048 variants merge by name on F1 (SPEC-003 0.27 AC 18, live printings)', () => {
+  it('SPEC-003 0.27 AC 18: 2 OGN-007 / 1 OGN-007a → Fury Rune ×3, one cardKey, byPrinting OGN-007/298 = 2 and OGN-007a/298 = 1', () => {
     const r = resolve('2 OGN-007\n1 OGN-007a');
     expect(r.cards).toEqual({ 'fury rune': { quantity: 3, byPrinting: { 'OGN-007/298': 2, 'OGN-007a/298': 1 } } });
     expect(r.notes).toEqual([]);
   });
 
-  it('AC 18 (no a printing): 2 VEN-156 / 1 VEN-156a → Lightning Rush ×3 (cardKey lightning rush), the a line on the closest printing with VARIANT_UNMAPPED', () => {
+  it('SPEC-003 0.27 AC 18 (Lightning Rush, no a printing): 2 VEN-156 / 1 VEN-156a → Lightning Rush ×3 (cardKey lightning rush), the a line on the closest printing with VARIANT_UNMAPPED', () => {
     const r = resolve('2 VEN-156\n1 VEN-156a');
     expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { 'VEN-156/166': 3 } } });
     expect(r.notes).toEqual([
@@ -87,7 +87,7 @@ describe('IMP-048 variants merge by name on F1 (AC 18, text lines since SPEC-003
 });
 
 describe('H-047: Piltover deck codes resolved on F1 (IMP-031 to IMP-033)', () => {
-  it('AC 16 (npm 1.5.0 README example) on F1: numbers F1 lacks are UNKNOWN_PRINTING errors, the rest import; OGN-007 is Fury Rune ×7', () => {
+  it('SPEC-003 0.27 AC 16 (npm 1.5.0 README example) on F1: numbers F1 lacks are UNKNOWN_PRINTING errors (IMP-069 (b)), the rest import; OGN-007 is Fury Rune ×7', () => {
     const parsed = parseCardText(README_DECK_CODE);
     expect(parsed.format).toBe('piltover-code');
     const r = resolveCollectionImport(parsed, fixtureF1());

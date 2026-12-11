@@ -9,6 +9,7 @@
 //   SPEC-019 TRADE-091 names it for a trade;
 // - SPEC-016 `applyArrivals()` with `catalog` null (`web/src/app/core/wishlist/wishlist.ts`, WISH-070…073) and the
 //   WISH-043 cap (`web/src/app/shared/storage/wishlist-entries.ts`).
+import { type CopyMarks, type MarkCounts, addMarks, copyMarks, marksDelta, takeMarks } from './marks';
 import { hiddenSets, type SharingMaps } from './sharing';
 import type { PlaceRef, TradeDeltas, TradeLine, TradeReceiptSummary, TradeShortLine } from './trades';
 
@@ -18,6 +19,8 @@ export interface PlanCard {
   q: number;
   t: number;
   p: Record<string, number>;
+  /** SYNC-013 v0.31 (SPEC-003 IMP-083): foil and promo counts per copy key; absent = all unmarked. */
+  m?: CopyMarks;
 }
 /** SYNC-020: a folder of `state/folders` (only what the plan needs). */
 export interface PlanFolder {
@@ -290,7 +293,10 @@ interface Work {
 const add = (m: Record<string, number>, k: string, n: number) => {
   m[k] = (m[k] ?? 0) + n;
 };
-const cloneCard = (c: PlanCard | undefined): PlanCard => ({ q: c?.q ?? 0, t: c?.t ?? 0, p: { ...(c?.p ?? {}) } });
+const cloneCard = (c: PlanCard | undefined): PlanCard => {
+  const m = copyMarks(c?.m);
+  return { q: c?.q ?? 0, t: c?.t ?? 0, p: { ...(c?.p ?? {}) }, ...(m ? { m } : {}) };
+};
 
 function work(): Work {
   return {
@@ -314,8 +320,12 @@ const cardDelta = (w: Work, k: string) => {
   return d;
 };
 
-/** TRADE-091: takes `n` copies of (k, c) from the giver's places (Card Inbox, folders, unlocked decks) and the collection. */
-function take(u: TradeUserData, w: Work, k: string, c: string, n: number): void {
+/**
+ * TRADE-091: takes `n` copies of (k, c) from the giver's places (Card Inbox, folders, unlocked decks) and the collection.
+ * v0.1.15 (SPEC-003 IMP-083 (g)): unmarked copies leave first, then foil only, promo only, foil and promo; returns the
+ * marked copies that left, which the receiver gets (TRADE-092).
+ */
+function take(u: TradeUserData, w: Work, k: string, c: string, n: number): MarkCounts {
   const owned = ownedCopies(u.collection?.[k]).get(c) ?? 0;
   const inFolders = folderHolds(u, k, c);
   let placed = 0;
@@ -364,6 +374,9 @@ function take(u: TradeUserData, w: Work, k: string, c: string, n: number): void 
   // The collection drops (TRADE-091): p[c] − n (only q for `u`), q − n; 0 = the tombstone.
   const card = cardNow(u, w, k);
   const delta = cardDelta(w, k);
+  const marked = takeMarks(card.m, c, ownedCopies(card).get(c) ?? 0, n);
+  if (marked.marks) card.m = marked.marks;
+  else delete card.m;
   if (c !== 'u') {
     card.p[c] = (card.p[c] ?? 0) - n;
     if (card.p[c] <= 0) delete card.p[c];
@@ -374,8 +387,10 @@ function take(u: TradeUserData, w: Work, k: string, c: string, n: number): void 
   if (card.q <= 0) {
     card.q = 0;
     card.p = {};
+    delete card.m; // SYNC-013: a tombstone has no `m`
   }
   w.cards.set(k, card);
+  return marked.taken;
 }
 
 function structuredCopies(c: Record<string, Record<string, number>>): Record<string, Record<string, number>> {
@@ -384,8 +399,11 @@ function structuredCopies(c: Record<string, Record<string, number>>): Record<str
   return out;
 }
 
-/** TRADE-092: adds `n` copies of (k, c) to the receiver's collection; they land in Card Inbox (no placement). */
-function give(u: TradeUserData, w: Work, k: string, c: string, n: number): void {
+/**
+ * TRADE-092: adds `n` copies of (k, c) to the receiver's collection; they land in Card Inbox (no placement). v0.1.15:
+ * `marks` = the marked copies the giver gave on this line (TRADE-091); the rest arrive unmarked.
+ */
+function give(u: TradeUserData, w: Work, k: string, c: string, n: number, marks: MarkCounts = {}): void {
   const card = cardNow(u, w, k);
   const delta = cardDelta(w, k);
   card.q += n;
@@ -394,6 +412,9 @@ function give(u: TradeUserData, w: Work, k: string, c: string, n: number): void 
     card.p[c] = (card.p[c] ?? 0) + n;
     add(delta.p, c, n);
   }
+  const m = addMarks(card.m, { [c]: marks });
+  if (m) card.m = m;
+  else delete card.m;
   w.cards.set(k, card);
 }
 
@@ -529,8 +550,16 @@ export function planTradeAccept(input: AcceptPlanInput): AcceptPlan {
   if (short.length) return { ok: false, reason: 'ACCEPT_UNAVAILABLE', lines: short };
 
   const works: Record<string, Work> = { [proposer]: work(), [awaiting]: work() };
-  // TRADE-093: removals first.
-  for (const [giver, , lines] of gives) for (const l of lines) take(users[giver], works[giver], l.cardKey, l.copyKey, l.count);
+  // TRADE-093: removals first. v0.1.15: the marked copies each line took, for its receiver (TRADE-092).
+  const takenMarks = new Map<string, MarkCounts>();
+  const lineKey = (giver: string, l: TradeLine) => `${giver}\u0000${l.cardKey}\u0000${l.copyKey}`;
+  for (const [giver, , lines] of gives) {
+    for (const l of lines) {
+      const taken = take(users[giver], works[giver], l.cardKey, l.copyKey, l.count);
+      const key = lineKey(giver, l);
+      takenMarks.set(key, addMarks({ [key]: takenMarks.get(key) ?? {} }, { [key]: taken })?.[key] ?? {});
+    }
+  }
   // TRADE-094: `before` = each receiver's cards after the removals.
   const before: Record<string, Map<string, PlanCard>> = {};
   for (const [, receiver, lines] of gives) {
@@ -538,7 +567,9 @@ export function planTradeAccept(input: AcceptPlanInput): AcceptPlan {
     for (const l of lines) m.set(l.cardKey, cloneCard(cardNow(users[receiver], works[receiver], l.cardKey)));
     before[receiver] = m;
   }
-  for (const [, receiver, lines] of gives) for (const l of lines) give(users[receiver], works[receiver], l.cardKey, l.copyKey, l.count);
+  for (const [giver, receiver, lines] of gives) {
+    for (const l of lines) give(users[receiver], works[receiver], l.cardKey, l.copyKey, l.count, takenMarks.get(lineKey(giver, l)));
+  }
   for (const [, receiver, lines] of gives) {
     if (lines.length) arrivals(users[receiver], works[receiver], before[receiver], new Set(lines.map((l) => l.cardKey)));
   }
@@ -574,7 +605,7 @@ export function planTradeAccept(input: AcceptPlanInput): AcceptPlan {
     const w = works[uid];
     const collectionExists = u.collection !== null;
     const cards: Record<string, PlanCard> = {};
-    for (const [k, c] of w.cards) cards[k] = { q: c.q, t: stamp, p: c.p };
+    for (const [k, c] of w.cards) cards[k] = { q: c.q, t: stamp, p: c.p, ...(c.m ? { m: c.m } : {}) };
     const placements: Record<string, PlanPlacement> = {};
     for (const [key, c] of w.placements) placements[key] = { c, t: stamp };
     const decks: Record<string, Record<string, Record<string, number>>> = {};
@@ -603,7 +634,13 @@ export function planTradeAccept(input: AcceptPlanInput): AcceptPlan {
       stamp,
       docs,
       deltas: {
-        cards: Object.fromEntries(w.cardDelta),
+        // TRADE-104 v0.1.15: each card's `m` delta (per copy key and kind), when a mark changed.
+        cards: Object.fromEntries(
+          [...w.cardDelta].map(([k, d]) => {
+            const m = marksDelta(u.collection?.[k]?.m, w.cards.get(k)?.m);
+            return [k, m ? { ...d, m } : d];
+          }),
+        ),
         placements: Object.fromEntries(w.placementDelta),
         decks: Object.fromEntries(w.deckDelta),
         wishlist: Object.fromEntries(w.wishDelta),

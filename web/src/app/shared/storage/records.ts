@@ -8,6 +8,7 @@
  *
  * Pure types and small guards only: no Angular, no storage access.
  */
+import type { CopyMarks } from '@shared/marks';
 import type { SharingMaps } from '@shared/sharing';
 
 export type CardKey = string;
@@ -22,6 +23,11 @@ export type IsoDateTime = string;
 export interface CollectionCard {
   quantity: number;
   byPrinting: Record<PrintingId, number>;
+  /**
+   * SPEC-003 0.28 IMP-083 (b), (c): foil and promo marks per copy key (`printingId` or `u`); absent = every copy unmarked.
+   * Never displayed (RJ: "Not display for it yet"); `schemaVersion` stays 1 and nothing is migrated.
+   */
+  marks?: CopyMarks;
 }
 
 export interface StoredCollection {

@@ -99,9 +99,9 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     expect(r.toPick).toEqual([]);
   });
 
-  it('AC 33 / IMP-047 / IMP-048 / IMP-070: Fury Rune printings are kept, 1 copy unassigned, 4 owned by name; VEN-197/166 counts and is overnumbered by its catalog kind', () => {
+  it('SPEC-003 0.27 AC 33 / IMP-047 / IMP-048 / IMP-070: Fury Rune printings are kept, 1 copy unassigned, 4 owned by name; VEN-197/166 counts and is overnumbered by its catalog kind', () => {
     const r = resolve('2 Fury Rune OGN 007\n1 Fury Rune OGN 007a\n1 Fury Rune\n1 Kennen, Heart of the Tempest (VEN 197/166)');
-    expect([r.leftOut, r.toPick]).toEqual([[], []]);
+    expect([r.leftOut, r.toPick, r.notes]).toEqual([[], [], []]);
     const written = addToCollection(null, r, AT);
     expect(written.cards['fury rune']).toEqual({ quantity: 4, byPrinting: { 'OGN-007/298': 2, 'OGN-007a/298': 1 } });
     expect(written.cards['heart of the tempest']).toEqual({ quantity: 1, byPrinting: { 'VEN-197/166': 1 } });
@@ -110,12 +110,11 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     expect(deckOwnership(input, 'fury rune').owned).toBe(4);
   });
 
-  it(`AC 33 / IMP-068 (c): "Kennen, Heart of the Tempest (VEN 197/166)" counts on VEN-197/166 with the "isn't a card name" warning`, () => {
+  it(`SPEC-003 0.27 AC 33 / IMP-068 (a): "Kennen, Heart of the Tempest (VEN 197/166)" finds the code's card through the Legend alias: resolved by its code on VEN-197/166 with no issue`, () => {
     const r = resolve('1 Kennen, Heart of the Tempest (VEN 197/166)');
     expect(r.cards).toEqual({ 'heart of the tempest': { quantity: 1, byPrinting: { 'VEN-197/166': 1 } } });
-    expect(r.notes).toEqual([
-      { line: 1, message: `VEN 197/166 is Heart of the Tempest; "Kennen, Heart of the Tempest" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' },
-    ]);
+    expect(r.notes).toEqual([]);
+    expect(r.lines![0]).toMatchObject({ status: 'resolved', resolved: { method: 'printing', printingId: 'VEN-197/166' }, issues: [] });
   });
 
   it('AC 34 / IMP-040 / IMP-044 / IMP-065 / IMP-030: CSV rows with codes; separate set and number cells stay in the name, which matches no F1 card', async () => {

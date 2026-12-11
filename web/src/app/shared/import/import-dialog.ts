@@ -392,7 +392,7 @@ export function hasFiles(event: DragEvent): boolean {
           ></textarea>
           <p class="field-hint" id="import-format-hint">
             One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional:
-            "3 Lightning Rush RAD 001/167".
+            "3 Lightning Rush VEN 156/166".
           </p>
           @if (upload(); as u) {
             <p class="field-hint">Loaded <strong>{{ u.fileName }}</strong></p>
@@ -417,7 +417,7 @@ export function hasFiles(event: DragEvent): boolean {
           ></textarea>
           <mat-hint id="import-format-hint"
             >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
-            is optional: "3 Lightning Rush RAD 001/167".</mat-hint
+            is optional: "3 Lightning Rush VEN 156/166".</mat-hint
           >
         </mat-form-field>
         <ng-container [ngTemplateOutlet]="formatLine" />

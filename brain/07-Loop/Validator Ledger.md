@@ -418,3 +418,16 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1150 | spec-writer | sonnet | PASS | try 3 | — | L-011 |
 | 2026-12-10 | H-1149 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
 | 2026-12-10 | H-1151 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-10 | H-1158 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1160 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1161 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1162 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1163 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1164 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1167 | spec-writer | sonnet | FAIL | try 1 | spec-drift | L-014 |
+| 2026-12-10 | H-1167 | spec-writer | opus | FAIL | try 2 | pins | L-001 |
+| 2026-12-10 | H-1167 | spec-writer | sonnet | PASS | try 3 | — | — |
+| 2026-12-10 | H-1169 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1170 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1171 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1168 | builder | opus | PASS | try 1 | — | L-020 |

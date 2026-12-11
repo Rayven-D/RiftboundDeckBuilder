@@ -887,3 +887,43 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
     expect(line(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
   });
 });
+
+describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP-062; H-1163, H-1164)', () => {
+  const formatText = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const HINT = 'One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional: "3 Lightning Rush VEN 156/166".';
+  /** Invented shape-A rows (AC 66 form), not a real export. */
+  const SHAPE_A = 'Variant Number,Card Name,Foil,Quantity\nOGN-169,Gust,false,3\n';
+
+  for (const kind of ['collection', 'deck'] as const) {
+    it(`AC 72 (${kind}): the hint under the text box names the live printing "3 Lightning Rush VEN 156/166"`, () => {
+      const f = setup(kind);
+      const hintEl = el(f).querySelector('#import-format-hint')!;
+      expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
+    });
+  }
+
+  it('AC 66 (collection, Add menu Import): a shape-A file fills the text box and the format line reads "…uploaded file <name>, read by its column names."', async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', file: new File([SHAPE_A], 'exportA.csv') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    await settle(f);
+    expect(textarea(f).value).toBe('3 Gust OGN-169');
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
+  });
+
+  it('AC 66 (deck, Upload file): the same shape-A file reads by its column names; a positional file does not', async () => {
+    const f = setup('deck');
+    await pick(f, new File([SHAPE_A], 'exportA.csv'));
+    expect(textarea(f).value).toBe('3 Gust OGN-169');
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
+    await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+  });
+});

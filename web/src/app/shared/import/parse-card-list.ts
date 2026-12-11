@@ -30,7 +30,22 @@ export interface PrintingHint {
    * variant `s` is looked up as `…s`, then `…*`). Absent for text codes.
    */
   readonly altCollectorNumber?: string;
+  /**
+   * IMP-064 (f), IMP-067 (SPEC-003 0.27, default, proposed): the suffix word written right after the code (`-p`,
+   * `-Nexus`, `-Worlds`, `-STAR`), lower-cased; not part of `collectorNumber`. Absent when there is none. Since 0.28
+   * `-Foil` is not a suffix word: it sets `foil`.
+   */
+  readonly suffixWord?: SuffixWord;
+  /**
+   * IMP-064 (f), IMP-083 (SPEC-003 0.28, default, proposed): true when the code ends in `-Foil`, alone (`OGN-007a-Foil`)
+   * or after another suffix word (`OGN-169-p-Foil`); the line's copies are marked foil. Absent otherwise.
+   */
+  readonly foil?: true;
 }
+
+/** IMP-064 (f): the Line grammar's `SUFFIX` words, lower-cased (0.28: `-Foil` is the separate `foil` flag). */
+export type SuffixWord = 'p' | 'nexus' | 'worlds' | 'star';
+const SUFFIX_WORDS: readonly SuffixWord[] = ['p', 'nexus', 'worlds', 'star'];
 
 export interface ParsedEntry {
   /** 1-based line (text) or row (CSV / Excel) number. */
@@ -86,7 +101,12 @@ export type SourceFormat = 'riot-text' | 'plain-text' | 'piltover-code' | 'csv';
 export interface UploadInfo {
   readonly fileName: string;
   readonly fileType: 'txt' | 'csv' | 'xlsx';
+  /** IMP-046 (SPEC-003 0.27, default, proposed): the collection-export shape the title row matched; absent = positional rows. */
+  readonly exportShape?: ExportShape;
 }
+
+/** IMP-046 (a): A (Piltover Archive, probable), B (RiftMana, probable), C (riftbound.gg, probable). */
+export type ExportShape = 'A' | 'B' | 'C';
 
 /**
  * The catalog-free part of SPEC-003 `ImportResult.summary` (IMP-057). `resolvedExact` and
@@ -188,8 +208,17 @@ const SECOND_QTY_RE = /(?:^|\s)[xX](?:\d+|\d*[.,]\d+)$/;
  * 0.23) prefixed `R01`, `R01a`, `T01`, tried last.
  */
 const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*|[A-Za-z]+\d+[A-Za-z*]*`;
-/** A printing code; groups: whole code, set code, collector number. */
-const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM}))`;
+/**
+ * IMP-064 (f): the Line grammar's `SUFFIX`, any case, right after the number: one of `-p`, `-Nexus`, `-Worlds`, `-STAR`
+ * (SPEC-003 0.27), optionally followed by `-Foil`, or `-Foil` alone (0.28). Captured whole, leading `-` included.
+ */
+const anyCase = (w: string) => [...w].map((c) => `[${c}${c.toUpperCase()}]`).join('');
+const FOIL = anyCase('foil');
+const SUFFIX = String.raw`(-(?:${SUFFIX_WORDS.map(anyCase).join('|')})(?:-${FOIL})?|-${FOIL})`;
+/** A printing code; groups: whole code, set code, collector number, suffix text (or undefined). */
+const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM})${SUFFIX}?)`;
+/** Capture groups in one `CODE`. */
+const CODE_GROUPS = 4;
 const SEP = String.raw`(?:\s+-\s+|\s*,\s*|\s+)`;
 const BRACKETED = String.raw`(?:\(\s*${CODE}\s*\)|\[\s*${CODE}\s*\])`;
 
@@ -234,7 +263,9 @@ export function parseCardText(text: string, options: ParseOptions = {}): ParseRe
   // IMP-011 (1): csv by file type only.
   if (fromRows) {
     parseTextLines(lines, true, builder);
-    return done('csv', `uploaded file ${upload.fileName}`);
+    // IMP-012 / IMP-046 (f) (SPEC-003 0.27): a recognised collection export says it was read by its column names.
+    const byName = upload.exportShape ? ', read by its column names' : '';
+    return done('csv', `uploaded file ${upload.fileName}${byName}`);
   }
   // IMP-011 (2): every non-blank line is one base32 token that decodes (one per line: IMP-015, DECK-012).
   const codes = codeLines(lines);
@@ -401,10 +432,11 @@ export async function readImportFile(file: File): Promise<ImportFile> {
   }
 
   let text: string;
+  let exportShape: ExportShape | undefined;
   if (fileType === 'xlsx') {
     const { readSheet } = await import('read-excel-file/browser');
     try {
-      text = rowsToText(await readSheet(file));
+      ({ text, exportShape } = rowsToImport(await readSheet(file)));
     } catch {
       throw new ImportFileError(
         'FILE_REJECTED',
@@ -413,13 +445,14 @@ export async function readImportFile(file: File): Promise<ImportFile> {
     }
   } else {
     const decoded = decodeUtf8(await file.arrayBuffer(), file.name);
-    text = fileType === 'csv' ? rowsToText(splitCsv(decoded)) : decoded;
+    if (fileType === 'csv') ({ text, exportShape } = rowsToImport(splitCsv(decoded)));
+    else text = decoded;
   }
   if (exceedsTextLimit(text)) throw new ImportFileError('INPUT_TOO_LARGE', tooLarge);
   if (!text.trim()) {
     throw new ImportFileError('FILE_REJECTED', `${file.name} has no lines to import.`);
   }
-  return { text, upload: { fileName: file.name, fileType } };
+  return { text, upload: { fileName: file.name, fileType, ...(exportShape ? { exportShape } : {}) } };
 }
 
 /**
@@ -431,18 +464,110 @@ export async function readImportFile(file: File): Promise<ImportFile> {
  * entry, IMP-023), per IMP-040 (c).
  */
 export function rowsToText(rows: readonly (readonly unknown[])[]): string {
+  return rowsToImport(rows).text;
+}
+
+/**
+ * IMP-040 / IMP-046: the rows as text-box lines, and the collection-export shape their title row matched (IMP-046 (a);
+ * absent = positional rows, IMP-040).
+ */
+export function rowsToImport(rows: readonly (readonly unknown[])[]): { text: string; exportShape?: ExportShape } {
   const out: string[] = [];
+  let exported: ExportReader | null = null;
   let seenContent = false;
   for (const row of rows) {
     const cells = trimTrailingEmpty(row.map(cellText));
     if (cells.length === 0) continue;
     if (!seenContent) {
       seenContent = true;
-      if (isHeaderRow(cells)) continue;
+      // IMP-041 (0.27): a title row IMP-046 recognises is skipped too.
+      exported = exportReader(cells);
+      if (exported || isHeaderRow(cells)) continue;
     }
-    out.push(rowToLine(cells));
+    if (exported) out.push(...exported.lines(cells));
+    else out.push(rowToLine(cells));
   }
-  return out.join('\n');
+  return { text: out.join('\n'), ...(exported ? { exportShape: exported.shape } : {}) };
+}
+
+/** IMP-046 (a): one collection-export shape, its column titles normalised (trimmed, lower case, one space). */
+interface ExportShapeDef {
+  readonly shape: ExportShape;
+  readonly keys: readonly string[];
+  readonly counts: readonly string[];
+  readonly code: string;
+  readonly name: string;
+  /** IMP-046 (b) (0.28): shape A's `Foil` flag column, read for the foil mark only. */
+  readonly foilFlag?: string;
+}
+
+/** IMP-046 (a), in the order they are tried (the first whose keys are all present wins). */
+const EXPORT_SHAPES: readonly ExportShapeDef[] = [
+  { shape: 'A', keys: ['variant number', 'quantity'], counts: ['quantity'], code: 'variant number', name: 'card name', foilFlag: 'foil' },
+  { shape: 'B', keys: ['normal qty', 'foil qty'], counts: ['normal qty', 'foil qty'], code: 'card id', name: 'card name' },
+  { shape: 'C', keys: ['cardid', 'normal', 'foil'], counts: ['normal', 'foil'], code: 'cardid', name: 'name' },
+];
+
+interface ExportReader {
+  readonly shape: ExportShape;
+  /**
+   * IMP-046 (b), (c): the row's text-box lines: one, or (0.28, two count columns and a code) up to two, normal first,
+   * then the foil count with `-Foil`; none for a row with no name and no code.
+   */
+  lines(cells: readonly string[]): string[];
+}
+
+/** IMP-046 (b), (c) (0.28): the code with the suffix word `-Foil`, unless it already ends in it (any case). */
+const foilCode = (code: string) => (/-foil$/i.test(code) ? code : `${code}-Foil`);
+
+const titleKey = (cell: string) => cell.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** IMP-046 (a): a reader for the first shape whose key columns the title row has, or null (positional rows). */
+function exportReader(title: readonly string[]): ExportReader | null {
+  const titles = title.map(titleKey);
+  const def = EXPORT_SHAPES.find((d) => d.keys.every((k) => titles.includes(k)));
+  if (!def) return null;
+  const at = (t: string) => titles.indexOf(t);
+  const counts = def.counts.map(at);
+  const codeAt = at(def.code);
+  const nameAt = at(def.name);
+  const foilAt = def.foilFlag === undefined ? -1 : at(def.foilFlag);
+  const cell = (cells: readonly string[], i: number) => (i < 0 ? '' : (cells[i] ?? ''));
+  const join = (count: string, name: string, code: string) => [count, name, code].filter(Boolean).join(' ');
+  return {
+    shape: def.shape,
+    lines(cells) {
+      // IMP-046 (b): more cells than titles → IMP-040's fallback, so the line rule reports it.
+      if (cells.length > titles.length) return [cells.filter(Boolean).join(', ')];
+      const name = cell(cells, nameAt);
+      const code = cell(cells, codeAt);
+      if (!name && !code) return [];
+      const countCells = counts.map((i) => cell(cells, i));
+      // IMP-046 (c) (0.28): two count columns of digits (or empty) and a code → normal line, then the foil line.
+      if (countCells.length === 2 && code && countCells.every((c) => c === '' || /^\d+$/.test(c)) && countCells.some((c) => c !== '')) {
+        const [normal, foil] = countCells.map((c) => (c === '' ? 0 : Number(c)));
+        const out: string[] = [];
+        if (normal > 0) out.push(join(String(normal), name, code));
+        if (foil > 0) out.push(join(String(foil), name, foilCode(code)));
+        return out.length ? out : [join('0', name, code)];
+      }
+      // IMP-046 (b) (0.28): shape A's `Foil` cell `true` (trimmed, any case) adds `-Foil` to a code.
+      const foil = code !== '' && cell(cells, foilAt).trim().toLowerCase() === 'true';
+      return [join(exportCount(countCells), name, foil ? foilCode(code) : code)];
+    },
+  };
+}
+
+/**
+ * IMP-046 (c): one count cell is written as it is; two are summed when each is empty or digits (an empty one counts 0;
+ * both empty → no quantity), else the first that is not is written as it is, so IMP-008 / IMP-021 judge it.
+ */
+function exportCount(cells: readonly string[]): string {
+  if (cells.length === 1) return cells[0];
+  const odd = cells.find((c) => c !== '' && !/^\d+$/.test(c));
+  if (odd !== undefined) return odd;
+  if (cells.every((c) => c === '')) return '';
+  return String(cells.reduce((sum, c) => sum + (c === '' ? 0 : Number(c)), 0));
 }
 
 function rowToLine(cells: readonly string[]): string {
@@ -538,7 +663,7 @@ function parseEntry(raw: string): LineOutcome {
     const start = CODE_AT_START_RE.exec(body);
     if (start) {
       printing = hintFrom(start, 1);
-      body = start[10];
+      body = start[1 + 3 * CODE_GROUPS];
       cutStart = true;
     }
   }
@@ -578,14 +703,19 @@ function codeAtEnd(body: string): CodeCut | null {
   return end ? { printing: hintFrom(end, 2), rest: end[1] } : null;
 }
 
-/** Reads the first matched (code, set, number) group triple: bare, `()` or `[]`. */
+/** Reads the first matched (code, set, number, suffix word) group set: bare, `()` or `[]`. */
 function hintFrom(match: RegExpExecArray, first: number): PrintingHint {
-  for (let g = first; g < first + 9; g += 3) {
+  for (let g = first; g < first + 3 * CODE_GROUPS; g += CODE_GROUPS) {
     if (match[g] !== undefined) {
+      // IMP-064 (f): `-<word>`, `-<word>-Foil` or `-Foil` (lower-cased words, the leading `-` dropped).
+      const words = match[g + 3] === undefined ? [] : match[g + 3].toLowerCase().slice(1).split('-');
+      const word = words.find((w): w is SuffixWord => (SUFFIX_WORDS as readonly string[]).includes(w));
       return {
         setCode: match[g + 1].toUpperCase(),
         collectorNumber: match[g + 2],
         text: match[g],
+        ...(word === undefined ? {} : { suffixWord: word }),
+        ...(words.includes('foil') ? { foil: true as const } : {}),
       };
     }
   }

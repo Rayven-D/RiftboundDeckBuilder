@@ -3,6 +3,8 @@
 // limits, and the pure line rules both sides use (TRADE-034, TRADE-050…056, TRADE-060…066, TRADE-140, TRADE-150).
 // The availability and accept plan on the stored documents is in ./trade-plan.
 
+import type { MarkCounts } from './marks';
+
 // ---- Callable names (ADR-0012 section 2; region FUNCTIONS_REGION in ./username) ----
 export const PROPOSE_TRADE = 'proposeTrade';
 export const COUNTER_TRADE = 'counterTrade';
@@ -74,7 +76,11 @@ export type PlaceRef = { kind: 'none' } | { kind: 'folder'; folderId: string } |
 
 /** TRADE-104: signed changes per item key, as one accept wrote them for one user. */
 export interface TradeDeltas {
-  cards: Record<string, { q: number; p: Record<string, number> }>;
+  /**
+   * Per card: the signed `q`, each `p[printingId]`, and (SPEC-019 0.1.15 TRADE-104, SPEC-003 IMP-083) each
+   * `m[copyKey].f` / `.p` / `.fp` that changed; `m` is absent when no mark changed.
+   */
+  cards: Record<string, { q: number; p: Record<string, number>; m?: Record<string, MarkCounts> }>;
   placements: Record<string, Record<string, number>>;
   decks: Record<string, Record<string, Record<string, number>>>;
   wishlist: Record<string, { want: number; removed: boolean }>;

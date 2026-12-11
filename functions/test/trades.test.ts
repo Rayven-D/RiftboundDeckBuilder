@@ -2,7 +2,7 @@
 // Example data of the spec's ACs: Ari (a) and Bea (b) are friends with usernames. Ari owns 5 Ion Arc OGN-012: 1 in
 // Card Inbox, 1 in Main binder (used for decks), 1 in Trade binder (not used for decks), 1 in Jinx Aggro (unlocked,
 // needs 2) and 1 in Kennen Tempo (locked). Bea owns 2 Lightning Rush OGN-030 in Card Inbox and wants 2 Ion Arc (Any).
-import { Timestamp, type DocumentData } from 'firebase-admin/firestore';
+import { FieldPath, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
@@ -436,6 +436,27 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     expect(again.body.result?.receipt.stamp).toBe(first.body.result?.receipt.stamp);
     expect(again.body.result?.receipt.taken).toEqual(first.body.result?.receipt.taken);
     expect([await dump(a.uid), await dump(b.uid), await trade(id)]).toEqual(after);
+  });
+});
+
+describe('SPEC-019 0.1.15 AC 27: a traded copy keeps its marks (TRADE-091, TRADE-092, TRADE-104; SPEC-003 IMP-083; H-1168)', () => {
+  it('AC 27 / SYNC-175 (a): Ari gives Fury Rune OGN-007a/298 ×2 of 3 (2 foil): Ari keeps 1 foil, Bea gets 2 with 1 foil; the receipts carry the m delta', async () => {
+    const FURY = 'fury rune';
+    const P = 'OGN-007a/298';
+    const { a, b } = await example();
+    await state(a.uid, 'collection').update(new FieldPath('cards', FURY), { q: 3, t: T0, p: { [P]: 3 }, m: { [P]: { f: 2 } } });
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(FURY, P, 2)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[FURY];
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[FURY];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { [P]: 1 }, m: { [P]: { f: 1 } } });
+    expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 2, p: { [P]: 2 }, m: { [P]: { f: 1 } } });
+    const receipt = async (uid: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).get('deltas').cards[FURY];
+    expect((await receipt(a.uid)).m).toEqual({ [P]: { f: -1 } });
+    expect((await receipt(b.uid)).m).toEqual({ [P]: { f: 1 } });
+    // An unmarked card still carries no m (Ion Arc and Lightning Rush unchanged in shape).
+    expect((await state(a.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
   });
 });
 

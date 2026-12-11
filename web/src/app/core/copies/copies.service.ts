@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject, debounceTime } from 'rxjs';
+import { type MarkCounts, addMarks, takeMarks } from '@shared/marks';
 import type { CardKey, CopyKey, DeckLock, Folder, FolderIcon, StoredCollection, StoredDeckLocks, StoredFolders, UserDeck } from '../../shared/storage/records';
 import type { BrowserStores } from '../storage/browser-stores';
 import { cryptoRandomInt } from '../../shared/storage/tag-id';
@@ -50,11 +51,28 @@ export function repairAfterPull(input: RepairInput, now: string = new Date().toI
 
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
-/** COPY-073: the collection with n copies of (card, copy key) removed; a card at 0 is removed. */
+/**
+ * COPY-073: the collection with n copies of (card, copy key) removed; a card at 0 is removed. SPEC-003 IMP-083 (g),
+ * SPEC-015 COPY-108 (c): unmarked copies leave first, then foil only, promo only, foil and promo.
+ */
 export function removeCopies(c: StoredCollection, cardKey: CardKey, ck: CopyKey, n: number, now: string): StoredCollection {
+  return removeCopiesWithMarks(c, cardKey, ck, n, now).collection;
+}
+
+/** `removeCopies`, also returning the marked copies that left (for the delete's Undo). */
+export function removeCopiesWithMarks(
+  c: StoredCollection,
+  cardKey: CardKey,
+  ck: CopyKey,
+  n: number,
+  now: string,
+): { collection: StoredCollection; taken: MarkCounts } {
   const cur = c.cards[cardKey];
-  if (!cur) return c;
+  if (!cur) return { collection: c, taken: {} };
   const byPrinting = { ...cur.byPrinting };
+  const assigned = Object.values(cur.byPrinting).reduce((s, x) => s + x, 0);
+  const owned = ck === 'u' ? cur.quantity - assigned : (cur.byPrinting[ck] ?? 0);
+  const { marks, taken } = takeMarks(cur.marks, ck, owned, n);
   if (ck !== 'u') {
     const left = (byPrinting[ck] ?? 0) - n;
     if (left > 0) byPrinting[ck] = left;
@@ -63,16 +81,21 @@ export function removeCopies(c: StoredCollection, cardKey: CardKey, ck: CopyKey,
   const quantity = Math.max(0, cur.quantity - n);
   const cards = { ...c.cards };
   if (quantity < 1) delete cards[cardKey];
-  else cards[cardKey] = { quantity, byPrinting };
-  return { ...c, updatedAt: now, cards };
+  else cards[cardKey] = { quantity, byPrinting, ...(marks ? { marks } : {}) };
+  return { collection: { ...c, updatedAt: now, cards }, taken };
 }
 
-/** COPY-073 Undo: n copies of (card, copy key) added back. */
-export function addCopies(c: StoredCollection, cardKey: CardKey, ck: CopyKey, n: number, now: string): StoredCollection {
+/**
+ * COPY-073 Undo: n copies of (card, copy key) added back. `marks` = the marked copies the delete took (IMP-083: the Undo
+ * puts them back as they were); without it the copies come back unmarked.
+ */
+export function addCopies(c: StoredCollection, cardKey: CardKey, ck: CopyKey, n: number, now: string, marks: MarkCounts = {}): StoredCollection {
   const cur = c.cards[cardKey] ?? { quantity: 0, byPrinting: {} };
   const byPrinting = { ...cur.byPrinting };
   if (ck !== 'u') byPrinting[ck] = (byPrinting[ck] ?? 0) + n;
-  return { ...c, updatedAt: now, cards: { ...c.cards, [cardKey]: { quantity: cur.quantity + n, byPrinting } } };
+  const next = addMarks(cur.marks, { [ck]: marks });
+  const card = { quantity: cur.quantity + n, byPrinting, ...(next ? { marks: next } : {}) };
+  return { ...c, updatedAt: now, cards: { ...c.cards, [cardKey]: card } };
 }
 
 /** A folder's placements, as `deleteFolder` hands them to its Undo. */
@@ -414,9 +437,14 @@ export class Copies {
    * or `quantity` for `u`; a card at 0 is removed) and leave `from` (Card Inbox or a folder, never a deck: COPY-066).
    * One action: the folder first, then the collection; a failed collection write puts the folder back.
    */
-  async deleteFromCollection(cardKey: CardKey, ck: CopyKey, n: number, from: PlaceRef): Promise<{ count: number } | 'unavailable'> {
+  async deleteFromCollection(
+    cardKey: CardKey,
+    ck: CopyKey,
+    n: number,
+    from: PlaceRef,
+  ): Promise<{ count: number; marks: MarkCounts } | 'unavailable'> {
     const r = await this.deleteManyFromCollection([{ cardKey, ck, n }], from);
-    return r === 'unavailable' ? r : { count: r.count };
+    return r === 'unavailable' ? r : { count: r.count, marks: r.removed[0]?.marks ?? {} };
   }
 
   /**
@@ -427,18 +455,19 @@ export class Copies {
   async deleteManyFromCollection(
     items: readonly { cardKey: CardKey; ck: CopyKey; n: number }[],
     from: PlaceRef,
-  ): Promise<{ count: number; removed: { cardKey: CardKey; ck: CopyKey; count: number }[] } | 'unavailable'> {
+  ): Promise<{ count: number; removed: { cardKey: CardKey; ck: CopyKey; count: number; marks: MarkCounts }[] } | 'unavailable'> {
     if (from.kind === 'deck') return { count: 0, removed: [] };
     const input = await this.input();
     if (!input) return 'unavailable';
     const now = this.now();
     let collection = input.collection;
-    const removed: { cardKey: CardKey; ck: CopyKey; count: number }[] = [];
+    const removed: { cardKey: CardKey; ck: CopyKey; count: number; marks: MarkCounts }[] = [];
     for (const it of items) {
       const count = Math.min(it.n, this.countsAt(input, it.cardKey, from)[it.ck] ?? 0);
       if (count < 1) continue;
-      collection = removeCopies(collection, it.cardKey, it.ck, count, now);
-      removed.push({ cardKey: it.cardKey, ck: it.ck, count });
+      const r = removeCopiesWithMarks(collection, it.cardKey, it.ck, count, now);
+      collection = r.collection;
+      removed.push({ cardKey: it.cardKey, ck: it.ck, count, marks: r.taken });
     }
     const total = removed.reduce((t, r) => t + r.count, 0);
     if (total < 1) return { count: 0, removed: [] };
@@ -527,13 +556,16 @@ export class Copies {
     return { count: total, removed };
   }
 
-  /** COPY-073 Undo: the copies come back to the collection and to the folder they left (when it still exists). */
-  async undoDelete(cardKey: CardKey, ck: CopyKey, count: number, from: PlaceRef): Promise<void> {
+  /**
+   * COPY-073 Undo: the copies come back to the collection and to the folder they left (when it still exists), with the
+   * foil and promo marks the delete took (`marks`, IMP-083).
+   */
+  async undoDelete(cardKey: CardKey, ck: CopyKey, count: number, from: PlaceRef, marks: MarkCounts = {}): Promise<void> {
     const input = await this.input();
     if (!input) throw new Error('unavailable');
     const now = this.now();
     const s = this.app.stores;
-    await s.collection.save(addCopies(input.collection, cardKey, ck, count, now));
+    await s.collection.save(addCopies(input.collection, cardKey, ck, count, now, marks));
     if (from.kind === 'folder' && input.folders.folders.some((f) => f.id === from.folderId)) {
       const applied = applyMoves({ folders: input.folders, decks: [] }, [{ cardKey, copyKey: ck, count, from: NONE, to: folderPlace(from.folderId) }], now);
       if (applied.folders) await s.folders.save(applied.folders);

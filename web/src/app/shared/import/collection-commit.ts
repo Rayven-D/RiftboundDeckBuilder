@@ -10,6 +10,7 @@
  * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
+import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
@@ -79,6 +80,8 @@ export interface PickLine {
   readonly suggestions: readonly Suggestion[];
   /** IMP-029: how many more cards share the name than the suggestions show ("+N more"). */
   readonly more: number;
+  /** IMP-067 (4), IMP-083 (d) (SPEC-003 0.28): the mark the line's copies get once picked; never shown. */
+  readonly mark?: MarkKind;
 }
 
 /** The user's picks: index in `toPick` → the picked suggestion's `cardKey`. */
@@ -182,18 +185,50 @@ export function printingLookup(
 
 /**
  * CARD-036 for an entry's printing hint: IMP-033 tries the other signed spelling (`s` / `*`) when no printing has the
- * first.
+ * first; IMP-067 (SPEC-003 0.27) does the same for a text code (`S` ↔ `*`), looks `-STAR` up as `*`, and looks every
+ * suffix word up without the word (it is not part of the number).
  */
 export function lookupHint(
   lookup: (setCode: string, collectorNumber: string) => PrintingLookup,
   hint: PrintingHint,
 ): PrintingLookup {
-  let found = lookup(hint.setCode, hint.collectorNumber);
-  if (hint.altCollectorNumber && found.status === 'found' && found.variantUnmapped) {
-    const alt = lookup(hint.setCode, hint.altCollectorNumber);
+  const number = hint.suffixWord === 'star' ? withSuffix(hint.collectorNumber, '*') : hint.collectorNumber;
+  let found = lookup(hint.setCode, number);
+  const altNumber = hint.altCollectorNumber ?? signedAlternative(number);
+  if (altNumber && found.status === 'found' && found.variantUnmapped) {
+    const alt = lookup(hint.setCode, altNumber);
     if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
   }
   return found;
+}
+
+/**
+ * IMP-083 (d) (SPEC-003 0.28 Data contract): the mark a resolved line gives its copies: foil = `hint.foil`, promo = a
+ * promo suffix word; null for a line with no hint.
+ */
+export function lineMark(hint: PrintingHint | null): MarkKind | null {
+  return hint ? markOf(hint.foil === true, isPromo(hint)) : null;
+}
+
+/** IMP-067 (1): `-p`, `-Nexus`, `-Worlds` name a promo the card data doesn't have. */
+export function isPromo(hint: PrintingHint | null): boolean {
+  return hint?.suffixWord === 'p' || hint?.suffixWord === 'nexus' || hint?.suffixWord === 'worlds';
+}
+
+/** The number with its trailing variant letters (before a fraction's `/`, else at the end) replaced by `suffix`. */
+function withSuffix(collectorNumber: string, suffix: string): string {
+  const n = collectorNumber.replace(/\s*\/\s*/gu, '/');
+  const fraction = /^(\d+)[A-Za-z*]*(\/\d+)$/u.exec(n);
+  if (fraction) return `${fraction[1]}${suffix}${fraction[2]}`;
+  return n.replace(/[A-Za-z*]*$/u, suffix);
+}
+
+/** IMP-067 (2): a signed hint `S` is tried as `*`, and `*` as `S`; null for any other number. */
+function signedAlternative(collectorNumber: string): string | null {
+  const suffix = collectorKey(collectorNumber.replace(/\s*\/\s*/gu, '/')).suffix;
+  if (suffix === 'S') return withSuffix(collectorNumber, '*');
+  if (suffix === '*') return withSuffix(collectorNumber, 'S');
+  return null;
 }
 
 const quoted = (s: string) => `"${s}"`;
@@ -220,6 +255,8 @@ export const PICK_TEXT = {
   unknownCodeNameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-069 (b) (spec wording). */
   unknownCode: (code: string) => `${code} isn't in the card data. Add the card name or fix the code.`,
+  /** IMP-067 (1) promo suffix word (SPEC-003 0.27 wording, default, proposed). */
+  promo: (code: string, card: string) => `${code} is a promo the card data doesn't have, so it was added as ${card} with no printing.`,
 } as const;
 
 /** IMP-025 (exact and article, CARD-034), IMP-026…030, IMP-067…069 and IMP-047 / IMP-048 merge. */
@@ -228,9 +265,11 @@ export function resolveCollectionImport(
   catalog: CollectionCatalogView,
 ): ResolvedCollectionImport {
   const lookup = printingLookup(catalog);
-  const byName = nameLookup(Object.keys(catalog.cards), legendAliases(Object.values(catalog.cards)));
+  const aliases = legendAliases(Object.values(catalog.cards));
+  const byName = nameLookup(Object.keys(catalog.cards), aliases);
+  const byAlias = nameLookup([], aliases);
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
-  const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
+  const cards: Record<CardKey, CollectionCard> = {};
   const leftOut: ReviewLine[] = [];
   const notes: ReviewLine[] = [];
   const toPick: PickLine[] = [];
@@ -262,6 +301,9 @@ export function resolveCollectionImport(
     const c = (cards[key] ??= { quantity: 0, byPrinting: {} });
     c.quantity += qty;
     if (printingId) c.byPrinting[printingId] = (c.byPrinting[printingId] ?? 0) + qty;
+    // IMP-083 (d), (e): the line's marks, added per copy key; the exact-name guard dropped the hint (no mark).
+    const marks = addMark(c.marks, printingId ?? 'u', lineMark(cur?.printing ?? null), qty);
+    if (marks) c.marks = marks;
     if (cur) {
       const displayName = nameOf(key);
       cur.resolved = { cardKey: key, displayName, ...(printingId ? { printingId } : {}), method, confidence: 1 };
@@ -283,6 +325,7 @@ export function resolveCollectionImport(
       message,
       suggestions: all.slice(0, MAX_SUGGESTIONS),
       more: Math.max(0, all.length - MAX_SUGGESTIONS),
+      ...(lineMark(e.printing) ? { mark: lineMark(e.printing)! } : {}),
     });
   };
 
@@ -324,28 +367,41 @@ export function resolveCollectionImport(
     }
     const code = e.printing.text;
     const found = lookupHint(lookup, e.printing);
-    if (found.status === 'found' && found.variantUnmapped) note(e, 'VARIANT_UNMAPPED', PICK_TEXT.variantUnmapped(code));
+    // IMP-067 (1) (SPEC-003 0.27): a promo suffix word gives the card only, never a printing.
+    const promo = isPromo(e.printing);
     if (found.status === 'found') {
-      if (!e.name || nameKey(e.name) === found.cardKey) return add(found.cardKey, e.quantity, found.printingId, 'printing');
-      const named = exact(e.name);
+      const printingId = promo ? null : found.printingId;
+      if (found.variantUnmapped && !promo) note(e, 'VARIANT_UNMAPPED', PICK_TEXT.variantUnmapped(code));
+      // IMP-068 (a): the name is the code's card, or finds it through the CARD-039 Legend alias (0.27).
+      const alias = e.name ? byAlias(e.name) : null;
+      const aliasCards = alias?.status === 'found' ? [alias.cardKey] : alias?.status === 'ambiguous' ? alias.cardKeys : [];
+      if (!e.name || nameKey(e.name) === found.cardKey || aliasCards.includes(found.cardKey)) {
+        if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(found.cardKey)));
+        return add(found.cardKey, e.quantity, printingId, 'printing');
+      }
+      const named = exact(e.name) ?? (aliasCards.length === 1 ? aliasCards[0] : null);
       if (named) {
         // IMP-068 (b): the user picks the code's card (its printing) or the name's card; nothing counts until then.
         return void ask(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.mismatch(code, nameOf(found.cardKey), nameOf(named)), [
-          exactChoice(found.cardKey, found.printingId),
+          exactChoice(found.cardKey, printingId),
           exactChoice(named),
         ]);
       }
-      // IMP-068 (c): the code's card, with a warning.
+      // IMP-068 (c): the code's card, with a warning (a promo lists both warnings).
+      if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(found.cardKey)));
       note(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name));
-      return add(found.cardKey, e.quantity, found.printingId, 'printing');
+      return add(found.cardKey, e.quantity, printingId, 'printing');
     }
     if (found.status === 'ambiguous') {
       // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
       const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
-      if (named) return add(named.cardKey, e.quantity, named.printingId, 'printing');
+      if (named) {
+        if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(named.cardKey)));
+        return add(named.cardKey, e.quantity, promo ? null : named.printingId, 'printing');
+      }
       const all = [...found.choices]
         .sort((a, b) => nameOf(a.cardKey).localeCompare(nameOf(b.cardKey)))
-        .map((c) => exactChoice(c.cardKey, c.printingId));
+        .map((c) => exactChoice(c.cardKey, promo ? null : c.printingId));
       return void ask(e, 'AMBIGUOUS_PRINTING', PICK_TEXT.ambiguousCode(code), all);
     }
     // IMP-069
@@ -388,14 +444,17 @@ function totals(
  * of its line is ignored; unpicked lines stay out. Pure: `resolved` is not changed.
  */
 export function applyPicks(resolved: ResolvedCollectionImport, picks: Picks): ResolvedCollectionImport {
-  const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
-  for (const [k, c] of Object.entries(resolved.cards)) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  const cards: Record<CardKey, CollectionCard> = {};
+  for (const [k, c] of Object.entries(resolved.cards)) cards[k] = cloneCard(c);
   resolved.toPick.forEach((l, i) => {
     const chosen = l.suggestions.find((s) => s.cardKey === picks.get(i));
     if (!chosen) return;
     const c = (cards[chosen.cardKey] ??= { quantity: 0, byPrinting: {} });
     c.quantity += l.quantity;
     if (chosen.printingId) c.byPrinting[chosen.printingId] = (c.byPrinting[chosen.printingId] ?? 0) + l.quantity;
+    // IMP-067 (4): a user pick keeps the line's marks, on the picked printing (or `u`).
+    const marks = addMark(c.marks, chosen.printingId ?? 'u', l.mark ?? null, l.quantity);
+    if (marks) c.marks = marks;
   });
   return totals(cards, resolved);
 }
@@ -419,26 +478,34 @@ export function nextUpdatedAt(now: number, previous: string | null | undefined):
   return new Date(Number.isFinite(prev) && prev >= now ? prev + 1 : now).toISOString();
 }
 
-/** IMP-049 Add: owned += imported, per `cardKey` and per printing. */
+/** A copy of a collection card; `marks` only when it has one (IMP-083 (b): an empty map is absent). */
+export function cloneCard(c: CollectionCard): CollectionCard {
+  const marks = copyMarks(c.marks);
+  return { quantity: c.quantity, byPrinting: { ...c.byPrinting }, ...(marks ? { marks } : {}) };
+}
+
+/** IMP-049 Add: owned += imported, per `cardKey` and per printing; IMP-083 (f): the import's marks are added. */
 export function addToCollection(
   before: StoredCollection | null,
   imp: ResolvedCollectionImport,
   updatedAt: string,
 ): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(before?.cards ?? {})) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  for (const [k, c] of Object.entries(before?.cards ?? {})) cards[k] = cloneCard(c);
   for (const [k, c] of Object.entries(imp.cards)) {
     const cur = (cards[k] ??= { quantity: 0, byPrinting: {} });
     cur.quantity += c.quantity;
     for (const [p, n] of Object.entries(c.byPrinting)) cur.byPrinting[p] = (cur.byPrinting[p] ?? 0) + n;
+    const marks = addMarks(cur.marks, c.marks);
+    if (marks) cur.marks = marks;
   }
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 
-/** IMP-049 Replace: the collection becomes exactly the imported set. */
+/** IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before). */
 export function replaceCollection(imp: ResolvedCollectionImport, updatedAt: string): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(imp.cards)) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  for (const [k, c] of Object.entries(imp.cards)) cards[k] = cloneCard(c);
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 

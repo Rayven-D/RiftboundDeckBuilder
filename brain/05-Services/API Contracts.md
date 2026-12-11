@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.69
+version: 1.70
 ---
 # API Contracts
 
@@ -843,7 +843,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   - `declineTrade` (awaiting party) / `cancelTrade` (proposer) `(TradeActionInput)` → `TradeResult` with `status: 'declined' | 'cancelled'`; retries by the same caller at the same revision succeed.
 - **Errors:** `HttpsError` with `message` = the reason and `details: TradeErrorDetails { reason, status?, whose?, lines? }` (no display text; the client builds it with `tradeErrorText()`). Codes per reason in `TRADE_ERROR_CODE` (TRADE-150): `unauthenticated` UNAUTHENTICATED; `failed-precondition` NO_USERNAME, NOT_FRIENDS, TRADE_CLOSED (`status`), NOT_YOUR_TURN, NOT_PROPOSER, SENDING_UNAVAILABLE / RECEIVING_UNAVAILABLE / ACCEPT_UNAVAILABLE (`lines: { side: 'self' | 'friend', cardKey, copyKey, available }[]`, `available: null` for the friend's lines at accept), DATA_NOT_READY (`whose`); `not-found` NOT_FOUND (also for a stranger); `aborted` STALE_REVISION; `invalid-argument` SELF_TRADE, EMPTY_TRADE, SENDING_REQUIRED, RECEIVING_REQUIRED, SIDE_NOT_EMPTY, NO_CHANGE, BAD_LINE, TOO_MANY_LINES, COUNT_TOO_HIGH; `resource-exhausted` TOO_MANY_OPEN_PAIR, TOO_MANY_OPEN_USER (`whose`), TOO_LARGE. Example: `{"error":{"status":"FAILED_PRECONDITION","message":"SENDING_UNAVAILABLE","details":{"reason":"SENDING_UNAVAILABLE","lines":[{"side":"self","cardKey":"Ion Arc","copyKey":"OGN-012","available":4}]}}}`.
 - **Check order** (TRADE-060): username, shape (`BAD_LINE`), trade + party (`NOT_FOUND`), retry, status, revision, role, friendship (propose, counter, accept only), line rules and limits, then availability, all in one transaction. Decline and cancel don't need the friendship (TRADE-001 names propose, counter and accept).
-- **Data:** `trades/{tradeId}` = `TradeDoc` (TRADE-050; `history[].at` is a `Timestamp` made with `Timestamp.now()`, because `serverTimestamp()` can't go in an array). `users/{uid}/tradeReceipts/{tradeId}` = `TradeReceipt` (deltas per item key, TRADE-104). Both written by functions only. Accept writes the parties' `state/collection` (one `FieldPath` per card; created whole with `catalogVersion: ''` when missing), `state/folders` (placements), `state/wishlist` (entries) with `updatedAt` = S and `syncedAt` = server time, and each changed deck with one `update()` of `copies`, `copiesUpdatedAt` = S, `syncedAt`; `state/locks`, `state/tags`, `users/{uid}` are only read.
+- **Data:** `trades/{tradeId}` = `TradeDoc` (TRADE-050; `history[].at` is a `Timestamp` made with `Timestamp.now()`, because `serverTimestamp()` can't go in an array). `users/{uid}/tradeReceipts/{tradeId}` = `TradeReceipt` (deltas per item key, TRADE-104). Both written by functions only. Accept writes the parties' `state/collection` (one `FieldPath` per card, with `m` when the card has foil or promo marks, SPEC-019 0.1.15 / H-1168; created whole with `catalogVersion: ''` when missing), `state/folders` (placements), `state/wishlist` (entries) with `updatedAt` = S and `syncedAt` = server time, and each changed deck with one `update()` of `copies`, `copiesUpdatedAt` = S, `syncedAt`; `state/locks`, `state/tags`, `users/{uid}` are only read.
 - **Shared pure logic** (`shared/trade-plan.ts`, on the stored shapes with times in ms): `tradeAvailability(user, k, c)`, `visibleAvailability(user, k, c)` (FRND-050 minus visible locked copies; H-860's `buildFriendView()` should give the same counts), `offerShortLines()`, `planTradeAccept()` (TRADE-091 order, TRADE-092 Card Inbox, TRADE-093, TRADE-094 `applyArrivals` with no catalog, TRADE-095 S, TRADE-098 caps, receipts). `shared/trades.ts`: `parseSides`, `checkLineRules`, `sortLines`, `isSameExchange`, `swappedRevision`, `viewerSides`, `allowedReceive`, `offeredBefore`, `compactHistory`, `awaitingCount`, limits, `TRADE_ERROR_CODE`.
 - **Browser port** `TradesRemote` (`web/src/app/shared/trades/trades.ts`, implemented by `core/sync/adapters/trades-adapter.ts`): `watchOpen(uid)` (`trades` where `parties` array-contains uid, `status == 'pending'`, `orderBy updatedAt desc`), `getTrade(id)`, and `propose / counter / accept / decline / cancel`, which never throw (`TradeCallResult<T> = { ok: true, value } | { ok: false, code, details, client? }`). `TradeRow` = `TradeDoc<number> & { id }` (times in ms). `createFirebaseAdapters` returns `{ auth, remote, friends, trades }`; `SyncService.tradesRemote()`; `SyncService.flushForTrade()` → `'ok' | 'offline' | 'not-synced'` (TRADE-101: flush, then nothing pending).
 - **`TradesService`** (`web/src/app/core/trades/trades.service.ts`, started by the account menu): `open`, `awaitingMe`, `awaitingFriends`, `loaded`, `loadFailed`, `me` signals; `propose(NewTrade)` (returns `tradeId` for a retry), `counter(ref, offer)`, `accept(ref)` (flush, call, then `syncNow()`), `decline(ref)`, `cancel(ref)`, `get(id)`, `retry()`. Client failures: `{ ok: false, code: 'client', client: 'OFFLINE' | 'NOT_SYNCED' }`. Feeds `FriendsBadge.trades` (pending, awaiting me) and `FriendsService.openTrades`; runs one `syncNow()` when a trade leaves the open list as `accepted` and this device didn't accept it (TRADE-103).
@@ -1039,7 +1039,8 @@ Not an endpoint. Pure, no catalog in the parser.
   line one base32 token that decodes) → `riot-text` (a section label) → `plain-text`. `FORMAT_LABELS`: Plain text,
   Section list, Deck code, CSV or Excel rows; `OVERRIDE_FORMATS` = `plain-text`, `riot-text`, `piltover-code` (the Change
   menu, IMP-013). `formatReason` (IMP-012): "the input is a deck code (version <n>)", "<n> lines are deck codes", "found
-  section label <Label> on line <n>", "no section labels found", "uploaded file <name>", and with `format` set = the
+  section label <Label> on line <n>", "no section labels found", "uploaded file <name>" ("uploaded file <name>, read by
+  its column names" when `upload.exportShape` is set, SPEC-003 0.27 IMP-046 (f)), and with `format` set = the
   user's choice (IMP-013): `formatDetected: false`, "you chose <label>". `deck: true` = SPEC-006 (DECK-012: more than one
   code → input-level `MULTIPLE_DECKS`, no entries). IMP-014: info `FORMAT_AMBIGUOUS` (severity `'info'`, line 0; not
   counted in `summary.errors`) when there is no section label and the whole input is one base32 word of 16+ letters that
@@ -1049,7 +1050,17 @@ Not an endpoint. Pure, no catalog in the parser.
   `OVERRIDE_FORMATS` (`menuitemradio`, current one checked); a choice re-parses with `parseCardText(text, { format })`,
   stays while the text is edited, and is cleared by an empty box or a loaded file.
 - `ParsedEntry` adds `inputName?` (absent for a code-only line or deck-code card; `name` stays, `''` there) and `token?`
-  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033). `ParseIssue`
+  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033) and (SPEC-003
+  0.27, H-1163) `suffixWord?: 'p' | 'nexus' | 'worlds' | 'star'` (IMP-064 (f): a `-p`, `-Nexus`, `-Worlds` or `-STAR`
+  right after the code, any case; `text` keeps it, `collectorNumber` does not) and (SPEC-003 0.28.1, H-1168) `foil?: true`
+  (the code ends in `-Foil`, alone or after one of those words: `OGN-007a-Foil`, `OGN-169-p-Foil`; `'foil'` is no longer
+  a `suffixWord`; any other pair, a third word or `-Promo` is not a code). `UploadInfo` adds
+  `exportShape?: 'A' | 'B' | 'C'` (IMP-046 (a): the collection-export title row `readImportFile` recognised; its rows
+  become `<count> <name> <code>` lines; `rowsToImport(rows) → { text, exportShape? }`, `rowsToText` = its `text`).
+  **SPEC-003 0.28.1 (H-1168), IMP-046 (b), (c):** shape A's `Foil` cell `true` (trimmed, any case) adds `-Foil` to a
+  non-empty code; shapes B and C with a code write up to two lines, normal first (`<normal> <name> <code>`, then
+  `<foil> <name> <code>-Foil`; `0` and `0` → one `0 …` line; `-Foil` never added twice); with an empty code cell the
+  row stays one line with the sum (the mark is lost); a non-digit count cell is written as it is (one line). `ParseIssue`
   adds `token?`; new codes `UNKNOWN_SET_INDEX` (error per card group, others import), `DECK_CODE_INVALID` (forced
   piltover-code), `MULTIPLE_DECKS`, `FORMAT_AMBIGUOUS`.
 - Deck codes (`import-formats.ts` `decodeDeckCode(code) → { version, groups[{ index, part: main|sideboard|legends, count,
@@ -1057,7 +1068,11 @@ Not an endpoint. Pure, no catalog in the parser.
   left over). Each card → code-only entry `SET-NUMBERletter`, quantity = group count, `token` = group index; sideboard →
   section `sideboard`, main and V6 legends → unsectioned (DECK-039); the chosen champion is not counted (it points at a
   main-deck card).
-- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling); `VARIANT_UNMAPPED` text "<code> isn't
+- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling; SPEC-003 0.27: `-STAR` looked up as
+  `*`, a text code's `S` and `*` tried for each other, every suffix word left out of the lookup); `isPromo(hint)` (`-p`,
+  `-Nexus`, `-Worlds`): card only, no `printingId`, warning `UNKNOWN_PRINTING` "<code> is a promo the card data doesn't
+  have, so it was added as <card> with no printing." (Deck Import: note kind `promo`, not blocking); IMP-068 (a)/(b)
+  also match a name through the CARD-039 Legend alias; `VARIANT_UNMAPPED` text "<code> isn't
   in the card data, so the closest printing was used." (IMP-067, H-1151; same in Deck Import);
   `ReviewLine` adds `code?` and `token?`; `ResolvedCollectionImport.lines: ResolvedLine[]` = SPEC-003 `ParsedLine` after
   resolution `{ line, token?, quantity, inputName?, printing (null after the exact-name guard), status: resolved |
@@ -1066,6 +1081,50 @@ Not an endpoint. Pure, no catalog in the parser.
 - Deck Import (`deck-import.ts`): `VARIANT_UNMAPPED` note (`noteKind: 'variantUnmapped'`, does not block);
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
+
+## Foil and promo marks (SPEC-003 0.28.1 IMP-083, SPEC-015 0.6 COPY-108, SPEC-010 0.31, SPEC-019 0.1.15; H-1168)
+
+RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
+it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
+H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, count or export changes because of one.
+
+- **Module:** `shared/marks.ts` (repo root, pure; web imports `@shared/marks`, functions `../../shared/marks`):
+  `MarkKind = 'f' | 'p' | 'fp'`; `MarkCounts { f?, p?, fp? }` (integers ≥ 1, a 0 left out); `CopyMarks =
+  Record<copyKey, MarkCounts>` (copy key = `printingId` or `u`; an empty entry and an empty map are left out).
+  `markOf(foil, promo)`, `cleanMarks`, `copyMarks`, `addMarks(a, b)`, `addMark(m, ck, kind, n)`,
+  `takeMarks(m, ck, owned, n) → { marks, taken }` (unmarked copies first, then `f`, `p`, `fp`; a copy key left with no
+  copy loses its entry), `dropMarksOf(m, ck)` (whole entry, for the SAMPLE drop of SPEC-007 COLL-120 (h), which H-640
+  builds once a marker exists), `clampMarks(m, owned)` (a key with no copy goes; `f`, then `p`, then `fp` lowered until
+  `f + p + fp` fits), `marksDelta(before, after)`, `applyMarksDelta(m, d)`, `validMarks(m, q, p, max = 9999)`.
+- **Stored shape:** `CollectionCard` (SPEC-003 `StoredCollection.cards[k]`) adds `marks?: CopyMarks`; absent = every
+  copy unmarked; `schemaVersion` stays 1 and nothing is migrated (IMP-083 (c)). Rule per copy key c:
+  `f + p + fp ≤ owned(k, c)` and a printing key is also a `byPrinting` key.
+- **Import (`collection-commit.ts`):** `lineMark(hint) → MarkKind | null` (foil = `hint.foil`, promo = `isPromo(hint)`;
+  null with no hint, so the exact-name guard and name-only lines carry none). Resolution adds the line's mark on its copy
+  key (`printingId` or `u`) to `ResolvedCollectionImport.cards[k].marks`; `PickLine.mark?` keeps it for a pick
+  (IMP-067 (4)), which `applyPicks` puts on the picked printing or `u`. `addToCollection` adds the import's marks,
+  `replaceCollection` makes them exactly the import's, the import Undo restores the snapshot (marks included).
+  `cloneCard(c)` copies a card with `marks` only when it has some. The Search for a card list adds unmarked copies.
+  Deck Import ignores marks (SPEC-006 DECK-015): a deck stores cards, not copies.
+- **Copies (`copies.service.ts`):** `removeCopies` (COPY-073 Delete, COPY-024 (b) Remove / `deleteAcross`) takes
+  unmarked copies first; `removeCopiesWithMarks(…) → { collection, taken }`. `deleteFromCollection` now returns
+  `{ count, marks: MarkCounts }` (the marked copies it took) and `deleteManyFromCollection`'s `removed[]` items carry
+  `marks`; `undoDelete(cardKey, ck, count, from, marks = {})` and `addCopies(…, marks = {})` put those marks back
+  (builder choice: the Undo restores what the delete took). Moves, auto-fill, import fill, folder delete, repair and the
+  migration never read or write `marks` (COPY-108); no place record has a mark field.
+- **Sync:** `CloudCard` adds `m?: CopyMarks` (SYNC-013 v0.31; never `{}`, never on a tombstone). `cardFromCloud(c)` /
+  `cardToCloud(card, t)` in `sync-types.ts` convert (push one `FieldPath` per card with `m` when present; pull into
+  `marks`). `hashCard` hashes `{ q, p, m }` only when the card has marks, so a card without marks hashes as before and
+  nothing is re-pushed; a marks-only change is a card change. `validCard` (SYNC-047) rejects `m` with a key other than
+  `f`/`p`/`fp`, a count outside 1–9999, a sum above its copy key's count, a printing key missing from `p`, an empty map
+  or entry, or `m` on a tombstone. No `firestore.rules` change (map entries are not checked by the rules, SYNC-112);
+  the emulator test `SPEC-010 AC 115 / SYNC-114 v0.31` allows a `set()` and a one-card `update()` with `m`.
+- **Trades (`shared/trade-plan.ts`, `shared/trade-rebase.ts`):** `PlanCard.m?`, `CardValue.m?`. TRADE-091: the giver's
+  copies leave unmarked first (`takeMarks`), and the marked ones that left go to the receiver on that line (TRADE-092).
+  `UserWrites.cards[k]` carries `m` when the card has marks (the functions write it whole per card; `trade-data.ts`
+  reads `m` and treats an invalid one as an invalid card). `TradeDeltas.cards[k].m?: Record<copyKey, MarkCounts>` is
+  the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
+  (`clampMarks`) after the `q`/`p` arithmetic.
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
@@ -1747,6 +1806,12 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
   `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
 - v1.69 (2026-12-10, H-1132, SPEC-001 0.6.7): no endpoint change. The default media base is pinned to the payload's `data.version` (`.../riftbound/1.5.21/`), not `latest/`; `source.mediaBaseUrl` and every `art.*Url` use it, `catalogVersion` unchanged. `RIOT_MEDIA_BASE_URL` still wins.
+- v1.70 (2026-12-10, H-1168; SPEC-003 0.27 → 0.28.1, SPEC-015 0.6, SPEC-010 0.31, SPEC-019 0.1.15, SPEC-006 0.33): no
+  endpoint change. New section "Foil and promo marks": `shared/marks.ts`, `CollectionCard.marks?`, `CloudCard.m?`,
+  `PlanCard.m?`, `CardValue.m?`, `TradeDeltas.cards[k].m?`, `PrintingHint.foil?` (and `suffixWord` without `'foil'`),
+  `PickLine.mark?`, `lineMark`, `cloneCard`, `cardFromCloud` / `cardToCloud`, `removeCopiesWithMarks`;
+  `deleteFromCollection` returns `{ count, marks }` and `undoDelete` / `addCopies` take `marks`. IMP-046 (b), (c): shape
+  A's `Foil` `true` adds `-Foil`; shapes B and C write the foil count as its own `-Foil` line.
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").

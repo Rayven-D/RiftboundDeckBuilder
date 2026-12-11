@@ -2,7 +2,7 @@
 tags: [services, data, firestore, design]
 status: proposed
 as_of: 2026-12-04
-board: H-061, H-070, H-732, H-829, H-881
+board: H-061, H-070, H-732, H-829, H-881, H-1168
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -140,7 +140,7 @@ SPEC-003 `StoredCollection`, with short field names in the map because it has a 
 | `schemaVersion` | int | 1 |
 | `updatedAt`, `syncedAt` | timestamp | whole document |
 | `catalogVersion` | string | IMP-054 |
-| `cards` | map `cardKey` → `{ q: int, t: int, p: map printingId → int }` | `q` = `quantity`, `p` = `byPrinting`, `t` = this card's last change (ms since epoch, client). **`q: 0` with `p: {}` is a tombstone** (card removed), dropped after 30 days |
+| `cards` | map `cardKey` → `{ q: int, t: int, p: map printingId → int, m?: map copyKey → { f?, p?, fp? } }` | `q` = `quantity`, `p` = `byPrinting`, `t` = this card's last change (ms since epoch, client). **`q: 0` with `p: {}` is a tombstone** (card removed), dropped after 30 days. **`m` (SPEC-010 0.31 SYNC-013, SPEC-003 0.28.1 IMP-083 `marks`; H-1168):** foil and promo counts per copy key (`printingId` or `u`): `f` foil only, `p` promo only, `fp` both, each 1–9999; per key `f + p + fp` ≤ its count, a printing key is also a key of `p`; absent when no copy is marked (never `{}`), never on a tombstone; an older card with no `m` is all unmarked (no migration). Checked on the client (SYNC-047), not by the rules. Never displayed |
 
 - Edits use `update()` with a `FieldPath('cards', cardKey)` per changed card. Card names contain spaces, commas and
   apostrophes, so a dotted string path must not be used. The server keeps the latest write for each card,
@@ -258,7 +258,7 @@ Riot id format is unknown until H-020), `deckId` UUID 36, tag id 8. Nested maps 
 | Worst case the specs allow | 10,000 | 3,000 | 200 | 3,000 (20) | 200 | 200 |
 
 ### Bytes per item
-- Collection card entry: `cardKey` 19 + map 32 + `q` 10 + `t` 10 + `p` 34 = **105 B**, plus **17 B** per printing (8 + 1 + 8).
+- Collection card entry: `cardKey` 19 + map 32 + `q` 10 + `t` 10 + `p` 34 = **105 B**, plus **17 B** per printing (8 + 1 + 8). H-1168 (SYNC-013 v0.31): a card with marked copies adds `m` (2 + 32) plus, per marked copy key, its key (≈ 13 B) + map 32 + 10 B per kind (≈ 55 B for one kind); unmarked cards add nothing. Not re-measured: marks come only from imports with `-Foil` or promo codes and trades, and the 1 MiB check (SYNC-123) still counts the real document.
 - Tag: id 9 + map 32 + label 22 + key 20 + colour 14 + flag 18 + 2 timestamps 36 ≈ **153 B**.
   Assignment: target ≈ 15 B + 9 B per tag id.
 - Deck card `{cardKey, name, qty}`: 32 + 27 + 24 + 12 = **95 B**. A legal deck (66 cards ≈ 30 entries: 1 + 1 + ~18 main + 2 runes +
