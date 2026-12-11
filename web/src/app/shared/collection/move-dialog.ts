@@ -143,7 +143,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
                 <app-icon [name]="d.icon" class="dest-icon" />
                 <!-- H-1212 (idea B B3): the reason or note on a muted second line under the name (no "·"). -->
                 <span class="dest-text">
-                  <span class="dest-name">{{ d.name }}</span>
+                  <span class="dest-name">{{ d.name }}@if (d.note && !d.disabled) {<span class="visually-hidden sr-zero">, </span>}</span>
                   @if (d.disabled || d.note) {
                     <span class="dest-note" [id]="'dest-note-' + $index">
                       @if (d.disabled === 'Locked, complete') {

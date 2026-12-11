@@ -211,7 +211,7 @@ export function hasFiles(event: DragEvent): boolean {
               <ul class="fill-rows">
                 @for (row of g.rows; track $index) {
                   <!-- IMP-081 (b) v0.30 (H-1212): the card and its count at the right, "From <place>" on a second line. -->
-                  <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from">{{ row.from }}</span></li>
+                  <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from" aria-hidden="true">{{ row.from }}</span><span class="visually-hidden">{{ 'f' + row.from.slice(1) }}</span></li>
                 }
               </ul>
             </li>

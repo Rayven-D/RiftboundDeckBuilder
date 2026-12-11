@@ -160,7 +160,7 @@ let seq = 0;
                     }
                     <!-- COLL-027 v0.40 (H-1212, B3): "On 2 of 2 cards" muted at the right; its hidden ", " ends the text
                          before it, in flow (.sr-zero), so Chrome adds no space before the comma (H-1219). -->
-                    <span class="muted on-count">{{ onText(o.on) }}</span>
+                    <span class="muted on-count" aria-hidden="true">{{ onText(o.on) }}</span><span class="visually-hidden">{{ o.on }}</span>
                   </span>
                 </label>
               }

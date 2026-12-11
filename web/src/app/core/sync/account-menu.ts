@@ -194,8 +194,8 @@ let accountMenuSeq = 0;
           @let sp = sync.statusParts();
           <!-- SYNC-084 v0.36 (H-1212): the first line, the muted second line and the pending chip. -->
           <span class="status-parts"
-            ><span class="chip-row">{{ sp.line }}@if (sp.chip) {<app-meta-chip [text]="sp.chip" />}@if (sp.sub) {<span class="visually-hidden sr-zero">, </span>}</span
-            >@if (sp.sub) {<span class="status-sub">{{ sp.sub }}</span>}</span
+            ><span class="chip-row">{{ sp.line }}@if (sp.chip) {<app-meta-chip [text]="sp.chip" [lead]="!endsSentence(sp.line)" />}@if (sp.sub) {<span class="visually-hidden sr-zero">, </span>}</span
+            >@if (sp.sub) {@if (lowerFirst(sp.sub) === sp.sub) {<span class="status-sub">{{ sp.sub }}</span>} @else {<span class="status-sub" aria-hidden="true">{{ sp.sub }}</span><span class="visually-hidden">{{ lowerFirst(sp.sub) }}</span>}}</span
           >
         </p>
         @if (!sync.online()) {
@@ -416,6 +416,13 @@ export class AccountMenu {
   private readonly seq = ++accountMenuSeq;
   protected readonly usernameId = `account-username-${this.seq}`;
   protected readonly identityId = `account-identity-${this.seq}`;
+  /** SYNC-084: a status that ends in a full stop gets no comma before the chip. */
+  protected lowerFirst(t: string): string {
+    return t.charAt(0).toLowerCase() + t.slice(1);
+  }
+  protected endsSentence(line: string): boolean {
+    return /[.!?]$/.test(line);
+  }
   protected readonly statusId = `account-status-${this.seq}`;
   /**
    * H-143 / H-122 (Brief decision 8): the Account button (header or phone tab) that opened the menu; dialogs opened

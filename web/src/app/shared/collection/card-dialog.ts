@@ -271,7 +271,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
                         <app-icon [name]="row.icon" class="place-icon" />
                         <span class="where-name">
                           @if (row.deckId) {
-                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()"><span>{{ row.name }}@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}</span><app-icon name="chevron_right" class="inline-icon" /></a>
+                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()"><span>{{ row.name }}</span><app-icon name="chevron_right" class="inline-icon" /></a>@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}
                           } @else {<span>{{ row.name }}@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}</span>}
                           <!-- COLL-116 v0.40 (H-1212, B3): the printing on a muted second line (the row has a count column).
                                The hidden ", " ends the name, in flow (.sr-zero, H-1219). -->

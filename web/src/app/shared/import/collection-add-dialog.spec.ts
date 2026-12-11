@@ -351,7 +351,11 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(container().querySelector('app-card-search')).toBeNull(); // in place of the list
     expect(text(container().querySelector('.fill-total'))).toBe('3 copies into 2 decks.');
     expect(Array.from(container().querySelectorAll('.fill-deck-name')).map(text)).toEqual(['Jinx Aggro', 'Kennen Tempo']);
-    expect(Array.from(container().querySelectorAll('.fill-rows li')).map(text)).toEqual(['Ion Arc, 2, From Card Inbox', 'Ion Arc, 1, From Card Inbox']);
+    const spoken = (n: Node): string =>
+      n.nodeType === Node.TEXT_NODE ? (n.textContent ?? '') : n instanceof Element && n.getAttribute('aria-hidden') === 'true' ? '' : Array.from(n.childNodes).map(spoken).join('');
+    // IMP-081 (b): the row's name reads "<card>, <n>, from <places>" (lowercase "from"; the visible text keeps its capital).
+    expect(Array.from(container().querySelectorAll('.fill-rows li')).map((li) => spoken(li).replace(/\s+/g, ' ').trim())).toEqual(['Ion Arc, 2, from Card Inbox', 'Ion Arc, 1, from Card Inbox']);
+    expect(Array.from(container().querySelectorAll('.fill-rows li .fill-from')).map(text)).toEqual(['From Card Inbox', 'From Card Inbox']);
     await tap(footButton('Back'));
     await settle();
     expect(answer).toBe('back');

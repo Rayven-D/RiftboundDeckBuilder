@@ -10,6 +10,7 @@ import { SYNC_ADAPTERS, SyncService, isEmailLinkUrl } from './sync.service';
 import { environment } from '../../../environments/environment';
 import { enabledProviders, type SyncStatus } from '../../shared/sync/sync-types';
 import { statusParts } from '../../shared/sync/status-text';
+import { spokenText } from '../../shared/spoken-text';
 import type { StoredSyncLog } from '../../shared/sync/sync-types';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
@@ -590,7 +591,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     Array.from(panel().children).map((el) => {
       const tag = el.tagName.toLowerCase();
       if (tag === 'mat-divider') return 'divider';
-      return tag === 'button' || tag === 'a' ? `item:${text(el)}` : `text:${text(el)}`;
+      return tag === 'button' || tag === 'a' ? `item:${text(el)}` : `text:${spokenText(el)}`;
     });
 
   const trigger = (fixture: ComponentFixture<AccountMenu>) =>
@@ -882,7 +883,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     const l = await stubMenu({ deletion: null, online: false, email: 'rj@example.com' });
     expect(l).toEqual([
       'text:Signed in as rj@example.com',
-      'text:Offline, Changes are saved on this device',
+      'text:Offline, changes are saved on this device',
       "text:You're offline.",
       'divider',
       'item:Sync now',
@@ -994,5 +995,50 @@ describe('AccountMenu header trigger (H-123)', () => {
       .find((css) => css.includes('.header-account'));
     expect(styles).toMatch(/--mat-button-outlined-container-height:\s*44px/);
     expect(styles).toMatch(/--mat-button-outlined-outline-color:\s*var\(--color-border-strong\)/);
+  });
+});
+
+describe('AccountMenu status text (SPEC-010 SYNC-084, H-1219: exact names)', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((el) => (el.innerHTML = '')));
+
+  async function statusFor(status: SyncStatus): Promise<string> {
+    TestBed.configureTestingModule({
+      imports: [AccountMenu],
+      providers: [
+        provideRouter([]),
+        {
+          provide: SyncService,
+          useValue: {
+            enabled: true,
+            start: () => undefined,
+            signedIn: () => true,
+            online: () => true,
+            statusLine: () => '',
+            statusParts: () => statusParts(status, () => '9:41 AM'),
+            status: () => status,
+            currentEmail: () => null,
+            username: signal<string | null>(null),
+            accountReady: signal(true),
+            deletion: signal(null),
+            pendingCount: () => 0,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountMenu);
+    await fixture.whenStable();
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find((b) => text(b) === 'Account')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return spokenText(document.querySelector('.cdk-overlay-container [role="status"]'));
+  }
+
+  it('SYNC-084: a status that ends in a full stop gets no comma before the chip ("...Try again. 43 changes not synced yet")', async () => {
+    const msg = "Couldn't sync. Your changes are saved on this device. Try again.";
+    expect(await statusFor({ kind: 'error', message: msg, pendingCount: 43 })).toBe(`${msg}43 changes not synced yet`) // the visible gap is CSS (.gap), added to Chrome's name by the e2e check;
+  });
+
+  it('SYNC-084: a status without a full stop keeps the comma, and the second line reads in lowercase ("Offline, changes are saved on this device, 2 changes not synced yet")', async () => {
+    expect(await statusFor({ kind: 'offline', pendingCount: 2 } as SyncStatus)).toBe('Offline, 2 changes not synced yet, changes are saved on this device');
   });
 });

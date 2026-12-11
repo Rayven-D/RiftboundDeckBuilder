@@ -7,6 +7,7 @@ import { ION, ION_CATALOG, MAIN_BINDER, NO_LOCKS, NO_TAGS, ionFolders, ownedIon 
 import { ImportCommitter, resolveCollectionImport } from './collection-commit';
 import { FILL_TEXT, type FillAnswer, type FillStep, fillSentence, fillStep, sameFillPlan } from './fill-step';
 import { ImportDialog } from './import-dialog';
+import { spokenText } from '../spoken-text';
 
 /** H-960: SPEC-003 IMP-081 "Fill your decks?" step: its view (`fillStep`) and the step inside the import dialog. */
 
@@ -146,9 +147,9 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     const list = el(f).querySelector('ul.fill-decks')!;
     expect(list.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(Array.from(list.querySelectorAll('h4')).map((h) => h.textContent!.trim())).toEqual(['Jinx Aggro', 'Kennen Tempo']);
-    expect(Array.from(list.querySelectorAll('.fill-rows li')).map((li) => li.textContent!.trim())).toEqual([
-      'Ion Arc, 2, From Card Inbox',
-      'Ion Arc, 1, From Card Inbox',
+    expect(Array.from(list.querySelectorAll('.fill-rows li')).map((li) => spokenText(li))).toEqual([
+      'Ion Arc, 2, from Card Inbox',
+      'Ion Arc, 1, from Card Inbox',
     ]);
     expect(buttons(f).map((b) => b.textContent!.trim())).toEqual(['Back', 'Cancel', 'Add without filling', 'Add and fill decks']);
     expect(el(f).querySelector('.fill-changed')).toBeNull();
@@ -266,7 +267,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     document.body.appendChild(el(f));
     await toFillStep(f);
     const rows = Array.from(el(f).querySelectorAll<HTMLElement>('.fill-rows li'));
-    expect(rows.map((li) => li.textContent!.trim())).toEqual(['Ion Arc, 2, From Card Inbox', 'Ion Arc, 1, From Card Inbox']);
+    expect(rows.map((li) => spokenText(li))).toEqual(['Ion Arc, 2, from Card Inbox', 'Ion Arc, 1, from Card Inbox']);
     for (const li of rows) {
       const name = li.querySelector<HTMLElement>('.fill-card')!;
       expect(name.firstChild!.textContent).toBe('Ion Arc'); // then the in-flow hidden ", " (H-1219)

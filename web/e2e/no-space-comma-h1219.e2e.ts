@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -306,5 +307,80 @@ for (const width of [1440, 390]) {
     for (const must of ['where-rows', 'Move select', 'Tags dialog', 'Rule check', 'version']) expect(seen.some((s) => s.includes(must)), must).toBe(true);
     if (width < 1024) expect(seen.some((s) => s.includes('tray'))).toBe(true);
     expect(hits.map((h) => `${h.where} | ${h.role} | ${h.name}`)).toEqual([]);
+  });
+}
+
+/** Chrome's computed names of every non-ignored node (CDP full tree), as "role|name". */
+async function allNames(page: Page): Promise<{ role: string; name: string }[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  return nodes.filter((n) => !n.ignored).map((n) => ({ role: (n.role?.value as string) ?? '', name: (n.name?.value as string) ?? '' }));
+}
+
+for (const width of [1440, 390]) {
+  test(`COPY-021 / COLL-116 / COLL-027 AC 85 (H-1219, ${width}): exact computed names of the Move To rows, the where-row deck links and the Tags remove radios`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedStorage(page, seed);
+    await go(page, '/collection');
+    await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+    const ids = [(await page.locator('[data-entry]').nth(0).getAttribute('data-entry'))!, (await page.locator('[data-entry]').nth(1).getAttribute('data-entry'))!];
+    await page.evaluate(
+      ([k, a, b]) =>
+        localStorage.setItem(
+          k,
+          JSON.stringify({
+            schemaVersion: 3,
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            tags: [{ id: 't_stap00', label: 'Staples', key: 'staples', colour: null, excludeFromDecks: false, createdAt: '2026-12-01T00:00:00.000Z' }],
+            assignments: { [a]: ['t_stap00'], [b]: ['t_stap00'] },
+          }),
+        ),
+      [STORAGE_KEYS.tags, ids[0], ids[1]] as const,
+    );
+
+    // COLL-116: a deck link in a where-row reads the deck name alone, the printing line after it.
+    // COPY-021: the Move dialog's To rows read "<place>, needs <n> more" where a deck needs the card.
+    const dialogs = page.locator('mat-dialog-container, mat-bottom-sheet-container');
+    let sawLink = false;
+    let sawNeeds = false;
+    await go(page, '/collection');
+    for (let i = 0; i < 6 && !(sawLink && sawNeeds); i++) {
+      await page.locator('[data-entry]').nth(i).click();
+      await page.waitForTimeout(500);
+      const closed = dialogs.first().locator('[aria-expanded="false"]');
+      for (let k = 0; k < Math.min(await closed.count(), 4); k++) await closed.first().click().catch(() => undefined);
+      for (const l of (await allNames(page)).filter((n) => n.role === 'link')) {
+        expect(l.name, 'link name').not.toMatch(/,$/);
+        if (await page.locator('a.deck-link', { hasText: l.name }).count()) sawLink = true;
+      }
+      const move = dialogs.first().getByRole('button', { name: 'Move…' });
+      if (await move.count()) {
+        await move.first().click();
+        await page.getByRole('dialog').last().getByRole('heading', { name: /^Move / }).waitFor();
+        for (const r of (await allNames(page)).filter((n) => n.role === 'radio' && /needs \d+ more/.test(n.name))) {
+          expect(r.name).toMatch(/^.+[^\s,], needs \d+ more$/);
+          sawNeeds = true;
+        }
+      }
+      await closeDialogs(page);
+    }
+    expect(sawLink, 'a where-row deck link was read').toBe(true);
+    expect(sawNeeds, 'a Move To row with a need was read').toBe(true);
+
+    // COLL-027 AC 85: Remove lists each tag with "on <k> of <n> cards" in lowercase.
+    await go(page, '/collection');
+    await page.getByRole('button', { name: width >= 1024 ? 'Select' : 'Select cards', exact: true }).click();
+    await page.locator('[data-entry]').nth(0).click();
+    await page.locator('[data-entry]').nth(1).click();
+    await page.getByRole('button', { name: 'Tags…' }).click();
+    const dlg = page.getByRole('dialog', { name: /^Tags for/ });
+    await dlg.getByRole('radio', { name: 'Remove' }).check();
+    await expect(dlg.locator('label[data-tag]')).toHaveCount(1);
+    expect((await allNames(page)).map((n) => n.name)).toContain('Staples, on 2 of 2 cards');
+    await expect(dlg.getByRole('radio', { name: 'Staples, on 2 of 2 cards' })).toBeVisible();
   });
 }

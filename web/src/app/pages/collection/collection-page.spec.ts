@@ -21,6 +21,7 @@ import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { spokenText } from '../../shared/spoken-text';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -1597,7 +1598,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     d.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
     await settle(h);
     const opts = Array.from(d.querySelectorAll<HTMLLabelElement>('label[data-tag]'));
-    expect(opts.map((o) => clean(o.textContent))).toEqual(['Staples, On 2 of 2 cards', 'Trade bait, On 1 of 2 cards']);
+    expect(opts.map((o) => spokenText(o))).toEqual(['Staples, on 2 of 2 cards', 'Trade bait, on 1 of 2 cards']);
     expect(clean(primary().textContent)).toBe('Remove from 2 cards');
     expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'Pick a tag.']);
     opts[1].querySelector('input')!.click();
@@ -1815,11 +1816,11 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(
       Array.from(search()!.querySelectorAll('.fill-deck')).map((d) => [
         clean(d.querySelector('.fill-deck-name')?.textContent),
-        clean(d.querySelector('.fill-rows li')?.textContent),
+        spokenText(d.querySelector('.fill-rows li')),
       ]),
     ).toEqual([
-      ['Jinx Aggro', 'Ion Arc, 2, From Card Inbox'],
-      ['Kennen Tempo', 'Ion Arc, 1, From Card Inbox'],
+      ['Jinx Aggro', 'Ion Arc, 2, from Card Inbox'],
+      ['Kennen Tempo', 'Ion Arc, 1, from Card Inbox'],
     ]);
     expect(backend.get(STORAGE_KEYS.collection)).toBe(before); // nothing written before the answer
     button(search(), 'Add and fill decks').click();
