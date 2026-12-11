@@ -9,7 +9,7 @@
   color: var(--color-text-muted);
 }
 
-.visually-hidden {
+.visually-hidden:not(.sr-zero):not(.sr-comma) {
   position: absolute;
   width: 1px;
   height: 1px;

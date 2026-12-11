@@ -49,6 +49,7 @@ test('H-710 desktop: group buttons with data only, a menu applies at once, chips
   await expect(menu).toHaveCount(0);
   await expect(type).toBeFocused();
   await expect(type).toContainText('Type1, 1 selected');
+  await expect(type).toHaveAccessibleName('Type, 1 selected'); // SEARCH-053: no space before the comma in Chrome's name (H-1219)
 
   await bar.getByRole('button', { name: 'Clear all' }).click();
   await expect(bar.locator('.chip')).toHaveCount(0);
