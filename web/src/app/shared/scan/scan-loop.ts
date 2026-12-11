@@ -53,7 +53,7 @@ type Attempt =
   | { readonly kind: 'name'; readonly read: NameRead; readonly hit: boolean };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const nextFrame = () => new Promise<void>((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
+const nextFrame = () => new Promise<void>((r) => (typeof globalThis.requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
 
 /**
  * Draws a region of the source onto `canvas`, turned upright by `angle` and scaled, then binarises it ('adapt': local
@@ -327,14 +327,12 @@ export class ScanLoop {
   private async checkName(lock: Lock): Promise<void> {
     const slot = await this.acquire();
     if (!slot) return;
-    let text = '';
-    try {
-      text = (await slot.ocr.readName(this.nameCanvas)).text;
-    } catch {
-      return;
-    } finally {
-      slot.busy = false;
-    }
+    const text = await slot.ocr
+      .readName(this.nameCanvas)
+      .then((r) => r.text)
+      .catch(() => null)
+      .finally(() => (slot.busy = false));
+    if (text === null) return;
     if (!this.running) return;
     const request = this.decider.checkName(lock, { matches: matchNames(text, this.names), text });
     if (request) this.host.picker(request);

@@ -13,6 +13,7 @@ import {
   TrackedSharingStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
+import { clearScanLists, sessionStore } from '../../shared/scan/scan-list';
 import { KeyValueBackend } from './kv-backend';
 import {
   LocalCollectionStore,
@@ -146,7 +147,12 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       wishlist: rawWishlist,
       sharing: rawSharing,
       decks: rawDecks,
-      clearAll: async () => clearLocalData(backend),
+      // SYNC-091 / SCAN-063 (H-1229): sign-out also drops the Scan cards session list (session storage); the chime
+      // choice (`device-scan-chime`) is a device setting outside `rift.` and stays, like the theme (SYNC-141 (d)).
+      clearAll: async () => {
+        clearScanLists(sessionStore());
+        await clearLocalData(backend);
+      },
     },
   };
 }

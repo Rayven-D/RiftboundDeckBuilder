@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated 2026-12-10
+Last updated [set on release: date dev → main ships camera scan]
 
 ## Who we are
 
@@ -35,6 +35,11 @@ Our hosting and database provider is Google (Firebase). When you sign in, Google
 - No Riot account, Riot login or Riot account data. Rift Builder does not use Riot Sign On.
 - No payment information.
 - No account data about you when you only visit Home or Tournaments. Google, which hosts our pages, may keep standard request logs, which can include your IP address, for any visit, as any web host does.
+- No pictures or recordings. If you use Scan cards, your phone's or computer's camera is read on your device, only while the scan screen is open. The pictures, and the text read from them, are never sent to us or to anyone else and are never saved.
+
+## Your camera
+
+Scan cards asks your browser for permission to use your camera, and only when you open it. While the scan screen is open, Rift Builder looks at the camera's pictures on your device to read the number printed on each card and match it to a card in our card list. Nothing from the camera is uploaded, saved or shared: the pictures and the text read from them exist only in your browser while you scan and are gone when you close the screen. What is kept is what you choose to add: the cards on your list, once you press Add. The text-reading tool runs from our own pages, not from another company's server, so using Scan cards sends no information to anyone but us and, for card pictures, Riot Games (see "Who receives it"). You can stop the camera at any time by closing the scan screen, and you can turn the permission off in your browser's settings. If you don't use Scan cards, the camera is never used.
 
 ## Why we use it
 
@@ -46,7 +51,7 @@ We use your data to give you the service you ask for, and, for security logs, be
 
 ## Who receives it
 
-Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. No one else receives it, and no one buys it.
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.
 
 ## Where it is stored
 
@@ -58,7 +63,7 @@ You can read all of your data through the app. **Your friends can see your colle
 
 ## What your browser keeps
 
-While you are signed in, your browser keeps a copy of your account's data (so pages load quickly and work offline), your view settings, the email address you typed while signing in by email link (removed when sign-in finishes), and your sign-in session, all in the browser's own storage on your device. Your browser also remembers your light or dark theme on that device; it is not part of your account, so signing out or deleting your account does not clear it. Rift Builder sets no cookies. We keep only what the features you asked for need, so there is no cookie banner. Signing out or deleting your account clears the copy of your account's data from the device.
+While you are signed in, your browser keeps a copy of your account's data (so pages load quickly and work offline), your view settings, the email address you typed while signing in by email link (removed when sign-in finishes), and your sign-in session, all in the browser's own storage on your device. Your browser also remembers your light or dark theme on that device; it is not part of your account, so signing out or deleting your account does not clear it. Rift Builder sets no cookies. We keep only what the features you asked for need, so there is no cookie banner. Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out.
 
 ## Do Not Track and Global Privacy Control
 

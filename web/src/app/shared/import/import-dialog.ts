@@ -71,10 +71,30 @@ export interface ImportDialogData {
    * questions, source); Save closes with `'committed'` only after the deck is written (DECK-098).
    */
   readonly deckCommitter?: DeckImportCommitter;
+  /**
+   * SPEC-003 IMP-084 (H-1229): the Scan cards list. The dialog opens on its review step with these already-resolved
+   * entries (no text box, nothing parsed), lists them under "Scanned cards", offers Add only, and closes with `'back'`
+   * on Back (Cancel, Escape and closing close with nothing): every way out but a written Add returns to the scan screen.
+   */
+  readonly scan?: ScanReviewInput;
 }
 
-/** What the dialog closes with: the parsed list (no committer), `'committed'`, or nothing (Cancel, Escape). */
-export type ImportDialogResult = ParseResult | 'committed';
+/** IMP-084 (d): one "Scanned cards" row. */
+export interface ScannedRow {
+  readonly printingId: string;
+  readonly name: string;
+  /** The code and the variant when not base (`printingLabel`, no middle dot). */
+  readonly label: string;
+  readonly count: number;
+}
+
+export interface ScanReviewInput {
+  readonly prepared: PreparedOk;
+  readonly rows: readonly ScannedRow[];
+}
+
+/** What the dialog closes with: the parsed list (no committer), `'committed'`, `'back'` (IMP-084), or nothing (Cancel, Escape). */
+export type ImportDialogResult = ParseResult | 'committed' | 'back';
 
 /** Review-step strings (H-158; SPEC-003 doesn't word this step, see the H-158 session note). */
 export const REVIEW_TEXT = {
@@ -103,6 +123,11 @@ export const REVIEW_TEXT = {
   leaveOut: 'Leave it out',
   more: (n: number) => `+${n} more. To use one of those, go Back and type its full name.`,
   nothingYet: 'Nothing to add yet. Pick a card for a line below.',
+  /** IMP-084 (d) (H-1229): the scanned cards' list heading and a row's count and accessible name. */
+  scanned: 'Scanned cards',
+  times: (count: number) => `×${count.toLocaleString('en-US')}`,
+  scannedRow: (name: string, label: string, count: number) =>
+    `${name}, ${label}, ${count.toLocaleString('en-US')} ${count === 1 ? 'copy' : 'copies'}`,
 } as const;
 
 const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: string }>> = {
@@ -261,6 +286,21 @@ export function hasFiles(event: DragEvent): boolean {
         } @else {
           <p class="error" role="alert"><app-icon name="error" />{{ words.noneMatched }}</p>
         }
+        @if (data.scan; as scan) {
+          <!-- IMP-084 (d): the scanned cards instead of "Not matched" and "Check these" (nothing can fail to match). -->
+          <h3 class="step-heading scanned-heading" id="scanned-heading">{{ words.scanned }}</h3>
+          <ul class="scanned" aria-labelledby="scanned-heading">
+            @for (row of scan.rows; track row.printingId) {
+              <li class="scanned-row" [attr.aria-label]="words.scannedRow(row.name, row.label, row.count)">
+                <span class="scanned-text" aria-hidden="true">
+                  <span class="scanned-name">{{ row.name }}</span>
+                  <span class="scanned-code">{{ row.label }}</span>
+                </span>
+                <span class="scanned-count" aria-hidden="true">{{ words.times(row.count) }}</span>
+              </li>
+            }
+          </ul>
+        }
         @if (r.resolved.toPick.length) {
           <!-- H-272: lines that count only once the user picks a card (IMP-027); nothing is picked for them. -->
           <h3 class="step-heading pick-heading" tabindex="-1">{{ words.pickHeading }}</h3>
@@ -323,7 +363,8 @@ export function hasFiles(event: DragEvent): boolean {
             }
           </ul>
         }
-        @if (counted.cardCount) {
+        @if (counted.cardCount && !data.scan) {
+          <!-- IMP-084 (e): a scan is Add only, no "How to add them". -->
           <mat-radio-group
             class="modes"
             [attr.aria-label]="words.modeLabel"
@@ -637,6 +678,11 @@ export class ImportDialog {
     if (this.data.kind === 'deck') this.dialogRef.addPanelClass('import-deck-panel');
     if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
+    // IMP-084 (b): a scan list opens on the review step, its heading focused (as after Continue, H-469).
+    if (this.data.scan) {
+      this.review.set(this.data.scan.prepared);
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), { injector: this.injector });
+    }
     // IMP-081 (c): Cancel, Escape, phone Back or the close button on the fill step write nothing.
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -813,6 +859,8 @@ export class ImportDialog {
    */
   protected back(): void {
     if (this.busy()) return;
+    // IMP-084 (f): Back from a scan's review returns to the scan screen with its list (the dialog has no list step).
+    if (this.data.scan) return this.dialogRef.close('back');
     const deck = this.deckReview();
     const step = this.deckReviewStep();
     if (deck && step) this.leftReview = { prepared: deck, answers: step.answers() };

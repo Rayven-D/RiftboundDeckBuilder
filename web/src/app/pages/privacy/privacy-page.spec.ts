@@ -7,11 +7,12 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): the friends text is approved; "Last updated" is the 2026-12-10 release date, "Effective" stays. */
+/** SYNC-174 (b, c): "Effective" stays; SCAN-084 (H-1229): the 0.8 camera text waits for its release date. */
 const EFFECTIVE = 'Effective 2026-11-25';
-const UPDATED = 'Last updated 2026-12-10';
+const SCAN_MARKER = '[set on release: date dev → main ships camera scan]';
+const UPDATED = `Last updated ${SCAN_MARKER}`;
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-10/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships camera scan\]/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -46,12 +47,22 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 (H-891) the shipped page keeps "Effective 2026-11-25" and shows "Last updated 2026-12-10" with no release marker left', async () => {
+  it('SYNC-174 (b, c) / AC 66 / SCAN-084 (H-1229) the page keeps "Effective 2026-11-25"; "Last updated" shows the camera-scan release marker as written (the release step dates it)', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
-    expect(text(el).split('2026-12-10')).toHaveLength(2); // last-updated date
-    expect(text(el)).not.toContain('[set on release');
+    expect(text(el).split('[set on release')).toHaveLength(2); // only the last-updated marker
+  });
+
+  it('SPEC-020 AC 28 / SCAN-084 (H-1229) the page carries Privacy Notice 0.8 word for word: the "no pictures" bullet, "Your camera" after "What we do not collect", the session-storage and chime sentences, and the "Who receives it" sentence', async () => {
+    const el = await render();
+    const all = text(el);
+    const heads = Array.from(el.querySelectorAll('h2')).map(text);
+    expect(heads.indexOf('Your camera')).toBe(heads.indexOf('What we do not collect') + 1);
+    expect(all).toContain("No pictures or recordings. If you use Scan cards, your phone's or computer's camera is read on your device, only while the scan screen is open. The pictures, and the text read from them, are never sent to us or to anyone else and are never saved.");
+    expect(all).toContain("Scan cards asks your browser for permission to use your camera, and only when you open it. While the scan screen is open, Rift Builder looks at the camera's pictures on your device to read the number printed on each card and match it to a card in our card list. Nothing from the camera is uploaded, saved or shared: the pictures and the text read from them exist only in your browser while you scan and are gone when you close the screen. What is kept is what you choose to add: the cards on your list, once you press Add. The text-reading tool runs from our own pages, not from another company's server, so using Scan cards sends no information to anyone but us and, for card pictures, Riot Games (see \"Who receives it\"). You can stop the camera at any time by closing the scan screen, and you can turn the permission off in your browser's settings. If you don't use Scan cards, the camera is never used.");
+    expect(all).toContain("Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out.");
+    expect(all).toContain("Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.");
   });
 
   it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
@@ -99,10 +110,9 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     const L = "Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
     const jibber = 'Riot Games does not endorse or sponsor this project.';
     expect(all).toContain(jibber + ' ' + L);
-    expect(all).toContain("Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. No one else receives it, and no one buys it.");
+    expect(all).toContain("Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.");
     expect(all).toContain(`No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").`);
     expect(all).not.toMatch(/\[RJ|\[builder/);
-    expect(all).not.toContain('[set on release');
   });
 
   it('SYNC-103 item 9 / AC 116 the host the notice names is the host of the card snapshot mediaBaseUrl', () => {
@@ -138,6 +148,7 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
       'What we store',
       'What Google collects for us',
       'What we do not collect',
+      'Your camera', // SCAN-084 (0.8, H-1229)
       'Why we use it',
       'Legal basis (for people in the EU and UK)',
       'Who receives it',

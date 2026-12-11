@@ -1,0 +1,714 @@
+// SPEC-020 / Brief H-1229: camera chrome always dark; the tray and the panel follow the theme.
+:host {
+  --bar-h: 56px;
+  --slot-h: 64px;
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --scan-accent: #14b8a6;
+  --scan-accent-contrast: #042f2e;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  color: var(--color-text);
+}
+
+:host(.desktop) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 24rem;
+}
+
+// ---------------------------------------------------------------- the stage
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  color: var(--scan-on-video);
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+
+.stage--black .video {
+  visibility: hidden;
+}
+
+.tap {
+  position: absolute;
+  inset: 0;
+}
+
+.top-scrim {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(env(safe-area-inset-top) + var(--bar-h) + 24px);
+  background: linear-gradient(to bottom, var(--scan-scrim), rgb(0 0 0 / 60%) 70%, transparent);
+  pointer-events: none;
+}
+
+.chrome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding-bottom: var(--space-3);
+  pointer-events: none;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--bar-h);
+  margin-top: env(safe-area-inset-top);
+  padding: 0 var(--side);
+  pointer-events: auto;
+  position: relative;
+  z-index: 3;
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--scan-on-video);
+
+  &:focus {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--scan-on-video);
+    outline-offset: 2px;
+  }
+}
+
+.grow {
+  flex: 1;
+}
+
+// SCAN-019 / Brief §8: 48 x 48 round icon buttons on the 65 % scrim; on = white fill, dark icon (plus the icon swap).
+.round {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--scan-scrim);
+  color: var(--scan-on-video);
+  font-size: 24px;
+  cursor: pointer;
+
+  &.on {
+    background: var(--scan-on-video);
+    color: #101316;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--scan-on-video);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--scan-halo);
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText;
+    &.on {
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+.pill-row {
+  display: flex;
+  justify-content: center;
+  min-height: 32px;
+  margin-top: var(--space-2);
+  padding: 0 var(--side);
+}
+
+.pill {
+  margin: 0;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--scan-scrim);
+  color: var(--scan-on-video);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// The free band; the guide follows the size rule: height = min(55 % of the view, the band minus 2 x space-3).
+.band {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.guide {
+  --guide-h: min(55dvh, 100cqh - 2 * var(--space-3));
+  box-sizing: border-box;
+  width: min(calc(var(--guide-h) * 63 / 88), 100cqw - 2 * var(--space-3));
+  aspect-ratio: 63 / 88;
+  border: 3px solid var(--scan-on-video);
+  border-radius: 4.5% / 3.2%;
+  box-shadow:
+    0 0 0 2px var(--scan-halo),
+    0 0 0 200vmax var(--scan-dim);
+  animation: guide-in var(--dur-med) var(--ease-enter) both;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    border-width var(--dur-fast) var(--ease-out);
+
+  &.guide--locked {
+    border-width: 4px;
+    border-color: var(--scan-locked);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--slot-h);
+  padding: 0 var(--side);
+}
+
+:host(.expanded) .slot {
+  display: none;
+}
+
+.hint {
+  max-width: 34ch;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--scan-scrim);
+  color: var(--scan-on-video);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+// Brief §3: the lock strip, a receipt (takes no taps).
+.strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  height: var(--slot-h);
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-lg);
+  background: var(--scan-strip-bg);
+  color: var(--scan-on-video);
+  pointer-events: none;
+  animation: strip-in var(--dur-med) var(--ease-enter) both;
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+@keyframes strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+
+.strip-art {
+  flex: none;
+  width: 40px;
+}
+.strip-art--wide {
+  width: 56px;
+}
+
+.strip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.strip-name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.strip-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.added-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--scan-accent);
+  color: var(--scan-accent-contrast);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  app-icon {
+    font-size: 16px;
+  }
+}
+
+.drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--scan-accent);
+  transform-origin: left;
+  animation: drain 3500ms linear both;
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.ring {
+  position: absolute;
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 2px solid var(--scan-on-video);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--scan-halo);
+  pointer-events: none;
+  animation: ring 1200ms var(--ease-out) both;
+}
+
+@keyframes ring {
+  from {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+// ---------------------------------------------------------------- warm-up and errors (SCAN-018, SCAN-070 to SCAN-074)
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + var(--bar-h)) var(--side) var(--space-4);
+  background: #000;
+  color: var(--scan-on-video);
+}
+
+.overlay--preview {
+  background: var(--lock-scrim);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 22rem;
+  text-align: center;
+}
+
+.scan-spinner {
+  --mat-progress-spinner-active-indicator-color: var(--scan-on-video);
+}
+
+.loading-text {
+  margin: var(--space-4) 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.waiting-text {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+  text-wrap: balance;
+}
+
+.error-icon {
+  font-size: 40px;
+}
+
+.error-message {
+  margin: var(--space-3) 0 var(--space-4);
+  font-size: 16px;
+  text-wrap: balance;
+
+  &:focus {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--scan-on-video);
+    outline-offset: 4px;
+  }
+}
+
+.error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+
+  @media (min-width: 40.01rem) {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+  }
+
+  button {
+    min-height: 48px;
+  }
+}
+
+.on-video {
+  --mat-button-outlined-label-text-color: var(--scan-on-video);
+  --mat-button-outlined-outline-color: rgb(255 255 255 / 70%);
+}
+
+// ---------------------------------------------------------------- the tray (phones) and the panel (desktop)
+.tray {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 40dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border-dialog);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+
+  > * {
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+}
+
+:host(.desktop) .tray {
+  max-height: none;
+  padding-bottom: 0;
+  border-top: 0;
+  border-left: 1px solid var(--color-border-dialog);
+  border-radius: 0;
+  box-shadow: none;
+
+  > * {
+    max-width: none;
+  }
+}
+
+.tray-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+
+  .chevron {
+    flex: none;
+    transform: rotate(180deg);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  &[aria-expanded='true'] .chevron {
+    transform: none;
+  }
+}
+
+.toggle-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.add {
+  flex: none;
+  min-height: 48px;
+}
+
+.kept {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.kept-text {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.start-over {
+  flex: none;
+  min-height: 48px;
+}
+
+.panel-head {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.panel-totals {
+  margin: var(--space-1) 0 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.panel-foot {
+  margin-top: auto;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+
+  .add {
+    width: 100%;
+  }
+}
+
+.rows-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 64px;
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--color-border);
+  transition: background-color var(--dur-med) var(--ease-out);
+
+  &.row--fresh {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+.row-change {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+}
+
+.row-art {
+  flex: none;
+  width: 40px;
+}
+.row-art--wide {
+  width: 56px;
+}
+
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-code {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 22px;
+  cursor: pointer;
+
+  &[aria-disabled='true'] {
+    opacity: 0.38;
+    cursor: default;
+  }
+
+  &:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+}
+
+.count {
+  flex: none;
+  width: 28px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.empty-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.cant-use {
+  min-height: 48px;
+}
+
+// SCAN-094 / Brief §2, §3, §8: reduced motion: no slide, no drain, no ring animation, no colour transition.
+@media (prefers-reduced-motion: reduce) {
+  .guide,
+  .strip,
+  .ring {
+    animation: none;
+  }
+  .guide,
+  .row,
+  .toggle .chevron {
+    transition: none;
+  }
+  .drain {
+    display: none;
+  }
+}

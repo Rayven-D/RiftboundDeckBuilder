@@ -162,3 +162,12 @@ export function clearScanLists(storage: Pick<Storage, 'length' | 'key' | 'remove
     // Blocked storage holds nothing to clear.
   }
 }
+
+/** The tab's session storage, or null where reading it throws (blocked storage, a sandboxed frame). */
+export function sessionStore(): Storage | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}

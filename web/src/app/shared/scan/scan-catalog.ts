@@ -20,6 +20,8 @@ export interface ScanPrinting {
   readonly variant: string;
   /** The variant's label when not the base printing ("Alt Art"), else null. */
   readonly variantLabel: string | null;
+  /** Riot's `recordTypes` (the art's variant chip, COLL-135). */
+  readonly recordTypes: readonly string[] | null;
   /** Battlefields (landscape cards). */
   readonly landscape: boolean;
   /** Riot's full card image (CARD-055), null when the snapshot has none. */
@@ -46,6 +48,7 @@ function scanPrinting(p: Printing, catalog: CollectionCatalogView): ScanPrinting
     subtitle: card.subtitle ?? null,
     variant: p.variant.kind,
     variantLabel: variantLabel(p),
+    recordTypes: p.recordTypes ?? null,
     landscape: card.category === 'battlefield',
     imageUrl: p.art.fullUrl ?? p.art.thumbnailUrl ?? null,
   };

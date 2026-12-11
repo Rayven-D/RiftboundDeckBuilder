@@ -1,0 +1,731 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { MatButton } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { MatTooltip } from '@angular/material/tooltip';
+import { firstValueFrom } from 'rxjs';
+import type { CollectionCatalogView } from '../../core/decks/types';
+import { CardSheet } from '../card-sheet/card-sheet';
+import { CardArt } from '../deck/card-art';
+import { confirmDialog } from '../dialog/confirm-dialog';
+import { dialogConfig } from '../dialog/dialog-sizes';
+import { Icon } from '../icon';
+import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine } from '../import/add-list';
+import type { ScannedRow } from '../import/import-dialog';
+import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
+import { betterThanUltra, capsOf, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, type CameraError } from './scan-camera';
+import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
+import { guideInStream } from './scan-geometry';
+import { ScanListStore, addScanned, applyPickerChoice, changePrinting, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
+import { ScanLoop } from './scan-loop';
+import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData } from './scan-picker';
+import { loadReader, type OcrWorker } from './scan-reader';
+import { makeScanSearch, type ScanSearch } from './scan-search';
+import { Chime, buzz, readChimeOn, writeChimeOn } from './scan-signals';
+import { SCAN_TEXT } from './scan-text';
+import { SCAN_TUNING } from './scan-tuning';
+import { buildCodeIndex, buildNameIndex, type CodeIndex, type NameIndex } from './snap';
+
+/**
+ * SPEC-020 SCAN-010 to SCAN-019, SCAN-030, SCAN-040 to SCAN-044, SCAN-060 to SCAN-075, SCAN-080, SCAN-090 to SCAN-095
+ * (H-1229; Brief H-1229): the Scan cards view. A full-screen dialog (`FULL_SCREEN_DIALOG_PANEL`): the live rear camera,
+ * the guide box, one status line, the lock strip, and the pending list (a bottom tray on phones, a side panel on
+ * desktop). Nothing is written here: Add hands the list to the import review (IMP-084) through `data.review`.
+ */
+export interface ScanScreenData {
+  /** SCAN-018 (3): the card snapshot the import commit resolves against; null when it can't load (SCAN-074). */
+  readonly loadCatalog: () => Promise<CollectionCatalogView | null>;
+  /** SCAN-063: the signed-in user the kept list belongs to. */
+  readonly uid: string | null;
+  /** SCAN-064 / IMP-084: opens the review; resolves `'committed'` after a written Add, else `'back'`. */
+  readonly review: (list: ScanList, catalog: CollectionCatalogView, rows: readonly ScannedRow[]) => Promise<'committed' | 'back'>;
+  /** SCAN-042: made (and resumed) inside the press that opened the screen. */
+  readonly chime: Chime;
+  /** Test seam: the reader (defaults to the self-hosted Tesseract.js workers, SCAN-081). */
+  readonly loadReader?: () => Promise<OcrWorker[]>;
+}
+
+/** How the view closed: a written Add, the way out to Search for a card, or nothing (Close, Discard, Escape, Back). */
+export type ScanScreenResult = 'committed' | 'search';
+
+type Part = 'pending' | 'ready' | 'failed';
+type CameraPart = 'pending' | 'ready' | { readonly error: CameraError | 'ended' };
+
+interface Shown {
+  readonly key: number;
+  readonly p: ScanPrinting;
+  readonly count: number;
+}
+
+interface Row {
+  readonly printingId: string;
+  readonly p: ScanPrinting | undefined;
+  readonly name: string;
+  readonly label: string;
+  readonly count: number;
+  readonly atMax: boolean;
+}
+
+interface ScanData {
+  readonly catalog: CollectionCatalogView;
+  readonly scan: ScanCatalog;
+  readonly index: CodeIndex;
+  readonly names: NameIndex;
+  readonly search: ScanSearch;
+}
+
+const DESKTOP = '(min-width: 64rem) and (orientation: landscape)';
+const ZWSP = '\u200b';
+const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
+  Promise.race([p, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), ms))]);
+
+@Component({
+  selector: 'app-scan-screen',
+  imports: [NgTemplateOutlet, MatButton, MatProgressSpinner, MatTooltip, Icon, CardArt],
+  templateUrl: './scan-screen.html',
+  styleUrl: './scan-screen.scss',
+  host: {
+    '[class.desktop]': 'desktop()',
+    '[class.expanded]': 'expanded() && !desktop()',
+    '(pointerdown)': 'primeAudio()',
+    '(document:visibilitychange)': 'onVisibility()',
+  },
+})
+export class ScanScreen {
+  protected readonly data = inject<ScanScreenData>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<ScanScreen, ScanScreenResult>>(MatDialogRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly words = SCAN_TEXT;
+  protected readonly listWords = ADD_LIST_TEXT;
+  protected readonly max = ADD_LIST_MAX;
+
+  private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
+  private readonly guideEl = viewChild<ElementRef<HTMLElement>>('guide');
+
+  // ---- layout
+  protected readonly desktop = signal(globalThis.matchMedia?.(DESKTOP).matches ?? false);
+  protected readonly expanded = signal(false);
+
+  // ---- readiness (SCAN-018)
+  protected readonly camera = signal<CameraPart>('pending');
+  protected readonly reader = signal<Part>('pending');
+  protected readonly cardData = signal<Part>('pending');
+  protected readonly waitingLong = signal(false);
+  /** IMP-084 (b): the review dialog is up; the camera is stopped and the stage is black. */
+  protected readonly reviewing = signal(false);
+  protected readonly ready = computed(
+    () => !this.reviewing() && this.camera() === 'ready' && this.reader() === 'ready' && this.cardData() === 'ready',
+  );
+  /** SCAN-018: the first part still pending, in order. */
+  protected readonly pendingText = computed(() => {
+    if (this.camera() === 'pending') return SCAN_TEXT.startingCamera;
+    if (this.reader() === 'pending') return SCAN_TEXT.loadingReader;
+    if (this.cardData() === 'pending') return SCAN_TEXT.loadingData;
+    return '';
+  });
+  /** SCAN-070 to SCAN-074: one error at a time (camera, then reader, then card data). */
+  protected readonly error = computed(() => {
+    const c = this.camera();
+    if (typeof c === 'object') {
+      const message = c.error === 'denied' ? SCAN_TEXT.denied : c.error === 'other' ? SCAN_TEXT.cameraFailed : SCAN_TEXT.noCamera;
+      return { kind: 'camera' as const, icon: 'no_photography' as const, message, search: c.error !== 'ended' };
+    }
+    if (this.reader() === 'failed') return { kind: 'reader' as const, icon: 'error' as const, message: SCAN_TEXT.readerFailed, search: true };
+    if (this.cardData() === 'failed') return { kind: 'data' as const, icon: 'error' as const, message: SCAN_TEXT.dataFailed, search: false };
+    return null;
+  });
+  /** The live preview shows (dimmed) once the stream plays. */
+  protected readonly streaming = computed(() => this.camera() === 'ready' && !this.reviewing());
+
+  // ---- scanning
+  protected readonly status = signal<string>(SCAN_TEXT.looking);
+  protected readonly announcement = signal('');
+  protected readonly shown = signal<Shown | null>(null);
+  protected readonly locked = signal(false);
+  protected readonly ring = signal<{ x: number; y: number; key: number } | null>(null);
+  protected readonly torchCap = signal(false);
+  protected readonly torchOn = signal(false);
+  protected readonly chimeOn = signal(readChimeOn(localStore()));
+
+  // ---- the list (SCAN-060 to SCAN-063)
+  protected readonly list = signal<ScanList>([]);
+  protected readonly keptCards = signal<number | null>(null);
+  protected readonly totals = computed(() => listTotals(this.list()));
+  protected readonly totalsText = computed(() => {
+    const t = this.totals();
+    return t.copies ? SCAN_TEXT.totals(t.copies, t.cards) : SCAN_TEXT.empty;
+  });
+  protected readonly addText = computed(() => ADD_LIST_TEXT.add(this.totals().copies || 1));
+  protected readonly rows = computed<Row[]>(() => {
+    const scan = this.scanData?.scan;
+    return this.list().map((l) => {
+      const p = scan?.byId.get(l.printingId);
+      return {
+        printingId: l.printingId,
+        p,
+        name: p?.name ?? l.printingId,
+        label: p ? (p.variantLabel ? `${p.code} ${p.variantLabel}` : p.code) : l.printingId,
+        count: l.count,
+        atMax: l.count >= ADD_LIST_MAX,
+      };
+    });
+  });
+  /** Brief §3: the row just added carries the "Added" chip and a tint for the pause. */
+  protected readonly freshRow = computed(() => (this.locked() ? (this.shown()?.p.printingId ?? null) : null));
+
+  private readonly decider = new ScanDecider((k) => this.scanData?.scan.printingsOf(k) ?? []);
+  private scanData: ScanData | null = null;
+  private workers: OcrWorker[] | null = null;
+  private loop: ScanLoop | null = null;
+  private stream: MediaStream | null = null;
+  private store = new ScanListStore(sessionStore(), this.data.uid);
+  private readonly chime = this.data.chime;
+  private destroyed = false;
+  private covered = 0;
+  private cameraGen = 0;
+  private readerGen = 0;
+  private dataGen = 0;
+  private lensChecked = false;
+  private shownKey = 0;
+  private flip = false;
+  private countdown: ReturnType<typeof setInterval> | undefined;
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
+  private ringTimer: ReturnType<typeof setTimeout> | undefined;
+  private result: ScanScreenResult | undefined;
+  private readonly sheet: CardSheet;
+
+  constructor() {
+    // SCAN-062: Close, Escape and Back ask "Discard your list?" on a non-empty list (Keep adding focused).
+    this.sheet = new CardSheet(this.ref as MatDialogRef<unknown, unknown>, () => this.ref.close(this.result), {}, () => this.canClose());
+    this.ref.disableClose = true;
+    this.ref.keydownEvents().subscribe((e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        this.requestClose();
+      }
+    });
+    const media = globalThis.matchMedia?.(DESKTOP);
+    const onMedia = () => this.desktop.set(media?.matches ?? false);
+    media?.addEventListener?.('change', onMedia);
+    // SCAN-042: the audio starts from the press that opened the screen.
+    this.chime.prime();
+    // SCAN-063: the list is kept in this tab's session storage after every change (once it has been read back).
+    effect(() => {
+      const list = this.list();
+      if (this.cardData() === 'ready') untracked(() => this.store.save(list));
+    });
+    // SCAN-091: the loading lines are announced as they change.
+    effect(() => {
+      const text = this.pendingText();
+      if (text && !this.error()) untracked(() => this.announce(text));
+    });
+    // SCAN-070 to SCAN-074: an error is announced and its message takes focus.
+    effect(() => {
+      const err = this.error();
+      if (!err) return;
+      untracked(() => {
+        this.announce(err.message);
+        afterNextRender(() => this.host.querySelector<HTMLElement>('.error-message')?.focus(), { injector: this.injector });
+      });
+    });
+    // SCAN-018: scanning starts at once when all three parts are ready.
+    effect(() => {
+      if (this.ready()) untracked(() => this.begin());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      media?.removeEventListener?.('change', onMedia);
+      this.teardown();
+    });
+    afterNextRender(() => this.warmUp());
+  }
+
+  // ---------------------------------------------------------------- warm-up (SCAN-018)
+
+  private warmUp(): void {
+    if (this.destroyed) return;
+    this.decider.warmUp();
+    void this.startCamera();
+    if (this.reader() !== 'ready') void this.startReader();
+    if (this.cardData() !== 'ready') void this.startData();
+  }
+
+  private async startCamera(): Promise<void> {
+    const gen = ++this.cameraGen;
+    this.camera.set('pending');
+    this.waitingLong.set(false);
+    clearTimeout(this.waitTimer);
+    // SCAN-072: a prompt nobody answers.
+    this.waitTimer = setTimeout(() => {
+      if (gen === this.cameraGen && this.camera() === 'pending') this.waitingLong.set(true);
+    }, SCAN_TUNING.cameraWaitMs);
+    const media = globalThis.navigator?.mediaDevices;
+    try {
+      if (!media?.getUserMedia) throw Object.assign(new Error('no camera API'), { name: 'NotFoundError' });
+      let stream = await openCamera(media);
+      if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return stopStream(stream);
+      // SCAN-013 (*default, proposed*): an ultra-wide lens opened first switches once, silently, to another rear camera.
+      if (!this.lensChecked) {
+        this.lensChecked = true;
+        const other = betterThanUltra(stream.getVideoTracks()[0]?.label ?? '', await rearCameras(media));
+        if (other) {
+          const next = await openCamera(media, other.deviceId).catch(() => null);
+          if (next) {
+            stopStream(stream);
+            stream = next;
+          }
+        }
+        if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return stopStream(stream);
+      }
+      this.stream = stream;
+      const track = stream.getVideoTracks()[0] ?? null;
+      track?.addEventListener('ended', () => this.onTrackEnded(gen));
+      if (track) await setUpTrack(track);
+      this.torchCap.set(!!capsOf(track).torch);
+      this.torchOn.set(false);
+      const video = this.video().nativeElement;
+      video.muted = true;
+      video.srcObject = stream;
+      await video.play().catch(() => undefined);
+      await whenPlaying(video);
+      if (gen !== this.cameraGen || this.destroyed) return;
+      clearTimeout(this.waitTimer);
+      this.waitingLong.set(false);
+      this.loop?.resetTracking();
+      this.camera.set('ready');
+    } catch (e) {
+      if (gen !== this.cameraGen || this.destroyed) return;
+      clearTimeout(this.waitTimer);
+      this.waitingLong.set(false);
+      this.camera.set({ error: cameraErrorKind(e) });
+    }
+  }
+
+  /** SCAN-072: a camera that ends mid-scan shows SCAN-071's first message and Try again. */
+  private onTrackEnded(gen: number): void {
+    if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return;
+    this.stopCamera();
+    this.decider.warmUp();
+    this.clearLockView();
+    this.camera.set({ error: 'ended' });
+  }
+
+  private async startReader(): Promise<void> {
+    const gen = ++this.readerGen;
+    this.reader.set('pending');
+    const loading = (this.data.loadReader ?? loadReader)();
+    try {
+      const out = await timeout(loading, SCAN_TUNING.readerTimeoutMs);
+      if (out === 'timeout' || gen !== this.readerGen || this.destroyed) {
+        // SCAN-073: not ready after 20 s; workers that arrive later are ended.
+        void loading.then((ws) => ws.forEach((w) => void w.terminate())).catch(() => undefined);
+        if (out === 'timeout' && gen === this.readerGen && !this.destroyed) this.reader.set('failed');
+        return;
+      }
+      this.workers = out;
+      this.reader.set('ready');
+    } catch {
+      if (gen === this.readerGen && !this.destroyed) this.reader.set('failed');
+    }
+  }
+
+  private async startData(): Promise<void> {
+    const gen = ++this.dataGen;
+    this.cardData.set('pending');
+    try {
+      const out = await timeout(this.data.loadCatalog(), SCAN_TUNING.dataTimeoutMs);
+      if (gen !== this.dataGen || this.destroyed) return;
+      if (out === 'timeout' || !out) return this.cardData.set('failed');
+      const scan = buildScanCatalog(out);
+      this.scanData = {
+        catalog: out,
+        scan,
+        index: buildCodeIndex(scan.printings),
+        names: buildNameIndex(scan.printings),
+        search: makeScanSearch(out, scan),
+      };
+      // SCAN-063: a list kept from earlier in this tab comes back, with its line.
+      const kept = this.store.load((id) => scan.byId.get(id));
+      if (kept.length && !this.list().length) {
+        this.list.set(kept);
+        this.keptCards.set(listTotals(kept).cards);
+      }
+      this.cardData.set('ready');
+    } catch {
+      if (gen === this.dataGen && !this.destroyed) this.cardData.set('failed');
+    }
+  }
+
+  /** SCAN-018: all three ready: the spinner goes, scanning starts at once ("Looking for a card", "Ready"). */
+  private begin(): void {
+    const d = this.scanData;
+    const workers = this.workers;
+    if (!d || !workers || this.destroyed) return;
+    this.loop ??= new ScanLoop(
+      {
+        video: this.video().nativeElement,
+        guide: () => this.guideInStream(),
+        hidden: () => this.isHidden(),
+        status: (s) => this.onStatus(s),
+        lock: (l) => this.onLock(l),
+        picker: (r) => void this.onPicker(r),
+        nextCard: () => this.onNextCard(),
+      },
+      workers,
+      this.decider,
+      d.index,
+      d.names,
+    );
+    this.decider.start();
+    this.status.set(SCAN_TEXT.looking);
+    this.announce(SCAN_TEXT.ready);
+    this.loop.start();
+  }
+
+  /** SCAN-012: the guide box mapped into the stream's pixels (object-fit: cover crops the stream). */
+  private guideInStream() {
+    const video = this.video().nativeElement;
+    const guide = this.guideEl()?.nativeElement;
+    if (!guide || !video.videoWidth) return null;
+    return guideInStream(rectOf(video), rectOf(guide), video.videoWidth, video.videoHeight);
+  }
+
+  /** SCAN-017 (and a sheet or question over the view): nothing is read. */
+  private isHidden(): boolean {
+    return !!globalThis.document?.hidden || this.covered > 0 || this.reviewing();
+  }
+
+  protected onVisibility(): void {
+    // SCAN-017: the loop sleeps while hidden and resumes by itself; the camera stays on.
+  }
+
+  // ---------------------------------------------------------------- scanning (SCAN-014, SCAN-030, SCAN-040 to SCAN-043)
+
+  private onStatus(s: IdleStatus): void {
+    if (this.decider.phase !== 'scanning') return;
+    const text: Partial<Record<IdleStatus, string>> = {
+      looking: SCAN_TEXT.looking,
+      reading: SCAN_TEXT.reading,
+      steady: SCAN_TEXT.steady,
+      'same-card': SCAN_TEXT.sameCard,
+    };
+    const t = text[s];
+    if (t) this.status.set(t);
+  }
+
+  private onLock(l: Lock): void {
+    this.list.update((list) => addScanned(list, l.printing));
+    this.signalAdded(l.printing, true);
+  }
+
+  /** SCAN-040 to SCAN-043: the card view, the buzz and chime (once per card added) and the announcement; the countdown. */
+  private signalAdded(p: ScanPrinting, signal: boolean): void {
+    const count = listCount(this.list(), p.printingId);
+    if (signal) {
+      buzz();
+      if (this.chimeOn()) this.chime.play();
+    }
+    this.shown.set({ key: ++this.shownKey, p, count });
+    this.locked.set(true);
+    this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
+    this.startCountdown();
+  }
+
+  /** SCAN-030: "Next card in 3.2 s", every 0.1 s, as text (not announced). */
+  private startCountdown(): void {
+    clearInterval(this.countdown);
+    const tick = () => {
+      if (this.decider.phase === 'paused') this.status.set(SCAN_TEXT.nextIn(this.decider.pauseLeft(performance.now())));
+    };
+    tick();
+    this.countdown = setInterval(tick, SCAN_TUNING.countdownStepMs);
+  }
+
+  private onNextCard(): void {
+    clearInterval(this.countdown);
+    this.clearLockView();
+    this.status.set(SCAN_TEXT.looking);
+    this.announce(SCAN_TEXT.nextCard);
+  }
+
+  private clearLockView(): void {
+    clearInterval(this.countdown);
+    this.shown.set(null);
+    this.locked.set(false);
+  }
+
+  /** SCAN-050 to SCAN-054: the picker; the scan waits while it is open, and the pause starts after the choice. */
+  private async onPicker(request: PickerRequest): Promise<void> {
+    const d = this.scanData;
+    if (!d || this.destroyed) return;
+    clearInterval(this.countdown);
+    this.shown.set(null);
+    this.locked.set(false);
+    const choice = await this.openPicker({
+      mode: 'pick',
+      title: SCAN_TEXT.pickerTitle,
+      reason: request.reason,
+      best: request.best,
+      options: request.options,
+      search: d.search,
+    });
+    if (this.destroyed) return;
+    const out = applyPickerChoice(this.list(), request, choice);
+    this.list.set(out.list);
+    this.decider.chosen(request, choice, performance.now());
+    if (out.shown) this.signalAdded(out.shown, out.signal);
+    else this.startCountdown();
+  }
+
+  private async openPicker(data: ScanPickerData): Promise<ScanPrinting | null> {
+    this.covered++;
+    try {
+      const ref = this.dialog.open<ScanPicker, ScanPickerData, ScanPrinting>(
+        ScanPicker,
+        dialogConfig('large', {
+          data,
+          ariaLabelledBy: SCAN_PICKER_TITLE_ID,
+          ariaDescribedBy: SCAN_PICKER_REASON_ID,
+          autoFocus: '.opt-best',
+        }),
+      );
+      return (await firstValueFrom(ref.afterClosed())) ?? null;
+    } finally {
+      this.covered--;
+    }
+  }
+
+  // ---------------------------------------------------------------- the two icon buttons (SCAN-019, SCAN-044)
+
+  protected async toggleTorch(): Promise<void> {
+    const track = this.stream?.getVideoTracks()[0];
+    if (!track) return;
+    const on = !this.torchOn();
+    if (await setTorch(track, on)) this.torchOn.set(on);
+  }
+
+  protected toggleChime(): void {
+    const on = !this.chimeOn();
+    this.chimeOn.set(on);
+    writeChimeOn(localStore(), on);
+    if (on) this.chime.prime();
+  }
+
+  protected primeAudio(): void {
+    this.chime.prime();
+  }
+
+  /** SCAN-013: a tap on the video focuses there; a ring shows for about 1.2 s. */
+  protected tapFocus(e: MouseEvent): void {
+    const video = this.video().nativeElement;
+    const track = this.stream?.getVideoTracks()[0];
+    if (!track || !video.videoWidth || !this.streaming()) return;
+    const stage = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const r = guideInStream(rectOf(video), { x: e.clientX, y: e.clientY, w: 0, h: 0 }, video.videoWidth, video.videoHeight);
+    void focusAt(track, clamp01(r.x / video.videoWidth), clamp01(r.y / video.videoHeight));
+    this.ring.set({ x: e.clientX - stage.left, y: e.clientY - stage.top, key: Date.now() });
+    clearTimeout(this.ringTimer);
+    this.ringTimer = setTimeout(() => this.ring.set(null), SCAN_TUNING.tapRingMs);
+  }
+
+  // ---------------------------------------------------------------- the list (SCAN-060 to SCAN-064)
+
+  protected toggleList(): void {
+    this.expanded.update((v) => !v);
+  }
+
+  protected more(row: Row): void {
+    if (row.atMax) return this.announce(ADD_LIST_TEXT.atMax);
+    this.list.update((l) => stepUp(l, row.printingId));
+  }
+
+  protected fewer(row: Row): void {
+    if (row.count <= 1) return;
+    this.list.update((l) => stepDown(l, row.printingId));
+  }
+
+  /** SCAN-060 Remove; focus to the next row's change button, else the previous, else the toggle (desktop: Add). */
+  protected remove(row: Row, index: number): void {
+    this.list.update((l) => removeLine(l, row.printingId));
+    this.announce(SCAN_TEXT.removedAnnounce(row.name));
+    afterNextRender(
+      () => {
+        const changes = [...this.host.querySelectorAll<HTMLElement>('.row-change')];
+        const target = changes[index] ?? changes[index - 1] ?? this.host.querySelector<HTMLElement>(this.desktop() ? '.add' : '.toggle');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** SCAN-061: Change printing; Back and Escape change nothing. */
+  protected async change(row: Row): Promise<void> {
+    const d = this.scanData;
+    const p = row.p;
+    if (!d || !p) return;
+    const choice = await this.openPicker({
+      mode: 'change',
+      title: SCAN_TEXT.changePrinting,
+      reason: p.name,
+      best: p,
+      options: d.scan.printingsOf(p.cardKey).filter((x) => x.printingId !== p.printingId),
+      search: d.search,
+    });
+    if (!choice || this.destroyed) return;
+    this.list.update((l) => changePrinting(l, p.printingId, choice));
+  }
+
+  /** SCAN-063: Start over clears the kept list (no question; it only clears an unsaved list). */
+  protected startOver(): void {
+    this.list.set([]);
+    this.store.clear();
+    this.keptCards.set(null);
+    this.announce(SCAN_TEXT.listCleared);
+    afterNextRender(() => this.host.querySelector<HTMLElement>(this.desktop() ? '.add' : '.toggle')?.focus(), { injector: this.injector });
+  }
+
+  /** SCAN-064 / IMP-084: the list goes to the import review; the camera stops while it shows. */
+  protected async addCopies(): Promise<void> {
+    const d = this.scanData;
+    const list = this.list();
+    if (!d || !list.length || this.reviewing()) return;
+    this.reviewing.set(true);
+    this.stopCamera();
+    this.decider.warmUp();
+    this.clearLockView();
+    const rows: ScannedRow[] = this.rows().map((r) => ({ printingId: r.printingId, name: r.name, label: r.label, count: r.count }));
+    let result: 'committed' | 'back' = 'back';
+    try {
+      result = await this.data.review(list, d.catalog, rows);
+    } finally {
+      if (!this.destroyed) {
+        if (result === 'committed') {
+          // IMP-072 landing: the screen closes and the scan list is cleared.
+          this.store.clear();
+          this.list.set([]);
+          this.result = 'committed';
+          this.ref.close('committed');
+        } else {
+          // IMP-084 (f): back to the scan screen with the list; the camera restarts through the warm-up.
+          this.reviewing.set(false);
+          void this.startCamera();
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- errors and closing
+
+  protected tryAgain(): void {
+    const err = this.error();
+    if (!err) return;
+    if (err.kind === 'camera') void this.startCamera();
+    else if (err.kind === 'reader') void this.startReader();
+    else void this.startData();
+  }
+
+  /** SCAN-070, SCAN-090: closes the scanner (the list stays in this tab) and opens Search for a card. */
+  protected searchInstead(): void {
+    this.result = 'search';
+    this.ref.close('search');
+  }
+
+  protected requestClose(): void {
+    this.sheet.dismiss();
+  }
+
+  /** SCAN-062: an empty list closes at once; otherwise "Discard your list?". Discard clears the kept list. */
+  private async canClose(): Promise<boolean> {
+    const t = this.totals();
+    if (!t.copies) {
+      this.store.clear();
+      return true;
+    }
+    this.covered++;
+    try {
+      const ok = await confirmDialog(this.dialog, {
+        title: ADD_LIST_TEXT.discardTitle,
+        body: ADD_LIST_TEXT.discardBody(t.copies, t.cards),
+        cancel: ADD_LIST_TEXT.keepAdding,
+        confirm: ADD_LIST_TEXT.discard,
+        danger: true,
+      });
+      if (ok) this.store.clear();
+      return ok;
+    } finally {
+      this.covered--;
+    }
+  }
+
+  private announce(text: string): void {
+    // The same words twice are announced twice (a trailing zero-width space toggles).
+    this.flip = !this.flip;
+    this.announcement.set(this.flip ? text : `${text}${ZWSP}`);
+  }
+
+  private stopCamera(): void {
+    this.cameraGen++;
+    clearTimeout(this.waitTimer);
+    stopStream(this.stream);
+    this.stream = null;
+    this.torchOn.set(false);
+    this.torchCap.set(false);
+    const video = this.video()?.nativeElement;
+    if (video) video.srcObject = null;
+  }
+
+  /** SCAN-080: the camera stops (and the torch with it), the reader ends; nothing is kept but the list. */
+  private teardown(): void {
+    this.destroyed = true;
+    this.loop?.stop();
+    this.stopCamera();
+    clearInterval(this.countdown);
+    clearTimeout(this.ringTimer);
+    for (const w of this.workers ?? []) void w.terminate();
+    this.workers = null;
+    this.chime.close();
+  }
+}
+
+function rectOf(el: Element) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** The stream is playing: frames are there (`readyState` 2 or more). */
+function whenPlaying(video: HTMLVideoElement): Promise<void> {
+  if (video.readyState >= 2 && video.videoWidth) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      video.removeEventListener('loadeddata', done);
+      video.removeEventListener('playing', done);
+      resolve();
+    };
+    video.addEventListener('loadeddata', done);
+    video.addEventListener('playing', done);
+  });
+}
+
+function localStore(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}

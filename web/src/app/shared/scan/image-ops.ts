@@ -49,7 +49,7 @@ export function otsu(hist: Uint32Array, total: number): number {
 export function otsuBinarise(gray: Uint8Array, hist: Uint32Array, out: Uint8ClampedArray, flip = false): { threshold: number; inverted: boolean } {
   const t = otsu(hist, gray.length);
   let dark = 0;
-  for (let p = 0; p < gray.length; p++) if (gray[p] <= t) dark++;
+  for (const g of gray) if (g <= t) dark++;
   const invert = dark > gray.length / 2 !== flip;
   for (let i = 0, p = 0; p < gray.length; i += 4, p++) {
     const isDark = gray[p] <= t;

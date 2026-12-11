@@ -1,0 +1,476 @@
+/**
+ * SPEC-020 (H-1229): the scan's pure parts besides the decider: the tuned values (AC 29), geometry (SCAN-012, SCAN-031,
+ * SCAN-032), the pixel work (SCAN-020, SCAN-029), the job rotation (SCAN-024, SCAN-032), the pending list and its
+ * session copy (SCAN-060 to SCAN-063, SYNC-091), the buzz, chime and mute (SCAN-041 to SCAN-044) and the camera helpers
+ * (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070, SCAN-071).
+ */
+import { ADD_LIST_TEXT, listTotalsText } from '../import/add-list';
+import { adaptiveBinarise, isSoft, laplacianVariance, otsu, otsuBinarise, toGray } from './image-ops';
+import { betterThanUltra, cameraAvailable, cameraConstraints, cameraErrorKind, focusAt, openCamera, setTorch, setUpTrack, startZoom, stopStream } from './scan-camera';
+import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
+import { JobPlanner } from './scan-jobs';
+import {
+  SCAN_LIST_PREFIX,
+  ScanListStore,
+  addScanned,
+  changePrinting,
+  clearScanLists,
+  parseScanList,
+  scanListKey,
+  serializeScanList,
+  stepDown,
+  stepUp,
+} from './scan-list';
+import { READER_BASE, READER_FILES, READER_VERSION, linesOf } from './scan-reader';
+import { CHIME_KEY, Chime, buzz, playChime, readChimeOn, writeChimeOn, type ChimeAudio } from './scan-signals';
+import { SCAN_TUNING } from './scan-tuning';
+import { printing, realScan } from './testing/scan-fixtures';
+import packageJson from '../../../../package.json';
+import angularJson from '../../../../angular.json';
+
+class MemoryStorage {
+  readonly map = new Map<string, string>();
+  get length() {
+    return this.map.size;
+  }
+  key(i: number) {
+    return [...this.map.keys()][i] ?? null;
+  }
+  getItem(k: string) {
+    return this.map.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.map.set(k, v);
+  }
+  removeItem(k: string) {
+    this.map.delete(k);
+  }
+}
+
+describe('SPEC-020 SCAN-100 tuned values', () => {
+  it('AC 29 / SCAN-100 the tuned values exist in one named constants object and equal the table (not user settings)', () => {
+    expect(SCAN_TUNING.pauseMs).toBe(3500);
+    expect(SCAN_TUNING.guideHeightShare).toBe(0.55);
+    expect(SCAN_TUNING.camera).toEqual({ width: 3840, height: 2160, zoom: 2 });
+    expect(SCAN_TUNING.codeTextPx).toBe(32);
+    expect(SCAN_TUNING.nameTextPx).toBe(32);
+    expect(SCAN_TUNING.minSharpness).toBe(15);
+    expect([SCAN_TUNING.maxDist, SCAN_TUNING.exactDist, SCAN_TUNING.minCodeConfidence]).toEqual([2, 0.3, 60]);
+    expect([SCAN_TUNING.readsToLock, SCAN_TUNING.readsWindow]).toEqual([2, 3]);
+    expect(SCAN_TUNING.confusableCost).toBe(0.3);
+    expect([SCAN_TUNING.nameAfterMs, SCAN_TUNING.evidenceMs, SCAN_TUNING.partialPickerMs]).toEqual([1200, 3000, 2500]);
+    expect([SCAN_TUNING.nameEvidence, SCAN_TUNING.nameStrong, SCAN_TUNING.nameOption]).toEqual([0.7, 0.8, 0.6]);
+    expect(SCAN_TUNING.softGapMs).toBe(800);
+    expect(SCAN_TUNING.pickerMaxOptions).toBe(9);
+    expect(SCAN_TUNING.vibrateMs).toBe(80);
+    expect(SCAN_TUNING.workers).toBe(2);
+    expect(SCAN_TUNING.adaptiveC).toBe(40);
+    expect(SCAN_TUNING.crops.name).toEqual({ x: 0.03, y: 0.5, w: 0.75, h: 0.3 });
+  });
+});
+
+describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
+  it('AC 21 / SCAN-012 the guide is a portrait 5 : 7 card shape at 55 % of the video height, centred', () => {
+    const g = centredGuide(1080, 1920);
+    expect(g.h / 1920).toBeCloseTo(0.55, 5);
+    expect(g.w / g.h).toBeCloseTo(63 / 88, 5);
+    expect(Math.abs(g.w / g.h - 5 / 7)).toBeLessThan(0.01);
+    expect(g.x + g.w / 2).toBeCloseTo(540, 5);
+    expect(g.y + g.h / 2).toBeCloseTo(960, 5);
+  });
+
+  it('SCAN-012 the guide on screen maps into the stream for object-fit: cover (centred crop, not mirrored)', () => {
+    // A 1920 x 1080 stream in a 390 x 844 element: scale 844/1080, 1500 px wide, 555 px cut each side.
+    const s = 844 / 1080;
+    const g = guideInStream({ x: 0, y: 0, w: 390, h: 844 }, { x: 30, y: 175, w: 331, h: 464 }, 1920, 1080);
+    expect(g.x).toBeCloseTo((30 + (1920 * s - 390) / 2) / s, 5);
+    expect(g.y).toBeCloseTo(175 / s, 5);
+    expect(g.h).toBeCloseTo(464 / s, 5);
+    expect(guideInStream({ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 1, h: 1 }, 10, 10)).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+
+  it('AC 24 / SCAN-032 on a 3840 x 2160 stream the code crop is scaled to a text height of 32 px (plus or minus 4)', () => {
+    const g = centredGuide(3840, 2160);
+    const text = SCAN_TUNING.codeTextShare * g.h * bandScale(g);
+    expect(Math.abs(text - 32)).toBeLessThanOrEqual(4);
+    expect(bandScale(g)).toBeLessThan(2); // a 4K stream is scaled down from the crop's own size
+  });
+
+  it('SCAN-020 the code band is the bottom ~20 % of the box plus 10 % below it, its left two-thirds; clamped to the frame', () => {
+    const f = stripFraction('up', 'code');
+    expect(f.y).toBeCloseTo(0.78, 5);
+    expect(f.y + f.h).toBeCloseTo(1.1, 5);
+    expect(f.w).toBeCloseTo(0.68, 5);
+    const r = cropRect({ x: 0, y: 0, w: 100, h: 100 }, f, 100, 100);
+    expect(r.x).toBe(0);
+    expect(r.y + r.h).toBe(100);
+  });
+
+  it('SCAN-031 a Battlefield held portrait, turned either way: the code strip lies along the long edge (left at the top cw, right at the bottom ccw)', () => {
+    const cw = stripFraction('cw', 'code');
+    const ccw = stripFraction('ccw', 'code');
+    expect(cw.x).toBeLessThan(0.5);
+    expect(cw.y).toBeLessThan(0.1);
+    expect(ccw.x + ccw.w).toBeGreaterThan(0.9);
+    expect(ccw.y + ccw.h).toBeGreaterThan(0.9);
+    expect(turnedCrop({ x: 0, y: 0, w: 1, h: 1 }, 'cw')).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+  });
+
+  it('SCAN-032 tracking: the code spot padded 40 % of the text height above and below and 15 % of its length at the ends', () => {
+    const t = tightFraction({ x: 0.1, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu', misses: 0 }, 'up');
+    expect(t.x).toBeCloseTo(0.1 - 0.045, 6);
+    expect(t.y).toBeCloseTo(0.9 - 0.008, 6);
+    expect(t.w).toBeCloseTo(0.3 + 0.09, 6);
+    expect(t.h).toBeCloseTo(0.02 + 0.016, 6);
+  });
+
+  it('SCAN-031 a box read on a turned crop maps back to the stream (canvasBoxToStream undoes the turn)', () => {
+    const rect = { x: 100, y: 200, w: 50, h: 100 };
+    const size = cropCanvasSize(rect, Math.PI / 2, 2);
+    expect([size.w, size.h]).toEqual([200, 100]);
+    const v = canvasBoxToStream({ x0: 0, y0: 0, x1: size.w, y1: size.h }, { ...size, angle: Math.PI / 2, rect });
+    expect(v.x).toBeCloseTo(100, 5);
+    expect(v.y).toBeCloseTo(200, 5);
+    expect(v.w).toBeCloseTo(50, 5);
+    expect(v.h).toBeCloseTo(100, 5);
+  });
+});
+
+describe('SPEC-020 pixel work (SCAN-020, SCAN-029)', () => {
+  const rgba = (w: number, h: number, f: (x: number, y: number) => number) => {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = f(x, y);
+        d[i + 3] = 255;
+      }
+    return d;
+  };
+
+  it('SCAN-029 / AC 22 sharpness: a flat table scores 0 (soft, under 15); printed edges score far above it', () => {
+    expect(laplacianVariance(rgba(64, 32, () => 128), 64, 32)).toBe(0);
+    const sharp = laplacianVariance(rgba(64, 32, (x) => (x % 4 < 2 ? 20 : 230)), 64, 32);
+    expect(sharp).toBeGreaterThan(1000);
+    expect(isSoft(8)).toBe(true);
+    expect(isSoft(40)).toBe(false);
+  });
+
+  it('SCAN-020 Otsu: the majority (background) is made white and the text dark; flip gives the other polarity', () => {
+    // Light background (200) with a dark stroke (30), 10 of 100 pixels.
+    const src = rgba(10, 10, (x) => (x === 4 ? 30 : 200));
+    const { gray, hist } = toGray(src, 10, 10);
+    expect(otsu(hist, 100)).toBeGreaterThanOrEqual(30);
+    const out = new Uint8ClampedArray(400);
+    otsuBinarise(gray, hist, out);
+    expect(out[0]).toBe(255);
+    expect(out[4 * 4]).toBe(0);
+    otsuBinarise(gray, hist, out, true);
+    expect(out[0]).toBe(0);
+  });
+
+  it('SCAN-020 adaptive: white text 40 levels lighter than a light-grey background becomes black on white', () => {
+    const src = rgba(20, 20, (x, y) => (x >= 8 && x <= 10 && y >= 5 && y <= 15 ? 250 : 190));
+    const { gray } = toGray(src, 20, 20);
+    const out = new Uint8ClampedArray(20 * 20 * 4);
+    adaptiveBinarise(gray, 20, 20, 6, out);
+    expect(out[(10 * 20 + 9) * 4]).toBe(0);
+    expect(out[(2 * 20 + 2) * 4]).toBe(255);
+  });
+});
+
+describe('SPEC-020 the job rotation (SCAN-024, SCAN-031, SCAN-032)', () => {
+  const base = { pref: 'up' as const, scanning: true, nameDue: false, tracked: {}, bandBin: {} };
+
+  it('AC 24 / SCAN-032 while scanning a tick runs two jobs at once (one per worker); during the pause one', () => {
+    const p = new JobPlanner();
+    expect(p.plan(base)).toHaveLength(2);
+    expect(p.plan({ ...base, scanning: false })).toHaveLength(1);
+  });
+
+  it('SCAN-031 the second job rotates through the other binarisations and both turned Battlefield bands', () => {
+    const p = new JobPlanner();
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const [, second] = p.plan(base);
+      if (second.kind === 'band') seen.add(second.o);
+    }
+    expect(seen).toEqual(new Set(['up', 'cw', 'ccw']));
+  });
+
+  it('SCAN-024 once the name is due it is read on 2 ticks of every 3', () => {
+    const p = new JobPlanner();
+    const names = Array.from({ length: 6 }, () => p.plan({ ...base, nameDue: true })[1].kind === 'name').filter(Boolean).length;
+    expect(names).toBe(4);
+  });
+
+  it('SCAN-032 after a hit the tracked spot is read first; one miss returns to the band', () => {
+    const p = new JobPlanner();
+    const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu' as const, misses: 0 };
+    expect(p.plan({ ...base, tracked: { up: tr } })[0]).toEqual({ kind: 'tight', o: 'up' });
+    expect(p.plan({ ...base, tracked: { up: { ...tr, misses: 1 } } })[0].kind).toBe('band');
+  });
+});
+
+describe('SPEC-020 the pending list (SCAN-060, SCAN-061, SCAN-063; SYNC-091)', () => {
+  const jinx = printing('OGN-030a/298');
+  const jinxBase = printing('OGN-030/298');
+  const herald = printing('OGN-265/298');
+
+  it('SCAN-060 one row per printing, the newest line at the top; a second copy counts on its row', () => {
+    let list = addScanned([], jinx);
+    list = addScanned(list, herald);
+    list = addScanned(list, jinx);
+    expect(list.map((l) => [l.printingId, l.count])).toEqual([
+      ['OGN-265/298', 1],
+      ['OGN-030a/298', 2],
+    ]);
+  });
+
+  it('AC 12 / SCAN-060 the total reads "3 copies of 2 cards" (singular "1 copy of 1 card"); + and − stay within 1 to 99', () => {
+    let list = addScanned(addScanned(addScanned([], jinx), jinx), herald);
+    expect(listTotalsText(list)).toBe('3 copies of 2 cards');
+    expect(listTotalsText(addScanned([], jinx))).toBe('1 copy of 1 card');
+    list = stepUp(list, jinx.printingId);
+    expect(list.find((l) => l.printingId === jinx.printingId)?.count).toBe(3);
+    let one = addScanned([], jinx);
+    one = stepDown(one, jinx.printingId);
+    expect(one[0].count).toBe(1);
+    for (let i = 0; i < 120; i++) one = stepUp(one, jinx.printingId);
+    expect(one[0].count).toBe(99);
+    expect(addScanned(one, jinx)[0].count).toBe(99);
+    expect(ADD_LIST_TEXT.atMax).toBe('You can add up to 99 copies of one printing at once.');
+  });
+
+  it('AC 12 / SCAN-061 Change printing moves the row\'s count to the chosen printing (merged and capped at 99 when that row exists)', () => {
+    const list = addScanned(addScanned(addScanned([], jinx), jinx), herald);
+    const moved = changePrinting(list, jinx.printingId, jinxBase);
+    expect(moved.find((l) => l.printingId === 'OGN-030/298')?.count).toBe(2);
+    expect(moved.some((l) => l.printingId === jinx.printingId)).toBe(false);
+    const merged = changePrinting([{ printingId: jinx.printingId, cardKey: jinx.cardKey, count: 60 }, { printingId: jinxBase.printingId, cardKey: jinx.cardKey, count: 60 }], jinx.printingId, jinxBase);
+    expect(merged).toEqual([{ printingId: 'OGN-030/298', cardKey: jinx.cardKey, count: 99 }]);
+    expect(changePrinting(list, jinx.printingId, jinx)).toBe(list);
+  });
+
+  it('SCAN-063 / AC 14 the kept list holds only printing codes and counts, per signed-in user, and reads back against the card data', () => {
+    const list = addScanned(addScanned(addScanned([], jinx), herald), printing('OGN-247/298'));
+    const raw = serializeScanList(list);
+    expect(JSON.parse(raw)).toEqual({ v: 1, lines: list.map((l) => ({ p: l.printingId, n: l.count })) });
+    const s = new MemoryStorage();
+    const store = new ScanListStore(s, 'u1');
+    store.save(list);
+    expect([...s.map.keys()]).toEqual([scanListKey('u1')]);
+    expect(scanListKey('u1').startsWith(SCAN_LIST_PREFIX)).toBe(true);
+    const resolve = (id: string) => realScan().scan.byId.get(id);
+    expect(store.load(resolve)).toEqual(list);
+    // Another user, or no user, sees nothing.
+    expect(new ScanListStore(s, 'u2').load(resolve)).toEqual([]);
+    expect(new ScanListStore(s, null).load(resolve)).toEqual([]);
+    store.save([]);
+    expect(s.map.size).toBe(0);
+  });
+
+  it('SCAN-063 an unreadable kept list, unknown printings and bad counts are dropped; counts capped at 99', () => {
+    const resolve = (id: string) => realScan().scan.byId.get(id);
+    expect(parseScanList('nope', resolve)).toEqual([]);
+    expect(parseScanList(JSON.stringify({ v: 2, lines: [] }), resolve)).toEqual([]);
+    expect(parseScanList(JSON.stringify({ v: 1, lines: [{ p: 'XXX-1', n: 1 }, { p: 'OGN-030a/298', n: 500 }, { p: 'OGN-265/298', n: 0 }] }), resolve)).toEqual([
+      { printingId: 'OGN-030a/298', cardKey: 'jinx demolitionist', count: 99 },
+    ]);
+  });
+
+  it('SYNC-091 / AC 21 sign-out clears every kept scan list from session storage and nothing else', () => {
+    const s = new MemoryStorage();
+    s.setItem(scanListKey('u1'), '{}');
+    s.setItem(scanListKey('u2'), '{}');
+    s.setItem('other', 'x');
+    clearScanLists(s);
+    expect([...s.map.keys()]).toEqual(['other']);
+    expect(() => clearScanLists(null)).not.toThrow();
+  });
+});
+
+describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
+  it('SCAN-041 one short buzz of 80 ms where the browser can; nothing where it cannot', () => {
+    const vibrate = vi.fn(() => true);
+    buzz({ vibrate });
+    expect(vibrate).toHaveBeenCalledWith(80);
+    expect(() => buzz({})).not.toThrow();
+    expect(() => buzz(null)).not.toThrow();
+  });
+
+  const fakeAudio = () => {
+    const notes: { hz: number; gain: number }[] = [];
+    const param = () => ({ setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() });
+    const ctx = {
+      currentTime: 0,
+      state: 'running',
+      destination: {} as AudioNode,
+      resume: vi.fn(async () => undefined),
+      createOscillator: () => {
+        const frequency = param();
+        const osc = { type: '', frequency, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+        frequency.setValueAtTime.mockImplementation((hz: number) => notes.push({ hz, gain: 0 }));
+        return osc as unknown as OscillatorNode;
+      },
+      createGain: () => {
+        const gain = param();
+        gain.exponentialRampToValueAtTime.mockImplementation((v: number) => {
+          if (v > 0.001 && notes.length) notes[notes.length - 1].gain = v;
+        });
+        return { gain, connect: vi.fn() } as unknown as GainNode;
+      },
+    };
+    return { ctx: ctx as unknown as ChimeAudio, notes };
+  };
+
+  it('SCAN-042 / AC 10 the chime is two soft sine notes, 880 Hz then 1320 Hz, about 0.2 s, gain about 0.1 (at most 0.15), no audio file', () => {
+    const { ctx, notes } = fakeAudio();
+    expect(playChime(ctx)).toBe(2);
+    expect(notes.map((n) => n.hz)).toEqual([880, 1320]);
+    for (const n of notes) expect(n.gain).toBeLessThanOrEqual(0.15);
+    expect(SCAN_TUNING.chime.durationMs).toBe(200);
+  });
+
+  it('SCAN-042 if audio cannot start, nothing breaks and nothing plays', () => {
+    expect(new Chime(() => null).play()).toBe(0);
+    expect(
+      new Chime(() => {
+        throw new Error('no audio');
+      }).play(),
+    ).toBe(0);
+  });
+
+  it('SCAN-044 / AC 18 / AC 20 the chime is on by default; the one remembered value is written only when toggled, under one key, on or off', () => {
+    const s = new MemoryStorage();
+    expect(readChimeOn(s)).toBe(true);
+    expect(s.map.size).toBe(0);
+    writeChimeOn(s, false);
+    expect([...s.map.entries()]).toEqual([[CHIME_KEY, 'off']]);
+    expect(readChimeOn(s)).toBe(false);
+    writeChimeOn(s, true);
+    expect(readChimeOn(s)).toBe(true);
+    expect(readChimeOn(null)).toBe(true);
+  });
+
+  it('SCAN-044 / SYNC-141 (d) the mute key is a device setting outside the rift. prefix, so the sign-out clear never touches it', () => {
+    expect(CHIME_KEY.startsWith('rift.')).toBe(false);
+    expect(CHIME_KEY.startsWith(SCAN_LIST_PREFIX)).toBe(false);
+  });
+});
+
+describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 to SCAN-072)', () => {
+  it('AC 1 / SCAN-002 the action is offered only in a secure context with navigator.mediaDevices.getUserMedia', () => {
+    const gum = () => undefined;
+    expect(cameraAvailable({ isSecureContext: true, navigator: { mediaDevices: { getUserMedia: gum } } })).toBe(true);
+    expect(cameraAvailable({ isSecureContext: false, navigator: { mediaDevices: { getUserMedia: gum } } })).toBe(false);
+    expect(cameraAvailable({ isSecureContext: true, navigator: {} })).toBe(false);
+    expect(cameraAvailable({ isSecureContext: true, navigator: { mediaDevices: {} } })).toBe(false);
+    expect(cameraAvailable(null)).toBe(false);
+  });
+
+  it('AC 3 / AC 21 / SCAN-011 the camera request is the rear camera, no audio, up to 3840 x 2160', () => {
+    const c = cameraConstraints(null, false);
+    expect(c.audio).toBe(false);
+    expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } });
+  });
+
+  it('SCAN-011 a browser that rejects the zoom request gets the plain request; a denial is final', async () => {
+    const calls: MediaStreamConstraints[] = [];
+    const ok = {} as MediaStream;
+    const media = {
+      getUserMedia: vi.fn(async (c: MediaStreamConstraints) => {
+        calls.push(c);
+        if ((c.video as { zoom?: boolean }).zoom) throw Object.assign(new Error('x'), { name: 'TypeError' });
+        return ok;
+      }),
+    };
+    expect(await openCamera(media)).toBe(ok);
+    expect(calls).toHaveLength(2);
+    const denied = { getUserMedia: vi.fn(async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }))) };
+    await expect(openCamera(denied)).rejects.toMatchObject({ name: 'NotAllowedError' });
+    expect(denied.getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('SCAN-070 / SCAN-071 NotAllowedError and SecurityError are denied; NotFound, Overconstrained and NotReadable are no usable camera; else other', () => {
+    expect(cameraErrorKind({ name: 'NotAllowedError' })).toBe('denied');
+    expect(cameraErrorKind({ name: 'SecurityError' })).toBe('denied');
+    for (const name of ['NotFoundError', 'OverconstrainedError', 'NotReadableError']) expect(cameraErrorKind({ name })).toBe('none');
+    expect(cameraErrorKind({ name: 'AbortError' })).toBe('other');
+    expect(cameraErrorKind(null)).toBe('other');
+  });
+
+  it('AC 21 / SCAN-013 an ultra-wide lens opened first switches once to the other rear camera; otherwise no switch', () => {
+    const cams = [
+      { deviceId: 'a', label: 'Ultra Wide Camera' },
+      { deviceId: 'b', label: 'Back Camera' },
+    ];
+    expect(betterThanUltra('Ultra Wide Camera', cams)).toEqual(cams[1]);
+    expect(betterThanUltra('Back Camera', cams)).toBeNull();
+    expect(betterThanUltra('camera2 0, facing back', [])).toBeNull();
+  });
+
+  const track = (caps: object) => {
+    const applied: unknown[] = [];
+    return {
+      applied,
+      t: {
+        getCapabilities: () => caps,
+        applyConstraints: vi.fn(async (c: { advanced: unknown[] }) => {
+          applied.push(c.advanced[0]);
+        }),
+        stop: vi.fn(),
+      } as unknown as MediaStreamTrack,
+    };
+  };
+
+  it('AC 21 / SCAN-013 continuous focus is set and the zoom starts at 2 (kept inside 1 to 5); no capability, no change and no error', async () => {
+    const a = track({ focusMode: ['continuous', 'single-shot'], zoom: { min: 1, max: 5 } });
+    await setUpTrack(a.t);
+    expect(a.applied).toEqual([{ focusMode: 'continuous' }, { zoom: 2 }]);
+    expect(startZoom({ zoom: { min: 1, max: 1.5 } })).toBe(1.5);
+    expect(startZoom({})).toBeNull();
+    const b = track({});
+    await expect(setUpTrack(b.t)).resolves.toBeUndefined();
+    expect(b.applied).toEqual([]);
+  });
+
+  it('AC 21 / SCAN-013 a tap focuses at that point (single shot), then continuous again', async () => {
+    const a = track({ focusMode: ['continuous', 'single-shot'] });
+    let later: (() => void) | null = null;
+    expect(await focusAt(a.t, 0.3, 0.4, (fn) => (later = fn))).toBe('single-shot');
+    expect(a.applied[0]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'single-shot' });
+    later!();
+    await Promise.resolve();
+    expect(a.applied[1]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'continuous' });
+  });
+
+  it('AC 20 / SCAN-019 the torch is switched through the track; SCAN-080 stopping ends every track', async () => {
+    const a = track({ torch: true });
+    expect(await setTorch(a.t, true)).toBe(true);
+    expect(a.applied).toEqual([{ torch: true }]);
+    const t1 = { stop: vi.fn() };
+    const t2 = { stop: vi.fn() };
+    stopStream({ getTracks: () => [t1, t2] } as unknown as MediaStream);
+    expect(t1.stop).toHaveBeenCalled();
+    expect(t2.stop).toHaveBeenCalled();
+  });
+});
+
+describe('SPEC-020 the self-hosted reader (SCAN-081)', () => {
+  it('AC 16 / SCAN-081 the reader\'s files are served from the app\'s own origin, in a folder named for the installed Tesseract.js version', () => {
+    expect(READER_VERSION).toBe((packageJson as { dependencies: Record<string, string> }).dependencies['tesseract.js']);
+    for (const path of Object.values(READER_FILES)) expect(path.startsWith(`${READER_BASE}`)).toBe(true);
+    expect(READER_BASE.startsWith('/')).toBe(true);
+    const assets = (angularJson as unknown as { projects: { web: { architect: { build: { options: { assets: (string | { output?: string; input: string; glob: string })[] } } } } } }).projects.web.architect.build.options.assets;
+    const outputs = assets.flatMap((a) => (typeof a === 'string' ? [] : [`/${(a.output ?? '').replace(/^\/|\/$/g, '')}`]));
+    expect(outputs).toContain(READER_BASE);
+    expect(outputs).toContain(READER_FILES.lang);
+  });
+
+  it('SCAN-032 the reader\'s lines and word boxes are read from data.lines, or through the blocks', () => {
+    const word = { text: 'OGN', confidence: 90, bbox: { x0: 0, y0: 0, x1: 1, y1: 1 } };
+    expect(linesOf({ text: '', confidence: 0, lines: [{ text: 'OGN', words: [word] }] })[0].words[0]).toEqual(word);
+    expect(linesOf({ text: '', confidence: 0, blocks: [{ paragraphs: [{ lines: [{ text: 'x', words: [] }] }] }] })[0].text).toBe('x');
+  });
+});

@@ -369,6 +369,14 @@ html {
   /* Collection grid column minimum (144px) and the lock band behind white text (>= 9:1 over any art). */
   --tile-min: 9rem;
   --lock-scrim: rgb(0 0 0 / 72%);
+  /* H-1229 (Brief H-1229 §10): the Scan cards camera chrome, the same in both themes (white on black scrims, like a
+   * camera app); the tray, the picker and dialogs follow the theme. */
+  --scan-on-video: #ffffff;
+  --scan-scrim: rgb(0 0 0 / 65%);
+  --scan-dim: rgb(0 0 0 / 40%);
+  --scan-halo: rgb(0 0 0 / 70%);
+  --scan-locked: #2dd4bf;
+  --scan-strip-bg: rgb(16 19 22 / 92%);
   /* H-788 (R-06): skeleton blocks get a hairline edge in light mode only (raised on bg is 1.09:1 there). */
   --skeleton-edge: transparent;
   /* Decks (Decks Components §0, H-060): list grid minimum (3 / 2 / 1 columns) and a fill change while a view is open
@@ -1769,4 +1777,33 @@ html:has(.sidebar.collapsed) {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
+}
+
+/* H-1229 (SPEC-020 SCAN-010, Brief H-1229 §10): the Scan cards view, full screen at every width, above the header,
+ * sidebar and tab bar. A dialog (Back, Escape, focus trap and an inert page come with it), never a phone sheet. */
+.scan-screen-panel {
+  --mat-dialog-container-shape: 0;
+  --mat-dialog-container-max-width: 100vw;
+  --mat-dialog-container-small-max-width: 100vw;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+}
+.scan-screen-panel .mat-mdc-dialog-surface {
+  border-radius: 0;
+  background: #000;
+  overflow: hidden;
+}
+.scan-screen-panel .mat-mdc-dialog-inner-container,
+.scan-screen-panel .mat-mdc-dialog-container {
+  height: 100%;
+}
+/* SCAN-018, SCAN-094 (Brief §2): under reduced motion the Material spinner rests as a still ring segment (the global
+ * block would stop it on an arbitrary frame); the status text carries the state. */
+@media (prefers-reduced-motion: reduce) {
+  .scan-spinner,
+  .scan-spinner * {
+    animation: none !important;
+  }
 }
