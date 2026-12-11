@@ -104,7 +104,7 @@ interface Row {
                 <ul class="fill-rows">
                   @for (row of g.rows; track $index) {
                     <!-- IMP-081 (b) v0.30 (H-1212): the card and its count at the right, "From <place>" on a second line. -->
-                    <li class="fill-row"><span class="fill-card">{{ row.card }}</span><span class="fill-count"><span class="visually-hidden">, </span>{{ row.count }}</span><span class="fill-from"><span class="visually-hidden">, </span>{{ row.from }}</span></li>
+                    <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from">{{ row.from }}</span></li>
                   }
                 </ul>
               </li>
@@ -186,7 +186,7 @@ interface Row {
                 <li class="list-row" [attr.data-line]="row.printingId">
                   <!-- SEARCH-065 v0.8 (H-1212, B3): the name over its code (muted second line); the count sits between
                        the steppers, as their value. -->
-                  <span class="row-text">{{ row.name }}<span class="visually-hidden">, </span><span class="row-code">{{ row.code }}</span></span>
+                  <span class="row-text"><span>{{ row.name }}<span class="visually-hidden sr-zero">, </span></span><span class="row-code">{{ row.code }}</span></span>
                   <span class="steppers">
                     <button
                       type="button"

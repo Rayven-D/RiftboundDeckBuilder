@@ -28,8 +28,11 @@ describe('TournamentsPage (CAT-080)', () => {
       expect(text(line)).toBe(TOURNAMENTS_EXAMPLE_LINE);
       const figure = el.querySelector('figure.panel')!;
       expect(line.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(text(figure.querySelector('.panel-caption'))).toBe('Rift Builder / Tournaments, Example');
-      expect(text(figure.querySelector('figcaption > .visually-hidden'))).toMatch(/^\. Example: .+\.$/);
+      const caption = figure.querySelector('.panel-caption')!.cloneNode(true) as Element;
+      caption.querySelectorAll('.sr-zero').forEach((h) => h.remove());
+      expect(text(caption)).toBe('Rift Builder / Tournaments, Example');
+      // The text alternative ends the caption in flow (.sr-zero), so Chrome reads no space before its "." (H-1219).
+      expect(text(figure.querySelector('.panel-caption > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/);
       expect(figure.querySelector('figcaption')!.closest('[inert]')).toBeNull();
       expect(figure.querySelector('.panel-body')!.hasAttribute('inert')).toBe(true);
       expect(figure.querySelector('.panel-body app-top-eight-panel')).not.toBeNull();

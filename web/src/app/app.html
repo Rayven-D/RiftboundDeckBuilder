@@ -27,11 +27,11 @@
             [matTooltipDisabled]="!railed()"
             ><app-icon class="nav-icon" [name]="item.icon" /><span
               class="nav-label"
-              >{{ item.label }}</span
-            ><!-- H-832 (FRND-003): the name becomes "Friends, 3 waiting for you"; the badge itself is aria-hidden. -->@if (
+              >{{ item.label }}@if (item.badge && friendsBadge.count() > 0) {<span class="visually-hidden sr-zero">, {{ friendsBadge.count() }} waiting for you</span>}</span
+            ><!-- H-832 (FRND-003): the name becomes "Friends, 3 waiting for you" (the hidden text in flow inside the label,
+                 H-1219); the badge itself is aria-hidden. -->@if (
               item.badge && friendsBadge.count() > 0
-            ) {<span class="visually-hidden">, {{ friendsBadge.count() }} waiting for you</span
-              ><span class="nav-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}<span
+            ) {<span class="nav-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}<span
               class="nav-indicator"
               aria-hidden="true"
             ></span

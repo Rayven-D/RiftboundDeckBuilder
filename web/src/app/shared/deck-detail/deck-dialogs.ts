@@ -263,7 +263,7 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
         <ul>
           @for (b of data.banned; track $index) {
             <!-- OWN-170 B3 (H-1212): the card left, its zone muted at the right. -->
-            <li><span class="attr-row"><span>{{ b.text }}</span><span class="muted"><span class="visually-hidden">, </span>{{ b.zone }}</span></span></li>
+            <li><span class="attr-row"><span>{{ b.text }}<span class="visually-hidden sr-zero">, </span></span><span class="muted">{{ b.zone }}</span></span></li>
           }
         </ul>
       }

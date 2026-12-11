@@ -50,13 +50,13 @@ export interface DeckFiltersDialogData {
         <!-- H-468 (7): each option shows its deck count, as the desktop chips do; heard as "Ready to build, 1 deck". -->
         @let n = ownCounts();
         <label
-          ><input type="radio" name="own" [checked]="draft().own === null" (change)="set({ own: null })" />All
-          <span class="n"><span class="visually-hidden">, </span>{{ n.all }}<span class="visually-hidden">{{ decks(n.all) }}</span></span></label
+          ><input type="radio" name="own" [checked]="draft().own === null" (change)="set({ own: null })" /><span>All<span class="visually-hidden sr-zero">, </span></span>
+          <span class="n">{{ n.all }}<span class="visually-hidden">{{ decks(n.all) }}</span></span></label
         >
         @for (o of own; track o) {
           <label
-            ><input type="radio" name="own" [checked]="draft().own === o" (change)="set({ own: o })" />{{ ownLabel[o] }}
-            <span class="n"><span class="visually-hidden">, </span>{{ n[o] }}<span class="visually-hidden">{{ decks(n[o]) }}</span></span></label
+            ><input type="radio" name="own" [checked]="draft().own === o" (change)="set({ own: o })" /><span>{{ ownLabel[o] }}<span class="visually-hidden sr-zero">, </span></span>
+            <span class="n">{{ n[o] }}<span class="visually-hidden">{{ decks(n[o]) }}</span></span></label
           >
         }
       </fieldset>
@@ -163,7 +163,8 @@ export interface DeckFiltersDialogData {
       font-variant-numeric: tabular-nums;
       color: var(--color-text-muted);
     }
-    .visually-hidden {
+    /* Not the in-flow .sr-zero separator (global styles, H-1219). */
+    .visually-hidden:not(.sr-zero) {
       position: absolute;
       width: 1px;
       height: 1px;

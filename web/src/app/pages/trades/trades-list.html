@@ -108,11 +108,11 @@
     <span class="name"
       ><span class="name-group chip-row"
         ><span class="who-name">{{ r.name }}</span
-        >@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" />} @else {<app-meta-chip class="round" [text]="r.round" />}</span
-      ><span class="row-time"><span class="visually-hidden">, </span><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span></span
+        >@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" />} @else {<app-meta-chip class="round" [text]="r.round" />}<span class="visually-hidden sr-zero">, </span></span
+      ><span class="row-time"><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span></span
     >
     <span class="line summary"
-      >@for (it of r.summary.items; track $index) {<span>@if ($index > 0) {<span class="visually-hidden">, </span>}{{ it }}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" />}
+      >@for (it of r.summary.items; track $index; let last = $last) {<span>{{ it }}@if (!last || r.summary.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" [lead]="false" />}
       @if (r.oneSided) {
         <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
       }

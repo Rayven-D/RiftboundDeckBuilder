@@ -211,7 +211,7 @@ export function hasFiles(event: DragEvent): boolean {
               <ul class="fill-rows">
                 @for (row of g.rows; track $index) {
                   <!-- IMP-081 (b) v0.30 (H-1212): the card and its count at the right, "From <place>" on a second line. -->
-                  <li class="fill-row"><span class="fill-card">{{ row.card }}</span><span class="fill-count"><span class="visually-hidden">, </span>{{ row.count }}</span><span class="fill-from"><span class="visually-hidden">, </span>{{ row.from }}</span></li>
+                  <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from">{{ row.from }}</span></li>
                 }
               </ul>
             </li>
@@ -456,11 +456,11 @@ export function hasFiles(event: DragEvent): boolean {
               ><strong>{{ result().summary.totalCopies }}</strong>
               {{ result().summary.totalCopies === 1 ? 'card' : 'cards' }} from
               {{ result().entries.length }}
-              {{ result().entries.length === 1 ? 'line' : 'lines' }}</span
+              {{ result().entries.length === 1 ? 'line' : 'lines' }}@if (errorCount()) {<span class="visually-hidden sr-zero">, </span>}</span
             >
             @if (errorCount()) {
               <span class="bad totals-bad"
-                ><span class="visually-hidden">, </span><app-icon name="error" />{{ errorCount() }}
+                ><app-icon name="error" />{{ errorCount() }}
                 {{ errorCount() === 1 ? 'line needs' : 'lines need' }} fixing</span
               >
             }

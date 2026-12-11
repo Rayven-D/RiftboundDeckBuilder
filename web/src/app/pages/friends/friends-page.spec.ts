@@ -77,7 +77,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/friends', '/friends/trades']);
     expect(tabs[0].getAttribute('aria-current')).toBe('page');
     expect(tabs[1].getAttribute('aria-current')).toBeNull();
-    expect(text(tabs[0])).toBe('Friends2, 2 waiting'); // visible "Friends 2" (gap), name "Friends, 2 waiting"
+    expect(text(tabs[0])).toBe('Friends, 2 waiting2'); // visible "Friends 2" (gap), name "Friends, 2 waiting" (hidden text in flow, H-1219)
   });
 
   it('FRND-005 (c) / AC 23 no counts at 0', async () => {

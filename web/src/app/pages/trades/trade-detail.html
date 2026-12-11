@@ -9,11 +9,12 @@
          the time (muted) and the status as a chip with its icon. -->
     <p class="page-lede trade-meta fact-row">
       @let rp = round();
-      <span class="chip-row">{{ rp.text }}@if (rp.chip) {<app-meta-chip [text]="rp.chip" />}</span>
+      <span class="chip-row">{{ rp.text }}@if (rp.chip) {<app-meta-chip [text]="rp.chip" />}<span class="visually-hidden sr-zero">, </span></span>
       @if (when(); as w) {
-        <span><span class="visually-hidden">, </span><time [attr.datetime]="w.iso" [attr.title]="w.full">{{ w.text }}</time></span>
+        <span><time [attr.datetime]="w.iso" [attr.title]="w.full">{{ w.text }}</time><span class="visually-hidden sr-zero">, </span></span>
       }
-      <app-meta-chip class="status" [class.waiting]="awaitingMe()" [icon]="statusIcon()" [text]="status()" />
+      <!-- H-1219: the hidden ", " ends each item before it, in flow (.sr-zero); a flex-item chip lead reads " ,". -->
+      <app-meta-chip class="status" [class.waiting]="awaitingMe()" [icon]="statusIcon()" [text]="status()" [lead]="false" />
     </p>
     @if (oneSided(); as sentence) {
       <!-- TRADE-014a: the One-sided tag and sentence next to the status, for both people. -->
@@ -99,7 +100,7 @@
     <div class="trade-bar">
       <div class="bar-row">
         <!-- H-912: the totals from the viewer's side; the status is in the meta line only. -->
-        @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index) {<span>@if ($index > 0) {<span class="visually-hidden">, </span>}{{ it }}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" />}</span>
+        @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index; let last = $last) {<span>{{ it }}@if (!last || s.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" [lead]="false" />}</span>
         <span class="bar-actions">
           @if (awaitingMe()) {
             <button matButton="outlined" type="button" class="decline danger-text" [disabled]="blocked()" disabledInteractive (click)="decline()">
@@ -180,7 +181,7 @@
         <span class="info">
           <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
           <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line. -->
-          <span class="meta fact-row"><span>{{ l.printing }}</span>@if (l.available; as av) {<span><span class="visually-hidden">, </span>{{ av }}</span>}</span>
+          <span class="meta fact-row"><span>{{ l.printing }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.available; as av) {<span>{{ av }}</span>}</span>
         </span>
         <span class="read-count">× {{ l.line.count }}</span>
       </li>

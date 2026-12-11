@@ -6,7 +6,12 @@
   --band-space: clamp(2.5rem, 1.5rem + 4vh, 5rem);
 }
 
-.visually-hidden {
+/* Not the in-flow .sr-zero text (global styles, H-1219): the panel text alternatives end their caption, in sentence case. */
+.panel-caption .sr-zero {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.visually-hidden:not(.sr-zero) {
   position: absolute;
   width: 1px;
   height: 1px;

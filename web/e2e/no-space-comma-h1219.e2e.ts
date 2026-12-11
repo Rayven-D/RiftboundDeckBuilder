@@ -186,3 +186,125 @@ test('SEARCH-053 / Brief No Middle Dot §4 (H-1219, 1440): the filter group butt
   expect(gap).toBeGreaterThanOrEqual(6);
   expect(gap).toBeLessThanOrEqual(8);
 });
+
+/** Sweeps the page when `opened` is visible; notes the step as skipped otherwise (it must not pass silently). */
+async function sweepIf(page: Page, where: string, opened: boolean, hits: Hit[], seen: string[]): Promise<void> {
+  if (!opened) return;
+  seen.push(where);
+  await sweep(page, where, hits);
+}
+
+const visible = (l: ReturnType<Page['locator']>, ms = 3_000) => l.first().waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 OWN-170 (c) (H-1219, ${width}): no space before a comma in the dialogs (card where-rows, Move, Tags, rule check, version, editor tray, import, Add cards, account menu)`, async ({ page }) => {
+    test.setTimeout(480_000);
+    const hits: Hit[] = [];
+    const seen: string[] = [];
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedStorage(page, seed);
+    const dialogs = page.locator('mat-dialog-container, mat-bottom-sheet-container');
+
+    // COLL-116 where-rows (with their printing line) and the Move dialog with each select open (OWN-170 (c) options).
+    await go(page, '/collection');
+    await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
+    let moved = false;
+    for (let i = 0; i < 4; i++) {
+      await page.locator('[data-entry]').nth(i).click();
+      await page.waitForTimeout(500);
+      const closed = dialogs.first().locator('[aria-expanded="false"]');
+      for (let k = 0; k < Math.min(await closed.count(), 4); k++) await closed.first().click().catch(() => undefined);
+      await sweepIf(page, `/collection card ${i} where-rows`, true, hits, seen);
+      const move = dialogs.first().getByRole('button', { name: 'Move…' });
+      if (!moved && (await move.count())) {
+        await move.first().click();
+        const dlg = page.getByRole('dialog').last();
+        await sweepIf(page, `/collection card ${i} Move`, await visible(dlg.getByRole('heading', { name: /^Move / })), hits, seen);
+        const selects = dlg.locator('mat-select');
+        for (let s = 0; s < (await selects.count()); s++) {
+          await selects.nth(s).click();
+          await sweepIf(page, `/collection card ${i} Move select ${s}`, await visible(page.locator('mat-option')), hits, seen);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(300);
+        }
+        moved = true;
+      }
+      await closeDialogs(page);
+    }
+
+    // COLL-027: Select mode, two cards, Tags… (the "On 2 of 2 cards" count).
+    await page.getByRole('button', { name: width >= 1024 ? 'Select' : 'Select cards', exact: true }).click();
+    await page.locator('[data-entry]').nth(0).click();
+    await page.locator('[data-entry]').nth(1).click();
+    await page.getByRole('button', { name: 'Tags…' }).click();
+    await sweepIf(page, '/collection Tags dialog', await visible(page.getByRole('dialog', { name: /^Tags for/ })), hits, seen);
+    await closeDialogs(page);
+
+    // SEARCH-065: Add cards (Search for a card), one card added to the list.
+    await go(page, '/collection');
+    await page.locator('app-page-fab button').click();
+    await page.getByRole('menuitem', { name: 'Search for a card' }).click();
+    const result = page.locator('mat-dialog-container ul.results > li').first();
+    if (await visible(result, 10_000)) {
+      await result.locator('button').first().click();
+      await page.waitForTimeout(400);
+      await sweepIf(page, '/collection Add cards list', true, hits, seen);
+    }
+    await closeDialogs(page);
+
+    // Import (paste, no file): the live totals with an error count, then the review and the fill step if offered.
+    await go(page, '/collection');
+    await page.locator('app-page-fab button').click();
+    await page.getByRole('menuitem', { name: 'Paste' }).click();
+    const imp = page.locator('mat-dialog-container');
+    await imp.locator('textarea').fill(`2 ${seed.decks[0].name}\nnot a card line ###\n`);
+    await sweepIf(page, '/collection import totals', await visible(imp.locator('.totals-bad')), hits, seen);
+    await closeDialogs(page);
+
+    // Deck detail: Rule check; the editor (tray at 390); version history and a version.
+    for (const deck of seed.decks) {
+      await go(page, `/decks/${deck.id}`);
+      const rc = page.getByRole('button', { name: 'Rule check', exact: true });
+      if (await rc.count()) {
+        await rc.first().click();
+        await sweepIf(page, `/decks/${deck.id} Rule check`, await visible(page.getByRole('dialog')), hits, seen);
+        await closeDialogs(page);
+        break;
+      }
+    }
+    const open = seed.decks.find((d) => d.name === 'Generated Open') ?? seed.decks[0];
+    if (width < 1024) {
+      await go(page, `/decks/${open.id}/edit`);
+      const add = page.getByRole('button', { name: 'Add cards' });
+      if (await visible(add, 10_000)) {
+        await add.click();
+        await sweepIf(page, `/decks/${open.id}/edit tray`, await visible(page.locator('.tray')), hits, seen);
+        await closeDialogs(page);
+      }
+    }
+    await go(page, `/decks/${open.id}/history`);
+    const view = page.getByRole('button', { name: /^View Version/ });
+    if (await visible(view, 10_000)) {
+      await view.first().click();
+      await page.waitForTimeout(500);
+      await sweepIf(page, `/decks/${open.id}/history version`, true, hits, seen);
+      await closeDialogs(page);
+    }
+
+    // SYNC-084: the account menu (status lines, the phone Friends item).
+    await go(page, '/decks');
+    const account = page.locator('button[aria-haspopup="menu"]:visible').filter({ hasText: /Account|Sign in/i }).first();
+    if (await account.count()) {
+      await account.click();
+      await sweepIf(page, '/decks account menu', await visible(page.locator('.mat-mdc-menu-panel')), hits, seen);
+      await page.keyboard.press('Escape');
+    }
+
+    console.log(`${width}: swept ${seen.length}: ${seen.join('; ')}\n${hits.length} hit(s)\n${hits.map((h) => `  ${h.where} | ${h.role} | ${JSON.stringify(h.name)}`).join('\n')}`);
+    for (const must of ['where-rows', 'Move select', 'Tags dialog', 'Rule check', 'version']) expect(seen.some((s) => s.includes(must)), must).toBe(true);
+    if (width < 1024) expect(seen.some((s) => s.includes('tray'))).toBe(true);
+    expect(hits.map((h) => `${h.where} | ${h.role} | ${h.name}`)).toEqual([]);
+  });
+}

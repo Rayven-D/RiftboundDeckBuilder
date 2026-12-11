@@ -271,11 +271,12 @@ export const CARD_DIALOG_KIND = 'collection-card';
                         <app-icon [name]="row.icon" class="place-icon" />
                         <span class="where-name">
                           @if (row.deckId) {
-                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()">{{ row.name }}<app-icon name="chevron_right" class="inline-icon" /></a>
-                          } @else {<span>{{ row.name }}</span>}
-                          <!-- COLL-116 v0.40 (H-1212, B3): the printing on a muted second line (the row has a count column). -->
+                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()"><span>{{ row.name }}@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}</span><app-icon name="chevron_right" class="inline-icon" /></a>
+                          } @else {<span>{{ row.name }}@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}</span>}
+                          <!-- COLL-116 v0.40 (H-1212, B3): the printing on a muted second line (the row has a count column).
+                               The hidden ", " ends the name, in flow (.sr-zero, H-1219). -->
                           @if (row.printing) {
-                            <span class="visually-hidden">, </span><span class="muted where-printing">{{ row.printing }}</span>
+                            <span class="muted where-printing">{{ row.printing }}</span>
                           }
                         </span>
                         <span class="where-count">{{ row.count }}</span>
@@ -313,9 +314,10 @@ export const CARD_DIALOG_KIND = 'collection-card';
                 <ul class="plain rows">
                   @for (row of p.needs; track row.deckId) {
                     <li>
-                      <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.deckName }}</a>
-                      <!-- COLL-117 v0.40 (H-1212, B3): "Needs 2 more" muted at the right; read "Kennen Tempo, needs 2 more". -->
-                      <span class="end"><span class="visually-hidden">, needs {{ row.missing }} more</span><span aria-hidden="true">Needs {{ row.missing }} more</span></span>
+                      <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()"><span>{{ row.deckName }}<span class="visually-hidden sr-zero">, needs {{ row.missing }} more</span></span></a>
+                      <!-- COLL-117 v0.40 (H-1212, B3): "Needs 2 more" muted at the right; the link reads "Kennen Tempo, needs 2
+                           more" (the hidden text in flow after the name, .sr-zero, as OWN-126's holds rows, H-1219). -->
+                      <span class="end" aria-hidden="true">Needs {{ row.missing }} more</span>
                     </li>
                   }
                 </ul>

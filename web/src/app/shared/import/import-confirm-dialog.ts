@@ -67,16 +67,16 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
           <section class="line" [attr.aria-labelledby]="'removal-line-' + i">
             <!-- IMP-050 / IMP-075 v0.30 (H-1212): the card with the "more to remove" chip, the printing on a muted second line. -->
             <p class="line-text" [id]="'removal-line-' + i"
-              ><span class="chip-row">{{ line.card }}<app-meta-chip [text]="line.chip" /></span
-              ><span class="visually-hidden">, </span><span class="line-printing">{{ line.printing }}</span></p
+              ><span class="chip-row">{{ line.card }}<app-meta-chip [text]="line.chip" /><span class="visually-hidden sr-zero">, </span></span
+              ><span class="line-printing">{{ line.printing }}</span></p
             >
             @for (row of line.rows; track $index; let j = $index) {
               <div class="row">
                 <span class="place" [id]="'removal-row-' + i + '-' + j">
-                  <span>{{ row.name }}</span>
+                  <span>{{ row.name }}@if (!row.unlocksDeck) {<span class="visually-hidden sr-zero">, </span>}</span>
                   @if (row.unlocksDeck) {
-                    <span class="unlocks">&#32;{{ text.unlocksDeck }}</span>
-                  }<span class="visually-hidden">, </span><span class="has">{{ row.hasText }}</span>
+                    <span class="unlocks">&#32;{{ text.unlocksDeck }}<span class="visually-hidden sr-zero">, </span></span>
+                  }<span class="has">{{ row.hasText }}</span>
                 </span>
                 <div class="stepper" role="group" [attr.aria-labelledby]="'removal-row-' + i + '-' + j">
                   <button

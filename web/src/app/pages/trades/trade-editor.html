@@ -141,7 +141,7 @@
     }
     <div class="bar-row">
       <!-- TRADE-016 v0.1.19 (H-1212): "You give a" and "You get b" as separate items, the kind as a chip. -->
-      @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index) {<span>@if ($index > 0) {<span class="visually-hidden">, </span>}{{ it }}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" />}</span>
+      @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index; let last = $last) {<span>{{ it }}@if (!last || s.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" [lead]="false" />}</span>
       <span class="bar-actions">
         <!-- H-914: not on phones (the back link and the TRADE-017 discard confirm cover it). -->
         <button matButton type="button" class="cancel" (click)="cancel()">{{ text.cancel }}</button>
@@ -166,7 +166,7 @@
               }</span
             >
             <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip. -->
-            <span class="meta fact-row"><span>{{ l.printing }}</span><span><span class="visually-hidden">, </span>{{ l.countText.text }}</span>@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" />}</span>
+            <span class="meta fact-row"><span>{{ l.printing }}<span class="visually-hidden sr-zero">, </span></span><span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
             @if (l.note; as note) {
               <span class="note" [class.warn]="note.warning">
                 @if (note.warning) {

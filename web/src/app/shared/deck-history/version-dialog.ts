@@ -39,7 +39,7 @@ export interface VersionDialogData {
         </div>
       </div>
       <!-- H-1212 (idea B B4): the time, the label and the chip "Current" as separate items. -->
-      <p class="sub fact-row"><span>{{ data.when }}</span>@if (r.label) {<span><span class="visually-hidden">, </span>{{ r.label }}</span>}@if (r.current) {<app-meta-chip [text]="text.current" />}</p>
+      <p class="sub fact-row"><span>{{ data.when }}@if (r.label || r.current) {<span class="visually-hidden sr-zero">, </span>}</span>@if (r.label) {<span>{{ r.label }}@if (r.current) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.current) {<app-meta-chip [text]="text.current" [lead]="false" />}</p>
     </div>
     <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
       <app-version-cards [zones]="data.zones" [imageOf]="data.imageOf" />

@@ -56,16 +56,16 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
             <span class="label" id="move-from-label">From</span>
             @if (data.from || data.sources.length <= 1) {
               <!-- H-1212 (idea B B3): the place left, its copies muted at the right (here, in the options and the trigger). -->
-              <span class="value opt-row"><span class="opt-name">{{ source()?.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(fromCount()) }}</span></span>
+              <span class="value opt-row"><span class="opt-name">{{ source()?.name }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(fromCount()) }}</span></span>
             } @else {
               <!-- H-788 (OWN-159, Dialog Conventions 8): a Material select like the page's Sort, not a native select. -->
               <mat-select class="select" aria-labelledby="move-from-label" [value]="sourceIndex()" (valueChange)="pickSource($event)">
                 <mat-select-trigger
-                  ><span class="opt-row"><span class="opt-name">{{ source()?.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source() ? total(source()!) : 0) }}</span></span></mat-select-trigger
+                  ><span class="opt-row"><span class="opt-name">{{ source()?.name }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(source() ? total(source()!) : 0) }}</span></span></mat-select-trigger
                 >
                 @for (s of data.sources; track $index) {
                   <mat-option [value]="$index"
-                    ><span class="opt-row"><span class="opt-name">{{ s.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(total(s)) }}</span></span></mat-option
+                    ><span class="opt-row"><span class="opt-name">{{ s.name }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(total(s)) }}</span></span></mat-option
                   >
                 }
               </mat-select>
@@ -77,12 +77,12 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
               <mat-select class="select" aria-labelledby="move-printing-label" [value]="key()" (valueChange)="pickKey($event)">
                 @if (key(); as sk) {
                   <mat-select-trigger
-                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(sk) }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source()?.byKey?.get(sk) ?? 0) }}</span></span></mat-select-trigger
+                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(sk) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(source()?.byKey?.get(sk) ?? 0) }}</span></span></mat-select-trigger
                   >
                 }
                 @for (k of keys(); track k) {
                   <mat-option [value]="k"
-                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(k) }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source()?.byKey?.get(k) ?? 0) }}</span></span></mat-option
+                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(k) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(source()?.byKey?.get(k) ?? 0) }}</span></span></mat-option
                   >
                 }
               </mat-select>
@@ -107,7 +107,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
               <li>
                 @if (it.name) {
                   <!-- H-1212 (B3, second line because the row has a stepper): the name over its printing code. -->
-                  <span class="item-label">{{ it.name }}<span class="visually-hidden">, </span><span class="item-code">{{ it.code }}</span></span>
+                  <span class="item-label"><span>{{ it.name }}<span class="visually-hidden sr-zero">, </span></span><span class="item-code">{{ it.code }}</span></span>
                 } @else {
                   <span class="item-label">{{ it.label }}</span>
                 }

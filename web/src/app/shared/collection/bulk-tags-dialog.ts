@@ -154,12 +154,13 @@ let seq = 0;
                     (change)="pickRemove(o.tag.id)"
                   />
                   <span class="option-text">
-                    <span class="chip-label">{{ o.tag.label }}</span>
+                    <span class="chip-label">{{ o.tag.label }}@if (!o.tag.excludeFromDecks) {<span class="visually-hidden sr-zero">, </span>}</span>
                     @if (o.tag.excludeFromDecks) {
-                      <span class="marker"><app-icon name="block" />{{ tagText.excludedMarker }}</span>
+                      <span class="marker"><app-icon name="block" /><span>{{ tagText.excludedMarker }}<span class="visually-hidden sr-zero">, </span></span></span>
                     }
-                    <!-- COLL-027 v0.40 (H-1212, B3): "On 2 of 2 cards" muted at the right. -->
-                    <span class="muted on-count"><span class="visually-hidden">, </span>{{ onText(o.on) }}</span>
+                    <!-- COLL-027 v0.40 (H-1212, B3): "On 2 of 2 cards" muted at the right; its hidden ", " ends the text
+                         before it, in flow (.sr-zero), so Chrome adds no space before the comma (H-1219). -->
+                    <span class="muted on-count">{{ onText(o.on) }}</span>
                   </span>
                 </label>
               }

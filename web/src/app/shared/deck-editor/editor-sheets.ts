@@ -50,8 +50,8 @@ export interface EditorTray {
     </div>
     <div class="tray">
       @let t = data.tray();
-      <span class="tray-text chip-row">{{ t.label }}<app-meta-chip [text]="t.count" /></span>
-      <span class="tray-total"><span class="visually-hidden">, </span>{{ t.total }}</span>
+      <span class="tray-text chip-row">{{ t.label }}<app-meta-chip [text]="t.count" /><span class="visually-hidden sr-zero">, </span></span>
+      <span class="tray-total">{{ t.total }}</span>
       <button matButton="filled" type="button" (click)="close()">Done</button>
     </div>
   `,

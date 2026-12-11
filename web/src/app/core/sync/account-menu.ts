@@ -194,8 +194,8 @@ let accountMenuSeq = 0;
           @let sp = sync.statusParts();
           <!-- SYNC-084 v0.36 (H-1212): the first line, the muted second line and the pending chip. -->
           <span class="status-parts"
-            ><span class="chip-row">{{ sp.line }}@if (sp.chip) {<app-meta-chip [text]="sp.chip" />}</span
-            >@if (sp.sub) {<span class="status-sub"><span class="visually-hidden">, </span>{{ sp.sub }}</span>}</span
+            ><span class="chip-row">{{ sp.line }}@if (sp.chip) {<app-meta-chip [text]="sp.chip" />}@if (sp.sub) {<span class="visually-hidden sr-zero">, </span>}</span
+            >@if (sp.sub) {<span class="status-sub">{{ sp.sub }}</span>}</span
           >
         </p>
         @if (!sync.online()) {
@@ -208,9 +208,8 @@ let accountMenuSeq = 0;
              Needs the gate open; stays enabled offline (it opens a page). -->
         @if (sync.accountReady() && phone()) {
           <a mat-menu-item routerLink="/friends" class="phone-only friends-item">
-            <app-icon name="group" /><span class="friends-label">Friends</span
-            >@if (friendsBadge.count() > 0) {<span class="visually-hidden">, {{ friendsBadge.count() }} waiting for you</span
-              ><span class="menu-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}
+            <app-icon name="group" /><span class="friends-label">Friends@if (friendsBadge.count() > 0) {<span class="visually-hidden sr-zero">, {{ friendsBadge.count() }} waiting for you</span>}</span
+            >@if (friendsBadge.count() > 0) {<span class="menu-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}
           </a>
           <mat-divider class="phone-only" />
         }

@@ -20,7 +20,10 @@ function text(e: Element | null | undefined): string {
 
 /** textContent with whitespace collapsed (chips add their own hidden ", "). */
 function flat(e: Element | null | undefined): string {
-  return (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  if (!e) return '';
+  const copy = e.cloneNode(true) as Element;
+  copy.querySelectorAll('.sr-zero').forEach((h) => h.remove()); // a panel's text alternative ends its caption (H-1219)
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 /** The page text a sighted visitor reads: visually hidden sentences removed. */
@@ -218,7 +221,7 @@ describe('HomePage (SPEC-017)', () => {
     for (const p of panels) {
       const caption = p.querySelector('figcaption')!;
       expect(caption.closest('[inert]')).toBeNull();
-      expect(text(caption.querySelector(':scope > .visually-hidden'))).toMatch(/^\. Example: .+\.$/);
+      expect(text(caption.querySelector('.panel-caption > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/); // in flow, right after the chip (H-1219)
       const body = p.querySelector('.panel-body')!;
       expect(body.hasAttribute('inert')).toBe(true);
       // Nothing in a panel sits outside the inert body except the caption.

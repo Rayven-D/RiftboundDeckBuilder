@@ -172,7 +172,7 @@
       </p>
       @if (l.problems.length > 0 || l.notChecked.length > 0) {
         <button type="button" class="text-button" aria-controls="editor-problems" [attr.aria-expanded]="problemsOpen()" (click)="problemsOpen.set(!problemsOpen())">
-          {{ l.problems.length > 0 ? 'Problems' : 'What was not checked' }}<span class="visually-hidden">: {{ verdictText() }}</span>
+          <span>{{ l.problems.length > 0 ? 'Problems' : 'What was not checked' }}<span class="visually-hidden sr-zero">: {{ verdictText() }}</span></span>
           <app-icon [name]="problemsOpen() ? 'expand_more' : 'chevron_right'" />
         </button>
         @if (problemsOpen()) {

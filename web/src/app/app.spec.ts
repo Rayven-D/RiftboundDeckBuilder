@@ -116,8 +116,9 @@ describe('App', () => {
     badge.trades.set(1);
     await fixture.whenStable();
     expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('3');
-    expect(friends().querySelector('.nav-label')?.textContent).toBe('Friends');
-    expect(friends().querySelector('.visually-hidden')?.textContent).toBe(', 3 waiting for you');
+    expect(friends().querySelector('.nav-label')?.firstChild?.textContent).toBe('Friends');
+    // In flow, right after the label (.sr-zero), so Chrome reads no space before the comma (H-1219).
+    expect(friends().querySelector('.nav-label > .visually-hidden.sr-zero')?.textContent).toBe(', 3 waiting for you');
     badge.requests.set(11);
     await fixture.whenStable();
     expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('9+');

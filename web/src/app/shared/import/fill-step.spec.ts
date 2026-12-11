@@ -269,7 +269,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     expect(rows.map((li) => li.textContent!.trim())).toEqual(['Ion Arc, 2, From Card Inbox', 'Ion Arc, 1, From Card Inbox']);
     for (const li of rows) {
       const name = li.querySelector<HTMLElement>('.fill-card')!;
-      expect(name.textContent).toBe('Ion Arc');
+      expect(name.firstChild!.textContent).toBe('Ion Arc'); // then the in-flow hidden ", " (H-1219)
       expect(name.getAttribute('aria-hidden')).toBeNull();
       expect(getComputedStyle(name).fontWeight).toBe('500');
     }

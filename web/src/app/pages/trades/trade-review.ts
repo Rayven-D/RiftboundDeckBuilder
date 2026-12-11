@@ -48,7 +48,7 @@ export interface TradeReviewData {
       @if (data.give.length) {
         <ul>
           @for (l of data.give; track $index) {
-            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden">, </span><span class="code">{{ l.code }}</span>}@if (l.deckNote) {<span class="deck-note"> — <app-icon name="warning" />{{ l.deckNote }}</span>}</li>
+            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}@if (l.deckNote) {<span class="deck-note"> — <app-icon name="warning" />{{ l.deckNote }}</span>}</li>
           }
         </ul>
       } @else {
@@ -58,7 +58,7 @@ export interface TradeReviewData {
       @if (data.get.length) {
         <ul>
           @for (l of data.get; track $index) {
-            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden">, </span><span class="code">{{ l.code }}</span>}</li>
+            <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}</li>
           }
         </ul>
       } @else {

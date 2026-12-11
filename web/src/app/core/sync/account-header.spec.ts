@@ -404,7 +404,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       const content = document.querySelector('.mat-mdc-menu-content')!;
       const items = Array.from(content.querySelectorAll('[mat-menu-item]'));
       expect(items.map((i) => text(i.querySelector('.friends-label') ?? i))).toEqual([
-        'Friends',
+        'Friends, 3 waiting for you', // the hidden text in flow inside the label (H-1219)
         'Sync now',
         'Account Information',
         'Privacy notice',
