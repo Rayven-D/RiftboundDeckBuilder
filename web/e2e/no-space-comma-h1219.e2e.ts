@@ -371,6 +371,37 @@ for (const width of [1440, 390]) {
     expect(sawLink, 'a where-row deck link was read').toBe(true);
     expect(sawNeeds, 'a Move To row with a need was read').toBe(true);
 
+    // OWN-170 (c) / COPY-021: every To row variant the data offers reads "<place>, <second line>" (Here now, Locked, complete,
+    // Read-only, Tagged ..., not used for decks, needs n more); the visible second line is the expected tail.
+    const reasons = new Set<string>();
+    await go(page, '/collection');
+    for (let i = 0; i < 8; i++) {
+      await page.locator('[data-entry]').nth(i).click();
+      await page.waitForTimeout(500);
+      const closed = dialogs.first().locator('[aria-expanded="false"]');
+      for (let k = 0; k < Math.min(await closed.count(), 4); k++) await closed.first().click().catch(() => undefined);
+      const move = dialogs.first().getByRole('button', { name: 'Move…' });
+      if (await move.count()) {
+        await move.first().click();
+        const mv = page.getByRole('dialog').last();
+        await mv.getByRole('heading', { name: /^Move / }).waitFor();
+        const rows = await mv.locator('label.dest').evaluateAll((ls) =>
+          ls.map((l) => ({
+            name: l.querySelector('.dest-name')?.firstChild?.textContent?.trim() ?? '',
+            note: (l.querySelector('.dest-note')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          })),
+        );
+        const radios = (await allNames(page)).filter((n) => n.role === 'radio').map((n) => n.name);
+        for (const r of rows) {
+          if (!r.note) continue;
+          reasons.add(r.note.replace(/\d+/, 'n').replace(/^Tagged .*/, 'Tagged'));
+          expect(radios, `${r.name}, ${r.note}`).toContain(`${r.name}, ${r.note}`);
+        }
+      }
+      await closeDialogs(page);
+    }
+    expect([...reasons], 'Move rows with a second line were read').toContain('Here now');
+
     // COLL-027 AC 85: Remove lists each tag with "on <k> of <n> cards" in lowercase.
     await go(page, '/collection');
     await page.getByRole('button', { name: width >= 1024 ? 'Select' : 'Select cards', exact: true }).click();

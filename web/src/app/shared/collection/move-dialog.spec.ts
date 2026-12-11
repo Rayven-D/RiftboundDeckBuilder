@@ -75,6 +75,49 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     expect(text(c.querySelector('.of'))).toBe('of 2');
   });
 
+  it('SPEC-005 OWN-170 (c) / COPY-021 (H-1219): every To row variant reads "<place>, <second line>" (needs, Here now, Locked, complete, Read-only, Tagged, not used for decks)', () => {
+    const row = (name: string, note: string | null, disabled: string | null) => ({
+      key: name,
+      place: { kind: 'none' as const },
+      icon: 'inbox' as const,
+      name,
+      note,
+      disabled,
+      cap: null,
+    });
+    dialog.open(
+      MoveDialog,
+      dialogConfig('medium', {
+        data: {
+          ...DATA,
+          destinations: () => [
+            row('Card Inbox', null, null),
+            row('Generated Binder', null, 'Here now'),
+            row('Tempest', null, 'Locked, complete'),
+            row('Old deck', null, 'Read-only'),
+            row('Open deck', 'needs 2 more', 'Tagged Exclude from decks'),
+            row('Spare', 'not used for decks', null),
+            row('Needy', 'needs 1 more', null),
+          ],
+        },
+      }),
+    );
+    TestBed.tick();
+    const names = Array.from(container().querySelectorAll('label.dest .dest-text')).map((t) => text(t).replace(/ ,/g, ','));
+    expect(names).toEqual([
+      'Card Inbox',
+      'Generated Binder, Here now',
+      'Tempest, Locked, complete',
+      'Old deck, Read-only',
+      'Open deck, Tagged Exclude from decks',
+      'Spare, not used for decks',
+      'Needy, needs 1 more',
+    ]);
+    // Each second line follows a hidden in-flow ", " inside the name span (no space before the comma).
+    const withSep = Array.from(container().querySelectorAll('label.dest')).filter((l) => l.querySelector('.dest-name .sr-zero'));
+    expect(withSep.length).toBe(6);
+  });
+
   it('OWN-159: the title is the dialog shell\'s mat-dialog-title (styled once in styles.scss: Archivo 800, 20 px)', () => {
     dialog.open(MoveDialog, dialogConfig('medium', { data: DATA }));
     TestBed.tick();
