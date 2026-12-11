@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal, type Signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -38,6 +38,8 @@ export interface TradePickerData {
   readonly catalog: Signal<CollectionCatalogView | null>;
   /** Adds one copy; the rows signal follows. */
   readonly add: (row: PickRow) => void;
+  /** "Remove 1" (SEARCH-069 (e), AC 25i): lowers the trade line by 1, removing it at 0; the rows signal follows. */
+  readonly remove: (row: PickRow) => void;
   /** Shown when there is nothing at all to pick. */
   readonly none: string;
 }
@@ -54,8 +56,9 @@ export const PICKER_LIMIT = ADD_CARDS_PAGE;
  * side's results, **per printing**, full colour, with the counts and the locked-deck reason (results are shown, never
  * hidden). Since H-1191 (RJ 2026-12-10: "if you're searching for any card to add it somewhere, that will look the same
  * no matter where you're searching it from") it is the shared Add cards element (SPEC-014 0.7 SEARCH-066 to SEARCH-069, TRADE-011, TRADE-012 0.1.17): the same
- * dialog / phone sheet, grid and tile as the Wishlist's Add cards, with the tap-to-add overlay's **Add 1** (no Remove 1:
- * the trade's own steppers lower a line), the ×N on-trade count, and the locked-deck or limit reason on the art's
+ * dialog / phone sheet, grid and tile as the Wishlist's Add cards, with the tap-to-add overlay (**Add 1**, split into
+ * **Add 1** / **Remove 1** once the printing is on the trade; Remove 1 lowers the line, removing it at 0, H-1201), the
+ * ×N on-trade count, and the locked-deck or limit reason on the art's
  * bottom edge; the footer keeps its Close. **Add 1** adds one copy and keeps the picker open with a polite "Added `<card>`." status. The Name /
  * Set & number sort is the shared element's (*default, proposed*).
  */
@@ -90,6 +93,7 @@ export const PICKER_LIMIT = ADD_CARDS_PAGE;
                 [lines]="lines(r)"
                 [count]="r.onTrade"
                 [addLabel]="words.add + ' ' + r.name + ' (' + r.printing + ')'"
+                [removeLabel]="'Remove 1 ' + r.name + ' (' + r.printing + ') from the trade'"
                 [addKey]="key(r)"
                 [addDisabled]="!!(r.blocked || r.full)"
                 [addDescribedBy]="r.blocked || r.full ? 'pick-why-' + i : null"
@@ -98,6 +102,7 @@ export const PICKER_LIMIT = ADD_CARDS_PAGE;
                 [helpId]="'pick-why-' + i"
                 [revealed]="reveal.revealed() === key(r)"
                 (add)="add(r)"
+                (remove)="remove(r, $event)"
               />
             </li>
           </ng-template>
@@ -128,6 +133,7 @@ export const PICKER_LIMIT = ADD_CARDS_PAGE;
 export class TradePicker {
   protected readonly data = inject<TradePickerData>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<TradePicker>>(MatDialogRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
   protected readonly titleId = TRADE_PICKER_TITLE_ID;
   protected readonly words = TRADE_TEXT;
@@ -190,6 +196,15 @@ export class TradePicker {
     const out: AddCardsLine[] = [{ text: `${r.printing} · ${r.countText}`, cls: 'counts' }];
     if (r.onTrade > 0) out.push({ text: TRADE_TEXT.onTrade(r.onTrade), cls: 'on-trade' });
     return out;
+  }
+
+  /** "Remove 1": one copy off the line; at 0 the split closes and focus moves to "Add 1" (as Note H-977 §3). */
+  protected remove(r: PickRow, event: Event): void {
+    const hadFocus = document.activeElement === event.currentTarget;
+    this.data.remove(r);
+    if (r.onTrade <= 1 && hadFocus) this.host.nativeElement.querySelector<HTMLElement>(`[data-add="${CSS.escape(pickId(r))}"]`)?.focus();
+    this.status.set('');
+    queueMicrotask(() => this.status.set(TRADE_TEXT.removed(r.name)));
   }
 
   protected add(r: PickRow): void {

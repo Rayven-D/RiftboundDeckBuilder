@@ -25,6 +25,7 @@ import { noticeOptions } from '../../shared/sync/notice';
 import {
   TRADE_TEXT,
   addCopy,
+  removeCopy,
   clampLines,
   counterDraft,
   draftChanged,
@@ -366,6 +367,10 @@ export class TradeEditorPage {
       catalog: this.cards.catalog,
       add: (r) => {
         this.draft.update((d) => addCopy(d, side, r.cardKey, r.copyKey, side === 'give' ? myCounts(this.cards.places(), r.cardKey, r.copyKey).available : this.maxOf('get', r)));
+        this.reviewMsg.set(null);
+      },
+      remove: (r) => {
+        this.draft.update((d) => removeCopy(d, side, r.cardKey, r.copyKey));
         this.reviewMsg.set(null);
       },
       none: side === 'give' ? "You don't have any cards to trade yet." : `${f} has no cards to trade right now.`,
