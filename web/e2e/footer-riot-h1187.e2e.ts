@@ -39,7 +39,8 @@ for (const vp of [
       await expect(h).toHaveText('Who we are');
       await expect(async () => {
         const box = (await h.boundingBox())!;
-        expect(box.y).toBeGreaterThanOrEqual(0);
+        const header = (await page.locator('header.site-header').boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
         expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       }).toPass();
     });
