@@ -337,7 +337,7 @@ test('check 5 / S4: route changes fade the footer (its own group, opacity only) 
   await page.goto('/');
   await expect(page.locator('.site-footer')).toBeVisible();
   expect(await page.locator('.site-footer').evaluate((el) => getComputedStyle(el).viewTransitionName)).toBe('site-footer');
-  for (const path of ['/decks', '/collection', '/tournaments']) {
+  for (const path of ['/decks', '/collection', '/wishlist']) {
     await clearVts(page);
     await page.locator(`.site-nav a[href="${path}"]`).click();
     await page.waitForURL((u) => u.pathname === path);

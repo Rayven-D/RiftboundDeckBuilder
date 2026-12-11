@@ -63,22 +63,22 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render the text wordmark and main navigation (WISH-001; SPEC-018 FRND-002 (a) / AC 7: Decks, Collection, Wishlist, Friends, Tournaments)', async () => {
+  it('should render the text wordmark and main navigation (WISH-001; SPEC-018 FRND-002 (a) / AC 7: Decks, Collection, Wishlist, Friends; H-1183: no Tournaments)', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.wordmark')?.textContent).toContain('Rift Builder');
     const links = Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
+    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/friends']);
     expect(Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
       'Wishlist',
       'Friends',
-      'Tournaments',
     ]);
     // Redesign B (2026-12-04): every sidebar item has an icon (WISH-002's bookmark is still the Wishlist one).
-    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(5);
+    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(4);
+    expect(el.querySelector('.site-nav a[href="/tournaments"]')).toBeNull();
     expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
   });
 
@@ -92,7 +92,7 @@ describe('App', () => {
     await router.navigateByUrl('/decks');
     await fixture.whenStable();
     const idle = glyphs();
-    expect(idle.length).toBeGreaterThanOrEqual(9);
+    expect(idle.length).toBeGreaterThanOrEqual(7);
     await router.navigateByUrl('/wishlist');
     await fixture.whenStable();
     expect(el.querySelector('.site-nav a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
@@ -194,7 +194,7 @@ describe('App', () => {
     await fixture.whenStable();
     const footer = (fixture.nativeElement as HTMLElement).querySelector('footer')!;
     const links = Array.from(footer.querySelectorAll<HTMLAnchorElement>('.footer-links a'));
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Privacy notice', "What's new"]);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Privacy notice', "What's new", 'Assets']);
     const link = links[0];
     expect(link.getAttribute('href')).toBe('/privacy');
     expect(link.getAttribute('target')).toBeNull();
@@ -210,6 +210,19 @@ describe('App', () => {
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/privacy');
     expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('SYNC-104 (e) / AC 117 the footer Assets link goes to /styleguide in the same tab, after Privacy notice and What is new', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('footer .footer-links a'),
+    );
+    const assets = links[2];
+    expect(assets.textContent?.trim()).toBe('Assets');
+    expect(assets.getAttribute('href')).toBe('/styleguide');
+    expect(assets.getAttribute('target')).toBeNull();
+    expect(assets.tabIndex).toBe(0);
   });
 
   it("SPEC-012 LOG-070 / H-222 the footer What's new link has aria-current=\"page\" on /changelog only", async () => {
@@ -291,37 +304,29 @@ describe('App phone tab bar', () => {
     }).compileComponents();
   });
 
-  it('SYNC-150 (h) / AC 71 / AC 81 / WISH-001 AC 1 the links are exactly Decks, Collection, Wishlist and Events (no Import tab), each with an icon and a label, then the account column', async () => {
+  it('SYNC-150 (h) / AC 71 / AC 81 / WISH-001 AC 1 the links are exactly Decks, Collection, Wishlist (no Import tab, no Events/Tournaments, v0.33), each with an icon and a label, then the account column', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
     expect(bar.getAttribute('aria-label')).toBe('Main');
     const links = Array.from(bar.querySelectorAll('a'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '/decks',
-      '/collection',
-      '/wishlist',
-      '/tournaments',
-    ]);
-    // "Events" is Tournaments' phone label only (WISH-001); its title still reads "Tournaments".
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/decks', '/collection', '/wishlist']);
     expect(links.map((a) => a.querySelector('.tab-label')?.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
       'Wishlist',
-      'Events',
     ]);
-    expect(links[3].getAttribute('title')).toBe('Tournaments');
     for (const a of links) expect(a.querySelector('app-icon')).not.toBeNull();
-    // SYNC-150 (g, h): the fifth column, after Events, is the account (filled by the deferred account menu)
+    // SYNC-150 (g, h): the fourth column, after Wishlist, is the account (filled by the deferred account menu)
     const items = Array.from(bar.querySelectorAll(':scope > ul > li'));
-    expect(items).toHaveLength(5);
-    expect(items[4].classList).toContain('tab-account');
-    expect(items[4].querySelector('a')).toBeNull();
+    expect(items).toHaveLength(4);
+    expect(items[3].classList).toContain('tab-account');
+    expect(items[3].querySelector('a')).toBeNull();
   });
 
-  it('SYNC-150 (g, h) / AC 81 / WISH-001 five equal columns at phone width; the column is reserved before the account code loads', () => {
+  it('SYNC-150 (g, h) / AC 81 / WISH-001 four equal columns at phone width; the column is reserved before the account code loads', () => {
     const scss = readFileSync(resolve(process.cwd(), 'src/app/app.scss'), 'utf8');
-    expect(scss).toContain('grid-template-columns: repeat(5, minmax(0, 1fr));');
+    expect(scss).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [App],
@@ -348,9 +353,10 @@ describe('App phone tab bar', () => {
     await fixture.whenStable();
     expect(current()).toEqual(['/collection']);
 
+    // AC 117 / SYNC-164: /tournaments still opens by URL and marks no tab current
     await router.navigateByUrl('/tournaments');
     await fixture.whenStable();
-    expect(current()).toEqual(['/tournaments']);
+    expect(current()).toEqual([]);
 
     await router.navigateByUrl('/');
     await fixture.whenStable();
