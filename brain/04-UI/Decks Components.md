@@ -468,7 +468,7 @@ All banners reuse Collection's banner pattern (§8 there); notice lines reuse it
 |---|---|---|---|---|
 | Loading list | 6 skeleton deck tiles (art box + 3 bars, `--color-surface-raised`) after 200ms | list `aria-busy`, hidden `Loading your decks…` | — | — |
 | Loading deck | header placeholder + 2 × 5 skeleton card tiles | `aria-busy`, hidden `Loading this deck…` | — | — |
-| Empty list | existing (OWN-008) | region | `No decks yet` · `Import a deck list to see which of its cards you own.` | `Import deck` · `Tournaments` |
+| Empty list | existing (OWN-008) | region | `No decks yet` · `Import a deck list to see which of its cards you own.` | `Import deck` (the `Tournaments` button removed, H-1192, RJ 2026-12-10) |
 | No match | `app-empty-state` | region | `No decks match these filters` | `Clear filters` |
 | Deck not found | `app-empty-state` | region | `This deck isn't in your decks` · `It may have been deleted on another device.` | `Back to Decks` (link button) |
 | Ownership unavailable | banner, warning | `alert` | `Ownership unavailable: your collection could not be read.` | — |

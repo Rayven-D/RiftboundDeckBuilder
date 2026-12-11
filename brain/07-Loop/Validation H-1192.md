@@ -17,3 +17,11 @@ tags: [loop, validation]
 ## Rows filed
 - H-1195 (spec-writer): H-1193 pin to SPEC-005 0.41.1; add the v0.35 impacts entry naming the two notes.
 - H-1196 (ui-engineer, depends H-1195): update Design Direction line 126 and 04-UI/Decks.md line 468.
+
+## Retry 2
+2026-12-10 · H-1192 H-1195 H-1196 · FAIL (try 2, H-1192) · checks: retry 1 failures re-checked, RJ words (L-011), grep of brain/04-UI live notes for Tournaments links, L-001 scripted pin scan on H-1193 row, L-014 impacts text · failure: Decks Components.md still lists the Tournaments button -> row H-1198
+- **Fixed (PASS):** H-1193 row now cites Accounts and Sync 0.35, Home Page 0.1.7, Your Decks Ownership View 0.41.1 (all match spec versions; L-001 clean). v0.35 impacts entry exists in Accounts and Sync. Design Direction line 126 and Decks.md L3 no longer list the links.
+- **L-011: PASS.** The new text quotes nothing new; "RJ 2026-12-10" tags on the removal only, no replacement labelled RJ's.
+- **L-014: FAIL.** `brain/04-UI/Decks Components.md` line 471 (empty list row, OWN-008) still has actions `Import deck` · `Tournaments`. The v0.35 entry says live UI notes were updated "in the same change" and names two, so it is incomplete. Other grep hits in brain/04-UI are the nav tab, route, Source label "From Tournaments", the Events phone tab (brief H-708) and dated history/briefs; nav and tab are covered by Open question 31 as kept by default. Brief H-786 line 71 is a dated brief.
+- NOTE: the impacts entry cites Your Decks Ownership View 0.41 (version at the time of the change; SPEC-005 is now 0.41.1); history text, not a pin.
+- Row filed: H-1198 (ui-engineer).
