@@ -145,18 +145,18 @@
   }
 </ng-template>
 <ng-template #placeStatus>
-  <p id="count-line" class="count-line" role="status" aria-live="polite">
-    {{ countText() }}
-    @if (currentFolder(); as f) {
-      ·
+  <!-- COLL-112 v0.40 (H-1212, idea B): the count, then the folder's states as chips with their icons (the live region
+       reads them, "2 copies of 1 card, Used for decks"). -->
+  <p id="count-line" class="count-line chip-row" role="status" aria-live="polite">
+    {{ countText() }}@if (currentFolder(); as f) {
       @if (f.useForDecks) {
-        <span class="deck-status"><app-icon name="check_circle" />Used for decks</span>
+        <app-meta-chip class="deck-status" icon="check_circle" text="Used for decks" />
       } @else {
-        <span class="deck-status"><app-icon name="block" />Not used for decks</span>
+        <app-meta-chip class="deck-status" icon="block" text="Not used for decks" />
       }
       @if (folderHidden()) {
         <!-- H-833 FRND-042: the place header shows the hidden mark too. -->
-        · <span class="deck-status"><app-icon name="visibility_off" />Hidden from friends</span>
+        <app-meta-chip class="deck-status" icon="visibility_off" text="Hidden from friends" />
       }
     }
   </p>
@@ -478,7 +478,8 @@
       <!-- COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): sticky at the bottom (above the tab bar on phones). Disabled
            actions are disabledInteractive (focusable, aria-disabled) with the reason as tooltip and description, never silent. -->
       <div class="selection-bar" [class.selection-bar--phone]="isPhone()">
-        <span class="selection-count" role="status" aria-live="polite">{{ selectionText() }}</span>
+        <!-- COLL-118 (e) v0.40 (H-1212): "3 cards selected" with the chip "6 copies". -->
+        <span class="selection-count chip-row" role="status" aria-live="polite">{{ selectionText().text }}<app-meta-chip [text]="selectionText().chip" /></span>
         <span class="selection-actions">
           <button matButton type="button" (click)="toggleSelecting()">{{ selectText.cancel }}</button>
           @if (isPhone()) {
@@ -600,7 +601,9 @@
         <ul>
           @for (u of unresolved(); track u.cardKey) {
             <li>
-              <span class="key">{{ u.cardKey }}</span> · ×{{ u.quantity.toLocaleString('en-US') }}
+              <!-- H-1212 (idea B B3): the key left, "×3" muted at the right. The hidden comma is in flow at zero size
+                   right after the key (.sr-zero), so Chrome adds no space before it (H-1219). -->
+              <span class="unresolved-row"><span class="key">{{ u.cardKey }}<span class="visually-hidden sr-zero">, </span></span><span class="qty">×{{ u.quantity.toLocaleString('en-US') }}</span></span>
             </li>
           }
         </ul>

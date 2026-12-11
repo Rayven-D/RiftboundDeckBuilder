@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-004
-version: 0.8
+version: 0.9
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-006]
 research: ["[[Tournament Results]]", "[[Ban List]]", "[[Formats]]", "[[Riot Developer Rules]]", "[[Collection Import Formats]]", "[[Deck Construction Rules]]"]
@@ -14,6 +14,8 @@ as_of: 2026-11-24
 > Read this first. Full detail below only if needed.
 
 **Purpose:** store and show published tournament results (events and their full Top 8, placings as published) on the Tournaments screen. Legality is computed by [[Deck Legality]]; no metagame statistics (ADR-0003).
+
+**v0.9 (H-1211, 2026-12-11; text only; RJ, chat, 2026-12-11, verbatim: "Go with idea B (layout does the separating) i like those chips too"):** CAT-080's caption no longer quotes a middle dot: "Rift Builder / Tournaments" with an "Example" chip. RJ's words give the direction (chips and layout instead of the `·`); the caption wording is *default, proposed* ([[Brief No Middle Dot]]). Builder row H-1212.
 
 **v0.8 (H-785, RJ 2026-12-01, chat, R-27 "27 - yes"):** new CAT-080: until real events are loaded, Tournaments shows Home's example Top 8 panel labelled "example" (inert, no deck controls) with the line "Winning decks will appear here.", and the real list replaces it as soon as one event exists. Builder item to follow (Handoff Board).
 
@@ -170,7 +172,7 @@ The IDs are retired and not reused.
 ### Tournaments before real data (v0.8, H-785)
 | ID | Level | Requirement | Source |
 |---|---|---|---|
-| CAT-080 | MUST | **Example Top 8 until real data arrives.** While the catalog holds no event to list (no `data/events/*.json` loaded, CAT-020), the Tournaments page shows, instead of an empty box, the **example Top 8 panel** that Home shows ([[Home Page]] HOME-024: `app-top-eight-panel`, invented events and decks, placings and player names only) inside a panel captioned "Rift Builder / Tournaments · example", with one line above it: "Winning decks will appear here." (wording *default, proposed*). The panel is **labelled "example" and is inert** (no "Add to your decks", no link, no tab stop; nothing in it is a catalog decklist and none can be added). It is public like the rest of Tournaments (SYNC-009); signed in or out, no deck controls show on it (CAT-078 unchanged). **As soon as at least one event is loaded** the CAT-030 list replaces the panel and the line; the example never shows beside real events. It carries no statistics (CAT-060 to CAT-064). | *RJ* 2026-12-01, chat, [[UI Redesign Review 2026-12-01]] R-27: "27 - yes"; wording, "inert" and replacement rule: *default, proposed* |
+| CAT-080 | MUST | **Example Top 8 until real data arrives.** While the catalog holds no event to list (no `data/events/*.json` loaded, CAT-020), the Tournaments page shows, instead of an empty box, the **example Top 8 panel** that Home shows ([[Home Page]] HOME-024: `app-top-eight-panel`, invented events and decks, placings and player names only) inside a panel captioned "Rift Builder / Tournaments" followed by the chip "Example" (the shared meta chip of [[Your Decks Ownership View]] OWN-170; no `·` between them; [[Brief No Middle Dot]] idea B, *default, proposed*), with one line above it: "Winning decks will appear here." (wording *default, proposed*). The panel is **labelled "example" and is inert** (no "Add to your decks", no link, no tab stop; nothing in it is a catalog decklist and none can be added). It is public like the rest of Tournaments (SYNC-009); signed in or out, no deck controls show on it (CAT-078 unchanged). **As soon as at least one event is loaded** the CAT-030 list replaces the panel and the line; the example never shows beside real events. It carries no statistics (CAT-060 to CAT-064). | *RJ* 2026-12-01, chat, [[UI Redesign Review 2026-12-01]] R-27: "27 - yes"; wording, "inert" and replacement rule: *default, proposed* |
 
 ### ADR-0003 prohibitions
 | ID | Level | Requirement | Source |
@@ -480,5 +482,6 @@ Data below is the RC Europe Top 8 from [[Tournament Results]] and the 8 notes in
   Confirm, or use the full Legend name.
 
 ## Changelog
+- 0.9 (H-1211, 2026-12-11; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): CAT-080's caption, which joined its two parts with a `·`, is now "Rift Builder / Tournaments" plus an "Example" chip (one requirement; no AC quoted it). No data, model or other requirement changed. Mapping *default, proposed*.
 - 0.8 (H-785, 2026-12-01; RJ 2026-12-01, chat, R-27): new CAT-080 (example Top 8 panel on Tournaments until real data, labelled "example", inert, replaced by the CAT-030 list). No data, model or other requirement changed.
 Note (2026-11-25, H-291, no version bump, no requirement change): RJ closed the two 0.7 open questions with the 0.7 defaults (official name everywhere; no event structure in the header); see Open questions. Current: 0.7 (2026-11-25, H-167, from [[Tournament Results]] facts 7 to 9: RC Europe `name` is `Riftbound Regional Championship: Europe` (CAT-001, examples, ACs 1, 2, 16, 17, `TournamentDeckSource.eventName`); new CAT-006 no bracket or match model; CAT-002 no official player total and derived counts are not data; CAT-011 source note; ACs 25, 26; three BLOCKED items resolved; pins SPEC-006 examples only). Previous: 0.6 (2026-11-24, H-171, ADR-0007 amendment 2, account-only: CAT-077 and CAT-078 without modes; new CAT-079 smooth scrolling, no pagination; ACs 23, 24). Earlier: 0.5.1 (2026-11-25, H-160). Earlier: 0.5 (2026-11-23). Full history: [[Tournament Deck Catalog changelog]] (archived). New entries go in the archive note.

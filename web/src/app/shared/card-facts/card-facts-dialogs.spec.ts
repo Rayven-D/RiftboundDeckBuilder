@@ -89,8 +89,9 @@ function renderCollection(f: CardFactsInput): HTMLElement {
     tile: { standIn: false, thumbnailUrl: null, fullUrl: null, cardKey: 'test card' },
     card: { name: 'Test Card', card: playable(f) },
     printingLine: 'OGN-001 · 1 copy',
+    rarityLine: 'Common',
     excludedLine: null,
-    details: 'Origins (OGN) · #001 · Common',
+    details: 'Origins (OGN) 001',
     ownedHeading: null,
     printings: [],
     lockedIn: [],
@@ -217,7 +218,7 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     expect(text(el.querySelector('app-card-facts h3'))).toBe('Card');
     expect(lines).toEqual(['Card Type: Champion Unit', 'Domain: Body', 'Energy: 3 | Power: 1 Body', 'Might: 4', 'Rules.']);
     const all = text(el);
-    expect(all.indexOf('Origins (OGN) · #001 · Common')).toBeLessThan(all.indexOf('Card Type: Champion Unit'));
+    expect(all.indexOf('Origins (OGN) 001')).toBeLessThan(all.indexOf('Card Type: Champion Unit'));
     TestBed.resetTestingModule();
     expect(factLines(renderDeckView(body))).toEqual(lines);
   });

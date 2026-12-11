@@ -18,6 +18,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
 import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
@@ -91,7 +92,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection],
   template: `
     @if (detail(); as d) {
       <div
@@ -153,13 +154,17 @@ export const CARD_DIALOG_KIND = 'collection-card';
         </div>
         <div class="info">
           <div class="section">
-            <p #printingLine class="printing" tabindex="-1">{{ d.printingLine }}</p>
+            <!-- COLL-103 (c) v0.40 (H-1212): the printing label with the copies chip, no "·". -->
+            <p #printingLine class="printing chip-row" tabindex="-1">{{ d.printingLabel }}<app-meta-chip [text]="d.printingCount" /></p>
             @if (cardHidden()) {
               <!-- H-833 FRND-043 (brief H-830 §6.4): the mark shows without scrolling. -->
               <p class="hidden-mark"><app-hidden-badge /></p>
             }
             @if (d.details) {
-              <p class="muted">{{ d.details }}</p>
+              <p class="muted details-line">{{ d.details }}</p>
+            }
+            @if (d.rarityLine) {
+              <p class="muted rarity-line">{{ d.rarityLine }}</p>
             }
             @if (data.friend; as f) {
               <!-- H-860 (brief H-830 §5.2): your own count, then Ask for this card (SPEC-019; the dialog only, §11.24). -->
@@ -266,12 +271,12 @@ export const CARD_DIALOG_KIND = 'collection-card';
                         <app-icon [name]="row.icon" class="place-icon" />
                         <span class="where-name">
                           @if (row.deckId) {
-                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()">{{ row.name }}<app-icon name="chevron_right" class="inline-icon" /></a>
-                          } @else {
-                            {{ row.name }}
-                          }
+                            <a class="deck-link" [routerLink]="deckLink(row.deckId)" (click)="leave()"><span>{{ row.name }}</span><app-icon name="chevron_right" class="inline-icon" /></a>@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}
+                          } @else {<span>{{ row.name }}@if (row.printing) {<span class="visually-hidden sr-zero">, </span>}</span>}
+                          <!-- COLL-116 v0.40 (H-1212, B3): the printing on a muted second line (the row has a count column).
+                               The hidden ", " ends the name, in flow (.sr-zero, H-1219). -->
                           @if (row.printing) {
-                            <span class="muted"> · {{ row.printing }}</span>
+                            <span class="muted where-printing">{{ row.printing }}</span>
                           }
                         </span>
                         <span class="where-count">{{ row.count }}</span>
@@ -309,8 +314,10 @@ export const CARD_DIALOG_KIND = 'collection-card';
                 <ul class="plain rows">
                   @for (row of p.needs; track row.deckId) {
                     <li>
-                      <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()">{{ row.deckName }}</a>
-                      <span class="end">needs {{ row.missing }} more</span>
+                      <a class="deck-link" [routerLink]="['/decks', row.deckId]" (click)="leave()"><span>{{ row.deckName }}<span class="visually-hidden sr-zero">, needs {{ row.missing }} more</span></span></a>
+                      <!-- COLL-117 v0.40 (H-1212, B3): "Needs 2 more" muted at the right; the link reads "Kennen Tempo, needs 2
+                           more" (the hidden text in flow after the name, .sr-zero, as OWN-126's holds rows, H-1219). -->
+                      <span class="end" aria-hidden="true">Needs {{ row.missing }} more</span>
                     </li>
                   }
                 </ul>

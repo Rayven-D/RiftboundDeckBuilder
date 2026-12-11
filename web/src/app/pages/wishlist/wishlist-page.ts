@@ -42,6 +42,7 @@ import { PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { PageNotices } from '../../shared/notice/page-notices';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
@@ -107,7 +108,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-wishlist-page',
-  imports: [CardSearchBar, EmptyState, Icon, WishlistDetails, WishlistTile],
+  imports: [CardSearchBar, EmptyState, Icon, MetaChip, WishlistDetails, WishlistTile],
   templateUrl: './wishlist-page.html',
   styleUrl: './wishlist-page.scss',
   // WISH-032 (e): `[` / `]` anywhere on the page except while typing (the grid and the sidebar).

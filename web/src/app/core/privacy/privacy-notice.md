@@ -1,6 +1,8 @@
 # Privacy notice
 
-Effective 2026-11-25 · Last updated 2026-12-10
+Effective 2026-11-25
+
+Last updated 2026-12-10
 
 ## Who we are
 

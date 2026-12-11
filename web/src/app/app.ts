@@ -25,6 +25,7 @@ import { startScopedTransition } from './shared/scoped-transition';
 import { AttentionBadge } from './shared/attention-badge';
 import { TradeBannerView } from './core/trades/trade-banner';
 import { FriendsBadge } from './core/friends/friends-badge';
+import { TITLE_SEP, titleParts } from './core/page-title';
 // ---- end H-832 ----
 
 /** Redesign B: the device's sidebar choice (like `device-theme`: outside the `rift.` cache, never synced). */
@@ -120,10 +121,10 @@ export class App {
 
   // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
   protected readonly friendsBadge = inject(FriendsBadge);
-  /** FRND-002 (a): the rail tooltip ("Friends · 3 waiting" while the badge shows). */
+  /** FRND-002 (a): the rail tooltip ("Friends, 3 waiting" while the badge shows; OWN-170 B6, a plain-text comma). */
   protected navTooltip(item: NavItem): string {
     const n = item.badge ? this.friendsBadge.count() : 0;
-    return n >= 1 ? `${item.label} · ${n} waiting` : item.label;
+    return n >= 1 ? `${item.label}, ${n} waiting` : item.label;
   }
   // ---- end H-832 ----
 
@@ -174,12 +175,12 @@ export class App {
     if (!section) return [home];
     const crumbs = [home, { label: section, path: '/' + segments[0] }];
     // H-860 FRND-001: a friend's pages read "Home › Friends › {name} › Collection" (or the deck's name); the title is
-    // "{name} · {page} · Rift Builder", so its parts are the trail (the uid never shows).
+    // "{name} | {page} | Rift Builder" (B1 `pageTitle`), so its parts are the trail (the uid never shows).
     if (segments[0] === 'friends' && segments.length > 2 && segments[1] !== 'trades') {
-      const parts = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').split(' · ').map((p) => p.trim()).filter(Boolean);
+      const parts = titleParts(this.docTitle());
       if (parts.length >= 2) {
         crumbs.push({ label: parts[0], path: `/friends/${segments[1]}/collection` });
-        crumbs.push({ label: parts.slice(1).join(' · '), path: this.url() });
+        crumbs.push({ label: parts.slice(1).join(TITLE_SEP), path: this.url() });
         return crumbs;
       }
     }
@@ -188,7 +189,7 @@ export class App {
       crumbs.push({ label: 'Trades', path: '/friends/trades' });
     }
     if (segments.length > 1) {
-      const page = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').trim();
+      const page = titleParts(this.docTitle()).join(TITLE_SEP);
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });
     }
     return crumbs;

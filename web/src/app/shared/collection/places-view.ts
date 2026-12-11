@@ -289,7 +289,7 @@ export interface NeedRow {
   readonly deckId: string;
   readonly deckName: string;
   readonly missing: number;
-  /** "Kennen Tempo · needs 2 more". */
+  /** Plain text (B6): "Kennen Tempo, needs 2 more". */
   readonly text: string;
 }
 
@@ -300,7 +300,7 @@ export function decksNeeding(places: PlacesView, cardKey: CardKey, decks: readon
     const h = places.byDeck[d.id];
     const m = h?.cards[cardKey]?.missing ?? 0;
     if (!h || h.locked || m < 1) continue;
-    out.push({ deckId: d.id, deckName: d.name, missing: m, text: `${d.name} · needs ${m} more` });
+    out.push({ deckId: d.id, deckName: d.name, missing: m, text: `${d.name}, needs ${m} more` });
   }
   return out;
 }

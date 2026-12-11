@@ -196,10 +196,10 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
     expect(folderTagLine(places, folder)).toBe("1 copy here isn't used for decks because of a tag.");
   });
 
-  it('SPEC-007 AC 50 / COLL-117 / COPY-074: "Kennen Tempo · needs 2 more"; none → "None of your decks need more of this card."', () => {
+  it('SPEC-007 AC 50 / COLL-117 / COPY-074: "Kennen Tempo, needs 2 more"; none → "None of your decks need more of this card."', () => {
     const input = SEC_L();
     const places = computePlaces(input);
-    expect(decksNeeding(places, ION, input.decks).map((r) => r.text)).toEqual(['Kennen Tempo · needs 2 more']);
+    expect(decksNeeding(places, ION, input.decks).map((r) => r.text)).toEqual(['Kennen Tempo, needs 2 more']);
     const done = { ...input, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] };
     expect(decksNeeding(computePlaces(done), ION, done.decks)).toEqual([]);
   });

@@ -134,12 +134,14 @@ describe('Runes are cards (SPEC-005 OWN-028/029, SPEC-008 SHARE-006, SPEC-007 CO
     const { view } = viewOf(deck, makeInput(catalog, { owned: { 'Chaos Rune': 9 } }));
     expect(view.sections[2].cards[0]).toMatchObject({
       state: 'full',
-      label: '1 of 1 available · 9 of 10 in this deck',
+      label: '1 of 1 available',
+      labelTotal: '9 of 10 in this deck',
     });
     expect(runeTiles(view)[0]).toMatchObject({
       state: 'partial',
       fill: 8 / 9,
-      label: '8 of 9 available · 9 of 10 in this deck',
+      label: '8 of 9 available',
+      labelTotal: '9 of 10 in this deck',
     });
     expect(view.missing).toEqual([
       { zone: 'runes', cardKey: 'chaos rune', name: 'Chaos Rune', missing: 1 },
@@ -202,7 +204,7 @@ describe('Runes are cards (SPEC-005 OWN-028/029, SPEC-008 SHARE-006, SPEC-007 CO
         label: '3 of 9 available',
         fill: 3 / 9,
         state: 'partial',
-        sharedLabel: 'Also in 1 other deck · 1 locked',
+        sharedLabel: 'Also in 1 other deck, 1 locked',
         ownedForDecks: 12,
         lockedByOthers: 9,
         available: 3,

@@ -21,7 +21,7 @@ describe('Deck editor legality (SPEC-006 DECK-117, DECK-118)', () => {
     expect(l.label).toBe('Not legal in Standard today');
     const named = l.problems.filter((p) => p.cardKey === 'lightning rush' || p.text.includes('Lightning Rush'));
     expect(named.length).toBeGreaterThan(0);
-    expect(verdictLine(l)).toMatch(/^Not legal in Standard today · \d+ problems?$/);
+    expect(verdictLine(l)).toMatch(/^Not legal in Standard today, \d+ problems?$/);
   });
 
   it('DECK-117 the copy problem goes away at 3 (re-run on every draft change)', () => {

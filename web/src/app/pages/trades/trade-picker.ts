@@ -11,7 +11,7 @@ import { AddCardsLine, AddCardsTile } from '../../shared/add-cards/add-cards-til
 import { CardSheet, PHONE } from '../../shared/card-sheet/card-sheet';
 import { makePrintingComparator } from '../../shared/collection/printing-sort';
 import { buildGroups, cardCountLine, emptyFilters, hasFilters, matchItems, type CardFilters, type CardSearchInput } from '../../shared/search/card-search';
-import { TRADE_TEXT, pickId, pickSearchItems } from '../../shared/trades/trade-screen';
+import { TRADE_TEXT, pickId, pickSearchItems, type CountParts } from '../../shared/trades/trade-screen';
 import { TapReveal } from '../../shared/wishlist/tap-reveal';
 
 /** One printing a picker offers (TRADE-011, TRADE-012). */
@@ -21,8 +21,8 @@ export interface PickRow {
   readonly name: string;
   readonly printing: string;
   readonly thumb: string | null;
-  /** "2 of 3 can be sent · 1 in locked decks" / "Ana can send 3". */
-  readonly countText: string;
+  /** "2 of 3 can be sent" with the chip "1 in locked decks" / "Ana can send 3" (TRADE-011, TRADE-012 v0.1.19). */
+  readonly countText: CountParts;
   /** Why Add is `aria-disabled` ("All 3 are in locked decks."), or null. */
   readonly blocked: string | null;
   /** Copies of this printing already on the trade (this side). */
@@ -193,7 +193,11 @@ export class TradePicker {
 
   /** The lines under the name: the printing and its counts, then "On trade: n" (TRADE-011, TRADE-012). */
   protected lines(r: PickRow): AddCardsLine[] {
-    const out: AddCardsLine[] = [{ text: `${r.printing} · ${r.countText}`, cls: 'counts' }];
+    // H-1212 (idea B): the printing, then the count with its "in locked decks" chip, each on its own line.
+    const out: AddCardsLine[] = [
+      { text: r.printing, cls: 'printing' },
+      { text: r.countText.text, chip: r.countText.chip, cls: 'counts' },
+    ];
     if (r.onTrade > 0) out.push({ text: TRADE_TEXT.onTrade(r.onTrade), cls: 'on-trade' });
     return out;
   }

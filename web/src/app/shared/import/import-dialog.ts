@@ -210,7 +210,8 @@ export function hasFiles(event: DragEvent): boolean {
               <h4 class="fill-deck-name">{{ g.deckName }}</h4>
               <ul class="fill-rows">
                 @for (row of g.rows; track $index) {
-                  <li><span class="fill-card">{{ row.card }}</span>{{ row.rest }}</li>
+                  <!-- IMP-081 (b) v0.30 (H-1212): the card and its count at the right, "From <place>" on a second line. -->
+                  <li class="fill-row"><span class="fill-card">{{ row.card }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-count">{{ row.count }}<span class="visually-hidden sr-zero">, </span></span><span class="fill-from" aria-hidden="true">{{ row.from }}</span><span class="visually-hidden">{{ 'f' + row.from.slice(1) }}</span></li>
                 }
               </ul>
             </li>
@@ -449,14 +450,17 @@ export function hasFiles(event: DragEvent): boolean {
 
       @if (text().trim()) {
         <section class="summary" aria-live="polite">
-          <p class="totals">
-            <strong>{{ result().summary.totalCopies }}</strong>
-            {{ result().summary.totalCopies === 1 ? 'card' : 'cards' }} from
-            {{ result().entries.length }}
-            {{ result().entries.length === 1 ? 'line' : 'lines' }}
+          <!-- H-1212 (idea B B4): the error count is its own item with the error icon, no "·". -->
+          <p class="totals fact-row">
+            <span
+              ><strong>{{ result().summary.totalCopies }}</strong>
+              {{ result().summary.totalCopies === 1 ? 'card' : 'cards' }} from
+              {{ result().entries.length }}
+              {{ result().entries.length === 1 ? 'line' : 'lines' }}@if (errorCount()) {<span class="visually-hidden sr-zero">, </span>}</span
+            >
             @if (errorCount()) {
-              <span class="bad"
-                >· {{ errorCount() }}
+              <span class="bad totals-bad"
+                ><app-icon name="error" />{{ errorCount() }}
                 {{ errorCount() === 1 ? 'line needs' : 'lines need' }} fixing</span
               >
             }

@@ -191,7 +191,7 @@ describe('WishlistPage (H-728)', () => {
     const h = await setup({ entries: 3 });
     const e = el(h);
     const count = e.querySelector('#wish-count')!;
-    expect(txt(count)).toBe('3 cards · 6 copies wanted');
+    expect(txt(count)).toBe('3 cards, 6 copies wanted');
     expect(count.getAttribute('role')).toBe('status');
     const tiles = Array.from(e.querySelectorAll('app-wishlist-tile button.tile'));
     expect(tiles).toHaveLength(3);
@@ -223,7 +223,7 @@ describe('WishlistPage (H-728)', () => {
     // H-1014: the page reloads on the next animation frame after the write, so wait for that reload, not a fixed settle.
     await vi.waitFor(async () => {
       await settle(h);
-      expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards · 7 copies wanted');
+      expect(txt(el(h).querySelector('#wish-count'))).toBe('3 cards, 7 copies wanted');
     });
     // Only the count line is a live region that changed: the sidebar holds none.
     expect(el(h).querySelector('aside [aria-live]')).toBeNull();
@@ -247,12 +247,12 @@ describe('WishlistPage (H-728)', () => {
     await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[1].name)}`);
     await settle(h);
     expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(1);
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('1 card · 2 copies wanted');
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('1 card, 2 copies wanted');
     await h.navigateByUrl('/wishlist?q=zzzz-no-such-card');
     await settle(h);
     expect(el(h).querySelector('app-wishlist-tile')).toBeNull();
     expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz-no-such-card”.');
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards, 0 copies wanted');
   });
 
   // ---- H-1080: WISH-081 / Wishlist AC 33 (SEARCH-052): text only → Clear search; a filter on → Clear all.
@@ -270,7 +270,7 @@ describe('WishlistPage (H-728)', () => {
     await settle(h);
     expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.');
     expect(emptyButtons(h)).toEqual(['Clear search']);
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards · 0 copies wanted');
+    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards, 0 copies wanted');
     emptyButton(h, 'Clear search').click();
     await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
     expect(field(h).value).toBe('');
@@ -447,7 +447,7 @@ describe('WishlistPage (H-728)', () => {
     const h = await setup({ entries: 3 });
     const aside = el(h).querySelector('aside')!;
     const own = Array.from(aside.querySelectorAll('section')).find((x) => /You (own|don't own)/.test(txt(x)))!;
-    expect(txt(own.querySelector('h3'))).toMatch(/^You (own \d+( of this printing · \d+ in all)?|don't own any yet)$/);
+    expect(txt(own.querySelector('h3'))).toMatch(/^You (own \d+( of this printing, \d+ in all)?|don't own any yet)$/);
     expect(txt(own).match(/You own|You don't own/g)).toHaveLength(1);
   });
 

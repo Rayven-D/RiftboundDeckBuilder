@@ -359,6 +359,9 @@ export interface OwnershipCard {
   state: OwnershipState;
   /** '' when ownership is unavailable (OWN-062/063: no count labels). */
   label: string;
+  /** OWN-033 v0.42 (H-1212, idea B B5): a split card's deck total ("1 of 2 in this deck"), shown on the label's second
+   *  line; null (or absent) otherwise. */
+  labelTotal?: string | null;
   sharedLabel: string | null;
   cardRequired: number;
   ownedForDecks: number;
@@ -436,7 +439,11 @@ export type OwnershipFilter = 'ready' | 'partial' | 'none' | 'locked' | 'unavail
 export interface DeckTileSummary {
   deckId: string;
   name: string;
+  /** OWN-003 as plain text (title, dates), for tooltips. */
   sourceLine: string;
+  /** OWN-003 v0.42 (idea B): the first line and the muted dates line (null for a user deck). */
+  sourceTitle: string;
+  sourceDates: string | null;
   legalityVerdict: 'legal' | 'illegal' | 'incomplete';
   legalityLabel: string;
   /** OWN-155 (H-780): false for a 2v2 deck, whose verdict and Rule check are hidden for now (no tile line, matches no legality filter). */

@@ -54,14 +54,14 @@ beforeEach(() => {
 });
 
 describe('SPEC-019 the trade screen (H-834)', () => {
-  it('TRADE-004 (b) / TRADE-011 / TRADE-014 / AC 1 from a wishlist Trade: Sending "Ion Arc · OGN-012" ×2 with "4 of 5 can be sent · 1 in locked decks", Receiving empty, both boxes unticked', async () => {
+  it('TRADE-004 (b) / TRADE-011 / TRADE-014 / AC 1 from a wishlist Trade: Sending "Ion Arc (OGN-012)" ×2 with "4 of 5 can be sent" and the "1 in locked decks" chip, Receiving empty, both boxes unticked', async () => {
     const t = await openTrade(WISH_URL);
     expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Bea');
     const [give] = lineEls(t, 0);
     expect(lineEls(t, 0)).toHaveLength(1);
     expect(txt(give.querySelector('.name'))).toBe(ION);
     expect(txt(give.querySelector('output'))).toBe('2');
-    expect(txt(give.querySelector('.meta'))).toBe('OGN-012 · 4 of 5 can be sent · 1 in locked decks');
+    expect(txt(give.querySelector('.meta'))).toBe('OGN-012, 4 of 5 can be sent, 1 in locked decks');
     expect(lineEls(t, 1)).toHaveLength(0);
     expect(boxes(t).map((b) => b.checked)).toEqual([false, false]);
     expect(txt(columns(t)[1].querySelector('.nothing-box'))).toBe('Bea sends nothing (a gift)');
@@ -109,14 +109,14 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(lineEls(t, 0)).toHaveLength(0);
   });
 
-  it('TRADE-004 (c) / AC 24 Ask for this card: Receiving "Ion Arc · OGN-012" ×1, Sending empty, "I send nothing" unticked; Review shows "Add a card to send, or tick \'I send nothing\'."', async () => {
+  it('TRADE-004 (c) / AC 24 Ask for this card: Receiving "Ion Arc (OGN-012)" ×1, Sending empty, "I send nothing" unticked; Review shows "Add a card to send, or tick \'I send nothing\'."', async () => {
     const t = await openTrade(`/friends/trades/new?with=uA&card=${encodeURIComponent(ION)}&ask=OGN-012`, { me: 'uB' });
     expect(txt(root(t.h).querySelector('h1'))).toBe('Trade with Ari');
     expect(lineEls(t, 0)).toHaveLength(0);
     const [get] = lineEls(t, 1);
     expect(txt(get.querySelector('.name'))).toBe(ION);
     expect(txt(get.querySelector('output'))).toBe('1');
-    expect(txt(get.querySelector('.meta'))).toBe('OGN-012 · Ari can send 4 · 1 in locked decks');
+    expect(txt(get.querySelector('.meta'))).toBe('OGN-012, Ari can send 4, 1 in locked decks');
     expect(boxes(t)[0].checked).toBe(false);
     await click(t, '.review');
     expect(review()).toBeNull();
@@ -189,7 +189,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(txt(d.querySelector('.one-sided'))).toBe("One-sided You're giving these cards to Bea. You get nothing back.");
     const heads = Array.from(d.querySelectorAll('h3')).map(txt);
     expect(heads).toEqual(['You give (1)', 'You get (0)']);
-    expect(txt(d.querySelector('ul li'))).toBe('1 × Ion Arc · OGN-012');
+    expect(txt(d.querySelector('ul li'))).toBe('1 × Ion Arc, OGN-012');
     expect(txt(d.querySelector('.empty'))).toBe('You get nothing. This is a gift.');
     expect(txt(d.querySelector('.footer'))).toBe(
       'Nothing changes until Bea accepts. When they do, both collections update and your new cards go to your Card Inbox.',
@@ -204,12 +204,12 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(TestBed.inject(Router).url).toBe('/friends/trades');
   });
 
-  it('TRADE-010 / TRADE-015 / TRADE-016 / AC 2 two-sided: the bar reads "You give 2 · You get 1", the Review lists "You give (2)" / "You get (1)", and proposeTrade gets both sides with emptySide "none"', async () => {
+  it('TRADE-010 / TRADE-015 / TRADE-016 / AC 2 two-sided: the bar reads "You give 2" and "You get 1", the Review lists "You give (2)" / "You get (1)", and proposeTrade gets both sides with emptySide "none"', async () => {
     const t = await openTrade(WISH_URL);
     await addFromPicker(t, 1, RUSH);
-    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2 · You get 1');
-    expect(txt(root(t.h).querySelector('#sending-heading'))).toBe('Sending · 2 cards');
-    expect(txt(root(t.h).querySelector('#receiving-heading'))).toBe('Receiving · 1 card');
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2, You get 1');
+    expect(txt(root(t.h).querySelector('#sending-heading'))).toBe('Sending, 2 cards');
+    expect(txt(root(t.h).querySelector('#receiving-heading'))).toBe('Receiving, 1 card');
     await click(t, '.review');
     expect(Array.from(review()!.querySelectorAll('h3')).map(txt)).toEqual(['You give (2)', 'You get (1)']);
     expect(review()!.querySelector('.one-sided')).toBeNull();
@@ -217,27 +217,27 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(t.trades.calls[0].input).toMatchObject({ sending: [line(ION, 'OGN-012', 2)], receiving: [line(RUSH, 'OGN-030', 1)], emptySide: 'none' });
   });
 
-  it('TRADE-016 a gift reads "You give 2 · You get 0 (gift)"', async () => {
+  it('TRADE-016 a gift reads "You give 2", "You get 0" and the "Gift" chip', async () => {
     const t = await openTrade(WISH_URL);
     await tickBox(t, 1);
-    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2 · You get 0 (gift)');
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 2, You get 0, Gift');
   });
 
-  it('TRADE-016 a request reads "You give 0 · You get 1 (one-sided)"', async () => {
+  it('TRADE-016 a request reads "You give 0", "You get 1" and the "One-sided" chip', async () => {
     const t = await openTrade('/friends/trades/new?with=uB');
     await addFromPicker(t, 1, RUSH);
     await tickBox(t, 0);
-    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 0 · You get 1 (one-sided)');
+    expect(txt(root(t.h).querySelector('.totals'))).toBe('You give 0, You get 1, One-sided');
   });
 
-  it('TRADE-011 / TRADE-012 pickers: "Add your cards" lists Ion Arc "4 of 5 can be sent · 1 in locked decks" and an all-locked card with Add aria-disabled ("All 1 are in locked decks."); "Add Bea\'s cards" shows "Bea can send 1 · 2 in locked decks"', async () => {
+  it('TRADE-011 / TRADE-012 pickers: "Add your cards" lists Ion Arc "4 of 5 can be sent" with the "1 in locked decks" chip and an all-locked card with Add aria-disabled ("All 1 are in locked decks."); "Add Bea\'s cards" shows "Bea can send 1 · 2 in locked decks"', async () => {
     const t = await openTrade('/friends/trades/new?with=uB');
     (columns(t)[0].querySelector('.add-cards') as HTMLElement).click();
     await settle(t.h);
     const mine = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result'));
     expect(txt(overlay()!.querySelector('app-trade-picker h2'))).toBe('Add your cards');
     const ion = mine.find((r) => txt(r.querySelector('.name')) === ION)!;
-    expect(txt(ion.querySelector('.line'))).toBe('OGN-012 · 4 of 5 can be sent · 1 in locked decks');
+    expect(Array.from(ion.querySelectorAll('.line')).map(txt)).toEqual(['OGN-012', '4 of 5 can be sent, 1 in locked decks']);
     const lone = mine.find((r) => txt(r.querySelector('.name')) === 'Lone Card')!;
     const add = lone.querySelector('.half--add')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
@@ -250,7 +250,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     await settle(t.h);
     expect(txt(overlay()!.querySelector('app-trade-picker h2'))).toBe("Add Bea's cards");
     const storm = Array.from(overlay()!.querySelectorAll<HTMLElement>('.result')).find((r) => txt(r.querySelector('.name')) === 'Storm Caller')!;
-    expect(txt(storm.querySelector('.line'))).toBe('SGP-007 · Bea can send 1 · 2 in locked decks');
+    expect(Array.from(storm.querySelectorAll('.line')).map(txt)).toEqual(['SGP-007', 'Bea can send 1, 2 in locked decks']);
     await closePicker(t);
   });
 
@@ -268,7 +268,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     await closePicker(t);
   });
 
-  it('TRADE-150 / TRADE-061 / AC 3 a refused send keeps the dialog open with "You don\'t have enough copies to send: Ion Arc · OGN-012 (you can send 4).", marks the line, and a retry reuses the trade id', async () => {
+  it('TRADE-150 / TRADE-061 / AC 3 a refused send keeps the dialog open with "You don\'t have enough copies to send: Ion Arc (OGN-012) (you can send 4).", marks the line, and a retry reuses the trade id', async () => {
     const t = await openTrade(WISH_URL);
     await tickBox(t, 1);
     t.trades.reply = () => ({
@@ -281,7 +281,7 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(review()).not.toBeNull();
     const err = review()!.querySelector('.error')!;
     expect(err.getAttribute('role')).toBe('alert');
-    expect(txt(err)).toBe("You don't have enough copies to send: Ion Arc · OGN-012 (you can send 4).");
+    expect(txt(err)).toBe("You don't have enough copies to send: Ion Arc (OGN-012) (you can send 4).");
     expect(t.notices).toEqual([]);
     await click(t, 'app-trade-review .back', true);
     expect(lineEls(t, 0)[0].classList).toContain('short');

@@ -1,16 +1,16 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.1.6
+version: 0.1.7
 status: draft
 depends_on: [SPEC-010]
-updated: 2026-12-10
-board: H-201, H-220, H-244, H-829, H-1180
+updated: 2026-12-11
+board: H-201, H-220, H-244, H-829, H-1180, H-1211
 research: []
 ---
 # SPEC-012: Changelog ("What's new")
 
-> **Summary.** A public page at `/changelog`, titled **What's new**, lists one entry per production release, newest first: a version (`0.0.X`), a date and a short plain-language summary (a title line plus 1 to 5 bullets). It works signed out, loads no Firebase and stores nothing. It is linked from the footer (next to "Privacy notice") and from the account menu (after "Privacy notice", before "Sign out"). Entries live in one JSON file in the repo (`web/src/app/core/changelog/changelog.json`) that RJ's release PR (`dev` into `main`) edits. The version rule is `0.0.X`, X plus 1 per production release; preview deploys get no entry. The first entry, `0.0.1` (the sign-in release), has a **null date** until release day: the page shows "Coming soon" for it, tests and preview builds pass, and a release-time script (`npm run check:changelog-release`) fails while any date is null. The privacy notice points here for announced changes (Impacts). **v0.1.5 (H-1180; v0.1.6: RJ approved 2026-12-10, "Ok I approve all"):** the file's next entry, `0.0.4` (undated, `"date": null` until release day), is pinned word for word in LOG-055: title `Friends, trades and real cards` and five bullets; RJ approved it exactly as pinned, with the release date 2026-12-10, which the release step sets (LOG-042).
+> **Summary.** A public page at `/changelog`, titled **What's new**, lists one entry per production release, newest first: a version (`0.0.X`), a date and a short plain-language summary (a title line plus 1 to 5 bullets). It works signed out, loads no Firebase and stores nothing. It is linked from the footer (next to "Privacy notice") and from the account menu (after "Privacy notice", before "Sign out"). Entries live in one JSON file in the repo (`web/src/app/core/changelog/changelog.json`) that RJ's release PR (`dev` into `main`) edits. The version rule is `0.0.X`, X plus 1 per production release; preview deploys get no entry. The first entry, `0.0.1` (the sign-in release), has a **null date** until release day: the page shows "Coming soon" for it, tests and preview builds pass, and a release-time script (`npm run check:changelog-release`) fails while any date is null. The privacy notice points here for announced changes (Impacts). **v0.1.5 (H-1180; v0.1.6: RJ approved 2026-12-10, "Ok I approve all"):** the file's next entry, `0.0.4` (undated, `"date": null` until release day), is pinned word for word in LOG-055: title `Friends, trades and real cards` and five bullets; RJ approved it exactly as pinned, with the release date 2026-12-10, which the release step sets (LOG-042). **v0.1.7 (H-1211):** the tab title is `What's new | Rift Builder` (no `·`; RJ's idea B, 2026-12-11; the `|` is *default, proposed*).
 
 Requested by RJ 2026-11-25 (board H-201): "make a changelog for a simple easy to digest summary of changes released with version numbers"; "we can keep 0.0.X versions. We'll probably squash them later". Ships with the sign-in release. Build item: H-202. No game rules are used, so there is no research dependency.
 
@@ -29,7 +29,7 @@ Give players one short, readable list of what changed in each release. It is als
 | ID | Level | Requirement | Source |
 |---|---|---|---|
 | LOG-001 | MUST | **Route `/changelog`.** One page, public: it is never behind the sign-in gate ([[Accounts and Sync]] SYNC-009), works signed out and signed in, and works offline once the app has loaded (its text is bundled with the app, like `/privacy`, SYNC-104 a). Unknown paths such as `/changelogs` still go to Home. The normal header and footer stay. | RJ 2026-11-25; SYNC-009, SYNC-104 a |
-| LOG-002 | MUST | **Titles.** Page heading (the one `<h1>`): `What's new`. Browser tab title: `What's new · Rift Builder` (the same `<name> · Rift Builder` pattern as the other routes). | RJ 2026-11-25; `web/src/app/app.routes.ts` pattern |
+| LOG-002 | MUST | **Titles.** Page heading (the one `<h1>`): `What's new`. Browser tab title: `What's new \| Rift Builder` (the same `<name> \| Rift Builder` pattern as the other routes; the pipe is for tab titles only, [[Brief No Middle Dot]] B1). | RJ 2026-11-25 (the title text); the `|` form follows RJ 2026-12-11, chat, "Go with idea B (layout does the separating) i like those chips too", the exact separator character is *default, proposed*; `web/src/app/app.routes.ts` pattern |
 | LOG-003 | MUST | **Nothing new is loaded or kept.** The page loads no Firebase and makes no Firestore read ([[Accounts and Sync]] SYNC-002); no request beyond the app's own static files; no new storage key, cookie or analytics ([[Accounts and Sync]] SYNC-100, SYNC-104 h). The page reads nothing from the browser cache. | SYNC-002, SYNC-100 |
 
 ### B. Links
@@ -97,7 +97,7 @@ Example first file content: `[ { "version": "0.0.1", "date": null, "title": "Acc
 
 ## Acceptance criteria
 1. **Public route** (LOG-001, LOG-002, LOG-003)
-   **Given** a signed-out visitor with empty browser storage **When** they open `/changelog` directly **Then** the tab title is `What's new · Rift Builder`, the one `<h1>` reads `What's new`, the intro line shows, no sign-in panel appears, no request goes to Firebase or any host other than the app's own, and no cookie or storage key is added. **Given** instead RJ is signed in, or the browser is offline after the app loaded **When** he opens `/changelog` **Then** the same page shows. **Given** `/changelogs` **Then** the app goes to Home.
+   **Given** a signed-out visitor with empty browser storage **When** they open `/changelog` directly **Then** the tab title is `What's new | Rift Builder`, the one `<h1>` reads `What's new`, the intro line shows, no sign-in panel appears, no request goes to Firebase or any host other than the app's own, and no cookie or storage key is added. **Given** instead RJ is signed in, or the browser is offline after the app loaded **When** he opens `/changelog` **Then** the same page shows. **Given** `/changelogs` **Then** the app goes to Home.
 2. **Footer link** (LOG-010, LOG-012)
    **Given** any page, signed in or out, desktop and phone **When** RJ scrolls to the footer **Then** `Privacy notice` and then `What's new` links show in the same footer row as the Riot legal line above 40rem (once H-180 is built; before that, `What's new` alone), with no theme control in the footer (v0.1.2), the Riot legal line is unchanged, and choosing `What's new` opens `/changelog` in the same tab.
 3. **Account menu item** (LOG-011) *(v0.1.4, H-829: the list and "exactly 3 dividers" below hold above 40rem; at 40rem and below the menu also has **Friends** in its own group after the sync status and exactly 4 dividers, [[Accounts and Sync]] AC 72, [[Friends and Visibility]] AC 7; old text kept)*
@@ -142,6 +142,7 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 4. **Closed (v0.1.6, RJ 2026-12-10, chat, verbatim: "Ok I approve all"; asked about the 0.0.4 What's new entry exactly as pinned here and the release date 2026-12-10).** Wording of the `0.0.4` entry (LOG-055, LOG-056; v0.1.5, H-1180), approved as written. Title `Friends, trades and real cards`, five bullets, the real-card bullet without the word "official", the import bullet naming riftbound.gg, RiftMana and Piltover Archive, the Wishlist and foil and promo left out, and a fifth bullet about the privacy notice (RJ approved the 0.7 text too, [[Accounts and Sync]] Open question 28, so bullet 5 stays). The release step sets the date 2026-12-10 (LOG-042).
 
 ## Changelog
+- 0.1.7 (H-1211, 2026-12-11, text only; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): LOG-002 and AC 1 tab title `What's new · Rift Builder` becomes `What's new | Rift Builder` (the `|` is *default, proposed*; [[Brief No Middle Dot]] B1). Nothing else changed. Builder row H-1212.
 - 0.1.6 (H-1180, 2026-12-10, text only, no requirement changed; RJ, chat, 2026-12-10, verbatim: "Ok I approve all"): LOG-055 and LOG-056 and AC 11 now read "RJ approved 2026-12-10"; Open question 4 closed; release date 2026-12-10 recorded (LOG-042). Pin SPEC-010 0.32.1. Builder: none new.
 - 0.1.5 (H-1180, 2026-12-10, text only; was *default, proposed*, approved in 0.1.6): LOG-055 pins the `0.0.4` entry (title and five bullets, `"date": null`) and LOG-056 what it leaves out; AC 11; Open question 4. Pin SPEC-010 0.32 (was 0.29.2 in the last pin-only line; the SYNC ids this spec cites, SYNC-009, SYNC-012, SYNC-100, SYNC-104, SYNC-151, SYNC-158, are unchanged by 0.30 to 0.32 except SYNC-104 (e), which gains Riot's footer line: LOG-010 says only where the links sit, which is unchanged). Builder: H-1180's builder row (the `changelog.json` entry).
 - Pin-only fix 2026-12-09 (H-1084; no version bump, no requirement change): pin SPEC-010 0.29.2 (was 0.28.3). 0.29 (SYNC-161 (h), SYNC-162 (c), ACs 89 and 111 to 113), 0.29.1 (its own pin) and 0.29.2 (Open question 26) touch no id this spec cites.

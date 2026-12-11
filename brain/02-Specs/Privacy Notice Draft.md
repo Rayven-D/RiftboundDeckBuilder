@@ -1,11 +1,11 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.7
+version: 0.7.1
 status: approved   # 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.32.1)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177, H-1214
 as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
@@ -16,6 +16,7 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.7.1 (2026-12-11, H-1214; layout only, no wording change; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"):** the page text's date line "Effective `[…]` · Last updated `[…]`" had a `·` separator, which RJ removed everywhere in UI text. It is now two paragraphs, "Effective `[set on release: …]`" and "Last updated `[set on release: …]`", one placeholder each, no glyph between them ([[Brief No Middle Dot]] §4, B5 stacked). The notice wording is RJ-approved and unchanged (every word of 0.7 stands, so the 0.7 approval stands); only the separator and the layout change, and that **form is *default, proposed*** (the stacked form is the ui-engineer's, [[Brief No Middle Dot]] H-1213). The release step still finds and fills each `[set on release` placeholder ([[Accounts and Sync]] SYNC-101, SYNC-174 (c)). Builder: H-1215. This note's version is separate from [[Accounts and Sync]] (SPEC-010), which keeps 0.36.
 - **0.7 (2026-12-10, H-1180; approved by RJ 2026-12-10, chat, verbatim: "Ok I approve all", asked about the image-host sentence, the narrowed "no other party" sentence, Riot's General Policies boilerplate in the footer and notice, the 0.0.4 What's new entry and the release date 2026-12-10; SYNC-174 (e)):** the card-image host and Riot's General Policies line ([[Riot Policy Compliance 2026-12-10]] fact 2). The blocks are in **"Proposed 0.7 changes"** below (the heading is kept so links still work), approved as written (the wordings are the spec-writer's text); the builder (H-1176, H-1177) swaps the sentences in. "Last updated" stays `[set on release: date dev → main ships friends]`.
 - **Approved by RJ (2026-12-06):** "All defaults good", confirmed by selecting "Privacy notice 0.6.1". The text of 0.6 and 0.6.1 is approved as written; no wording was changed, so the version stays 0.6.1. Not yet in the built notice (builder item H-891).
 - **0.6.1 (2026-12-06, H-887; approved by RJ 2026-12-06 with the rest of 0.6):** the proposed "How long we keep it" block gains
@@ -97,7 +98,9 @@ Route `/privacy`, heading "Privacy notice". Plain headings and paragraphs.
 ---
 
 **Privacy notice**
-Effective `[set on release: date dev → main ships sign-in]` · Last updated `[set on release: date dev → main ships sign-in]`
+Effective `[set on release: date dev → main ships sign-in]`
+
+Last updated `[set on release: date dev → main ships sign-in]`
 
 ### Who we are
 Rift Builder, an independent fan project, is responsible for your data. It is free and non-commercial, and based in

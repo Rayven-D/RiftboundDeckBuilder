@@ -2,6 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { Icon, type IconName } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
 
 /** One line under a result's name (SEARCH-069 (b)): muted by default; `strong` stays in the text colour, weight 600. */
@@ -10,6 +11,8 @@ export interface AddCardsLine {
   readonly kind?: 'muted' | 'strong' | 'banned';
   /** A class for the host's tests and hooks ("printing", "owned"); no styles hang on it. */
   readonly cls?: string;
+  /** H-1212 (idea B B2): a meta chip after the text ("4 of 5 can be sent" [1 in locked decks]). */
+  readonly chip?: string | null;
 }
 
 /**
@@ -25,7 +28,7 @@ export interface AddCardsLine {
  */
 @Component({
   selector: 'app-add-cards-tile',
-  imports: [CardArt, CountBadge, Icon, StatusLabel],
+  imports: [CardArt, CountBadge, Icon, MetaChip, StatusLabel],
   host: {
     class: 'add-cards-tile',
     '[class.add-cards-tile--revealed]': 'revealed()',
@@ -75,7 +78,9 @@ export interface AddCardsLine {
       @if (l.kind === 'banned') {
         <app-status-label class="line" variant="banned" [text]="l.text" />
       } @else {
-        <span [class]="'line ' + (l.cls ?? '')" [class.line--strong]="l.kind === 'strong'">{{ l.text }}</span>
+        <span [class]="'line ' + (l.cls ?? '')" [class.line--strong]="l.kind === 'strong'" [class.chip-row]="!!l.chip"
+          >{{ l.text }}@if (l.chip) {<app-meta-chip [text]="l.chip" />}</span
+        >
       }
     }
   `,

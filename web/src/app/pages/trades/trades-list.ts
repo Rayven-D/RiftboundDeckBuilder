@@ -13,6 +13,7 @@ import { usernameInitial } from '../../shared/account/username';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import {
   TRADE_TEXT,
@@ -22,6 +23,7 @@ import {
   relativeTime,
   roundText,
   rowSummary,
+  type TradeSummary,
 } from '../../shared/trades/trade-screen';
 import { tradeErrorText, type TradeHistoryCursor, type TradeRow } from '../../shared/trades/trades';
 
@@ -31,7 +33,7 @@ interface TradeListRow {
   readonly name: string;
   readonly initial: string;
   readonly round: string;
-  readonly summary: string;
+  readonly summary: TradeSummary;
   readonly oneSided: boolean;
   readonly time: string;
   readonly iso: string;
@@ -52,7 +54,7 @@ interface TradeListRow {
  */
 @Component({
   selector: 'app-trades-list',
-  imports: [EmptyState, Icon, MatButton, NgTemplateOutlet, RouterLink],
+  imports: [EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink],
   templateUrl: './trades-list.html',
   styleUrls: ['../friends/friends-page.scss', './trades-list.scss'],
 })

@@ -73,7 +73,7 @@ const rows = (el: HTMLElement, list: string) => Array.from(el.querySelectorAll(`
 const heads = (el: HTMLElement) => Array.from(el.querySelectorAll('section h2')).map(txt);
 
 describe('SPEC-019 the Trades tab (H-834)', () => {
-  it('TRADE-111 / AC 14 groups in order: "Waiting for you" (Review), "Waiting for friends" (View · Cancel trade), "History"', async () => {
+  it('TRADE-111 / AC 14 groups in order: "Waiting for you" (Review), "Waiting for friends" (View, Cancel trade), "History"', async () => {
     const { el } = await render({ open: [giftToCy(), fromBea(), counterToBea()], history: [{ rows: [closed('t-old', 'accepted', NOW - 86_400_000)], more: false }] });
     expect(heads(el)).toEqual(['Waiting for you', 'Waiting for friends', 'History']);
     expect(rows(el, 'trades-you')).toHaveLength(1);
@@ -86,19 +86,19 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(Array.from(friend.querySelectorAll('.actions a, .actions button')).map(txt)).toEqual(['View', 'Cancel trade']);
   });
 
-  it('TRADE-111 / AC 14 a row: the friend, "New trade" or "Counter-offer", a relative time, and "You get b · You give a"', async () => {
+  it('TRADE-111 / AC 14 a row: the friend, "New trade" or "Counter-offer", a relative time, and "You get b" and "You give a"', async () => {
     const { el } = await render({ open: [fromBea(), counterToBea()] });
     const you = rows(el, 'trades-you')[0];
-    expect(txt(you.querySelector('.name'))).toBe('Bea · New trade · 5 min ago');
-    expect(txt(you.querySelector('.summary'))).toBe('You get 1 · You give 2');
+    expect(txt(you.querySelector('.name'))).toBe('Bea, New trade, 5 min ago');
+    expect(txt(you.querySelector('.summary'))).toBe('You get 1, You give 2');
     expect(you.querySelector('time')!.getAttribute('datetime')).toBe(new Date(fromBea().updatedAt).toISOString());
-    expect(txt(rows(el, 'trades-friends')[0].querySelector('.name'))).toBe('Bea · Counter-offer · 2 min ago');
+    expect(txt(rows(el, 'trades-friends')[0].querySelector('.name'))).toBe('Bea, Counter-offer, 2 min ago');
   });
 
-  it('TRADE-014a / TRADE-111 a one-sided row: "You give 1 · You get 0 (gift)" and the One-sided tag', async () => {
+  it('TRADE-014a / TRADE-111 a one-sided row: "You give 1", "You get 0", the "Gift" chip and the One-sided tag', async () => {
     const { el } = await render({ open: [giftToCy()] });
     const r = rows(el, 'trades-friends')[0];
-    expect(txt(r.querySelector('.summary'))).toBe('You give 1 · You get 0 (gift) One-sided');
+    expect(txt(r.querySelector('.summary'))).toBe('You give 1, You get 0, GiftOne-sided');
     expect(r.querySelector('.one-sided-tag app-icon')).not.toBeNull();
   });
 
@@ -109,14 +109,18 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     ];
     const page2 = [closed('h1', 'cancelled', NOW - 86_400_000 * 3, { cancelReason: 'byProposer', history: [{ revision: 1, by: 'uA', action: 'cancelled', at: 0 }] })];
     const { el, trades, settle } = await render({ history: [{ rows: page1, more: true }, { rows: page2, more: false }] });
-    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status')))).toEqual(['Accepted', 'Declined by Bea']);
+    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined by Bea']);
+    // The status element reads exactly its status; the hidden ", " sits before it, so the row still reads "<name>, Accepted" (H-1219).
+    const first = rows(el, 'trades-history')[0];
+    expect(first.querySelector('.closed-status')!.textContent).toBe('Accepted');
+    expect(txt(first.querySelector('.name-group'))).toMatch(/^\S.*, Accepted,$/);
     expect(rows(el, 'trades-history')[0].querySelector('a')!.getAttribute('href')).toBe('/friends/trades/h3');
     expect(trades.historyCalls).toEqual([null]);
     (el.querySelector('.show-older') as HTMLElement).click();
     await settle();
     expect(trades.historyCalls).toHaveLength(2);
     expect(trades.historyCalls[1]).not.toBeNull(); // the cursor of page 1
-    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status')))).toEqual(['Accepted', 'Declined by Bea', 'You cancelled']);
+    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined by Bea', 'You cancelled']);
     expect(el.querySelector('.show-older')).toBeNull();
   });
 

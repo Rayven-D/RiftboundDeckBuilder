@@ -21,6 +21,7 @@ import {
   type StatsSegment,
 } from '../../core/decks/deck-stats';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { barHeading, barHeightPercent, barLevelLabel, barLines, categoryFill, statsTable, type CategoryFill } from './deck-stats-view';
 
 type Group = 'energy' | 'dist';
@@ -50,7 +51,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-deck-stats',
-  imports: [Icon],
+  imports: [Icon, MetaChip],
   templateUrl: './deck-stats.html',
   styleUrl: './deck-stats.scss',
   host: {
@@ -130,10 +131,10 @@ export class DeckStatsSection implements OnDestroy {
     if (t.group === 'energy') {
       const bar = s.bars.find((b) => barLevelLabel(b) === t.key);
       if (!bar) return null;
-      return { heading: barHeading(bar), lines: bar.segments.map((seg) => ({ text: segmentLine(seg, bar.copies), seg })) };
+      return { heading: barHeading(bar), lines: bar.segments.map((seg) => ({ text: segmentLine(seg, bar.copies, false), seg })) };
     }
     const seg = s.distribution.find((d) => d.label === t.key);
-    return seg ? { heading: '', lines: [{ text: segmentLine(seg, s.counted), seg }] } : null;
+    return seg ? { heading: '', lines: [{ text: segmentLine(seg, s.counted, false), seg }] } : null;
   });
 
   protected fill(seg: Pick<StatsSegment, 'kind' | 'domains'>): CategoryFill {

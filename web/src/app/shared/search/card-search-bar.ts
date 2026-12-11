@@ -17,6 +17,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { DomainSwatch, domainSwatchColor } from './domain-swatch';
 import {
   CardFilters,
@@ -65,7 +66,7 @@ export const KW_MODES = [
  */
 @Component({
   selector: 'app-card-search',
-  imports: [Icon, DomainSwatch, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
+  imports: [Icon, MetaChip, DomainSwatch, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
   templateUrl: './card-search-bar.html',
   styleUrl: './card-search-bar.scss',
 })

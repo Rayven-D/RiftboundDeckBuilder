@@ -187,9 +187,11 @@ export const barHeading = (b: EnergyBar) => `Energy ${barLevelLabel(b)}: ${cards
 
 export const OUTSIDE_NOTE = "Outside this deck's domains";
 
-/** "Fury: 1 of 4 (25%)", outside ones with " · Outside this deck's domains" (OWN-133 (b)). */
-export function segmentLine(s: StatsSegment, total: number): string {
-  return `${s.label}: ${s.copies} of ${total} (${percent(s.copies, total)}%)${s.outsideDeck ? ` · ${OUTSIDE_NOTE}` : ''}`;
+/** "Fury: 1 of 4 (25%)", outside ones with ", outside this deck's domains" as plain text (OWN-133 (b); OWN-170 B6).
+ *  `withNote: false` leaves the note out, for a visible row that shows it on its own second line (B5). */
+export function segmentLine(s: StatsSegment, total: number, withNote = true): string {
+  const note = withNote && s.outsideDeck ? `, ${OUTSIDE_NOTE.charAt(0).toLowerCase()}${OUTSIDE_NOTE.slice(1)}` : '';
+  return `${s.label}: ${s.copies} of ${total} (${percent(s.copies, total)}%)${note}`;
 }
 
 /** "Deck domains: Fury and Calm" / the OWN-132 (e) line. */
@@ -212,9 +214,10 @@ export const STATS_TEXT = {
   noEnergy: (n: number) => (n === 1 ? "1 card has no energy value and isn't in the bars." : `${n} cards have no energy value and aren't in the bars.`),
 } as const;
 
-/** The editor's closed-disclosure summary (Brief H-731 §3.1, §5.2): "52 cards · Average might 2.2". */
-export function statsSummary(s: DeckStats | null): string {
-  if (s === null) return STATS_TEXT.noCatalog;
-  if (s.counted === 0) return STATS_TEXT.empty;
-  return s.averageMight === null ? cardsText(s.counted) : `${cardsText(s.counted)} · Average might ${s.averageMight.toFixed(1)}`;
+/** The editor's closed-disclosure summary (Brief H-731 §3.1, §5.2; OWN-129 (b) v0.42): "52 cards" with the chip
+ *  "Average might 2.2" (`chip` null when there is no might). */
+export function statsSummary(s: DeckStats | null): { text: string; chip: string | null } {
+  if (s === null) return { text: STATS_TEXT.noCatalog, chip: null };
+  if (s.counted === 0) return { text: STATS_TEXT.empty, chip: null };
+  return { text: cardsText(s.counted), chip: s.averageMight === null ? null : `Average might ${s.averageMight.toFixed(1)}` };
 }

@@ -47,6 +47,16 @@ icon buttons, theme toggle and Collapse. Phones keep the bottom tab bar.
   out on `--dur-fast`; the deck panel has no entrance of its own; reduced motion runs zero animations, scroll-driven
   masks included.
 
+## No middle dot separators (RJ, 2026-12-11)
+**RJ decided (chat, 2026-12-11):** remove the `·` (middle dot) separator from UI text ("yeah i hate it. i want to remove it"), and "Go with idea B (layout does the separating) i like those chips too". No `·` separates parts in any UI text, `aria-label` or CSS `content`. This section wins over older text here that quotes a dot (for example the deck source line under "Decision").
+
+**Idea B rules, *default, proposed*** (every string mapped in [[Brief No Middle Dot]]):
+- A label followed by a count or qualifier gets a chip: "Missing" [32 copies], "Main Deck" [37 / 40], "3 cards selected" [6 copies]. The chip is `app-meta-chip`: a neutral tint `--color-chip-bg` (8 % of `--color-text`), `--color-text-muted`, 12 px weight 600, fully round. It has a visually hidden ", " for screen readers and is never on card art.
+- Item + attribute rows: the name left, the attribute muted and right-aligned ("Main binder" ... "3 copies"). When the row has a trailing control or two or more attributes, the attribute goes on a muted second line instead.
+- A value made of parts: one part per line, the later lines muted (the deck source date under the event name).
+- Lines of separate facts: separate items in a wrapping flex row with `gap: var(--space-3)`, no glyph.
+- Browser tab titles only: `<page> | Rift Builder`. Plain-text-only strings (tooltips, `aria-label`, notices, messages) use a comma or brackets ("Ion Arc (OGN-012)").
+
 ## Decision (RJ, 2026-11-23)
 - **Direction A, Table Tool**, with a **blue accent `#378ADD`** (RJ changed it from teal `#1D9E75` on 2026-11-23). Light mode uses `#185FA5`. Labels on the blue fill are dark navy `#031A33` (4.9:1). Accent as *text* on slate uses the lighter `#85B7EB` (`--color-accent-text`), because `#378ADD` is only 4.0:1 on the surface. Dark slate surfaces: bg `#1b1f24`, surface `#242a31`, raised `#2d343c`, border `#343c45`.
 - **Ownership label borrowed from B/C:** a chip ("1 of 3 available"; "3 of 3 locked in" in a locked deck, SPEC-005 v0.3 / SPEC-008 SHARE-040) with a state icon. Fully available is filled with the blue accent; partly available has an accent outline; none available is a plain outlined chip. Always text plus icon (SPEC-005 OWN-033).

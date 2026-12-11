@@ -88,9 +88,9 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   const entries = await selectTwo(page);
-  await expect(page.locator('.selection-count')).toHaveText(/^2 cards selected · \d+ copies$/);
+  await expect(page.locator('.selection-count')).toHaveText(/^2 cards selected, \d+ copies$/);
   const count = (await page.locator('.selection-count').textContent())!.trim();
-  const copies = /· (\d+) copies/.exec(count)![1];
+  const copies = /, (\d+) copies/.exec(count)![1];
   await expect(tagsAction).not.toHaveAttribute('aria-disabled', 'true');
   await tagsAction.click();
 
@@ -180,8 +180,8 @@ test('COLL-027 AC 85, AC 86, AC 87 (H-1144) 1440: Remove lists in key order; the
 
   // AC 85: Remove lists the carried tags in key order with "on k of n cards".
   await dialog.getByRole('radio', { name: 'Remove' }).check();
-  await expect(dialog.locator('label[data-tag]').first()).toContainText('fill 00 · on 2 of 2 cards');
-  await expect(dialog.locator('label[data-tag]').last()).toContainText('Trade bait · on 1 of 2 cards');
+  await expect(dialog.locator('label[data-tag]').first()).toContainText('fill 00, On 2 of 2 cards');
+  await expect(dialog.locator('label[data-tag]').last()).toContainText('Trade bait, On 1 of 2 cards');
   await expect(dialog.getByRole('button', { name: 'Remove from 2 cards' })).toHaveAttribute('aria-disabled', 'true');
 
   // AC 86 + AC 87: add the excluded Sell: b is at 20 and skipped; a changes, so it asks first.

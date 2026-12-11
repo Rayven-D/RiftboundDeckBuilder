@@ -191,7 +191,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
       const menu = await openMenu(fixture);
       const lines = Array.from(menu.children).slice(0, 3);
-      expect(lines.map(text)).toEqual(['RJ Smith', 'Signed in as rj@example.com', expect.stringMatching(/^Synced · /)]);
+      expect(lines.map(text)).toEqual(['RJ Smith', 'Signed in as rj@example.com', expect.stringMatching(/^Synced, /)]);
       const ids = lines.map((l) => l.id).join(' ');
       expect(document.querySelector('.mat-mdc-menu-panel')!.getAttribute('aria-describedby')).toBe(ids);
     });
@@ -404,7 +404,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       const content = document.querySelector('.mat-mdc-menu-content')!;
       const items = Array.from(content.querySelectorAll('[mat-menu-item]'));
       expect(items.map((i) => text(i.querySelector('.friends-label') ?? i))).toEqual([
-        'Friends',
+        'Friends, 3 waiting for you', // the hidden text in flow inside the label (H-1219)
         'Sync now',
         'Account Information',
         'Privacy notice',

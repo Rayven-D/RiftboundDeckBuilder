@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 
 interface ExamplePlacing {
   readonly placing: string;
@@ -47,14 +48,15 @@ function exampleTop8(offset: number): readonly ExamplePlacing[] {
  */
 @Component({
   selector: 'app-top-eight-panel',
-  imports: [Icon],
+  imports: [Icon, MetaChip],
   template: `
     @for (event of events; track event.name; let first = $first) {
       <details class="event" [open]="first">
         <summary class="event-summary">
           <span class="event-text">
             <span class="event-name">{{ event.name }}</span>
-            <span class="event-when">{{ event.when }} · Top 8</span>
+            <!-- H-1212 (idea B): the time muted, then the chip "Top 8". -->
+            <span class="event-when chip-row">{{ event.when }}<app-meta-chip text="Top 8" /></span>
           </span>
           <app-icon class="event-chevron" name="chevron_right" />
         </summary>

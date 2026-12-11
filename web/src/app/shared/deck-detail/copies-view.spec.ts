@@ -46,10 +46,13 @@ describe('H-722 Deck detail copies (SPEC-005 section P, SPEC-015 COPY-077…081)
     expect(v.shortfall.some((l) => l.fill)).toBe(false); // nothing free
   });
 
-  it('SPEC-005 AC 61 / SPEC-015 AC 15 / OWN-126 / COPY-078: "3 owned but not available", "Jinx Aggro · holds 2", "Showcase · 1 · not used for decks"', () => {
+  it('SPEC-005 AC 61 / SPEC-015 AC 15 / OWN-126 / COPY-078: "3 owned but not available", "Jinx Aggro" with "Holds 2", "Showcase" with "1 copy" and "Not used for decks"', () => {
     const na = view(ac3()).notAvailable!;
     expect(na.heading).toBe('3 owned but not available');
-    expect(na.rows.map((r) => r.text)).toEqual(['Jinx Aggro · holds 2', 'Showcase · 1 · not used for decks']);
+    expect(na.rows.map((r) => [r.name, r.attr, r.note ?? null])).toEqual([
+      ['Jinx Aggro', 'Holds 2', null],
+      ['Showcase', '1 copy', 'Not used for decks'],
+    ]);
     expect(na.rows[0]).toMatchObject({ deckId: JINX, locked: false });
     expect(na.rows[1].deckId).toBeNull();
     expect(na.excluded).toBeNull();
@@ -58,7 +61,7 @@ describe('H-722 Deck detail copies (SPEC-005 section P, SPEC-015 COPY-077…081)
   it('SPEC-005 AC 63 / OWN-144 / SPEC-015 AC 4: a locked deck\'s row carries the lock and offers no Move here', () => {
     const input = ac3({ locks: lockedDecks(JINX) });
     const v = view(input);
-    expect(v.notAvailable!.rows[0]).toMatchObject({ text: 'Jinx Aggro · holds 2', locked: true });
+    expect(v.notAvailable!.rows[0]).toMatchObject({ name: 'Jinx Aggro', attr: 'Holds 2', locked: true });
     const jinxLine = v.shortfall.find((l) => l.text === '2 more are in Jinx Aggro')!;
     expect(jinxLine.move).toBeUndefined();
   });
@@ -110,7 +113,7 @@ describe('H-722 Deck detail copies (SPEC-005 section P, SPEC-015 COPY-077…081)
     expect(v.shortfall.every((l) => !l.move && !l.fill)).toBe(true);
   });
 
-  it('SPEC-015 AC 14 / COPY-077 / DECK-125: Kennen\'s editor reads "Own 4 · 2 in deck · 1 free" (F = held + free)', () => {
+  it('SPEC-015 AC 14 / COPY-077 / DECK-125: Kennen\'s editor reads "Own 4", "2 in deck", "1 free" (F = held + free)', () => {
     const input = ac3();
     const pool = computeCopiesPool({
       decks: input.decks,
@@ -121,7 +124,7 @@ describe('H-722 Deck detail copies (SPEC-005 section P, SPEC-015 COPY-077…081)
     // Kennen holds 1, nothing is free; the editor draft has 2 Ion Arc.
     const f = freeCopies(pool, KENNEN, ION, 3);
     expect(f).toBe(1);
-    expect(ownershipText(4, 2, f)).toBe('Own 4 · 2 in deck · 1 free');
+    expect(ownershipText(4, 2, f)).toEqual(['Own 4', '2 in deck', '1 free']);
     // A new deck (holds 0) with another deck holding all copies: "0 free".
     expect(freeCopies(pool, 'new', ION, 3)).toBe(0);
   });

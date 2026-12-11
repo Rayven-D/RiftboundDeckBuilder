@@ -23,8 +23,8 @@ export const FILL_TEXT = {
   total: (copiesN: number, decksN: number) => `${copies(copiesN)} into ${decks(decksN)}.`,
 } as const;
 
-/** IMP-081 (b) row: "`<card name>` · `<n>` · from `<place>`". */
-export const fillRowText = (card: string, count: number, places: string): string => `${card} · ${n(count)} · from ${places}`;
+/** IMP-081 (b) v0.30 row as plain text (B6): "`<card name>`, `<n>`, from `<place>`". On screen the parts are laid out. */
+export const fillRowText = (card: string, count: number, places: string): string => `${card}, ${n(count)}, from ${places}`;
 
 /** IMP-073 v0.21 deck sentence, with its leading space: " 3 copies went into 2 decks." ('' when nothing moved). */
 export function fillSentence(plan: Pick<ImportFillPlan, 'taken' | 'decks'> | null): string {
@@ -32,11 +32,12 @@ export function fillSentence(plan: Pick<ImportFillPlan, 'taken' | 'decks'> | nul
   return ` ${copies(plan.taken)} went into ${decks(plan.decks.length)}.`;
 }
 
-/** One fill-step row: the card name (weight 500, Brief H-959 §3, H-985) and the rest of the IMP-081 (b) row text. */
+/** One fill-step row (IMP-081 (b) v0.30): the card name (weight 500, Brief H-959 §3, H-985), its count at the right and
+ *  "From `<places>`" on a muted second line. */
 export interface FillStepRow {
   readonly card: string;
-  /** What follows the card name: " · <n> · from <places>". `card + rest` is the IMP-081 (b) row. */
-  readonly rest: string;
+  readonly count: string;
+  readonly from: string;
 }
 
 export interface FillStepGroup {
@@ -74,7 +75,7 @@ export function fillStep(input: PlacesInput, plan: ImportFillPlan, mode: CommitM
       const moves = d.moves.filter((m) => m.cardKey === k);
       const count = moves.reduce((s, m) => s + m.count, 0);
       const card = input.catalog?.cards[k]?.name ?? k;
-      return { card, rest: fillRowText(card, count, fillSources(moves, placeName, order)).slice(card.length) };
+      return { card, count: n(count), from: `From ${fillSources(moves, placeName, order)}` };
     });
     return { deckId: d.deckId, deckName: d.deckName, rows };
   });

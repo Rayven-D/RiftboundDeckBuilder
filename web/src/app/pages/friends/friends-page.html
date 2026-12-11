@@ -31,12 +31,12 @@
   <!-- FRND-005 (c): two route links, not a tablist, so Back and deep links work. -->
   <nav class="friends-tabs" aria-label="Friends sections">
     <a routerLink="/friends" class="friends-tab" [class.active]="tab() === 'friends'" [attr.aria-current]="tab() === 'friends' ? 'page' : null"
-      >{{ text.friends }}@if (friendsCount() > 0) {<span class="tab-count" aria-hidden="true">{{ friendsCount() }}</span
-        ><span class="visually-hidden">, {{ friendsCount() }} waiting</span>}</a
+      ><span>{{ text.friends }}@if (friendsCount() > 0) {<span class="visually-hidden sr-zero">, {{ friendsCount() }} waiting</span>}</span
+      >@if (friendsCount() > 0) {<span class="tab-count" aria-hidden="true">{{ friendsCount() }}</span>}</a
     >
     <a routerLink="/friends/trades" id="trades-tab" class="friends-tab" [class.active]="tab() === 'trades'" [attr.aria-current]="tab() === 'trades' ? 'page' : null"
-      >{{ text.trades }}@if (tradesCount() > 0) {<span class="tab-count" aria-hidden="true">{{ tradesCount() }}</span
-        ><span class="visually-hidden">, {{ tradesCount() }} waiting</span>}</a
+      ><span>{{ text.trades }}@if (tradesCount() > 0) {<span class="visually-hidden sr-zero">, {{ tradesCount() }} waiting</span>}</span
+      >@if (tradesCount() > 0) {<span class="tab-count" aria-hidden="true">{{ tradesCount() }}</span>}</a
     >
   </nav>
 

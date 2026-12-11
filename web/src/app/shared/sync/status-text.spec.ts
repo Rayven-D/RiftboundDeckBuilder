@@ -4,13 +4,13 @@ import { MESSAGES } from './sync-engine';
 describe('statusText (SPEC-010 SYNC-084, SYNC-090)', () => {
   it('SYNC-084 offline with pending changes reads as AC 19 says', () => {
     expect(statusText({ kind: 'offline', pendingCount: 2 })).toBe(
-      'Offline · changes are saved on this device · 2 changes not synced yet',
+      'Offline, changes are saved on this device, 2 changes not synced yet', // B6: plain text, commas
     );
   });
 
   it('SYNC-084 each status has its text', () => {
-    expect(statusText({ kind: 'synced', at: 0, pendingCount: 0 }, () => '9:41 AM')).toBe('Synced · 9:41 AM');
-    expect(statusText({ kind: 'syncing', pendingCount: 1 })).toBe('Syncing… · 1 change not synced yet');
+    expect(statusText({ kind: 'synced', at: 0, pendingCount: 0 }, () => '9:41 AM')).toBe('Synced at 9:41 AM');
+    expect(statusText({ kind: 'syncing', pendingCount: 1 })).toBe('Syncing…, 1 change not synced yet');
     expect(statusText({ kind: 'paused', pendingCount: 0 })).toBe(MESSAGES.paused);
     expect(statusText({ kind: 'error', message: MESSAGES.writeFailed, pendingCount: 0 })).toBe(MESSAGES.writeFailed);
   });
@@ -20,7 +20,7 @@ describe('statusText (SPEC-010 SYNC-084, SYNC-090)', () => {
       "Some data couldn't be deleted. Try again.",
     );
     expect(statusText({ kind: 'error', message: MESSAGES.writeFailed, pendingCount: 3 })).toBe(
-      `${MESSAGES.writeFailed} · 3 changes not synced yet`,
+      `${MESSAGES.writeFailed} 3 changes not synced yet`,
     );
   });
 

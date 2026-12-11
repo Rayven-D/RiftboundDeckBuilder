@@ -4,7 +4,8 @@
   display: block;
 }
 
-.visually-hidden {
+// Not the in-flow .sr-zero / .sr-comma separators (global styles, H-1219).
+.visually-hidden:not(.sr-zero):not(.sr-comma) {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -54,7 +54,7 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     // 2 before H-881: the pull returned a document, so SPEC-019 TRADE-105's receipts query (empty: 1 read) follows.
     expect(db.reads).toBe(3);
     expect(db.writeLog).toEqual([[`users/uA/decks/${deck.id}`, 'set']]);
-    expect(statusText(d.status)).toMatch(/^Synced · /);
+    expect(statusText(d.status)).toMatch(/^Synced at /);
     expect(d.engine.pendingCount()).toBe(0);
   });
 
@@ -174,7 +174,7 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     await d.settle();
     expect(await d.stores.decks.get(deck.id)).not.toBeNull();
     expect(d.engine.pendingCount()).toBe(1);
-    expect(statusText(d.status)).toBe("Couldn't sync. Your changes are saved on this device. Try again. · 1 change not synced yet");
+    expect(statusText(d.status)).toBe("Couldn't sync. Your changes are saved on this device. Try again. 1 change not synced yet");
     expect(d.notices.length).toBe(notices);
     d.engine.majorAction(); // the next trigger pushes it
     await d.settle();

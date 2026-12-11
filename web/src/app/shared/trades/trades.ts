@@ -110,14 +110,14 @@ export function listText(items: readonly string[]): string {
   return `${items.slice(0, 3).join(', ')} and ${items.length - 3} more`;
 }
 
-/** What the messages need from the screen: the friend's name and a card's "`<name>` · `<printing label>`". */
+/** What the messages need from the screen: the friend's name and a card's "`<name>` (`<printing label>`)". */
 export interface TradeTextContext {
   friend: string;
-  /** TRADE-150: "`<card name>` · `<printing label>`", or "`<card name>` · no printing" for `u`. */
+  /** TRADE-150: "`<card name>` (`<printing label>`)", or "`<card name>` (no printing)" for `u` (H-1212, B6). */
   cardLabel?: (cardKey: string, copyKey: string) => string;
 }
 
-const defaultLabel = (cardKey: string, copyKey: string) => `${cardKey} · ${copyKey === 'u' ? 'no printing' : copyKey}`;
+const defaultLabel = (cardKey: string, copyKey: string) => `${cardKey} (${copyKey === 'u' ? 'no printing' : copyKey})`;
 
 /** TRADE-150 offline / not synced / unknown. */
 export const TRADE_MESSAGES = {

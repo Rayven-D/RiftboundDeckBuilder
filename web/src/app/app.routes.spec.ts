@@ -59,11 +59,11 @@ describe('routes', () => {
     },
   );
 
-  it("SPEC-012 LOG-001 / LOG-002 / AC 1 /changelog shows What's new with the tab title What's new · Rift Builder", async () => {
+  it("SPEC-012 LOG-001 / LOG-002 / AC 1 /changelog shows What's new with the tab title What's new | Rift Builder", async () => {
     const harness = await RouterTestingHarness.create('/changelog');
     expect(TestBed.inject(Router).url).toBe('/changelog');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe("What's new");
-    expect(document.title).toBe("What's new · Rift Builder");
+    expect(document.title).toBe("What's new | Rift Builder");
   });
 
   it('SPEC-012 LOG-001 / AC 1 /changelogs goes to Home like any unknown path', async () => {
@@ -72,12 +72,12 @@ describe('routes', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Own what you need.');
   });
 
-  it('SYNC-104 (a, b) / AC 65 /privacy shows the Privacy notice with the tab title Privacy notice · Rift Builder', async () => {
+  it('SYNC-104 (a, b) / AC 65 /privacy shows the Privacy notice with the tab title Privacy notice | Rift Builder', async () => {
     const harness = await RouterTestingHarness.create('/privacy');
     expect(TestBed.inject(Router).url).toBe('/privacy');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Privacy notice');
     expect(harness.routeNativeElement?.textContent).toContain('Effective');
-    expect(document.title).toBe('Privacy notice · Rift Builder');
+    expect(document.title).toBe('Privacy notice | Rift Builder');
   });
 
   it('SYNC-104 (a) / AC 65 /privacies goes to Home like any unknown path', async () => {

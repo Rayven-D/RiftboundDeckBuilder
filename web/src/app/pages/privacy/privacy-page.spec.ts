@@ -8,7 +8,10 @@ import { PrivacyPage } from './privacy-page';
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
 /** SYNC-174 (b, c): the friends text is approved; "Last updated" is the 2026-12-10 release date, "Effective" stays. */
-const SHIPPED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-10';
+const EFFECTIVE = 'Effective 2026-11-25';
+const UPDATED = 'Last updated 2026-12-10';
+/** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-10/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -29,22 +32,23 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
   it('SYNC-104 (b, g) / AC 65 one h1 "Privacy notice", then the effective and last-updated date line', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('h1')).map(text)).toEqual(['Privacy notice']);
-    const dates = el.querySelector('h1 + p.dates');
-    expect(text(dates)).toBe(SHIPPED_LINE);
+    const dates = el.querySelectorAll('h1 + p.dates, h1 + p.dates + p.dates');
+    expect(Array.from(dates).map(text)).toEqual([EFFECTIVE, UPDATED]);
+    expect(text(el)).not.toContain('·');
   });
 
   it('SYNC-103 / AC 66 a notice still holding the release-day date marker shows it as written, nothing invented', async () => {
     const real = TestBed.inject(PRIVACY_NOTICE_TEXT);
     TestBed.resetTestingModule();
-    expect(real).toContain(SHIPPED_LINE);
-    const el = await render(real.replace(SHIPPED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`));
+    expect(real).toMatch(SHIPPED_LINES);
+    const el = await render(real.replace(SHIPPED_LINES, `Effective ${DATE_MARKER}\n\nLast updated ${DATE_MARKER}`));
     expect(text(el).split(DATE_MARKER)).toHaveLength(3); // exactly twice
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
   it('SYNC-174 (b, c) / AC 66 (H-891) the shipped page keeps "Effective 2026-11-25" and shows "Last updated 2026-12-10" with no release marker left', async () => {
     const el = await render();
-    expect(text(el.querySelector('p.dates'))).toBe(SHIPPED_LINE);
+    expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
     expect(text(el).split('2026-12-10')).toHaveLength(2); // last-updated date
     expect(text(el)).not.toContain('[set on release');
