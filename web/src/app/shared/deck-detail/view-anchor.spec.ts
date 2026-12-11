@@ -38,4 +38,16 @@ describe('H-733 S1 view anchor', () => {
     const dy = anchorScrollDelta(a, after, LINE);
     expect(after.top - dy + (1126 / 4000) * 1000).toBeCloseTo(LINE);
   });
+
+  it('SPEC-005 OWN-160 (a) / AC 85 (H-1185): the line in the gap below the anchor section keeps the same share (over 1), not the section bottom', () => {
+    // Card view: Battlefields from -77 to 121 (198 tall), the next heading at 145; the line (131) is 10 px below its bottom.
+    const a = captureAnchor([{ top: -77, bottom: 121 }, { top: 145, bottom: 400 }], 131, 2312)!;
+    expect(a.index).toBe(0);
+    expect(a.fraction).toBeCloseTo(208 / 198);
+    // List view: the same section is 305 tall; the line is again 208/198 of its height below its heading.
+    const after = { top: -100, bottom: 205 };
+    const dy = anchorScrollDelta(a, after, 131);
+    const top = after.top - dy;
+    expect((131 - top) / 305).toBeCloseTo(208 / 198);
+  });
 });
