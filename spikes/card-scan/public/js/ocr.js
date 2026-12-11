@@ -103,7 +103,30 @@ export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, sca
     d[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  return { threshold: t, inverted: invert };
+  return { threshold: t, inverted: invert, s, angle, rect: r, w, h };
+}
+
+/**
+ * Map a box on a preprocessed canvas ({x0,y0,x1,y1}, canvas px) back to video pixels, using the
+ * info preprocess() returned (scale, turn, source rect). Works for turned crops too.
+ */
+export function canvasBoxToVideo(b, info) {
+  const { s, angle, rect, w, h } = info;
+  const cos = Math.cos(-angle), sin = Math.sin(-angle);
+  const pts = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([cx, cy]) => {
+    const dx = cx - w / 2, dy = cy - h / 2;
+    return [rect.x + rect.w / 2 + (dx * cos - dy * sin) / s, rect.y + rect.h / 2 + (dx * sin + dy * cos) / s];
+  });
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
+
+/** Lines and words with boxes from a Tesseract v5 result (data.lines/words, or via blocks). */
+export function boxesOf(data) {
+  let lines = data.lines;
+  if (!lines?.length && data.blocks) lines = data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+  lines = (lines ?? []).map((l) => ({ text: l.text, bbox: l.bbox, words: (l.words ?? []).map((w) => ({ text: w.text, bbox: w.bbox })) }));
+  return { lines, words: lines.flatMap((l) => l.words) };
 }
 
 function otsu(hist, total) {
@@ -177,10 +200,11 @@ export async function createOcr(onProgress) {
     );
   }
   return {
-    async readCode(canvas, psm = '11') {
+    /** With `boxes`, also returns the lines and words with their boxes (to learn where the code is). */
+    async readCode(canvas, psm = '11', boxes = false) {
       await use('code', psm);
-      const { data } = await worker.recognize(canvas);
-      return { text: data.text.trim(), confidence: data.confidence };
+      const { data } = await worker.recognize(canvas, {}, boxes ? { text: true, blocks: true } : { text: true });
+      return { text: data.text.trim(), confidence: data.confidence, boxes: boxes ? boxesOf(data) : null };
     },
     async readName(canvas) {
       await use('name', '6');

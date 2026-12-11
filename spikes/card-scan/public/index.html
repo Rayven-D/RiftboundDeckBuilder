@@ -26,6 +26,9 @@
           <div id="crop-name" class="crop crop-name"></div>
           <div id="crop-code-cw" class="crop crop-turned"></div>
           <div id="crop-code-ccw" class="crop crop-turned"></div>
+          <div id="track-up" class="crop crop-tracked" hidden></div>
+          <div id="track-cw" class="crop crop-tracked" hidden></div>
+          <div id="track-ccw" class="crop crop-tracked" hidden></div>
         </div>
         <div id="focus-ring" class="focus-ring" hidden></div>
         <div id="camera-msg" class="camera-msg" hidden>
@@ -91,7 +94,7 @@
       <div id="crops-view" class="crops-view" hidden>
         <p class="small">Code crop, last one tried (as Tesseract sees it)</p>
         <canvas id="cv-code"></canvas>
-        <p class="small">Name crop</p>
+        <p class="small">Name crop (read after the lock)</p>
         <canvas id="cv-name"></canvas>
       </div>
     </details>

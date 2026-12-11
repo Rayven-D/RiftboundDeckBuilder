@@ -46,8 +46,10 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
    minimum focus distance). Battlefields go in the same box, turned either way; no button.
 2. Let it focus, or tap the video to focus there. The **Focus** bar shows the sharpness of the
    code strip; frames below the minimum are skipped without OCR.
-3. It locks on one read when the code is very close (edit distance 0.6 or less) and the name
-   confirms it, or when the same code reads on 2 of the last 3 reads. The lock rule is logged. Then the phone buzzes, Riot's image shows,
+3. It locks on one read when the code reads exactly (edit distance 0.3 or less, i.e. at most one
+   O/0-style swap), otherwise when the same code reads on 2 of the last 3 reads. No name read is
+   needed: the name is read right after the lock, only to add a "Name looks like X" flag. The lock
+   rule is logged. Then the phone buzzes, Riot's image shows,
    the card goes on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
 4. A card left in view is not added twice. A second copy of the same card is added once a read
    sees no code or another code between them, or the frame stays soft for 0.8 s (swapping cards
@@ -63,12 +65,17 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
 - Sharpness first (Laplacian variance of the band scaled to 64 px). Below the minimum (default
   15) the band is skipped as clearly blurry. Under the video: resolution, sharpness and the raw
   OCR text of the last read. Crop boxes are shown by default.
+- Tracking: on a band hit, Tesseract's word boxes show where the code text is. Later ticks first
+  OCR a tight crop there (pink box; 40% of the text height above and below, 15% of its length at
+  each end), as a single line. After 2 tight misses in a row it reads the full band again and
+  re-learns. Changing the guide size, zoom or camera resets it.
 - OCR the code band in the orientation of the read in progress (else the one that last locked).
   On a miss, try one other orientation: upright, or a landscape card turned clockwise (its code
   then runs down the box's left edge, at the top) or counter-clockwise (up the right edge, at the
   bottom). The crop is turned upright before OCR. A turned read must match a landscape printing
   and an upright read a portrait one.
-- Only when the code snapped, OCR the name area (turned the same way) as a cross-check.
+- After a lock, the name area of the locked frame (turned the same way) is OCR'd on the next loop
+  turn, as a cross-check for the flag only.
 
 ## Camera controls (shown only when the phone offers them; built for Chrome on Android)
 - Continuous autofocus is switched on where `focusMode` offers it; tap to focus uses
