@@ -471,3 +471,36 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1199 | spec-writer | sonnet | PASS | try 3 | — | L-001, L-011 |
 | 2026-12-10 | H-1202 | spec-writer | sonnet | PASS | try 2 | — | — |
 | 2026-12-10 | H-1203 | orchestrator | opus | FAIL | try 1 | over-claim, docs | L-011, L-003 |
+| 2026-12-11 | H-1205 | spec-writer | sonnet | FAIL | try 1 | over-claim | L-011 |
+| 2026-12-11 | H-1206 | builder | sonnet | FAIL | try 1 | traceability | L-003 |
+| 2026-12-11 | H-1205 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-11 | H-1206 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1207 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1208 | spec-writer | opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-11 | H-1210 | ui-engineer | opus | FAIL | try 1 | strings | — |
+| 2026-12-11 | H-1211 | spec-writer | opus | FAIL | try 1 | strings, pins | L-001 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 1 | strings, traceability, test-fail | L-007, L-020 |
+| 2026-12-11 | H-1208 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1210 | ui-engineer | opus | PASS | try 2 | — | L-022 |
+| 2026-12-11 | H-1211 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 2 | runtime | — |
+| 2026-12-11 | H-1213 | ui-engineer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1214 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1215 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1216 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1217 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 1 | — | L-017 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 3 | a11y | L-017 |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 2 | — | L-017, L-023 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 4 | a11y | L-023 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 5 | a11y | L-023 |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 3 | — | L-023 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 6 | a11y | L-023 |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 4 | — | L-023 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 7 | strings, a11y | L-023 |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 5 | — | L-023 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 8 | a11y | L-023 |
+| 2026-12-11 | H-1219 | builder | opus | FAIL | try 6 | test-fail, runtime | L-023, L-020 |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 9 | test-fail, runtime | L-023, L-020 |
+| 2026-12-11 | H-1219 | builder | opus | PASS | try 7 | — | L-024 |
+| 2026-12-11 | H-1212 | builder | opus | PASS | try 10 | — | L-024, L-023 |

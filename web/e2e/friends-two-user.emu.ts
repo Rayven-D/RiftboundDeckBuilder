@@ -295,7 +295,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await a.locator('[data-list="friends"] li', { hasText: B.name }).getByRole('link', { name: 'View' }).click();
   await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
   await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
-  await expect(a.getByText('Friend · read-only')).toBeVisible();
+  await expect(a.locator('.read-only')).toHaveText('Friend, Read-only');
   await expect(a.getByText(/^As of /)).toBeVisible(); // FRND-069
   const search = a.getByRole('searchbox', { name: 'Search', exact: true });
   await search.fill(HIDE.name);

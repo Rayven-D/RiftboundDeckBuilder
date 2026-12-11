@@ -38,6 +38,7 @@ export {
   formatIsoDate,
   isEditedTournamentCopy,
   sourceLine,
+  sourceLineParts,
   summarizeDeck,
   verdictLabel,
 } from './deck-ownership-view';

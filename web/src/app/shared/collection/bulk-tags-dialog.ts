@@ -154,11 +154,13 @@ let seq = 0;
                     (change)="pickRemove(o.tag.id)"
                   />
                   <span class="option-text">
-                    <span class="chip-label">{{ o.tag.label }}</span>
+                    <span class="chip-label">{{ o.tag.label }}@if (!o.tag.excludeFromDecks) {<span class="visually-hidden sr-zero">, </span>}</span>
                     @if (o.tag.excludeFromDecks) {
-                      <span class="marker"><app-icon name="block" />{{ tagText.excludedMarker }}</span>
+                      <span class="marker"><app-icon name="block" /><span>{{ tagText.excludedMarker }}<span class="visually-hidden sr-zero">, </span></span></span>
                     }
-                    <span class="muted"> · {{ o.on }}</span>
+                    <!-- COLL-027 v0.40 (H-1212, B3): "On 2 of 2 cards" muted at the right; its hidden ", " ends the text
+                         before it, in flow (.sr-zero), so Chrome adds no space before the comma (H-1219). -->
+                    <span class="muted on-count" aria-hidden="true">{{ onText(o.on) }}</span><span class="visually-hidden">{{ o.on }}</span>
                   </span>
                 </label>
               }
@@ -231,10 +233,16 @@ let seq = 0;
     }
     .option-text {
       display: inline-flex;
+      flex: 1;
       flex-wrap: wrap;
       align-items: center;
       gap: 0 var(--space-2);
       min-width: 0;
+    }
+    .on-count {
+      margin-left: auto;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     .combo {
       display: grid;
@@ -444,6 +452,11 @@ export class BulkTagsDialog {
     const k = bulkCount(this.stored(), this.targets, tag.id);
     return { label: tag.label, excluded: tag.excludeFromDecks, k, on: bulkOnLine(k, this.n) };
   });
+
+  /** COLL-027 / AC 85 (H-1212): the visible attribute starts with a capital ("On 2 of 2 cards"). */
+  protected onText(s: string): string {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
 
   protected readonly removeOptions = computed(() =>
     bulkRemoveOptions(this.stored(), this.targets).map((o) => ({ ...o, on: bulkOnOption(o.k, this.n) })),

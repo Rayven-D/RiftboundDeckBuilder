@@ -1,30 +1,32 @@
 // SPEC-019 TRADE-111 (H-834), brief H-830 §4.5: the Trades rows on the Friends page's panel look.
 
 .trade-row .who .name {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
   white-space: normal;
 }
 
-.sep {
-  color: var(--color-text-muted);
+// TRADE-111 v0.1.19 (H-1212): name and chip wrap together; the time keeps the top right.
+.name-group {
+  min-width: 0;
 }
 
-.round,
+.who-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.row-time {
+  flex: none;
+  white-space: nowrap;
+}
+
 time {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-weight: 500;
-}
-
-.closed-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-
-  app-icon {
-    font-size: 18px;
-  }
 }
 
 .summary {

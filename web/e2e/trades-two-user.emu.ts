@@ -459,11 +459,11 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   await expect(a.getByRole('heading', { level: 1 })).toHaveText(`Trade from ${B.name}`);
   // H-912: "Waiting for you" once (the meta line); the bar shows the totals from A's side, at 1440 and 390.
   await expect(a.locator('.trade-meta .status')).toHaveText('Waiting for you');
-  await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1 · You get 1');
+  await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1, You get 1');
   await expect(a.locator('main').getByText('Waiting for you', { exact: true })).toHaveCount(1);
   await shot(a, 'h912-trade-1440-light');
   await a.setViewportSize({ width: 390, height: 844 });
-  await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1 · You get 1');
+  await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1, You get 1');
   await expect(a.locator('main').getByText('Waiting for you', { exact: true })).toHaveCount(1);
   await shot(a, 'h912-trade-390-light');
   await a.setViewportSize({ width: 1440, height: 900 });
@@ -538,9 +538,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   await b.getByRole('link', { name: 'Friends' }).first().click();
   await b.locator('.friends-tab', { hasText: 'Trades' }).click();
   await b.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ }).click();
-  await expect(b.locator('.trade-meta')).toContainText('Counter-offer · round 2');
+  await expect(b.locator('.trade-meta')).toContainText('Counter-offer, Round 2');
   // H-912 for B: the totals from B's side.
-  await expect(b.locator('.trade-bar .totals')).toHaveText('You give 1 · You get 2');
+  await expect(b.locator('.trade-bar .totals')).toHaveText('You give 1, You get 2');
   // H-906: History's rounds with lines show a chevron that turns when open; Enter and Space toggle them.
   const round = b.locator('.rounds details').first();
   const summary = round.locator('summary');

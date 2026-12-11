@@ -237,6 +237,10 @@ html {
   --color-border-dialog: #3a424b;
   --color-text: #e8eaed;
   --color-text-muted: #9ca5af;
+  /* SPEC-005 OWN-170 (b) / Brief No Middle Dot §2 (H-1212): the meta chip fill. It follows --color-text, so this one
+     definition works in both themes (the light tokens override --color-text on the same root element). Muted text on
+     it: dark 5.87 bg, 5.24 surface, 4.58 raised and dialog; light 5.09 bg, 5.45 surface, 4.65 raised. */
+  --color-chip-bg: color-mix(in srgb, var(--color-text) 8%, transparent);
   /* Teal accent (RJ, 2026-11-24). Ratios (WCAG): fill on bg 6.65, on surface 5.82; label
      #042f2e on the fill 5.81; accent text #2dd4bf on bg 8.90, on surface 7.78. */
   --color-accent: #14b8a6;
@@ -782,6 +786,59 @@ h1 {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* SPEC-005 OWN-170 / Brief No Middle Dot B2, B4 (H-1212): a label followed by `app-meta-chip`s, or a line of separate
+ * facts. Layout separates the parts (no glyph). Items wrap whole (a chip never breaks inside) and share the first
+ * baseline; a chip that doesn't fit drops left-aligned under the label. */
+.chip-row {
+  display: block;
+}
+/* Inline flow, not flex: Chrome puts a space before every flex item, so a flex row read "Missing , 11 copies".
+ * The gap is a real space (in `app-meta-chip`, after its hidden comma), so a wrapped chip starts at 0 (H-1219). */
+/* A comma that stays in flow, transparent, so Chrome adds no space before it (same as the chip's lead); its trailing
+ * space is the visual gap and the one real space the screen reader hears. */
+.sr-comma {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  color: transparent;
+  user-select: none;
+  white-space: normal;
+}
+/* Hidden text that follows an aria-hidden chip ("52%" then ", 52 percent"): in flow at zero size, so Chrome adds no space
+ * before its comma. */
+.sr-zero {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  font-size: 0;
+  line-height: 0;
+  white-space: pre;
+}
+.fact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+/* H-1212 (B3): a select option or trigger holding a name and a right-aligned attribute (`.opt-row`, Move dialog)
+ * takes the full width, so the attribute can sit at the right and the default trigger can't run the text together. */
+.mat-mdc-option:has(.opt-row) .mdc-list-item__primary-text {
+  flex: 1;
+  min-width: 0;
+}
+.mat-mdc-select-value-text:has(.opt-row),
+.mat-mdc-select-value-text:has(.opt-row) > mat-select-trigger {
+  display: block;
+}
+/* The right-aligned attribute keeps a gap from the select arrow (Validation H-1212 retry 9: it touched it, 0 px). */
+.mat-mdc-select-value-text:has(.opt-row) {
+  padding-inline-end: var(--space-2);
 }
 
 /* H-788 (R-01): reading pages (What's new, Privacy) keep their text to 44rem, left-aligned to the content edge. */

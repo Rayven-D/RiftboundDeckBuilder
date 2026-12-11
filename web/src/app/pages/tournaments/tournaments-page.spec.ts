@@ -20,7 +20,7 @@ function render(deckControls: boolean): HTMLElement {
 
 describe('TournamentsPage (CAT-080)', () => {
   for (const signedIn of [false, true]) {
-    it(`CAT-080 ${signedIn ? 'signed in' : 'signed out'}: the line "Winning decks will appear here." then the example Top 8 panel, captioned "· example", with its body inert and no tab stop or deck control; no empty-state box`, () => {
+    it(`CAT-080 ${signedIn ? 'signed in' : 'signed out'}: the line "Winning decks will appear here." then the example Top 8 panel, captioned with the "Example" chip, with its body inert and no tab stop or deck control; no empty-state box`, () => {
       const el = render(signedIn);
       expect(text(el.querySelector('h1'))).toBe('Tournaments');
       expect(TOURNAMENTS_EXAMPLE_LINE).toBe('Winning decks will appear here.');
@@ -28,8 +28,11 @@ describe('TournamentsPage (CAT-080)', () => {
       expect(text(line)).toBe(TOURNAMENTS_EXAMPLE_LINE);
       const figure = el.querySelector('figure.panel')!;
       expect(line.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(text(figure.querySelector('.panel-caption'))).toBe('Rift Builder / Tournaments · example');
-      expect(text(figure.querySelector('figcaption .visually-hidden'))).toMatch(/^\. Example: .+\.$/);
+      // CAT-080: the caption's own text is exactly the place and the Example chip (the chip's hidden ", " included).
+      expect(text(figure.querySelector('.panel-caption'))).toBe('Rift Builder / Tournaments, Example');
+      expect(figure.querySelector('.panel-caption .sr-zero')).toBeNull();
+      // The text alternative follows the caption in flow (.sr-zero), so Chrome reads no space before its "." (H-1219).
+      expect(text(figure.querySelector('figcaption > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/);
       expect(figure.querySelector('figcaption')!.closest('[inert]')).toBeNull();
       expect(figure.querySelector('.panel-body')!.hasAttribute('inert')).toBe(true);
       expect(figure.querySelector('.panel-body app-top-eight-panel')).not.toBeNull();

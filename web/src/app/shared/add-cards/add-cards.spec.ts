@@ -76,7 +76,7 @@ function tradeData(): TradePickerData & { added: string[] } {
     name: card.card.name,
     printing: `${card.printings[i].setCode}-${card.printings[i].collectorNumber}`,
     thumb: null,
-    countText: '1 of 1 can be sent',
+    countText: { text: '1 of 1 can be sent', chip: null },
     blocked,
     onTrade: added.filter((k) => k === card.card.cardKey).length,
     full: null,
@@ -388,7 +388,7 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     dialog.open(TradePicker, { data: tradeData() });
     await settle();
     const picker = () => document.querySelector('app-trade-picker')!;
-    const order = () => Array.from(picker().querySelectorAll<HTMLElement>('li.result')).map((li) => text(li.querySelector('.line')).split(' · ')[0]);
+    const order = () => Array.from(picker().querySelectorAll<HTMLElement>('li.result')).map((li) => text(li.querySelector('.line')));
     expect(order()).toEqual(['SFD-020', 'OGN-012', 'OGN-007', 'OGN-007a']);
     const ref = dialog.openDialogs[0];
     (ref.componentInstance as unknown as { sort: { set(v: string): void } }).sort.set('set');

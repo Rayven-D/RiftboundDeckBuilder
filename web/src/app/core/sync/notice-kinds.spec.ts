@@ -90,6 +90,7 @@ describe('H-116 AccountMenu delete failure notice', () => {
             signedIn: () => true,
             online: () => true,
             statusLine: () => '',
+            statusParts: () => ({ line: '', sub: null, chip: null }),
             status: () => ({ kind: 'synced', at: 0, pendingCount: 0 }),
             currentEmail: () => null,
             deletion: () => null,

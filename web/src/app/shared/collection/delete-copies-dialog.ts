@@ -35,7 +35,7 @@ export interface DeleteCopiesResult {
           <span class="label" id="delete-from-label">From</span>
           <select class="select" aria-labelledby="delete-from-label" (change)="pick(+$any($event.target).value)">
             @for (s of data.sources; track $index) {
-              <option [value]="$index" [selected]="$index === index()">{{ s.name }} · {{ copies(s.count) }}</option>
+              <option [value]="$index" [selected]="$index === index()">{{ s.name }} ({{ copies(s.count) }})</option>
             }
           </select>
         </div>

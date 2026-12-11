@@ -8,6 +8,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
+import { pageTitle } from '../../core/page-title';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks';
 import type { LegalityData } from '../../core/legality/types';
 import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
@@ -29,6 +30,7 @@ import {
 } from '../../shared/friends/friend-view';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import { FriendCollection } from './friend-collection';
 import { FriendDeck } from './friend-deck';
@@ -52,6 +54,7 @@ import { FriendWishlist } from './friend-wishlist';
     FriendDecks,
     FriendWishlist,
     Icon,
+    MetaChip,
     MatButton,
     MatIconButton,
     MatMenu,
@@ -139,7 +142,7 @@ export class FriendSpacePage {
       const section = this.section();
       const page =
         section === 'deck' ? (this.deckName() ?? FRIEND_TEXT.decks) : section === 'decks' ? FRIEND_TEXT.decks : section === 'wishlist' ? FRIEND_TEXT.wishlist : FRIEND_TEXT.collection;
-      this.title.setTitle(`${this.name()} · ${page} · Rift Builder`);
+      this.title.setTitle(pageTitle(this.name(), page));
     });
     void this.loadCards();
   }

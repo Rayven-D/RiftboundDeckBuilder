@@ -1,9 +1,12 @@
 import { Component } from '@angular/core';
 import { TopEightPanel } from './top-eight-panel';
+import { MetaChip } from '../../shared/meta-chip';
 
 /** HOME-040 / CAT-080: the panel's caption and the visually hidden sentence that stands in for its inert content. */
 export const TOP_EIGHT_EXAMPLE_TEXT = {
-  caption: 'Rift Builder / Tournaments · example',
+  /** CAT-080 v0.9 / HOME-040 (H-1212): "Rift Builder / Tournaments" with the chip "Example". */
+  caption: 'Rift Builder / Tournaments',
+  chip: 'Example',
   alt: ". Example: an event's Top 8 with placings, players and Legends.",
 } as const;
 
@@ -20,11 +23,11 @@ export const TOP_EIGHT_EXAMPLE_TEXT = {
   // An attribute on a <figure>, so the panel keeps native figure / figcaption semantics (Home's other panels are figures).
   // eslint-disable-next-line @angular-eslint/component-selector
   selector: 'figure[app-top-eight-example]',
-  imports: [TopEightPanel],
+  imports: [TopEightPanel, MetaChip],
   host: { class: 'panel' },
   template: `
     <figcaption class="panel-bar">
-      <span class="panel-caption">{{ text.caption }}</span><span class="visually-hidden">{{ text.alt }}</span>
+      <span class="panel-caption chip-row">{{ text.caption }}<app-meta-chip [text]="text.chip" /></span><span class="visually-hidden sr-zero">{{ text.alt }}</span>
     </figcaption>
     <div class="panel-body" inert>
       <app-top-eight-panel />
@@ -53,7 +56,16 @@ export const TOP_EIGHT_EXAMPLE_TEXT = {
       text-transform: uppercase;
       color: var(--color-accent-text);
     }
-    .visually-hidden {
+    /* The text alternative follows the caption in flow (.sr-zero, H-1219), outside it, in sentence case; the caption
+     * is inline so Chrome reads no space before the alternative's ".". */
+    .panel-bar > .panel-caption {
+      display: inline;
+    }
+    .panel-bar > .sr-zero {
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    .visually-hidden:not(.sr-zero) {
       position: absolute;
       width: 1px;
       height: 1px;

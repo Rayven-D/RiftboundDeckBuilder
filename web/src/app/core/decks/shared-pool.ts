@@ -462,10 +462,11 @@ export function lockLosses(before: SharedPool, after: SharedPool): LockLoss[] {
   }));
 }
 
-/** SHARE-042 shared indicator: "Also in 1 other deck · 1 locked"; null with no other use. (Not displayed since H-663.) */
+/** SHARE-042 shared indicator: "Also in 1 other deck, 1 locked" (plain text, OWN-170 B6); null with no other use.
+ *  (Not displayed since H-663.) */
 export function sharedIndicator(otherUses: readonly CardUse[]): string | null {
   const n = otherUses.length;
   if (n === 0) return null;
   const m = otherUses.filter((u) => u.locked).length;
-  return `Also in ${n} other ${n === 1 ? 'deck' : 'decks'}${m > 0 ? ` · ${m} locked` : ''}`;
+  return `Also in ${n} other ${n === 1 ? 'deck' : 'decks'}${m > 0 ? `, ${m} locked` : ''}`;
 }

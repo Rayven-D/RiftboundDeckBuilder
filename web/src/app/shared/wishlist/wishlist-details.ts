@@ -8,6 +8,7 @@ import { WISH_MAX_WANT } from '../storage/wishlist-entries';
 import type { Folder, UserDeck } from '../storage/records';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
 import { landscapeFor } from '../collection/collection-view';
 import { CardFactsSection } from '../card-facts/card-facts-section';
@@ -15,6 +16,7 @@ import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from '../collection/keywor
 import {
   WISH_PAGE_TEXT,
   entryName,
+  neededRowText,
   ownLead,
   ownRows,
   printingOptions,
@@ -117,7 +119,7 @@ export class WishlistStepper {
  */
 @Component({
   selector: 'app-wishlist-details',
-  imports: [CardArt, Icon, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList],
+  imports: [CardArt, Icon, MetaChip, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList],
   template: `
     @let v = view();
     <div class="art-block">
@@ -165,7 +167,7 @@ export class WishlistStepper {
           <ul class="rows">
             @for (d of v.neededFor; track d.deckId) {
               <li>
-                <a class="row-link" [routerLink]="['/decks', d.deckId]" [attr.aria-label]="d.deckName + ' · needs ' + d.needs" (click)="navigated.emit()">
+                <a class="row-link" [routerLink]="['/decks', d.deckId]" [attr.aria-label]="neededText(d.deckName, d.needs)" (click)="navigated.emit()">
                   <span class="row-name">{{ d.deckName }}</span>
                   <span class="row-end">needs {{ d.needs }}</span>
                   <app-icon name="chevron_right" class="chev" />
@@ -180,7 +182,7 @@ export class WishlistStepper {
 
       <section class="section">
         <!-- WISH-033 (f); H-1056 (12): the lead ("You own 6") is the section heading, so "You own" is not said twice. -->
-        <h3 class="own-lead">{{ lead() }}</h3>
+        <h3 class="own-lead chip-row">{{ lead().text }}@if (lead().chip; as c) {<app-meta-chip [text]="c" />}</h3>
         @if (rows().length > 0) {
           <ul class="rows">
             @for (r of rows(); track r.key) {
@@ -370,6 +372,7 @@ export class WishlistDetails {
   protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
   protected readonly ban = computed(() => wishBanLabel(this.view(), formatIsoDate));
   protected readonly lead = computed(() => ownLead(this.view()));
+  protected readonly neededText = neededRowText;
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));
   protected readonly printingMissing = computed(() => !this.catalog().printings[this.view().entry.printingId]);
   protected readonly options = computed(() => {

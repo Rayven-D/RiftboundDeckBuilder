@@ -9,6 +9,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
+import { pageTitle } from '../../core/page-title';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
@@ -21,6 +22,7 @@ import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import {
   TRADE_TEXT,
@@ -39,6 +41,7 @@ import {
   liveChange,
   myCopyKeys,
   myCountText,
+  type CountParts,
   myCounts,
   friendCountText,
   nothingDisabled,
@@ -76,7 +79,7 @@ interface EditorLine {
   readonly printing: string;
   readonly thumb: string | null;
   readonly max: number;
-  readonly countText: string;
+  readonly countText: CountParts;
   readonly note: { text: string; warning: boolean } | null;
   readonly tag: 'changed' | 'new' | null;
   readonly short: boolean;
@@ -94,7 +97,7 @@ interface EditorLine {
 @Component({
   selector: 'app-trade-editor',
   providers: [TradeCards],
-  imports: [BackLink, CardArt, EmptyState, Icon, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, CardArt, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
   templateUrl: './trade-editor.html',
   styleUrl: './trade-page.scss',
 })
@@ -230,7 +233,7 @@ export class TradeEditorPage {
       }
       untracked(() => this.begin(d, { give: [...d.give], get: [...d.get] }));
     });
-    effect(() => this.title.setTitle(`${this.mode() === 'counter' ? 'Counter-offer' : TRADE_TEXT.newTrade} · Rift Builder`));
+    effect(() => this.title.setTitle(pageTitle(this.mode() === 'counter' ? 'Counter-offer' : TRADE_TEXT.newTrade)));
     // Browser leave (reload, close): the native prompt while there are unsent changes (TRADE-017).
     const beforeUnload = (e: BeforeUnloadEvent) => {
       if (this.dirty()) e.preventDefault();
@@ -400,16 +403,17 @@ export class TradeEditorPage {
     const info = this.cards.info();
     const places = this.cards.places();
     const counter = this.mode() === 'counter';
-    const lineText = (l: TradeLine) => `${l.count} × ${this.cards.name(l.cardKey)} · ${this.cards.printing(l.copyKey)}`;
+    // TRADE-015 / H-1212 (B3): "2 × Ion Arc" with the printing code on a muted second line.
+    const lineText = (l: TradeLine) => `${l.count} × ${this.cards.name(l.cardKey)}`;
     const data: TradeReviewData = {
       title: counter ? TRADE_TEXT.reviewCounterTitle(f) : TRADE_TEXT.reviewTitle(f),
       oneSided: oneSidedSentence('review', offer.emptySide, true, this.sync.username() ?? '', f, copiesOf(offer.sending) || copiesOf(offer.receiving)),
       give: offer.sending.map((l) => {
         const decks = takeSources(places?.byCard[l.cardKey]?.rows ?? [], l.copyKey, l.count, info).filter((s) => s.place.kind === 'deck');
         const names = decks.map((s) => (s.place.kind === 'deck' ? (info.decks[s.place.deckId]?.name ?? '') : ''));
-        return { text: lineText(l), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
+        return { text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
       }),
-      get: offer.receiving.map((l) => ({ text: lineText(l), deckNote: null })),
+      get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: null })),
       giveCount: copiesOf(offer.sending),
       getCount: copiesOf(offer.receiving),
       giveEmpty: TRADE_TEXT.youGiveNothing,

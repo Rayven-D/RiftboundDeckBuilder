@@ -116,8 +116,9 @@ describe('App', () => {
     badge.trades.set(1);
     await fixture.whenStable();
     expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('3');
-    expect(friends().querySelector('.nav-label')?.textContent).toBe('Friends');
-    expect(friends().querySelector('.visually-hidden')?.textContent).toBe(', 3 waiting for you');
+    expect(friends().querySelector('.nav-label')?.firstChild?.textContent).toBe('Friends');
+    // In flow, right after the label (.sr-zero), so Chrome reads no space before the comma (H-1219).
+    expect(friends().querySelector('.nav-label > .visually-hidden.sr-zero')?.textContent).toBe(', 3 waiting for you');
     badge.requests.set(11);
     await fixture.whenStable();
     expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('9+');
@@ -423,5 +424,27 @@ describe('App skip link', () => {
     // (href="#main" resolving to "/#main" under <base href="/">) is that the click is cancelled.
     expect(click.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(el.querySelector('main'));
+  });
+});
+
+describe('SPEC-005 OWN-170 (a) breadcrumbs read the piped title (H-1212)', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [App], providers: [provideRouter(routes), NO_FIREBASE] }).compileComponents();
+  });
+
+  it('OWN-170 (a): a deck page titled "Kennen Tempo | Rift Builder" reads "Home › Decks › Kennen Tempo"', async () => {
+    const fixture = TestBed.createComponent(App);
+    const el = fixture.nativeElement as HTMLElement;
+    await TestBed.inject(Router).navigateByUrl('/decks/some-deck');
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      await fixture.whenStable();
+    }
+    document.title = 'Kennen Tempo | Rift Builder';
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const crumbs = Array.from(el.querySelectorAll('nav.breadcrumbs li')).map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(crumbs).toEqual(['Home', 'Decks', 'Kennen Tempo']);
+    expect(el.querySelector('nav.breadcrumbs')!.textContent).not.toMatch(/[·|]/);
   });
 });

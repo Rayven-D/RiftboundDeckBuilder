@@ -88,7 +88,8 @@
         @let r = openRow();
         <aside class="panel" aria-labelledby="open-version-title">
           @if (r) {
-            <h2 class="panel-title" id="open-version-title">{{ text.version(r.n) }}@if (r.current) { · {{ text.current }} }</h2>
+            <!-- HOME-023 / H-1212: "Version 3" with the chip "Current". -->
+            <h2 class="panel-title chip-row" id="open-version-title">{{ text.version(r.n) }}@if (r.current) {<app-meta-chip [text]="text.current" />}</h2>
             <p class="when">{{ when(r) }}</p>
             @if (openZones(); as z) {
               <app-version-cards class="panel-cards" [zones]="z" [imageOf]="imageOf()" />

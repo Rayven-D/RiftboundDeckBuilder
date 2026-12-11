@@ -215,10 +215,9 @@ export function computeDeckOwnership(
         allocated: tile.allocated,
         fill: tile.fill,
         state: tile.state,
-        // OWN-033: a card split across zones adds the card total.
-        label: ci.split
-          ? `${tile.label} · ${ci.allocated} of ${ci.required} in this deck`
-          : tile.label,
+        // OWN-033 v0.42: a card split across zones adds the card total, as its own field (a second line).
+        label: tile.label,
+        labelTotal: ci.split ? `${ci.allocated} of ${ci.required} in this deck` : null,
         sharedLabel: ci.sharedLabel,
         cardRequired: ci.required,
         ownedForDecks: av.ownedForDecks,
@@ -415,6 +414,8 @@ export function summarizeDeck(
     deckId: deck.id,
     name: deck.name,
     sourceLine: sourceLine(deck),
+    sourceTitle: sourceLineParts(deck).title,
+    sourceDates: sourceLineParts(deck).dates,
     legalityVerdict: verdict,
     legalityLabel,
     legalityShown: deck.format !== '2v2',
@@ -468,12 +469,22 @@ export function isEditedTournamentCopy(deck: Pick<UserDeck, 'source' | 'cardsEdi
   return deck.source.kind === 'tournament' && typeof deck.cardsEditedAt === 'string' && deck.cardsEditedAt !== '';
 }
 
-export function sourceLine(deck: UserDeck): string {
+/**
+ * OWN-003 v0.42 (H-1212, idea B): the source line's two parts, the title ("1st, Riftbound Regional Championship:
+ * Europe") and, for a tournament deck, the dates on a muted second line ("Nov 6, 2026 – Nov 8, 2026"); null otherwise.
+ */
+export function sourceLineParts(deck: UserDeck): { title: string; dates: string | null } {
   const s = deck.source;
   if (s.kind === 'tournament') {
     const start = formatIsoDate(s.eventStartDate);
     const end = formatIsoDate(s.eventEndDate);
-    return `${s.placingLabel}, ${s.eventName} · ${start === end ? start : `${start} – ${end}`}`;
+    return { title: `${s.placingLabel}, ${s.eventName}`, dates: start === end ? start : `${start} – ${end}` };
   }
-  return s.text || s.url || 'Imported';
+  return { title: s.text || s.url || 'Imported', dates: null };
+}
+
+/** OWN-003 as plain text (tooltips, dialogs; OWN-170 B6): the two parts joined by a comma. */
+export function sourceLine(deck: UserDeck): string {
+  const p = sourceLineParts(deck);
+  return p.dates ? `${p.title}, ${p.dates}` : p.title;
 }

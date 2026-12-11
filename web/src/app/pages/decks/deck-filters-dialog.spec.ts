@@ -43,12 +43,14 @@ describe('DeckFiltersDialog (phone, OWN-105 (a))', () => {
   it('H-468 (7) / OWN-102: the Ownership options show their deck counts, heard as "Ready to build, 1 deck"', () => {
     const { ownLabels } = render();
     const labels = ownLabels();
-    expect(labels.map((l) => text(l.querySelector('.n')))).toEqual([', 3 decks', ', 1 deck', ', 1 deck', ', 1 deck']);
+    expect(labels.map((l) => text(l.querySelector('.n')))).toEqual(['3 decks', '1 deck', '1 deck', '1 deck']);
+    // The hidden ", " ends the option text, in flow (.sr-zero), so Chrome reads no space before it (H-1219).
+    expect(labels.map((l) => text(l.querySelector('span:has(> .sr-zero)')))).toEqual(['All,', 'Ready to build,', 'Partly available,', 'None available,']);
     // Visible: the label then the number (the comma and "deck(s)" are for screen readers only).
     const visible = (l: Element) => {
       const c = l.cloneNode(true) as Element;
       c.querySelectorAll('.visually-hidden').forEach((n) => n.remove());
-      return text(c);
+      return Array.from(c.querySelectorAll(':scope > span')).map(text).join(' '); // the label and the count are flex items
     };
     expect(labels.map(visible)).toEqual(['All 3', 'Ready to build 1', 'Partly available 1', 'None available 1']);
   });
@@ -59,6 +61,6 @@ describe('DeckFiltersDialog (phone, OWN-105 (a))', () => {
     locked.checked = true;
     locked.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(ownLabels().map((l) => text(l.querySelector('.n')))).toEqual([', 1 deck', ', 0 decks', ', 1 deck', ', 0 decks']);
+    expect(ownLabels().map((l) => text(l.querySelector('.n')))).toEqual(['1 deck', '0 decks', '1 deck', '0 decks']);
   });
 });

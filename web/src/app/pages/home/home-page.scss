@@ -6,7 +6,17 @@
   --band-space: clamp(2.5rem, 1.5rem + 4vh, 5rem);
 }
 
-.visually-hidden {
+/* H-1219: the panel text alternative follows the caption in flow (.sr-zero), outside it, so the caption reads
+ * exactly "<place>, Example" (CAT-080). The caption is inline (not the block .chip-row) so Chrome reads no space before
+ * the alternative's ".". The alternative is in sentence case. */
+.panel-bar > .panel-caption {
+  display: inline;
+}
+.panel-bar > .sr-zero {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.visually-hidden:not(.sr-zero) {
   position: absolute;
   width: 1px;
   height: 1px;

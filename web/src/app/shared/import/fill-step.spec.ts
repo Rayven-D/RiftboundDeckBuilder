@@ -7,6 +7,7 @@ import { ION, ION_CATALOG, MAIN_BINDER, NO_LOCKS, NO_TAGS, ionFolders, ownedIon 
 import { ImportCommitter, resolveCollectionImport } from './collection-commit';
 import { FILL_TEXT, type FillAnswer, type FillStep, fillSentence, fillStep, sameFillPlan } from './fill-step';
 import { ImportDialog } from './import-dialog';
+import { spokenText } from '../spoken-text';
 
 /** H-960: SPEC-003 IMP-081 "Fill your decks?" step: its view (`fillStep`) and the step inside the import dialog. */
 
@@ -30,11 +31,11 @@ const ac52: ImportFillPlan = {
 };
 
 describe('H-960 SPEC-003 IMP-081 fill step view', () => {
-  it('IMP-081 AC 52 (b): one group per deck in plan order, rows "<card> · <n> · from <place>", and the total', () => {
+  it('IMP-081 AC 52 (b): one group per deck in plan order, rows "<card>", "<n>" at the right and "From <place>" (v0.30, no "·"), and the total', () => {
     const step = fillStep(input(), ac52, 'add')!;
-    expect(step.groups.map((g) => [g.deckName, g.rows.map((r) => r.card + r.rest)])).toEqual([
-      ['Jinx Aggro', ['Ion Arc · 2 · from Card Inbox']],
-      ['Kennen Tempo', ['Ion Arc · 1 · from Card Inbox']],
+    expect(step.groups.map((g) => [g.deckName, g.rows.map((r) => `${r.card} | ${r.count} | ${r.from}`)])).toEqual([
+      ['Jinx Aggro', ['Ion Arc | 2 | From Card Inbox']],
+      ['Kennen Tempo', ['Ion Arc | 1 | From Card Inbox']],
     ]);
     expect(step.total).toBe('3 copies into 2 decks.');
   });
@@ -55,7 +56,7 @@ describe('H-960 SPEC-003 IMP-081 fill step view', () => {
       ],
     };
     const step = fillStep(input(), plan, 'replace')!;
-    expect(step.groups[0].rows.map((r) => r.card + r.rest)).toEqual(['Ion Arc · 2 · from Card Inbox and Main binder']);
+    expect(step.groups[0].rows.map((r) => `${r.card} | ${r.count} | ${r.from}`)).toEqual(['Ion Arc | 2 | From Card Inbox and Main binder']);
     expect(step.total).toBe('2 copies into 1 deck.');
     expect(FILL_TEXT.fill[step.mode]).toBe('Replace and fill decks');
     expect(FILL_TEXT.skip[step.mode]).toBe('Replace without filling');
@@ -146,9 +147,9 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     const list = el(f).querySelector('ul.fill-decks')!;
     expect(list.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(Array.from(list.querySelectorAll('h4')).map((h) => h.textContent!.trim())).toEqual(['Jinx Aggro', 'Kennen Tempo']);
-    expect(Array.from(list.querySelectorAll('.fill-rows li')).map((li) => li.textContent!.trim())).toEqual([
-      'Ion Arc · 2 · from Card Inbox',
-      'Ion Arc · 1 · from Card Inbox',
+    expect(Array.from(list.querySelectorAll('.fill-rows li')).map((li) => spokenText(li))).toEqual([
+      'Ion Arc, 2, from Card Inbox',
+      'Ion Arc, 1, from Card Inbox',
     ]);
     expect(buttons(f).map((b) => b.textContent!.trim())).toEqual(['Back', 'Cancel', 'Add without filling', 'Add and fill decks']);
     expect(el(f).querySelector('.fill-changed')).toBeNull();
@@ -261,15 +262,15 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     await toFillStep(f);
     expect(buttons(f).map((b) => b.textContent!.trim())).toEqual(['Back', 'Cancel', 'Replace without filling', 'Replace and fill decks']);
   });
-  it('H-985 / Brief H-959 §3: the card name in each fill-step row renders at font-weight 500; the row text still reads "<card> · <n> · from <place>"', async () => {
+  it('H-985 / Brief H-959 §3: the card name in each fill-step row renders at font-weight 500; the row text reads "<card>, <n>, From <place>"', async () => {
     const { f } = open(async () => 'written');
     document.body.appendChild(el(f));
     await toFillStep(f);
     const rows = Array.from(el(f).querySelectorAll<HTMLElement>('.fill-rows li'));
-    expect(rows.map((li) => li.textContent!.trim())).toEqual(['Ion Arc · 2 · from Card Inbox', 'Ion Arc · 1 · from Card Inbox']);
+    expect(rows.map((li) => spokenText(li))).toEqual(['Ion Arc, 2, from Card Inbox', 'Ion Arc, 1, from Card Inbox']);
     for (const li of rows) {
       const name = li.querySelector<HTMLElement>('.fill-card')!;
-      expect(name.textContent).toBe('Ion Arc');
+      expect(name.firstChild!.textContent).toBe('Ion Arc'); // then the in-flow hidden ", " (H-1219)
       expect(name.getAttribute('aria-hidden')).toBeNull();
       expect(getComputedStyle(name).fontWeight).toBe('500');
     }

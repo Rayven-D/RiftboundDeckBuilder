@@ -27,7 +27,8 @@ function detail(card: PlayableCard): CardDetail {
   return {
     tile: { standIn: false, thumbnailUrl: null, fullUrl: null },
     card: { name: card.name, card },
-    printingLine: `${card.printingIds[0]} · 1 copy`,
+    printingLabel: card.printingIds[0],
+    printingCount: '1 copy',
     excludedLine: null,
     details: null,
     ownedHeading: null,

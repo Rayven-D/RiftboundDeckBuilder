@@ -166,14 +166,14 @@ export function sourceParts(deck: UserDeck): { pilot: string | null; sourceUrl: 
 // ---------------------------------------------------------------- sections (OWN-011, OWN-110)
 
 /**
- * OWN-011: "Main Deck · 39 cards · 12 available" (the part after the label); "· 39 cards" while unavailable. An empty
- * section reads "· 0 cards", with no "· 0 available" (H-466).
+ * OWN-011 v0.42 (H-1212, idea B): the chips after a section label, "Main Deck" [39 cards] [12 available]; only
+ * [39 cards] while unavailable. An empty section has [0 cards], with no "0 available" (H-466).
  */
-export function sectionCounts(section: ZoneSection, view: DeckOwnershipView): string {
+export function sectionCounts(section: ZoneSection, view: DeckOwnershipView): string[] {
   const n = section.required;
   const cards = `${n} ${n === 1 ? 'card' : 'cards'}`;
-  if (!view.ownershipAvailable || n === 0) return `· ${cards}`;
-  return `· ${cards} · ${section.allocated} ${isLocked(view) ? 'locked in' : 'available'}`;
+  if (!view.ownershipAvailable || n === 0) return [cards];
+  return [cards, `${section.allocated} ${isLocked(view) ? 'locked in' : 'available'}`];
 }
 
 /**
@@ -218,10 +218,9 @@ export function neighbourId(view: DeckOwnershipView, id: string, step: -1 | 1): 
   return next ? cardId(next) : null;
 }
 
-/** OWN-033 v0.9: the count part and the optional deck-total part of a tile label. */
-export function labelParts(label: string): { count: string; total: string | null } {
-  const i = label.indexOf(' · ');
-  return i < 0 ? { count: label, total: null } : { count: label.slice(0, i), total: label.slice(i + 3) };
+/** OWN-033 v0.42 (H-1212, B5): the count line and the optional deck-total line of a tile label (separate fields). */
+export function labelParts(card: Pick<OwnershipCard, 'label' | 'labelTotal'>): { count: string; total: string | null } {
+  return { count: card.label, total: card.labelTotal ?? null };
 }
 
 /**
@@ -229,8 +228,8 @@ export function labelParts(label: string): { count: string; total: string | null
  * ("2 of 3 available" → "2 of 3", "1 of 1 locked in" → "1 of 1"); the full label stays in the accessible name.
  */
 export function shortCount(label: string): string {
-  const m = /^\d[\d,]* of \d[\d,]*/.exec(labelParts(label).count);
-  return m ? m[0] : labelParts(label).count;
+  const m = /^\d[\d,]* of \d[\d,]*/.exec(label);
+  return m ? m[0] : label;
 }
 
 /**
@@ -265,6 +264,7 @@ export function cardAccessibleName(card: OwnershipCard): string {
   const parts = [card.name, ZONE_LABEL[card.zone]];
   if (card.flags.includes('unknown-card')) parts.push('card no longer in the card data');
   if (card.label) parts.push(card.label);
+  if (card.label && card.labelTotal) parts.push(card.labelTotal);
   if (card.nameLocked) parts.push(NAME_LOCKED_LABEL);
   const ban = banText(card.banStatus);
   if (ban) parts.push(lowerFirst(ban));
@@ -276,16 +276,15 @@ function lowerFirst(s: string): string {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
-/** OWN-042: "Main Deck 2 of 2 · Sideboard 0 of 1" when the card is in more than one zone; else null. */
-export function allocationLine(card: OwnershipCard): string | null {
+/** OWN-042 v0.42 (H-1212, B5): one line per zone, "Main Deck 2 of 2", "Sideboard 0 of 1", when the card is in more
+ *  than one zone; else []. */
+export function allocationLines(card: OwnershipCard): string[] {
   const zones = ZONE_ORDER.filter((z) => card.allocationByZone[z]);
-  if (zones.length < 2) return null;
-  return zones
-    .map((z) => {
-      const a = card.allocationByZone[z]!;
-      return `${ZONE_LABEL[z]} ${a.allocated} of ${a.required}`;
-    })
-    .join(' · ');
+  if (zones.length < 2) return [];
+  return zones.map((z) => {
+    const a = card.allocationByZone[z]!;
+    return `${ZONE_LABEL[z]} ${a.allocated} of ${a.required}`;
+  });
 }
 
 /** SHARE-094 (b) proposal wording: the accessible name of a locked name's tile / row lock icon. */
@@ -304,14 +303,19 @@ export function breakdownLines(card: OwnershipCard): string[] {
   return lines;
 }
 
-/** OWN-041: one printing row, e.g. "OGN-012 Foil ×1 · Collector", "Printing not specified ×2". */
+/** OWN-041 v0.42 (H-1212): one printing row, e.g. "OGN-012 Foil ×1", "Printing not specified ×2"; its tags are chips
+ *  (`printingRowTags`). */
 export function printingRowText(row: OwnedPrintingRow): string {
   let head: string;
   if (row.kind === 'unassigned') head = 'Printing not specified';
   else if (row.kind === 'missing-printing') head = `Printing no longer found (${row.printingCode ?? row.printingId ?? '?'})`;
   else head = [row.printingCode ?? row.printingId ?? 'Unknown printing', row.variantLabel].filter(Boolean).join(' ');
-  const tags = row.excludedByTagNames.length ? ` · ${row.excludedByTagNames.join(', ')}` : '';
-  return `${head} ×${row.count}${tags}`;
+  return `${head} ×${row.count}`;
+}
+
+/** OWN-041 v0.42: the excluding tags of a printing row, one chip each ("OGN-012 Foil ×1" [Collector]). */
+export function printingRowTags(row: OwnedPrintingRow): readonly string[] {
+  return row.excludedByTagNames;
 }
 
 /** Decks Components §12: the accessible name of a printing row's Collection link. */
@@ -325,9 +329,16 @@ export function printingRowLabel(row: OwnedPrintingRow): string {
   return `Show in Collection: ${head}, ${row.count} ${row.count === 1 ? 'copy' : 'copies'}`;
 }
 
-/** SHARE-043: "Jinx Aggro · needs 2 · Locked, holds 2" / "Draven Midrange · needs 3 · Not locked". */
+/** SHARE-043 v0.42 (H-1212, B3 + B2): the deck name, a muted second line "Needs 2" and a status chip
+ *  [Locked, holds 2] / [Not locked]. */
+export function otherUseParts(use: CardUse): { name: string; need: string; status: string } {
+  return { name: use.deckName, need: `Needs ${use.need}`, status: use.locked ? `Locked, holds ${use.hold}` : 'Not locked' };
+}
+
+/** SHARE-043 as plain text (OWN-170 B6): "Jinx Aggro, needs 2, locked, holds 2" / "Draven Midrange, needs 3, not locked". */
 export function otherUseText(use: CardUse): string {
-  return `${use.deckName} · needs ${use.need} · ${use.locked ? `Locked, holds ${use.hold}` : 'Not locked'}`;
+  const p = otherUseParts(use);
+  return `${p.name}, ${lowerFirst(p.need)}, ${lowerFirst(p.status)}`;
 }
 
 /** OWN-126 (H-713, today's model): the other decks holding copies of the card are the locked ones (SHARE-043's Y =
@@ -336,8 +347,19 @@ export function otherUseText(use: CardUse): string {
  *  spec's; "excluded from decks" is the spec's too. */
 export interface NotAvailableView {
   heading: string | null;
-  rows: { deckId: string | null; text: string; locked: boolean }[];
+  rows: NotAvailableRow[];
   excluded: string | null;
+}
+
+/** OWN-126 v0.42 (H-1212, B3): a deck (link) or folder row, the name left and the attribute ("Holds 2", "1 copy") muted
+ *  at the right; a folder adds the muted second line "Not used for decks". */
+export interface NotAvailableRow {
+  /** A deck row links to the deck; a folder row is plain text. */
+  deckId: string | null;
+  name: string;
+  attr: string;
+  note?: string | null;
+  locked: boolean;
 }
 export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
   const u = card.lockedByOthers;
@@ -345,7 +367,7 @@ export function notAvailableView(card: OwnershipCard): NotAvailableView | null {
   if (u <= 0 && e <= 0) return null;
   return {
     heading: u > 0 ? `${u} owned but not available` : null,
-    rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, text: `${x.deckName} · holds ${x.hold}`, locked: true })),
+    rows: card.otherUses.filter((x) => x.locked && x.hold > 0).map((x) => ({ deckId: x.deckId, name: x.deckName, attr: `Holds ${x.hold}`, locked: true })),
     excluded: e > 0 ? `${e} excluded from decks` : null,
   };
 }

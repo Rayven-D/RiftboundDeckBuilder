@@ -256,7 +256,7 @@ export class DeckCardTile {
   /** OWN-115: no chip or split line while ownership is unavailable (label ''). */
   protected readonly parts = computed(() => {
     const label = this.card().label;
-    return label ? { ...labelParts(label), short: shortCount(label) } : null;
+    return label ? { ...labelParts(this.card()), short: shortCount(label) } : null;
   });
   /** OWN-015 (v0.9): unknown ban status has no label on the face; the page notice covers it. */
   protected readonly ban = computed(() => {

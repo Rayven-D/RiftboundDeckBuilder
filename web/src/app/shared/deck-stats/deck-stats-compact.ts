@@ -5,6 +5,7 @@ import { barLevelLabel, segmentLine, statsSummary, STATS_TEXT, type DeckStats } 
 import { DialogShell } from '../dialog/dialog-shell';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { DeckStatsSection } from './deck-stats';
 import { barHeightPercent, categoryFill } from './deck-stats-view';
 
@@ -16,7 +17,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-deck-stats-compact',
-  imports: [Icon],
+  imports: [Icon, MetaChip],
   templateUrl: './deck-stats-compact.html',
   styleUrl: './deck-stats-compact.scss',
 })

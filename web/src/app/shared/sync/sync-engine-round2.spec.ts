@@ -5,6 +5,7 @@
 import { FakeFirestore } from './testing/fakes';
 import { Device, T0 } from './testing/device';
 import { MESSAGES } from './sync-engine';
+import { statusParts } from './status-text';
 
 async function signIn(d: Device, uid = 'uA'): Promise<void> {
   d.auth.nextSignIn = uid;
@@ -137,6 +138,23 @@ describe('SyncEngine round 2 (SPEC-010)', () => {
       await d.advance(61_000);
       expect(d.engine.pendingCount()).toBe(0);
       expect(db.get('users/uA/state/collection').cards['hextech ray'].q).toBe(4);
+    });
+  });
+
+  describe('SPEC-010 AC 41 unconfirmed write (idea B)', () => {
+    it('SPEC-010 AC 41 / SYNC-042 / SYNC-084: an unacknowledged write after 20 s reads "Synced" with the time on its second line and the chip "1 change not synced yet", not Error; about 60 s later it is pulled and the chip goes', async () => {
+      const d = new Device(db);
+      await signIn(d);
+      d.remote.failRules.push({ ref: 'collection', code: 'unconfirmed', once: true });
+      await d.setCard('hextech ray', 4);
+      await d.advance(21_000);
+      expect(d.status.kind).toBe('synced');
+      const p = statusParts(d.status, () => '12:00 PM');
+      expect(p).toEqual({ line: 'Synced', sub: '12:00 PM', chip: '1 change not synced yet' });
+      expect(JSON.stringify(p)).not.toContain('·');
+      await d.advance(61_000);
+      expect(d.engine.pendingCount()).toBe(0);
+      expect(statusParts(d.status, () => '12:00 PM').chip).toBeNull();
     });
   });
 

@@ -20,12 +20,12 @@ const notice = () => read(NOTICE_PATH);
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
 /** SYNC-174 (c): the shipped notice keeps "Effective 2026-11-25"; "Last updated" is the 2026-12-10 release date. */
 const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
-const SHIPPED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-10';
+const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-10/;
 /** The notice text with both release-day markers, as it was before a release step. */
 const unreleased = () => {
   const text = notice();
-  expect(text).toContain(SHIPPED_LINE);
-  return text.replace(SHIPPED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`);
+  expect(text).toMatch(SHIPPED_LINE);
+  return text.replace(SHIPPED_LINE, `Effective ${DATE_MARKER}\n\nLast updated ${DATE_MARKER}`);
 };
 
 describe('SPEC-010 SYNC-101 check 1: no RJ or builder blank in the notice text (every build)', () => {
@@ -83,7 +83,7 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
   });
 
   it('SYNC-174 (c) / SYNC-101 / AC 66 (H-891) the shipped notice is released: effective 2026-11-25, last updated 2026-12-10, no marker, and check 2 passes; the friends marker put back fails it', () => {
-    expect(notice()).toContain(SHIPPED_LINE);
+    expect(notice()).toMatch(SHIPPED_LINE);
     expect(notice()).not.toContain(RELEASE_MARKER);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: true });
     expect(checkPrivacyRelease(notice().replace('Last updated 2026-12-10', `Last updated ${FRIENDS_MARKER}`))).toEqual({

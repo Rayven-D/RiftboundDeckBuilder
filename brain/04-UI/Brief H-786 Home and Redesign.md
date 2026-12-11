@@ -9,7 +9,7 @@ owner: ui-engineer
 ---
 # Brief H-786: Home and Redesign
 
-Build brief for three `builder` items from [[UI Redesign Review 2026-12-01]] (RJ's picks block) and the specs written from it: [[Home Page]] SPEC-017 0.1, [[Your Decks Ownership View]] SPEC-005 0.30.1 (OWN-156…159), [[Deck Import]] SPEC-006 0.26.1 (DECK-001, DECK-146, DECK-147), [[My Collection]] SPEC-007 0.23.1 (COLL-121…123), [[Tournament Deck Catalog]] SPEC-004 0.8 (CAT-080), [[Accounts and Sync]] SPEC-010 0.25 (SYNC-150). Law: [[Design Direction]], [[Dialog Conventions]].
+Build brief for three `builder` items from [[UI Redesign Review 2026-12-01]] (RJ's picks block) and the specs written from it: [[Home Page]] SPEC-017 0.1, [[Your Decks Ownership View]] SPEC-005 0.30.1 (OWN-156…159), [[Deck Import]] SPEC-006 0.26.1 (DECK-001, DECK-146, DECK-147), [[My Collection]] SPEC-007 0.23.1 (COLL-121…123), [[Tournament Deck Catalog]] SPEC-004 0.9 (CAT-080; 0.9, H-1211: the caption's chip), [[Accounts and Sync]] SPEC-010 0.25 (SYNC-150). Law: [[Design Direction]], [[Dialog Conventions]].
 
 > **Specs win over this brief.** Where a spec says it, this brief only adds sizes, tokens and layout.
 > **RJ decided (2026-12-01, chat), only these words:** the Home showcase "deck building, deck distribution stats, folders in the collections and more", "move the tournament stuff to the bottom"; the whole top 10 of the review; R-42 "Same showcase for all"; R-03 "3-across compact grid", "Yes, everywhere"; R-11 "Yes, one Add deck", "One button with a menu"; R-02 "Keep ⋮ on the name row"; R-53 "full color with Indeck ribbon or badge"; R-27 "yes"; R-32 "yes - keep it to the username"; R-08 "headline font".

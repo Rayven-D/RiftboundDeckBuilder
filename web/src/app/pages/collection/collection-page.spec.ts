@@ -2,6 +2,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Location } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { NavigationStart, Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
@@ -20,6 +21,7 @@ import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { spokenText } from '../../shared/spoken-text';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -367,7 +369,7 @@ describe('CollectionPage (H-086)', () => {
     await settle(h);
     const dialog = document.querySelector('mat-dialog-container')!;
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe(name);
-    expect(dialog.querySelector('.printing')?.textContent).toMatch(/· \d+ cop(y|ies)$/);
+    expect(dialog.querySelector('.printing')?.textContent).toMatch(/^\S+, \d+ cop(y|ies)$/); // COLL-103 (c) v0.40: the label, then the copies chip (read ", 1 copy")
     expect(dialog.textContent).toContain('Decks that need this card');
     expect(dialog.textContent).not.toContain('Could fit in');
     dialog
@@ -904,6 +906,21 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     }
   }
 
+  it('SPEC-007 AC 56 / COLL-118 (e) (idea B): selecting a tile in Master shows "1 card selected" with a copies chip (read "1 card selected, 3 copies"), two tiles "2 cards selected", no dot', async () => {
+    const h = await setup('/collection');
+    await startSelecting(h, 1);
+    const count = el(h).querySelector('.selection-count')!;
+    expect(count.firstChild!.textContent!.trim()).toBe('1 card selected');
+    expect(count.querySelector('app-meta-chip .t')!.textContent!.trim()).toMatch(/^[0-9]+ cop(y|ies)$/);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected, [0-9]+ cop(y|ies)$/);
+    expect(el(h).querySelector('.selection-bar')!.textContent).not.toContain('·');
+    selectButton(h)!.click(); // Done
+    await settle(h);
+    await startSelecting(h, 2);
+    expect(el(h).querySelector('.selection-count')!.firstChild!.textContent!.trim()).toBe('2 cards selected');
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected, [0-9]+ cop(y|ies)$/);
+  });
+
   it('COLL-118 (a) / (b): Select turns tiles into checkboxes; a press toggles one; Done leaves Select mode and clears it', async () => {
     const h = await setup('/collection?in=none');
     expect(selectButton(h)!.textContent?.trim()).toBe('Select');
@@ -913,7 +930,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect([first.getAttribute('role'), first.getAttribute('aria-checked'), second.getAttribute('aria-checked')]).toEqual(['checkbox', 'true', 'false']);
     expect(first.getAttribute('aria-label')).toMatch(/^Select /);
     expect(el(h).querySelector('app-page-fab')).toBeNull(); // the floating button steps aside for the bar
-    expect(text(h, '.selection-count')).toMatch(/^1 card selected · \d+ cop(y|ies)$/);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected, \d+ cop(y|ies)$/); // COLL-118 (e) v0.40: the copies chip
     expect(document.querySelector('mat-dialog-container')).toBeNull(); // no card dialog in Select mode
     selectButton(h)!.click();
     await settle(h);
@@ -936,7 +953,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       const b = barButton(h, label)!;
       expect([label, b.getAttribute('aria-disabled'), b.getAttribute('title')]).toEqual([label, 'true', 'Select at least one card.']);
     }
-    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies');
+    expect(text(h, '.selection-count')).toBe('0 cards selected, 0 copies');
   });
 
   it('RJ 2026-12-10: in Master collection Hide, Move to… and Remove from collection all work; a card only in locked decks says why not', async () => {
@@ -963,7 +980,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const total = async () => Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     const before = await total();
     await startSelecting(h, 6); // some sample cards sit only in the locked decks: six tiles always include a free copy
-    const copies = Number(/· (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
+    const copies = Number(/, (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
     barButton(h, 'Remove from collection')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
@@ -1000,7 +1017,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const h = await setup('/collection?in=none');
     const before = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     await startSelecting(h, 1);
-    const copies = Number(/· (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
+    const copies = Number(/, (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
     barButton(h, 'Remove from collection')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
@@ -1068,7 +1085,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     selectButton(h)!.click();
     await settle(h);
-    expect(text(h, '.selection-count')).toBe('0 cards selected · 0 copies'); // the old selection is gone
+    expect(text(h, '.selection-count')).toBe('0 cards selected, 0 copies'); // the old selection is gone
 
     tiles(h)[0].click();
     await settle(h);
@@ -1207,6 +1224,18 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
   });
 
+  it('SPEC-007 COLL-113 (H-1211, idea B): a folder tab reads "Main binder | Collection | Rift Builder", Master reads "Collection | Rift Builder", and the count line has chips, no dot', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    expect(TestBed.inject(Title).getTitle()).toBe('Main binder | Collection | Rift Builder');
+    const line = el(h).querySelector('#count-line')!;
+    expect(Array.from(line.querySelectorAll('app-meta-chip .t')).map((c) => c.textContent?.trim())).toContain('Used for decks');
+    expect(line.textContent).not.toContain('·');
+    expect(document.title).not.toContain('·');
+    await h.navigateByUrl('/collection');
+    await settle(h);
+    expect(TestBed.inject(Title).getTitle()).toBe('Collection | Rift Builder');
+  });
+
   it('FRND-045 (b) (H-833): deleting a hidden folder tombstones its entry; the folder Undo restores the folder and hides it again', async () => {
     const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
     await stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: {}, hiddenFolders: { [MAIN_BINDER]: { h: true, t: Date.now() - 1000 } }, hiddenCards: {} });
@@ -1239,7 +1268,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect((await stores.sharing.load())!.hiddenFolders[MAIN_BINDER]).toMatchObject({ h: true });
     expect(snackText()).toBe('Hidden from friends.');
     expect(el(h).textContent).toContain('Hidden from friends');
-    expect(Array.from(el(h).querySelectorAll('.deck-status')).map((e) => e.textContent?.trim())).toContain('Hidden from friends');
+    expect(Array.from(el(h).querySelectorAll('.deck-status')).map((e) => e.querySelector('.t')?.textContent?.trim())).toContain('Hidden from friends');
     document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
     await settle(h, 10);
     expect((await stores.sharing.load())!.hiddenFolders).toEqual({});
@@ -1277,11 +1306,11 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     }
   });
 
-  it('COLL-118 (e) phone: the count reads "<n> selected · <c> copies"; Hide and Remove are 44 px icon buttons with names', async () => {
+  it('COLL-118 (e) phone: the count reads "<n> selected" with the "<c> copies" chip; Hide and Remove are 44 px icon buttons with names', async () => {
     const h = await setup('/collection?in=none', { phone: true });
     expect(selectButton(h)!.getAttribute('aria-label')).toBe('Select cards');
     await startSelecting(h, 1);
-    expect(text(h, '.selection-count')).toMatch(/^1 selected · /);
+    expect(text(h, '.selection-count')).toMatch(/^1 selected, \d+ cop/);
     expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
     expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
     expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
@@ -1500,7 +1529,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
   it('COLL-027 AC 84 desktop: Tags… opens "Tags for 2 cards"; Create “trade bait” picks without writing; Add to 2 cards writes once, notice with Undo, Select mode and focus stay; Undo removes it all', async () => {
     const { h, entries } = await selectTwo();
     const count = text(h, '.selection-count')!;
-    const copies = Number(/· (\d+) cop/.exec(count)![1]);
+    const copies = Number(/, (\d+) cop/.exec(count)![1]);
     const tags = barButton(h, 'Tags…')!;
     expect([tags.getAttribute('aria-disabled'), tags.getAttribute('aria-haspopup')]).toEqual([null, 'dialog']);
     const save = vi.spyOn(stores.tags, 'save');
@@ -1569,7 +1598,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     d.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
     await settle(h);
     const opts = Array.from(d.querySelectorAll<HTMLLabelElement>('label[data-tag]'));
-    expect(opts.map((o) => clean(o.textContent))).toEqual(['Staples · on 2 of 2 cards', 'Trade bait · on 1 of 2 cards']);
+    expect(opts.map((o) => spokenText(o))).toEqual(['Staples, on 2 of 2 cards', 'Trade bait, on 1 of 2 cards']);
     expect(clean(primary().textContent)).toBe('Remove from 2 cards');
     expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'Pick a tag.']);
     opts[1].querySelector('input')!.click();
@@ -1787,11 +1816,11 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(
       Array.from(search()!.querySelectorAll('.fill-deck')).map((d) => [
         clean(d.querySelector('.fill-deck-name')?.textContent),
-        clean(d.querySelector('.fill-rows li')?.textContent),
+        spokenText(d.querySelector('.fill-rows li')),
       ]),
     ).toEqual([
-      ['Jinx Aggro', 'Ion Arc · 2 · from Card Inbox'],
-      ['Kennen Tempo', 'Ion Arc · 1 · from Card Inbox'],
+      ['Jinx Aggro', 'Ion Arc, 2, from Card Inbox'],
+      ['Kennen Tempo', 'Ion Arc, 1, from Card Inbox'],
     ]);
     expect(backend.get(STORAGE_KEYS.collection)).toBe(before); // nothing written before the answer
     button(search(), 'Add and fill decks').click();

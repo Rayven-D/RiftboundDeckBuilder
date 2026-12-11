@@ -168,10 +168,10 @@ describe('SPEC-019 the draft (TRADE-014, TRADE-015, TRADE-016, TRADE-140)', () =
     expect(draftOffer(d)).toEqual({ sending: [line('a', 'b', 1), line('a', 'y', 2), line('b', 'x', 1)], receiving: [line(RUSH, 'OGN-030', 1)], emptySide: 'none' });
   });
 
-  it('TRADE-016 totals: "You give a · You get b", plus "(gift)" / "(one-sided)" with 0 on the empty side', () => {
-    expect(draftTotals({ ...emptyDraft(), give: [line(ION, 'OGN-012', 3)], get: [line(RUSH, 'OGN-030', 2)] })).toBe('You give 3 · You get 2');
-    expect(draftTotals({ ...emptyDraft(), give: [line(ION, 'OGN-012', 1)], get: [line(RUSH, 'OGN-030', 2)], getNothing: true })).toBe('You give 1 · You get 0 (gift)');
-    expect(draftTotals({ ...emptyDraft(), get: [line(RUSH, 'OGN-030', 2)], giveNothing: true })).toBe('You give 0 · You get 2 (one-sided)');
+  it('TRADE-016 totals: "You give a" and "You get b" as items, plus the "Gift" / "One-sided" chip with 0 on the empty side; plain text with commas', () => {
+    expect(draftTotals({ ...emptyDraft(), give: [line(ION, 'OGN-012', 3)], get: [line(RUSH, 'OGN-030', 2)] })).toEqual({ items: ['You give 3', 'You get 2'], chip: null, text: 'You give 3, you get 2' });
+    expect(draftTotals({ ...emptyDraft(), give: [line(ION, 'OGN-012', 1)], get: [line(RUSH, 'OGN-030', 2)], getNothing: true })).toEqual({ items: ['You give 1', 'You get 0'], chip: 'Gift', text: 'You give 1, you get 0 (gift)' });
+    expect(draftTotals({ ...emptyDraft(), get: [line(RUSH, 'OGN-030', 2)], giveNothing: true })).toEqual({ items: ['You give 0', 'You get 2'], chip: 'One-sided', text: 'You give 0, you get 2 (one-sided)' });
   });
 
   it('TRADE-013 / TRADE-140 Add: one more up to the max (and never past 99), a new line of 1, no 51st line', () => {
@@ -211,11 +211,11 @@ describe('SPEC-019 the draft (TRADE-014, TRADE-015, TRADE-016, TRADE-140)', () =
 });
 
 describe('SPEC-019 pickers and the source note (TRADE-011, TRADE-012, TRADE-013, TRADE-091)', () => {
-  it('TRADE-011 / AC 1 the Sending picker\'s Ion Arc reads "4 of 5 can be sent · 1 in locked decks"', () => {
+  it('TRADE-011 / AC 1 the Sending picker\'s Ion Arc reads "4 of 5 can be sent" with the chip "1 in locked decks"', () => {
     const c = myCounts(ariPlaces, ION, 'OGN-012');
     expect(c).toEqual({ owned: 5, locked: 1, available: 4 });
-    expect(myCountText(c)).toBe('4 of 5 can be sent · 1 in locked decks');
-    expect(myCountText({ owned: 2, locked: 0, available: 2 })).toBe('2 of 2 can be sent');
+    expect(myCountText(c)).toEqual({ text: '4 of 5 can be sent', chip: '1 in locked decks' });
+    expect(myCountText({ owned: 2, locked: 0, available: 2 })).toEqual({ text: '2 of 2 can be sent', chip: null });
   });
 
   it('TRADE-011 all copies locked: Add is blocked with "All 3 are in locked decks."', () => {
@@ -223,11 +223,11 @@ describe('SPEC-019 pickers and the source note (TRADE-011, TRADE-012, TRADE-013,
     expect(pickBlocked({ owned: 3, locked: 1, available: 2 }, 'give', 'Bea')).toBeNull();
   });
 
-  it('TRADE-012 the friend\'s counts come from the view: "Bea can send 1 · 2 in locked decks"; all locked: "All in Bea\'s locked decks."', () => {
+  it('TRADE-012 the friend\'s counts come from the view: "Bea can send 1" with the chip "2 in locked decks"; all locked: "All in Bea\'s locked decks."', () => {
     const c = friendCounts(beaView, 'Storm Caller', 'SGP-007');
     expect(c).toEqual({ owned: 3, locked: 2, available: 1 });
-    expect(friendCountText(c, 'Bea')).toBe('Bea can send 1 · 2 in locked decks');
-    expect(friendCountText(friendCounts(beaView, RUSH, 'OGN-030'), 'Bea')).toBe('Bea can send 2');
+    expect(friendCountText(c, 'Bea')).toEqual({ text: 'Bea can send 1', chip: '2 in locked decks' });
+    expect(friendCountText(friendCounts(beaView, RUSH, 'OGN-030'), 'Bea')).toEqual({ text: 'Bea can send 2', chip: null });
     expect(pickBlocked({ owned: 2, locked: 2, available: 0 }, 'get', 'Bea')).toBe("All in Bea's locked decks.");
   });
 
@@ -276,7 +276,7 @@ describe('SPEC-019 pickers and the source note (TRADE-011, TRADE-012, TRADE-013,
 });
 
 describe('SPEC-019 pre-fills (TRADE-004, TRADE-019, TRADE-099)', () => {
-  it('TRADE-004 (b) / AC 1 a wishlist Trade fills Sending with Ion Arc · OGN-012 ×2; Receiving empty; both boxes unticked', () => {
+  it('TRADE-004 (b) / AC 1 a wishlist Trade fills Sending with Ion Arc (OGN-012) ×2; Receiving empty; both boxes unticked', () => {
     const d = prefillFromQuery({ with: 'uB', card: ION, ask: null, printing: 'OGN-012', count: '2' }, ['OGN-012'], (c) => myCounts(ariPlaces, ION, c).available);
     expect(d).toEqual({ give: [line(ION, 'OGN-012', 2)], get: [], giveNothing: false, getNothing: false });
   });
@@ -343,11 +343,11 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
   });
 
   it('TRADE-014a / TRADE-111 / AC 4 the Trades rows: gift and request for both people', () => {
-    expect(rowSummary(gift, 'uA')).toBe('You give 1 · You get 0 (gift)');
-    expect(rowSummary(gift, 'uB')).toBe('You get 1 · You give 0 (gift)');
-    expect(rowSummary(request, 'uA')).toBe('You get 1 · You give 0 (one-sided)');
-    expect(rowSummary(request, 'uB')).toBe('You give 1 · You get 0 (one-sided)');
-    expect(rowSummary(trade(), 'uB')).toBe('You get 2 · You give 1');
+    expect(rowSummary(gift, 'uA')).toMatchObject({ items: ['You give 1', 'You get 0'], chip: 'Gift' });
+    expect(rowSummary(gift, 'uB')).toMatchObject({ items: ['You get 1', 'You give 0'], chip: 'Gift' });
+    expect(rowSummary(request, 'uA')).toMatchObject({ items: ['You get 1', 'You give 0'], chip: 'One-sided' });
+    expect(rowSummary(request, 'uB')).toMatchObject({ items: ['You give 1', 'You get 0'], chip: 'One-sided' });
+    expect(rowSummary(trade(), 'uB')).toEqual({ items: ['You get 2', 'You give 1'], chip: null, text: 'You get 2, you give 1' });
   });
 
   it('TRADE-018 / AC 7 the accept confirm body (singular forms); a one-sided trade starts with its TRADE-014a line instead', () => {
@@ -367,7 +367,7 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
     expect(tradeTitle(trade(), 'uA', 'Bea')).toBe('Trade with Bea');
     expect(tradeTitle(trade(), 'uB', 'Ari')).toBe('Trade from Ari');
     expect(roundText(1)).toBe('New trade');
-    expect(roundText(2)).toBe('Counter-offer · round 2');
+    expect(roundText(2)).toBe('Counter-offer, round 2');
     expect(roundText(3, true)).toBe('Counter-offer');
     expect(statusText(trade(), 'uB', 'Ari')).toBe('Waiting for you');
     expect(statusText(trade(), 'uA', 'Bea')).toBe('Waiting for Bea');
@@ -402,7 +402,7 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
       ],
     });
     const r = historyRounds(t, 'uA', 'Bea');
-    expect(r.map((x) => x.label)).toEqual(['Round 2 · You accepted', 'Round 2 · Bea countered', 'Round 1 · You proposed']);
+    expect(r.map((x) => `${x.round} | ${x.label}`)).toEqual(['Round 2 | You accepted', 'Round 2 | Bea countered', 'Round 1 | You proposed']);
     expect(r[1].sends).toEqual([]);
     expect(r[1].gets).toEqual([line(ION, 'OGN-012', 2)]);
     expect(r[1].sendsLabel).toBe('Bea sends');
@@ -414,7 +414,7 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
 
   it('TRADE-112 a system cancellation names the reason', () => {
     const t = trade({ history: [{ revision: 1, by: 'system', action: 'cancelled', at: 2, reason: 'unfriended' }] });
-    expect(historyRounds(t, 'uA', 'Bea')[0].label).toBe("Round 1 · cancelled (you're no longer friends)");
+    expect(historyRounds(t, 'uA', 'Bea')[0]).toMatchObject({ round: 'Round 1', label: "Cancelled (you're no longer friends)" });
   });
 
   it('TRADE-114 "Taken from: Card Inbox 1, Trade binder 1, Jinx Aggro 1" (my own places)', () => {

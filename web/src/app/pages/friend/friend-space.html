@@ -33,9 +33,10 @@
   </div>
   @if (gate.open() && hasUsername()) {
     <p class="page-lede friend-lede">
-      <span class="read-only"><app-icon name="visibility" />{{ text.readOnly }}</span>
+      <!-- FRND-025 v0.2.6 (H-1212): "Friend" with the chip "Read-only". -->
+      <span class="read-only chip-row"><span class="friend-word"><app-icon name="visibility" />{{ text.readOnly }}</span><app-meta-chip [text]="text.readOnlyChip" /></span>
       @if (asOf(); as at) {
-        <span class="as-of">{{ at }}@if (!sync.online()) {<span>{{ text.offlineSuffix }}</span>}</span>
+        <span class="as-of chip-row">{{ at }}@if (!sync.online()) {<app-meta-chip [text]="text.offlineChip" />}</span>
         <!-- FRND-069: Refresh beside "As of" (brief §5.1: a 44 px icon button). -->
         <button
           matIconButton

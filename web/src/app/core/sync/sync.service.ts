@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { NoticeKind, noticeOptions } from '../../shared/sync/notice';
 import { returnTarget, safeReturnPath } from '../../shared/sync/return-path';
 import { DeleteAccountResult, SyncEngine } from '../../shared/sync/sync-engine';
-import { statusText } from '../../shared/sync/status-text';
+import { statusParts, statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import type { FriendsRemote } from '../../shared/friends/friends';
@@ -105,6 +105,12 @@ export class SyncService {
     this.status().kind === 'signed-out' && this.hasSession()
       ? statusText({ kind: 'syncing', pendingCount: 0 })
       : statusText(this.status()),
+  );
+  /** SYNC-084 v0.36 (H-1212): the same status as parts, for the menu (first line, muted second line, pending chip). */
+  readonly statusParts = computed(() =>
+    this.status().kind === 'signed-out' && this.hasSession()
+      ? statusParts({ kind: 'syncing', pendingCount: 0 })
+      : statusParts(this.status()),
   );
   /** SYNC-150 / SYNC-156: the username from the sync log (`null` = none). Read synchronously at the first frame. */
   readonly username = signal<string | null>(this.app.account.log.peek()?.username ?? null);
