@@ -4,7 +4,7 @@ id: SPEC-003
 version: 0.29
 status: review
 depends_on: [SPEC-001, SPEC-010, SPEC-015]
-pins: "SPEC-001 0.6.8, SPEC-010 0.34, SPEC-015 0.6"
+pins: "SPEC-001 0.6.8, SPEC-010 0.34.1, SPEC-015 0.6"
 related: ["[[Deck Import]]", "[[My Collection]]", "[[Card Search and Filters]]", "[[Wishlist]]", "[[Your Decks Ownership View]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]"]
 research: ["[[Collection Import Formats]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]"]
 as_of: 2026-12-10
@@ -55,7 +55,7 @@ as_of: 2026-12-10
 - **v0.14.1 (H-501, text catch-up, no requirement changed):** the review step of "Add to your collection" opens with the heading **"Check the cards"** (`REVIEW_TEXT.check`, H-469), the builder's own wording, not RJ's; recorded in Open questions (RJ to confirm).
 
 **Shared types:** `CardKey`, `PrintingId`, `PrintingCode` (keys) · `ImportResult` / `ParsedLine` / `PrintingHint` / `ImportIssue` / `UploadInfo` (parser output, reused by SPEC-006) · `SourceFormat` · `StoredCollection` (`cardKey` → quantity + `byPrinting` + v0.28 optional `marks`) · `CopyMarks`, `MarkCounts` (v0.28) · `CollectionStore`.
-**Depends on:** [[Card Data Model]] v0.6.8; [[Physical Copies and Folders]] v0.6; [[Accounts and Sync]] v0.34 (SYNC-013, the marks' cloud shape; 0.32 and 0.32.1 pin-only, H-1180: the notice and footer text, not cited here; 0.33 pin-only, H-1182: the nav items and the Assets footer link, not cited here); [[Card Search and Filters]] v0.5.3; [[My Collection]] v0.38; [[Your Decks Ownership View]] v0.40 (OWN-153 (f), the phone sheet). **Consumers:** [[Deck Import]] (Part A), [[My Collection]], [[Your Decks Ownership View]].
+**Depends on:** [[Card Data Model]] v0.6.8; [[Physical Copies and Folders]] v0.6; [[Accounts and Sync]] v0.34.1 (SYNC-013, the marks' cloud shape; 0.32 and 0.32.1 pin-only, H-1180: the notice and footer text, not cited here; 0.33 pin-only, H-1182: the nav items and the Assets footer link, not cited here); [[Card Search and Filters]] v0.5.3; [[My Collection]] v0.38; [[Your Decks Ownership View]] v0.40 (OWN-153 (f), the phone sheet). **Consumers:** [[Deck Import]] (Part A), [[My Collection]], [[Your Decks Ownership View]].
 **BLOCKED (needs research):**
 - ~~Real deck codes with known contents for fixtures (AC 16); which section tag the V3…V6 groups get (IMP-031)~~ **Closed v0.26 (H-1148, RJ 2026-12-10):** the npm 1.5.0 README example code is the fixture (AC 16, AC 48); decoded cards are unsectioned except the sideboard (IMP-031).
 - Whether Piltover codes name the same printings as Riot's ids (IMP-033; TTS art numbers withdrawn in v0.26). **v0.20.1:** Riot's ids are now known (SPEC-001 0.5: `a` = Alt Art, `*` = Overnumber + Signature, `SPn/00m` Special Alt, `R01a` / `T01` prefixed numbers); the match with the community formats stays `unverified`, and a bare Piltover `SP<n>` never finds Riot's `SPn/00m` (Open question H-944c).

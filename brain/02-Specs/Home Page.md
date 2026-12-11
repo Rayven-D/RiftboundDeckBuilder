@@ -1,14 +1,14 @@
 ---
 tags: [spec]
 id: SPEC-017
-version: 0.1.5
+version: 0.1.6
 status: draft
 depends_on: [SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016]
-pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.33, SPEC-007 0.38, SPEC-010 0.34, SPEC-015 0.6, SPEC-016 0.2.12"
+pins: "SPEC-004 0.8, SPEC-005 0.40, SPEC-006 0.33, SPEC-007 0.38, SPEC-010 0.34.1, SPEC-015 0.6, SPEC-016 0.2.12"
 research: []
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]"]
-board: H-785, H-786, H-787, H-1069, H-1182, H-1184, H-1186
+board: H-785, H-786, H-787, H-1069, H-1182, H-1184, H-1186, H-1188
 as_of: 2026-12-01
 ---
 # SPEC-017: Home Page
@@ -23,7 +23,7 @@ as_of: 2026-12-01
 - **No meta statistics** (ADR-0003): the deck stats shown are one example deck's own cards; Top 8 shows placings as published, nothing computed (HOME-044).
 - **Stale copy goes** (HOME-050): "Deck view is coming soon" is removed (Deck detail is built). The winning decks section does not promise a date.
 - **Layout and motion (R-40, *default, proposed*):** no full-screen hero and no 80svh bands; content-driven heights; panels alternate sides on desktop and follow the copy on phones; one short entrance, signed-out first visits only, nothing on scroll (HOME-060…HOME-072).
-- **Footer (v0.1.5, H-1186; RJ 2026-12-10, "Middle ground"):** Home's footer is the one footer that shows both full Riot paragraphs; every other page shows a short line (HOME-005, owned by [[Accounts and Sync]] 0.34 SYNC-104 (e)). The footer's links and the short line's wording are that spec's; nothing else on Home changes.
+- **Footer (v0.1.5, H-1186; RJ 2026-12-10, "Middle ground"):** Home's footer is the one footer that shows both full Riot paragraphs; every other page shows a short line (HOME-005, owned by [[Accounts and Sync]] 0.34.1 SYNC-104 (e)). The footer's links and the short line's wording are that spec's; nothing else on Home changes.
 - **Build:** H-787 (RJ named the Home build in the review picks). Nothing in this spec needs research (no game rules are specified).
 
 ## Purpose
@@ -44,7 +44,7 @@ Tell a first-time visitor what Rift Builder does (know what you own, own what yo
 | HOME-001 | MUST | **Route and order.** `/` is Home for everyone (unchanged). Top to bottom, in the DOM and on screen: (1) **hero**; (2) **How it works**; (3) **Deck building + stats**; (4) **Collection folders**; (5) **Wishlist**; (6) **Locks + version history**; (7) **Winning decks (Top 8)**; then the footer. The winning decks band is always last. The order of (3) to (6) is the order a player meets the features (build a deck, organise the cards, track what is missing, protect the deck) and is *default, proposed*. | *RJ* 2026-12-01 (showcase list; tournament content at the bottom); order of (3)–(6): *default, proposed* |
 | HOME-002 | MUST | **One `h1`, one `h2` per band.** The hero heading is the page's only `h1`: "Know what you own." and "Own what you need." (two lines, the second in the accent text colour; RJ 2026-11-23). Every other band has one `h2`, its section element is labelled by it (`aria-labelledby`), and the visual order equals the DOM order (nothing reordered with CSS `order`). | [[Design Direction]] (Home page and headline font); *default, proposed* |
 | HOME-003 | MUST | **Same Home signed in or out; no account needed.** Signed in, signed out, with a lost session or while the first sync runs, Home renders the same bands in the same order with the same buttons and the same hero note "Free account" ([[Accounts and Sync]] SYNC-009, SYNC-007 text; no `signed-in` variant, no "your decks" strip). Home never shows the sign-in panel and never waits for sign-in or sync. Whether a link needs an account is decided by the page it opens (SYNC-009). | *RJ* 2026-12-01 (R-42 "Same showcase for all") |
-| HOME-005 | MUST | **Home's footer holds the full Riot text (v0.1.5, H-1186).** The footer under Home's last band shows both full Riot paragraphs (the Legal Jibber Jabber line and Riot's General Policies line, word for word) and not the short line `Not endorsed by Riot Games.`; on every other page the footer shows the short line instead. The wording, the link target and the checks belong to [[Accounts and Sync]] SYNC-104 (e) and AC 116 and 118. | *RJ* 2026-12-10, chat, "Middle ground" (Home's footer keeps both full paragraphs; other pages show one short line); the rest is that spec's |
+| HOME-005 | MUST | **Home's footer holds the full Riot text (v0.1.5, H-1186).** The footer under Home's last band shows both full Riot paragraphs (the Legal Jibber Jabber line and Riot's General Policies line, word for word) and not the short line `Not endorsed by Riot Games.`; on every other page the footer shows the short line instead. The wording, the link target and the checks belong to [[Accounts and Sync]] SYNC-104 (e) and AC 116 and 118. | *RJ* 2026-12-10, chat, "Middle ground" (Home's footer keeps both full paragraphs; other pages show one short line linking to the full text); the line's wording `Not endorsed by Riot Games.` is the orchestrator's proposal inside that option, *default, proposed*, and the rest is SPEC-010's |
 
 ### B. Hero and How it works
 | ID | Level | Requirement | Source |
@@ -137,6 +137,7 @@ interface HomeBand { id: 'deck-building' | 'collection-folders' | 'wishlist' | '
 6. **Wording** of every heading and line in section C is *default, proposed*; RJ may rewrite.
 
 ## Changelog
+- 0.1.6 (2026-12-10, H-1188; text only, no requirement changed; follows [[Accounts and Sync]] 0.34.1): the HOME-005 source cell no longer calls the short line's wording RJ's; it is the orchestrator's proposal inside the option RJ chose ("Middle ground"), *default, proposed*. Pin SPEC-010 0.34.1. Builder: none new.
 - 0.1.5 (2026-12-10, H-1186; RJ 2026-12-10, chat, "Middle ground"; follows [[Accounts and Sync]] 0.34): new HOME-005 and AC 13: Home's footer is the one that shows both full Riot paragraphs; other pages show the short line. RJ's words are the choice; the rest is SPEC-010's *default, proposed* details. Pin SPEC-010 0.34. Builder: H-1187.
 - 0.1.4 (2026-12-10, H-1184 after H-1182; text only, no RJ decision on Home; follows [[Accounts and Sync]] 0.33): AC 3 allows the footer's Assets link to `/styleguide` (the footer is not Home's body); "See winning decks" stays (SPEC-010 Open question 29 (a)). Pin SPEC-010 0.33 already moved.
 - 0.1.3 (H-1069, 2026-12-09; text only, no RJ decision, *default, proposed*): HOME-022 and AC 5 say what the band 5 chip shows after [[Wishlist]] 0.2.8 (WISH-060): "2 decks" on these tiles (under 12rem), with "Needed for 2 decks" in the tooltip and the accessible name. No behaviour change. Pins SPEC-005 0.38.2, SPEC-016 0.2.9 (written as 0.37.1 and 0.2.7, and the Wishlist version as 0.2.6, before the merge of dev, PR #189, which renumbered them; the same merge moves the pins SPEC-007 0.31.1, SPEC-015 0.4.6, pin-only: COLL-135 and WISH-005 ribbons, COLL-115 / COPY-076 no deck band on Collection tiles, none cited here). Builder: none (a check on text content should expect "2 decks").
