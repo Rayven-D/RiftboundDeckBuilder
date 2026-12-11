@@ -49,8 +49,10 @@ export interface CollectionTile {
   readonly printingId: PrintingId | null;
   /** "OGN-007a Showcase" · "Printing not specified" · "Printing no longer found: OGN-005". */
   readonly printingLabel: string;
-  /** COLL-103 (c): "Origins (OGN) · #007a · Rare" for a printing entry; null for unassigned and missing. */
+  /** COLL-103 (c): "Origins (OGN) 007a" (rarity on its own line) for a printing entry; null for unassigned and missing. */
   readonly details: string | null;
+  /** COLL-004: the rarity ("Epic") on its own line under the details; null when unknown. */
+  readonly rarityLine?: string | null;
   /** Copies of this entry, locked copies included (COLL-086). */
   readonly count: number;
   /** The entry carries an exclude-from-decks tag (COLL-083, display only). */
@@ -199,12 +201,12 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
             setName && setName !== printing.setCode
               ? `${setName} (${printing.setCode})`
               : printing.setCode,
-            `#${printing.collectorNumber}`,
-            printing.rarity ? slugDisplayName(printing.rarity) : null, // CARD-058 (d2), COLL-004: "Epic"; null left out
+            printing.collectorNumber,
           ]
             .filter((x): x is string => !!x)
-            .join(' · ')
+            .join(' ') // no dot between the set and the number
         : null;
+      const rarityLine = printing?.rarity ? slugDisplayName(printing.rarity) : null; // CARD-058 (d2), COLL-004: "Epic"
       ranked.push({
         rank: ranks.get(shown?.printingId ?? '') ?? Number.MAX_SAFE_INTEGER,
         kind: KIND_ORDER[e.kind],
@@ -216,6 +218,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           printingId: e.printingId,
           printingLabel: label,
           details,
+          rarityLine,
           count: e.count,
           excluded: e.excluded,
           thumbnailUrl: shown?.art.thumbnailUrl ?? null,
@@ -491,6 +494,8 @@ export interface CardDetail {
   readonly card: CardSummary;
   /** "OGN-007a Showcase · 3 copies". */
   readonly printingLine: string;
+  /** COLL-004: the rarity on its own line under the details line; null when unknown. */
+  readonly rarityLine: string | null;
   /** "1 not counted in your decks" when this entry is excluded (COLL-083). */
   readonly excludedLine: string | null;
   /** COLL-103 (c) muted details line (printing entries only). */
@@ -538,6 +543,7 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
     card,
     printingLine: `${tile.printingLabel} · ${copiesText(tile.count)}`,
     details: tile.details,
+    rarityLine: tile.rarityLine ?? null,
     excludedLine: tile.excluded ? `${n(tile.count)} not counted in your decks` : null,
     ownedHeading: many ? `You own ${n(card.owned)} across all printings` : null,
     printings: many
