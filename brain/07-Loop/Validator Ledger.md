@@ -480,3 +480,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-11 | H-1210 | ui-engineer | opus | FAIL | try 1 | strings | — |
 | 2026-12-11 | H-1211 | spec-writer | opus | FAIL | try 1 | strings, pins | L-001 |
 | 2026-12-11 | H-1212 | builder | opus | FAIL | try 1 | strings, traceability, test-fail | L-007, L-020 |
+| 2026-12-11 | H-1208 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1210 | ui-engineer | opus | PASS | try 2 | — | L-022 |
+| 2026-12-11 | H-1211 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1212 | builder | opus | FAIL | try 2 | runtime | — |
+| 2026-12-11 | H-1213 | ui-engineer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1214 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1215 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1216 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1217 | builder | opus | PASS | try 1 | — | — |

@@ -50,3 +50,37 @@ Branch `loop/board-2026-12-11-no-dot` (5296437) against `origin/dev` (fde0295). 
 - The H-1212 Accept on the board reads "… CSS `content`), code comments, `*.spec.ts` and the trade test harness". The word "except" is missing, so it reads as if comments must change too. The caller's copy has "except". I judged it with "except".
 - The e2e run rewrites `brain/07-Loop/H-1106-*.png` (`add-menu-h1106.e2e.ts`). The branch commits four of them changed (a755b67), which is evidence churn for H-1106. I restored the two my own run touched.
 - [[Spec Index]] cell for SPEC-001 already has the set size; only the spec's AC 20 lags.
+
+## Retry 2
+Branch `loop/board-2026-12-11-no-dot` (053cb57) against `origin/dev` (fde0295); commits since try 1: c8007f0 (H-1213), 562471f (H-1214, H-1216), 053cb57 (H-1215, H-1217). Fix rows H-1213 to H-1217 checked here too.
+
+2026-12-11 · H-1208 · PASS · L-011, L-001, L-019 · none
+2026-12-11 · H-1210 · PASS · brief inventory (with H-1213), L-022 grep of every bundled file type · none
+2026-12-11 · H-1211 · PASS · quoted `·` in live specs, L-001 board scan, L-011 · none
+2026-12-11 · H-1212 · FAIL · lint, unit, build, browser probe 1440/390 both themes, forced wrap at 390, targeted e2e, L-020 · a chip that wraps to a new line starts 8 px in from its label's left edge, not left-aligned (SPEC-005 OWN-170 (d), SPEC-019 TRADE-111), a regression of 053cb57 (H-1219)
+2026-12-11 · H-1213 · PASS · brief §4 row and §7.1 grep · none
+2026-12-11 · H-1214 · PASS · Privacy Notice Draft 0.7.1 line 100, SYNC-174 / AC 66, H-1179 pin, Spec Index · none
+2026-12-11 · H-1215 · PASS · /privacy in the browser, L-022 grep, lint, unit · none
+2026-12-11 · H-1216 · PASS · L-011, L-001, L-019 · none
+2026-12-11 · H-1217 · PASS · L-003 / L-007 title grep, `idea-b-h1217.e2e.ts` (5 pass), unit · none
+2026-12-11 · (pre-existing) · test-fail · L-020 · `redesign-h788.e2e.ts:165` "OWN-161 / SPEC-005 AC 86" fails at line 218 (running animations under reduced motion not 0): HEAD 6 of 22, clean `origin/dev` worktree 7 of 18. Not filed (one row ID allowed); needs a row
+
+### Checks run
+- **V-008:** lint clean. Unit: 215 files, 3332 tests pass; no `NG0`, nothing unhandled (L-002). Build OK (`web-prod-053cb57`).
+- **Browser probe (`E2E_PORT=4376`, Large test set, 1440 and 390, dark and light):**
+  - /privacy: "Effective 2026-11-25" and "Last updated 2026-12-10" are two `.dates` paragraphs; no `·` in `main`. /decks and deck detail show no `·` either.
+  - Accessibility tree: `heading "Missing, 11 copies"` (both widths, both themes); `status: 3 cards selected, 5 copies` (1440); the card dialog row is `link "Generated Open"` then the text ", needs 1 more". All three match the Accept form, with no space before the comma.
+  - Chips on one line: label and chip line up (centre offset 0.9 to 3.9 px, inline baseline) on the zone headings, the Missing heading, the header copies line, the card dialog printing line and the select bar.
+  - **Forced wrap at 390** (zone heading "Chosen Champion" narrowed to 150 px): the second chip "1 available" drops to its own line at **8 px** from the label's left edge (label at 0). Cause: `styles.scss` `.chip-row > app-meta-chip, .chip-row > * + * { margin-inline-start: var(--space-2) }`, an inline margin that stays at the start of a wrapped line; the old flex `gap` did not. The same rule puts 8 px before a chip that comes first (computed `margin-inline-start: 8px` on a leading `app-meta-chip`), as in the trade detail round chip (`trade-detail.html:143`, 159). That is H-1219.
+  - At 390 the select bar was not probed: the "Couldn't sync" snackbar (Firebase blocked in the test) covers Select cards. Env, not a finding.
+- **Targeted e2e:** `bulk-tags`, `footer-riot-h1187`, `home-h787`, `redesign-h788`, `collection-places`, `idea-b-h1217`: all pass except two flakes. `collection-places.e2e.ts:25` failed once ("Transition was skipped"), then passed 4 of 4 on HEAD and 6 of 6 on base. `redesign-h788.e2e.ts:165` is the pre-existing flake above. The H-1106 PNGs were not rewritten.
+- **Strings (L-022):** `grep -rn "·"` over `web/src/app` with no file filter, outside `*.spec.ts`, finds two lines, both inside multi-line HTML comments (`deck-editor.html:47`, `trades-list.html:107`). There are no `&middot;` or `\u00b7` escapes.
+- **L-001 (scripted, wrapped Depends-on lines joined, `[[Name]] vX` and `SPEC-NNN X` forms, SPEC-010-NOTICE on its own):** every live spec pins SPEC-001 at 0.6.10. Nothing pins the notice by version except history. The only older pins are in superseded SPEC-008 (`[[Card Data Model]] v0.4.2`) and in Spec Index history cells. No todo, blocked or doing row holds a stale SPEC-001 or notice pin. H-1179 pins [[Accounts and Sync]] 0.36.
+- **L-019:** every Depends-on and `pins:` line edited since try 1 is balanced (9 lines). The Spec Index cells for SPEC-007, 014 and 016 are 4 short of "(" on dev too, because of RJ's "1) 2) 3)" quote.
+- **L-011:** [[Card Data Model]] 0.6.10 gives the Summary, AC 20, the changelog and the Spec Index cell RJ's "leave it there" and "Yes, keep it". Only the example strings are *default, proposed*. [[Privacy Notice Draft]] 0.7.1 credits RJ only with the removal; the stacked form is *default, proposed*.
+- **L-003 / L-007:** tests are titled for COLL-113 (`collection-page.spec.ts:1226`, `idea-b-h1217.e2e.ts:61`), SPEC-005 AC 36 (`idea-b-h1217.e2e.ts:34`), AC 38 (`decks-list.spec.ts:240`, `deck-detail.spec.ts:1322`), AC 40 (`deck-detail.spec.ts:481`, 1189), SPEC-007 AC 56 (`collection-page.spec.ts:908`) and SPEC-010 AC 41 (`sync-engine-round2.spec.ts:144`). All pass.
+- **V-009:** wikilinks in the 13 brain files changed since try 1 resolve. **V-010, V-011, V-012:** nothing in the diff. L-016, L-018 and L-021 are out of scope.
+
+### Notes (not failures)
+- Zone headings with two chips still read "Main Deck, 39 cards , 38 available": a space before the second comma, the same as before the change, and read the same aloud. The three Accept strings are fixed.
+- [[Brief No Middle Dot]] (H-1213) says SYNC-174 (c) and AC 66 quote the dated line with a `·`. They don't. H-1214 found that and left [[Accounts and Sync]] at 0.36, which is correct.
