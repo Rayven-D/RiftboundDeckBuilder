@@ -450,3 +450,24 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1187 | builder | sonnet | FAIL | try 1 | spec-drift | L-002, L-003 |
 | 2026-12-10 | H-1187 | builder | sonnet | PASS | try 2 | — | L-002, L-003 |
 | 2026-12-10 | H-1189 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1190 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-014 |
+| 2026-12-10 | H-1192 | spec-writer | sonnet | FAIL | try 1 | pins, docs | L-001, L-014 |
+| 2026-12-10 | H-1190 | spec-writer | opus | FAIL | try 2 | pins | L-001 |
+| 2026-12-10 | H-1194 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1192 | spec-writer | sonnet | FAIL | try 2 | docs | L-014 |
+| 2026-12-10 | H-1195 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1196 | ui-engineer | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1190 | spec-writer | opus | PASS | try 3 | — | L-001 |
+| 2026-12-10 | H-1192 | spec-writer | sonnet | PASS | try 3 | — | — |
+| 2026-12-10 | H-1193 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-10 | H-1197 | orchestrator | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1198 | orchestrator | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1191 | builder | opus | FAIL | try 1 | spec-drift, traceability | L-003, L-016 |
+| 2026-12-10 | H-1199 | spec-writer | sonnet | FAIL | try 1 | pins, over-claim, docs | L-001, L-011 |
+| 2026-12-10 | H-1191 | builder | opus | PASS | try 2 | — | L-003 |
+| 2026-12-10 | H-1201 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1199 | spec-writer | sonnet | FAIL | try 2 | pins, over-claim | L-001, L-011 |
+| 2026-12-10 | H-1202 | spec-writer | sonnet | FAIL | try 1 | pins, over-claim | L-001, L-011 |
+| 2026-12-10 | H-1199 | spec-writer | sonnet | PASS | try 3 | — | L-001, L-011 |
+| 2026-12-10 | H-1202 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-10 | H-1203 | orchestrator | opus | FAIL | try 1 | over-claim, docs | L-011, L-003 |

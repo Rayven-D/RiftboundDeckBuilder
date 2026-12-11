@@ -465,7 +465,7 @@ card controls are disabled with **"Unlock this deck to change its cards"**. Rena
 |---|---|---|---|
 | L1 | Gate closed | Page header + `app-sign-in-panel` (as built). No FAB, no toolbar | OWN-066, SYNC-009 |
 | L2 | Loading (> 200ms) | Count line placeholder, toolbar disabled, 6 skeleton tiles (art box + 3 text bars, `--color-surface-raised`, no shimmer), `aria-busy` on the list, a visually hidden "Loading your decks…" | — (spec silent) |
-| L3 | Empty | As built: deck mark, **No decks yet**, **Import a deck list to see which of its cards you own.**, **Import deck** + **Tournaments**. No toolbar, no FAB | OWN-008 |
+| L3 | Empty | As built: deck mark, **No decks yet**, **Import a deck list to see which of its cards you own.**, **Import deck** (the **Tournaments** button removed, H-1192, RJ 2026-12-10). No toolbar, no FAB | OWN-008 |
 | L4 | Populated | Toolbar, count line, grid, FAB | OWN-001…006, OWN-094 |
 | L5 | No match | `app-empty-state`: **No decks match these filters** + **Clear filters** (focus → search field). The count line reads "Showing 0 of 3 decks" | OWN-008 |
 | L6 | Ownership unavailable | `role="alert"` banner **Ownership unavailable: your collection could not be read.** Tiles: no chip, line "Ownership unavailable", the Locked badge kept on locked decks. The ownership chips in the toolbar are disabled with the hint "Not available while ownership is unavailable" | OWN-062, OWN-065, SHARE-053 |
