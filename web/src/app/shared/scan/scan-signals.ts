@@ -50,21 +50,27 @@ export interface ChimeAudio {
 }
 
 /**
- * SCAN-042: two soft sine notes, about 880 Hz then 1320 Hz, about 0.2 s in all, at a gain of about 0.1, made in the
- * browser (no audio file). Returns the number of notes scheduled (0 when audio can't play).
+ * SCAN-042 (RJ 2026-12-11): which sound. `confirmed`: a confident lock, the card went straight onto the list (the
+ * bright triad). `choose`: the picker opened, the player must pick (the two-note).
  */
-export function playChime(ctx: ChimeAudio): number {
-  const { notesHz, durationMs, gain } = SCAN_TUNING.chime;
-  const note = durationMs / 1000 / notesHz.length;
+export type ChimeKind = 'confirmed' | 'choose';
+
+/**
+ * SCAN-042: soft sine notes made in the browser (no audio file), gain about 0.1, a 10 ms attack and an exponential
+ * decay each. Returns the number of notes scheduled (0 when audio can't play).
+ */
+export function playChime(ctx: ChimeAudio, kind: ChimeKind = 'confirmed'): number {
+  const { gain, attackMs } = SCAN_TUNING.chime;
   let started = 0;
-  notesHz.forEach((hz, i) => {
+  SCAN_TUNING.chime[kind].forEach(({ hz, atMs, durMs }) => {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
-    const t0 = ctx.currentTime + i * note;
+    const t0 = ctx.currentTime + atMs / 1000;
+    const note = durMs / 1000;
     osc.type = 'sine';
     osc.frequency.setValueAtTime(hz, t0);
     amp.gain.setValueAtTime(0.0001, t0);
-    amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+    amp.gain.exponentialRampToValueAtTime(gain, t0 + attackMs / 1000);
     amp.gain.exponentialRampToValueAtTime(0.0001, t0 + note);
     osc.connect(amp);
     amp.connect(ctx.destination);
@@ -94,10 +100,10 @@ export class Chime {
     }
   }
 
-  play(): number {
+  play(kind: ChimeKind = 'confirmed'): number {
     try {
       this.prime();
-      return this.ctx ? playChime(this.ctx) : 0;
+      return this.ctx ? playChime(this.ctx, kind) : 0;
     } catch {
       return 0;
     }

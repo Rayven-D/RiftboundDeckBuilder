@@ -25,6 +25,8 @@ import { READER_BASE, READER_FILES, READER_VERSION, linesOf } from './scan-reade
 import { CHIME_KEY, Chime, buzz, playChime, readChimeOn, writeChimeOn, type ChimeAudio } from './scan-signals';
 import { SCAN_TUNING } from './scan-tuning';
 import { printing, realScan } from './testing/scan-fixtures';
+import { MemoryBackend } from '../../core/storage/kv-backend';
+import { createBrowserStores } from '../../core/storage/browser-stores';
 import packageJson from '../../../../package.json';
 import angularJson from '../../../../angular.json';
 
@@ -279,6 +281,16 @@ describe('SPEC-020 the pending list (SCAN-060, SCAN-061, SCAN-063; SYNC-091)', (
     ]);
   });
 
+  it('SYNC-091 / SCAN-004 / AC 14, AC 21 the sign-out device clear (sync engine clearDevice -> local.clearAll) removes the kept scan list; the chime choice stays', async () => {
+    sessionStorage.setItem(scanListKey('u1'), serializeScanList(addScanned([], printing('OGN-247/298'))));
+    localStorage.setItem(CHIME_KEY, 'off');
+    const stores = createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false });
+    await stores.raw.clearAll();
+    expect(sessionStorage.getItem(scanListKey('u1'))).toBeNull();
+    expect(localStorage.getItem(CHIME_KEY)).toBe('off');
+    localStorage.removeItem(CHIME_KEY);
+  });
+
   it('SYNC-091 / AC 21 sign-out clears every kept scan list from session storage and nothing else', () => {
     const s = new MemoryStorage();
     s.setItem(scanListKey('u1'), '{}');
@@ -301,6 +313,7 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
 
   const fakeAudio = () => {
     const notes: { hz: number; gain: number }[] = [];
+    const starts: number[] = [];
     const param = () => ({ setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() });
     const ctx = {
       currentTime: 0,
@@ -309,7 +322,7 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
       resume: vi.fn(async () => undefined),
       createOscillator: () => {
         const frequency = param();
-        const osc = { type: '', frequency, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+        const osc = { type: '', frequency, connect: vi.fn(), start: vi.fn((t: number) => starts.push(Math.round(t * 1000) / 1000)), stop: vi.fn() };
         frequency.setValueAtTime.mockImplementation((hz: number) => notes.push({ hz, gain: 0 }));
         return osc as unknown as OscillatorNode;
       },
@@ -321,15 +334,34 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
         return { gain, connect: vi.fn() } as unknown as GainNode;
       },
     };
-    return { ctx: ctx as unknown as ChimeAudio, notes };
+    return { ctx: ctx as unknown as ChimeAudio, notes, starts };
   };
 
-  it('SCAN-042 / AC 10 the chime is two soft sine notes, 880 Hz then 1320 Hz, about 0.2 s, gain about 0.1 (at most 0.15), no audio file', () => {
-    const { ctx, notes } = fakeAudio();
-    expect(playChime(ctx)).toBe(2);
-    expect(notes.map((n) => n.hz)).toEqual([880, 1320]);
+  it('SCAN-042 / AC 10 (RJ 2026-12-11) a confident lock plays the bright triad: C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 0.07 and 0.14 s, each 0.10 to 0.12 s, 10 ms attack, gain 0.1 (at most 0.15), no audio file', () => {
+    const { ctx, notes, starts } = fakeAudio();
+    expect(playChime(ctx, 'confirmed')).toBe(3);
+    expect(notes.map((n) => n.hz)).toEqual([1047, 1319, 1568]);
+    expect(starts).toEqual([0, 0.07, 0.14]);
     for (const n of notes) expect(n.gain).toBeLessThanOrEqual(0.15);
-    expect(SCAN_TUNING.chime.durationMs).toBe(200);
+    for (const n of SCAN_TUNING.chime.confirmed) expect(n.durMs >= 100 && n.durMs <= 120).toBe(true);
+    expect(SCAN_TUNING.chime.attackMs).toBe(10);
+    expect(SCAN_TUNING.chime.gain).toBe(0.1);
+  });
+
+  it('SCAN-042 / SCAN-052 (RJ 2026-12-11) the picker opening (an uncertain read) plays the two-note: 880 Hz at 0 for 0.12 s, 1320 Hz at 0.09 s for 0.13 s', () => {
+    const { ctx, notes, starts } = fakeAudio();
+    expect(playChime(ctx, 'choose')).toBe(2);
+    expect(notes.map((n) => n.hz)).toEqual([880, 1320]);
+    expect(starts).toEqual([0, 0.09]);
+    expect(SCAN_TUNING.chime.choose.map((n) => n.durMs)).toEqual([120, 130]);
+  });
+
+  it('SCAN-042 the Chime service plays the sound asked for ("confirmed" or "choose")', () => {
+    const a = fakeAudio();
+    expect(new Chime(() => a.ctx).play('confirmed')).toBe(3);
+    const b = fakeAudio();
+    expect(new Chime(() => b.ctx).play('choose')).toBe(2);
+    expect(b.notes.map((n) => n.hz)).toEqual([880, 1320]);
   });
 
   it('SCAN-042 if audio cannot start, nothing breaks and nothing plays', () => {

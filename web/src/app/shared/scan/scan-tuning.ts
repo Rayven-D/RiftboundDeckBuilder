@@ -51,7 +51,24 @@ export const SCAN_TUNING = {
   /** SCAN-041: one short buzz. */
   vibrateMs: 80,
   /** SCAN-042: two soft sine notes, about 0.2 s, modest gain. */
-  chime: { notesHz: [880, 1320] as const, durationMs: 200, gain: 0.1 },
+  /**
+   * SCAN-042 (RJ 2026-12-11: "do the bright triad for a fully successfull scan, and the planned one already for one that
+   * we don't know fully so the user has to select a possible card"): `confirmed` = C6, E6, G6 at 0, 70 and 140 ms;
+   * `choose` = the two-note 880 Hz then 1320 Hz. Each note: a 10 ms attack and an exponential decay, gain 0.1.
+   */
+  chime: {
+    gain: 0.1,
+    attackMs: 10,
+    confirmed: [
+      { hz: 1047, atMs: 0, durMs: 110 },
+      { hz: 1319, atMs: 70, durMs: 110 },
+      { hz: 1568, atMs: 140, durMs: 120 },
+    ],
+    choose: [
+      { hz: 880, atMs: 0, durMs: 120 },
+      { hz: 1320, atMs: 90, durMs: 130 },
+    ],
+  },
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
   /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */

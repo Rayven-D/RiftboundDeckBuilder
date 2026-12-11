@@ -429,15 +429,19 @@ export class ScanScreen {
 
   private onLock(l: Lock): void {
     this.list.update((list) => addScanned(list, l.printing));
-    this.signalAdded(l.printing, true);
+    this.signalAdded(l.printing, true, true);
   }
 
-  /** SCAN-040 to SCAN-043: the card view, the buzz and chime (once per card added) and the announcement; the countdown. */
-  private signalAdded(p: ScanPrinting, signal: boolean): void {
+  /**
+   * SCAN-040 to SCAN-043: the card view, the buzz (once per card added) and the announcement; the countdown. SCAN-042
+   * (RJ 2026-12-11): a lock plays the bright triad (`confirmed`); a card added from the picker plays nothing more (its
+   * two-note played when the picker opened; *default, proposed*).
+   */
+  private signalAdded(p: ScanPrinting, signal: boolean, triad = false): void {
     const count = listCount(this.list(), p.printingId);
     if (signal) {
       buzz();
-      if (this.chimeOn()) this.chime.play();
+      if (triad && this.chimeOn()) this.chime.play('confirmed');
     }
     this.shown.set({ key: ++this.shownKey, p, count });
     this.locked.set(true);
@@ -475,6 +479,8 @@ export class ScanScreen {
     clearInterval(this.countdown);
     this.shown.set(null);
     this.locked.set(false);
+    // SCAN-042 (RJ 2026-12-11): an uncertain read, the player must choose: the two-note.
+    if (this.chimeOn()) this.chime.play('choose');
     const choice = await this.openPicker({
       mode: 'pick',
       title: SCAN_TEXT.pickerTitle,
