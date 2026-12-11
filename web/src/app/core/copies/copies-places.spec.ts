@@ -75,7 +75,7 @@ describe('H-723 Copies actions for the Collection page (SPEC-015 COPY-010…026,
   it('SPEC-015 AC 9 / SPEC-007 AC 49 / COPY-073: Delete from collection 1 from Main binder → byPrinting.OGN-012 2, quantity 3; Undo restores both', async () => {
     const copies = await setup({ placements: AC1 });
     const r = await copies.deleteFromCollection(ION, 'OGN-012', 1, folderPlace(MAIN_BINDER));
-    expect(r).toEqual({ count: 1 });
+    expect(r).toEqual({ count: 1, marks: {} });
     const c = (await stores.collection.load())!.cards[ION];
     expect([c.byPrinting['OGN-012'], c.quantity]).toEqual([2, 3]);
     expect(await folderHas(MAIN_BINDER)).toEqual({ 'OGN-012': 1 });
@@ -87,7 +87,7 @@ describe('H-723 Copies actions for the Collection page (SPEC-015 COPY-010…026,
 
   it('COPY-066: Delete from collection never takes from a deck', async () => {
     const copies = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 } })] });
-    expect(await copies.deleteFromCollection(ION, 'OGN-012', 1, deckPlace(JINX))).toEqual({ count: 0 });
+    expect(await copies.deleteFromCollection(ION, 'OGN-012', 1, deckPlace(JINX))).toEqual({ count: 0, marks: {} });
     expect((await stores.collection.load())!.cards[ION].quantity).toBe(4);
   });
 
@@ -150,7 +150,7 @@ describe('H-723 Copies actions for the Collection page (SPEC-015 COPY-010…026,
       ],
       folderPlace(MAIN_BINDER),
     );
-    expect(r).toEqual({ count: 3, removed: [{ cardKey: ION, ck: 'OGN-012', count: 2 }, { cardKey: ION, ck: 'OGN-012a', count: 1 }] });
+    expect(r).toEqual({ count: 3, removed: [{ cardKey: ION, ck: 'OGN-012', count: 2, marks: {} }, { cardKey: ION, ck: 'OGN-012a', count: 1, marks: {} }] });
     expect([folderSaves.mock.calls.length, collectionSaves.mock.calls.length]).toEqual([1, 1]);
     expect(await folderHas(MAIN_BINDER)).toEqual({});
     expect((await stores.collection.load())!.cards[ION]).toEqual({ quantity: 1, byPrinting: { 'OGN-012': 1 } }); // the Card Inbox copy stays

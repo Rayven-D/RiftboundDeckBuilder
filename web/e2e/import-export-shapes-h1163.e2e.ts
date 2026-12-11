@@ -35,7 +35,7 @@ async function openPage(page: Page, path: string, size: { width: number; height:
 }
 
 for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
-  test(`SPEC-003 0.27 AC 66 (${label}): a shape-A file from the Add menu's Import fills the text box and reads by its column names`, async ({ page }) => {
+  test(`SPEC-003 0.28.1 AC 66 (${label}): a shape-A file from the Add menu's Import fills the text box and reads by its column names`, async ({ page }) => {
     await openPage(page, '/collection', size);
     await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
     await page.locator('app-page-fab button').click();
@@ -44,7 +44,8 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
     await (await chooser).setFiles({ name: 'exportA.csv', mimeType: 'text/csv', buffer: Buffer.from(SHAPE_A) });
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog.locator('h2')).toHaveText('Add to your collection');
-    await expect(dialog.locator('textarea')).toHaveValue('3 Gust OGN-169\n2 Lightning Rush VEN-156\n1 Gust OGN-169-Nexus');
+    // SPEC-003 0.28.1 IMP-046 (b) (H-1168): a Foil cell "true" adds -Foil to the code.
+    await expect(dialog.locator('textarea')).toHaveValue('3 Gust OGN-169\n2 Lightning Rush VEN-156-Foil\n1 Gust OGN-169-Nexus-Foil');
     await expect(dialog.locator('.format-text')).toHaveText(
       'Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.',
     );

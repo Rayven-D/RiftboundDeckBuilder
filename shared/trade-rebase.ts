@@ -7,7 +7,8 @@
 // Values are in the stored (cloud) shapes of SPEC-010, times in ms: a card `{ q, p }` (SYNC-013), a placement's copy
 // counts `c` (SYNC-020), a deck's `copies` (SYNC-018 (a), COPY-101) and a live wishlist entry (SYNC-021). `null` is
 // "no live value" (absent, or a tombstone). This file never reads a clock: the caller passes `now`.
-import { capFromDecks, type PlanWishLive } from './trade-plan';
+import { type CopyMarks, type MarkCounts, applyMarksDelta, clampMarks } from './marks';
+import { capFromDecks, ownedCopies, type PlanWishLive } from './trade-plan';
 import type { TradeDeltas, TradeReceipt } from './trades';
 
 /** The four item kinds a receipt changes (TRADE-104), named as `TradeDeltas`. */
@@ -24,6 +25,8 @@ export type RebaseCase = 'a' | 'b' | 'c' | 'd';
 export interface CardValue {
   q: number;
   p: Record<string, number>;
+  /** SYNC-013 v0.31 (SPEC-003 IMP-083): foil and promo counts per copy key; absent = all unmarked. */
+  m?: CopyMarks;
 }
 /** A placement's copy counts, copyKey → count ≥ 1. */
 export type CopiesValue = Record<string, number>;
@@ -121,15 +124,22 @@ const positive = (m: Record<string, number>): Record<string, number> => {
 
 /**
  * TRADE-106 "applying a delta" to a card: counts add, a result below 0 becomes 0 (a `p` entry at 0 is removed); when
- * Σp > q, q is raised to Σp (COLL-002); a card at q 0 is the tombstone (`null`).
+ * Σp > q, q is raised to Σp (COLL-002); a card at q 0 is the tombstone (`null`). v0.1.15 (SPEC-003 IMP-083 (b)): mark
+ * counts add too, a mark count ≤ 0 is removed, and where a copy key's f + p + fp is above its count, `f`, then `p`, then
+ * `fp` are lowered until it fits.
  */
-export function applyCardDelta(v: CardValue | null, d: { q: number; p: Record<string, number> }): CardValue | null {
+export function applyCardDelta(
+  v: CardValue | null,
+  d: { q: number; p: Record<string, number>; m?: Record<string, MarkCounts> },
+): CardValue | null {
   const p: Record<string, number> = { ...(v?.p ?? {}) };
   for (const [c, n] of Object.entries(d.p ?? {})) p[c] = (p[c] ?? 0) + n;
   const kept = positive(p);
   const sum = Object.values(kept).reduce((s, n) => s + n, 0);
   const q = Math.max(0, (v?.q ?? 0) + (d.q ?? 0), sum);
-  return q > 0 ? { q, p: kept } : null;
+  if (q <= 0) return null;
+  const m = clampMarks(applyMarksDelta(v?.m, d.m), ownedCopies({ q, t: 0, p: kept }));
+  return m ? { q, p: kept, m } : { q, p: kept };
 }
 
 /** TRADE-106: a placement's copy counts plus the delta; a count ≤ 0 is removed, and an empty placement is the tombstone. */

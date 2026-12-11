@@ -32,14 +32,20 @@ export interface PrintingHint {
   readonly altCollectorNumber?: string;
   /**
    * IMP-064 (f), IMP-067 (SPEC-003 0.27, default, proposed): the suffix word written right after the code (`-p`,
-   * `-Nexus`, `-Worlds`, `-STAR`, `-Foil`), lower-cased; not part of `collectorNumber`. Absent when there is none.
+   * `-Nexus`, `-Worlds`, `-STAR`), lower-cased; not part of `collectorNumber`. Absent when there is none. Since 0.28
+   * `-Foil` is not a suffix word: it sets `foil`.
    */
   readonly suffixWord?: SuffixWord;
+  /**
+   * IMP-064 (f), IMP-083 (SPEC-003 0.28, default, proposed): true when the code ends in `-Foil`, alone (`OGN-007a-Foil`)
+   * or after another suffix word (`OGN-169-p-Foil`); the line's copies are marked foil. Absent otherwise.
+   */
+  readonly foil?: true;
 }
 
-/** IMP-064 (f): the Line grammar's `SUFFIX` words, lower-cased. */
-export type SuffixWord = 'p' | 'nexus' | 'worlds' | 'star' | 'foil';
-const SUFFIX_WORDS: readonly SuffixWord[] = ['p', 'nexus', 'worlds', 'star', 'foil'];
+/** IMP-064 (f): the Line grammar's `SUFFIX` words, lower-cased (0.28: `-Foil` is the separate `foil` flag). */
+export type SuffixWord = 'p' | 'nexus' | 'worlds' | 'star';
+const SUFFIX_WORDS: readonly SuffixWord[] = ['p', 'nexus', 'worlds', 'star'];
 
 export interface ParsedEntry {
   /** 1-based line (text) or row (CSV / Excel) number. */
@@ -202,11 +208,15 @@ const SECOND_QTY_RE = /(?:^|\s)[xX](?:\d+|\d*[.,]\d+)$/;
  * 0.23) prefixed `R01`, `R01a`, `T01`, tried last.
  */
 const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*|[A-Za-z]+\d+[A-Za-z*]*`;
-/** IMP-064 (f), SPEC-003 0.27: one suffix word right after the number, any case (`-p`, `-Nexus`, `-STAR` …). */
+/**
+ * IMP-064 (f): the Line grammar's `SUFFIX`, any case, right after the number: one of `-p`, `-Nexus`, `-Worlds`, `-STAR`
+ * (SPEC-003 0.27), optionally followed by `-Foil`, or `-Foil` alone (0.28). Captured whole, leading `-` included.
+ */
 const anyCase = (w: string) => [...w].map((c) => `[${c}${c.toUpperCase()}]`).join('');
-const SUFFIX = String.raw`-(${SUFFIX_WORDS.map(anyCase).join('|')})`;
-/** A printing code; groups: whole code, set code, collector number, suffix word (or undefined). */
-const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM})(?:${SUFFIX})?)`;
+const FOIL = anyCase('foil');
+const SUFFIX = String.raw`(-(?:${SUFFIX_WORDS.map(anyCase).join('|')})(?:-${FOIL})?|-${FOIL})`;
+/** A printing code; groups: whole code, set code, collector number, suffix text (or undefined). */
+const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM})${SUFFIX}?)`;
 /** Capture groups in one `CODE`. */
 const CODE_GROUPS = 4;
 const SEP = String.raw`(?:\s+-\s+|\s*,\s*|\s+)`;
@@ -474,8 +484,8 @@ export function rowsToImport(rows: readonly (readonly unknown[])[]): { text: str
       exported = exportReader(cells);
       if (exported || isHeaderRow(cells)) continue;
     }
-    const line = exported ? exported.line(cells) : rowToLine(cells);
-    if (line !== null) out.push(line);
+    if (exported) out.push(...exported.lines(cells));
+    else out.push(rowToLine(cells));
   }
   return { text: out.join('\n'), ...(exported ? { exportShape: exported.shape } : {}) };
 }
@@ -487,20 +497,28 @@ interface ExportShapeDef {
   readonly counts: readonly string[];
   readonly code: string;
   readonly name: string;
+  /** IMP-046 (b) (0.28): shape A's `Foil` flag column, read for the foil mark only. */
+  readonly foilFlag?: string;
 }
 
 /** IMP-046 (a), in the order they are tried (the first whose keys are all present wins). */
 const EXPORT_SHAPES: readonly ExportShapeDef[] = [
-  { shape: 'A', keys: ['variant number', 'quantity'], counts: ['quantity'], code: 'variant number', name: 'card name' },
+  { shape: 'A', keys: ['variant number', 'quantity'], counts: ['quantity'], code: 'variant number', name: 'card name', foilFlag: 'foil' },
   { shape: 'B', keys: ['normal qty', 'foil qty'], counts: ['normal qty', 'foil qty'], code: 'card id', name: 'card name' },
   { shape: 'C', keys: ['cardid', 'normal', 'foil'], counts: ['normal', 'foil'], code: 'cardid', name: 'name' },
 ];
 
 interface ExportReader {
   readonly shape: ExportShape;
-  /** IMP-046 (b): the row's text-box line, or null for a row with no name and no code. */
-  line(cells: readonly string[]): string | null;
+  /**
+   * IMP-046 (b), (c): the row's text-box lines: one, or (0.28, two count columns and a code) up to two, normal first,
+   * then the foil count with `-Foil`; none for a row with no name and no code.
+   */
+  lines(cells: readonly string[]): string[];
 }
+
+/** IMP-046 (b), (c) (0.28): the code with the suffix word `-Foil`, unless it already ends in it (any case). */
+const foilCode = (code: string) => (/-foil$/i.test(code) ? code : `${code}-Foil`);
 
 const titleKey = (cell: string) => cell.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -513,17 +531,29 @@ function exportReader(title: readonly string[]): ExportReader | null {
   const counts = def.counts.map(at);
   const codeAt = at(def.code);
   const nameAt = at(def.name);
+  const foilAt = def.foilFlag === undefined ? -1 : at(def.foilFlag);
   const cell = (cells: readonly string[], i: number) => (i < 0 ? '' : (cells[i] ?? ''));
+  const join = (count: string, name: string, code: string) => [count, name, code].filter(Boolean).join(' ');
   return {
     shape: def.shape,
-    line(cells) {
+    lines(cells) {
       // IMP-046 (b): more cells than titles → IMP-040's fallback, so the line rule reports it.
-      if (cells.length > titles.length) return cells.filter(Boolean).join(', ');
+      if (cells.length > titles.length) return [cells.filter(Boolean).join(', ')];
       const name = cell(cells, nameAt);
       const code = cell(cells, codeAt);
-      if (!name && !code) return null;
-      const count = exportCount(counts.map((i) => cell(cells, i)));
-      return [count, name, code].filter(Boolean).join(' ');
+      if (!name && !code) return [];
+      const countCells = counts.map((i) => cell(cells, i));
+      // IMP-046 (c) (0.28): two count columns of digits (or empty) and a code → normal line, then the foil line.
+      if (countCells.length === 2 && code && countCells.every((c) => c === '' || /^\d+$/.test(c)) && countCells.some((c) => c !== '')) {
+        const [normal, foil] = countCells.map((c) => (c === '' ? 0 : Number(c)));
+        const out: string[] = [];
+        if (normal > 0) out.push(join(String(normal), name, code));
+        if (foil > 0) out.push(join(String(foil), name, foilCode(code)));
+        return out.length ? out : [join('0', name, code)];
+      }
+      // IMP-046 (b) (0.28): shape A's `Foil` cell `true` (trimmed, any case) adds `-Foil` to a code.
+      const foil = code !== '' && cell(cells, foilAt).trim().toLowerCase() === 'true';
+      return [join(exportCount(countCells), name, foil ? foilCode(code) : code)];
     },
   };
 }
@@ -677,12 +707,15 @@ function codeAtEnd(body: string): CodeCut | null {
 function hintFrom(match: RegExpExecArray, first: number): PrintingHint {
   for (let g = first; g < first + 3 * CODE_GROUPS; g += CODE_GROUPS) {
     if (match[g] !== undefined) {
-      const suffix = match[g + 3];
+      // IMP-064 (f): `-<word>`, `-<word>-Foil` or `-Foil` (lower-cased words, the leading `-` dropped).
+      const words = match[g + 3] === undefined ? [] : match[g + 3].toLowerCase().slice(1).split('-');
+      const word = words.find((w): w is SuffixWord => (SUFFIX_WORDS as readonly string[]).includes(w));
       return {
         setCode: match[g + 1].toUpperCase(),
         collectorNumber: match[g + 2],
         text: match[g],
-        ...(suffix === undefined ? {} : { suffixWord: suffix.toLowerCase() as SuffixWord }),
+        ...(word === undefined ? {} : { suffixWord: word }),
+        ...(words.includes('foil') ? { foil: true as const } : {}),
       };
     }
   }

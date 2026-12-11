@@ -1,6 +1,7 @@
 // SPEC-019 Trades (H-880): one user's stored documents → the shared plan's `TradeUserData` (TRADE-080, TRADE-084,
 // TRADE-090). Reads only, inside the caller's transaction. Times become ms; nothing is logged.
 import { Timestamp, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { type CopyMarks, copyMarks, validMarks } from '../../shared/marks';
 import type { SharingMaps } from '../../shared/sharing';
 import type { PlanCard, PlanDeck, PlanFolder, PlanPlacement, PlanWish, TradeUserData } from '../../shared/trade-plan';
 
@@ -28,14 +29,20 @@ function copyCounts(v: unknown): Record<string, number> | null {
   return out;
 }
 
-/** SYNC-013: `{ q, t, p }` with Σ p ≤ q; null when invalid (skipped, as SYNC-047 skips it). */
+/**
+ * SYNC-013: `{ q, t, p, m? }` with Σ p ≤ q and (v0.31) a valid `m` (SPEC-003 IMP-083 marks); null when invalid
+ * (skipped, as SYNC-047 skips it).
+ */
 function card(v: unknown): PlanCard | null {
   if (!isObj(v) || typeof v['q'] !== 'number' || !Number.isInteger(v['q']) || v['q'] < 0) return null;
   const t = toMs(v['t']);
   const p = v['q'] === 0 && isObj(v['p']) && !Object.keys(v['p']).length ? {} : copyCounts(v['p']);
   if (t === null || !p) return null;
   if (Object.values(p).reduce((s, n) => s + n, 0) > v['q']) return null;
-  return { q: v['q'], t, p };
+  if (v['q'] === 0) return { q: 0, t, p }; // a tombstone keeps no marks
+  if (!validMarks(v['m'], v['q'], p)) return null;
+  const m = copyMarks(v['m'] as CopyMarks | undefined);
+  return m ? { q: v['q'], t, p, m } : { q: v['q'], t, p };
 }
 
 function folder(v: unknown): PlanFolder | null {

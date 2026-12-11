@@ -1638,9 +1638,10 @@ export class CollectionPage {
       if (done === 'unavailable') return this.unavailable();
       if (done.count < 1) return;
       const count = done.count;
+      const marks = done.marks;
       const notice = this.snackBar.open(deletedNotice(count, tile.name), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
       notice.onAction().subscribe(() => {
-        void this.copies.undoDelete(tile.cardKey, ck, count, r.from).catch(() => this.unavailable());
+        void this.copies.undoDelete(tile.cardKey, ck, count, r.from, marks).catch(() => this.unavailable());
       });
     });
   }

@@ -53,6 +53,7 @@ import {
   StoredSyncLog,
   TagsDoc,
   WishlistDoc,
+  cardFromCloud,
   docChangeTime,
   isDeckTombstone,
   isFolderTombstone,
@@ -323,7 +324,7 @@ function mergeDocs(input: MergeInput): MergeResult {
           addPending(log, 'cards', k);
           continue;
         }
-        const value = c.q > 0 ? { quantity: c.q, byPrinting: { ...c.p } } : undefined;
+        const value = c.q > 0 ? cardFromCloud(c) : undefined;
         if (canonicalJson(cards[k]) !== canonicalJson(value)) {
           if (value) cards[k] = value;
           else delete cards[k];

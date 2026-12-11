@@ -488,6 +488,32 @@ describe('SYNC-112 field validation', () => {
     );
   });
 
+  it('SPEC-010 AC 115 / SYNC-114 v0.31: a collection whose cards carry m (a printing key and a u key) is allowed as set() and as a one-card update(); user B is still denied', async () => {
+    // SYNC-013 v0.31 (SPEC-003 IMP-083): foil and promo marks per copy key; invented counts on the live printing OGN-007a/298.
+    const a = db('uA');
+    const cards = {
+      'fury rune': { q: 3, t: 10, p: { 'OGN-007a/298': 3 }, m: { 'OGN-007a/298': { f: 1 } } },
+      gust: { q: 1, t: 10, p: {}, m: { u: { p: 1 } } },
+    };
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/collection'), { ...collectionDoc(), cards }));
+    await assertSucceeds(
+      updateDoc(
+        ref(a, 'users/uA/state/collection'),
+        new FieldPath('cards', 'fury rune'),
+        { q: 1, t: 11, p: { 'OGN-007a/298': 1 }, m: { 'OGN-007a/298': { f: 1 } } },
+        'updatedAt',
+        T,
+        'syncedAt',
+        serverTimestamp(),
+      ),
+    );
+    const b = db('uB');
+    await assertFails(setDoc(ref(b, 'users/uA/state/collection'), { ...collectionDoc(), cards }));
+    await assertFails(
+      updateDoc(ref(b, 'users/uA/state/collection'), new FieldPath('cards', 'gust'), { q: 1, t: 12, p: {}, m: { u: { fp: 1 } } }, 'updatedAt', T, 'syncedAt', serverTimestamp()),
+    );
+  });
+
   it('SYNC-012 the account document keeps its createdAt on update', async () => {
     const a = db('uA');
     await assertSucceeds(updateDoc(ref(a, 'users/uA'), { lastClientVersion: 'web-0.0.1', updatedAt: T, syncedAt: serverTimestamp() }));

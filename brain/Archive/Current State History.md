@@ -241,3 +241,14 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | SPEC-019 [[Trades]] | 0.1.13 draft | physical trades: Sending / Receiving, counters, one-sided, accept transaction; live notice and badge to the other party; sign-in notice is a top banner; gift wording open; picker singular wording and trade-page "N available" wording open for RJ |
 - **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards: approved, "will implement at a later time").
 - **Import, collection exports (H-1160 to H-1164 built; all *default, proposed*):** read by column name instead of your positional rule (H-043); foil, language and condition still ignored, or track foil per printing? promo codes count with no printing; Legend alias beside a code; the hint example; old `'tts'` decks kept ([[Collection Import]] and [[Deck Import]] Open questions). Sideboard in unsectioned deck codes: H-1155.
+
+## Moved 2026-12-10 (board run 2026-12-10-1545, RJ's answers)
+
+| SPEC-003 [[Collection Import]] | 0.27 `review` | Add menu paths, owned-cards and export imports; all 0.27 rules *default, proposed* |
+| SPEC-006 [[Deck Import]] | 0.32 `review` | Community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); Tabletop Simulator withdrawn |
+| SPEC-007 [[My Collection]] | 0.33 `review` | Select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor and "Your tags" dialog |
+| SPEC-010 [[Accounts and Sync]] | 0.30.0 `review` | Email-link sign-in, Firestore sync, account menu, privacy notice 0.6.1, unique usernames |
+| SPEC-015 [[Physical Copies and Folders]] | 0.5 draft | Decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067) |
+| SPEC-019 [[Trades]] | 0.1.13 draft | Physical trades: Sending / Receiving, counters, accept transaction; gift, picker and "N available" wording open for RJ |
+- **Import, collection exports (H-1160 to H-1164; all *default, proposed*):** read by column name instead of your positional rule (H-043); foil, language and condition still ignored, or track foil per printing? Promo codes count with no printing; Legend alias beside a code; the hint example; old 'tts' decks kept ([[Collection Import]], [[Deck Import]]). Sideboard in unsectioned codes: H-1155.
+**Board run 2026-12-10-1545 (one PR, code):** CSV export rules and live-data AC fixes specced (H-1158, H-1160 to H-1162; SPEC-003 0.27, SPEC-006 0.32) and built (H-1163, H-1164). Next: H-1165 (spec the build's three choices), H-1166 (duplicate hint id); H-640 waits for a SAMPLE marker.

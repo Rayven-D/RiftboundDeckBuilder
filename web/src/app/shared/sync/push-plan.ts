@@ -7,7 +7,7 @@ import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, parseSharing
 import type { SharingKind } from './sync-log';
 import { SHARING_CAPS } from '@shared/sharing';
 import type { HiddenEntry } from '@shared/sharing';
-import { parsePlacementKey } from './sync-types';
+import { cardToCloud, parsePlacementKey } from './sync-types';
 import type {
   CloudAssignment,
   CloudCard,
@@ -453,7 +453,7 @@ export function collectionDocBytes(c: StoredCollection | null, log: StoredSyncLo
 function cardValue(c: StoredCollection | null, k: string, e: ItemStamp): CloudCard | undefined {
   if (e.deleted) return { q: 0, t: e.t, p: {} };
   const card = c?.cards[k];
-  return card ? { q: card.quantity, t: e.t, p: { ...card.byPrinting } } : undefined;
+  return card ? cardToCloud(card, e.t) : undefined;
 }
 
 function tagValue(tags: StoredTags | null, id: string, e: ItemStamp): CloudTag | undefined {

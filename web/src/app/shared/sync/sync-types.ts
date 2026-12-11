@@ -7,6 +7,7 @@
  */
 import type {
   CardKey,
+  CollectionCard,
   CopyCounts,
   CopyKey,
   DeckCard,
@@ -26,6 +27,7 @@ import type {
   TagTarget,
   WishlistEntryId,
 } from '../storage/records';
+import { type CopyMarks, copyMarks } from '@shared/marks';
 import type { HiddenEntry } from '@shared/sharing';
 import type { TradeReceipt } from '@shared/trades';
 
@@ -60,6 +62,8 @@ export interface CloudCard {
   q: number;
   t: Ms;
   p: Record<PrintingId, number>;
+  /** SYNC-013 v0.31 (SPEC-003 IMP-083 `marks`): foil and promo counts per copy key; absent = all unmarked, never `{}`. */
+  m?: CopyMarks;
 }
 export interface CollectionDoc extends DocMeta {
   catalogVersion: string;
@@ -542,3 +546,15 @@ export type SyncStatus =
   | { kind: 'offline'; pendingCount: number }
   | { kind: 'paused'; pendingCount: number }
   | { kind: 'error'; message: string; pendingCount: number };
+
+/** SYNC-013: a live cloud card `{ q, p, m? }` as the local `CollectionCard` (`marks` only when `m` is there). */
+export function cardFromCloud(c: Pick<CloudCard, 'q' | 'p' | 'm'>): CollectionCard {
+  const marks = copyMarks(c.m);
+  return { quantity: c.q, byPrinting: { ...c.p }, ...(marks ? { marks } : {}) };
+}
+
+/** SYNC-013: a local card as the cloud card stamped `t`; `m` only when the card has marks (never `{}`). */
+export function cardToCloud(c: CollectionCard, t: Ms): CloudCard {
+  const m = copyMarks(c.marks);
+  return { q: c.quantity, t, p: { ...c.byPrinting }, ...(m ? { m } : {}) };
+}

@@ -10,6 +10,7 @@
  * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
+import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
@@ -79,6 +80,8 @@ export interface PickLine {
   readonly suggestions: readonly Suggestion[];
   /** IMP-029: how many more cards share the name than the suggestions show ("+N more"). */
   readonly more: number;
+  /** IMP-067 (4), IMP-083 (d) (SPEC-003 0.28): the mark the line's copies get once picked; never shown. */
+  readonly mark?: MarkKind;
 }
 
 /** The user's picks: index in `toPick` → the picked suggestion's `cardKey`. */
@@ -199,6 +202,14 @@ export function lookupHint(
   return found;
 }
 
+/**
+ * IMP-083 (d) (SPEC-003 0.28 Data contract): the mark a resolved line gives its copies: foil = `hint.foil`, promo = a
+ * promo suffix word; null for a line with no hint.
+ */
+export function lineMark(hint: PrintingHint | null): MarkKind | null {
+  return hint ? markOf(hint.foil === true, isPromo(hint)) : null;
+}
+
 /** IMP-067 (1): `-p`, `-Nexus`, `-Worlds` name a promo the card data doesn't have. */
 export function isPromo(hint: PrintingHint | null): boolean {
   return hint?.suffixWord === 'p' || hint?.suffixWord === 'nexus' || hint?.suffixWord === 'worlds';
@@ -258,7 +269,7 @@ export function resolveCollectionImport(
   const byName = nameLookup(Object.keys(catalog.cards), aliases);
   const byAlias = nameLookup([], aliases);
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
-  const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
+  const cards: Record<CardKey, CollectionCard> = {};
   const leftOut: ReviewLine[] = [];
   const notes: ReviewLine[] = [];
   const toPick: PickLine[] = [];
@@ -290,6 +301,9 @@ export function resolveCollectionImport(
     const c = (cards[key] ??= { quantity: 0, byPrinting: {} });
     c.quantity += qty;
     if (printingId) c.byPrinting[printingId] = (c.byPrinting[printingId] ?? 0) + qty;
+    // IMP-083 (d), (e): the line's marks, added per copy key; the exact-name guard dropped the hint (no mark).
+    const marks = addMark(c.marks, printingId ?? 'u', lineMark(cur?.printing ?? null), qty);
+    if (marks) c.marks = marks;
     if (cur) {
       const displayName = nameOf(key);
       cur.resolved = { cardKey: key, displayName, ...(printingId ? { printingId } : {}), method, confidence: 1 };
@@ -311,6 +325,7 @@ export function resolveCollectionImport(
       message,
       suggestions: all.slice(0, MAX_SUGGESTIONS),
       more: Math.max(0, all.length - MAX_SUGGESTIONS),
+      ...(lineMark(e.printing) ? { mark: lineMark(e.printing)! } : {}),
     });
   };
 
@@ -429,14 +444,17 @@ function totals(
  * of its line is ignored; unpicked lines stay out. Pure: `resolved` is not changed.
  */
 export function applyPicks(resolved: ResolvedCollectionImport, picks: Picks): ResolvedCollectionImport {
-  const cards: Record<CardKey, { quantity: number; byPrinting: Record<PrintingId, number> }> = {};
-  for (const [k, c] of Object.entries(resolved.cards)) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  const cards: Record<CardKey, CollectionCard> = {};
+  for (const [k, c] of Object.entries(resolved.cards)) cards[k] = cloneCard(c);
   resolved.toPick.forEach((l, i) => {
     const chosen = l.suggestions.find((s) => s.cardKey === picks.get(i));
     if (!chosen) return;
     const c = (cards[chosen.cardKey] ??= { quantity: 0, byPrinting: {} });
     c.quantity += l.quantity;
     if (chosen.printingId) c.byPrinting[chosen.printingId] = (c.byPrinting[chosen.printingId] ?? 0) + l.quantity;
+    // IMP-067 (4): a user pick keeps the line's marks, on the picked printing (or `u`).
+    const marks = addMark(c.marks, chosen.printingId ?? 'u', l.mark ?? null, l.quantity);
+    if (marks) c.marks = marks;
   });
   return totals(cards, resolved);
 }
@@ -460,26 +478,34 @@ export function nextUpdatedAt(now: number, previous: string | null | undefined):
   return new Date(Number.isFinite(prev) && prev >= now ? prev + 1 : now).toISOString();
 }
 
-/** IMP-049 Add: owned += imported, per `cardKey` and per printing. */
+/** A copy of a collection card; `marks` only when it has one (IMP-083 (b): an empty map is absent). */
+export function cloneCard(c: CollectionCard): CollectionCard {
+  const marks = copyMarks(c.marks);
+  return { quantity: c.quantity, byPrinting: { ...c.byPrinting }, ...(marks ? { marks } : {}) };
+}
+
+/** IMP-049 Add: owned += imported, per `cardKey` and per printing; IMP-083 (f): the import's marks are added. */
 export function addToCollection(
   before: StoredCollection | null,
   imp: ResolvedCollectionImport,
   updatedAt: string,
 ): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(before?.cards ?? {})) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  for (const [k, c] of Object.entries(before?.cards ?? {})) cards[k] = cloneCard(c);
   for (const [k, c] of Object.entries(imp.cards)) {
     const cur = (cards[k] ??= { quantity: 0, byPrinting: {} });
     cur.quantity += c.quantity;
     for (const [p, n] of Object.entries(c.byPrinting)) cur.byPrinting[p] = (cur.byPrinting[p] ?? 0) + n;
+    const marks = addMarks(cur.marks, c.marks);
+    if (marks) cur.marks = marks;
   }
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 
-/** IMP-049 Replace: the collection becomes exactly the imported set. */
+/** IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before). */
 export function replaceCollection(imp: ResolvedCollectionImport, updatedAt: string): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(imp.cards)) cards[k] = { quantity: c.quantity, byPrinting: { ...c.byPrinting } };
+  for (const [k, c] of Object.entries(imp.cards)) cards[k] = cloneCard(c);
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 
