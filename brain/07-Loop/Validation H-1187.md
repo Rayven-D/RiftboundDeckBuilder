@@ -18,3 +18,11 @@ tags: [loop, validation]
 ## Notes
 - L-003: ACs 116, 118 and AC 13 have tests that name them (unit app.spec.ts, privacy-page.spec.ts, e2e footer-riot-h1187).
 - Stray files left in `G:\` (tmp_unit.txt, scratch_cs.bak) created by this run; could not delete (safety check). Safe for RJ to remove.
+
+## Retry 2
+2026-12-10 · H-1187 + H-1189 · **PASS** · lint, production build, unit, 5 e2e files (14 tests), production-build probe at 1440 and 390 · 0 failures
+
+- `npm run lint` and `npm run build` pass. Unit: 211 files, 3304 tests pass, zero `NG0` lines (L-002).
+- e2e `footer-riot-h1187` (now asserts heading top >= header bottom), `collection-scroll`, `list-scroll-back`, `decks-scroll-kept`, `tab-switch-top`: 14 of 14 pass. `ViewportScroller.setOffset([0, 64])` does not disturb Back restoration on Collection and Decks or the tab-switch-to-top.
+- Real browser, production build on a free port (stopped), 1440 and 390: clicking the short link from `/decks` and a direct load of `/privacy#who-we-are` both land with the heading top at 64 px, header bottom 57 px (fully visible, scrollY 118); no console or page errors.
+- H-1106 pngs untouched (git status clean apart from the ignored stray files).
