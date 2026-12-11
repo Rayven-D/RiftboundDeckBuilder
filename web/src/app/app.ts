@@ -158,7 +158,9 @@ export class App {
     return choice ? choice === 'collapsed' : this.narrow();
   });
 
-  private readonly url = signal('/');
+  private readonly url = signal(globalThis.location ? globalThis.location.pathname + globalThis.location.search : '/');
+  /** SYNC-104 (e) / AC 116, 118: the full Riot paragraphs show on Home only (query and fragment ignored). */
+  protected readonly onHome = computed(() => this.url().split(/[?#]/)[0] === '/');
   private readonly docTitle = signal('');
 
   /** Redesign B: Home › section › page; the page's own name comes from the document title (deck names included). */
