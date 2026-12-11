@@ -15,9 +15,10 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -27,6 +28,8 @@ import { CardData } from '../../core/cards/card-data';
 import type { FormatName, StoredPrintingCodes, StoredTags, UserDeck } from '../../core/decks';
 import { CollectionImport } from '../../core/import/collection-import';
 import { DeckImport } from '../../core/import/deck-import';
+import { Sharing } from '../../core/sharing/sharing.service';
+import { hiddenSets } from '@shared/sharing';
 import { AppStores } from '../../core/storage/app-stores';
 import { GuestBanner } from '../collection/guest-banner';
 import { GuestLoad } from '../collection/guest-load';
@@ -69,15 +72,18 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { OWNERSHIP_OPTION_ICON, OWNERSHIP_OPTION_LABEL } from '../../shared/deck/deck-status-chip';
 import { DeckTile } from '../../shared/deck/deck-tile';
 import { EmptyState } from '../../shared/empty-state';
+import { SHEET_HEIGHT } from '../../shared/card-sheet/card-sheet';
 import { Icon } from '../../shared/icon';
 import { FileDrop } from '../../shared/import/file-drop';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared/import/import-dialog';
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { PageFab } from '../../shared/page-fab';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
+import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { afterPaint } from '../../shared/skeleton';
 
 /** SPEC-005 OWN-008 (v0.7) empty state. */
 export const DECKS_EMPTY = {
@@ -109,7 +115,6 @@ const PHONE = '(max-width: 40rem)';
 const SEARCH_DEBOUNCE_MS = 150;
 /** Brief H-733 §6.3: at most this many deck tiles carry a view-transition name in one list transition. */
 const MAX_NAMED_TILES = 24;
-const SKELETON_DELAY_MS = 200;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
 
@@ -149,6 +154,7 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
     FileDrop,
     DeckTile,
     Icon,
+    MatButton,
     MatIconButton,
     MatMenu,
     MatMenuItem,
@@ -161,6 +167,8 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
   host: { '(document:keydown)': 'onDocumentKey($event)' },
 })
 export class DecksPage {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   protected readonly gate = inject(SignInGate);
   private readonly stores = inject(AppStores).stores;
   /** H-679: signed-out guest test data (memory only): the banner shows and imports stay sign-in only. */
@@ -176,6 +184,8 @@ export class DecksPage {
   private readonly collectionImport = inject(CollectionImport);
   private readonly fab = viewChild(PageFab);
   private readonly emptyImport = viewChild<ElementRef<HTMLButtonElement>>('emptyImport');
+  /** OWN-157 (a): the desktop Add deck button (focus returns to it after Import deck). */
+  private readonly addDeck = viewChild<string, ElementRef<HTMLButtonElement>>('addDeck', { read: ElementRef });
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
   private readonly gridHost = viewChild<ElementRef<HTMLElement>>('grid');
@@ -184,6 +194,13 @@ export class DecksPage {
   private readonly injector = inject(Injector);
   private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
+  /** H-833 (SPEC-018 FRND-041): the hidden deck ids (H_D) for the tiles' mark. */
+  private readonly sharing = inject(Sharing);
+  protected readonly hiddenDecks = signal<ReadonlySet<string>>(new Set());
+  private async readSharing(): Promise<void> {
+    const s = await this.sharing.load();
+    this.hiddenDecks.set(hiddenSets(s === 'unreadable' ? null : s).decks);
+  }
   /** A dialog can close after the page is gone (navigation, test teardown): then nothing is focused. */
   private destroyed = false;
 
@@ -200,7 +217,6 @@ export class DecksPage {
   protected readonly skeleton = Array.from({ length: 6 }, (_, i) => i);
 
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
   /** The page can import: the gate is open and the decks are read. */
   protected readonly ready = signal(false);
   protected readonly model = signal<DeckListModel | null>(null);
@@ -293,9 +309,14 @@ export class DecksPage {
     merge(this.deckImport.saved, this.locks.changed, this.collectionImport.written, this.cardData.sourceChanged, inject(GuestTestData).changed, inject(Copies).changed)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.scheduleReload());
+    // H-833 FRND-041: the tiles' Hidden mark follows the hide settings (this tab, a pull, another tab).
+    merge(this.sharing.changed, inject(AppStores).written).pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    void this.readSharing();
     // OWN-071 / SHARE-064: another tab changed the stores → recompute in place (scroll and focus stay).
     const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.sharing) return void this.readSharing();
       if (e.key === null || (e.key.startsWith(KEY_PREFIX) && e.key !== STORAGE_KEYS.viewState)) this.scheduleReload();
+      if (e.key === null) void this.readSharing();
     };
     // OWN-072 (SHOULD): a new day updates ban status and legality on the next visibility change.
     const onVisible = () => {
@@ -356,8 +377,12 @@ export class DecksPage {
   private async load(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq && !this.destroyed;
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
     try {
+      // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+      if (first || this.phase() === 'loading') {
+        await afterPaint(this.pendingTasks);
+        if (!current()) return;
+      }
       let decks: UserDeck[];
       try {
         // DECK-091 / OWN-064: newer-schema decks are listed too, read-only, with ownership.
@@ -415,8 +440,6 @@ export class DecksPage {
         afterNextRender(() => restoreListScroll(y, DECK_TILES, this.doc), { injector: this.injector });
       }
     } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
       // H-462: Deck detail's Delete / Undo asked for focus on a tile (or the empty state's Import deck).
       if (current() && this.phase() !== 'loading') afterNextRender(() => this.listFocus.apply(this.doc), { injector: this.injector });
     }
@@ -599,7 +622,7 @@ export class DecksPage {
     this.afterQuery(this.patchQuery({ lock: 'locked', own: null }), () => this.searchInput()?.nativeElement.focus());
   }
 
-  /** OWN-105 (a) phone: the full-screen Filters dialog; Show applies and focus returns to the Filters button. */
+  /** OWN-105 (a) phone: the Filters dialog, a tall sheet (OWN-163); Show applies and focus returns to the Filters button. */
   protected openFilters(): void {
     const m = this.model();
     const data: DeckFiltersDialogData = {
@@ -616,8 +639,8 @@ export class DecksPage {
       ariaLabelledBy: 'deck-filters-title',
       width: '100vw',
       maxWidth: '100vw',
-      height: '100svh',
-      maxHeight: '100svh',
+      height: SHEET_HEIGHT,
+      maxHeight: SHEET_HEIGHT,
       autoFocus: 'first-tabbable',
       restoreFocus: false,
       panelClass: 'deck-filters-panel',
@@ -676,8 +699,25 @@ export class DecksPage {
   }
 
   /**
-   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating button, else the opener, else the
-   * empty state's Import deck, else #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
+   * OWN-157 (b): the phone Add deck sheet. New deck navigates, Import deck opens the dialog (focus then returns to the
+   * floating button); a dismissed sheet hands focus back to the floating button itself (restoreFocus).
+   */
+  protected openAddSheet(): void {
+    const ref = this.dialog.open<AddDeckSheet, AddDeckSheetData, AddDeckChoice>(
+      AddDeckSheet,
+      dialogConfig('small', { data: { canImport: !this.guest() } }),
+    );
+    ref.afterClosed().subscribe((choice) => {
+      if (this.destroyed || !choice) return;
+      if (choice === 'new') void this.router.navigateByUrl('/decks/new');
+      else this.openImport();
+    });
+  }
+
+  /**
+   * DECK-001: the shared dialog titled "Import deck". Focus returns to the floating Add deck (phones), else the opener,
+   * else the empty state's Import deck, else the Add deck menu button (OWN-157 (d): its menu item is gone by then), else
+   * #main, chosen when the dialog closes (H-189: a `?import=1` launch has no FAB yet).
    */
   protected openImport(file?: File): void {
     if (this.guest()) return; // H-679: imports stay sign-in only
@@ -692,7 +732,8 @@ export class DecksPage {
       afterNextRender(
         () =>
           refocusAfterDialog(
-            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }),
+            importFocusTarget({ fab: this.fab()?.element(), opener, emptyButton: this.emptyImport()?.nativeElement }) ??
+              this.addDeck()?.nativeElement,
             this.doc,
           ),
         { injector: this.injector },

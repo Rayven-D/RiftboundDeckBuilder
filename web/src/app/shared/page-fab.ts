@@ -32,8 +32,10 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       class="page-fab"
       [class.collapsed]="collapsed()"
       [class.arriving]="arriving()"
-      aria-haspopup="dialog"
-      (click)="pressed.emit()"
+      [class.menu-open]="expanded() === true"
+      [attr.aria-haspopup]="popup()"
+      [attr.aria-expanded]="expanded()"
+      (click)="pressed.emit($event.detail === 0)"
       (animationend)="arriving.set(false)"
     >
       <app-icon [name]="icon()" />
@@ -45,7 +47,12 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .page-fab {
       position: fixed;
       z-index: 15; /* above page content, below the header and tab bar (20) and every overlay (1000) */
-      right: max(var(--content-gutter), calc((100% - var(--content-max-width)) / 2 + var(--content-gutter)));
+      /* The content's right edge (H-788). COLL-094 (a) v0.25 (H-973): <main> centres in the column beside the sidebar,
+         so the sidebar's current width (open, rail or collapsed; --sidebar-current on <html>) comes off the viewport. */
+      right: max(
+        var(--content-gutter),
+        calc((100% - var(--sidebar-current, 0px) - var(--content-max-width)) / 2)
+      );
       bottom: var(--space-5);
       display: inline-flex;
       align-items: center;
@@ -56,7 +63,8 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       padding: 0 var(--space-5) 0 var(--space-4);
       overflow: hidden;
       border: 0;
-      border-radius: var(--radius-lg);
+      /* Redesign B round 6 (RP-10, default, proposed): the 10px control corner, like every other control. */
+      border-radius: var(--radius-control);
       background: var(--color-accent);
       color: var(--color-accent-contrast);
       font: inherit;
@@ -89,6 +97,9 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
         opacity var(--dur-med) var(--ease-out);
     }
     .page-fab:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
+    /* SPEC-007 COLL-131 (b) (H-1106): while its Add menu is open, the menu draws the button as the 56 x 56 x above the
+       scrim, in this button's place; this one steps out of sight (it keeps its layout, so the menu can measure it). */
+    .page-fab.menu-open { visibility: hidden; }
     .page-fab:active { transform: translateY(0) scale(0.98); }
     @media (max-width: 40rem) {
       .page-fab {
@@ -116,7 +127,12 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
 export class PageFab {
   readonly label = input.required<string>();
   readonly icon = input<IconName>('add');
-  readonly pressed = output<void>();
+  /** What the press opens: `dialog` (Import deck, Add deck) or `menu` (Collection's Add menu, COLL-094 (f)). */
+  readonly popup = input<'dialog' | 'menu'>('dialog');
+  /** `aria-expanded` for a `menu` button (COLL-133 (c)); null leaves it off. True also hides the button (see styles). */
+  readonly expanded = input<boolean | null>(null);
+  /** Emits on a press: `true` when it came from the keyboard (Enter or Space: a click with `detail` 0), COLL-133 (b). */
+  readonly pressed = output<boolean>();
 
   private readonly doc = inject(DOCUMENT);
   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
@@ -188,8 +204,11 @@ export class PageFab {
     const footer = this.doc.querySelector('.site-footer');
     let dock = 0;
     if (win && footer && this.footerNear) {
-      // Rest bottom edge: the resolved `bottom` offset is unaffected by translate and the hover transform.
-      const restBottom = this.doc.documentElement.clientHeight - parseFloat(win.getComputedStyle(this.element()).bottom);
+      // H-1004: the rest bottom edge is where the button is drawn now plus the dock it already has, in the same
+      // viewport coordinates as the footer's box. (`clientHeight - bottom` was wrong on phones: with the URL bar hidden
+      // <html>.clientHeight stays the small viewport while fixed elements sit at the visible bottom, so the dock came
+      // out short by the URL bar's height and the button ran into the footer.)
+      const restBottom = this.element().getBoundingClientRect().bottom + Math.max(0, this.lastDock);
       dock = fabDock(restBottom, footer.getBoundingClientRect().top);
       if (!Number.isFinite(dock)) dock = 0;
     }
@@ -202,6 +221,10 @@ export class PageFab {
     this.scheduleDock();
     const win = this.doc.defaultView;
     if (!win) return;
+    // RJ 2026-12-10: an open dialog or menu blocks scrolling (the CDK pins <html> and scrollY reads 0), and puts the
+    // position back when it closes. Neither jump is the user scrolling: keep the + (or the label) and the reference
+    // point as they were, so the button never expands under the Add menu or after it closes.
+    if (this.doc.documentElement.classList.contains('cdk-global-scrollblock')) return;
     const y = win.scrollY;
     const phone = win.matchMedia?.(PHONE_QUERY).matches ?? false;
     if (!phone || y <= 0) {

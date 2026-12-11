@@ -1,4 +1,8 @@
 import banlistJson from '../../../../../data/banlist.json';
+import committedSnapshot from '../../../../../data/cards.json';
+import { catalogFromSnapshot, type CardSnapshotFile } from '../cards/card-snapshot';
+import { nameKey } from '../cards/name-key';
+import { resolverFor } from './evaluate';
 import formatsJson from '../../../../../data/formats.json';
 import { banStatus } from '../decks/ban-status';
 import type { CollectionCatalogView } from '../decks/types';
@@ -639,6 +643,49 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(checkBanList(BANS)).toEqual([]);
     });
 
+    describe('LEGAL-019a (0.8.8, H-1117): names resolve through the full SPEC-001 lookup, CARD-039 included', () => {
+      const live = legalityCatalog(catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!);
+      const legendOnly = (legend: string): DeckInput => ({ legend, chosenChampion: null, main: [], sideboard: [], runes: [], battlefields: [] });
+
+      it('LEGAL-B05 / LEGAL-019a: the ban-data pipeline check passes on the shipped data/banlist.json against the live snapshot, no alias table', () => {
+        expect(checkBanList(BANS, live)).toEqual([]);
+        expect(BANS.lists.some((l) => l.waves.some((w) => w.add.some((e) => e.name === 'Master Yi, Wuju Bladesman')))).toBe(true);
+      });
+
+      it('LEGAL-019a / CARD-039: Master Yi, Wuju Bladesman resolves to the Legend wuju bladesman; Kennen, Heart of the Tempest to heart of the tempest', () => {
+        const resolve = resolverFor(live);
+        expect(resolve('Master Yi, Wuju Bladesman')).toBe('wuju bladesman');
+        expect(resolve('Kennen, Heart of the Tempest')).toBe('heart of the tempest');
+        expect(resolve('Wuju Bladesman')).toBe('wuju bladesman');
+        expect(live.cards['wuju bladesman'].category).toBe('legend');
+      });
+
+      it('LEGAL-019 / LEGAL-019a: a deck Legend written Kennen, Heart of the Tempest or Master Yi, Wuju Bladesman passes LEGAL-019', () => {
+        for (const legend of ['Kennen, Heart of the Tempest', 'Master Yi, Wuju Bladesman']) {
+          const r = run(legendOnly(legend), '2026-11-28', live);
+          expect(rule(r, 'LEGAL-019')).toMatchObject({ status: 'pass', violations: [] });
+        }
+      });
+
+      it('LEGAL-016 / LEGAL-019a: the 2v2 ban entry Master Yi, Wuju Bladesman matches the resolved Legend; the message shows the canonical name (LEGAL-R07)', () => {
+        const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
+        expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
+      });
+
+      it('LEGAL-016 / LEGAL-019a (H-1119): banStatus with the full lookup agrees with the rule check; Standard unchanged', () => {
+        const resolve = resolverFor(live);
+        const keyOf = (n: string) => resolve(n) ?? nameKey(n);
+        const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.']);
+        expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28', keyOf)).toMatchObject({ status: 'banned' });
+        expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' }); // exact-name default misses it
+        expect(banStatus(BANS, 'wuju bladesman', 'standard', 'global', '2026-11-28', keyOf)).toEqual({ status: 'not-banned' });
+        for (const k of ['fight or flight', 'zhonyas hourglass'])
+          expect(banStatus(BANS, k, 'standard', 'global', '2026-11-28', keyOf)).toEqual(banStatus(BANS, k, 'standard', 'global', '2026-11-28'));
+      });
+    });
+
     it('LEGAL-B05: a ban name that does not resolve, or resolves to the wrong kind, is a data error', () => {
       const cat = catalogOf([card('Zhonya\'s Hourglass'), card('Star Spring', { category: 'spell' })]);
       const issues = checkBanList(BANS, cat).map((i) => i.code);
@@ -657,5 +704,41 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       });
       expect(d).toEqual({ legend: 'Kennen, Heart of the Tempest', chosenChampion: null, main: [{ name: 'Gust', qty: 2 }], sideboard: [], runes: [], battlefields: [] });
     });
+  });
+});
+
+describe('CARD-058 (d) / AC 20 rule-check sentences use display names, not slugs (H-999)', () => {
+  /** The fixture's four champion cards with Riot-style lower-case champion tags. */
+  const slugTags = () =>
+    catalogWith(
+      card('Kennen, Heart of the Tempest', { category: 'legend', domains: ['chaos', 'order'], championTag: 'kennen' }),
+      card('Kennen, Storm of Shuriken', { category: 'champion', domains: ['chaos'], championTag: 'kennen' }),
+      card('Riven, The Exile', { category: 'legend', domains: ['calm', 'chaos'], championTag: 'riven' }),
+      card('Riven, Broken Blade', { category: 'champion', domains: ['calm'], championTag: 'riven' }),
+      card('Masteryi Edge', { category: 'unit', domains: ['chaos'], isSignature: true, championTag: 'masteryi' }),
+      card('Slug Spell', { category: 'spell', type: 'spell', domains: ['chaos'] }),
+    );
+
+  it('CARD-058 AC 20 / LEGAL-004: champion tags kennen / riven read Kennen / Riven in the reason', () => {
+    const r = run({ ...RIVEN_2, chosenChampion: 'Kennen, Storm of Shuriken' }, '2026-11-08', slugTags());
+    expect(rule(r, 'LEGAL-004').violations.map((v) => v.message)).toEqual([
+      "Kennen, Storm of Shuriken can't be the Chosen Champion: its champion (Kennen) doesn't match the Legend (Riven).",
+    ]);
+  });
+
+  it('CARD-058 AC 20 / LEGAL-007: a Signature card tagged masteryi under the kennen Legend reads "for Masteryi, but the Legend is Kennen"', () => {
+    const main = [...KENNEN_1.main.slice(1), { name: 'Masteryi Edge', qty: 1 }];
+    const r = run(withZone(KENNEN_1, 'main', main), '2026-11-08', slugTags());
+    expect(rule(r, 'LEGAL-007').violations.map((v) => v.message)).toEqual([
+      'Masteryi Edge is a Signature card for Masteryi, but the Legend is Kennen.',
+    ]);
+  });
+
+  it("CARD-058 AC 20 / LEGAL-010: a card with type 'spell' in the battlefields reads \"is a Spell\" (never \"spell\")", () => {
+    const bf = [...KENNEN_1.battlefields.slice(1), { name: 'Slug Spell', qty: 1 }];
+    const r = run(withZone(KENNEN_1, 'battlefields', bf), '2026-11-08', slugTags());
+    const msgs = rule(r, 'LEGAL-010').violations.map((v) => v.message);
+    expect(msgs).toContain("Slug Spell is a Spell and can't be in the battlefields.");
+    expect(msgs.join(' ')).not.toMatch(/is a spell/);
   });
 });

@@ -1,4 +1,5 @@
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../notice/page-notices';
 import {
   Component,
   ElementRef,
@@ -240,6 +241,7 @@ export class LockActions {
   private readonly locks = inject(DeckLocks);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly action = viewChild('action', { read: ElementRef<HTMLButtonElement> });
   private readonly injector = inject(Injector);
   /** After a saved change the other button replaces this one once the page recomputes: focus it then (§7). */
@@ -312,7 +314,7 @@ export class LockActions {
     if (this.saving()) return;
     const missing = this.missingCards();
     const message = missing !== null ? cantLockDeckNotice(missing) : cantLockReasonNotice(this.reason() ?? '');
-    this.snackBar.open(message, undefined, noticeOptions('info'));
+    this.pageNotices.info(this.snackBar, message);
   }
 
   protected async unlock(): Promise<void> {

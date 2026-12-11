@@ -32,12 +32,12 @@ function setup(catalogError = false): CollectionImport {
   const result = (): CatalogResult => (catalogError ? { status: 'error' } : { status: 'ok', catalog: CATALOG });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
-    // While test data is stored the app's catalog is the generated one (TEST-024); imports read the /api one.
+    // While test data is stored the app's catalog is the generated one (TEST-024); imports read the card snapshot one.
     loadCatalog: async (): Promise<CatalogResult> =>
       isTestCollection(await stores.raw.collection.load())
         ? { status: 'ok', catalog: generateLargeSample(TEST_SETS.small).catalog }
         : result(),
-    loadApiCatalog: async (): Promise<CatalogResult> => result(),
+    loadSnapshotCatalog: async (): Promise<CatalogResult> => result(),
     reload: async (): Promise<CatalogResult> => ({ status: 'error' }),
   };
   TestBed.configureTestingModule({
@@ -274,7 +274,7 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
       expect(out).toEqual({ status: 'written' });
 
       const collection = await stores.collection.load();
-      expect(collection!.catalogVersion).toBe(CATALOG.catalogVersion); // the real /api catalog, not "generated"
+      expect(collection!.catalogVersion).toBe(CATALOG.catalogVersion); // the real snapshot catalog, not "generated"
       expect(isTestCollection(collection)).toBe(false); // TEST-030: no marker, so no TEST-010 banner
       expect(await quantities()).toEqual({ gust: 2, 'lightning rush': 1 });
       const deckIds = (await stores.decks.list()).map((d) => d.id);

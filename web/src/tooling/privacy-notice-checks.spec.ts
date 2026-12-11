@@ -18,13 +18,14 @@ import {
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const notice = () => read(NOTICE_PATH);
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** Effective since the sign-in release (2026-11-25); last updated with the H-749 delete line (2026-12-01). */
-const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-01';
-/** The notice text with the release-day markers put back, as it was before the release step. */
+/** SYNC-174 (c): the shipped notice keeps "Effective 2026-11-25"; "Last updated" is the 2026-12-10 release date. */
+const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
+const SHIPPED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-10';
+/** The notice text with both release-day markers, as it was before a release step. */
 const unreleased = () => {
   const text = notice();
-  expect(text).toContain(RELEASED_LINE);
-  return text.replace(RELEASED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`);
+  expect(text).toContain(SHIPPED_LINE);
+  return text.replace(SHIPPED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`);
 };
 
 describe('SPEC-010 SYNC-101 check 1: no RJ or builder blank in the notice text (every build)', () => {
@@ -81,10 +82,14 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-101 / AC 66 the shipped notice is released: effective 2026-11-25, last updated 2026-12-01, no marker left, and check 2 passes', () => {
-    expect(notice()).toContain(RELEASED_LINE);
+  it('SYNC-174 (c) / SYNC-101 / AC 66 (H-891) the shipped notice is released: effective 2026-11-25, last updated 2026-12-10, no marker, and check 2 passes; the friends marker put back fails it', () => {
+    expect(notice()).toContain(SHIPPED_LINE);
     expect(notice()).not.toContain(RELEASE_MARKER);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: true });
+    expect(checkPrivacyRelease(notice().replace('Last updated 2026-12-10', `Last updated ${FRIENDS_MARKER}`))).toEqual({
+      ok: false,
+      message: RELEASE_MESSAGE,
+    });
   });
 
   it('SYNC-101 check 2 is an npm script run by the main deploy workflow and the firebase.json hosting predeploy, never by build, test, lint or the preview deploy', () => {

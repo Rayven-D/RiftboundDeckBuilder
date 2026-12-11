@@ -2,12 +2,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { PRIVACY_NOTICE_TEXT } from '../../core/privacy/privacy-notice-text';
+import committedSnapshot from '../../../../../data/cards.json';
 import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** Effective since the sign-in release (2026-11-25); last updated with the H-749 delete line (2026-12-01). */
-const RELEASED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-01';
+/** SYNC-174 (b, c): the friends text is approved; "Last updated" is the 2026-12-10 release date, "Effective" stays. */
+const SHIPPED_LINE = 'Effective 2026-11-25 · Last updated 2026-12-10';
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -29,24 +30,40 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('h1')).map(text)).toEqual(['Privacy notice']);
     const dates = el.querySelector('h1 + p.dates');
-    expect(text(dates)).toBe(RELEASED_LINE);
+    expect(text(dates)).toBe(SHIPPED_LINE);
   });
 
   it('SYNC-103 / AC 66 a notice still holding the release-day date marker shows it as written, nothing invented', async () => {
     const real = TestBed.inject(PRIVACY_NOTICE_TEXT);
     TestBed.resetTestingModule();
-    expect(real).toContain(RELEASED_LINE);
-    const el = await render(real.replace(RELEASED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`));
+    expect(real).toContain(SHIPPED_LINE);
+    const el = await render(real.replace(SHIPPED_LINE, `Effective ${DATE_MARKER} · Last updated ${DATE_MARKER}`));
     expect(text(el).split(DATE_MARKER)).toHaveLength(3); // exactly twice
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it("SYNC-101 / AC 66 the release step replaced the marker with the day's date: the shipped page shows effective 2026-11-25, last updated 2026-12-01 and no marker", async () => {
+  it('SYNC-174 (b, c) / AC 66 (H-891) the shipped page keeps "Effective 2026-11-25" and shows "Last updated 2026-12-10" with no release marker left', async () => {
     const el = await render();
-    expect(text(el.querySelector('p.dates'))).toBe(RELEASED_LINE);
+    expect(text(el.querySelector('p.dates'))).toBe(SHIPPED_LINE);
     expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
-    expect(text(el).split('2026-12-01')).toHaveLength(2); // last updated (H-749)
+    expect(text(el).split('2026-12-10')).toHaveLength(2); // last-updated date
     expect(text(el)).not.toContain('[set on release');
+  });
+
+  it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
+    const all = text(await render());
+    for (const s of [
+      'your friends list and your friend requests (who you asked, and who asked you);',
+      'what you chose to hide from friends (decks, folders and cards);',
+      'trades you propose, receive, accept or decline with a friend: the cards in them and their status.',
+      'Your friends can see your collection, your decks (with which copies each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.',
+      'other than showing it to the friends you accept, so there is nothing to opt out of.',
+      "A finished trade stays in your trade history and your friend's for one year after it ends, then it is deleted.",
+      'shown as "Deleted account" without your username, until that year is over.',
+      'Hide decks, folders or single cards from your friends, and remove a friend, at any time.',
+    ]) {
+      expect(all, s).toContain(s);
+    }
   });
 
   it('SYNC-101 / SYNC-103 / AC 66 the page states every checklist string the AC names', async () => {
@@ -73,9 +90,25 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     }
   });
 
+  it('SYNC-104 (e) / SYNC-103 items 9, 13, 22 / AC 116 (H-1176, H-1177) the page holds the General Policies line, the picture-server sentence and the narrowed Do Not Track ending, verbatim', async () => {
+    const all = text(await render());
+    const L = "Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
+    const jibber = 'Riot Games does not endorse or sponsor this project.';
+    expect(all).toContain(jibber + ' ' + L);
+    expect(all).toContain("Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. No one else receives it, and no one buys it.");
+    expect(all).toContain(`No other party tracks you on this site through us. Riot's picture server only sees what any web server sees when it sends you the pictures (see "Who receives it").`);
+    expect(all).not.toMatch(/\[RJ|\[builder/);
+    expect(all).not.toContain('[set on release');
+  });
+
+  it('SYNC-103 item 9 / AC 116 the host the notice names is the host of the card snapshot mediaBaseUrl', () => {
+    const base = (committedSnapshot as unknown as { source: { mediaBaseUrl: string } }).source.mediaBaseUrl;
+    expect(new URL(base).host).toBe('map.rgpub.io');
+  });
+
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
     expect(text(await render())).toContain(
-      'This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it, on every device.',
+      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.',
     );
   });
 

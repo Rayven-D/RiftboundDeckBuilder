@@ -384,7 +384,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect('offerDeleteLocalData' in TestBed.inject(SignInGate)).toBe(false);
       // No browser-only delete in the stores either: sign-out and account deletion are the only clears (SYNC-142).
       expect(Object.keys(TestBed.inject(AppStores).stores).sort()).toEqual(
-        ['collection', 'decks', 'folders', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'tags', 'viewState', 'wishlist'],
+        ['collection', 'decks', 'folders', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'sharing', 'tags', 'viewState', 'wishlist'],
       );
     });
 
@@ -396,15 +396,18 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const el = fixture.nativeElement as HTMLElement;
       const hrefs = (selector: string) =>
         Array.from(el.querySelectorAll(selector)).map((a) => a.getAttribute('href'));
-      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+      expect(hrefs('.site-nav a')).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
       // The phone tab bar (H-085) has the same four tabs (SYNC-150: no Import tab; WISH-001: Wishlist), then the account (SYNC-150 g).
       expect(hrefs('.tab-bar a')).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
       expect(el.querySelector('header .import-action')).toBeNull();
       await vi.waitFor(() => {
         fixture.detectChanges();
-        // v0.17.0: the theme toggle (icon only, named "Dark theme", SYNC-158), then Sign in
-        expect(buttons(el.querySelector('header')!)).toEqual(['', 'Sign in']);
+        // v0.17.0: the theme toggle (icon only, named "Dark theme", SYNC-158), then Sign in. Redesign B round 4
+        // (RJ 2026-12-04): from 40rem both sit at the foot of the sidebar; the phone header keeps only the toggle.
+        expect(buttons(el.querySelector('header')!)).toEqual(['']);
         expect(el.querySelector('header button')!.getAttribute('aria-label')).toBe('Dark theme');
+        expect(el.querySelector('.sidebar-footer app-theme-toggle button')!.getAttribute('aria-label')).toBe('Dark theme');
+        expect(buttons(el.querySelector('.sidebar-account')!)).toEqual(['Sign in']);
         expect(buttons(el.querySelector('.tab-bar')!)).toEqual(['Sign in']);
       });
     });

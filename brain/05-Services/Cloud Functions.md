@@ -1,0 +1,65 @@
+# Cloud Functions
+
+Scaffold from H-836 (see [[Plan Friends and Trades]]). Callables: `ping` (H-836), `claimUsername` (H-831), the friend callables and `deleteSocialData` (H-832), the trade callables (H-880).
+
+## Layout
+- `functions/`: TypeScript, `firebase-functions` v2 (callable `onCall`), `firebase-admin`, Node 22. Own `package.json` and lockfile.
+  - `src/index.ts` exports every function (`ping`, `claimUsername`), each later item in its own commented block. `src/config.ts` holds `REGION`. `src/guards.ts` holds `requireAuth(request)` (returns uid or throws `unauthenticated`) and `fail(code, message)` (typed `HttpsError`).
+  - `test/*.test.ts`: Vitest, run against the emulators.
+- `shared/` (repo root): pure TypeScript with no Angular or Firebase imports, used by both sides. Today: `shared/ping.ts`.
+  - web: import as `@shared/ping` (path alias in `web/tsconfig.json`; `ng build` picks the files up from the import).
+  - functions: import by relative path (`../../shared/ping`). `functions/tsconfig.json` has `rootDir: ".."`, so `shared/` compiles to `functions/lib/shared/` next to `lib/functions/src/`, and `main` is `lib/functions/src/index.js`. Deploy uploads `functions/` only, so the compiled copy is what runs. Do not use a path alias in functions (nothing rewrites it at runtime).
+  - Tests for shared logic: add a spec on each side that imports it, or one in `functions/test/` (web `ng test` only scans `web/src`).
+
+## Commands
+- `cd functions; npm install; npm run build`
+- `cd functions; npm run test:functions`: builds, then runs `firebase --config ../firebase.json emulators:exec --only functions,firestore,auth --project demo-rift-builder "npx vitest run"`. Needs Java 21 on PATH (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin` if an older Java comes first). Emulator ports are in `firebase.json` (functions 5001, firestore 8080, auth 9099).
+- CI: `.github/workflows/functions-ci.yml` builds and tests on PRs into `dev`. It does not deploy.
+- Deploy: `firebase deploy --only functions` (the `predeploy` in `firebase.json` builds). RJ runs this himself. The production hosting workflow is unchanged and does not deploy functions. `firebase.preview.json` is hosting-only (preview channels cannot hold functions), so it is untouched.
+
+## Region
+One constant, `REGION = 'us-south1'` in `functions/src/config.ts`. Cloud Run functions supports us-south1 (Dallas, 2nd gen only), which matches the Firestore location. Source: https://firebase.google.com/docs/functions/locations (checked 2026-12-04). The web client must pass the same region to `getFunctions(app, 'us-south1')`.
+
+## Pattern for a callable
+```ts
+export const ping = onCall({ region: REGION }, (request): PingReply => pingReply(requireAuth(request)));
+```
+Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, message)`, and keep the reply type in `shared/` so the client shares it.
+
+## Unique usernames (H-831, SPEC-010 0.27 SYNC-167…171)
+- **Shared logic:** `shared/username.ts` holds the SYNC-153 check (`normalizeUsername`, `checkUsername`, `usernameLength`, `USERNAME_MAX`), the SYNC-167 key (`usernameKey`: `toLowerCase()`, U+2019 → `'`, NFC) and the callable's shapes (`ClaimUsernameRequest`, `ClaimUsernameReply`, `ClaimUsernameReason`, `CLAIM_USERNAME`, `FUNCTIONS_REGION`). `web/src/app/shared/account/username.ts` re-exports it (UI strings stay there). AC 103's key cases are `shared/username-key-cases.ts`, run by `web/.../username-key.spec.ts` and `functions/test/username-key.test.ts`.
+- **`claimUsername`** (`functions/src/usernames.ts`, exported from `index.ts` in its own H-831 block): input `{ username }`, result `{ username: display }`. Errors (`HttpsError`, `details.reason`): `unauthenticated`; `invalid-argument` / `empty`, `too-long`, `not-allowed`; `failed-precondition` / `no-account`; `already-exists` / `name-taken`. One transaction reads `usernames/{key}`, `users/{uid}` and (when the old name has another key) the old index document, then sets `usernames/{key}` = `{ uid, name, claimedAt }`, deletes the old key if the caller held it, and updates `users/{uid}`: `username`, `updatedAt`, `syncedAt` (server time), `usernameReleased` removed. After it, best effort, `users/{friend}/friends/{uid}.username` for every friend (update only). The name is never logged.
+- **Client:** `createFirebaseAdapters` builds `getFunctions(app, 'us-south1')` (`connectFunctionsEmulator` 127.0.0.1:5001 in development) and passes a `claimUsername` caller to `FirestoreRemoteStore`; `setUsername` returns `'ok' | 'name-taken' | RemoteErrorCode` (`claimErrorCode` maps `FunctionsError.code`). Local `ng serve` with emulators now needs the functions emulator too for Save username.
+- **Migration (SYNC-170):** `functions/src/tools/username-migration.ts` (plan + apply) and the CLI `functions/src/tools/migrate-usernames.ts` (compiled with the build; not a deployed function). Earliest = smaller Auth `metadata.creationTime`, then `users/{uid}.createdAt`, then uid; an existing `usernames/{key}` claim wins; losers and names failing SYNC-153 get `username` deleted and `usernameReleased` = the old name. Each key is applied in its own transaction that re-reads the index and holders, so it is idempotent and safe beside live claims. Prints counts and released uids only.
+  - **Run (RJ, never from an agent against production):** credentials first (`gcloud auth application-default login`, or `GOOGLE_APPLICATION_CREDENTIALS` = a service-account key file), then `cd functions`, `npm install`, and:
+    - dry run (reads only): `npm run migrate:usernames -- --project riftbound-deckbuilder`
+    - apply: `npm run migrate:usernames -- --project riftbound-deckbuilder --write`
+    - `--project` has no default. With `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` set it runs on the emulators (the tests do this via `emulators:exec`).
+  - **Order (SYNC-170 (a)):** deploy `claimUsername` and the rules, run the migration, then ship the web build that calls `claimUsername`. Between the rules deploy and the new web build, the old web's Change username fails with "Couldn't save your username…" (the old client write is now denied).
+- **Rules:** `firestore.rules` H-831 blocks: `usernames/{key}` closed to clients; `validAccountUpdate` accepts `username` and `usernameReleased` only unchanged (`sameField`). The v0.16 `validUsername` regex is removed (no client writes the name any more).
+- **Tests:** `functions/test/claim-username.test.ts` (callable on the emulators: checks, name-taken, release, case change, friend edges, concurrent claims), `migrate-usernames.test.ts` (plan + AC 106 on the emulators, with Auth creation times set by `importUsers`), `functions/test/emulator.ts` (helpers: clear emulators, sign up, seed, call). Function test files run one at a time (`fileParallelism: false`) because they clear the shared emulators.
+
+## Friends (H-832, SPEC-018 FRND-010…027, FRND-090; SPEC-010 SYNC-173)
+- **Callables** in `functions/src/friends.ts`, exported from `index.ts` in its own H-832 block: `sendFriendRequest`, `acceptFriendRequest`, `declineFriendRequest`, `cancelFriendRequest`, `removeFriend`, `deleteSocialData`. Shapes and limits in `shared/friends.ts`; contract in [[API Contracts]] "Friends".
+- Every change to requests and edges runs in one transaction; friend counts use `tx.get(query.count())` (one aggregate read). The send rate counter (`rateLimits/{uid}`) is its own small transaction before the send, so refused sends count too.
+- **Trade hooks:** `functions/src/trade-hooks.ts` (H-880): `readOpenTradesBetween` + `cancelTradesInTx` run inside the `removeFriend` transaction (TRADE-130, `unfriended`); `cancelOpenTradesOf(uid)` (called by `deleteSocialData`) cancels open trades (`accountDeleted`), deletes the user's receipts and anonymises every trade naming them (TRADE-131), in batches of 400.
+- **Tests:** `functions/test/friends.test.ts` (17 cases by FRND id: ACs 1 to 6, 8, 20; limits seeded with the Admin SDK). Rules and the browser listeners: `web/rules-tests/friends.test.ts`.
+- **Deploy order:** `firebase deploy --only functions,firestore:rules`, then the web build. SYNC-174: no build that lets users send a request may reach production until RJ approves the privacy notice 0.6 text.
+
+## Friend view (H-860, SPEC-018 FRND-060…066)
+- **Callable** `getFriendView` in `functions/src/friend-view.ts`, exported from `index.ts` in its own H-860 block. It reads the caller's account, the edge, the friend's account and five state documents in one `getAll`, plus one `where('deletedAt', '==', null)` query on the friend's decks; then `readFriendViewInput` and `buildFriendView` from repo-root `shared/friend-view.ts`. Read-only; contract in [[API Contracts]] "Friend view".
+- `plain()` turns Firestore `Timestamp`s into ms before the shared reader runs. An unreadable sharing document refuses the call (`unavailable` / `sharing-unreadable`) instead of sending anything.
+- **Tests:** `functions/test/friend-view.test.ts` (16 cases by FRND id: the checks and codes, hidden decks / folders / cards never in the response body, lock state, wishlist, partial, Remove friend then `not-friends`). **AC 19 / FRND-066 (read count) is unchecked:** no test counts document reads, so the `friend-view.test.ts` titles do not name AC 19; by the code a call makes 8 + max(1, N) reads (the caller's account, the edge, the friend's account, five state documents, and the decks query: N decks, at least 1 read), one more than FRND-066's 7 + max(1, N) estimate because of the caller's username check (FRND-004).
+## Trades (H-880, SPEC-019 TRADE-060…068, TRADE-090…099)
+- **Callables** in `functions/src/trades.ts`, exported from `index.ts` in its own H-880 block: `proposeTrade`, `counterTrade`, `acceptTrade`, `declineTrade`, `cancelTrade`. Contract: [[API Contracts]] "Trades back end". Errors go through `refuseTrade(reason, details)` (code from `TRADE_ERROR_CODE`).
+- `functions/src/trade-data.ts` reads one user's `state/*` documents and every deck in the transaction and turns them into `TradeUserData` (times in ms) for the shared plan; `ready` is false for a newer `schemaVersion`, a wrong shape, owned cards without `copiesMigratedAt`, or an unreadable `state/sharing` (propose and counter read the friend's sharing).
+- **Accept** is one transaction: reads the trade, the caller's account, both edges, both users' data, then `planTradeAccept()`; on success writes both users' changed documents, both receipts and the trade; on any refusal it writes nothing. Old lock keys (not `d|…`) are ignored once copies are migrated.
+- **Tests:** `functions/test/trades.test.ts` (27 cases by TRADE id, ACs 2 to 10, 15 to 18, 21, 22, on the AC example data); shared logic in `web/src/app/shared/trades/trade-plan.spec.ts`; rules and the listener in `web/rules-tests/trades.test.ts`.
+- **Deploy order:** `firebase deploy --only functions,firestore` (rules, indexes and TTL), then the web build.
+
+## Gotchas
+- Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
+- The emulator warns when the global Node differs from 22 and runs on the host Node; fine for tests.
+- Call `initializeApp()` once, in `index.ts`; use `getFirestore()` from `firebase-admin/firestore` elsewhere.
+- The `demo-` project id keeps the emulators offline from real services.
+- The web lint rule that confines Firebase SDKs to the adapter folder does not cover `shared/`; keep it pure by hand.

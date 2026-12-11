@@ -4,20 +4,34 @@ import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
 
+/** WISH-060: the lead-in that narrow tiles hide so the deck name shows (H-1052). */
+const CHIP_LEAD = 'Needed for ';
+
 /**
  * `app-needed-for-chip` (WISH-060; Brief H-708 §3.3): text plus a deck icon, outlined, not interactive. The full deck
- * name is in the tooltip (the tile's accessible name carries it for screen readers).
+ * name is in the tooltip (the tile's accessible name carries it for screen readers, and the details' Needed for rows
+ * show it in full on every size). H-1052: on a tile narrower than 12rem (6 columns at 1440, phones) the lead-in
+ * "Needed for" is hidden, so the icon and the deck name show and only the name is cut with an ellipsis.
  */
 @Component({
   selector: 'app-needed-for-chip',
   imports: [Icon],
-  template: `<app-icon name="playing_cards" /><span class="text">{{ text() }}</span>`,
+  template: `<span class="chip"><app-icon name="playing_cards" /><span class="text"
+    >@if (lead()) {<span class="lead">{{ lead() }}</span>}<span class="rest">{{ rest() }}</span></span
+  ></span>`,
   host: { '[attr.title]': 'title()', 'aria-hidden': 'true' },
   styles: `
     :host {
+      display: flex;
+      width: 100%;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    .chip {
       display: inline-flex;
       align-items: center;
       gap: var(--space-1);
+      min-width: 0;
       max-width: 100%;
       min-height: 24px;
       padding: 0 var(--space-2);
@@ -30,6 +44,7 @@ import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
       line-height: 1.2;
     }
     app-icon {
+      flex: none;
       font-size: 14px;
     }
     .text {
@@ -38,8 +53,18 @@ import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    @container (max-width: 12rem) {
+      .lead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
     @media (forced-colors: active) {
-      :host {
+      .chip {
         border-color: CanvasText;
       }
     }
@@ -49,6 +74,8 @@ export class NeededForChip {
   readonly text = input.required<string>();
   /** The full text, deck name untruncated (WISH-060 tooltip). */
   readonly title = input<string | null>(null);
+  protected readonly lead = computed(() => (this.text().startsWith(CHIP_LEAD) ? CHIP_LEAD : ''));
+  protected readonly rest = computed(() => this.text().slice(this.lead().length));
 }
 
 /**
@@ -73,7 +100,7 @@ export class NeededForChip {
         @if (v.cardName === null) {
           <span class="gone"><span>{{ name() }}</span><span class="key">{{ v.entry.cardKey }}</span></span>
         } @else {
-          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" decorative />
+          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" decorative />
         }
       </span>
       <span class="name">{{ name() }}</span>

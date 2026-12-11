@@ -5,6 +5,7 @@ date: 2026-11-24
 owner: ui-engineer
 for: H-086
 brief: "[[Collection]]"
+updated: 2026-12-04 (Redesign B: tokens and radii in §0, dialog corners in §6; the Collection place list is a bordered secondary panel and its current row is a filled bar that slides, [[Redesign Option B 2026-12-04]] §7, §11)
 ---
 # Collection components: handoff spec for `builder`
 
@@ -25,9 +26,9 @@ brief: "[[Collection]]"
 | Focus | `--color-focus` via the global `:focus-visible` (2px solid, 2px offset) |
 | Ban / warning text | `--color-danger`, `--color-warning` |
 | Spacing | `--space-1` 4px · `--space-2` 8px · `--space-3` 12px · `--space-4` 16px · `--space-5` 24px · `--space-6` 32px · `--space-7` 48px |
-| Radius | `--radius-sm` 4px (badge, chips, inputs) · `--radius-md` 6px (art, buttons) · `--radius-lg` 8px (dialog, panels) |
-| Type | `--font-display` (H1, dialog title), `--font-sans` body, `--font-size-xs` 12px · `-sm` 14px · `-md` 16px · `-lg` 20px · `-xl` 28px |
-| Layout | `--content-max-width`, `--content-gutter`, `--header-height` (4rem, 3.5rem on phones), `--tabbar-height` 4rem |
+| Radius | **Redesign B, 2026-12-04 (*default, proposed*; [[Redesign Option B 2026-12-04]] §7, §8):** `--radius-sm` 6px (badge, chips) · `--radius-md` 10px (art) · `--radius-lg` 14px (panels, tiles, menus) · `--radius-xl` 20px (dialogs, phone sheet top corners, empty states) · `--radius-control` 10px (every interactive control: buttons, search, selects, filter buttons, chips) · `--radius-control-inner` 7px (a segment nested in a track) · `--radius-pill` 999px (count badges, removable chips, the ownership meter). *Before Redesign B:* sm 4 · md 6 · lg 8. |
+| Type | `--font-display` (H1, dialog title), `--font-sans` body, `--font-size-xs` 12px · `-sm` 14px · `-md` 16px · `-lg` 20px · `-xl` 28px (Redesign B: 1.625rem = 26px; headlines Archivo normal width, weight 700; *default, proposed*) |
+| Layout | `--content-max-width`, `--content-gutter`, `--header-height` (3.5rem everywhere since Redesign B, was 4rem from 40rem), `--tabbar-height` 4rem, `--sidebar-width` 15rem and `--sidebar-rail` 4.25rem (5.5rem with a touch screen, which shows captions) from 40rem |
 | Motion | `--ease-out`, `--ease-enter`, `--dur-fast` 120ms, `--dur-med` 220ms, `--shadow-rest`, `--shadow-lift`, `.lift` |
 | Card shape | `--card-aspect-ratio` 63 / 88, `.card-image` |
 
@@ -36,7 +37,7 @@ brief: "[[Collection]]"
 |---|---|---|---|---|
 | `--color-border-strong` | `#727D89` | `#7F8994` | dark: bg 3.95, surface 3.45, raised 3.00 · light: white 3.55, bg 3.28, raised 3.02 | Every **control edge** on this page: search field, sort trigger, badge outline, dashed frame, keyword chips. `--color-border` is only 1.29:1 (dark) / 1.42:1 (light) on the surface and fails WCAG 1.4.11 for controls. Map Material's `--mat-sys-outline` to it on this page. |
 | `--lock-scrim` | `rgb(0 0 0 / 72%)` | same | white text on it is ≥ 9.1:1 over **any** art (worst case, pure white art, gives `#474747`) | Lock band background |
-| `--tile-min` | `9rem` (144px) | same | — | Grid column minimum. Exception (H-086 review): 2 columns are kept down to 288px of content, so phone tiles can be ~136–143px |
+| `--tile-min` | `9rem` (144px) | same | — | Grid column minimum (Collection keeps 9rem under Redesign B: `tileMin` is unchanged, so 5 tiles across at 1440 with the sidebar open and 4 at 1024 with the rail; Redesign B Open question 5 proposes 8.5rem as a follow-up, *default, proposed*). Exception (H-086 review): 2 columns are kept down to 288px of content, so phone tiles can be ~136–143px |
 
 New icons for `app-icon` (Material Symbols, outlined 400, same pipeline as today): `search`, `close`,
 `sort`, `lock`, `download`, `more_vert`, `schedule`, `help`, `chevron_left`, `chevron_right` (exists),
@@ -89,12 +90,13 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
 - No `/styleguide` preview of the bar with every group populated yet.
 
 ## 3. Count badge, `app-count-badge`
-- **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3).
-- **Position:** absolute, top-right of the art, inset `--space-1` (4px). Above the art, below the focus ring.
-- **Box:** height 20px (22px on phones), min-width 28px, padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`.
-- **Text:** `×N` (U+00D7, no space), `--font-size-xs` (12px) weight 700, `--color-text`, `tabular-nums`, centered. Contrast: 10.26:1 dark, 14.1:1 light.
+- **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3). Built (H-1200): `from` (default 2; the deck editor's results pass 1, DECK-125) and `bump` (the editor's count-up scale, Brief H-706 B5): the editor result uses this same component, no copy of its own.
+- **Position (H-1200, SPEC-007 0.25.1 COLL-125; RJ 2026-12-09 "bottom middle", then, after seeing it, "Move it to the bottom right"; was top right):** absolute, at the **bottom right of the art, its right edge `--space-1` (4px) in from the art's right edge** (anchored with `right` and `bottom`, no CSS transform, so a host's bump animation can scale it; at the 1.15 peak it grows about 3px a side, inside the 4px inset), bottom edge `--space-1` (4px) above the art's bottom edge, or 4px above the top edge of the tallest bottom overlay on the tile (lock band or one-line deck band; the compact ownership chip and the editor's "In deck" pill: bottom edge at 28px). Above the art, below the focus ring. *Default, proposed* except "bottom right". At 96px of art width the 32px badge spans x 60 to 92 and the chip / pill x 4 to 66 / 74, so they overlap in x and the lift above them stays at every width (no width test; the badge sits 4px above the overlay: y 28 up). The bottom right of the art holds nothing else; on a real portrait card it is the footer area (builder's close-up to confirm what it covers).
+- **How hosts stack it (built H-1200):** `bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))`, placed at the right with `right: var(--space-1)` (v0.25's bottom middle used `inset-inline: 0; margin-inline: auto; width: max-content`; replaced by bottom right in v0.25.1). A host sets `--count-badge-lift` to its overlay's top edge: the Deck detail compact tile `24px` on `.frame--chip` at 40rem and below (chip shown), the editor result `24px` on `.art` (the pill always shows with `×n`). The Collection tile projects the badge **into** `app-lock-band` (`<ng-content>`), which sets `--count-badge-lift: 100%`, so it sits 4px above the band at any band height (the one-line deck band measures 20px: badge bottom edge at 24px; the older two-line lock band, styleguide only, is taller).
+- **Box:** height **24px (26px on phones)** (was 20 / 22), min-width **32px** (was 28), padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`. *Default, proposed.*
+- **Text:** `×N` (U+00D7, no space), `--font-size-sm` (14px, was `--font-size-xs`) weight 700, `--color-text`, `tabular-nums`, centered. Contrast (computed from `web/src/styles.scss`, H-1200): **11.8:1 dark** (`#e8eaed` on `#262b31`), **14.9:1 light** (`#161a1f` on `#e9edf1`); the border is decorative (3.3:1 dark, 3.0:1 light against the fill).
 - **Accessibility:** the visible `×3` is `aria-hidden="true"`. When used alone, add a visually hidden `3 copies`. Inside the tile, the tile's accessible name already says "3 copies", so the badge is wholly `aria-hidden`.
-- **States:** only one. No hover, and no motion when the count changes.
+- **States:** only one. No hover; no motion when the count changes, except the editor's bump (`bump`).
 - **Forced colors:** border `CanvasText`, background `Canvas`.
 
 ## 4. Lock band, `app-lock-band`
@@ -117,8 +119,8 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
 <li role="listitem" aria-setsize=N aria-posinset=i>
   <button type="button" class="tile" [attr.aria-label]="name" tabindex=0|-1>
     <div class="frame">  ← app-card-art state="full" fill=1 decorative
-      app-count-badge (top-right)
-      app-lock-band (bottom)
+      app-count-badge (bottom right, no band shown)
+      app-lock-band (bottom) > app-count-badge (stacked 4px above the band, COLL-125)
     </div>
   </button>
 </li>
@@ -164,11 +166,11 @@ close button, `restoreFocus: true` (back to the tile).
 |---|---|---|---|
 | Size | width `min(56rem, 100vw − 2 × --content-gutter)`, max-height `min(90svh, 52rem)`, body scrolls | same, width `min(40rem, …)` | full screen (`100vw × 100svh`, no radius), padding-bottom `env(safe-area-inset-bottom)` |
 | Layout | 2 columns: art 20rem · info flex 1, gap `--space-6` | 2 columns: art 14rem · info | 1 column: art centered, `width: min(60vw, 16rem)`, then info |
-| Radius | `--radius-lg` | `--radius-lg` | 0 |
+| Radius | `--radius-xl` 20px (Redesign B; was `--radius-lg`) | `--radius-xl` 20px | 0 (the later phone update below makes it a sheet with 20px top corners) |
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
 > **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
-> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-lg`, bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-xl` 20px (Redesign B, 2026-12-04, *default, proposed*; was `--radius-lg`), bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
 
 **Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
@@ -276,10 +278,10 @@ Built from [[Brief H-707 Collection Folders]], [[My Collection]] COLL-112…119 
 - **Card dialog:** the place block (Move…, Remove from folder with "Remove how many?", Delete from collection), "Where your copies are", "Decks that need this card"; Could fit in and Locked in are gone. Decks unreadable: "Your decks couldn't be read, so Decks that need this card isn't shown." (COLL-109 (c) renamed, approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")).
 - **Disabled buttons** (Create folder, Move, New folder at 100) use `disabledInteractive` so they stay focusable and say why.
 
-**Builder departures from the brief** (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select only in Card Inbox and folders; the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Built in H-753: the rail's active bar is one element that slides between rows (`--dur-med`, `--ease-out`; a measured transform, not a view transition, because the place change goes through the router; reduced motion: it jumps), and the rail shows 6 skeleton rows (`aria-busy`, hidden "Loading your places…") while the folders load.
-
-## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
-
+**Builder departures from the brief** (approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")): the folder ⋮ menu sits next to the H2 on every size (brief: page ⋯ menu on tablet and phone); Move and New folder are plain dialogs on phones (not sheet / full screen); "Excluded from decks" is a page-level chip, not counted in the Filters badge; Select's Move and Remove only in Card Inbox and folders (until 2026-12-10: since H-1136, RJ, they work in every place, Master collection and In decks included; [[My Collection]] COLL-118 (f)); the card dialog stays open after Remove from folder ("In this folder: 0 copies"); a locked deck holding the card is listed disabled "Locked, complete" in Move (COPY-021) although SPEC-015 AC 4 says "not listed". Built in H-753: the rail's active bar is one element that slides between rows (`--dur-med`, `--ease-out`; a measured transform, not a view transition, because the place change goes through the router; reduced motion: it jumps), and the rail shows 6 skeleton rows (`aria-busy`, hidden "Loading your places…") while the folders load.
+
+## Scrolling measurement, Large (5,000) set at 390 px (H-696, 2026-12-01)
+
 Real Chromium via `web/e2e/collection-scroll.e2e.ts` (dev server, headless; 608,214 px page; wheel flick down then back, 100 and 200 px per frame): frames p50 16.7 ms, p95 16.7 ms, worst 16.8 to 33.4 ms, **0 frames over 100 ms**. Card nodes (`[data-entry]`): 12 at top, 22 in the middle, 10 at the end, 22 at most while flicking (limit about 400). CLS from the list **0** after the fix; before it, the virtual viewport's content-wrapper transform trailed the scroll by a frame and rows showed as layout shifts (CLS 7.6 at 50 px per frame, 15 at 100, 31 at 200). Fix: each `.grid-row` is placed by its own `top = row index x rowHeight` and the cdk wrapper transform is off (`collection-page.scss` / `.html`). The page FAB collapsing to its icon while scrolling adds a separate 0.04 (its designed width transition, H-733 S11), counted apart. Back from a card sheet and Escape both keep the scroll position (same test file).
 
 ## Card search loose ends (H-744, 2026-12-01)
@@ -295,3 +297,11 @@ Decisions marked *default, proposed* wait for RJ.
 
 - **Where your copies are, phones (390):** Move and Locked / Read-only in each row measure 44 px tall (`min-height: 44px` on `.row-move` and `.locked`; the critique's "about 20 px" was not reproduced). No visual bulk added. Test: `web/e2e/collection-places.e2e.ts` "H-752 phone 390".
 - **Rail count (12 px, `--color-text-muted`):** light `#56606b` on page `#f4f6f8` 5.91, on active row `#e9edf1` 5.44; dark `#9aa3ad` on `#1b1f24` 6.48, on active row `#2d343c` 4.93. All at or above 4.5:1, so kept with no token change.
+
+## 12. Phone header, compact grid and one-line band (H-789, built 2026-12-01)
+SPEC-007 COLL-121…123 ([[Brief H-786 Home and Redesign]] §3.1, §3.2, §3.4; values *default, proposed* unless quoted from RJ in [[Design Direction]]).
+- **Heading row (phones):** `button.place-switcher` (44 px, Archivo 20 px, weight 700 since Redesign B (was 800), place icon, `expand_more`; accessible name "Location: <place>") opens the Show sheet; at the right `.phone-tools` holds a place's Select and folder ⋮ (Card Inbox, folders) and the Export CSV icon. The `h1` "Collection" is `.visually-hidden` while the switcher shows (with places readable). The place header (`.place-head`) is not rendered on phones; its count line and tag line sit in the page header (`ng-template #placeStatus`, shared with the place header from 40rem). After a place pick from the sheet, focus goes to the switcher.
+- **Search row:** `app-card-search` stays sticky under the site header; on phones its 1 px bottom edge is always on.
+- **Grid:** `gridLayout()` (collection-view.ts): phones 3 columns and an 8 px gap, whatever the width; tablet and desktop as before (`columnsFor`, 12 / 16 px gaps). The skeleton follows (3 across, 8 px on phones). H-798: `.grid-host` reserves rows × row height from its first layout, so a scroll made over the skeleton is kept (R-06).
+- **Deck band:** `app-lock-band [oneLine]="true"`: 20 px tall, 14 px deck icon that never shrinks, text on one line with an ellipsis ("1 in Generat…" at 104 px). The full text stays in the tile's accessible name. The older two-line lock band (styleguide only) is unchanged.
+- Measured (Playwright, Large test set, 2026-12-01): see the H-789 e2e log (`web/e2e/redesign-h789.e2e.ts`).

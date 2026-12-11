@@ -1,0 +1,186 @@
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom, map } from 'rxjs';
+import { CardData } from '../../core/cards/card-data';
+import type { BanListFile, CollectionCatalogView } from '../../core/decks';
+import type { LegalityData } from '../../core/legality/types';
+import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
+import { FriendsService } from '../../core/friends/friends.service';
+import { SignInGate } from '../../core/sync/sign-in-gate';
+import { SignInPanel } from '../../core/sync/sign-in-panel';
+import { SyncService } from '../../core/sync/sync.service';
+import { usernameInitial } from '../../shared/account/username';
+import { BackLink } from '../../shared/back-link';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { EmptyState } from '../../shared/empty-state';
+import {
+  FRIEND_TEXT,
+  TRADE_NEW_PATH,
+  asOfTime,
+  friendViewToStores,
+  tradeQuery,
+  type FriendSection,
+} from '../../shared/friends/friend-view';
+import { FRIENDS_TEXT } from '../../shared/friends/friends';
+import { Icon } from '../../shared/icon';
+import { noticeOptions } from '../../shared/sync/notice';
+import { FriendCollection } from './friend-collection';
+import { FriendDeck } from './friend-deck';
+import { FriendDecks } from './friend-decks';
+import { FriendWishlist } from './friend-wishlist';
+
+/**
+ * SPEC-018 FRND-001, FRND-025, FRND-058, FRND-064, FRND-067…069 (H-860; layout Brief H-830 §5): a friend's read-only
+ * space at `/friends/:uid/collection`, `/decks`, `/decks/:deckId` and `/wishlist`. Gated like Collection (signed out:
+ * the heading and the sign-in panel); with no username the FRND-004 panel. One `getFriendView` call per friend per
+ * session (FRND-068, `FriendViews`); every section reads that one view. The header: Back to Friends, the friend's name
+ * (h1) with the read-only line, "As of {time}" with Refresh, Trade with {name} (SPEC-019) and ⋮ with Remove friend.
+ */
+@Component({
+  selector: 'app-friend-space',
+  imports: [
+    BackLink,
+    EmptyState,
+    FriendCollection,
+    FriendDeck,
+    FriendDecks,
+    FriendWishlist,
+    Icon,
+    MatButton,
+    MatIconButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    RouterLink,
+    SignInPanel,
+  ],
+  templateUrl: './friend-space.html',
+  styleUrl: './friend-space.scss',
+})
+export class FriendSpacePage {
+  protected readonly gate = inject(SignInGate);
+  protected readonly sync = inject(SyncService);
+  private readonly friends = inject(FriendsService);
+  private readonly views = inject(FriendViews);
+  private readonly cardData = inject(CardData);
+  private readonly title = inject(Title);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly snackBar = inject(MatSnackBar);
+
+  protected readonly text = FRIEND_TEXT;
+  protected readonly friendsText = FRIENDS_TEXT;
+  protected readonly tradeNew = TRADE_NEW_PATH;
+
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly data = toSignal(this.route.data.pipe(map((d) => d['friendSection'] as FriendSection | undefined)));
+  protected readonly uid = computed(() => this.params().get('uid') ?? '');
+  protected readonly deckId = computed(() => this.params().get('deckId'));
+  protected readonly section = computed<FriendSection>(() => this.data() ?? 'collection');
+  /** The sub-nav item that is current (a deck page belongs to Decks). */
+  protected readonly navSection = computed(() => (this.section() === 'deck' ? 'decks' : this.section()));
+
+  protected readonly hasUsername = computed(() => !!this.sync.username());
+  protected readonly state = computed(() => this.views.state(this.uid())());
+  protected readonly view = computed(() => this.state().view);
+  /** H-939: no view, no call and no error (a dropped view); a boolean so the open effect runs only on the change. */
+  private readonly dropped = computed(() => isEmptyState(this.state()));
+  protected readonly stores = computed(() => {
+    const v = this.view();
+    return v ? friendViewToStores(v) : null;
+  });
+  /** FRND-067 (b): the name from the view, else the friend edge, else "this player". */
+  protected readonly name = computed(
+    () => this.view()?.username || this.friends.friends().find((f) => f.uid === this.uid())?.username || FRIEND_TEXT.unknownName,
+  );
+  protected readonly initial = computed(() => usernameInitial(this.name()));
+  protected readonly asOf = computed(() => {
+    const v = this.view();
+    return v ? FRIEND_TEXT.asOf(asOfTime(v.asOf)) : null;
+  });
+  protected readonly tradeQuery = computed(() => tradeQuery(this.uid()));
+  /** The deck's name for the title and breadcrumb (null while loading or when it isn't shared). */
+  protected readonly deckName = computed(() => {
+    const id = this.deckId();
+    return id ? (this.view()?.decks.find((d) => d.id === id)?.name ?? null) : null;
+  });
+
+  protected readonly catalog = signal<CollectionCatalogView | null>(null);
+  protected readonly catalogFailed = signal(false);
+  protected readonly banData = signal<BanListFile | null>(null);
+  protected readonly legality = signal<LegalityData | null>(null);
+  /** H-939: my own Remove friend from this page drops the view and leaves; no call for the page that is closing. */
+  private leaving = false;
+
+  constructor() {
+    // FRND-021: the friends list gives the name before the view arrives and for "no longer friends".
+    inject(DestroyRef).onDestroy(this.friends.watchList());
+    // FRND-068: open the view (cached for 10 minutes) whenever the friend changes and the gate is open. The gate opens
+    // from the sync log before the session restores (H-865), so this runs with `sync.uid()` still null; it reads the uid
+    // too, so an account switch (which clears every view) opens the view again for the new account.
+    // H-939 FRND-023: it also runs when the view is dropped while the page is open (the friend's edge went), so the
+    // page asks again and shows FRND-067 (b) instead of nothing.
+    effect(() => {
+      const uid = this.uid();
+      this.sync.uid();
+      this.dropped();
+      if (!this.gate.open() || !this.hasUsername() || !uid || this.leaving) return;
+      untracked(() => void this.views.open(uid));
+    });
+    // FRND-001: document.title uses the friend's username, never the uid (the breadcrumb reads it).
+    effect(() => {
+      const section = this.section();
+      const page =
+        section === 'deck' ? (this.deckName() ?? FRIEND_TEXT.decks) : section === 'decks' ? FRIEND_TEXT.decks : section === 'wishlist' ? FRIEND_TEXT.wishlist : FRIEND_TEXT.collection;
+      this.title.setTitle(`${this.name()} · ${page} · Rift Builder`);
+    });
+    void this.loadCards();
+  }
+
+  private async loadCards(): Promise<void> {
+    const r = await this.cardData.loadCatalog();
+    if (r.status === 'ok') this.catalog.set(r.catalog);
+    else this.catalogFailed.set(true);
+    this.banData.set(await this.cardData.loadBans().catch(() => null));
+    this.legality.set(await Promise.resolve().then(() => this.cardData.loadLegalityData()).catch(() => null));
+  }
+
+  /** FRND-069: Refresh fetches again. */
+  protected refresh(): void {
+    void this.views.open(this.uid(), true);
+  }
+
+  protected retry(): void {
+    void this.views.open(this.uid(), true);
+  }
+
+  protected addUsername(e: Event): void {
+    void this.sync.openAddUsername(e.currentTarget as HTMLElement);
+  }
+
+  /** FRND-022 / FRND-025: Remove friend from the friend's pages; back to Friends when done. */
+  protected async remove(): Promise<void> {
+    const name = this.name();
+    const trades = this.friends.openTrades().get(this.uid()) ?? 0;
+    const ref = openConfirmDialog(this.dialog, {
+      title: FRIENDS_TEXT.removeTitle(name),
+      body: FRIENDS_TEXT.removeBody,
+      note: trades > 0 ? FRIENDS_TEXT.removeTrades(name) : undefined,
+      confirm: FRIENDS_TEXT.removeConfirm,
+      danger: true,
+    });
+    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    this.leaving = true;
+    const r = await this.friends.remove({ uid: this.uid(), username: name });
+    this.leaving = r === 'ok';
+    if (r === 'ok') void this.router.navigate(['/friends']);
+    else if (r !== 'gone') this.snackBar.open(FRIENDS_TEXT.removeFailed, 'OK', noticeOptions('error'));
+  }
+}

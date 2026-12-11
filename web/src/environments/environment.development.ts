@@ -1,8 +1,7 @@
 // Local development config (used by `ng serve`). Never put secrets or API keys here.
-// `/api` is proxied to the services server (http://localhost:3000) by proxy.conf.json, so dev and prod build identical paths.
+// Cards come from the bundled snapshot data/cards.json (ADR-0013), not from the services server.
 export const environment = {
   production: false,
-  apiBaseUrl: '/api',
   appVersion: 'web-dev',
   /** SYNC-006: as environment.ts (email link only until Google is enabled in the console). */
   authProviders: ['email-link'] as ('email-link' | 'google')[],

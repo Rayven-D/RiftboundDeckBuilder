@@ -1,3 +1,4 @@
+<!-- SPEC-017 Home (H-787). Order HOME-001: hero, How it works, four showcase bands, Winning decks last. -->
 <section class="hero" [class.hero--enter]="enter" aria-labelledby="hero-title">
   <div class="hero-copy">
     <h1 id="hero-title" class="hero-title">
@@ -38,50 +39,131 @@
   </nav>
 </section>
 
-<section class="band feature" aria-labelledby="ownership-title">
+<!--
+  Showcase bands (HOME-020…HOME-024): copy and one action, then an inert example panel (HOME-040, HOME-041). The
+  figcaption stays outside the inert part and carries the panel's text alternative. Sides alternate from 40rem
+  (HOME-025) with grid areas only; the DOM order is the reading and tab order.
+-->
+<section id="deck-building" class="band feature" aria-labelledby="deck-building-title">
   <div class="feature-copy">
-    <p class="eyebrow"><app-icon name="contrast" />Ownership</p>
-    <h2 id="ownership-title" class="feature-title">Collect the cards each deck needs.</h2>
+    <p class="eyebrow"><app-icon name="playing_cards" />Deck building</p>
+    <h2 id="deck-building-title" class="feature-title">Build a deck and see how it plays out.</h2>
     <p class="feature-text">
-      Know what you need at a glance. Collect every copy you need of a card to fill it with color.
-      Deck view is coming soon.
+      Add cards from the whole catalog, with your own copies shown in full color. Energy and domain stats update as
+      you build.
     </p>
     <div class="feature-actions">
-      <a matButton="filled" routerLink="/collection" [queryParams]="{ add: 1 }">Import your cards</a>
-      <a class="arrow-link" routerLink="/styleguide">See an example deck</a>
+      <a matButton="filled" routerLink="/decks/new">Build a deck</a>
     </div>
   </div>
   <figure class="panel">
-    <figcaption class="panel-bar">Rift Builder / Deck view · example</figcaption>
-    <div class="panel-tiles">
-      @for (card of showcase; track card.name; let i = $index) {
-        <app-card-tile
-          class="zoom-art"
-          [name]="card.name"
-          zone="Main Deck"
-          [owned]="card.owned"
-          [required]="card.required"
-          [imageUrl]="art(card, i)"
-        />
+    <figcaption class="panel-bar">
+      <span class="panel-caption">Rift Builder / Decks · example</span><span class="visually-hidden"
+        >. Example: a deck tile showing 55 of 66 copies available, and its stats: 31 cards, average might 2.4.</span
+      >
+    </figcaption>
+    <div class="panel-body panel-body--deck" inert>
+      <app-deck-tile class="ex-deck-tile" [summary]="ex.deckTile" eager />
+      <app-deck-stats-compact class="ex-stats" [stats]="ex.deckStats" [expandable]="false" />
+    </div>
+  </figure>
+</section>
+
+<section id="collection-folders" class="band feature feature--flip" aria-labelledby="collection-folders-title">
+  <div class="feature-copy">
+    <p class="eyebrow"><app-icon name="stacks" />Collection folders</p>
+    <h2 id="collection-folders-title" class="feature-title">Keep your cards where they belong.</h2>
+    <p class="feature-text">
+      Sort your cards into folders, see which ones your decks hold, and keep a Card Inbox for what's new.
+    </p>
+    <div class="feature-actions">
+      <a matButton="outlined" routerLink="/collection">Open Collection</a>
+    </div>
+  </div>
+  <figure class="panel">
+    <figcaption class="panel-bar">
+      <span class="panel-caption">Rift Builder / Collection · example</span><span class="visually-hidden"
+        >. Example: collection places Master collection, Card Inbox, In decks and two folders, and a card with 3
+        copies, 2 of them in a deck.</span
+      >
+    </figcaption>
+    <div class="panel-body panel-body--collection" inert>
+      <app-place-rail class="ex-rail" [rows]="ex.rail" [active]="ex.activePlace" [showFolders]="true" />
+      <div class="ex-card" role="list">
+        <app-collection-tile [tile]="ex.collectionTile" [band]="ex.deckBand" [focusable]="false" [eager]="true" />
+      </div>
+    </div>
+  </figure>
+</section>
+
+<section id="wishlist" class="band feature" aria-labelledby="wishlist-title">
+  <div class="feature-copy">
+    <p class="eyebrow"><app-icon name="bookmark" />Wishlist</p>
+    <h2 id="wishlist-title" class="feature-title">Keep track of the cards you still need.</h2>
+    <p class="feature-text">
+      Add what a deck is missing to your wishlist in one step. It shows which decks need each card and shrinks as you
+      add cards to your collection.
+    </p>
+    <div class="feature-actions">
+      <a matButton="outlined" routerLink="/wishlist">Open Wishlist</a>
+    </div>
+  </div>
+  <figure class="panel">
+    <figcaption class="panel-bar">
+      <span class="panel-caption">Rift Builder / Wishlist · example</span><span class="visually-hidden"
+        >. Example: two wishlist cards, one wanted twice and needed for 2 decks.</span
+      >
+    </figcaption>
+    <div class="panel-body panel-body--wishlist" inert>
+      @for (w of ex.wishlist; track w.entry.id) {
+        <app-wishlist-tile [view]="w" [tabStop]="false" />
       }
     </div>
   </figure>
 </section>
 
-<section class="band feature feature--flip" aria-labelledby="tournaments-title">
+<section id="locks-history" class="band feature feature--flip" aria-labelledby="locks-history-title">
   <div class="feature-copy">
-    <p class="eyebrow"><app-icon name="playing_cards" />Winning decks</p>
-    <h2 id="tournaments-title" class="feature-title">Pick a winning deck to work towards.</h2>
+    <p class="eyebrow"><app-icon name="lock" />Locks and history</p>
+    <h2 id="locks-history-title" class="feature-title">Lock a deck. Go back any time.</h2>
     <p class="feature-text">
-      Coming soon: decks that made Top 8 at recent events. Add one to your decks in a click and see
-      what you still need to build it.
+      A locked deck keeps its cards and the copies it holds. Every save keeps a version: restore an older one or start
+      a new deck from it.
+    </p>
+    <div class="feature-actions">
+      <a matButton="outlined" routerLink="/decks">Open Decks</a>
+    </div>
+  </div>
+  <figure class="panel">
+    <figcaption class="panel-bar">
+      <span class="panel-caption">Rift Builder / Deck history · example</span><span class="visually-hidden"
+        >. Example: a locked deck with its last two saved versions.</span
+      >
+    </figcaption>
+    <div class="panel-body panel-body--history" inert>
+      <p class="ex-deck-line">
+        <span class="ex-deck-name">Storm Control</span>
+        <app-lock-badge [label]="'Locked'" />
+      </p>
+      @for (v of ex.versions; track v.n) {
+        <app-version-row [n]="v.n" [current]="v.current" [when]="v.when" [lines]="v.lines" />
+      }
+    </div>
+  </figure>
+</section>
+
+<section id="winning-decks" class="band feature" aria-labelledby="winning-decks-title">
+  <div class="feature-copy">
+    <p class="eyebrow"><app-icon name="trophy" />Winning decks</p>
+    <h2 id="winning-decks-title" class="feature-title">Pick a winning deck to work towards.</h2>
+    <p class="feature-text">
+      Each event's Top 8, with placings as published. Add a deck to your goals and see what you still need to build
+      it.
     </p>
     <div class="feature-actions">
       <a matButton="outlined" routerLink="/tournaments">See winning decks</a>
     </div>
   </div>
-  <figure class="panel">
-    <figcaption class="panel-bar">Rift Builder / Tournaments · example</figcaption>
-    <app-top-eight-panel />
-  </figure>
+  <!-- CAT-080: the same wrapper as Tournaments (caption, text alternative, inert body). -->
+  <figure app-top-eight-example></figure>
 </section>

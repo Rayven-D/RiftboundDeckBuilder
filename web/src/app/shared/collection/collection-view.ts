@@ -32,9 +32,9 @@ import type {
   PrintingId,
   SharedPool,
   UserDeck,
-  VariantKind,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { slugDisplayName } from '../../core/cards/display-names';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
@@ -57,6 +57,10 @@ export interface CollectionTile {
   readonly excluded: boolean;
   readonly thumbnailUrl: string | null;
   readonly fullUrl: string | null;
+  /** COLL-135: `variant.kind` of the printing whose art the tile shows (ribbon "AA" / "ON"); absent = none. */
+  readonly variantKind?: string | null;
+  /** COLL-135 (k): that printing's `recordTypes`. */
+  readonly variantRecordTypes?: readonly string[] | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
   /** Position in the default order (COLL-031/033); the tie-breaker of every sort. */
@@ -122,18 +126,13 @@ export interface CollectionViewInput {
 
 const KIND_ORDER: Record<EntryKind, number> = { printing: 0, unassigned: 1, 'missing-printing': 2 };
 
-const VARIANT_LABEL: Partial<Record<VariantKind, string>> = {
-  showcase: 'Showcase',
-  'alt-art': 'Alt art',
-  overnumbered: 'Overnumbered',
-  signature: 'Signature',
-  promo: 'Promo',
-};
-
-/** COLL-004: the variant label when `variant.kind` is not base / unknown. */
+/**
+ * COLL-004: the variant label when `variant.kind` is not base / unknown: the printing's own `variant.label` ("Alt Art"),
+ * else `slugDisplayName(kind)` (CARD-058 (d2), H-999), so it reads the same as the Variant filter option.
+ */
 export function variantLabel(p: Printing): string | null {
   if (p.variant.kind === 'base' || p.variant.kind === 'unknown') return null;
-  return p.variant.label ?? VARIANT_LABEL[p.variant.kind] ?? null;
+  return p.variant.label ?? slugDisplayName(p.variant.kind);
 }
 
 /** Printing code per SPEC-007: `publicCode`, else `SET-collectorNumber`. */
@@ -201,7 +200,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
               ? `${setName} (${printing.setCode})`
               : printing.setCode,
             `#${printing.collectorNumber}`,
-            printing.rarity,
+            printing.rarity ? slugDisplayName(printing.rarity) : null, // CARD-058 (d2), COLL-004: "Epic"; null left out
           ]
             .filter((x): x is string => !!x)
             .join(' · ')
@@ -221,6 +220,8 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           excluded: e.excluded,
           thumbnailUrl: shown?.art.thumbnailUrl ?? null,
           fullUrl: shown?.art.fullUrl ?? shown?.art.thumbnailUrl ?? null,
+          variantKind: shown?.variant.kind ?? null,
+          variantRecordTypes: shown?.recordTypes ?? null,
           standIn: e.kind !== 'printing',
         },
       });
@@ -571,6 +572,20 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
 export function columnsFor(width: number, tileMin: number, gap: number): number {
   const cols = Math.floor((width + gap) / (tileMin + gap));
   return Math.max(width >= 288 ? 2 : 1, cols);
+}
+
+/**
+ * SPEC-007 COLL-123 / SPEC-005 OWN-158 (e) (R-03, RJ 2026-12-01 "3-across compact grid", "Yes, everywhere"): at 40rem
+ * and below the grid is three tiles across with an 8 px gap (Brief H-786 §3.1: 109 px tiles at 375 px), whatever the
+ * width; above 40rem the column minimum decides (`columnsFor`).
+ */
+export const PHONE_GRID = { columns: 3, gap: 8 } as const;
+
+/** The Collection grid's columns and gap: the phone rule, else `columnsFor` with the tablet / desktop gap. */
+export function gridLayout(width: number, tileMin: number, size: 'phone' | 'tablet' | 'desktop'): { cols: number; gap: number } {
+  if (size === 'phone') return { cols: PHONE_GRID.columns, gap: PHONE_GRID.gap };
+  const gap = size === 'desktop' ? 16 : 12;
+  return { cols: columnsFor(width, tileMin, gap), gap };
 }
 
 /** Row height of the virtual scroll: tile width × 88/63 plus the row gap. */

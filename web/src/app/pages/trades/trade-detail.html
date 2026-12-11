@@ -1,0 +1,187 @@
+<!-- SPEC-019 TRADE-018, 099, 112…115 (H-834). Layout: Brief H-830 §7.5, §7.7; strings: the spec. -->
+<header class="page-header">
+  <app-back-link to="/friends/trades" [label]="text.trades" />
+  <div class="page-title-row">
+    <h1 tabindex="-1">{{ heading() }}</h1>
+  </div>
+  @if (shown(); as t) {
+    <p class="page-lede trade-meta">
+      <span>{{ round() }}</span>
+      @if (when(); as w) {
+        <span aria-hidden="true"> · </span><time [attr.datetime]="w.iso" [attr.title]="w.full">{{ w.text }}</time>
+      }
+      <span aria-hidden="true"> · </span>
+      <span class="status" [class.waiting]="awaitingMe()"
+        >@if (statusIcon(); as icon) {<app-icon [name]="icon" />}{{ status() }}</span
+      >
+    </p>
+    @if (oneSided(); as sentence) {
+      <!-- TRADE-014a: the One-sided tag and sentence next to the status, for both people. -->
+      <p class="one-sided-line">
+        <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>&ngsp;<span>{{ sentence }}</span>
+      </p>
+    }
+  }
+</header>
+
+@if (!gate.open()) {
+  <app-sign-in-panel />
+} @else if (!hasUsername()) {
+  <app-empty-state [message]="friendsText.noUsername">
+    <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
+  </app-empty-state>
+} @else if (shown() === undefined) {
+  <p class="loading" role="status">Loading the trade…</p>
+} @else if (shown() === null) {
+  <app-empty-state [heading]="text.notFoundHeading" [message]="text.notFoundLine">
+    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
+  </app-empty-state>
+} @else {
+  @if (change(); as c) {
+    <div class="live-alert" role="status">
+      <p><app-icon name="warning" />{{ c.text }}</p>
+      @if (c.showIt) {
+        <button matButton="outlined" type="button" class="show-it" (click)="showIt()">{{ text.showIt }}</button>
+      }
+    </div>
+  }
+  @if (alert(); as a) {
+    <!-- TRADE-099: the inline alert at the top of the trade; focus moves to it. -->
+    <div class="alert" role="alert" tabindex="-1">
+      <p><app-icon name="warning" />{{ a.text }}</p>
+      @if (a.actions) {
+        <span class="alert-actions">
+          <button matButton="outlined" type="button" class="alert-counter" (click)="counter(true)">{{ text.counter }}</button>
+          <button matButton="outlined" type="button" class="alert-decline danger-text" (click)="declineFromAlert()">{{ text.decline }}</button>
+        </span>
+      }
+    </div>
+  }
+  @if (!sync.online() && pending()) {
+    <p class="offline-line" role="status"><app-icon name="warning" />{{ text.offline }}</p>
+  }
+
+  <div class="columns">
+    <section class="column" aria-labelledby="sending-heading">
+      <div class="column-head">
+        <h2 id="sending-heading">{{ text.sending }}<span class="count">{{ text.headingCount(giveCount()) }}</span></h2>
+      </div>
+      @if (empty() === 'sending') {
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
+      } @else {
+        <ng-container *ngTemplateOutlet="readLines; context: { lines: giveLines() }" />
+      }
+      @if (taken(); as tk) {
+        <!-- TRADE-114 (my own places only); H-913: under the Sending lines, as the inbox line sits under Receiving.
+             Default, proposed (builder): neither H-913 nor TRADE-114 places this line; RJ may move it. -->
+        <p class="taken">{{ tk }}</p>
+      }
+    </section>
+    <section class="column" aria-labelledby="receiving-heading">
+      <div class="column-head">
+        <h2 id="receiving-heading">{{ text.receiving }}<span class="count">{{ text.headingCount(getCount()) }}</span></h2>
+      </div>
+      @if (empty() === 'receiving') {
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
+      } @else {
+        <ng-container *ngTemplateOutlet="readLines; context: { lines: getLines() }" />
+      }
+      @if (receipt()?.received?.length) {
+        <!-- TRADE-114 / H-913: where my copies went, under the Receiving lines, as a link to Card Inbox. -->
+        <p class="receipt receipt-inbox">
+          <a routerLink="/collection" [queryParams]="{ in: 'none' }"><app-icon name="inbox" />{{ text.addedToInbox }}</a>
+        </p>
+      }
+    </section>
+  </div>
+
+  @if (awaitingMe() || proposerMe()) {
+    <div class="trade-bar">
+      <div class="bar-row">
+        <!-- H-912: the totals from the viewer's side; the status is in the meta line only. -->
+        <span class="totals">{{ totals() }}</span>
+        <span class="bar-actions">
+          @if (awaitingMe()) {
+            <button matButton="outlined" type="button" class="decline danger-text" [disabled]="blocked()" disabledInteractive (click)="decline()">
+              {{ text.decline }}
+            </button>
+            <button matButton="outlined" type="button" class="counter" [disabled]="blocked()" disabledInteractive (click)="counter()">
+              {{ text.counter }}
+            </button>
+            <button
+              matButton="filled"
+              type="button"
+              class="accept"
+              aria-haspopup="dialog"
+              [disabled]="blocked()" disabledInteractive
+              [attr.aria-busy]="busy() === 'accept' ? 'true' : null"
+              (click)="accept()"
+            >
+              {{ busy() === 'accept' ? text.accepting : text.acceptTrade }}
+            </button>
+          } @else {
+            <button matButton="outlined" type="button" class="cancel-trade danger-text" [disabled]="blocked()" disabledInteractive (click)="cancelTrade()">
+              {{ text.cancelTrade }}
+            </button>
+          }
+        </span>
+      </div>
+    </div>
+  }
+
+  @if (rounds().length) {
+    <!-- TRADE-112: History, newest first. -->
+    <section class="history" aria-labelledby="history-heading">
+      <h2 id="history-heading">{{ text.historyHeading }}</h2>
+      <ol class="rounds">
+        @for (r of rounds(); track $index) {
+          <li>
+            @if (r.offer && r.sends !== null) {
+              <details>
+                <summary>
+                  <span>{{ r.label }}</span>
+                  @if (r.oneSided) {
+                    <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
+                  }
+                  <time [attr.datetime]="iso(r.at)">{{ date(r.at) }}</time>
+                  <!-- H-906: the expand cue (summary is flex, so the native marker is gone). -->
+                  <app-icon name="expand_more" class="chevron" />
+                </summary>
+                <p class="round-side">
+                  <strong>{{ r.sendsLabel }}:</strong> {{ r.sends.length ? linesText(r.sends) : text.nothing }}
+                </p>
+                <p class="round-side">
+                  <strong>{{ r.getsLabel }}:</strong> {{ r.gets?.length ? linesText(r.gets!) : text.nothing }}
+                </p>
+              </details>
+            } @else {
+              <span>{{ r.label }}</span>
+              @if (r.oneSided) {
+                <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
+              }
+              <time [attr.datetime]="iso(r.at)">{{ date(r.at) }}</time>
+              @if (r.offer) {
+                <span class="muted">{{ text.offerNotKept }}</span>
+              }
+            }
+          </li>
+        }
+      </ol>
+    </section>
+  }
+}
+
+<ng-template #readLines let-lines="lines">
+  <ul class="lines">
+    @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey) {
+      <li class="line" [class.short]="l.short">
+        <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
+        <span class="info">
+          <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
+          <span class="meta">{{ l.printing }}@if (l.available) { · {{ l.available }}}</span>
+        </span>
+        <span class="read-count">× {{ l.line.count }}</span>
+      </li>
+    }
+  </ul>
+</ng-template>

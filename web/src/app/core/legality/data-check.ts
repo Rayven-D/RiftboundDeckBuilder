@@ -1,4 +1,4 @@
-import { nameKey } from '../cards/name-key';
+import { resolverFor } from './evaluate';
 import { normalizeSetCode } from './set-legality';
 import type { BanKind, BanListFile, FormatsFile, LegalityCatalog } from './types';
 
@@ -81,10 +81,13 @@ const KIND_CATEGORY: Readonly<Record<BanKind, (category: string) => boolean>> = 
 
 /**
  * `data/banlist.json` check: dates as `YYYY-MM-DD`, official sources (LEGAL-B06), and with a catalog LEGAL-B05 (every
- * name resolves by `nameKey` to a `cardKey` of the matching kind; a miss is an error, never fixed by an alias).
+ * name resolves to a `cardKey` of the matching kind through the full SPEC-001 lookup, LEGAL-019a; a miss is an error,
+ * never fixed by an alias table).
  */
 export function checkBanList(file: BanListFile, catalog?: LegalityCatalog): DataIssue[] {
   const out: DataIssue[] = [];
+  // LEGAL-019a: "resolves" is the full SPEC-001 lookup (CARD-033 with CARD-034 and CARD-039), Riot data only.
+  const resolve = catalog ? resolverFor(catalog) : null;
   for (const list of file.lists) {
     if (list.coveredFrom !== undefined && !ISO_DATE.test(list.coveredFrom)) {
       out.push({ severity: 'error', code: 'bad-date', message: `${list.format}/${list.region}: coveredFrom ${list.coveredFrom} is not YYYY-MM-DD.` });
@@ -99,7 +102,8 @@ export function checkBanList(file: BanListFile, catalog?: LegalityCatalog): Data
       }
       if (!catalog) continue;
       for (const e of [...w.add, ...w.remove]) {
-        const card = catalog.cards[nameKey(e.name)];
+        const key = resolve?.(e.name) ?? null;
+        const card = key === null ? undefined : catalog.cards[key];
         if (!card) {
           out.push({ severity: 'error', code: 'ban-name-unresolved', message: `${where}: "${e.name}" is not in the card data (LEGAL-B05).` });
         } else if (card.category !== 'unknown' && !KIND_CATEGORY[e.kind](card.category)) {

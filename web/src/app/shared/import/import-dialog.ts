@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -8,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -19,10 +21,19 @@ import {
 } from '@angular/material/dialog';
 import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { countLine } from '../collection/collection-view';
 import { Icon } from '../icon';
-import { CommitMode, ImportCommitter, PreparedOk } from './collection-commit';
+import {
+  CommitMode,
+  ImportCommitter,
+  type PickLine,
+  PreparedOk,
+  applyPicks,
+  pickAllPreselected,
+} from './collection-commit';
+import type { CardKey } from '../storage/records';
 import {
   type DeckImportCommitter,
   type DeckReviewState,
@@ -31,9 +42,13 @@ import {
   carryReviewAnswers,
 } from './deck-import';
 import { DECK_REVIEW_STATUS_ID, DeckReview } from './deck-review';
+import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from './fill-step';
 import {
+  FORMAT_LABELS,
+  OVERRIDE_FORMATS,
   ParseResult,
   SECTION_LABELS,
+  type SourceFormat,
   UploadInfo,
   parseCardText,
   readImportFile,
@@ -80,13 +95,22 @@ export const REVIEW_TEXT = {
   check: 'Check the cards',
   /** Deck Import (H-253). */
   saveDeck: 'Save deck',
+  /** H-272 (IMP-026…030, IMP-067, IMP-068 b): the pick list. SPEC-003 gives no wording here (default, proposed). */
+  pickHeading: 'Pick the card you meant',
+  pickNote: "Lines you don't pick are left out. To type a different name, go Back and fix the line.",
+  pickAll: 'Use all best matches',
+  bestMatch: 'best match',
+  leaveOut: 'Leave it out',
+  more: (n: number) => `+${n} more. To use one of those, go Back and type its full name.`,
+  nothingYet: 'Nothing to add yet. Pick a card for a line below.',
 } as const;
 
 const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: string }>> = {
   collection: {
     // SPEC-003 IMP-060 (v0.12, H-174): "Add to your collection" everywhere.
     title: 'Add to your collection',
-    lede: 'Paste the cards you own, or upload a file.',
+    // RJ 2026-12-10: no Upload file in this dialog (the Add menu's Import takes files).
+    lede: 'Paste the cards you own.',
     action: 'Continue',
   },
   deck: {
@@ -97,6 +121,15 @@ const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: s
 };
 
 const MAX_ISSUES_SHOWN = 50;
+
+/** SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): the format line under the text box and its Change menu. */
+export const FORMAT_LINE_TEXT = {
+  line: (r: Pick<ParseResult, 'format' | 'formatReason'>) => `Read as ${FORMAT_LABELS[r.format]}: ${r.formatReason}.`,
+  change: 'Change',
+  /** IMP-012: the button's accessible name. */
+  changeName: 'Change format',
+  menuName: 'Read the text as',
+} as const;
 
 /** True when a drag carries files (not text or a link). */
 export function hasFiles(event: DragEvent): boolean {
@@ -128,6 +161,10 @@ export function hasFiles(event: DragEvent): boolean {
     MatInput,
     MatRadioGroup,
     MatRadioButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    NgTemplateOutlet,
     Icon,
     DeckReview,
   ],
@@ -156,16 +193,111 @@ export function hasFiles(event: DragEvent): boolean {
           {{ busy() ? words.saving : words.saveDeck }}
         </button>
       </mat-dialog-actions>
+    } @else if (fill(); as f) {
+      <!-- SPEC-003 IMP-081 / H-959 brief: "Fill your decks?" after the review (and a Replace's confirmations). -->
+      <mat-dialog-content class="cards-review-content fill-content">
+        <h3 class="step-heading review-heading fill-heading" id="fill-heading" tabindex="-1">{{ fillWords.title }}</h3>
+        <p class="lede fill-lede">{{ fillWords.lede }}</p>
+        <p class="totals fill-total"><strong>{{ f.step.total }}</strong></p>
+        <div role="status" class="fill-status">
+          @if (f.note.changed) {
+            <p class="fill-changed"><app-icon name="warning" /><span>{{ fillWords.changed }}</span></p>
+          }
+        </div>
+        <ul class="fill-decks" aria-labelledby="fill-heading">
+          @for (g of f.step.groups; track g.deckId) {
+            <li class="fill-deck">
+              <h4 class="fill-deck-name">{{ g.deckName }}</h4>
+              <ul class="fill-rows">
+                @for (row of g.rows; track $index) {
+                  <li><span class="fill-card">{{ row.card }}</span>{{ row.rest }}</li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+        @if (f.note.error; as err) {
+          <p class="error commit-error" role="alert"><app-icon name="error" />{{ err }}</p>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end" class="fill-actions">
+        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+          {{ fillWords.back }}
+        </button>
+        <button matButton type="button" mat-dialog-close [disabled]="busy()" disabledInteractive>{{ fillWords.cancel }}</button>
+        <button
+          matButton="outlined"
+          type="button"
+          class="commit fill-skip"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="answerFill('skip')"
+        >
+          {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip[f.step.mode] }}
+        </button>
+        <button
+          matButton="filled"
+          type="button"
+          class="commit fill-accept"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="answerFill('fill')"
+        >
+          {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill[f.step.mode] }}
+        </button>
+      </mat-dialog-actions>
     } @else if (review(); as r) {
       <mat-dialog-content class="cards-review-content">
         <!-- H-469: the review's first heading, focused after Continue (as the deck review's "Check the deck"). -->
         <h3 class="step-heading review-heading" tabindex="-1">{{ words.check }}</h3>
-        @if (r.resolved.cardCount) {
+        @let counted = withPicks()!;
+        @if (counted.cardCount) {
           <p class="totals" role="status">
-            <strong>{{ readyText(r) }}</strong>
+            <strong>{{ readyText(counted) }}</strong>
           </p>
+        } @else if (r.resolved.toPick.length) {
+          <p class="totals" role="status">{{ words.nothingYet }}</p>
         } @else {
           <p class="error" role="alert"><app-icon name="error" />{{ words.noneMatched }}</p>
+        }
+        @if (r.resolved.toPick.length) {
+          <!-- H-272: lines that count only once the user picks a card (IMP-027); nothing is picked for them. -->
+          <h3 class="step-heading pick-heading" tabindex="-1">{{ words.pickHeading }}</h3>
+          <p class="note">{{ words.pickNote }}</p>
+          @if (canPickAll()) {
+            <button matButton="outlined" type="button" class="pick-all" (click)="pickAll(r.resolved.toPick)">
+              {{ words.pickAll }}
+            </button>
+          }
+          <ul class="issues to-pick">
+            @for (l of r.resolved.toPick; track $index; let i = $index) {
+              <li class="warn" [attr.data-pick]="i">
+                <app-icon name="warning" />
+                <span class="grow">
+                  <span [id]="'pick-line-' + i"><strong>Line {{ l.line }}:</strong> {{ l.message }}</span>
+                  <mat-radio-group
+                    class="pick-choices"
+                    [attr.aria-labelledby]="'pick-line-' + i"
+                    [value]="picks().get(i) ?? ''"
+                    (change)="setPick(i, $event.value)"
+                  >
+                    @for (c of l.suggestions; track c.cardKey) {
+                      <mat-radio-button [value]="c.cardKey">
+                        {{ c.displayName }}
+                        @if (c.preselected) {
+                          <span class="best-match">({{ words.bestMatch }})</span>
+                        }
+                      </mat-radio-button>
+                    }
+                    <mat-radio-button value="" class="leave-out">{{ words.leaveOut }}</mat-radio-button>
+                  </mat-radio-group>
+                  @if (l.more) {
+                    <span class="more-cards">{{ words.more(l.more) }}</span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
         }
         @if (r.resolved.leftOut.length) {
           <p class="note">{{ words.leftOut }}</p>
@@ -190,7 +322,7 @@ export function hasFiles(event: DragEvent): boolean {
             }
           </ul>
         }
-        @if (r.resolved.cardCount) {
+        @if (counted.cardCount) {
           <mat-radio-group
             class="modes"
             [attr.aria-label]="words.modeLabel"
@@ -222,7 +354,7 @@ export function hasFiles(event: DragEvent): boolean {
       <mat-dialog-actions align="end">
         <button matButton type="button" class="back" (click)="back()">{{ words.back }}</button>
         <button matButton type="button" mat-dialog-close>Cancel</button>
-        @if (r.resolved.cardCount) {
+        @if (withPicks()?.cardCount) {
           <button
             matButton="filled"
             type="button"
@@ -239,47 +371,78 @@ export function hasFiles(event: DragEvent): boolean {
     <mat-dialog-content>
       <p class="lede">{{ copy.lede }}</p>
 
-      <mat-form-field appearance="outline" class="list-field" subscriptSizing="dynamic">
-        <mat-label>Card list</mat-label>
-        <textarea
-          #listBox
-          matInput
-          rows="12"
-          spellcheck="false"
-          [value]="text()"
-          (beforeinput)="onBeforeInput($event)"
-          (input)="onType($event)"
-          (dragover)="onDragOver($event)"
-          (drop)="onDrop($event)"
-          [placeholder]="placeholder"
-          aria-describedby="import-format-hint"
-        ></textarea>
-        <mat-hint id="import-format-hint"
-          >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
-          is optional: "3 Lightning Rush RAD 001/167".</mat-hint
-        >
-      </mat-form-field>
-
-      <div class="upload">
-        <button matButton="outlined" type="button" (click)="fileInput.click()">
-          <app-icon matButtonIcon name="upload_file" />
-          Upload file
-        </button>
-        <input
-          #fileInput
-          type="file"
-          accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          hidden
-          (change)="onFile($event)"
-        />
-        <span class="upload-hint">
+      @if (data.kind === 'collection') {
+        <!-- RJ 2026-12-10: the form style of the other dialogs (label above, plain box, hint below), and no Upload file
+             (Import in the Add menu takes files). A file dropped on the page or on the box still loads. -->
+        <div class="field">
+          <label class="field-label" for="import-list-box">Card list</label>
+          <textarea
+            id="import-list-box"
+            class="field-box"
+            #listBox
+            rows="12"
+            spellcheck="false"
+            [value]="text()"
+            (beforeinput)="onBeforeInput($event)"
+            (input)="onType($event)"
+            (dragover)="onDragOver($event)"
+            (drop)="onDrop($event)"
+            [placeholder]="placeholder"
+            aria-describedby="import-format-hint"
+          ></textarea>
+          <p class="field-hint" id="import-format-hint">
+            One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional:
+            "3 Lightning Rush VEN 156/166".
+          </p>
           @if (upload(); as u) {
-            Loaded <strong>{{ u.fileName }}</strong>
-          } @else {
-            CSV, Excel (.xlsx) or text. Rows use the same rule.
+            <p class="field-hint">Loaded <strong>{{ u.fileName }}</strong></p>
           }
-        </span>
-      </div>
+        </div>
+        <ng-container [ngTemplateOutlet]="formatLine" />
+      } @else {
+        <mat-form-field appearance="outline" class="list-field" subscriptSizing="dynamic">
+          <mat-label>Card list</mat-label>
+          <textarea
+            #listBox
+            matInput
+            rows="12"
+            spellcheck="false"
+            [value]="text()"
+            (beforeinput)="onBeforeInput($event)"
+            (input)="onType($event)"
+            (dragover)="onDragOver($event)"
+            (drop)="onDrop($event)"
+            [placeholder]="placeholder"
+          ></textarea>
+          <!-- H-1166: matInput adds the mat-hint's id to aria-describedby itself; a static one listed it twice. -->
+          <mat-hint id="import-format-hint"
+            >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
+            is optional: "3 Lightning Rush VEN 156/166".</mat-hint
+          >
+        </mat-form-field>
+        <ng-container [ngTemplateOutlet]="formatLine" />
+
+        <div class="upload">
+          <button matButton="outlined" type="button" (click)="fileInput.click()">
+            <app-icon matButtonIcon name="upload_file" />
+            Upload file
+          </button>
+          <input
+            #fileInput
+            type="file"
+            accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            hidden
+            (change)="onFile($event)"
+          />
+          <span class="upload-hint">
+            @if (upload(); as u) {
+              Loaded <strong>{{ u.fileName }}</strong>
+            } @else {
+              CSV, Excel (.xlsx) or text. Rows use the same rule.
+            }
+          </span>
+        </div>
+      }
       @if (fileError(); as err) {
         <p class="error" role="alert"><app-icon name="error" />{{ err }}</p>
       }
@@ -308,8 +471,8 @@ export function hasFiles(event: DragEvent): boolean {
           @if (result().issues.length) {
             <ul class="issues">
               @for (issue of shownIssues(); track $index) {
-                <li [class.warn]="issue.severity === 'warning'">
-                  <app-icon [name]="issue.severity === 'warning' ? 'warning' : 'error'" />
+                <li [class.warn]="issue.severity === 'warning'" [class.info]="issue.severity === 'info'">
+                  <app-icon [name]="issue.severity === 'error' ? 'error' : issue.severity" />
                   <span>
                     @if (issue.line) {
                       <strong>Line {{ issue.line }}:</strong>
@@ -340,16 +503,72 @@ export function hasFiles(event: DragEvent): boolean {
       </button>
     </mat-dialog-actions>
     }
+
+    <!-- SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): one quiet line under the text box once it holds text, "Read as
+         <format>: <reason>." and a Change menu that re-reads at once. Not an alert; the reading is announced politely. -->
+    <ng-template #formatLine>
+      @if (text().trim()) {
+        <div class="format-line">
+          <span class="format-text" id="import-format-line" aria-live="polite">{{ formatLineText() }}</span>
+          <button
+            matButton
+            type="button"
+            class="format-change"
+            [attr.aria-label]="formatWords.changeName"
+            [matMenuTriggerFor]="formatMenu"
+          >
+            {{ formatWords.change }}
+          </button>
+        </div>
+        <mat-menu #formatMenu="matMenu" class="format-menu" [aria-label]="formatWords.menuName">
+          @for (f of formatChoices; track f) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="result().format === f"
+              (click)="chooseFormat(f)"
+            >
+              @if (result().format === f) {
+                <app-icon name="check" class="format-check" aria-hidden="true" />
+              } @else {
+                <span class="format-check" aria-hidden="true"></span>
+              }
+              <span>{{ formatLabels[f] }}</span>
+            </button>
+          }
+        </mat-menu>
+      }
+    </ng-template>
   `,
   styleUrl: './import-dialog.scss',
 })
 export class ImportDialog {
   protected readonly data = inject<ImportDialogData>(MAT_DIALOG_DATA);
+  protected readonly fillWords = FILL_TEXT;
+  /** SPEC-003 IMP-081: the "Fill your decks?" step while the committer waits for the answer. */
+  protected readonly fill = signal<{ readonly step: FillStep; readonly note: FillNote } | null>(null);
+  /** Which fill action was pressed (it shows "Saving…"). */
+  protected readonly fillPressed = signal<FillAnswer | null>(null);
+  private fillAnswer: ((a: FillAnswer) => void) | null = null;
+  private destroyed = false;
   private readonly dialogRef = inject<MatDialogRef<ImportDialog, ImportDialogResult>>(MatDialogRef);
   protected readonly words = REVIEW_TEXT;
   protected readonly maxIssues = MAX_ISSUES_SHOWN;
   /** The review step (Owned Cards Import): set by Continue once the list is resolved. */
   protected readonly review = signal<PreparedOk | null>(null);
+  /** H-272 (IMP-027): the user's picks on the review's `toPick` lines (index → card); a new review starts empty. */
+  protected readonly picks = signal<ReadonlyMap<number, CardKey>>(new Map());
+  /** The review's import with the picks counted: what the Ready line shows and the commit writes. */
+  protected readonly withPicks = computed(() => {
+    const r = this.review();
+    return r ? applyPicks(r.resolved, this.picks()) : null;
+  });
+  /** IMP-028: "Use all best matches" while a line with a pre-selected suggestion has no pick. */
+  protected readonly canPickAll = computed(() => {
+    const picks = this.picks();
+    return (this.review()?.resolved.toPick ?? []).some((l, i) => !picks.has(i) && l.suggestions.some((s) => s.preselected));
+  });
   /** The Deck Import review step (H-253): set by Continue once the list is resolved. */
   protected readonly deckReview = signal<PreparedDeck | null>(null);
   private readonly deckReviewStep = viewChild(DeckReview);
@@ -379,7 +598,17 @@ export class ImportDialog {
   protected readonly fileError = signal<string | null>(null);
   protected readonly submitError = signal<string | null>(null);
 
-  protected readonly result = computed(() => parseCardText(this.text(), { upload: this.upload() }));
+  /** IMP-013: the format the user chose with Change; kept while the text is edited, cleared with an empty box or a file. */
+  protected readonly chosenFormat = signal<SourceFormat | null>(null);
+  protected readonly formatWords = FORMAT_LINE_TEXT;
+  protected readonly formatLabels = FORMAT_LABELS;
+  protected readonly formatChoices = OVERRIDE_FORMATS;
+
+  protected readonly result = computed(() =>
+    parseCardText(this.text(), { upload: this.upload(), deck: this.data.kind === 'deck', format: this.chosenFormat() }),
+  );
+  /** IMP-012: "Read as <label>: <reason>." */
+  protected readonly formatLineText = computed(() => FORMAT_LINE_TEXT.line(this.result()));
   protected readonly errorCount = computed(() => this.result().summary.errors);
   protected readonly shownIssues = computed(() => this.result().issues.slice(0, MAX_ISSUES_SHOWN));
   protected readonly sections = computed(() => {
@@ -397,11 +626,18 @@ export class ImportDialog {
   private replacingAll = false;
 
   constructor() {
-    // H-453 / H-773: full screen at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
+    // H-453 / H-773 / OWN-163: a tall sheet at 40rem and below, no sheet handle or swipe (.import-deck-panel in styles.scss and
     // NOT_A_SHEET in app-dialog.ts). Desktop: deck up to 720px (45rem, set here); collection keeps the 40rem its opener sets.
-    this.dialogRef.addPanelClass('import-deck-panel');
+    // RJ 2026-12-10: Add to your collection is the phone sheet every other form dialog is (handle, swipe, tall sheet:
+    // TALL_SHEET_PANEL from its opener); Import deck keeps the import panel.
+    if (this.data.kind === 'deck') this.dialogRef.addPanelClass('import-deck-panel');
     if (this.data.kind === 'deck') this.dialogRef.updateSize('45rem');
     if (this.data.file) void this.loadFile(this.data.file);
+    // IMP-081 (c): Cancel, Escape, phone Back or the close button on the fill step write nothing.
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.fillAnswer?.('cancel');
+    });
   }
 
   protected onBeforeInput(event: Event): void {
@@ -420,6 +656,7 @@ export class ImportDialog {
   protected onType(event: Event): void {
     const value = (event.target as HTMLTextAreaElement).value;
     if (this.replacingAll || !value.trim()) this.upload.set(null);
+    if (!value.trim()) this.chosenFormat.set(null);
     this.replacingAll = false;
     this.text.set(value);
     this.fileError.set(null);
@@ -456,11 +693,18 @@ export class ImportDialog {
       if (request !== this.uploadRequest) return;
       this.text.set(text);
       this.upload.set(upload);
+      this.chosenFormat.set(null);
     } catch (err) {
       if (request !== this.uploadRequest) return;
       // IMP-061: a rejected file leaves the text box (and where it came from) unchanged.
       this.fileError.set(err instanceof Error ? err.message : `Couldn't read ${file.name}.`);
     }
+  }
+
+  /** IMP-013: re-read the text at once in the chosen format; the menu returns focus to Change as it closes. */
+  protected chooseFormat(format: SourceFormat): void {
+    this.chosenFormat.set(format);
+    this.submitError.set(null);
   }
 
   protected async submit(): Promise<void> {
@@ -482,6 +726,7 @@ export class ImportDialog {
       if (prepared.status === 'error') this.submitError.set(prepared.message);
       else {
         this.submitError.set(null);
+        this.picks.set(new Map());
         this.review.set(prepared);
         // H-469: the Continue button is gone; focus the review's first heading, not <body>.
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), {
@@ -493,8 +738,27 @@ export class ImportDialog {
     }
   }
 
-  protected readyText(r: PreparedOk): string {
-    return REVIEW_TEXT.ready(r.resolved.copies, r.resolved.cardCount);
+  protected readyText(r: { readonly copies: number; readonly cardCount: number }): string {
+    return REVIEW_TEXT.ready(r.copies, r.cardCount);
+  }
+
+  /** IMP-027: the user picks a card for a line, or "Leave it out" (`''`) takes the pick back. Same pick twice: no change. */
+  protected setPick(index: number, cardKey: CardKey | ''): void {
+    if (this.busy() || (this.picks().get(index) ?? '') === cardKey) return;
+    const next = new Map(this.picks());
+    if (cardKey) next.set(index, cardKey);
+    else next.delete(index);
+    this.picks.set(next);
+  }
+
+  /** IMP-028 "Accept all pre-selected": one explicit action; picks already made are kept. */
+  protected pickAll(toPick: readonly PickLine[]): void {
+    if (this.busy()) return;
+    this.picks.set(pickAllPreselected(toPick, this.picks()));
+    // The button leaves; keep focus in the pick list, not on <body>.
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pick-heading')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** DECK-003: Continue resolves the list; nothing is written. */
@@ -549,6 +813,7 @@ export class ImportDialog {
     const step = this.deckReviewStep();
     if (deck && step) this.leftReview = { prepared: deck, answers: step.answers() };
     this.review.set(null);
+    this.picks.set(new Map());
     this.deckReview.set(null);
     this.submitError.set(null);
     // H-450: back on the list step, focus the Card list the user came back to fix.
@@ -567,11 +832,61 @@ export class ImportDialog {
     if (mode === 'add') this.busy.set(true);
     this.submitError.set(null);
     try {
-      const out = await committer.commit(r, mode, { confirmed: () => this.busy.set(true) });
+      // H-272: the picked lines count (IMP-027); unpicked ones stay out.
+      const prepared: PreparedOk = { ...r, resolved: applyPicks(r.resolved, this.picks()) };
+      const out = await committer.commit(prepared, mode, {
+        confirmed: () => this.busy.set(true),
+        askFill: (step, note) => this.askFill(step, note),
+      });
       if (out.status === 'written') this.dialogRef.close('committed');
       else if (out.status === 'error') this.submitError.set(out.message);
+      if (out.status !== 'written' && this.fill()) this.leaveFill();
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * IMP-081: shows the fill step (or shows it again with "Your decks changed" or a write error) and resolves with the
+   * user's answer. The heading takes focus when the step opens or its plan is shown again (H-959 §4); an error is
+   * scrolled into view.
+   */
+  private askFill(step: FillStep, note: FillNote): Promise<FillAnswer> {
+    this.fillAnswer?.('cancel');
+    this.fill.set({ step, note });
+    this.fillPressed.set(null);
+    this.busy.set(false);
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        if (note.error) root.querySelector<HTMLElement>('.fill-content .commit-error')?.scrollIntoView?.({ block: 'nearest' });
+        else root.querySelector<HTMLElement>('.fill-heading')?.focus();
+      },
+      { injector: this.injector },
+    );
+    return new Promise<FillAnswer>((resolve) => (this.fillAnswer = resolve));
+  }
+
+  /** The fill step's actions: fill or skip write ("Saving…" on the pressed one); Back writes nothing. */
+  protected answerFill(answer: FillAnswer): void {
+    if (this.busy() || !this.fillAnswer) return;
+    const resolve = this.fillAnswer;
+    this.fillAnswer = null;
+    if (answer === 'back') this.leaveFill();
+    else {
+      this.fillPressed.set(answer);
+      this.busy.set(true);
+    }
+    resolve(answer);
+  }
+
+  /** Back on the review step (Add) or under a Replace's confirmation: the review keeps the text and picks. */
+  private leaveFill(): void {
+    this.fill.set(null);
+    this.fillPressed.set(null);
+    if (this.destroyed) return;
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), {
+      injector: this.injector,
+    });
   }
 }

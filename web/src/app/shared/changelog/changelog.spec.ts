@@ -28,8 +28,20 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-050 / LOG-052 / AC 6 the file ships with the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / AC 11 the file ships the 0.0.4 release (2026-12-10) on top, word for word, then the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
+      {
+        version: '0.0.4',
+        date: '2026-12-10',
+        title: 'Friends, trades and real cards',
+        bullets: [
+          'Add friends by username, choose what they can see, and trade cards with them. Usernames are now unique.',
+          'Real card data and pictures, and an Add menu to paste a list, import a file or search for cards.',
+          'Import collection exports from riftbound.gg, RiftMana and Piltover Archive, and decks from deck codes.',
+          'Tag many cards at once, and use Select mode to move or remove copies.',
+          'The privacy notice now covers friends and trades and names the server that sends the card pictures.',
+        ],
+      },
       {
         version: '0.0.3',
         date: '2026-12-01',

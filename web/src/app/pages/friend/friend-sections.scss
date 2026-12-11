@@ -1,0 +1,242 @@
+// SPEC-018 friend sections (H-860; Brief H-830 §5.2 to §5.5): the read-only Collection, Decks, deck and Wishlist.
+// Grids follow the owner's pages (collection-page.scss, decks-page.scss, wishlist-page.scss); nothing is dimmed.
+
+:host {
+  display: block;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.layout--rail {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.rail {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-3));
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.main {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.search,
+.place-select {
+  display: flex;
+  flex: 1 1 14rem;
+
+  input,
+  select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+  }
+}
+
+.place-heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.count-line {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
+
+.deck-grid,
+.card-grid,
+.wish-grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
+
+.wish-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-5) var(--space-4);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+}
+
+.wish-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// FRND-056 (brief §5.5): "2 Owned by you", accent outline and text, never colour alone (icon + words).
+.owned-chip {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2) 1px var(--space-1);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+
+  app-icon {
+    font-size: 14px;
+  }
+}
+
+.trade {
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+
+  app-icon {
+    margin-inline-end: var(--space-2);
+    font-size: 18px;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.all-locked {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+// ---- a friend's deck (brief §5.4)
+.deck-head {
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+.deck-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.deck-name {
+  margin: 0;
+  font-size: var(--font-size-h2, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.more {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.menu-icon {
+  margin-inline-end: var(--space-2);
+  font-size: 20px;
+}
+
+.menu-note {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.deck-meta,
+.deck-copies,
+.hidden-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.deck-copies {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden-cards app-icon {
+  font-size: 14px;
+}
+
+.zone {
+  margin-bottom: var(--space-6);
+}
+
+.zone-heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.zone-count {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

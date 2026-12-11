@@ -9,19 +9,32 @@
   padding-top: var(--space-3);
 }
 
+/* H-788 (OWN-159): at every width the import dialogs are a flex column, so they grow with their content up to the
+   surface's limit (calc(100svh - 4rem) from 40rem, styles.scss) and only then the content scrolls between the title
+   and the actions. */
+:host(.deck-dialog),
+:host(.collection-dialog) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  .mat-mdc-dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    /* Room for the last button's 48 px touch target (4 px past the 40 px button), so no 4 px inner scroll. */
+    padding-bottom: var(--space-1);
+  }
+
+  .list-field textarea {
+    min-height: 12rem;
+  }
+}
+
 @media (max-width: 40rem) {
   :host(.deck-dialog),
   :host(.collection-dialog) {
-    display: flex;
-    flex-direction: column;
     height: 100%;
-    min-height: 0;
-
-    .mat-mdc-dialog-content {
-      flex: 1 1 auto;
-      min-height: 0;
-      max-height: none;
-    }
 
     .mat-mdc-dialog-actions {
       padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
@@ -49,6 +62,85 @@
       opacity: 0.6;
     }
   }
+}
+
+/* RJ 2026-12-10: Add to your collection's text box in the form style of the other dialogs (folder-dialog.ts): the label
+   above, a plain bordered box, the hint below. */
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field-label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.field-box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 12rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  resize: vertical;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  /* The example list must not look like real content. */
+  &::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.6;
+  }
+}
+
+.field-hint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): one quiet line under the text box, small secondary text with Change at
+   its end; it wraps on phones and Change keeps a 44 px target on touch. */
+.format-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.format-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.format-change {
+  flex: none;
+  margin-left: calc(-1 * var(--space-2));
+
+  @media (pointer: coarse), (max-width: 39.99rem) {
+    min-height: 44px;
+  }
+}
+
+/* The menu lives in the overlay, outside :host. */
+::ng-deep .format-menu .format-check {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: var(--space-2);
+  vertical-align: middle;
 }
 
 .upload {
@@ -122,6 +214,11 @@
 
     &.warn > app-icon {
       color: var(--color-warning);
+    }
+
+    // IMP-014 FORMAT_AMBIGUOUS: information, not a problem.
+    &.info > app-icon {
+      color: var(--color-text-muted);
     }
 
     &.more {
@@ -438,5 +535,97 @@
 
   .muted {
     color: var(--color-text-muted);
+  }
+}
+
+/* H-272: the Owned Cards pick list (IMP-026…030, IMP-067, IMP-068 b). It grows with the dialog (one scroll), and
+   each choice is a 44px radio row, as the Add / Replace rows (H-762). */
+.issues.to-pick {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.pick-all {
+  min-height: 44px;
+  margin-bottom: var(--space-2);
+}
+
+.pick-choices {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+
+  .mat-mdc-radio-button,
+  .mdc-form-field {
+    min-height: 44px;
+  }
+
+  .mat-mdc-radio-touch-target {
+    display: none;
+  }
+}
+
+.best-match,
+.more-cards {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.more-cards {
+  display: block;
+}
+
+/* SPEC-003 IMP-081 "Fill your decks?" (H-959 brief §2, §3): one group per deck, plain text rows, no new tokens. */
+.fill-lede {
+  margin: 0 0 var(--space-2);
+}
+
+.fill-changed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+
+  > app-icon {
+    color: var(--color-warning);
+  }
+}
+
+.fill-decks,
+.fill-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fill-deck + .fill-deck {
+  border-top: 1px solid var(--color-border);
+}
+
+.fill-deck-name {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.fill-rows {
+  padding-left: var(--space-2);
+  padding-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Brief H-959 §3 (H-985): the card name in each row is weight 500. */
+.fill-card {
+  font-weight: 500;
+}
+
+@media (max-width: 40rem) {
+  .fill-actions .back {
+    margin-inline-end: auto;
   }
 }

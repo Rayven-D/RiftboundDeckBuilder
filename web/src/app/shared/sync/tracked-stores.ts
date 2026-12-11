@@ -9,6 +9,8 @@ import type {
   StoredDeckLocks,
   StoredFolders,
   StoredWishlist,
+  StoredSharing,
+  SharingStore,
   StoredTags,
   TagStore,
   UserDeck,
@@ -21,6 +23,7 @@ import {
   reconcileLocks,
   reconcileTags,
   reconcileWishlist,
+  reconcileSharing,
   stampCollection,
   stampDeckDelete,
   stampDeckSave,
@@ -28,6 +31,7 @@ import {
   stampLocks,
   stampTags,
   stampWishlist,
+  stampSharing,
 } from './stamp';
 import { emptySyncLog } from './sync-log';
 import type { AnyStoredLocks, Ms, StoredSyncLog, SyncLogStore } from './sync-types';
@@ -263,6 +267,38 @@ export class TrackedWishlistStore implements WishlistStore {
       withLog(this.ctx, async (log) => {
         const next = stampWishlist(log, w, this.ctx.now());
         await this.inner.save(w);
+        return next;
+      }),
+    );
+    this.ctx.changed();
+  }
+}
+
+/**
+ * SPEC-018 FRND-040 / SYNC-172 (H-833) `SharingStore` with SYNC-031 stamping: each hide setting is stamped on its own.
+ * A newer or damaged record is never overwritten (the store throws); a newer cloud document makes the area read-only
+ * (SYNC-046).
+ */
+export class TrackedSharingStore implements SharingStore {
+  constructor(
+    private readonly inner: SharingStore,
+    private readonly ctx: TrackingContext,
+  ) {}
+
+  load(): Promise<StoredSharing | null> {
+    return this.ctx.queue.run(async () => {
+      const rec = await this.inner.load();
+      await withLog(this.ctx, async (log) => reconcileSharing(log, rec));
+      return rec;
+    });
+  }
+
+  async save(s: StoredSharing): Promise<void> {
+    if (this.ctx.readOnly('sharing')) throw new ReadOnlyAreaError('sharing');
+    await this.ctx.queue.run(() =>
+      withLog(this.ctx, async (log) => {
+        const next = stampSharing(log, s, this.ctx.now());
+        await this.inner.save(s);
         return next;
       }),
     );

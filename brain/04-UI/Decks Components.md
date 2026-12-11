@@ -35,6 +35,8 @@ Reuse everything in [[Collection Components]] §0 (surfaces, text, `--color-bord
 `--color-danger`, `--color-warning`, `--color-accent*`, spacing, radii, type, layout, motion,
 `--tile-min` 9rem, `--card-aspect-ratio`).
 
+> **Redesign B update (2026-12-04; every value *default, proposed*, from [[Redesign Option B 2026-12-04]] §2, §7, §8, §11, §12).** (1) Radii: the values in [[Collection Components]] §0 are the new ones (panel, tile and menu 14px, dialogs 20px, controls 10px); the `--radius-lg` and `--radius-md` names in this note now resolve to 14px and 10px. Deck section links, ownership chips, the Card / List track (chosen segment 7px), "Clear filters", "Rule check", "More" and "Expand" (Deck stats) use the 10px control corner; the ownership meter stays a pill. (2) The deck header (name, meta line, ownership meter, Edit cards, Deck stats card) is the page header band, with a rule under it; the test-data banner comes after it. (3) The right panel (§11) is a raised panel with **no entrance animation of its own** ([[Brief H-733 Motion Fluidity]] §10 rule 5). (4) Deck detail's card grid at **1440 with the sidebar open shows 6 tiles across**: from 80rem the tile minimum is a sixth of the grid, held between 6.75rem and `--tile-min`; phones keep 3 across with an 8px gap. (5) The section links fade at an overflowing edge (a scroll-driven mask, snap on proximity), and the fade is removed under reduced motion. (6) The Decks toolbar wraps into two full rows in reading order (search and chips; then Lock, Filters and Sort) when it is narrower than one row.
+
 **New (add to `:root`; same in light):**
 | Token | Value | Use |
 |---|---|---|
@@ -280,11 +282,14 @@ nothing when not locked.
 (counts = `required`; hidden at 0 for the single-card zones). Empty sections are muted but still
 links. Sticky under the header, the same translucent bar as the toolbar. Links are 36px tall on
 desktop and 44px on phones, `--font-size-sm`. The current one is accent text + a 2px accent
-underline + `aria-current="location"` (IntersectionObserver on the section headings). Phone:
+underline + `aria-current="location"` (scroll position, not an IntersectionObserver: the last section whose heading
+has reached the landing line, 12 px under the sticky bars). Phone:
 `overflow-x: auto`, `scroll-snap-type: x proximity`, no visible scrollbar, and the current link is
 scrolled into view. Clicking scrolls smoothly (instant under reduced motion), with
 `scroll-margin-top` = header + nav + `--space-3`, and focus moves to the section heading
-(`tabindex="-1"`).
+(`tabindex="-1"`). H-791 (OWN-110): the jumped-to section stays current after the jump, also when the page is too
+short for its heading to reach the bar, until the user scrolls. A jump ends on arrival at its target (a late
+`scrollend` of an earlier scroll is ignored) or when the user scrolls away or stops it short.
 
 ## 9. Section and card tile
 ### `app-deck-section`
@@ -309,7 +314,7 @@ scrolled into view. Clicking scrolls smoothly (instant under reduced motion), wi
 <li>
   <button type="button" class="tile" aria-haspopup="dialog" [attr.aria-label]="name" tabindex=0|-1>
     <div class="frame">app-card-art [state] [fill] [imageUrl] [landscape] decorative
-         app-count-badge [count]="required" (top-right)</div>
+         app-count-badge [count]="required" (bottom right, COLL-125 v0.25.1; 28px up over the compact chip)</div>
     <span class="name">…</span>
     <span class="type">…</span>
     <span class="labels">app-ownership-chip [state] [label]=chipLabel</span>
@@ -384,9 +389,15 @@ removal that touches no lock shows nothing and adds no dialog).
 - **Missing list** `<h2>` `Missing` + muted `· 32 copies` (Σ `missing`):
   - Grouped by zone in section order, an `<h3>` per group (xs 600 muted: `Main Deck`), a `<ul>`
     of `2 Lightning Rush` lines (`--font-size-sm`, qty in tabular-nums, right-aligned 2ch column).
-  - More than 10 lines: show the first 10 and a text button `Show all 14 lines` (`aria-expanded`,
+  - **Below 64rem since H-800 (2026-12-02, [[Your Decks Ownership View]] OWN-161; RJ picked H-790 A, the details are
+    *default, proposed*):** `disclosure` + `[(open)]` (held by the page, collapsed when a deck opens, not stored). One
+    44px row "Missing · 32 copies" with Show / Hide (`expand_more`; the button's `::after` covers the row); behind it,
+    `hidden` while collapsed: the summary, every line, Fill with free copies, Copy missing list, Add to wishlist.
+    Motion S13 (`playHeight` on the host, the block fades in on open; instant under reduced motion). No disclosure when
+    nothing is missing or ownership is unavailable. This replaces the 10-line rule below (history).
+  - ~~More than 10 lines: show the first 10 and a text button `Show all 14 lines` (`aria-expanded`,
     `aria-controls`); expanded: `Show fewer`. Phone: the whole list is a `<details>` closed by default
-    when > 10 lines, `<summary>` `Missing: 14 lines, 32 copies`.
+    when > 10 lines, `<summary>` `Missing: 14 lines, 32 copies`.~~
   - Empty: `All cards available` with `check_circle` in accent text.
 - **Copy missing list** (split button: Material outlined + an attached `expand_more` menu button,
   `aria-label="More copy options"`): main `Copy missing list` (`content_copy`) copies
@@ -586,3 +597,9 @@ The chart now lives in the Expand dialog (`DeckStatsDialog`, `embedded`) and the
 2. **Phone table right-edge fade: fixed.** `.table-wrap` has a faint right-edge shade (CSS `local`/`scroll` backgrounds), gone once scrolled to the end. Test: "H-759: the phone table shows a right-edge shade ...".
 3. **Forced colors (Brief H-731 §2): checked in Chromium emulation, kept.** Every bar segment, stacked-bar segment and swatch has a 1 px solid outline. Test: "H-759 / Brief H-731 §2: forced colors ...".
 4. **Reduced motion: checked, kept.** The only transition is the editor disclosure chevron, switched off under `prefers-reduced-motion`; the dialog chart has no other motion. Emulation asserted in the same e2e test.
+
+## 21. Add deck, compact card tile, In deck badge (H-789, built 2026-12-01)
+SPEC-005 OWN-157, OWN-158; SPEC-006 DECK-001 (a), DECK-146, DECK-147 ([[Brief H-786 Home and Redesign]] §3.1, §3.3, §3.5; values *default, proposed* unless quoted from RJ in [[Design Direction]]).
+- **Add deck (Decks page):** above 40rem `button.add-deck` (filled, 44 px, `add` + "Add deck" + 18 px `expand_more`) with `mat-menu.add-deck-menu`: New deck (`edit`, link to `/decks/new`), Import deck (`upload`, opens the dialog; left out for guest test data). No FAB. Below 40rem `app-page-fab` "Add deck" (`add`) opens `AddDeckSheet` (`pages/decks/add-deck-sheet.ts`, a DialogShell, so a bottom sheet on phones): rows New deck / Import deck, 56 px, hints "Build it card by card" / "Paste or upload a deck list". Focus after Import deck: the FAB on phones; on desktop the opener, else the empty state's Import deck, else the Add deck button. The empty state keeps its own Import deck and New deck.
+- **Compact `app-deck-card-tile` (phones):** CSS only (`.full` parts hidden at 40rem and below, `.compact` overlays shown): the art, `×N` (**bottom right, 4 px in, 26 px, 28 px up above the chip: SPEC-007 COLL-125 0.25.1, H-1200**), the short ban label (`shortBanText`: "Banned", "Ban soon"; full dated text in the name) top left, and `app-ownership-chip.compact-chip` with `shortCount` ("2 of 3") bottom left. The grid is 3 across with an 8 px gap (`deck-detail-sections.scss`). Accessible name unchanged (OWN-115).
+- **Editor result (`app-editor-result`):** `.in-deck` badge (accent fill, check, "In deck", 20 px, bottom-left, 4 px inset) while the draft holds the card; `×n` is at the **bottom right of the art, 4 px in, stacked 28 px up above the pill** (COLL-125 0.25.1, DECK-146 overlay rule, H-1200; it was top right, then bottom middle). The body's accessible name is `resultAccessibleName()`: "<name>, [Banned, ]Own 6, 2 in deck, in deck". On phones the name, ban and ownership lines are hidden, the Add button is full width, 44 px, outlined, icon only; results are 3 across, 8 px.

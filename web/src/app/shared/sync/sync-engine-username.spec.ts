@@ -83,15 +83,17 @@ describe('SyncEngine username (SPEC-010 SYNC-154…156, H-176)', () => {
     expect(offline.engine.username()).toBe('RJ Smith');
   });
 
-  it('AC 76 / SYNC-155 Save: exactly one write, an update() of users/uA (username, updatedAt, syncedAt), no read; the log has the name', async () => {
+  it('AC 104 / SYNC-155 / SYNC-168 Save: exactly one claimUsername call and no client write or read; the log has the name', async () => {
     const laptop = new Device(db);
     await signIn(laptop);
     db.resetCounts();
     const pushesBefore = db.pushLog.length;
     expect(await laptop.engine.setUsername('RJ Smith')).toBe('ok');
-    expect(db.writes).toBe(1);
+    expect(laptop.remote.claimCalls).toEqual(['RJ Smith']);
+    expect(db.writes).toBe(0); // the function writes, not the client (SYNC-171)
     expect(db.reads).toBe(0);
-    expect(db.writeLog).toEqual([['users/uA', 'update']]);
+    expect(db.writeLog).toEqual([]);
+    expect(db.get('usernames/rj smith')).toMatchObject({ uid: 'uA', name: 'RJ Smith' });
     expect(db.pushLog.length).toBe(pushesBefore); // not a push, not a pending item
     const doc = db.get('users/uA');
     expect(doc.username).toBe('RJ Smith');
@@ -189,10 +191,70 @@ describe('SyncEngine username (SPEC-010 SYNC-154…156, H-176)', () => {
     await laptop.engine.flush();
     await laptop.engine.setUsername('RJ Smith');
     const where = [...db.docs.entries()].filter(([, d]) => JSON.stringify(d).includes('RJ Smith')).map(([p]) => p);
-    expect(where).toEqual(['users/uA']);
+    // v0.27 (SYNC-167): plus the index document the function writes
+    expect(where.sort()).toEqual(['usernames/rj smith', 'users/uA']);
     const keys = laptop.backend.keys().filter((k) => (laptop.backend.get(k) ?? '').includes('RJ Smith'));
     expect(keys).toEqual(['rift.syncLog']);
     expect(JSON.stringify([...db.docs.values()])).not.toMatch(/theme/i);
     expect(JSON.stringify(await laptop.log())).not.toMatch(/theme/i);
+  });
+
+  it('AC 103 / SYNC-168 a name another account holds by key is name-taken: nothing written, the log keeps no name', async () => {
+    db.docs.set('users/uA', account({ username: 'RJ Smith' }));
+    db.docs.set('usernames/rj smith', { uid: 'uA', name: 'RJ Smith', syncedAt: T0 });
+    const phone = new Device(db);
+    await signIn(phone, 'uB');
+    for (const name of ['rj smith', 'RJ SMITH']) expect(await phone.engine.setUsername(name)).toBe('name-taken');
+    expect(db.get('users/uB').username).toBeUndefined();
+    expect(phone.engine.username()).toBeNull();
+    expect(await phone.engine.setUsername('R.J. Smith')).toBe('ok');
+    expect(phone.engine.username()).toBe('R.J. Smith');
+  });
+
+  it('AC 104 / SYNC-168 (c) a rename frees the old key at once; a case change keeps the key', async () => {
+    const laptop = new Device(db);
+    await signIn(laptop);
+    await laptop.engine.setUsername('RJ Smith');
+    await laptop.engine.setUsername('Rayven');
+    expect(db.get('usernames/rj smith')).toBeUndefined();
+    expect(db.get('usernames/rayven')).toMatchObject({ uid: 'uA', name: 'Rayven' });
+    expect(await laptop.engine.setUsername('rayven')).toBe('ok');
+    expect(db.get('usernames/rayven')).toMatchObject({ uid: 'uA', name: 'rayven' });
+    expect(laptop.engine.username()).toBe('rayven');
+  });
+
+  it('AC 106 / SYNC-170 (g) a released name opens "Choose a new username" at start-up; again at the next start-up; never after a save', async () => {
+    db.docs.set('users/uA', account({ usernameReleased: 'rj smith' }));
+    const laptop = new Device(db);
+    await signIn(laptop);
+    expect(laptop.releasedPrompts).toEqual(['rj smith']);
+    expect(laptop.accountCreated).toBe(0); // not the SYNC-154 new-account prompt
+    expect(laptop.engine.username()).toBeNull(); // the account control reads Account
+    // Not now: nothing is saved; the next start-up asks again
+    const again = await reopen(laptop);
+    expect(again.releasedPrompts).toEqual(['rj smith']);
+    // a later pass in the same page load does not ask again
+    await again.engine.syncNow();
+    await again.settle();
+    expect(again.releasedPrompts).toEqual(['rj smith']);
+    // saving Bee removes usernameReleased; the next start-up does not ask
+    expect(await again.engine.setUsername('Bee')).toBe('ok');
+    expect('usernameReleased' in db.get('users/uA')).toBe(false);
+    const third = await reopen(again);
+    expect(third.releasedPrompts).toEqual([]);
+    expect(third.engine.username()).toBe('Bee');
+  });
+
+  it('SYNC-170 (g) a sign-in in the same page load asks again; an account with a username and a stale usernameReleased is not asked', async () => {
+    db.docs.set('users/uA', account({ usernameReleased: 'rj smith' }));
+    const laptop = new Device(db);
+    await signIn(laptop);
+    await laptop.engine.signOut();
+    await signIn(laptop);
+    expect(laptop.releasedPrompts).toEqual(['rj smith', 'rj smith']);
+    db.docs.set('users/uB', account({ username: 'Kai', usernameReleased: 'kai' }));
+    const phone = new Device(db);
+    await signIn(phone, 'uB');
+    expect(phone.releasedPrompts).toEqual([]);
   });
 });

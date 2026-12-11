@@ -1,26 +1,30 @@
 ---
 tags: [services, contract]
-version: 1.48
+version: 1.70
 ---
 # API Contracts
 
 Owner: **builder**. The UI builds only against this note. Update it *before* behavior
 changes, and post breaking changes to the [[Handoff Board]].
 
-Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.4.1 data
+**v1.57 (H-941 part a, ADR-0013): the `/api` server below is local-only (development and tests) and not hosted. The deployed web app reads the committed snapshot `data/cards.json` as a lazy chunk instead: see "Card snapshot in the web app".**
+
+**v1.58 (H-943): card shapes follow SPEC-001 0.5 (the live Riot payload); the snapshot `schemaVersion` is `'0.3'`.** **v1.60 (H-948): SPEC-001 0.6, card images: base `https://map.rgpub.io/public/riftbound/latest/`, new `art.illustrationUrl`.**
+
+Implementation: `services/` (Node `http`, TypeScript). Card shapes are the SPEC-001 0.6 data
 contract ([[Card Data Model]]); the TypeScript source of truth is `services/src/domain/types.ts`.
-The snapshot's own `schemaVersion` is still `'0.2'` (SPEC-001 has not changed the data contract since 0.2),
-so `catalogVersion` starts with `0.2+`: that prefix is the snapshot schema version, not the spec version (CARD-068).
+The snapshot's own `schemaVersion` is `'0.3'` (from SPEC-001 0.5), so `catalogVersion` starts with `0.3+`: that prefix
+is the snapshot schema version, not the spec version (CARD-068). The rest is Riot's `data.lastUpdated` **verbatim**, which
+on the live payload carries microseconds and a `+00:00` offset (`0.3+2026-12-07T17:46:38.192749+00:00`): split a
+`catalogVersion` at its **first** `+` only.
 
 ## Conventions
 - **Base URL: `/api` in every environment** (H-055). The web app's `API_BASE_URL` token is `/api`
   in both `environment.ts` and `environment.development.ts`; callers build `${base}/health` and
   never hard-code a host.
-  - **Dev:** `ng serve` proxies `/api` to the services server at `http://localhost:3000`
-    (`web/proxy.conf.json`, wired as `proxyConfig` in `web/angular.json` serve options). Run
-    `npm run dev` in `services/` and `npm start` in `web/`, then `http://localhost:4200/api/health`
-    reaches the API. If you change `PORT` in `.env`, change the proxy `target` to match. The API
-    itself is also directly reachable at `http://localhost:3000/api` (CORS below).
+  - **Dev:** the API runs at `http://localhost:3000/api` (`npm run dev` in `services/`; CORS below). The `ng serve`
+    proxy (`web/proxy.conf.json`) was removed in H-949 (2026-12-08): the web app reads the bundled snapshot and
+    calls no `/api` (ADR-0013).
   - **Production: API hosting is pending [[ADR-0004 Hosting (Deferred)]].** Until then
     `firebase.json` has no API target: its only rewrite is the SPA fallback
     `"source": "!/api{,/**}"` → `/index.html`, so `/api` and `/api/**` return Hosting's `404`
@@ -46,15 +50,15 @@ so `catalogVersion` starts with `0.2+`: that prefix is the snapshot schema versi
 ### `GET /api/health`
 Always `200`.
 ```json
-{ "status": "ok", "snapshot": "available", "catalogVersion": "0.2+2026-11-20T18:04:00Z" }
+{ "status": "ok", "snapshot": "available", "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00" }
 ```
 With no snapshot: `{ "status": "ok", "snapshot": "missing", "catalogVersion": null }`.
 
 ### `GET /api/sets`
 All sets, in `setOrder` (API order, CARD-071). → `200 SetsResponse` · `503`
 ```json
-{ "catalogVersion": "0.2+2026-11-20T18:04:00Z",
-  "items": [ { "code": "OGN", "name": "Origins", "setOrder": 0, "releaseStatus": null, "printingCount": 5 } ] }
+{ "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
+  "items": [ { "code": "OGN", "name": "Origins", "size": 298, "setOrder": 0, "releaseStatus": null, "printingCount": 352 } ] }
 ```
 
 ### `GET /api/cards?page=1&pageSize=50`
@@ -67,59 +71,72 @@ Playable cards sorted by `cardKey`, each with its printings in `printingSortKey`
 → `200 CardPage` · `400 bad-request` · `503 snapshot-unavailable`
 ```json
 {
-  "catalogVersion": "0.2+2026-11-20T18:04:00Z",
-  "page": 1, "pageSize": 50, "total": 7,
+  "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
+  "page": 1, "pageSize": 50, "total": 1108,
   "items": [ { "cardKey": "kaisa survivor", "name": "Kai'Sa, Survivor", "...": "CardWithPrintings" } ]
 }
 ```
 
 ### `GET /api/cards/:cardKey`
 One card by `cardKey`. The path value is passed through `nameKey` (CARD-030), so the canonical name
-also works (`/api/cards/Kai'Sa%2C%20Survivor`). No fuzzy matching or aliases (CARD-033).
+also works (`/api/cards/Kai'Sa%2C%20Survivor`). No fuzzy matching or alias table (CARD-033).
 Lookup is SPEC-001 CARD-033 / CARD-034 (H-648): exact `nameKey` match first (the article, if any, always
 matches); otherwise the leading "a" / "the" is dropped on both sides and one match is returned, so
 `/api/cards/Dreaming%20Tree` finds "The Dreaming Tree" and the reverse. If several cards share that loose key
 (e.g. `A Pit`, `The Pit`) the answer is `404 not-found` and the message lists the candidate `cardKey`s
-(no new code; the client retries with a full `cardKey`). No fuzzy matching or aliases.
+(no new code; the client retries with a full `cardKey`). Step 3 (SPEC-001 0.5 CARD-039, H-943): a Legend is also found
+by `"<champion name>, <Legend name>"` built from Riot data (`/api/cards/Kai'Sa%2C%20Daughter%20of%20the%20Void` →
+`daughter of the void`). No fuzzy matching.
 → `200 CardResponse` · `404 not-found` · `503 snapshot-unavailable`
 ```json
 {
-  "catalogVersion": "0.2+2026-11-20T18:04:00Z",
+  "catalogVersion": "0.3+2026-12-07T17:46:38.192749+00:00",
   "card": {
     "cardKey": "kaisa survivor",
     "name": "Kai'Sa, Survivor",
-    "type": "Unit",
+    "riotName": "Kai'Sa",
+    "subtitle": "Survivor",
+    "type": "unit",
+    "typeIds": ["unit"],
+    "superTypeIds": ["champion"],
     "category": "unit",
-    "domains": null,
-    "isChampionUnit": null,
-    "championTag": null,
-    "isSignature": null,
+    "domains": ["fury"],
+    "isChampionUnit": true,
+    "championTag": "kaisa",
+    "isSignature": false,
     "isPreview": null,
-    "stats": { "energy": 3, "might": null, "cost": 3, "power": null },
-    "keywords": ["Accelerate"],
-    "tags": ["Kai'Sa"],
+    "stats": { "energy": 4, "might": 4, "mightBonus": null, "cost": "4", "powerPips": null, "power": 0 },
+    "keywords": [],
+    "tags": ["kaisa"],
     "text": "…official card text…",
-    "flavorText": null,
-    "printingIds": ["p-ogn-300", "p-rad-sp1-005"],
-    "defaultPrintingId": "p-ogn-300",
+    "effect": null,
+    "flavorText": "",
+    "printingIds": ["OGN-039/298", "OGN-039a/298", "VEN-SP1/006"],
+    "defaultPrintingId": "OGN-039/298",
     "printings": [
       {
-        "printingId": "p-rad-sp1-005",
+        "printingId": "VEN-SP1/006",
         "cardKey": "kaisa survivor",
-        "setCode": "RAD",
-        "collectorNumber": "SP1/005",
-        "collector": { "key": "SP1/5", "block": "SP1", "number": 5, "suffix": null, "form": "block" },
-        "publicCode": "RAD-SP1/005",
-        "rarity": "Showcase",
-        "variant": { "kind": "unknown", "label": null, "evidence": null },
-        "art": { "thumbnailUrl": "https://…", "fullUrl": "https://…", "artist": "…" },
-        "extra": { "faction": "Fury" }
+        "setCode": "VEN",
+        "collectorNumber": "SP1/006",
+        "collector": { "key": "SP1/6", "block": "SP1", "number": 6, "suffix": null, "form": "block" },
+        "publicCode": "VEN-SP1/006",
+        "rarity": "showcase",
+        "variant": { "kind": "special-alt", "label": "Special Alt", "evidence": "VR-003" },
+        "recordTypes": ["Special Alt"],
+        "orientation": "portrait",
+        "newUntil": "2026-07-20T16:00:00.000Z",
+        "altText": "…",
+        "illustratorIds": ["wildriftsplashteam"],
+        "media": { "cardImage": "media/en/vensp1006card_image_mockup.png", "illustration": "media/en/vensp1006illustration.png" },
+        "art": { "thumbnailUrl": null, "fullUrl": null, "artist": null },
+        "extra": { "availableInProductIds": [], "collectorNumber": 1, "colors": ["Fury"], "watcherText": "…" }
       }
     ]
   }
 }
 ```
-(Example values are illustrative; the printing list is shortened.)
+(Values from the 2026-12-08 live snapshot; the printing list is shortened.)
 
 ### Errors
 All errors use one shape:
@@ -135,13 +152,13 @@ All errors use one shape:
 | 500 | `internal` | unexpected error (details only in the server log) |
 
 ## Shared types
-SPEC-001 0.4.1 shapes (data contract unchanged since 0.2): `CardSnapshot`, `CardSet`, `PlayableCard`,
+SPEC-001 0.6 shapes (snapshot `schemaVersion` `'0.3'`): `CardSnapshot`, `CardSet`, `PlayableCard`,
 `Printing`, `CardCategory`, `VariantKind`, `CardLookup`, `VariantRule` / `VariantRulesFile`, `IngestionReport`
 (see [[Card Data Model]] → Data contract). Checked field by field against `services/src/domain/types.ts` on
-2026-11-26 (H-195): they match. `services/` adds named helper types for inline spec shapes (`CardStats`,
-`CollectorInfo`, `CollectorForm`, `RiotRegion`, `NullCountedAttribute`), same fields. SPEC-001 0.4 adds no
-field: `looseKey` (CARD-034) is a function, not a stored value, and the SAMPLE marker (CARD-044) has no field
-yet (BLOCKED, H-020). API wrappers:
+2026-12-08 (H-943): they match. `services/` adds named helper types for inline spec shapes (`CardStats`,
+`CollectorInfo`, `CollectorForm`, `VariantRuleWhen`, `RiotRegion`, `NullCountedAttribute`), same fields. Neither
+`looseKey` (CARD-034) nor the Legend alias (CARD-039) is stored: both are lookup functions. The SAMPLE marker
+(CARD-044) has no field (BLOCKED, H-020). API wrappers:
 ```ts
 interface CardWithPrintings extends PlayableCard {
   printings: Printing[];            // printingSortKey order (CARD-070)
@@ -159,6 +176,13 @@ Notes for the UI:
 - `variant.kind` is `"unknown"` for every printing until variant rules exist (CARD-040/041).
 - Data files behind the API: `data/cards.json` (`CardSnapshot`) and `data/cards.report.json`
   (`IngestionReport`), written by `npm run ingest:cards`.
+- **v1.68 (SPEC-001 0.6.6, H-1115):** `PlayableCard.flavorText` is a `string`, never `null`: Riot's `""` (no flavour
+  text) is kept, an empty string never wins a CARD-015 conflict over text and is no `field-conflict`.
+  `PlayableCard.championTag` is per card, from the printing CARD-015 keeps; `IngestionReport.championTagMismatches`
+  lists **printings** whose own `tagIds` give another tag (or a champion unit whose tag is not its name), e.g.
+  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `cardTypeIds` is empty.
+  `source.lastUpdated` is Riot's verbatim (`2026-12-07T17:46:38.192749+00:00`), so `catalogVersion` holds a second
+  `+`: a reader splits at the **first** `+` only.
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by
@@ -172,7 +196,7 @@ cards: counted, shared and locked like any card, SHARE-006 / OWN-028), plus the 
 |---|---|
 | SPEC-008 (0.6, H-665) | `NameLock`, `StoredDeckLocks` (schema 2), `DeckLockV1` / `StoredDeckLocksV1` (read only to migrate), `DeckLockStore`, `SharedPoolInput`, `SharedPool`, `CardPool`, `CardUse`, `DeckLockState`, `CardAvailability`, `LockCheck` (`LockFailure`), `NameLockCheck` (`NameLockFailure`), `LockLoss` |
 | SPEC-005 | `CollectionOwnership`, `DeckOwnershipView`, `ZoneSection`, `OwnershipCard`, `OwnedPrintingRow`, `MissingLine`, `CardBan`, `DeckTileSummary` (`OwnershipFilter`) |
-| Read from other specs | SPEC-006 `UserDeck`, `DeckCard`, `DeckZone`, `DeckSource`; SPEC-007 `DeckOwnershipInput`, `DeckOwnership`, `CollectionCatalogView`, `StoredTags`, `Tag`, `StoredPrintingCodes`; SPEC-003 `StoredCollection`; SPEC-002 `BanListFile`, `BanStatus`; SPEC-001 0.4.1 `PlayableCard`, `Printing`, `CardSet` (`Printing` is a subset: no `collector` / `extra`; `PlayableCard` and `CardSet` are the full shapes) |
+| Read from other specs | SPEC-006 `UserDeck`, `DeckCard`, `DeckZone`, `DeckSource`; SPEC-007 `DeckOwnershipInput`, `DeckOwnership`, `CollectionCatalogView`, `StoredTags`, `Tag`, `StoredPrintingCodes`; SPEC-003 `StoredCollection`; SPEC-002 `BanListFile`, `BanStatus`; SPEC-001 0.5 `PlayableCard`, `Printing`, `CardSet` (subsets: `Printing` has no `collector`, `recordTypes`, `media`, `extra` and the other display fields; `PlayableCard.riotName` / `subtitle` and `stats.mightBonus` / `powerPips`, `CardSet.size` are optional so older test catalogs still type-check; `stats.cost` is the pip string) |
 
 ```ts
 computeSharedPool(input: SharedPoolInput): SharedPool                              // SHARE-070
@@ -368,6 +392,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 - **Stores** (`core/storage/local-stores.ts`): `LocalFolderStore` (newer / damaged never overwritten, COPY-104); `LocalDeckLockStore(backend, deckCardKeys)`: `loadRaw()` v1 / v2 / v3, `load()` v3 (a v1 / v2 record is read as deck locks, `legacyDeckLocks`, never written by a read), `save(v3)` drops locks of missing decks, one per deck; `putRaw()` for the sync engine.
 - **`computePlaces(input: PlacesInput): PlacesView`** (COPY-003, 040, 070…081, 103, 107): Card Inbox (`none`) = owned − placements; rows Card Inbox → folders (folder order) → decks (Decks list order); `byDeck[D].cards[k]` = `DeckHolding` (need, held, heldExcluded, missing, extra, heldByCopyKey, availableTo, otherDecks). Builder additions to the spec shape: `PlacesInput.catalog` may be null (take order then by `printingId`), `readOnlyDeckIds`, `locks` null = unreadable; `PlacesView.locksIgnored`; `DeckPlaces.lockedAt`.
 - **`autoFill(input, deckId, only?): AutoFillResult`** (COPY-030…036): release (excluded copies, then extras in reverse take order) to Card Inbox, then take free copies Card Inbox → deck-allowed folders; within a place `u` → base → other printings → missing printings. Nothing for a locked or read-only deck.
+- **`planImportFill(input, addedCardKeys): ImportFillPlan`** (SPEC-015 0.4 COPY-067, H-960): `ImportFillPlan { decks: ImportFillDeck[]; taken }`, `ImportFillDeck { deckId, deckName, moves, taken }`. Pure and deterministic; `input` = the state as the import commit leaves it (collection after the import, after the COPY-061 / 062 removals and COPY-063 re-keys, without the locks they drop). Unlocked, writable decks only (locked and `readOnlyDeckIds` never take), sorted `createdAt` ascending then `id` (`importFillOrder`); each runs COPY-033's take step for the added cards only (shared with `autoFill`), free copies only (never excluded, never from a deck or a folder not used for decks), each deck to the full before the next; never releases. Only decks taking ≥ 1 copy are listed; empty plan = no step. Helpers: `addedCardKeys(before, after)` (cards whose `quantity` rose, WISH-071 rule), `importFillMoves(plan)`.
 - **`applyMoves(state, moves, now)`** → `{ folders | null, decks[] }` (only changed records; decks get `copiesUpdatedAt = now`, `updatedAt` unchanged). **`planUndo(input, moves)`** → `{ moves, partial }` (COPY-035 (d), (e), COPY-023).
 - **`planRemoval(input, after)`** (COPY-061…063) → `{ fromNone, lines, reKeyed }`; `suggestedChoice`, `choiceComplete`, `removalMoves(input, plan, choice)` → `{ moves, unlockedDeckIds }`. Builder reading (*default, proposed*): on a printing change, decks holding the removed copy key re-key to the new one before the step (locked decks first), so they keep their count and lock (AC 11).
 - **`repairPlacements(input)`** / **`repairStored({ collection, folders, decks, locks, now })`** (COPY-065): folders newest first → unlocked decks least recently updated first → locked decks newest lock first; a locked deck that loses copies is unlocked. `repairStored` returns null or the changed records.
@@ -389,6 +414,49 @@ Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or
 - **`Wishlist` service** (`core/wishlist/wishlist.service.ts`, root): `load()` (empty record when none; `'unreadable'`), `addCard`, `setWant`, `setPrinting`, `remove` (→ `WishlistUndo`), `undo(undo)` → `{ partial }`, `addMissing(deckId, readOnlyDeck?)` (H-729: `decks.list()` leaves a newer, read-only record out, so Deck detail passes it) → `{ status: 'done', result, notice, undo }` or `{ status: 'unavailable', reason }` (WISH-055 reasons: `WISH_TEXT.addMissingUnreadable`, `COPIES_UNREADABLE`, `CARD_DATA_REASON`); each is one save (debounced push, not a major action, WISH-056). `applyImport(stores, before, after, tags, decks, catalog)` / `undoImport(stores, change)` are the import hook; `changed` emits after a write.
 - **Import hook** (`core/import/collection-import.ts`): the commit's `saveCollection` runs `applyArrivals` right after the collection write, in the same held change (WISH-070); the commit notice ends with `wishlistLeftSentence(e)` (IMP-073 v0.19.1); `LastCommit.wishlist` keeps the `ImportWishlistChange { removedCount, undo }` and the import Undo restores those entries when unchanged (IMP-052 / IMP-075 v0.19.1, WISH-076). A wishlist that can't be read is skipped and never written; a wishlist failure never fails the import.
 - **`users/{uid}/state/wishlist`** (SYNC-021): `{ schemaVersion: 1, updatedAt, syncedAt, entries }`, `entries`: `WishlistEntryId` → `{ cardKey, printingId, anyPrinting, want, fromDecks, createdAt, updatedAt }` (timestamps) or the tombstone `{ deleted: true, updatedAt }`. Engine types `WishlistDoc`, `CloudWishlistEntry`; `PullResult.wishlist?`; `PushChanges.wishlist?` `{ replace, updatedAt, entries, purge }` (one `FieldPath('entries', id)` per changed entry, each entry replaced whole; `deleteField()` for purged tombstones; `set()` only for the first write). Log: `StoredSyncLog.wishlist` stamps, `pending.wishlist`, `recordUpdatedAt.wishlist`, `hashWishlistEntry`; `stampWishlist` / `reconcileWishlist`. Merge (`mergeWishlistDoc` in `merge.ts`): per entry, newer `updatedAt` wins (ties to the cloud), then the WISH-091 duplicate rule, the combined entry and the newer one's tombstone stamped `max(now, pulled + 1 ms)` and pending. `MAP_CAPS.wishlist` 2000 (tombstones dropped early, SYNC-119). `STATE_DOCS` has `wishlist` (deleted with the account, SYNC-096). Rules: `exactKeys(['schemaVersion','updatedAt','syncedAt','entries'])`, `entries` map ≤ 2000; `firestore.indexes.json` exempts `entries`.
+
+## Hide from friends and Collection Select mode (SPEC-018 FRND-040…047; SPEC-010 SYNC-171 (d), SYNC-172; SPEC-007 COLL-118 v0.24; SPEC-015 COPY-024; H-833)
+**Not an endpoint.** The owner's side only; the friend view is in "Friend view" below (H-860).
+- **Pure helpers** (repo-root `shared/sharing.ts`, imported in web as `@shared/sharing`; no Angular or Firebase, so `functions/` can use them for H-860): `HiddenEntry { h, t }`, `SharingMaps { hiddenDecks, hiddenFolders, hiddenCards }`, `SharingMapName`, `SHARING_CAPS` (400 / 200 / 6000), `SHARING_MAP` (deck / folder / card → map), `isDeckHidden`, `isFolderHidden`, `isCardHidden` (only `h: true` hides; null = nothing hidden, FRND-041), `hiddenSets(s)` → `{ decks, folders, cards }`, `emptySharingMaps()`, `bulkHideAction(s, keys)` → `'hide' | 'show'` (show only when every key is hidden, FRND-047 (b)), `setHidden(s, map, keys, hide, now)` → `{ maps, changed }` (hide skips hidden keys, show writes `{ h: false, t }` for hidden ones), `distinctCardKeys(selection)`, `bulkHideNotice(action, n)`.
+- **Stored shape** (`shared/storage/records.ts`): `StoredSharing extends SharingMaps { schemaVersion: 1; updatedAt }`, `SharingStore { load, save }`. Browser key `rift.sharing` (`LocalSharingStore`, newer / damaged never overwritten); `TrackedSharingStore` (read-only area `sharing` throws `ReadOnlyAreaError`); `BrowserStores.sharing`, `AppStores.sharing`, `LocalAdapters.sharing`. **Locally only hidden entries are kept**; "shown again" lives in the sync log as a deleted stamp.
+- **Sync:** one log area `sharing`, keys `d:<deckId>`, `f:<folderId>`, `c:<cardKey>` (`sharingLogKey`, `parseSharingLogKey`); a live stamp = hidden, a deleted stamp = the `{ h: false, t }` tombstone (30 days, then `deleteField()`). `stampSharing` / `reconcileSharing`; `SharingDoc`; `PullResult.sharing?`; `PushChanges.sharing?` `{ replace, updatedAt, hiddenDecks, hiddenFolders, hiddenCards, purgeDecks, purgeFolders, purgeCards }` (one `FieldPath(map, key)` per changed entry; `set()` only for the first write). Merge (`mergeSharingDoc`): per entry, newer `t` wins, ties to the cloud; invalid entries skipped (SYNC-047); a newer `schemaVersion` makes the area read-only (SYNC-046). `STATE_DOCS` has `sharing` (pull, clears, account deletion). Rules: `validSharing(d)` in its own `// ---- H-833 sharing` block (exact keys, `schemaVersion` 1, `syncedAt == request.time`, map caps), separate allow lines for `state/sharing`; `firestore.indexes.json` exempts the three maps.
+- **`Sharing` service** (`core/sharing/sharing.service.ts`, root): `load()` → `StoredSharing` (empty when none) or `'unreadable'`; `bulkAction(s, keys)`; `set(kind, keys, hide)` → `{ status: 'done', changed, action, undo }` | `{ status: 'too-many' }` (FRND-047 (e): live + unexpired tombstones over the cap) | `{ status: 'unavailable', reason }`; `undo(u)` → boolean (FRND-046); `forget('deck' | 'folder', id)` → was it hidden (FRND-045 (a), (b): silent tombstone); `notice(r, bulk, n?)`; `changed` emits after a write; `now` clock seam. Texts `SHARING_TEXT`, `SHARING_UNDO_MS` 6000. Every change is one save (one debounced `update()`), never a major action (FRND-044).
+- **UI:** `app-hidden-badge` (`shared/deck/hidden-badge.ts`, "Hidden from friends"); `DeckTile.hiddenFromFriends` input; Deck detail ⋮ **Hide from friends / Show to friends** (also on locked and read-only decks), the mark in the meta line, Duplicate and Fork of a hidden deck start hidden (FRND-045 (d)), a deck whose delete becomes final is forgotten (FRND-045 (a)); Decks list shows the mark only. Collection: folder ⋮ item and "Hidden from friends" status, `RailRow.hidden` and `railRows(…, hiddenFolders)` (label ends ", hidden from friends"); deleting a folder forgets it (Undo restores it). Card dialog: `CardDialogData.hidden?(cardKey)` / `onHide?(cardKey, hide)` and a **Friends** section (card-level, every printing); `CollectionTile.hiddenFromFriends` (top-left mark outside Select mode).
+- **Select mode** (`pages/collection/collection-select.ts`: `COLLECTION_SELECT_TEXT`, `removeManyText(n, c, place)`): Select / Done in every place; tiles become `role="checkbox"`; a sticky bottom bar ("`<n>` cards selected · `<c>` copies", phones "`<n>` selected · …") with Cancel, Hide from friends / Show to friends (on K, the distinct cardKeys), **Move to…** and **Remove from collection** (Card Inbox or a folder only; otherwise disabled with the reason, `disabledInteractive`). `Copies.deleteManyFromCollection(items, from)` → `{ count, removed }` | `'unavailable'`: one write set (folder, then collection; a failed collection write puts the folder back); `deleteFromCollection` now calls it.
+
+## Card snapshot in the web app (ADR-0013, accepted by RJ 2026-12-08; H-941 part a, builder item H-942)
+**Not an endpoint.** The `/api` server above is **local-only (development and tests) and not hosted** (ADR-0013 point 7,
+[[ADR-0004 Hosting (Deferred)]] stays deferred). The deployed web app reads its cards from a static file instead.
+Part a below states the delivery; the field model is SPEC-001 0.6 (0.5 from **H-943** (2026-12-08, the first live snapshot); 0.6 images from H-948).
+- **File:** `data/cards.json`, our normalized catalog in the SPEC-001 0.6 format (`CardSnapshot`, [[Card Data Model]];
+  `schemaVersion` `'0.3'`; `catalogFromSnapshot()` treats any other `schemaVersion` like a failed load), written by `npm run ingest:cards` (RJ's PC), **committed to git** (it was git-ignored; `data/raw/` stays
+  git-ignored). `data/cards.report.json` stays a local ingest output. Nothing in it is written by hand and no other source feeds it.
+- **Load:** `card-data.ts` loads it as a **lazily loaded chunk**, as it does `data/banlist.json` and `data/formats.json`
+  (`import('…/data/cards.json')`, outside the main bundle, once per session), **in place of the `/api` fetch** (`/sets` and the paged
+  `/cards`). The result is the same `CatalogResult` / `CollectionCatalogView` as today (`catalogVersion`, `sets`, `cards` by `cardKey`,
+  `printings` by `printingId`), so no page changes. Test-data mode (SPEC-013 TEST-024, `loadCatalog()` with the stored test marker) and
+  the dev `rift.dev.sample` loader are unchanged. `loadApiCatalog()` (imports resolve against the real catalog, TEST-033) now reads the snapshot.
+- **If the chunk fails to load:** reuse today's failure behaviour: `{ status: 'error' }`, remembered as failed (`apiFailed`) and forgotten on
+  `reload()` or a catalog source change (H-679), so pages show the same card-data error and retry as they do for a failed `/api` fetch.
+  No fallback to `/api`, no partial catalog.
+- **Images:** the image URL is built from **Riot's address for each `media[]` entry** and is **never downloaded, copied or re-hosted** by us
+  (CARD-005). The snapshot keeps the relative urls in `Printing.media` (`cardImage`, `illustration`); `art.thumbnailUrl` = `art.fullUrl` =
+  media base + `media.cardImage` (the full printed card, CARD-056, RJ 2026-12-09) and `art.illustrationUrl` = media base + `media.illustration`
+  (art only, `null` on 249 printings), joined with one `/` (CARD-055). **Media base (0.6.7):** `https://map.rgpub.io/public/riftbound/<data.version>/` (bare `source.apiVersion`, today `1.5.21`; `RIOT_MEDIA_BASE_URL` overrides, empty = no addresses)
+  (SPEC-001 0.6; [[Riot Content API Live Shape]] L28: named by RJ 2026-12-09, checked by GETs, not in Riot's docs), a committed default in the
+  ingest, so `data/cards.json` builds the same without `.env`; `RIOT_MEDIA_BASE_URL` overrides it, and an empty value writes no image URLs
+  (every `art.*Url` and `source.mediaBaseUrl` `null`, the missing-image placeholder). The base used is `source.mediaBaseUrl`. The browser loads
+  each image from Riot's host; battlefields are landscape (SPEC-001 Open question 24).
+- **Date:** the snapshot's `source.lastUpdated` (Riot's `data.lastUpdated`) reaches the UI through `catalogVersion` (CARD-068) and is shown as
+  "Card data as of `<date>`" on Collection (SPEC-007 COLL-124, *default, proposed*). No new field. Built in H-946 (v1.68):
+  `shared/collection/card-data-as-of.ts` `catalogDate(catalogVersion): string | null` (the 10 characters after the **first** `+`, when
+  they are a real `YYYY-MM-DD`) and `cardDataAsOf(catalogVersion): string | null` ("Card data as of December 7, 2026", LOG-021 form);
+  null for `generated`, `test-data-…`, `0.2+1733600000`, `0.2+2026-02-30`, and the line is left out.
+- **Refresh:** RJ runs `npm run ingest:cards` when Riot's `lastUpdated` changes, then commits `data/cards.json` and deploys. A scheduled CI job may
+  run it only after the production key (H-011); not before (a development key expires in 24 hours).
+- **Ending:** if Riot's agreement ends, delete `data/cards.json` and redeploy (ADR-0013 point 6).
+- **Size (H-943, 2026-12-08 live payload):** 6 sets, 1,108 cards, 1,415 printings. `data/cards.json` 3.01 MB (269 KB gzipped); the lazy
+  `cards-json` chunk 1.95 MB raw, 234 KB gzip -9 (Angular's transfer estimate 131 kB). Outside the initial bundle (ADR-0013 Consequences).
 
 ## Deck legality engine (SPEC-002 0.8.1, H-194, H-720)
 **Not an endpoint.** Browser only, pure (LEGAL-R01): `web/src/app/core/legality/` (barrel `index.ts`, shapes in
@@ -430,16 +498,23 @@ verdictOf(rules): 'legal' | 'illegal' | 'incomplete'            // LEGAL-R04
 supportedFormat(formats, id): FormatDef | null                    // setsSameAs resolved (sets, excludedSets from the
                                                                  // target); null if the target is missing or chained
 setStatus(def, region, catalogSets, code, asOf): SetStatus       // LEGAL-C02: legal | excluded | not-yet | preview | rotated | unknown
-bannedSet(bans, format: string, region, asOf): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by banStatus)
+bannedSet(bans, format: string, region, asOf, keyOf = nameKey): Map<cardKey, { entry, wave }>   // LEGAL-B02 (also used by
+                                                                 // banStatus); the evaluator passes the LEGAL-019a lookup
+resolverFor(catalog): (name) => cardKey | null                   // LEGAL-019 / 019a: full SPEC-001 lookup (CARD-033/034/039)
 checkFormats(file, catalog?, today?): DataIssue[]                // C06, C08 (official Riot host for any date), C09 warnings,
                                                                  // 'sets-same-as' (F03: missing or chained target)
-checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve with matching kind
+checkBanList(file, catalog?): DataIssue[]                        // dates, B06 sources, B05 names resolve (LEGAL-019a lookup)
+                                                                 // with matching kind
 ```
 - `LegalityCatalog { catalogVersion, cards: Record<cardKey, LegalityCardView>, sets: LegalitySetView[], isSample? }`.
   **LEGAL-C10 is stubbed:** `isSample(card, printing)` decides SAMPLE; SPEC-001 CARD-044 has no marker yet (H-020), so
   the browser catalog uses `NO_SAMPLE_MARKER` (always false) and nothing guesses from set code or number. When the
   marker exists, set `isSample` in `legalityCatalog`.
-- Names resolve through the CARD-033/034 `nameLookup` (exactly one `cardKey`, else LEGAL-019; no aliases). Unknown
+- Names resolve through the full SPEC-001 `nameLookup` with `legendAliases` (CARD-033: exact, CARD-034 article, CARD-039 Legend as
+  `"<champion>, <title>"`; LEGAL-019a, v1.68, H-1117; Riot data only, no alias table): exactly one `cardKey`, else LEGAL-019.
+  Ban entries are keyed the same way (a miss keeps its `nameKey`), so the 2v2 entry `Master Yi, Wuju Bladesman` bans the Legend
+  `wuju bladesman` and LEGAL-016 names it "Wuju Bladesman" (LEGAL-R07). `LegalityCardView.riotName?` (CARD-019) feeds CARD-039.
+  `banStatus()` (display) still keys ban entries by `nameKey`. Unknown
   names are skipped by the other rules, which report them as `not_evaluated` ("Unknown cards not checked: …"); count
   rules (003, 008, 010, 013) still count their quantities.
 - Dates are calendar dates compared as `YYYY-MM-DD` strings (LEGAL-B12); messages use `formatIsoDate` (LEGAL-R08).
@@ -694,17 +769,18 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
     read; writes `html[data-theme]` (absent while nothing is stored) and both `theme-color` metas; follows the
     `storage` event. The control is `ThemeToggle` (`app-theme-toggle`, `core/theme/theme-toggle.ts`): a native button
     named "Dark theme" with `aria-pressed`, icon `dark_mode` / `light_mode` (`shared/icon.ts`), `matTooltip`, rendered
-    in the header's `.header-actions` before the deferred account menu (not deferred). Removed: `ThemeSwitch`
+    in the header's `.header-actions` on phones and, above 40rem, in the sidebar foot's `.sidebar-tools` row (Redesign B,
+    SYNC-165; on `dev` since 2026-12-04, PR #172; it was before the account menu in the header) (not deferred). Removed: `ThemeSwitch`
     (`app-theme-switch`), `THEME_CHOICES`, `ThemeService.choice` / `set()`, the menu Theme group. The inline script in
     `web/src/index.html` sets `data-theme` before the first paint, only for `light` / `dark`, and removes any other
     value (a future CSP needs its hash). `styles.scss`: the light
     tokens are the `light-tokens` mixin, applied by `@media (prefers-color-scheme: light) :root:not([data-theme='dark'])`
     and by `:root[data-theme='light']`; an explicit choice sets `color-scheme`.
   - **Phone account tab (SYNC-150 g, H-246):** `AccountTab` (`core/sync/account-tab.ts`, root service) holds
-    `template: signal<TemplateRef | null>`. `AccountMenu` (still one instance, deferred in the header, one
+    `template: signal<TemplateRef | null>`. `AccountMenu` (still one instance, deferred, in the sidebar foot's `.sidebar-account` since Redesign B, SYNC-165, not in the header; one
     `SyncService.start()`) declares the tab button in `<ng-template #accountTab>` and hands it over after its first
     render; the app shell renders it with `ngTemplateOutlet` in the tab bar's fourth `li.tab-account` (empty until
-    then). Both triggers (`.account-trigger` in the header, `.account-tab` in the bar) open the same `mat-menu`; it
+    then). Both triggers (`.account-trigger` in the sidebar foot above 40rem, `.account-tab` in the bar) open the same `mat-menu`; it
     opens `above` while `matchMedia('(max-width: 40rem)')` matches. Dialogs opened from the menu return focus to the
     trigger that opened it. The username prompt returns focus to whichever of the two is displayed.
   - **Dialogs** (`core/sync/account-dialogs.ts`): `UsernameDialog` (data `{ mode: 'choose' | 'change' | 'add', current,
@@ -729,6 +805,70 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   `collectionDocBytes(collection, log)` / `firestoreValueBytes(v)` in `push-plan.ts`); above
   `COLLECTION_WARN_BYTES` (700 KB) the engine calls the new optional `EngineDeps.warn(message)` (default
   `console.warn`) once per page load with `collectionSizeWarning(bytes)` (sizes only, no uid). No user notice.
+
+## Unique usernames: `claimUsername` (SPEC-010 0.27 SYNC-167…171; H-831)
+- **Callable** `claimUsername`, region `us-south1` (Firebase callable protocol, `httpsCallable`). Request `ClaimUsernameRequest { username: string }`; result `ClaimUsernameReply { username: string }` (the display name as stored: SYNC-153 normalized, case kept). Types in `shared/username.ts`.
+- **Errors** (`HttpsError` code / `details.reason`): `unauthenticated` (signed out); `invalid-argument` / `empty`, `too-long`, `not-allowed` (the shared SYNC-153 check, run again on the server); `failed-precondition` / `no-account` (no `users/{uid}`); `already-exists` / `name-taken` (another account holds the key). Example: `{"error":{"status":"ALREADY_EXISTS","message":"That username is taken.","details":{"reason":"name-taken"}}}`.
+- **Key:** `usernameKey(display)` = `toLowerCase()`, U+2019 → `'`, NFC. `usernames/{key}` = `{ uid, name, claimedAt }`, functions only.
+- **Client:** `RemoteStore.setUsername(uid, value)` → `'ok' | 'name-taken' | RemoteErrorCode` (one callable call, no Firestore write); `SyncEngine.setUsername` → `'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed'`; `UsernameSaveResult` adds `'name-taken'` (inline "That username is taken. Try another."). `AccountDoc.usernameReleased?: string` (SYNC-170) is read by `getAccount`; `EngineDeps.onUsernameReleased(old)` fires once per uid per page load (and again on each sign-in) when the account check reads `usernameReleased` and no `username`; `SyncService.promptUsername(old)` opens the `released` mode of `UsernameDialog` ("Choose a new username").
+- Run command for the one-time migration and the deploy order: [[Cloud Functions]].
+
+## Friends: requests, friends list, social clean-up (SPEC-018 0.2.3 FRND-001…027, FRND-090; SPEC-010 SYNC-171, SYNC-173; H-832)
+- **Callables**, region `us-south1`, types in `shared/friends.ts`: `sendFriendRequest({ username })`, `acceptFriendRequest({ fromUid })`, `declineFriendRequest({ fromUid })`, `cancelFriendRequest({ toUid })`, `removeFriend({ friendUid })`, `deleteSocialData({})`. Result `FriendCallReply { ok: true, friendsNow?, name? }` (`name` = the other user's stored display name; `friendsNow` = a crossed request, FRND-012).
+- **Errors** (`HttpsError` code / `details: { reason, name? }`): `unauthenticated`; `invalid-argument` / `empty`, `too-long`, `not-allowed` (SYNC-153; a username over 80 UTF-16 units is `too-long`), `bad-argument` (uid not a non-empty string without `/`), `self`; `failed-precondition` / `no-username` (every call except `deleteSocialData`); `not-found` / `no-such-user`, `no-request`; `already-exists` / `already-friends`, `already-sent` (with `name`); `resource-exhausted` / `friend-limit`, `their-friend-limit` (with `name`), `request-limit` (50 outgoing), `rate-limited` (30 sends per user per fixed hour, every authenticated call counts).
+- **Writes:** send creates `friendRequests/{from}_{to}` `{ from, to, fromName, toName, status: 'pending', createdAt }` or, when the other side already asked, writes both edges and deletes their request (one transaction); accept writes both `users/{x}/friends/{y}` `{ username, since }` and deletes the request (one transaction); decline / cancel delete the request; remove deletes both edges and, in the same transaction, cancels the open trades between the two (SPEC-019 TRADE-130, H-880; idempotent). `deleteSocialData` deletes the friend's edge then the user's edge for every friend, every request from or to the user, every `usernames/` doc with `uid` = caller, and `rateLimits/{uid}`, after cancelling and anonymising the user's trades (TRADE-131, H-880); idempotent; needs no account document.
+- **Browser port** `FriendsRemote` (`web/src/app/shared/friends/friends.ts`, implemented by `core/sync/adapters/friends-adapter.ts`): `watchIncoming / watchOutgoing(uid)` (one `where` each, sorted newest first in the browser, so no composite index), `watchFriends(uid)`, and `send / accept / decline / cancel / remove`, which never throw (`{ ok: false, code, reason?, name? }`). `createFirebaseAdapters` returns `{ auth, remote, friends }`; `SyncService.friendsRemote()` shares the one loaded app. `FriendsService` (core/friends) runs the request listeners while the gate is open and the user has a username (started by the account menu, so the badge works on every page) and the friends-list listener while a page calls `watchList()`. `FriendsBadge` (no dependencies, read by the shell): `count = active ? requests + trades : 0`; `TradesService` (H-880) sets `trades` and fills `FriendsService.openTrades` (uid → count), the hook for the Remove friend dialog's trade line.
+- **Account deletion:** `FirestoreRemoteStore.deleteAll` runs SYNC-096 step 2, then step 2b `deleteSocialData`; a failed 2b returns `{ remaining: 1, removedAny: true }` and Try deleting again reruns both (missing documents are no error).
+
+## Friend view: `getFriendView` and the friend pages (SPEC-018 FRND-050…070; SPEC-006 DECK-148; H-860)
+- **Callable** `getFriendView`, region `us-south1` (`functions/src/friend-view.ts`, exported from `index.ts` in its own H-860 block). Request `GetFriendViewRequest { friendUid: string }`; result `FriendView` (below). Types and the pure builder in repo-root `shared/friend-view.ts` (`@shared/friend-view` in web, relative import in functions); the name constant is `GET_FRIEND_VIEW`.
+- **Checks, in order** (`HttpsError` code / `details.reason`, type `FriendViewError`): `unauthenticated` (signed out); `invalid-argument` / `invalid-argument` (`friendUid` missing, not a string, empty, over 128, has `/`, or is the caller); `failed-precondition` / `no-username` (the caller's `users/{uid}` has no username); `permission-denied` / `not-friends` (no `users/{me}/friends/{friendUid}` edge, or the friend's account is gone); `unavailable` / `sharing-unreadable` (the friend's `state/sharing` can't be read: fail closed, nothing is sent). Example: `{"error":{"status":"PERMISSION_DENIED","message":"You are not friends.","details":{"reason":"not-friends"}}}`.
+- **Reads:** the caller's account, the edge, the friend's account, `state/collection`, `folders`, `locks`, `wishlist`, `sharing` (one `getAll`), and `users/{friend}/decks where deletedAt == null`: 8 + max(1, N) reads (FRND-066 counts 7 + N; the extra one is the caller's username check). No writes. Logs uids and counts only, never names or card data.
+- **`FriendView`** (`{ uid, username, collection, folders, decks, wishlist, partial, asOf }`; nothing else ever leaves the server, FRND-057):
+  - `collection: CopyCounts` (cardKey → copy key (printing id or `u`) → n): owned copies minus copies held by hidden decks minus hidden-folder placements, floored at 0, zeros dropped; hidden cards absent.
+  - `folders: { id, name, icon, placements }[]`: visible folders in `createdAt`, then id order; placements without hidden cards.
+  - `decks: { id, name, format, legend, champion, main, sideboard, runes, battlefields, copies, locked, hiddenCount }[]`: visible live decks, `updatedAt` desc, `createdAt` desc, id; hidden cards removed from every zone and from `copies`; `hiddenCount` = Σ qty of the removed entries ("N cards hidden", FRND-053). No source, notes, history or dates.
+  - `wishlist: { id, cardKey, printingId, anyPrinting, want }[]`: entries of cards not hidden, newest first (`createdAt` desc, id). No `fromDecks`.
+  - `partial`: a state document had another schema or didn't parse and was left out (FRND-064). `asOf`: server time, ISO.
+- **Hidden rules** reuse `shared/sharing.ts` (`hiddenSets`); `readSharing` fails closed (an entry that isn't exactly `{ h: false }` counts as hidden).
+- **Browser:** `FriendsRemote.friendView(uid)` → `FriendViewResult` (`{ ok: true, view }` | `FriendCallFailure` with `reason: FriendViewError | …`), never throws. `FriendViews` (`core/friends/friend-view.service.ts`, root): `state(uid)` signal `{ view, loading, error }`, `open(uid, force?)` (cached in memory 10 minutes, `FRIEND_VIEW_MAX_AGE_MS`; Refresh forces), `drop(uid)` (Remove friend; H-834 calls it after an accepted trade), `clear()` on sign-out (uid → null) or an account switch (uid A → B), not when the session restores on a cold load (null → uid, H-865); an answer to a call made before a `clear()` is never stored. Never stored in browser storage.
+- **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null)` → `{ count, first, owned }` (skips locked decks); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
+- **Routes:** `/friends/:uid` → `/friends/:uid/collection`; `/friends/:uid/collection`, `/decks`, `/decks/:deckId`, `/wishlist`; `/friends/trades/new` is a placeholder until H-834 (declared before `friends/:uid…`).
+- **Trade links** (for H-834's screen, `TRADE_NEW_PATH` = `/friends/trades/new`): header Trade `?with={uid}` (`tradeQuery`); card dialog Ask for this card `?with={uid}&card={cardKey}&ask={copyKey}` (`askQuery`); wishlist Trade `?with={uid}&card={cardKey}&printing={printingId}&count={n}` (`offerQuery`, n = min(want, your sendable copies)).
+## Trades back end (SPEC-019 0.1.4 TRADE-050…068, TRADE-080…099, TRADE-110, TRADE-130, TRADE-131, TRADE-160, TRADE-161; H-880)
+- **Callables**, region `us-south1`, types in `shared/trades.ts`; lines are relative to the **caller**:
+  - `proposeTrade(ProposeTradeInput { tradeId, friendUid, sending, receiving, emptySide })` → `TradeResult { tradeId, revision: 1, status: 'pending' }`. `tradeId` = 20 characters [0-9A-Za-z] made once by the client (`newTradeId()`); a retry with the same id by the same initiator returns the trade unchanged.
+  - `counterTrade(CounterTradeInput { tradeId, expectedRevision, sending, receiving, emptySide })` → `TradeResult { revision: n + 1, status: 'pending' }`; the caller (must be `awaiting`) becomes `proposer`.
+  - `acceptTrade(TradeActionInput { tradeId, expectedRevision })` → `AcceptTradeResult { tradeId, revision, status: 'accepted', receipt }`, `receipt` = the caller's `TradeReceipt` without `deltas`, times in ms (`stamp` = S, `docs`, `sent`, `received`, `taken` (own places only), `wishlistRemoved`, `decksShort`, `syncedAt`, `expireAt`). A retry after success returns the same receipt and writes nothing.
+  - `declineTrade` (awaiting party) / `cancelTrade` (proposer) `(TradeActionInput)` → `TradeResult` with `status: 'declined' | 'cancelled'`; retries by the same caller at the same revision succeed.
+- **Errors:** `HttpsError` with `message` = the reason and `details: TradeErrorDetails { reason, status?, whose?, lines? }` (no display text; the client builds it with `tradeErrorText()`). Codes per reason in `TRADE_ERROR_CODE` (TRADE-150): `unauthenticated` UNAUTHENTICATED; `failed-precondition` NO_USERNAME, NOT_FRIENDS, TRADE_CLOSED (`status`), NOT_YOUR_TURN, NOT_PROPOSER, SENDING_UNAVAILABLE / RECEIVING_UNAVAILABLE / ACCEPT_UNAVAILABLE (`lines: { side: 'self' | 'friend', cardKey, copyKey, available }[]`, `available: null` for the friend's lines at accept), DATA_NOT_READY (`whose`); `not-found` NOT_FOUND (also for a stranger); `aborted` STALE_REVISION; `invalid-argument` SELF_TRADE, EMPTY_TRADE, SENDING_REQUIRED, RECEIVING_REQUIRED, SIDE_NOT_EMPTY, NO_CHANGE, BAD_LINE, TOO_MANY_LINES, COUNT_TOO_HIGH; `resource-exhausted` TOO_MANY_OPEN_PAIR, TOO_MANY_OPEN_USER (`whose`), TOO_LARGE. Example: `{"error":{"status":"FAILED_PRECONDITION","message":"SENDING_UNAVAILABLE","details":{"reason":"SENDING_UNAVAILABLE","lines":[{"side":"self","cardKey":"Ion Arc","copyKey":"OGN-012","available":4}]}}}`.
+- **Check order** (TRADE-060): username, shape (`BAD_LINE`), trade + party (`NOT_FOUND`), retry, status, revision, role, friendship (propose, counter, accept only), line rules and limits, then availability, all in one transaction. Decline and cancel don't need the friendship (TRADE-001 names propose, counter and accept).
+- **Data:** `trades/{tradeId}` = `TradeDoc` (TRADE-050; `history[].at` is a `Timestamp` made with `Timestamp.now()`, because `serverTimestamp()` can't go in an array). `users/{uid}/tradeReceipts/{tradeId}` = `TradeReceipt` (deltas per item key, TRADE-104). Both written by functions only. Accept writes the parties' `state/collection` (one `FieldPath` per card, with `m` when the card has foil or promo marks, SPEC-019 0.1.15 / H-1168; created whole with `catalogVersion: ''` when missing), `state/folders` (placements), `state/wishlist` (entries) with `updatedAt` = S and `syncedAt` = server time, and each changed deck with one `update()` of `copies`, `copiesUpdatedAt` = S, `syncedAt`; `state/locks`, `state/tags`, `users/{uid}` are only read.
+- **Shared pure logic** (`shared/trade-plan.ts`, on the stored shapes with times in ms): `tradeAvailability(user, k, c)`, `visibleAvailability(user, k, c)` (FRND-050 minus visible locked copies; H-860's `buildFriendView()` should give the same counts), `offerShortLines()`, `planTradeAccept()` (TRADE-091 order, TRADE-092 Card Inbox, TRADE-093, TRADE-094 `applyArrivals` with no catalog, TRADE-095 S, TRADE-098 caps, receipts). `shared/trades.ts`: `parseSides`, `checkLineRules`, `sortLines`, `isSameExchange`, `swappedRevision`, `viewerSides`, `allowedReceive`, `offeredBefore`, `compactHistory`, `awaitingCount`, limits, `TRADE_ERROR_CODE`.
+- **Browser port** `TradesRemote` (`web/src/app/shared/trades/trades.ts`, implemented by `core/sync/adapters/trades-adapter.ts`): `watchOpen(uid)` (`trades` where `parties` array-contains uid, `status == 'pending'`, `orderBy updatedAt desc`), `getTrade(id)`, and `propose / counter / accept / decline / cancel`, which never throw (`TradeCallResult<T> = { ok: true, value } | { ok: false, code, details, client? }`). `TradeRow` = `TradeDoc<number> & { id }` (times in ms). `createFirebaseAdapters` returns `{ auth, remote, friends, trades }`; `SyncService.tradesRemote()`; `SyncService.flushForTrade()` → `'ok' | 'offline' | 'not-synced'` (TRADE-101: flush, then nothing pending).
+- **`TradesService`** (`web/src/app/core/trades/trades.service.ts`, started by the account menu): `open`, `awaitingMe`, `awaitingFriends`, `loaded`, `loadFailed`, `me` signals; `propose(NewTrade)` (returns `tradeId` for a retry), `counter(ref, offer)`, `accept(ref)` (flush, call, then `syncNow()`), `decline(ref)`, `cancel(ref)`, `get(id)`, `retry()`. Client failures: `{ ok: false, code: 'client', client: 'OFFLINE' | 'NOT_SYNCED' }`. Feeds `FriendsBadge.trades` (pending, awaiting me) and `FriendsService.openTrades`; runs one `syncNow()` when a trade leaves the open list as `accepted` and this device didn't accept it (TRADE-103).
+- **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)` and `(parties CONTAINS, status ASC, closedAt DESC)`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057).
+- **Sync safety** (H-881, SPEC-019 section H, TRADE-104…109): see "Trade receipts in the sync" below.
+
+## Trade receipts in the sync (SPEC-019 TRADE-104…109; H-881)
+Not an endpoint: how the browser sync pulls and merges `users/{uid}/tradeReceipts`, so a trade's server write and an unpushed (or blindly pushed) edit to the same item both survive.
+- **Pull (TRADE-105):** `RemoteStore.pull()` runs the `state` and `decks` cursor queries first; only when they returned at least one document (or on a full read) does it query `users/{uid}/tradeReceipts` where `syncedAt > cursors.receipts` (no cursor, or a full read: every receipt). `PullResult.receipts?: PulledReceipt[]` (`{ tradeId, stamp, syncedAt, docs, deltas }`, times in ms; absent when skipped) and `PullResult.cursors.receipts`. The sync log keeps the third cursor (`StoredSyncLog.cursors.receipts`, absent in an older log). Cost: a pull that returned a document is 1 read more (the receipts query, at least 1 billed read); a pull with no changes stays 2 reads.
+- **Bookkeeping** (device-local, never synced): `StoredSyncLog.receipts = { pending: Record<tradeId, PulledReceipt & { left: string[] }>, merged: Record<tradeId, stamp> }`. A receipt document (`'collection' | 'folders' | 'wishlist' | 'deck:<id>'`) is handled once a pull returned it with `syncedAt` ≥ the receipt's (same commit, same server time); the receipt is merged when every document is handled. A document whose cursor had already passed the receipt's write before this pull (a log from before H-881) gets no delta. A full read prunes merged ids the cloud no longer has; entries older than 365 days are dropped (TRADE-108 (b)). An invalid receipt shape is ignored.
+- **Rebase (TRADE-106)**, pure, before the per-item merge (`web/src/app/shared/sync/rebase.ts` → `shared/trade-rebase.ts`): `rebaseOnReceipt(local, cloud, log, receipt, now)` → `{ rebased: { cards, placements, decks, wishlist }: Record<key, { value | null, t }>, cases: Record<'<kind>:<key>', 'a' | 'b' | 'c' | 'd'> }`. (a) pending on this device, or (c) the cloud equals this device's last push (stamp and hash; a deck: change time = `knownDecks[id]`): the device's value ⊕ the delta, stamped `max(now, max(local t, cloud t) + 1)` and left pending (a deck gets it as `copiesUpdatedAt`, its `updatedAt` stays); (b) the cloud carries S, (d) another device wrote after S: the normal merge. Delta rules: counts add, below 0 → 0, `q` raised to Σ`p`, a card at 0 / an empty placement / a wishlist `want` ≤ 0 is a tombstone, `fromDecks` capped by WISH-043, a deck or entry deleted on this device stays deleted. Helpers: `applyCardDelta`, `applyCopiesDelta`, `applyDeckCopiesDelta`, `applyWishDelta`, `rebaseCase`. `shared/trade-plan.ts` now exports `capFromDecks`.
+- **Unlock (TRADE-107):** after the merge, a locked deck (v3 locks) that a receipt handled in this pull took copies from and that now holds less than it needs is unlocked (a pending unlock stamp). `MergeResult.rebaseUnlocked?: string[]` (deck names); the engine adds "'<deck name>' is no longer locked." to the COPY-065 repair notice, or shows those lines as their own info notice when the repair had nothing to say. Then the COPY-065 repair runs as before.
+- **Flush before, sync after** (TRADE-101…103): unchanged from H-880 (`TradesService`).
+
+## Trade screens (SPEC-019 0.1.5 TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150; H-834)
+No endpoint change. The screens use the H-880 callables and port, plus three port reads added here.
+- **`TradesRemote` additions** (`web/src/app/shared/trades/trades.ts`, adapter `core/sync/adapters/trades-adapter.ts`):
+  - `watchTrade(id, next)` (TRADE-115): `onSnapshot` on `trades/{id}`; `next(null)` when it is gone or can't be read (permission-denied after an unfriend). Returns the unsubscribe.
+  - `history(uid, cursor, limit)` (TRADE-111): `trades` where `parties` array-contains uid, `status in ['accepted','declined','cancelled']`, `orderBy closedAt desc`, `startAfter(cursor)`, `limit` (the H-880 index `(parties, status, closedAt)`). Returns `{ rows, cursor }` (`cursor` = the last document when the page was full, else null; opaque `TradeHistoryCursor`), or **null** when the read failed (never throws).
+  - `getReceipt(uid, tradeId)` (TRADE-114): `users/{uid}/tradeReceipts/{tradeId}` (owner-only), the display part `TradeReceiptView` = `TradeReceiptSummary & { tradeId, revision, stamp }` (stamp in ms), or null.
+- **`TradesService` additions:** `watch(id, next)`, `history(cursor, limit = 20)` (null while the account isn't known yet, so callers wait for `me()`), `receipt(id)`.
+- **`TradeNotices`** (`core/trades/trade-notices.ts`, root, started by the account menu next to `TradesService`): the TRADE-110a sign-in notice (`TradeNoticeBody` via `MatSnackBar.openFromComponent`: icon, text, **View trades** → `/friends/trades` with focus to `#trades-tab`, **Dismiss**), once per signed-in session, and the TRADE-113 notices for the other party's accept / decline / counter / cancel (with **View** → the trade).
+- **Routes:** `/friends/trades/new` (query `with`, plus `card` + `ask` or `card` + `printing` + `count`, as H-860 wrote them), `/friends/trades/:tradeId/counter`, `/friends/trades/:tradeId`, all before `/friends/:uid`. The editor routes have a leave guard (TRADE-017).
+- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery`, `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
+- **Pickers (H-864, TRADE-011, TRADE-012):** `TradePicker` (`pages/trades/trade-picker.ts`) is the `app-card-search` add mode with host `trade` over the side's results, one `SearchItem` per printing: `pickSearchItems(rows, catalog)` (id `pickId(r)` = `cardKey|copyKey`; `printings` = the result's own printing, empty for `u` or a printing the card data doesn't know; a card the card data doesn't know becomes an all-Unknown card with its name, so the name search still finds it). `TradePickerData` gained `catalog: Signal<CollectionCatalogView | null>` (the filters' data). The rows (`PickRow`), counts, locked-deck reasons and Add are unchanged; the polite "Added `<card>`." status is the first element in the dialog's content (`.pick-status`). `TRADE_TEXT.pickerSearch` / `pickerEmpty` are gone (the search's own label and empty states replace them).
 
 ## Collection page (H-086)
 Not an endpoint: the first web consumer of `GET /api/sets` and `GET /api/cards`, plus the pure
@@ -768,6 +908,10 @@ Not an endpoint: the pure query model every search host uses, and the `app-card-
 `web/src/app/shared/search/` (`card-search.ts` model, `search-sections.ts` layout, `card-search-bar.*` component,
 `card-filters-sheet.*` phone sheet). Built on the Collection host only; the deck editor (H-711) and the Wishlist add
 mode (H-728) reuse it unchanged.
+- **Hosts (`CardSearchHost`):** `collection`, `deck-editor`, `wishlist`, and **`trade`** (H-864, the SPEC-019 trade
+  pickers, brief H-830 §7.2; *default, proposed*, not yet named in SPEC-014): `HOST_GROUPS.trade = ['domain', 'cat',
+  'set']` (name search, Domain, Type, Set; no Owned, since everything listed is owned). The component's More button
+  still holds "Include rules text".
 - **Shapes (as built, differs from the SPEC-014 data contract in three places):** `CardFilters` is the filter part of
   `CardSearchQuery`; `CardSearchQuery = CardFilters & { text }` (the sort is the host's). (1) Every multi-select value is
   a **string token**, numbers too (`'2'`, `'7plus'`, `'_unknown'`), so one path reads, matches, chips and writes them.
@@ -775,7 +919,28 @@ mode (H-728) reuse it unchanged.
   row, `unverified` until H-020). (3) The input is a base set of `SearchItem { id, card, printings }` (one per result:
   a card with all its printings in card-level hosts, a Collection entry with its own printing or none), plus `sets`,
   optional `ownedQuantity(cardKey)` and `banStatus(cardKey) → 'banned'|'upcoming'|'not-banned'|'unknown'` or null
-  (not loaded → group hidden). No `location` or `tag` group (SEARCH-035, SEARCH-036).
+  (not loaded → group hidden). No `location` group (SEARCH-035).
+- **Your tags (SEARCH-036, H-1027, SPEC-014 0.4.21):** group id `tag` (label "Your tags", `kind: 'multi'`, under More),
+  in `HOST_GROUPS.collection` and `HOST_GROUPS['deck-editor']` only (never `wishlist` or `trade`). `CardFilters.tag:
+  string[]` holds tag ids (OR within the group). `CardSearchInput` gains `tags?: StoredTags | null` (null / missing / no
+  tags → group hidden) and, for the deck editor, `ownedTargets?(cardKey) → string[]` (the card's `p:<printingId>` with
+  count ≥ 1 and `u:<cardKey>` with unassigned copies; the editor builds it from `cachedDeckOwnership(...).entries`, so
+  dormant assignments never count; no `ownedTargets` → hidden). **As built:** the Collection host needs no target
+  function, because a Collection `SearchItem.id` *is* the entry's tag target (`p:<printingId>` / `u:<cardKey>`). Options
+  = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
+  `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
+  key (cleared, never read, never counted). The search text never reads user tags.
+- **Collection tag editor (SPEC-007 0.28 COLL-126…130, H-1029):** no endpoint and no stored-shape change (`StoredTags`
+  schema 3, `Tag`, `TagStore` as above). Pure edits in `web/src/app/shared/collection/tag-edit.ts`: `normalizeTagLabel`,
+  `tagKeyOf` (COLL-021), `labelError` (COLL-022), `createTag` / `renameTag` / `setExclude` / `deleteTag` / `assignTag` /
+  `addTagByLabel` / `unassignTag` → `{ ok: true, tags: StoredTags, tag } | { ok: false, error }` (every new record has
+  `schemaVersion: 3` and a new `updatedAt`; new ids from `newTagId`, never a live or tombstone id), `tagUsage` /
+  `flagEffect` (cards and copies on owned entries; `flagEffect` = entries carrying no other excluded tag). The page writes
+  each edit through `TagStore.save` only (the collection record is never written); a failed save shows "Your tags
+  couldn't be saved.". `CardDialogData.tags?: CardDialogTags` (`tags()`, `add(target, {id} | {text})`, `remove(target, id)`)
+  is passed by the Collection page only (COLL-126 (b)). Deleting a tag removes its id from the Collection `tag`
+  selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
+  `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -788,8 +953,12 @@ mode (H-728) reuse it unchanged.
   Unit: yes", "Variant: Showcase", "Printed type: Unit", "Hide banned", "Not owned", "Rules text".
 - **URL and memory (Collection, SEARCH-070/071):** `filterParams(filters)` → `[key, value]` pairs in SEARCH-070 order,
   values URI-encoded per item and comma-joined, defaults omitted (`domain`, `domainMode=fits`, `cat`, `type`, `rarity`,
-  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `ctag`, `variant`, `artist`,
-  `ctags`, `ban=hide|only`, `owned`, `rules=1`). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
+  `might`, `energy`, `power`, `set`, `kw`, `kwMode=all`, `champ`, `sig`, `preview`, `variant`, `artist`,
+  `ban=hide|only`, `owned`, `rules=1`). **SEARCH-017 (H-1020):** the Champion tag and Card tags groups are gone from
+  every host (no `ctag` / `ctags` in `FilterGroupId`, `CardFilters`, labels, chips or `filterParams`); Riot tags are found
+  only through the search text (SEARCH-016, "master yi" = `masteryi`). `FILTER_PARAM_KEYS` still lists `ctag` and
+  `ctags` as retired keys, so an old link counts as carrying filters and the keys are cleared from the URL, but
+  `parseFilterParams` never reads them (ignored silently, nothing counted for COLL-062). `parseFilterParams(get, groups)` → `{ filters, dropped }`: a key of a
   hidden group is ignored silently, a value the group doesn't offer (or a bad mode) is counted for the COLL-062
   notice. **`cost=` is read as the Energy row** (AC 13's key from before the two rows; written back as `energy=`;
   H-742). **A value containing a comma round-trips (H-744):** `filterParams` values hold each token `encodeURIComponent`'d
@@ -806,42 +975,177 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
-## Keyword explanations engine (SPEC-011 0.2.2 KW-010…056; H-093)
+## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
-Pure module `web/src/app/core/cards/keywords.ts` (no Angular). Shapes are SPEC-011's data contract verbatim:
-`KeywordGlossary`, `KeywordEntry`, `CardKeyword`, `KeywordReportRow`. **No glossary ships** (ADR-0008 proposed), so
-production uses the empty index and the dialog never shows a Keywords section (KW-056).
+Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
+`ReminderIndex { asOf, entries }`, `ReminderEntry { keywordId, displayName, valued, objectPhrase?, template, cardCount,
+sourceCardKey, sourceName }`, `CardKeyword { keywordId, label, values, reminder, tier: 1|2, sourceCardKey, sourceName }`,
+`KeywordReportRow { code, keywordId, reason?, rawStrings, wordingCounts?, cardCount, cardKeys }`. Definitions are the
+reminder text Riot prints in the card `text` only (never `altText` / `watcherText`, KW-005); no glossary file.
 
-- `parseKeyword(raw)` → `{ keywordId, value: number | null } | null` (KW-032/033; `null` for a blank string). `keywordKey(term)`
-  → the id only. Steps: NFKC, lower-case, collapse whitespace, trim, one enclosing `[...]` pair, trailing `.,:;`, then the
-  trailing ` <digits>` value. No markup stripping, no cost parsing (KW-033a, KW-032a wait on H-020).
-- `indexGlossary(glossary: unknown)` → `KeywordIndex { shown, hidden, duplicates }`. Anything not a glossary (absent,
-  `null`, failed load, `entries` not a list) is empty. The id is `keywordKey(displayName)`; two entries with one id go to
-  `duplicates` (neither shown, KW-014); a missing or mistyped required field, a non-ISO `asOf` or a `keywordId` that does
-  not equal `keywordKey(displayName)` is `incomplete`; a complete non-verified entry is `unverified` (KW-013).
-  `EMPTY_KEYWORD_INDEX` is the shipped value.
-- `cardKeywords(keywords, index)` → `CardKeyword[]`: shown rows only, first-appearance order, distinct values joined
-  `", "` (KW-030…036, KW-052). Reads `PlayableCard.keywords` only, never `text` (KW-004, KW-031).
-- `keywordReport(cards: { cardKey, keywords? }[], index)` → `KeywordReportRow[]`, one row per (code, keywordId), sorted
-  by code then id, `rawStrings` distinct in first-seen order, `cardCount` all cards, `cardKeys` first 20 (KW-035). A
-  `duplicate-keyword` row lists the entries' `displayName`s and counts the cards that use the id (those cards get no
-  `keyword-no-definition` row). `keyword-value-mismatch` uses shown or unverified entries. Not wired into the
-  services build yet (SPEC-001 CARD-065 report lives in `services/`; the live payload is H-020).
-- `keywordSourceLine(entry)` → `"Source: Core Rules 900.1.b, as of Nov 24, 2026"` (locator left out when `null`; KW-050/051).
-- UI: `KEYWORD_INDEX` injection token (`shared/collection/keyword-list.ts`, root default `EMPTY_KEYWORD_INDEX`) and
-  `app-keyword-list [rows]` (chip, definition, source; not focusable, KW-055). `CardDialog` renders the "Keywords"
-  section only when `cardKeywords(...)` is non-empty (KW-053).
+- `parseKeyword(raw)` / `keywordKey(term)`: unchanged (KW-032/033).
+- `textKeywords(text)` → `{ raw, keywordId, value, reminder | null }[]` in text order (KW-004): a term is a bracket
+  starting with a letter, 2+ chars. Direct reminder: after `]` an optional `.`, cost tokens (bracketed 1 to 3 chars that
+  are not terms, single spaces allowed), an optional space, then a balanced `(...)`. Trailing reminder (no direct one;
+  0.3.2): the first `(` after the term on the same line, balanced, not taken by another term (direct reminders first, a
+  parenthesis belongs to one term only), and the term is the first term on its line. Then either the **opener shape**
+  (`[>]` or ` — ` right after its `]`, a value inside the term being part of it; no other term before the `(`; the `(`
+  follows `. `, or for ` — ` just one space, no period needed) or the **object shape** (not an opener; one space and a
+  letter right after `]`; the `(` follows `. ` and the character before that period does not close a symbol token;
+  other terms and tokens may lie in between, and stay keywords of the card). A parenthesis that holds the term itself
+  in brackets (same `keywordId`) is never that term's reminder, in either shape (0.3.3, Mystic Vortex). Terms inside a
+  recognised reminder are skipped (builder's choice, H-1001: they belong to that explanation). Each item may carry
+  `objectPhrase` (KW-012a, 0.3.6): when the term is first on its line and the verb of its clause (the text before it on
+  the line is empty or ends with `: `, `, `, `- `, `→ `, `— `, `. ` or the word `to `, so a grant line such as
+  `Give a unit [Assault 3] this turn. (` never carries one), one space and a letter follow its `]`, and the
+  first `(` after it on the line follows `. ` (no symbol token before that period), the text between `]` and `. (`,
+  whitespace collapsed, trimmed, lower-case (`a card with [hidden]`); set whether or not the term took that parenthesis;
+  absent otherwise (also on a line with no `. (`, builder's choice, H-1038).
+- `buildReminderIndex(snapshot)` → `ReminderIndex` (KW-010…014): tier 1 reminders grouped by (`keywordId`, valued),
+  one per card; valued wordings get `{N}` for the card's value; wording = most cards, tie = lowest `printingIds[0]`;
+  source card = lowest first printing id with that wording; wordings starting with `[` are never used (KW-032a).
+  KW-012a (0.3.6): a keyword whose object-shape reminders show at least two distinct `objectPhrase`s is an **object
+  keyword**; for it the index also holds one entry per (kind, `objectPhrase`), the KW-012 winner among that phrase's
+  cards, with `objectPhrase` set. The KW-012 entry of each kind (no `objectPhrase`) stays. Entries sorted by id,
+  value-less first, the KW-012 entry first, then the phrase entries by KW-012 rank (most cards, lowest first printing
+  id). `asOf` = date part of `source.lastUpdated`. No snapshot / no cards → `EMPTY_REMINDER_INDEX`.
+- `cardKeywords(card, index, { tier2? })` → `CardKeyword[]` (KW-030…036, KW-052): `keywords[]` wins when non-empty;
+  else terms with a reminder plus bare terms whose id is in the index. One row per id, first-appearance order, label
+  "<spelling> <values, joined ', '>"; reminder = the first tier 1 reminder of the id on the card, else the index entry
+  of the first instance's kind with `{N}` filled (tier 2). For an object keyword (KW-012a) tier 2 uses the card's own
+  `objectPhrase` (the first one of that id in its text): (1) the phrase entry with the same phrase, (2) else the one
+  whose phrase is the longest whole-word prefix of it (equal, or followed by a space), (3) else the generic phrase's
+  entry (a whole-word prefix of the most other phrases of that kind; tie: index order), else the KW-012 entry.
+  `KEYWORD_TIER_2` (true) is the KW-003 switch. `keywordReport` reads only the KW-012 entries (unchanged).
+- `keywordReport(snapshot)` → `KeywordReportRow[]` (KW-035, KW-038): `keyword-mixed-value`, `keyword-no-reminder`
+  (`no-reminder-anywhere` | `no-entry-for-kind`), `keyword-wording-variants` (`rawStrings` = wordings, the winner
+  first; `wordingCounts` their card counts, same order); sorted by code then id; `cardKeys` in card order, max 20.
+  Run it with `npm run report:keywords [-- <cards.json>]` in `web/` (`scripts/keyword-report.mjs`, Node type stripping;
+  prints `{ asOf, indexEntries, rows }` as JSON). Next to SPEC-001 CARD-065's `cards.report.json`, not part of the
+  services ingest.
+- UI (`shared/collection/keyword-list.ts`): `KEYWORD_INDEX` (`Signal<ReminderIndex>`, root default: empty, then
+  `buildReminderIndex` of the bundled `data/cards.json` once `CARD_SNAPSHOT` loads; stays empty on a failed load,
+  KW-056); `keywordRowsFor(index, card)` → computed rows; `keywordSourceLine(row, asOf)` → "Source: reminder text on
+  Blazing Scorcher, as of Dec 7, 2026"; `app-keyword-list [rows] [asOf]` (chip, reminder, source; not focusable,
+  KW-055). Hosts: the Collection `CardDialog` and the Wishlist details (KW-057), each with its own "Keywords" heading
+  shown only when there are rows (KW-053).
+
+## Shared import parser: formats, override, per-line resolution (SPEC-003 IMP-011…016, IMP-031…035, IMP-066…070; H-047, H-057, H-1149, H-1151)
+Not an endpoint. Pure, no catalog in the parser.
+- `parseCardText(text, { upload?, format?, deck? })` → `ParseResult { entries, issues, format, formatDetected, formatReason, upload?, summary }`.
+  `SourceFormat` = `riot-text | plain-text | piltover-code | csv` (Tabletop Simulator tokens removed, SPEC-003 0.26,
+  H-1151: no `tts` format, detection, token parser or `UNPARSEABLE_TOKEN`; stored decks keep `'tts'` in
+  `DeckSourceFormat` so older records stay valid). IMP-011 order: `csv` (upload type) → `piltover-code` (every non-blank
+  line one base32 token that decodes) → `riot-text` (a section label) → `plain-text`. `FORMAT_LABELS`: Plain text,
+  Section list, Deck code, CSV or Excel rows; `OVERRIDE_FORMATS` = `plain-text`, `riot-text`, `piltover-code` (the Change
+  menu, IMP-013). `formatReason` (IMP-012): "the input is a deck code (version <n>)", "<n> lines are deck codes", "found
+  section label <Label> on line <n>", "no section labels found", "uploaded file <name>" ("uploaded file <name>, read by
+  its column names" when `upload.exportShape` is set, SPEC-003 0.27 IMP-046 (f)), and with `format` set = the
+  user's choice (IMP-013): `formatDetected: false`, "you chose <label>". `deck: true` = SPEC-006 (DECK-012: more than one
+  code → input-level `MULTIPLE_DECKS`, no entries). IMP-014: info `FORMAT_AMBIGUOUS` (severity `'info'`, line 0; not
+  counted in `summary.errors`) when there is no section label and the whole input is one base32 word of 16+ letters that
+  doesn't decode: "Some of this looks like a deck code, but not all of it, so it was read as plain text."
+- Format line (`import-dialog.ts`, both dialogs, H-1149): once the box holds text, "Read as <FORMAT_LABELS[format]>:
+  <formatReason>." (`FORMAT_LINE_TEXT.line`) with a **Change** button (accessible name "Change format") opening a menu of
+  `OVERRIDE_FORMATS` (`menuitemradio`, current one checked); a choice re-parses with `parseCardText(text, { format })`,
+  stays while the text is edited, and is cleared by an empty box or a loaded file.
+- `ParsedEntry` adds `inputName?` (absent for a code-only line or deck-code card; `name` stays, `''` there) and `token?`
+  (IMP-035). `PrintingHint` adds `altCollectorNumber?` (deck-code signed card: `…s`, then `…*`, IMP-033) and (SPEC-003
+  0.27, H-1163) `suffixWord?: 'p' | 'nexus' | 'worlds' | 'star'` (IMP-064 (f): a `-p`, `-Nexus`, `-Worlds` or `-STAR`
+  right after the code, any case; `text` keeps it, `collectorNumber` does not) and (SPEC-003 0.28.1, H-1168) `foil?: true`
+  (the code ends in `-Foil`, alone or after one of those words: `OGN-007a-Foil`, `OGN-169-p-Foil`; `'foil'` is no longer
+  a `suffixWord`; any other pair, a third word or `-Promo` is not a code). `UploadInfo` adds
+  `exportShape?: 'A' | 'B' | 'C'` (IMP-046 (a): the collection-export title row `readImportFile` recognised; its rows
+  become `<count> <name> <code>` lines; `rowsToImport(rows) → { text, exportShape? }`, `rowsToText` = its `text`).
+  **SPEC-003 0.28.1 (H-1168), IMP-046 (b), (c):** shape A's `Foil` cell `true` (trimmed, any case) adds `-Foil` to a
+  non-empty code; shapes B and C with a code write up to two lines, normal first (`<normal> <name> <code>`, then
+  `<foil> <name> <code>-Foil`; `0` and `0` → one `0 …` line; `-Foil` never added twice); with an empty code cell the
+  row stays one line with the sum (the mark is lost); a non-digit count cell is written as it is (one line). `ParseIssue`
+  adds `token?`; new codes `UNKNOWN_SET_INDEX` (error per card group, others import), `DECK_CODE_INVALID` (forced
+  piltover-code), `MULTIPLE_DECKS`, `FORMAT_AMBIGUOUS`.
+- Deck codes (`import-formats.ts` `decodeDeckCode(code) → { version, groups[{ index, part: main|sideboard|legends, count,
+  setIndex, setCode|null, variant, numbers }], chosenChampion } | null`): the npm 1.5.0 layout (V1…V6), strict (no bytes
+  left over). Each card → code-only entry `SET-NUMBERletter`, quantity = group count, `token` = group index; sideboard →
+  section `sideboard`, main and V6 legends → unsectioned (DECK-039); the chosen champion is not counted (it points at a
+  main-deck card).
+- Resolution (`collection-commit.ts`): `lookupHint(lookup, hint)` (alt spelling; SPEC-003 0.27: `-STAR` looked up as
+  `*`, a text code's `S` and `*` tried for each other, every suffix word left out of the lookup); `isPromo(hint)` (`-p`,
+  `-Nexus`, `-Worlds`): card only, no `printingId`, warning `UNKNOWN_PRINTING` "<code> is a promo the card data doesn't
+  have, so it was added as <card> with no printing." (Deck Import: note kind `promo`, not blocking); IMP-068 (a)/(b)
+  also match a name through the CARD-039 Legend alias; `VARIANT_UNMAPPED` text "<code> isn't
+  in the card data, so the closest printing was used." (IMP-067, H-1151; same in Deck Import);
+  `ReviewLine` adds `code?` and `token?`; `ResolvedCollectionImport.lines: ResolvedLine[]` = SPEC-003 `ParsedLine` after
+  resolution `{ line, token?, quantity, inputName?, printing (null after the exact-name guard), status: resolved |
+  needs-review | error, resolved?: { cardKey, displayName, printingId?, method: exact | article | legend | printing,
+  confidence: 1 }, issues: { code, severity }[] }`; `resolvedExact` / `needsReview` counts.
+- Deck Import (`deck-import.ts`): `VARIANT_UNMAPPED` note (`noteKind: 'variantUnmapped'`, does not block);
+  `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
+  `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
+
+## Foil and promo marks (SPEC-003 0.28.1 IMP-083, SPEC-015 0.6 COPY-108, SPEC-010 0.31, SPEC-019 0.1.15; H-1168)
+
+RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
+it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
+H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, count or export changes because of one.
+
+- **Module:** `shared/marks.ts` (repo root, pure; web imports `@shared/marks`, functions `../../shared/marks`):
+  `MarkKind = 'f' | 'p' | 'fp'`; `MarkCounts { f?, p?, fp? }` (integers ≥ 1, a 0 left out); `CopyMarks =
+  Record<copyKey, MarkCounts>` (copy key = `printingId` or `u`; an empty entry and an empty map are left out).
+  `markOf(foil, promo)`, `cleanMarks`, `copyMarks`, `addMarks(a, b)`, `addMark(m, ck, kind, n)`,
+  `takeMarks(m, ck, owned, n) → { marks, taken }` (unmarked copies first, then `f`, `p`, `fp`; a copy key left with no
+  copy loses its entry), `dropMarksOf(m, ck)` (whole entry, for the SAMPLE drop of SPEC-007 COLL-120 (h), which H-640
+  builds once a marker exists), `clampMarks(m, owned)` (a key with no copy goes; `f`, then `p`, then `fp` lowered until
+  `f + p + fp` fits), `marksDelta(before, after)`, `applyMarksDelta(m, d)`, `validMarks(m, q, p, max = 9999)`.
+- **Stored shape:** `CollectionCard` (SPEC-003 `StoredCollection.cards[k]`) adds `marks?: CopyMarks`; absent = every
+  copy unmarked; `schemaVersion` stays 1 and nothing is migrated (IMP-083 (c)). Rule per copy key c:
+  `f + p + fp ≤ owned(k, c)` and a printing key is also a `byPrinting` key.
+- **Import (`collection-commit.ts`):** `lineMark(hint) → MarkKind | null` (foil = `hint.foil`, promo = `isPromo(hint)`;
+  null with no hint, so the exact-name guard and name-only lines carry none). Resolution adds the line's mark on its copy
+  key (`printingId` or `u`) to `ResolvedCollectionImport.cards[k].marks`; `PickLine.mark?` keeps it for a pick
+  (IMP-067 (4)), which `applyPicks` puts on the picked printing or `u`. `addToCollection` adds the import's marks,
+  `replaceCollection` makes them exactly the import's, the import Undo restores the snapshot (marks included).
+  `cloneCard(c)` copies a card with `marks` only when it has some. The Search for a card list adds unmarked copies.
+  Deck Import ignores marks (SPEC-006 DECK-015): a deck stores cards, not copies.
+- **Copies (`copies.service.ts`):** `removeCopies` (COPY-073 Delete, COPY-024 (b) Remove / `deleteAcross`) takes
+  unmarked copies first; `removeCopiesWithMarks(…) → { collection, taken }`. `deleteFromCollection` now returns
+  `{ count, marks: MarkCounts }` (the marked copies it took) and `deleteManyFromCollection`'s `removed[]` items carry
+  `marks`; `undoDelete(cardKey, ck, count, from, marks = {})` and `addCopies(…, marks = {})` put those marks back
+  (builder choice: the Undo restores what the delete took). Moves, auto-fill, import fill, folder delete, repair and the
+  migration never read or write `marks` (COPY-108); no place record has a mark field.
+- **Sync:** `CloudCard` adds `m?: CopyMarks` (SYNC-013 v0.31; never `{}`, never on a tombstone). `cardFromCloud(c)` /
+  `cardToCloud(card, t)` in `sync-types.ts` convert (push one `FieldPath` per card with `m` when present; pull into
+  `marks`). `hashCard` hashes `{ q, p, m }` only when the card has marks, so a card without marks hashes as before and
+  nothing is re-pushed; a marks-only change is a card change. `validCard` (SYNC-047) rejects `m` with a key other than
+  `f`/`p`/`fp`, a count outside 1–9999, a sum above its copy key's count, a printing key missing from `p`, an empty map
+  or entry, or `m` on a tombstone. No `firestore.rules` change (map entries are not checked by the rules, SYNC-112);
+  the emulator test `SPEC-010 AC 115 / SYNC-114 v0.31` allows a `set()` and a one-card `update()` with `m`.
+- **Trades (`shared/trade-plan.ts`, `shared/trade-rebase.ts`):** `PlanCard.m?`, `CardValue.m?`. TRADE-091: the giver's
+  copies leave unmarked first (`takeMarks`), and the marked ones that left go to the receiver on that line (TRADE-092).
+  `UserWrites.cards[k]` carries `m` when the card has marks (the functions write it whole per card; `trade-data.ts`
+  reads `m` and treats an invalid one as an invalid card). `TradeDeltas.cards[k].m?: Record<copyKey, MarkCounts>` is
+  the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
+  (`clampMarks`) after the `q`/`p` arithmetic.
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →
-  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, catalogVersion }`: names through the shared
-  name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and printing
-  codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
-  catalog: `found` with the first printing / `not-found` / `ambiguous`; IMP-067 exact-name guard, IMP-068 a/c,
-  IMP-069, the guard and IMP-068 compare names exactly). Names that would need the fuzzy review (IMP-026…030), a name
-  several cards share under CARD-034 (`"<name>" matches more than one card: <names>.`, no pick in this dialog yet),
-  IMP-068 (b) and ambiguous codes are **left out** with a line message. `addToCollection(before, imp, at)`,
+  `ResolvedCollectionImport { cards, copies, cardCount, leftOut, notes, toPick, lines?, resolvedExact?, needsReview?, catalogVersion }`: names through the
+  shared name lookup (IMP-025, see "Name lookup" below: exact `nameKey`, then the optional leading "a" / "the") and
+  printing codes through `printingLookup(catalog)(setCode, collectorNumber)` (CARD-036 over the browser
+  catalog: `found` with the first printing / `not-found` / `ambiguous` with `choices: { cardKey, printingId }[]`, each
+  card's first printing for the code, by `cardKey`; IMP-067 exact-name guard, IMP-068 a/c, IMP-069, the guard and
+  IMP-068 compare names exactly). **H-272:** a line that needs the user's pick goes to `toPick: PickLine[]` (`{ line,
+  quantity, code: 'FUZZY_MATCH' | 'AMBIGUOUS_NAME' | 'PRINTING_NAME_MISMATCH' | 'AMBIGUOUS_PRINTING', message,
+  suggestions: Suggestion[] (≤ 3), more }`) and is **not** in `cards` (IMP-027): a name several cards share under
+  CARD-034 or by its comma prefix (IMP-029, "+N more" in `more`), a near-miss name (IMP-026 / IMP-028, from
+  `shared/import/fuzzy-match.ts`: `similarity` = 1 − Damerau–Levenshtein (OSA) / longer `nameKey`, `fuzzySuggestions`,
+  `sharedPrefixCards`), IMP-068 (b) (the code's card with its `printingId`, then the name's card) and an ambiguous code
+  (IMP-067, a name that is exactly one of its cards settles it). `Suggestion { cardKey, displayName, similarity,
+  confidence: 'high' | 'low', preselected, printingId | null }`. A name with no suggestion ≥ 0.60 is in `leftOut`
+  (IMP-030). `applyPicks(resolved, picks: Map<index in toPick, cardKey>)` → a new `ResolvedCollectionImport` with the
+  picked lines counted (on the suggestion's printing when it has one; a pick that is no suggestion of its line is
+  ignored); `pickAllPreselected(toPick, picks)` (IMP-028 one action, keeps existing picks). Line texts: `PICK_TEXT`.
+  The dialog passes `applyPicks(...)` as `prepared.resolved` to `commit`. `addToCollection(before, imp, at)`,
   `replaceCollection(imp, at)`, `replaceChanges` + `replaceConfirmText` (IMP-050, AC 19 form),
   `commitNotice(mode, imp, written)` (IMP-073), `changedSinceCommit`, `snapshotIsOurs`, `nextUpdatedAt(now, previous)`
   (monotonic), `UNDO_TEXT`.
@@ -857,6 +1161,17 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   confirmation cancelled) stays too. Without a committer the dialog closes with the `ParseResult` (no caller does
   this any more since H-253). v1.24: generic over the review shape `P` and the action's choice `C`; `prepare` also
   gets the text box as parsed (`text`, used by Deck Import for `importRemovedLines`; the collection ignores it).
+  **v0.21 (H-960, SPEC-003 IMP-081):** `CommitHooks.askFill?: AskFill` = `(step: FillStep, note: FillNote) =>
+  Promise<FillAnswer>` (`shared/import/fill-step.ts`): the committer calls it before anything is written when the
+  `planImportFill` plan moves ≥ 1 copy; `FillAnswer` `'fill' | 'skip' | 'back' | 'cancel'`; `FillNote { changed?, error? }`
+  re-shows the step after a plan change (IMP-081 (e)) or a failed write (IMP-081 (d)). Without the hook the commit
+  writes no fill. Back on an Add returns `'cancelled'` (review step); on a Replace it reopens the Replace
+  confirmation (`ImportConfirmData.initialChoice` keeps the removal counts). `fillStep(input, plan, mode)` →
+  `{ mode, plan, groups[{ deckId, deckName, rows }], total }` or null; `FILL_TEXT`, `fillRowText`, `fillSentence(plan)`
+  (IMP-073 deck sentence, " 3 copies went into 2 decks."), `sameFillPlan`. The accepted fill's moves are written with
+  the import in the one `Copies.writeWithCollection` change (COPY-105). `CommitPlaces` gains `fill` and `fillDecks`
+  (`deckCopiesKey` per filled deck): when other places changed since the commit, Undo first takes the fill's copies
+  out of each filled deck whose copies are unchanged (`planUndo`), then plans the removal (COPY-064 v0.4).
 - **Service** (`web/src/app/core/import/collection-import.ts`, `CollectionImport`, root): implements
   `ImportCommitter`; `prepare` reads `CardData.loadApiCatalog()` (never the generated test catalog, H-233); `undo()`;
   `written: Subject<void>` (fires after a commit or Undo this tab wrote; Collection
@@ -939,8 +1254,8 @@ writes nothing (DECK-003).
   null, result: LegalityResult | null }`; `null` while the draft has no card. Never in the draft (DECK-055). No data →
   `incomplete`, "Not fully checked", `notChecked = [RULE_CHECK_TEXT.noBans]`. The review shows it as a "Rule check"
   block (OWN-117 words, `RULE_CHECK_WORDS`).
-- **Not built:** fuzzy suggestions
-  (DECK-043, IMP-026…030, H-272), the optional leading article (CARD-034), deck codes / TTS (DECK-012, DECK-039, H-047).
+- **Not built:** fuzzy suggestions in Deck Import
+  (DECK-043, IMP-026…030; the Owned Cards Import has them since H-272), the optional leading article (CARD-034), deck codes (DECK-012, DECK-039, H-047).
 
 ## Decks list and shared lock pieces (SPEC-005 OWN-002…008, OWN-084, OWN-100…105; SPEC-008 SHARE-020…029, SHARE-050…063; H-060)
 Not an endpoint. `/decks` lists every deck (no pagination, OWN-084) in a 3 / 2 / 1 column grid
@@ -1459,3 +1774,71 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   change. New "Wishlist engine, store and sync" section: `core/wishlist/` (view, Add cards, stepper, Printing merge,
   Remove and Undo, Add missing, arrivals, merge), `Wishlist` service, the import hook, `state/wishlist` sync, rules and
   index.
+- v1.50 (2026-12-05, H-833, SPEC-018 FRND-040…047, SPEC-010 SYNC-171 (d) / SYNC-172, SPEC-007 COLL-118 v0.24, SPEC-015
+  COPY-024): no endpoint change. New "Hide from friends and Collection Select mode" section: `shared/sharing.ts`,
+  `StoredSharing` and its stores, the `sharing` sync area, `Sharing` service, hide controls and marks, Select mode and
+  `Copies.deleteManyFromCollection`.
+- v1.51 (2026-12-05, H-860, SPEC-018 FRND-050…070, SPEC-006 DECK-148): new callable `getFriendView` and the "Friend view"
+  section: `shared/friend-view.ts` (`FriendView`, `buildFriendView`, `readFriendViewInput`), errors, reads, the
+  `FriendViews` session cache, the friend routes and the trade-link query params.
+- v1.52 (2026-12-06, H-880 merged into the run branch, SPEC-019 0.1.4): no endpoint change. New "Trades back end" section: the five trade callables,
+  their errors and check order, `trades/` and `tradeReceipts/`, `shared/trades.ts` and `shared/trade-plan.ts`, the
+  `TradesRemote` port, `SyncService.flushForTrade()`, `TradesService`, the rules, indexes and TTL. Friends: remove friend
+  and `deleteSocialData` now close trades (TRADE-130, TRADE-131).
+- v1.53 (2026-12-06, H-881, SPEC-019 section H): no endpoint change. New "Trade receipts in the sync" section: the receipts
+  pull and its `receipts` cursor (`PullResult.receipts`, `StoredSyncLog.cursors.receipts`), the device-local receipt
+  bookkeeping, `shared/trade-rebase.ts` (`rebaseOnReceipt()` and the delta rules), the TRADE-107 unlock and notice.
+- v1.54 (2026-12-06, H-834, SPEC-019 0.1.5): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
+  `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.
+- v1.55 (2026-12-06, H-865, SPEC-018 FRND-068): no endpoint change. `FriendViews.clear()` runs on sign-out or an account
+  switch only, not on the session restoring (null → uid); answers to calls made before a clear are dropped.
+- v1.56 (2026-12-06, H-864, SPEC-019 TRADE-011/012, SPEC-014): no endpoint change. Card search host `trade`
+  (`HOST_GROUPS.trade`: Domain, Type, Set); the trade pickers use it (`pickSearchItems`, `pickId`, `TradePickerData.catalog`).
+- v1.58 (2026-12-08, H-943, SPEC-001 0.5): no endpoint change; **card shapes change** (snapshot `schemaVersion` `'0.3'`). Pins move
+  from SPEC-001 0.4.1 to 0.5 (header, examples, Shared types, browser-side "Read from other specs", "Card snapshot in the web app").
+  New fields: `PlayableCard.riotName`, `subtitle`, `typeIds`, `superTypeIds`, `effect`; `stats` = `energy`, `might`, `mightBonus`, `cost` and
+  `powerPips` (pip strings), `power` (pip count); `CardSet.size`; `Printing.recordTypes`, `orientation`, `newUntil`, `altText`,
+  `illustratorIds`, `media`; `Printing.publicCode` is always set; `art.artist` is `null`. `CollectorForm` gains `prefixed` (`R01a`, `T01`);
+  `VariantKind` gains `special-alt`, `ultimate`. Report: `unmappedTypes` lists printings, new `publicCodeMismatches`, `setIdMismatches`,
+  `championTagUnresolved`, `championTagMismatches`, `variantCounts` (replaces `unknownVariantCount`). Name lookup step 3 (CARD-039) in
+  `GET /api/cards/:cardKey` and in the browser `nameLookup` (with `legendAliases`) that collection and deck import use. Ingest:
+  `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
+- v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
+  `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
+- v1.69 (2026-12-10, H-1132, SPEC-001 0.6.7): no endpoint change. The default media base is pinned to the payload's `data.version` (`.../riftbound/1.5.21/`), not `latest/`; `source.mediaBaseUrl` and every `art.*Url` use it, `catalogVersion` unchanged. `RIOT_MEDIA_BASE_URL` still wins.
+- v1.70 (2026-12-10, H-1168; SPEC-003 0.27 → 0.28.1, SPEC-015 0.6, SPEC-010 0.31, SPEC-019 0.1.15, SPEC-006 0.33): no
+  endpoint change. New section "Foil and promo marks": `shared/marks.ts`, `CollectionCard.marks?`, `CloudCard.m?`,
+  `PlanCard.m?`, `CardValue.m?`, `TradeDeltas.cards[k].m?`, `PrintingHint.foil?` (and `suffixWord` without `'foil'`),
+  `PickLine.mark?`, `lineMark`, `cloneCard`, `cardFromCloud` / `cardToCloud`, `removeCopiesWithMarks`;
+  `deleteFromCollection` returns `{ count, marks }` and `undoDelete` / `addCopies` take `marks`. IMP-046 (b), (c): shape
+  A's `Foil` `true` adds `-Foil`; shapes B and C write the foil count as its own `-Foil` line.
+- v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
+  committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
+  from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
+- v1.61 (2026-12-09, H-1026, SPEC-011 0.3.1): no endpoint or shape change. `textKeywords` takes a trailing reminder only
+  for an ability opener and gives each parenthesis to one term; `KeywordReportRow.wordingCounts` (KW-035 (d)) documented.
+- v1.62 (2026-12-09, H-1026, SPEC-011 0.3.2): no endpoint or shape change. `textKeywords` adds the object shape and the
+  ` — ` opener without a period; a term that is not first on its line takes no trailing reminder.
+- v1.63 (2026-12-09, H-1026, SPEC-011 0.3.3): no endpoint or shape change. `textKeywords`: a parenthesis that holds the
+  term itself in brackets is never that term's reminder (direct or trailing), so Mystic Vortex's Reaction is tier 2.
+- v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
+  group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
+  `ownedTargets`; URL key `tag`; `tagMode` retired.
+- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-126…130): no endpoint or stored-shape change. The Collection tag
+  editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
+  Your tags selections (Collection and the deck editor); header version caught up from 1.63.
+- v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
+  per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
+  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
+  0.28.2 COLL-128 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
+- v1.67 (2026-12-09, H-1038 rebuild, SPEC-011 0.3.6 KW-012a narrowed per H-1040): no endpoint or shape change.
+  `objectPhrase` now needs the clause-initial lead-in, so grant lines carry none; object keywords on the 2026-12-07
+  snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row
+  text is Gutter Guardian's Show Off (AC 16m); four bare Stun rows keep their text but name Riven, Broken Blade
+  (generic phrase `an enemy unit`) instead of Ki Burst as source.
+- v1.68 (2026-12-10, H-946, H-1115, H-1116, H-1117; SPEC-001 0.6.6, SPEC-002 0.8.8, SPEC-003 0.23, SPEC-007 COLL-124):
+  no endpoint change. `PlayableCard.flavorText: string` (never null), `championTagMismatches` per printing, the live
+  `lastUpdated` form and the first-`+` split ("Card snapshot in the web app" → Date; Shared types notes). IMP-064 (e):
+  the shared parser's `NUM` also takes prefixed numbers `R01`, `R01a`, `T01` (tried last), and the CSV export writes
+  `<n>,<name> <SET> <NUM>` for `collector.form` `prefixed` (`2,Calm Rune RAD R02a`). Legality: LEGAL-019a lookup,
+  `resolverFor`, `bannedSet(…, keyOf)`, `LegalityCardView.riotName?`.

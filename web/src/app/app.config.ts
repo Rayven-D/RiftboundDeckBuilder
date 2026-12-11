@@ -10,6 +10,7 @@ import {
 import { routes } from './app.routes';
 import { dialogReopenPending } from './shared/dialog-history';
 import { trackRouteTransition } from './shared/route-transition';
+import { skipIfStalled } from './shared/stalled-transition';
 import { MatDialog } from '@angular/material/dialog';
 import { AppDialog } from './shared/app-dialog';
 
@@ -33,7 +34,8 @@ function currentRouter(): Router | null {
 
 /**
  * Route changes cross-fade with a slight rise of <main> (styles.scss), except on the first load.
- * Nothing is skipped here: skipping makes Angular log an AbortError in dev builds (H-095 fix 1).
+ * A normal transition is never skipped: skipping makes Angular log an AbortError in dev builds (H-095 fix 1). Only one
+ * that keeps the page frozen is (H-799, shared/stalled-transition.ts).
  * Under reduced motion the global CSS sets every view-transition animation to none, so the change
  * is instant. A navigation that stays on the same route (only the query changes) gets the
  * `vt-instant` class on <html> for the length of the transition, which does the same.
@@ -42,6 +44,7 @@ function currentRouter(): Router | null {
  */
 export function routeViewTransition({ transition, from, to }: ViewTransitionInfo): void {
   trackRouteTransition(transition.finished);
+  skipIfStalled(transition);
   const router = currentRouter();
   const instant =
     routePath(from) === routePath(to) || (router !== null && dialogReopenPending(router));

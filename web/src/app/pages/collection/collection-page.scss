@@ -1,18 +1,5 @@
 // Collection page (brain/04-UI/Collection Components.md §1, §2, §5, §8).
-.head {
-  margin-bottom: var(--space-3);
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-
-  h1 {
-    margin: 0;
-  }
-}
+// H-788 (R-05): the shared page-header pattern (.page-header, .page-title-row in styles.scss).
 
 .more {
   width: 44px;
@@ -168,6 +155,12 @@ cdk-virtual-scroll-viewport {
   @media (max-width: 63.99rem) {
     gap: var(--space-3);
   }
+
+  // COLL-123: the phone grid's three columns and 8 px gap (collection-view.ts PHONE_GRID).
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
 }
 
 .skeleton-tile {
@@ -221,6 +214,12 @@ cdk-virtual-scroll-viewport {
   grid-template-columns: 14rem minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
+
+  // Redesign B round 2: beside the place panel the sticky search bar bleeds only into the column gap, so it never
+  // paints over the panel's rounded edge (it still bleeds to the page edge on the right).
+  app-card-search {
+    margin-inline-start: calc(-1 * var(--space-5));
+  }
 }
 
 .rail {
@@ -228,6 +227,13 @@ cdk-virtual-scroll-viewport {
   top: calc(var(--header-height) + var(--space-3));
   max-height: calc(100dvh - var(--header-height) - var(--space-6));
   overflow-y: auto;
+  /* Redesign B: the place list is a secondary panel, like a workspace's second navigation column. Round 6 (RB-15):
+     its top lines up with the search box beside it (the sticky bar has 8px padding above the box). */
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .places-main {
@@ -304,8 +310,13 @@ cdk-virtual-scroll-viewport {
 .select-button {
   min-height: 44px;
 
+  .select-content {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   app-icon {
-    margin-inline-end: var(--space-1);
     font-size: 20px;
   }
 }
@@ -364,9 +375,11 @@ cdk-virtual-scroll-viewport {
   }
 }
 
+/* COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): the action bar sticks to the bottom of the view, above the tab bar on
+   phones (H-101: the offset adds the bar's hairline). */
 .selection-bar {
   position: sticky;
-  top: var(--header-height);
+  bottom: var(--space-3);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -384,7 +397,46 @@ cdk-virtual-scroll-viewport {
 
 .selection-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
+
+  app-icon {
+    font-size: 20px;
+    margin-inline-end: var(--space-1);
+  }
+
+  .bar-icon app-icon {
+    margin: 0;
+  }
+
+  .danger {
+    color: var(--color-danger);
+  }
+
+}
+
+.selection-bar--phone {
+  bottom: calc(var(--tabbar-height) + var(--tabbar-border, 1px) + env(safe-area-inset-bottom) + var(--space-2));
+
+  .selection-count {
+    flex: 1 0 100%;
+  }
+
+  .selection-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bar-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* COLL-027 (a), H-1144: with Tags… the five buttons share one row at 390 only with a narrower Move to…. */
+  .move-to {
+    --mat-button-filled-horizontal-padding: 16px;
+  }
 }
 
 .menu-row {
@@ -415,5 +467,93 @@ cdk-virtual-scroll-viewport {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+// ---- COLL-121 (R-20; Brief H-786 §3.2): the phone header. The switcher is the heading row (Archivo 800 at 20 px, the
+// place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
+.place-switcher {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: -0.015em;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-raised);
+  }
+}
+
+.place-switcher-icon {
+  flex: none;
+  font-size: 20px;
+}
+
+.place-switcher-chevron {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-1));
+  font-size: 20px;
+  color: var(--color-text-muted);
+}
+
+.place-switcher-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head--switcher {
+  margin-bottom: var(--space-3);
+
+  .page-title-row {
+    flex-wrap: nowrap;
+  }
+
+  .count-line {
+    margin-top: 2px;
+  }
+}
+
+.phone-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+// SPEC-007 0.28 COLL-126 (c) (H-1029): Tags beside Export CSV from 40rem.
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* COLL-132 (b) (H-1106): while the Add menu is open over the empty state's button, the menu draws the button in this
+   place above the scrim; this one steps out of sight and keeps its layout. */
+.button.menu-open {
+  visibility: hidden;
+}
+
+// COLL-124: "Card data as of <date>", the last element of the page.
+.data-as-of {
+  margin: var(--space-6) 0 0;
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }

@@ -147,6 +147,9 @@ export class AppStores {
       get wishlist() {
         return cur().wishlist;
       },
+      get sharing() {
+        return cur().sharing;
+      },
       get printingCodes() {
         return cur().printingCodes;
       },

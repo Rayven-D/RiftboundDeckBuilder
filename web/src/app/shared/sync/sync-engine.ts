@@ -5,12 +5,15 @@ import type {
   StoredFolders,
   StoredTags,
   StoredWishlist,
+  StoredSharing,
+  SharingStore,
   TagStore,
   UserDeck,
   WishlistStore,
 } from '../storage/records';
 import { GateState, gateState } from './gate';
 import { LocalSnapshot, MergeResult, mergePulled } from './merge';
+import { rebaseUnlockedLine } from './rebase';
 import type { NoticeKind } from './notice';
 import { COLLECTION_WARN_BYTES, PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
 import {
@@ -20,6 +23,7 @@ import {
   reconcileLocks,
   reconcileTags,
   reconcileWishlist,
+  reconcileSharing,
   stampDeckSave,
   stampFolders,
   stampLocks,
@@ -111,6 +115,8 @@ export interface LocalAdapters {
   folders: FolderStore;
   /** SYNC-021 (v0.23): the wishlist record (`state/wishlist`). */
   wishlist: WishlistStore;
+  /** SYNC-172 (H-833): the hide settings (`state/sharing`). */
+  sharing: SharingStore;
   decks: RawDeckStore;
   /**
    * Clears this device (SYNC-048 step 1, SYNC-091, SYNC-096 step 4, SYNC-097): every local store, including
@@ -166,6 +172,12 @@ export interface EngineDeps {
    * can open while the first sync is still running.
    */
   onAccountCreated?: () => void;
+  /**
+   * SYNC-170 (g) (v0.27): the account check read `usernameReleased` and no `username`: the migration released this
+   * account's name, so the "Choose a new username" prompt opens with the old name. At most once per uid per page load
+   * (Not now closes it for this session; the next start-up or sign-in asks again).
+   */
+  onUsernameReleased?: (old: string) => void;
   /** SYNC-051: run the job while holding the one-syncing-tab lock (default: run it). */
   withTabLock?: <T>(job: () => Promise<T>) => Promise<T>;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -220,6 +232,8 @@ export class SyncEngine {
   private generation = 0;
   /** SYNC-154: uids the username prompt was already asked for in this page load (a retried flow asks no more). */
   private readonly prompted = new Set<string>();
+  /** SYNC-170 (g): uids the "Choose a new username" prompt was already asked for in this page load. */
+  private readonly releasePrompted = new Set<string>();
 
   constructor(private readonly deps: EngineDeps) {}
 
@@ -259,11 +273,12 @@ export class SyncEngine {
   }
 
   /**
-   * SYNC-155: one `update()` of `users/{uid}` (username, updatedAt, syncedAt); not debounced, not pending, needs
-   * the network. `value` must already be normalized and valid (SYNC-153). 'not-ready' while the first sync of this
-   * device has not completed (the account document may not exist yet, SYNC-053 / SYNC-154).
+   * SYNC-155 / SYNC-168: one `claimUsername` call (v0.27; it writes username, updatedAt, syncedAt); not debounced,
+   * not pending, needs the network. `value` must already be normalized and valid (SYNC-153). 'not-ready' while the
+   * first sync of this device has not completed (the account document may not exist yet, SYNC-053 / SYNC-154).
+   * 'name-taken': another account holds the name's key (SYNC-167).
    */
-  async setUsername(value: string): Promise<'ok' | 'offline' | 'not-ready' | 'failed'> {
+  async setUsername(value: string): Promise<'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed'> {
     if (!this.uid || this.stopped || !this.remote) return 'failed';
     if (!this.deps.isOnline()) return 'offline';
     if (this.gate() !== 'open') return 'not-ready';
@@ -271,6 +286,7 @@ export class SyncEngine {
     const gen = this.generation;
     const r = await this.remote.setUsername(uid, value);
     if (this.stale(gen)) return 'failed';
+    if (r === 'name-taken') return 'name-taken';
     if (r !== 'ok') return r === 'offline' ? 'offline' : 'failed';
     await this.updateLog((l) => {
       l.username = value;
@@ -347,6 +363,7 @@ export class SyncEngine {
       const r = await this.auth!.signIn(providerId, email);
       if (r === 'cancelled') return 'cancelled';
       uid = r.uid;
+      this.releasePrompted.delete(uid); // SYNC-170 (g): every sign-in asks again
     } catch (e) {
       this.deps.notify(MESSAGES.signInFailed, 'error');
       // Only a code Firebase rejected is dead; a chunk-load, network or address failure keeps the link for a reload.
@@ -642,6 +659,7 @@ export class SyncEngine {
       pulled.locks ||
       pulled.folders ||
       pulled.wishlist ||
+      pulled.sharing ||
       Object.keys(pulled.decks).length
     );
     if (!account && hasCloudDocs) return this.halfDeleted(); // (f)
@@ -656,6 +674,7 @@ export class SyncEngine {
       this.prompted.add(uid);
       this.deps.onAccountCreated?.();
     }
+    if (account) this.checkReleased(uid, account);
 
     // (3) (c) / (e): download into the empty stores; merge writes keep the pulled times (SYNC-041).
     const now = this.deps.now();
@@ -705,6 +724,14 @@ export class SyncEngine {
     this.lastPullAt = now;
   }
 
+  /** SYNC-170 (g): a released name and no username → the "Choose a new username" prompt, once per uid per page load. */
+  private checkReleased(uid: string, account: AccountDoc): void {
+    const old = account.usernameReleased;
+    if (typeof old !== 'string' || typeof account.username === 'string' || this.releasePrompted.has(uid)) return;
+    this.releasePrompted.add(uid);
+    this.deps.onUsernameReleased?.(old);
+  }
+
   /** SYNC-048 / SYNC-009: the flow failed; it starts again at step 1 on Try again, Sync now or reopen. */
   private failFirstSync(): void {
     if (this.uid) this.firstSyncFailed = true;
@@ -737,6 +764,7 @@ export class SyncEngine {
           l.username = acct.username ?? null;
         }, gen);
       }
+      this.checkReleased(uid, acct);
       if (log.sessionLostUid) {
         // SYNC-086: the restore returned the linked uid and the account check passed: the loss was temporary.
         await this.updateLog((l) => {
@@ -767,6 +795,8 @@ export class SyncEngine {
       result.log.cursors = {
         state: maxCursor(snap.log.cursors.state, pulled.cursors.state),
         decks: maxCursor(snap.log.cursors.decks, pulled.cursors.decks),
+        // SPEC-019 TRADE-105 (H-881): the receipts cursor moves only when the receipts query ran.
+        receipts: maxCursor(snap.log.cursors.receipts ?? null, pulled.cursors.receipts ?? null),
       };
       result.log.lastSyncAt = now;
       if (full) result.log.lastFullSyncAt = now;
@@ -1058,6 +1088,7 @@ export class SyncEngine {
     const locks = await read<AnyStoredLocks>(() => this.deps.local.locks.loadRaw());
     const folders = await read<StoredFolders>(() => this.deps.local.folders.load());
     const wishlist = await read<StoredWishlist>(() => this.deps.local.wishlist.load());
+    const sharing = await read<StoredSharing>(() => this.deps.local.sharing.load());
     const decks: UserDeck[] = await this.deps.local.decks.list();
     const unreadableDecks = await this.deps.local.decks.unreadableIds();
     let log = await this.loadLog();
@@ -1067,6 +1098,7 @@ export class SyncEngine {
     if (locks !== 'unreadable') log = reconcileLocks(log, locks);
     if (folders !== 'unreadable') log = reconcileFolders(log, folders);
     if (wishlist !== 'unreadable') log = reconcileWishlist(log, wishlist);
+    if (sharing !== 'unreadable') log = reconcileSharing(log, sharing);
     log = reconcileDecks(log, decks, unreadableDecks, this.deps.now());
     if (log !== before) await this.saveLog(log);
     const anyUnreadable =
@@ -1075,10 +1107,11 @@ export class SyncEngine {
       locks === 'unreadable' ||
       folders === 'unreadable' ||
       wishlist === 'unreadable' ||
+      sharing === 'unreadable' ||
       unreadableDecks.length > 0;
     if (anyUnreadable) this.setProblem('unreadable', MESSAGES.unreadable);
     else if (this.problem?.kind === 'unreadable') this.problem = null;
-    return { local: { collection, tags, locks, folders, wishlist, decks, unreadableDecks }, log };
+    return { local: { collection, tags, locks, folders, wishlist, sharing, decks, unreadableDecks }, log };
   }
 
   /** Writes the merge result locally (exempt from stamping, SYNC-041) and its log. Call inside the queue. */
@@ -1089,6 +1122,7 @@ export class SyncEngine {
     if (r.tags) await this.deps.local.tags.save(r.tags);
     if (r.folders) await this.deps.local.folders.save(r.folders);
     if (r.wishlist) await this.deps.local.wishlist.save(r.wishlist);
+    if (r.sharing) await this.deps.local.sharing.save(r.sharing);
     // v0.22: the merged record as it is (v3, or the v1 / v2 migration input), without the user-save orphan filter.
     if (r.locks) await this.deps.local.locks.putRaw(r.locks);
     await this.saveLog(r.log);
@@ -1101,15 +1135,25 @@ export class SyncEngine {
    * lock record), when an area is unreadable (SYNC-033, COPY-104) or shown read-only (SYNC-046).
    */
   private async repairMerged(r: MergeResult, now: Ms): Promise<void> {
+    const notice = await this.runRepair(r, now);
+    // SPEC-019 TRADE-107 (H-881): the locked decks a trade left short, unlocked by the merge, are named in the COPY-065
+    // notice (or in a notice of their own when the repair had nothing to say).
+    const lines = (r.rebaseUnlocked ?? []).map(rebaseUnlockedLine).filter((l) => !notice?.includes(l));
+    const text = [notice, ...lines].filter((x): x is string => !!x).join(' ');
+    if (text) r.notices.push(text);
+  }
+
+  /** The COPY-065 repair itself; returns its notice. */
+  private async runRepair(r: MergeResult, now: Ms): Promise<string | null> {
     const hook = this.deps.repairAfterPull;
-    if (!hook) return;
+    if (!hook) return null;
     const readOnly = new Set([...this.readOnlyAreas, ...r.newerSchema]);
-    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return;
+    if (['collection', 'tags', 'locks', 'folders'].some((a) => readOnly.has(a))) return null;
     let input: RepairInput;
     try {
       const locks = await this.deps.local.locks.loadRaw();
-      if (locks && locks.schemaVersion !== 3) return;
-      if ((await this.deps.local.decks.unreadableIds()).length) return;
+      if (locks && locks.schemaVersion !== 3) return null;
+      if ((await this.deps.local.decks.unreadableIds()).length) return null;
       input = {
         collection: await this.deps.local.collection.load(),
         folders: await this.deps.local.folders.load(),
@@ -1117,11 +1161,11 @@ export class SyncEngine {
         locks: (locks as StoredDeckLocks | null) ?? null,
       };
     } catch {
-      return;
+      return null;
     }
     const out = await hook(input);
-    if (!out) return;
-    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return;
+    if (!out) return null;
+    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return null;
     let log = await this.loadLog();
     if (out.folders) {
       log = stampFolders(log, out.folders, now);
@@ -1137,7 +1181,7 @@ export class SyncEngine {
       await this.deps.local.locks.putRaw(out.locks);
     }
     await this.saveLog(log);
-    if (out.notice) r.notices.push(out.notice);
+    return out.notice ?? null;
   }
 
   private afterMerge(r: MergeResult): void {
@@ -1157,6 +1201,7 @@ export class SyncEngine {
       ['locks', p.locks],
       ['folders', p.folders],
       ['wishlist', p.wishlist],
+      ['sharing', p.sharing],
       ...Object.entries(p.decks).map(([id, d]) => [`deck:${id}`, d] as [string, { syncedAt: Ms }]),
     ];
     // H-084: every document this device wrote is checked and forgotten; one warning at most per pull.
@@ -1318,6 +1363,7 @@ function pushableNow(log: StoredSyncLog, now: Ms): boolean {
     (p.folders?.length ?? 0) > 0 ||
     (p.placements?.length ?? 0) > 0 ||
     (p.wishlist?.length ?? 0) > 0 ||
+    (p.sharing?.length ?? 0) > 0 ||
     !!p.copiesMigrated ||
     p.decks.some((id) => !waiting(id))
   );

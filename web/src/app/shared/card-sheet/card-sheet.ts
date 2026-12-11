@@ -1,6 +1,7 @@
 import { DestroyRef, ElementRef, inject, signal } from '@angular/core';
 import { MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
-import { CloseOnBackOptions, DialogHistory, closeOnBack } from '../dialog-history';
+import { Router } from '@angular/router';
+import { CloseOnBackOptions, DialogHistory, closeOnBack, trackDialogBack } from '../dialog-history';
 import { DIALOG_MOTION, cssMs } from '../motion';
 
 /** The phone boundary of SPEC-010 0.17.1 (`max-width: 40rem`), as a media query for TS (SCSS writes it literally). */
@@ -13,8 +14,11 @@ export const CARD_SHEET_PANEL = 'card-sheet-panel';
 export const CARD_DIALOG_RESTORED = 'card-dialog-restored';
 const CARD_SHEET_BACKDROP = 'card-sheet-backdrop';
 
-/** Sheet height: the dynamic viewport minus the top safe area and a 12 px strip of dimmed page (Brief H-698 S1). */
-const SHEET_HEIGHT = 'calc(100dvh - env(safe-area-inset-top) - var(--space-3))';
+/**
+ * Sheet height: the dynamic viewport minus the top safe area and a 12 px strip of dimmed page (Brief H-698 S1). One
+ * token for every phone sheet (SPEC-005 OWN-163, H-1300): `--sheet-height` in styles.scss `:root`.
+ */
+export const SHEET_HEIGHT = 'var(--sheet-height)';
 
 /** Brief H-698 S6: a release past this distance (or 25% of the sheet height, whichever is less) closes the sheet. */
 export const SWIPE_CLOSE_PX = 120;
@@ -139,7 +143,10 @@ export class CardSheet {
   readonly scrolled = signal(false);
   readonly history: DialogHistory;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly router = inject(Router);
   private closing = false;
+  /** `canClose` is asking (a confirmation is open): further close requests wait for its answer. */
+  private asking = false;
   private drag: {
     id: number;
     head: HTMLElement | null;
@@ -153,14 +160,20 @@ export class CardSheet {
   /** A touch drag that started in the body (S6, RJ 2026-11-28). */
   private bodyDrag: { id: number; body: HTMLElement; state: BodyDrag; samples: { t: number; y: number }[] } | null = null;
 
+  /**
+   * `canClose` (H-1106, SPEC-014 SEARCH-065 (e)): asked before Close, Escape, Back, the backdrop or a swipe closes the
+   * sheet; false keeps it open (a swiped sheet snaps back, and a Back that was kept gets its history entry again). A
+   * history move to another page never asks.
+   */
   constructor(
     private readonly ref: MatDialogRef<unknown, unknown>,
     private readonly report: () => void,
     history: CloseOnBackOptions = {},
+    private readonly canClose?: () => boolean | Promise<boolean>,
   ) {
     // Back closes with the exit animation; a history move to another page closes at once (the route's view
     // transition must not run while the overlay is still animating; it crashed Chromium in the H-699 e2e).
-    this.history = closeOnBack(ref, (leaving) => (leaving ? this.closeNow() : this.dismiss()), history);
+    this.history = closeOnBack(ref, (leaving) => (leaving ? this.closeNow() : this.dismiss(false, true)), history);
     // Body drags use touch events: pointer events stop (pointercancel) once the browser starts scrolling the body,
     // touchmove does not, and it can be cancelled to keep the page (pull-to-refresh) out of it while the sheet moves.
     const start = (e: TouchEvent) => this.onBodyTouchStart(e);
@@ -199,7 +212,28 @@ export class CardSheet {
    * `--ease-out`; `--dur-fast` after a swipe, it is already partly off screen) and the backdrop fades, then the result
    * is reported. Reduced motion, larger screens and a second call while closing: at once / nothing.
    */
-  dismiss(fast = false): void {
+  dismiss(fast = false, fromBack = false): void {
+    if (this.closing || this.asking) return;
+    const ask = this.canClose;
+    if (ask) {
+      this.asking = true;
+      void Promise.resolve(ask()).then((ok) => {
+        this.asking = false;
+        if (ok) this.slideOut(fast);
+        else this.keepOpen(fromBack);
+      });
+      return;
+    }
+    this.slideOut(fast);
+  }
+
+  /** `canClose` said no: a swiped sheet goes back up, and a Back gets a new history entry (the old one was used). */
+  private keepOpen(fromBack: boolean): void {
+    this.snapBack();
+    if (fromBack) trackDialogBack(this.ref, this.router, (leaving) => (leaving ? this.closeNow() : this.dismiss(false, true)));
+  }
+
+  private slideOut(fast: boolean): void {
     if (this.closing) return;
     this.closing = true;
     const pane = this.pane();
@@ -317,6 +351,13 @@ export class CardSheet {
       this.dismiss(true);
       return;
     }
+    this.snapBack();
+  }
+
+  /** The sheet returns to its place (instant under reduced motion: the global block). */
+  private snapBack(): void {
+    const pane = this.pane();
+    if (!pane) return;
     const style = getComputedStyle(this.host);
     const t = `${style.getPropertyValue('--dur-med').trim() || '0ms'} ${style.getPropertyValue('--ease-out').trim()}`;
     pane.style.transition = `transform ${t}`;

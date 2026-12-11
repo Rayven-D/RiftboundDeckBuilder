@@ -35,28 +35,36 @@ import { DialogShell } from '../../shared/dialog/dialog-shell';
  * Information (SYNC-152). There is no Settings page and no `/account` route (RJ, H-178 decision 2).
  */
 
-export type UsernameSaveResult = 'ok' | 'offline' | 'not-ready' | 'failed';
+export type UsernameSaveResult = 'ok' | 'offline' | 'not-ready' | 'name-taken' | 'failed';
 
 export interface UsernameDialogData {
-  /** 'choose' = the one-time prompt after a new account (SYNC-154); 'change' / 'add' from Account Information. */
-  mode: 'choose' | 'change' | 'add';
+  /**
+   * 'choose' = the one-time prompt after a new account (SYNC-154); 'released' = "Choose a new username" after the
+   * migration released the name (SYNC-170 (g)); 'change' / 'add' from Account Information.
+   */
+  mode: 'choose' | 'released' | 'change' | 'add';
   /** The current name ('change' fills and selects it). */
   current: string | null;
+  /** 'released': the old name, quoted in the line. */
+  released?: string;
   online: Signal<boolean>;
   /** The first sync of this device has completed (the gate is open): Save works (SYNC-154). */
   ready: Signal<boolean>;
-  /** One update() of users/{uid} (SYNC-155). Gets the normalized, valid value. */
+  /** One `claimUsername` call (SYNC-155, SYNC-168). Gets the normalized, valid value. */
   save: (value: string) => Promise<UsernameSaveResult>;
 }
 
-/** SYNC-154 / SYNC-155 strings. */
+/** SYNC-154 / SYNC-155 / SYNC-170 strings (v0.27, SYNC-169 (c): the name is seen by friends). */
 export const USERNAME_DIALOG_TEXT = {
   chooseTitle: 'Choose a username',
+  releasedTitle: 'Choose a new username',
   changeTitle: 'Change username',
   addTitle: 'Add username',
-  chooseLine:
-    "It's shown at the top right of every page. Only you can see it, and you can change it any time in Account Information.",
-  changeLine: 'Only you can see it.',
+  chooseLine: 'Friends find you by this name, and it must be unique. You can change it any time in Account Information.',
+  changeLine: 'Your friends see this name.',
+  /** SYNC-170 (g). */
+  releasedLine: (old: string) =>
+    `Your username “${old}” is no longer available. Usernames are now unique. Choose a new one so friends can find you.`,
 } as const;
 
 let usernameDialogSeq = 0;
@@ -111,7 +119,7 @@ let usernameDialogSeq = 0;
           <p class="note" role="status" [id]="blockerId">{{ b }}</p>
         }
       <ng-container dialogActions>
-        <button matButton type="button" mat-dialog-close>{{ data.mode === 'choose' ? 'Not now' : 'Cancel' }}</button>
+        <button matButton type="button" mat-dialog-close>{{ prompt ? 'Not now' : 'Cancel' }}</button>
         <button
           matButton="filled"
           type="submit"
@@ -165,14 +173,22 @@ export class UsernameDialog {
   protected readonly max = USERNAME_MAX;
   /** SYNC-153: above 20 the counter turns to the error colour with an icon (the text is never cut). */
   protected readonly over = computed(() => this.count() > this.max);
+  /** The two prompts (SYNC-154, SYNC-170 (g)) offer Not now; Account Information's dialogs offer Cancel. */
+  protected readonly prompt = this.data.mode === 'choose' || this.data.mode === 'released';
   protected readonly title =
     this.data.mode === 'choose'
       ? USERNAME_DIALOG_TEXT.chooseTitle
-      : this.data.mode === 'add'
-        ? USERNAME_DIALOG_TEXT.addTitle
-        : USERNAME_DIALOG_TEXT.changeTitle;
+      : this.data.mode === 'released'
+        ? USERNAME_DIALOG_TEXT.releasedTitle
+        : this.data.mode === 'add'
+          ? USERNAME_DIALOG_TEXT.addTitle
+          : USERNAME_DIALOG_TEXT.changeTitle;
   protected readonly line =
-    this.data.mode === 'choose' ? USERNAME_DIALOG_TEXT.chooseLine : USERNAME_DIALOG_TEXT.changeLine;
+    this.data.mode === 'choose'
+      ? USERNAME_DIALOG_TEXT.chooseLine
+      : this.data.mode === 'released'
+        ? USERNAME_DIALOG_TEXT.releasedLine(this.data.released ?? '')
+        : USERNAME_DIALOG_TEXT.changeLine;
 
   protected readonly value = signal(this.data.mode === 'change' ? (this.data.current ?? '') : '');
   protected readonly error = signal<string | null>(null);
@@ -224,7 +240,9 @@ export class UsernameDialog {
     this.saving.set(false);
     if (r === 'ok') return this.ref.close(check.value);
     // 'offline' and 'not-ready' show their line above the buttons through the signals; a failure stays here.
-    if (r === 'failed') this.fail(USERNAME_TEXT.saveFailed);
+    // SYNC-168 (f): a taken name keeps the dialog and the value, with the inline error.
+    if (r === 'name-taken') this.fail(USERNAME_TEXT.taken);
+    else if (r === 'failed') this.fail(USERNAME_TEXT.saveFailed);
   }
 
   /**
@@ -263,7 +281,8 @@ export interface AccountInfoDialogData {
 export const ACCOUNT_INFO_TEXT = {
   title: 'Account Information',
   noUsername: 'No username yet.',
-  usernameHint: 'Shown at the top right. Only you can see it.',
+  /** v0.27 (SYNC-152, SYNC-169 (c)): replaces "Shown at the top right. Only you can see it." */
+  usernameHint: 'Your friends see this name.',
   deleteLine: "Deletes your account and everything saved in it, on every device. This can't be undone.",
 } as const;
 

@@ -1,7 +1,7 @@
 /**
  * SPEC-013 Test Data on the Collection page (H-205): the Load test data button and dialog, the banner with Change set
  * and Remove test data, the Add-while-test-data notice and the flag. Real `CardData` (the generated catalog, TEST-024)
- * with `fetch` refusing, so any `/api` call would show "Card data couldn't load".
+ * with the card snapshot chunk failing (ADR-0013), so any snapshot load would show "Card data couldn't load".
  */
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { TestBed } from '@angular/core/testing';
@@ -17,9 +17,11 @@ import { TEST_DATA_ENABLED } from '../../core/test-data/test-data-flag';
 import { loadTestData } from '../../core/test-data/test-data-ops';
 import { TEST_DECK_IDS, TEST_TEXT } from '../../shared/collection/test-data';
 import type { UserDeck } from '../../shared/storage/records';
+import { provideCardSnapshot } from '../../core/cards/testing/card-snapshot';
+import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 
 let stores: BrowserStores;
-let fetchSpy: ReturnType<typeof vi.spyOn>;
+let snapshotSpy: ReturnType<typeof vi.fn<() => Promise<CardSnapshotFile>>>;
 
 const OWN_DECK: UserDeck = {
   schemaVersion: 1,
@@ -54,7 +56,7 @@ async function setup(o: Opts = {}) {
     changed: () => undefined,
     readOnly: () => false,
   });
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no /api in this test'));
+  snapshotSpy = vi.fn(() => Promise.reject(new Error('no card snapshot in this test')));
   if (o.ownDeck) {
     await stores.decks.create(OWN_DECK);
     await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: [{ deckId: OWN_DECK.id, cardKey: 'gust', lockedAt: OWN_DECK.createdAt }] });
@@ -72,6 +74,7 @@ async function setup(o: Opts = {}) {
       provideRouter(routes, withComponentInputBinding()),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       provideTestStores(stores),
+      provideCardSnapshot(snapshotSpy),
       { provide: TEST_DATA_ENABLED, useValue: o.flag ?? true },
       // Signed out: the real gate, decided from an empty sync log (SYNC-009).
       ...(o.signedOut ? [] : [provideOpenGate()]),
@@ -187,6 +190,8 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
 
   it('TEST-010 / TEST-020 / TEST-023 / AC 3 Large: the list shows 1,667 cards, the banner with Remove test data, and the notice Test data loaded.', async () => {
     const h = await setup();
+    // COLL-124 (H-946): the empty state's "Card data as of" line read the snapshot once, before any test data.
+    const before = snapshotSpy.mock.calls.length;
     findButton(page(h), TEST_TEXT.loadButton)!.click();
     await settle(h);
     await pick(h, 'large');
@@ -200,7 +205,7 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(snack()).toContain(TEST_TEXT.loaded);
     expect((await stores.collection.load())?.catalogVersion).toBe('test-data-5000');
     expect(page(h).querySelector('app-collection-tile')).not.toBeNull();
-    expect(fetchSpy).not.toHaveBeenCalled(); // TEST-024: no /api for the generated catalog
+    expect(snapshotSpy.mock.calls.length).toBe(before); // TEST-024: no snapshot load for the generated catalog
   });
 
   it('H-680 the Test data loaded notice has no action, so it shows OK (44 px class) and OK closes it', async () => {
@@ -342,15 +347,20 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
   it('TEST-032 / AC 11 Add to your collection with test data asks to remove it first; Cancel keeps it; Remove test data removes it, then opens the import', async () => {
     const h = await setup({ preload: 'small' });
     const fab = () => page(h).querySelector<HTMLButtonElement>('app-page-fab button')!;
-    fab().click();
-    await settle(h);
+    // H-1106 (COLL-131, COLL-134 (a)): the button opens the Add menu; its Paste opens the import.
+    const paste = async () => {
+      fab().click();
+      await settle(h);
+      document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
+      await until(h, () => clean(topDialog()?.textContent).includes(TEST_TEXT.addBlocked));
+    };
+    await paste();
     expect(clean(topDialog()!.textContent)).toContain(TEST_TEXT.addBlocked);
     expect(buttonsIn(topDialog())).toEqual(['Cancel', TEST_TEXT.removeButton]);
     findButton(topDialog(), 'Cancel')!.click();
     await until(h, () => dialogs().length === 0);
     expect((await stores.collection.load())?.catalogVersion).toBe('test-data-150');
-    fab().click();
-    await settle(h);
+    await paste();
     findButton(topDialog(), TEST_TEXT.removeButton)!.click();
     await until(h, () => clean(topDialog()?.querySelector('h2')?.textContent) === 'Add to your collection');
     expect((await stores.collection.load())?.catalogVersion).toBe('');

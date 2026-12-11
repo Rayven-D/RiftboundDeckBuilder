@@ -24,7 +24,9 @@ import {
   addMissingNotice,
   applyArrivals,
   emptyWishlist,
+  RemoveOneOutcome,
   removeEntry,
+  removeOneCard,
   setPrinting,
   setWant,
   undoRecord,
@@ -82,6 +84,16 @@ export class Wishlist {
     if (w === 'unreadable') return 'unavailable';
     const r = addCard(w, card, this.now());
     if (r.outcome === 'added') await this.save(r.wishlist);
+    return r.outcome;
+  }
+
+  /** WISH-028: "Remove 1" in Add cards lowers one entry of the card by 1 (the Any entry first); one save, no Undo. */
+  async removeOneCard(cardKey: CardKey): Promise<RemoveOneOutcome | 'unavailable'> {
+    const w = await this.load();
+    if (w === 'unreadable') return 'unavailable';
+    const decks = await this.app.stores.decks.list();
+    const r = removeOneCard(w, cardKey, decks, this.now(), await this.app.stores.decks.unreadableIds());
+    if (r.outcome !== 'none') await this.save(r.wishlist);
     return r.outcome;
   }
 

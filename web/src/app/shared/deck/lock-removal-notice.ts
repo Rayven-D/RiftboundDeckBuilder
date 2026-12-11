@@ -34,9 +34,9 @@ import { LOCK_REMOVAL_TEXT, lockRemovalLines } from './deck-locks';
     .removal {
       margin: var(--space-3) 0 0;
       padding: var(--space-3);
-      border: 1px solid var(--color-warning);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
+      border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+      border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
       font-size: var(--font-size-sm);
       color: var(--color-text);
     }

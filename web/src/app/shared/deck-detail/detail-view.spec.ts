@@ -2,6 +2,7 @@ import { computeDeckOwnership, computeSharedPool } from '../../core/decks';
 import { lock, makeCatalog, makeDeck, makeInput, makeTag, printingIdOf } from '../../core/decks/engine-fixtures';
 import type { BanListFile, DeckOwnershipView, TournamentDeckSource, UserDeck } from '../../core/decks';
 import { deckSource } from '../import/deck-import';
+import { cardFacts } from '../card-facts/card-facts';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_OWNED, detailDeck, detailView } from './detail-fixtures';
 import {
   allocationLine,
@@ -9,7 +10,6 @@ import {
   banText,
   breakdownLines,
   cardAccessibleName,
-  cardFacts,
   cardsLine,
   copiesLine,
   deckCards,
@@ -20,7 +20,10 @@ import {
   findCard,
   firstCardId,
   headerSummary,
+  ownershipMeter,
   labelParts,
+  shortBanText,
+  shortCount,
   mergedMissingText,
   missingCopies,
   missingGroups,
@@ -89,6 +92,19 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     it('OWN-101 (c) / OWN-065 / AC 33: ownership unavailable → "Ownership unavailable" and no percentage', () => {
       const v = computeDeckOwnership(deck, { status: 'unavailable', locks: [] }, DETAIL_CATALOG, null, '2026-11-25');
       expect(headerSummary(v)).toEqual({ copies: 'Ownership unavailable', percent: null, cards: null });
+    });
+
+    it('OWN-156 (d) / SPEC-005 AC 80: the ownership meter fills A / R from the left (34 of 66 → about 51 %; 0 → empty; full → 1)', () => {
+      expect(ownershipMeter(withSummary(view, 34, 66, 51))).toBeCloseTo(34 / 66, 5);
+      expect(ownershipMeter(withSummary(view, 0, 66, 0))).toBe(0);
+      expect(ownershipMeter(withSummary(view, 66, 66, 100))).toBe(1);
+      expect(ownershipMeter(view)).toBeCloseTo(12 / 23, 5);
+    });
+
+    it('OWN-156 (d) / OWN-062 / SPEC-005 AC 80: no meter while ownership is unavailable or R = 0 (text only)', () => {
+      const unavailable = computeDeckOwnership(deck, { status: 'unavailable', locks: [] }, DETAIL_CATALOG, null, '2026-11-25');
+      expect(ownershipMeter(unavailable)).toBeNull();
+      expect(ownershipMeter(detailView(makeDeck('e', 'Empty', {})))).toBeNull();
     });
 
     it('H-466 (1) / OWN-050: "1 of 1 card fully available" (singular when the total is 1); plural otherwise', () => {
@@ -228,11 +244,11 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(banText({ status: 'not-banned' })).toBeNull();
     });
 
-    it('OWN-112 (g) / OWN-060: card facts; null domains read "Domains: Unknown", no stats omitted', () => {
-      expect(cardFacts(card('main', 'lightning rush'))).toEqual({ typeLine: 'Spell · Spell', domains: 'Domains: Unknown', stats: null, text: '' });
+    it('OWN-112 (g) / OWN-014a / OWN-060: card facts; null domains read "Domain: Unknown", domains [] "Domain: None"', () => {
       const c = card('main', 'lightning rush');
-      const facts = cardFacts({ ...c, card: { ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } } });
-      expect(facts).toMatchObject({ domains: 'No domain', stats: 'Energy 2 · Power 1' });
+      expect(cardFacts(c.card!).lines).toEqual(['Card Type: Spell', 'Domain: Unknown']);
+      const facts = cardFacts({ ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } });
+      expect(facts.lines).toEqual(['Card Type: Spell', 'Domain: None', 'Energy: 2 | Power: 1']);
     });
   });
 
@@ -411,5 +427,21 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(parseViewMode('list')).toBe('list');
       expect(parseViewMode('grid')).toBe('card');
     });
+  });
+});
+
+describe('OWN-158 compact phone tile text (R-03, H-789)', () => {
+  it('OWN-158 (b) / SPEC-005 AC 82: the short count is the label without its last words; the full label stays for the name', () => {
+    expect(shortCount('2 of 3 available')).toBe('2 of 3');
+    expect(shortCount('1 of 1 locked in · 2 of 3 in this deck')).toBe('1 of 1');
+    expect(shortCount('1,200 of 1,500 available')).toBe('1,200 of 1,500');
+    expect(shortCount('Ownership unavailable')).toBe('Ownership unavailable');
+  });
+
+  it('OWN-158 (b) / OWN-015: the compact ban label is one short word; not banned and unknown show none', () => {
+    expect(shortBanText({ status: 'banned', bannedSince: '2026-11-23' } as never)).toBe('Banned');
+    expect(shortBanText({ status: 'upcoming', effective: '2026-12-20' } as never)).toBe('Ban soon');
+    expect(shortBanText({ status: 'unknown' } as never)).toBeNull();
+    expect(shortBanText({ status: 'not-banned' })).toBeNull();
   });
 });

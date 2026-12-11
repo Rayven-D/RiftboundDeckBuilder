@@ -18,6 +18,13 @@ describe('config (env vars only)', () => {
     expect(c).toMatchObject({ riotRegion: 'EUROPE', port: 8080, dataDir: path.resolve('/tmp/x') });
   });
 
+  it('CARD-055: RIOT_MEDIA_BASE_URL defaults to the Riot media host; a value overrides it; empty turns images off', () => {
+    expect(loadConfig({}).riotMediaBaseUrl).toBeUndefined(); // unset: the ingest pins the default to data.version
+    expect(loadConfig({ RIOT_MEDIA_BASE_URL: ' https://example.test/media-root/ ' }).riotMediaBaseUrl).toBe('https://example.test/media-root/');
+    expect(loadConfig({ RIOT_MEDIA_BASE_URL: '' }).riotMediaBaseUrl).toBeNull();
+    expect(loadConfig({ RIOT_MEDIA_BASE_URL: '   ' }).riotMediaBaseUrl).toBeNull();
+  });
+
   it('rejects bad values', () => {
     expect(() => loadConfig({ RIOT_REGION: 'mars' })).toThrow(/RIOT_REGION/u);
     expect(() => loadConfig({ PORT: 'abc' })).toThrow(/PORT/u);

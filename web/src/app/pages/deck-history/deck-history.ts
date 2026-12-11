@@ -1,6 +1,6 @@
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, PendingTasks } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,11 +24,17 @@ import {
   type VersionRow,
 } from '../../shared/deck-history/deck-history';
 import { VersionCards } from '../../shared/deck-history/version-cards';
+import { DeckVersionRow } from '../../shared/deck-history/version-row';
 import { openVersionDialog } from '../../shared/deck-history/version-dialog';
 import { localDateText } from '../../shared/deck/local-date';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { Sharing } from '../../core/sharing/sharing.service';
+import { isDeckHidden } from '@shared/sharing';
+import { BackLink } from '../../shared/back-link';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { GuestBanner } from '../collection/guest-banner';
@@ -64,11 +70,13 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [RouterLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards],
+  imports: [RouterLink, BackLink, MatButton, Icon, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })
 export class DeckHistory {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   readonly deckId = input.required<string>();
 
   private readonly app = inject(AppStores);
@@ -77,7 +85,9 @@ export class DeckHistory {
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly fillNotices = inject(FillNotices);
+  private readonly sharing = inject(Sharing);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly newId = inject(NEW_DECK_ID);
@@ -88,6 +98,9 @@ export class DeckHistory {
   protected readonly readOnlyReason = DETAIL_TEXT.readOnly;
   protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
   protected readonly phase = signal<Phase>('loading');
+  /** R-06 (H-788, Brief H-786 §2.3): the skeleton's 3 version rows and its screen-reader line. */
+  protected readonly skeletonRows = skeletonSlots(3);
+  protected readonly loadingText = 'Loading version history…';
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly busy = signal(false);
   /** A polite status line for the opened version on desktop. */
@@ -161,6 +174,11 @@ export class DeckHistory {
   private async load(id: string): Promise<void> {
     const seq = ++this.loadSeq;
     const current = () => seq === this.loadSeq && !this.destroyed;
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
+      if (!current()) return;
+    }
     const result = await this.read(id);
     if (!current()) return;
     if (!result) {
@@ -229,13 +247,13 @@ export class DeckHistory {
     const d = this.loaded();
     if (!d || d.readOnly || r.current || this.busy()) return; // DECK-139: aria-disabled with the reason
     if (d.locked) {
-      this.snackBar.open(HISTORY_TEXT.lockedRestore, undefined, noticeOptions('info')); // DECK-135
+      this.pageNotices.info(this.snackBar, HISTORY_TEXT.lockedRestore); // DECK-135
       return;
     }
     if (!(await confirmRestore(this.dialog, r.n))) return;
     this.busy.set(true);
     try {
-      await this.writeRestore(d.deck.id, r.n);
+      await this.writeRestore(d.deck.id, r.n, this.pageNotices.current());
     } catch (err) {
       this.snackBar.open(saveErrorText(err), undefined, noticeOptions('error'));
     } finally {
@@ -243,7 +261,7 @@ export class DeckHistory {
     }
   }
 
-  private async writeRestore(id: string, n: number): Promise<void> {
+  private async writeRestore(id: string, n: number, from: string): Promise<void> {
     const fresh = await this.read(id);
     if (!fresh) {
       this.snackBar.open(DETAIL_TEXT.deletedElsewhere, undefined, noticeOptions('error'));
@@ -251,7 +269,7 @@ export class DeckHistory {
     }
     if (fresh.locked) {
       this.loaded.set(fresh);
-      this.snackBar.open(HISTORY_TEXT.lockedRestore, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, HISTORY_TEXT.lockedRestore, from);
       return;
     }
     const based = this.loaded()!.deck;
@@ -304,6 +322,9 @@ export class DeckHistory {
         return;
       }
       await this.stores.decks.create(deck);
+      // H-833 FRND-045 (d): a fork of a hidden deck starts hidden.
+      const sharing = await this.sharing.load();
+      if (sharing !== 'unreadable' && isDeckHidden(sharing, latest.id)) await this.sharing.set('deck', [deck.id], true);
       // COPY-030 (c) / DECK-140: the new deck takes free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
       const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', deck.id]) };
       await this.fillNotices.afterWrite(deck.id, HISTORY_TEXT.forked(r.n), open);

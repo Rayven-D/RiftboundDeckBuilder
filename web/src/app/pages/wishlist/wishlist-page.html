@@ -3,7 +3,7 @@
 <p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
 
 <header class="page-header head">
-  <div class="title-row">
+  <div class="page-title-row">
     <h1 tabindex="-1">{{ text.title }}</h1>
     @if (phase() !== 'empty' && phase() !== 'loading') {
       <!-- WISH-004 (a): outlined Add cards in the title row (icon-only on phones); no floating button. -->
@@ -33,14 +33,13 @@
 
 @switch (phase()) {
   @case ('loading') {
-    @if (showSkeleton()) {
-      <div class="skeleton" aria-busy="true">
-        <span class="visually-hidden">Loading your wishlist…</span>
-        @for (i of skeleton; track i) {
-          <div class="skeleton-tile"></div>
-        }
-      </div>
-    }
+    <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts). -->
+    <div class="skeleton skeleton-delayed" aria-busy="true">
+      <span class="visually-hidden">Loading your wishlist…</span>
+      @for (i of skeleton; track i) {
+        <div class="skeleton-tile skeleton-block"></div>
+      }
+    </div>
   }
   @case ('unreadable') {
     <!-- WISH-083: never overwritten; no tiles, Add cards unavailable. -->
@@ -64,7 +63,7 @@
       <button
         #emptyAdd
         type="button"
-        class="button"
+        class="button empty-add"
         aria-haspopup="dialog"
         [attr.aria-disabled]="addBlocked() ? 'true' : null"
         [attr.title]="addBlocked()"
@@ -78,7 +77,6 @@
     <div class="layout" [class.layout--sidebar]="isDesktop()">
       <div class="main-col">
         <app-card-search
-          [label]="text.searchLabel"
           [text]="query()"
           (textChange)="setQuery($event)"
           [filters]="filters()"
@@ -92,12 +90,19 @@
           countId="wish-count"
         />
         @if (shown().length === 0) {
-          <!-- WISH-081: no match. Clear all keeps the typed text (SEARCH-050). -->
-          <app-empty-state [heading]="text.noMatch">
-            <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
-          </app-empty-state>
+          @if (noMatchText(); as heading) {
+            <!-- WISH-081 (b): only text typed; Clear search, never a dead Clear all. -->
+            <app-empty-state [heading]="heading">
+              <button type="button" class="button" (click)="clearSearch()">{{ text.clearSearch }}</button>
+            </app-empty-state>
+          } @else {
+            <!-- WISH-081 (a): a filter is on. Clear all keeps the typed text (SEARCH-050). -->
+            <app-empty-state [heading]="text.noMatch">
+              <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
+            </app-empty-state>
+          }
         } @else {
-          <ul class="grid" aria-label="Wishlist cards" aria-describedby="wish-count">
+          <ul class="grid skeleton-replaced" aria-label="Wishlist cards" aria-describedby="wish-count">
             @for (v of shown(); track v.entry.id) {
               <li animate.leave="tile-leave">
                 <app-wishlist-tile
@@ -121,7 +126,7 @@
           @if (selected(); as v) {
             <div class="sidebar-head">
               <h2 #sidebarHeading class="sidebar-title" tabindex="-1">{{ v.cardName ?? text.gone }}</h2>
-              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection()">
+              <button type="button" class="clear" aria-label="Clear selection" (click)="clearSelection(v.entry.id)">
                 <app-icon name="close" />
               </button>
             </div>

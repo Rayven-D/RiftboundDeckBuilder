@@ -1,6 +1,6 @@
 ---
 tags: [services, testing, playwright]
-updated: 2026-11-26
+updated: 2026-12-06
 ---
 # Browser Tests
 
@@ -50,3 +50,28 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
 Import `blockFirebase`, `buildSeed`, `seedStorage` (and `scrollSettled` for smooth scrolls) from `e2e/fixtures.ts`;
 call `blockFirebase(context)` before the first navigation, then `seedStorage(page, seed)`, then `page.goto(...)`.
 Name the test by its requirement ID.
+
+## On the emulators: real accounts (H-834)
+For flows that need real accounts and the server (friends, trades), there is a second config,
+`web/playwright.emulators.config.ts`, for files named `e2e/*.emu.ts` (the plain `npm run e2e` never picks them up).
+- **Run:** `cd web; npm run e2e:emulators` (JDK 21 first on PATH for the Firestore emulator). It builds `functions/`,
+  starts the Auth (9099), Firestore (8080) and Functions (5001) emulators with `emulators:exec` for the project
+  `demo-rift-builder` (as `test:rules` and `test:functions`; a `demo-` id never reaches a real project), runs the tests
+  and stops everything. Playwright starts `ng serve --configuration emulators --port 4320` (E2E_PORT): the dev build
+  with `src/environments/environment.emulators.ts`, which only changes the project id to `demo-rift-builder`, so the
+  app's Auth email link, Firestore and Functions calls match the emulators (H-865). The test reads the same file.
+  Set E2E_BASE_URL to use a server already running instead (it must be built with that configuration).
+  The emulator ports are shared with other sessions: if they are busy, wait.
+- **Browser:** Chromium's full browser (`channel: 'chromium'`). The default headless shell crashed the page right after
+  the first sign-in sync on this PC (5 of 6 runs, 2026-12-06); the full browser never did.
+- **Accounts:** fresh ones each run (`a-<run>@example.test`). The test asks the app to send the email link, reads it
+  from the Auth emulator (`/emulator/v1/projects/<id>/oobCodes`) and opens the app's continue URL with its `mode` and
+  `oobCode`. Usernames, the Small test set, friend requests, the wishlist and the trade all go through the UI.
+- **Checks on the server:** the Firestore emulator REST API with `Authorization: Bearer owner` (rules skipped) reads
+  `usernames/<name>` for the uid and `users/<uid>/state/collection` (`cards[cardKey].p[copyKey]`) for the counts.
+- **Cold loads of friend pages work** since H-865: the test opens A's wishlist with a deep link
+  (`/friends/<uidA>/wishlist`), which checks FRND-068 on a real session restore.
+
+| Test (file in `web/e2e/`) | Checks |
+|---|---|
+| `trades-two-user.emu.ts` | **SPEC-019 AC 23 / TRADE-163 (d)** ([[Trades]]): two fresh accounts become friends; A wishes for a card; B offers it from A's wishlist and asks for one of A's cards; A counters (×2); B accepts. Both cloud collections move by the right counts, A's wishlist counts down, the notices on both sides (sent, counter-offer, "Trade done", "accepted your trade" with the wishlist sentence), B's accepted trade page (Accepted, no actions, "Added to Card Inbox") and A's History. |

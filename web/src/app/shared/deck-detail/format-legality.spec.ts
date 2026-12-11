@@ -2,6 +2,8 @@
  * SPEC-005 OWN-149…151 and SPEC-002 LEGAL-F08 (H-720): a deck's main format, the other format's chip and the Rule check
  * per format, over the shipped `data/banlist.json` and `data/formats.json`.
  */
+import committedSnapshot from '../../../../../data/cards.json';
+import { catalogFromSnapshot, type CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { banStatus, computeDeckOwnership } from '../../core/decks';
 import { deckFormats, deckRulesOf, formatChip, formatLegality, zoneTarget } from './format-legality';
 import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, FORMAT_TODAY, YI, deckOf, formatInput } from './format-fixtures';
@@ -111,5 +113,13 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(f.main.ruleCheck.failed).toEqual([`${YI} is banned in 2v2 as of Nov 28, 2026.`]);
     expect(f.chips.map((c) => c.text)).toEqual(['Standard: legal']);
     expect(deck).toEqual(before);
+  });
+
+  it('LEGAL-016 / LEGAL-019a (H-1119): on the live snapshot the 2v2 Rule check lists Wuju Bladesman (Master Yi Legend) as banned on 2026-11-28', () => {
+    const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
+    const deck = { ...FORMAT_DECK, format: '2v2' as const, legend: { cardKey: 'wuju bladesman', name: 'Wuju Bladesman', qty: 1 }, main: [], sideboard: [], runes: [], battlefields: [] };
+    const f = deckFormats(FORMAT_DATA, live, deck, '2v2', FORMAT_TODAY);
+    expect(f.main.ruleCheck.banned).toEqual([{ text: 'Wuju Bladesman, banned', zone: 'Legend', upcoming: false }]);
+    expect(f.main.ruleCheck.failed).toContain('Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.');
   });
 });

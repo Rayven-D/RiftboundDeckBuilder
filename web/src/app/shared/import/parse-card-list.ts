@@ -13,6 +13,7 @@
  */
 
 import { nameKey } from '../../core/cards/name-key';
+import { MAX_DECK_CODE_VERSION, decodeDeckCode, isBase32Token } from './import-formats';
 
 export type DeckSection = 'legend' | 'champion' | 'main' | 'battlefields' | 'runes' | 'sideboard';
 
@@ -22,9 +23,29 @@ export interface PrintingHint {
   readonly setCode: string;
   /** Verbatim as typed, e.g. `001 /167`, `007a`, `SP1/005`. */
   readonly collectorNumber: string;
-  /** The code as typed without brackets, e.g. `RAD 001 /167`, `OGN-007a`. */
+  /** The code as typed without brackets, e.g. `RAD 001 /167`, `OGN-007a`; a decoded deck-code card as written. */
   readonly text: string;
+  /**
+   * IMP-033: the other signed spelling to try when no printing has the first one's suffix (a deck-code card with
+   * variant `s` is looked up as `…s`, then `…*`). Absent for text codes.
+   */
+  readonly altCollectorNumber?: string;
+  /**
+   * IMP-064 (f), IMP-067 (SPEC-003 0.27, default, proposed): the suffix word written right after the code (`-p`,
+   * `-Nexus`, `-Worlds`, `-STAR`), lower-cased; not part of `collectorNumber`. Absent when there is none. Since 0.28
+   * `-Foil` is not a suffix word: it sets `foil`.
+   */
+  readonly suffixWord?: SuffixWord;
+  /**
+   * IMP-064 (f), IMP-083 (SPEC-003 0.28, default, proposed): true when the code ends in `-Foil`, alone (`OGN-007a-Foil`)
+   * or after another suffix word (`OGN-169-p-Foil`); the line's copies are marked foil. Absent otherwise.
+   */
+  readonly foil?: true;
 }
+
+/** IMP-064 (f): the Line grammar's `SUFFIX` words, lower-cased (0.28: `-Foil` is the separate `foil` flag). */
+export type SuffixWord = 'p' | 'nexus' | 'worlds' | 'star';
+const SUFFIX_WORDS: readonly SuffixWord[] = ['p', 'nexus', 'worlds', 'star'];
 
 export interface ParsedEntry {
   /** 1-based line (text) or row (CSV / Excel) number. */
@@ -32,6 +53,13 @@ export interface ParsedEntry {
   readonly quantity: number;
   /** Card name as typed, without quantity or code. Empty only for a code-only line (IMP-066). */
   readonly name: string;
+  /**
+   * SPEC-003 `ParsedLine.inputName`: the name as typed; **absent** for a code-only line or a deck-code card
+   * (IMP-066). `name` stays for the code that reads it (`''` in those cases).
+   */
+  readonly inputName?: string;
+  /** IMP-035: zero-based deck-code card group index; absent for text lines. */
+  readonly token?: number;
   /** Printing code written on the line, or null (IMP-064). */
   readonly printing: PrintingHint | null;
   /** Section label in effect for this line, or null when there was none (IMP-018). */
@@ -39,6 +67,10 @@ export interface ParsedEntry {
 }
 
 export type IssueCode =
+  | 'UNKNOWN_SET_INDEX'
+  | 'DECK_CODE_INVALID'
+  | 'MULTIPLE_DECKS'
+  | 'FORMAT_AMBIGUOUS'
   | 'MISSING_QUANTITY'
   | 'BAD_QUANTITY'
   | 'ZERO_QUANTITY'
@@ -51,20 +83,30 @@ export interface ParseIssue {
   /** 0 for input-level issues. */
   readonly line: number;
   readonly code: IssueCode;
-  readonly severity: 'error' | 'warning';
+  readonly severity: Severity;
   readonly message: string;
   /** Raw text excerpt, at most 120 characters (IMP-056). */
   readonly raw: string;
+  /** IMP-035: zero-based deck-code card group index. */
+  readonly token?: number;
 }
 
-/** SPEC-003 `SourceFormat`. Only `csv`, `riot-text` and `plain-text` are produced so far (H-047). */
-export type SourceFormat = 'riot-text' | 'plain-text' | 'piltover-code' | 'tts' | 'csv';
+/** SPEC-003 `Severity`; `info` is only `FORMAT_AMBIGUOUS` (IMP-014). */
+export type Severity = 'error' | 'warning' | 'info';
+
+/** SPEC-003 `SourceFormat` (IMP-011, SPEC-003 0.26). */
+export type SourceFormat = 'riot-text' | 'plain-text' | 'piltover-code' | 'csv';
 
 /** SPEC-003 `UploadInfo` (IMP-001, IMP-061, IMP-062). */
 export interface UploadInfo {
   readonly fileName: string;
   readonly fileType: 'txt' | 'csv' | 'xlsx';
+  /** IMP-046 (SPEC-003 0.27, default, proposed): the collection-export shape the title row matched; absent = positional rows. */
+  readonly exportShape?: ExportShape;
 }
+
+/** IMP-046 (a): A (Piltover Archive, probable), B (RiftMana, probable), C (riftbound.gg, probable). */
+export type ExportShape = 'A' | 'B' | 'C';
 
 /**
  * The catalog-free part of SPEC-003 `ImportResult.summary` (IMP-057). `resolvedExact` and
@@ -85,8 +127,10 @@ export interface ParseSummary {
 export interface ParseResult {
   readonly entries: readonly ParsedEntry[];
   readonly issues: readonly ParseIssue[];
-  /** IMP-011 (partial, H-047): `csv` for a .csv/.xlsx upload, else riot-text / plain-text. */
+  /** IMP-011, or the format the user chose (IMP-013). */
   readonly format: SourceFormat;
+  /** IMP-013: false when the user chose the format. */
+  readonly formatDetected: boolean;
   /** IMP-012. */
   readonly formatReason: string;
   /** The upload the text came from; absent for pasted or typed text. */
@@ -97,7 +141,22 @@ export interface ParseResult {
 export interface ParseOptions {
   /** Set when the text is the converted content of an upload (IMP-062). */
   readonly upload?: UploadInfo | null;
+  /** IMP-013: the format the user chose; detection (IMP-011) is skipped. */
+  readonly format?: SourceFormat | null;
+  /** SPEC-006 DECK-012: a deck import takes one deck code; more is `MULTIPLE_DECKS` (IMP-015 is owned cards only). */
+  readonly deck?: boolean;
 }
+
+/** SPEC-003 IMP-012 / IMP-013: the names the format line and its Change menu show (RJ's words, H-1149). */
+export const FORMAT_LABELS: Readonly<Record<SourceFormat, string>> = {
+  'riot-text': 'Section list',
+  'plain-text': 'Plain text',
+  'piltover-code': 'Deck code',
+  csv: 'CSV or Excel rows',
+};
+
+/** SPEC-003 IMP-013: the formats the Change menu offers, in its order (CSV is by file type only, IMP-011 (1)). */
+export const OVERRIDE_FORMATS: readonly SourceFormat[] = ['plain-text', 'riot-text', 'piltover-code'];
 
 export const MAX_INPUT_BYTES = 1024 * 1024;
 export const MAX_LINES = 10_000;
@@ -144,10 +203,22 @@ const DECIMAL_TRAIL_RE = /\s[xX]\d*[.,]\d+$/;
 /** A second quantity left at the end of the card part, also when it is all that is left. */
 const SECOND_QTY_RE = /(?:^|\s)[xX](?:\d+|\d*[.,]\d+)$/;
 
-/** Collector number: block `SP1/005`, fraction `001/167` / `001 /167`, plain `001` / `7a`. */
-const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*`;
-/** A printing code; groups: whole code, set code, collector number. */
-const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM}))`;
+/**
+ * Collector number: block `SP1/005`, fraction `001/167` / `001 /167`, plain `001` / `7a`, and (IMP-064 (e), SPEC-003
+ * 0.23) prefixed `R01`, `R01a`, `T01`, tried last.
+ */
+const NUM = String.raw`[A-Za-z]+\d*\s*\/\s*\d+[A-Za-z*]*|\d+[A-Za-z*]*\s*\/\s*\d+|\d+[A-Za-z*]*|[A-Za-z]+\d+[A-Za-z*]*`;
+/**
+ * IMP-064 (f): the Line grammar's `SUFFIX`, any case, right after the number: one of `-p`, `-Nexus`, `-Worlds`, `-STAR`
+ * (SPEC-003 0.27), optionally followed by `-Foil`, or `-Foil` alone (0.28). Captured whole, leading `-` included.
+ */
+const anyCase = (w: string) => [...w].map((c) => `[${c}${c.toUpperCase()}]`).join('');
+const FOIL = anyCase('foil');
+const SUFFIX = String.raw`(-(?:${SUFFIX_WORDS.map(anyCase).join('|')})(?:-${FOIL})?|-${FOIL})`;
+/** A printing code; groups: whole code, set code, collector number, suffix text (or undefined). */
+const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM})${SUFFIX}?)`;
+/** Capture groups in one `CODE`. */
+const CODE_GROUPS = 4;
 const SEP = String.raw`(?:\s+-\s+|\s*,\s*|\s+)`;
 const BRACKETED = String.raw`(?:\(\s*${CODE}\s*\)|\[\s*${CODE}\s*\])`;
 
@@ -167,14 +238,63 @@ type LineOutcome =
 
 /**
  * Parses the dialog's text: pasted or typed text, or the text an upload was converted into
- * (`readImportFile`). One entry per line.
+ * (`readImportFile`). The format is detected (IMP-011) unless the user chose one (IMP-013): text formats give one entry
+ * per line; a deck code one code-only entry per decoded card (IMP-031).
  */
 export function parseCardText(text: string, options: ParseOptions = {}): ParseResult {
   const upload = options.upload ?? undefined;
   const fromRows = upload?.fileType === 'csv' || upload?.fileType === 'xlsx';
   if (exceedsTextLimit(text)) return inputTooLarge(upload);
   const lines = splitLines(text);
+  const linesRead = countLines(lines);
   const builder = new ResultBuilder();
+  const done = (format: SourceFormat, reason: string, detected = true) =>
+    builder.result(linesRead, format, reason, upload, detected);
+
+  // IMP-013: the user's choice replaces detection.
+  const forced = options.format ?? null;
+  if (forced) {
+    const reason = `you chose ${FORMAT_LABELS[forced]}`;
+    if (forced === 'piltover-code') parseDeckCodes(codeLines(lines), builder, options.deck === true, true);
+    else parseTextLines(lines, fromRows, builder);
+    return done(forced, reason, false);
+  }
+
+  // IMP-011 (1): csv by file type only.
+  if (fromRows) {
+    parseTextLines(lines, true, builder);
+    // IMP-012 / IMP-046 (f) (SPEC-003 0.27): a recognised collection export says it was read by its column names.
+    const byName = upload.exportShape ? ', read by its column names' : '';
+    return done('csv', `uploaded file ${upload.fileName}${byName}`);
+  }
+  // IMP-011 (2): every non-blank line is one base32 token that decodes (one per line: IMP-015, DECK-012).
+  const codes = codeLines(lines);
+  if (codes.length && codes.every((c) => isBase32Token(c.code) && decodeDeckCode(c.code))) {
+    const version = decodeDeckCode(codes[0].code)?.version;
+    parseDeckCodes(codes, builder, options.deck === true, false);
+    const reason =
+      codes.length === 1
+        ? `the input is a deck code (version ${version})`
+        : `${codes.length} lines are deck codes`;
+    return done('piltover-code', reason);
+  }
+  // IMP-011 (3) is withdrawn (SPEC-003 0.26, RJ 2026-12-10).
+  // IMP-011 (4), (5).
+  const firstLabel = parseTextLines(lines, false, builder);
+  // IMP-014: a word that looks like a deck code but doesn't decode reads as plain text, with an info.
+  if (!firstLabel && looksLikeCode(text)) builder.ambiguous();
+  if (firstLabel) {
+    return done('riot-text', `found section label ${SECTION_LABELS[firstLabel.section]} on line ${firstLabel.line}`);
+  }
+  return done('plain-text', 'no section labels found');
+}
+
+/** One entry per line (Line grammar); returns the first section label, for IMP-011 (4). */
+function parseTextLines(
+  lines: readonly string[],
+  fromRows: boolean,
+  builder: ResultBuilder,
+): { line: number; section: DeckSection } | null {
   let section: DeckSection | null = null;
   let firstLabel: { line: number; section: DeckSection } | null = null;
 
@@ -198,18 +318,63 @@ export function parseCardText(text: string, options: ParseOptions = {}): ParseRe
     }
     builder.add(lineNo, raw, outcome, section);
   }
+  return firstLabel;
+}
 
-  // IMP-011 steps 1, 4 and 5 (deck codes and TTS tokens are H-047).
-  let format: SourceFormat = 'plain-text';
-  let formatReason = 'no section labels found';
-  if (fromRows) {
-    format = 'csv';
-    formatReason = `uploaded file ${upload.fileName}`;
-  } else if (firstLabel) {
-    format = 'riot-text';
-    formatReason = `found section label ${SECTION_LABELS[firstLabel.section]} on line ${firstLabel.line}`;
+/** IMP-014: one whitespace-free base32 token, long enough to be meant as a code, that did not decode. */
+function looksLikeCode(text: string): boolean {
+  const t = text.trim();
+  return t.length >= 16 && isBase32Token(t);
+}
+
+/** The non-blank lines, trimmed, with their 1-based line numbers. */
+function codeLines(lines: readonly string[]): { line: number; code: string }[] {
+  return lines.map((l, i) => ({ line: i + 1, code: l.trim() })).filter((c) => c.code);
+}
+
+/**
+ * IMP-031…035: each decoded card is a code-only entry of `count` copies at `{line, token: group index}`. The decoded
+ * sideboard is `sideboard` (SPEC-003 Open question H-1155); the main deck and the V6 additional legends are unsectioned
+ * (IMP-031, SPEC-006 DECK-039; RJ 2026-12-10, "Both specs unsectioned"). The chosen champion points at a main-deck card and is not counted again.
+ * A deck import takes one code (DECK-012).
+ */
+function parseDeckCodes(
+  codes: readonly { line: number; code: string }[],
+  builder: ResultBuilder,
+  deck: boolean,
+  forced: boolean,
+): void {
+  if (deck && codes.length > 1) {
+    builder.issue(0, '', 'MULTIPLE_DECKS', 'error', 'Paste one deck at a time.');
+    return;
   }
-  return builder.result(countLines(lines), format, formatReason, upload);
+  for (const { line, code } of codes) {
+    const decoded = isBase32Token(code) ? decodeDeckCode(code) : null;
+    if (!decoded) {
+      // IMP-034: only reachable when the user chose the format (detection needs a decode).
+      if (forced) {
+        builder.issue(line, code, 'DECK_CODE_INVALID', 'error', `This deck code can't be read. It needs to be a Piltover Archive code, version 1 to ${MAX_DECK_CODE_VERSION}.`);
+      }
+      continue;
+    }
+    for (const g of decoded.groups) {
+      if (!g.setCode) {
+        // IMP-032: the other groups still import.
+        builder.issue(line, code, 'UNKNOWN_SET_INDEX', 'error', `Card group ${g.index + 1} of this deck code is from a set the app doesn't know yet (set number ${g.setIndex}), so it is left out.`, g.index);
+        continue;
+      }
+      for (const number of g.numbers) {
+        const printing: PrintingHint = {
+          setCode: g.setCode,
+          collectorNumber: `${number}${g.variant}`,
+          text: `${g.setCode}-${number}${g.variant}`,
+          ...(g.variant === 's' ? { altCollectorNumber: `${number}*` } : {}),
+        };
+        const section: DeckSection | null = g.part === 'sideboard' ? 'sideboard' : null;
+        builder.entry({ line, token: g.index, quantity: g.count, name: '', printing, section });
+      }
+    }
+  }
 }
 
 /** An upload converted into text for the dialog's text box (IMP-062). */
@@ -267,10 +432,11 @@ export async function readImportFile(file: File): Promise<ImportFile> {
   }
 
   let text: string;
+  let exportShape: ExportShape | undefined;
   if (fileType === 'xlsx') {
     const { readSheet } = await import('read-excel-file/browser');
     try {
-      text = rowsToText(await readSheet(file));
+      ({ text, exportShape } = rowsToImport(await readSheet(file)));
     } catch {
       throw new ImportFileError(
         'FILE_REJECTED',
@@ -279,13 +445,14 @@ export async function readImportFile(file: File): Promise<ImportFile> {
     }
   } else {
     const decoded = decodeUtf8(await file.arrayBuffer(), file.name);
-    text = fileType === 'csv' ? rowsToText(splitCsv(decoded)) : decoded;
+    if (fileType === 'csv') ({ text, exportShape } = rowsToImport(splitCsv(decoded)));
+    else text = decoded;
   }
   if (exceedsTextLimit(text)) throw new ImportFileError('INPUT_TOO_LARGE', tooLarge);
   if (!text.trim()) {
     throw new ImportFileError('FILE_REJECTED', `${file.name} has no lines to import.`);
   }
-  return { text, upload: { fileName: file.name, fileType } };
+  return { text, upload: { fileName: file.name, fileType, ...(exportShape ? { exportShape } : {}) } };
 }
 
 /**
@@ -297,18 +464,110 @@ export async function readImportFile(file: File): Promise<ImportFile> {
  * entry, IMP-023), per IMP-040 (c).
  */
 export function rowsToText(rows: readonly (readonly unknown[])[]): string {
+  return rowsToImport(rows).text;
+}
+
+/**
+ * IMP-040 / IMP-046: the rows as text-box lines, and the collection-export shape their title row matched (IMP-046 (a);
+ * absent = positional rows, IMP-040).
+ */
+export function rowsToImport(rows: readonly (readonly unknown[])[]): { text: string; exportShape?: ExportShape } {
   const out: string[] = [];
+  let exported: ExportReader | null = null;
   let seenContent = false;
   for (const row of rows) {
     const cells = trimTrailingEmpty(row.map(cellText));
     if (cells.length === 0) continue;
     if (!seenContent) {
       seenContent = true;
-      if (isHeaderRow(cells)) continue;
+      // IMP-041 (0.27): a title row IMP-046 recognises is skipped too.
+      exported = exportReader(cells);
+      if (exported || isHeaderRow(cells)) continue;
     }
-    out.push(rowToLine(cells));
+    if (exported) out.push(...exported.lines(cells));
+    else out.push(rowToLine(cells));
   }
-  return out.join('\n');
+  return { text: out.join('\n'), ...(exported ? { exportShape: exported.shape } : {}) };
+}
+
+/** IMP-046 (a): one collection-export shape, its column titles normalised (trimmed, lower case, one space). */
+interface ExportShapeDef {
+  readonly shape: ExportShape;
+  readonly keys: readonly string[];
+  readonly counts: readonly string[];
+  readonly code: string;
+  readonly name: string;
+  /** IMP-046 (b) (0.28): shape A's `Foil` flag column, read for the foil mark only. */
+  readonly foilFlag?: string;
+}
+
+/** IMP-046 (a), in the order they are tried (the first whose keys are all present wins). */
+const EXPORT_SHAPES: readonly ExportShapeDef[] = [
+  { shape: 'A', keys: ['variant number', 'quantity'], counts: ['quantity'], code: 'variant number', name: 'card name', foilFlag: 'foil' },
+  { shape: 'B', keys: ['normal qty', 'foil qty'], counts: ['normal qty', 'foil qty'], code: 'card id', name: 'card name' },
+  { shape: 'C', keys: ['cardid', 'normal', 'foil'], counts: ['normal', 'foil'], code: 'cardid', name: 'name' },
+];
+
+interface ExportReader {
+  readonly shape: ExportShape;
+  /**
+   * IMP-046 (b), (c): the row's text-box lines: one, or (0.28, two count columns and a code) up to two, normal first,
+   * then the foil count with `-Foil`; none for a row with no name and no code.
+   */
+  lines(cells: readonly string[]): string[];
+}
+
+/** IMP-046 (b), (c) (0.28): the code with the suffix word `-Foil`, unless it already ends in it (any case). */
+const foilCode = (code: string) => (/-foil$/i.test(code) ? code : `${code}-Foil`);
+
+const titleKey = (cell: string) => cell.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** IMP-046 (a): a reader for the first shape whose key columns the title row has, or null (positional rows). */
+function exportReader(title: readonly string[]): ExportReader | null {
+  const titles = title.map(titleKey);
+  const def = EXPORT_SHAPES.find((d) => d.keys.every((k) => titles.includes(k)));
+  if (!def) return null;
+  const at = (t: string) => titles.indexOf(t);
+  const counts = def.counts.map(at);
+  const codeAt = at(def.code);
+  const nameAt = at(def.name);
+  const foilAt = def.foilFlag === undefined ? -1 : at(def.foilFlag);
+  const cell = (cells: readonly string[], i: number) => (i < 0 ? '' : (cells[i] ?? ''));
+  const join = (count: string, name: string, code: string) => [count, name, code].filter(Boolean).join(' ');
+  return {
+    shape: def.shape,
+    lines(cells) {
+      // IMP-046 (b): more cells than titles → IMP-040's fallback, so the line rule reports it.
+      if (cells.length > titles.length) return [cells.filter(Boolean).join(', ')];
+      const name = cell(cells, nameAt);
+      const code = cell(cells, codeAt);
+      if (!name && !code) return [];
+      const countCells = counts.map((i) => cell(cells, i));
+      // IMP-046 (c) (0.28): two count columns of digits (or empty) and a code → normal line, then the foil line.
+      if (countCells.length === 2 && code && countCells.every((c) => c === '' || /^\d+$/.test(c)) && countCells.some((c) => c !== '')) {
+        const [normal, foil] = countCells.map((c) => (c === '' ? 0 : Number(c)));
+        const out: string[] = [];
+        if (normal > 0) out.push(join(String(normal), name, code));
+        if (foil > 0) out.push(join(String(foil), name, foilCode(code)));
+        return out.length ? out : [join('0', name, code)];
+      }
+      // IMP-046 (b) (0.28): shape A's `Foil` cell `true` (trimmed, any case) adds `-Foil` to a code.
+      const foil = code !== '' && cell(cells, foilAt).trim().toLowerCase() === 'true';
+      return [join(exportCount(countCells), name, foil ? foilCode(code) : code)];
+    },
+  };
+}
+
+/**
+ * IMP-046 (c): one count cell is written as it is; two are summed when each is empty or digits (an empty one counts 0;
+ * both empty → no quantity), else the first that is not is written as it is, so IMP-008 / IMP-021 judge it.
+ */
+function exportCount(cells: readonly string[]): string {
+  if (cells.length === 1) return cells[0];
+  const odd = cells.find((c) => c !== '' && !/^\d+$/.test(c));
+  if (odd !== undefined) return odd;
+  if (cells.every((c) => c === '')) return '';
+  return String(cells.reduce((sum, c) => sum + (c === '' ? 0 : Number(c)), 0));
 }
 
 function rowToLine(cells: readonly string[]): string {
@@ -404,7 +663,7 @@ function parseEntry(raw: string): LineOutcome {
     const start = CODE_AT_START_RE.exec(body);
     if (start) {
       printing = hintFrom(start, 1);
-      body = start[10];
+      body = start[1 + 3 * CODE_GROUPS];
       cutStart = true;
     }
   }
@@ -444,14 +703,19 @@ function codeAtEnd(body: string): CodeCut | null {
   return end ? { printing: hintFrom(end, 2), rest: end[1] } : null;
 }
 
-/** Reads the first matched (code, set, number) group triple: bare, `()` or `[]`. */
+/** Reads the first matched (code, set, number, suffix word) group set: bare, `()` or `[]`. */
 function hintFrom(match: RegExpExecArray, first: number): PrintingHint {
-  for (let g = first; g < first + 9; g += 3) {
+  for (let g = first; g < first + 3 * CODE_GROUPS; g += CODE_GROUPS) {
     if (match[g] !== undefined) {
+      // IMP-064 (f): `-<word>`, `-<word>-Foil` or `-Foil` (lower-cased words, the leading `-` dropped).
+      const words = match[g + 3] === undefined ? [] : match[g + 3].toLowerCase().slice(1).split('-');
+      const word = words.find((w): w is SuffixWord => (SUFFIX_WORDS as readonly string[]).includes(w));
       return {
         setCode: match[g + 1].toUpperCase(),
         collectorNumber: match[g + 2],
         text: match[g],
+        ...(word === undefined ? {} : { suffixWord: word }),
+        ...(words.includes('foil') ? { foil: true as const } : {}),
       };
     }
   }
@@ -493,20 +757,25 @@ class ResultBuilder {
   add(line: number, raw: string, outcome: LineOutcome, section: DeckSection | null): void {
     if (outcome.kind === 'entry') {
       const { quantity, name, printing } = outcome;
-      this.entries.push({ line, quantity, name, printing, section });
+      this.entry({ line, quantity, name, printing, section });
     } else if (outcome.kind === 'issue') {
       this.issue(line, raw.trim(), outcome.code, outcome.severity, outcome.message);
     }
   }
 
-  issue(
-    line: number,
-    raw: string,
-    code: IssueCode,
-    severity: 'error' | 'warning',
-    message: string,
-  ): void {
-    this.issues.push({ line, raw: excerpt(raw), code, severity, message });
+  /** `inputName` is set from `name`, and absent when there is none (IMP-066). */
+  entry(e: Omit<ParsedEntry, 'inputName'>): void {
+    this.entries.push(e.name ? { ...e, inputName: e.name } : e);
+  }
+
+  issue(line: number, raw: string, code: IssueCode, severity: Severity, message: string, token?: number): void {
+    this.issues.push({ line, raw: excerpt(raw), code, severity, message, ...(token === undefined ? {} : { token }) });
+  }
+
+  /** IMP-014: info `FORMAT_AMBIGUOUS`. */
+  ambiguous(): void {
+    const message = 'Some of this looks like a deck code, but not all of it, so it was read as plain text.';
+    this.issue(0, '', 'FORMAT_AMBIGUOUS', 'info', message);
   }
 
   result(
@@ -514,6 +783,7 @@ class ResultBuilder {
     format: SourceFormat,
     formatReason: string,
     upload: UploadInfo | undefined,
+    formatDetected: boolean,
   ): ParseResult {
     const entries = this.entries;
     const issues = this.issues;
@@ -524,7 +794,7 @@ class ResultBuilder {
       distinctNames: new Set(entries.map(entryKey)).size,
       totalCopies: entries.reduce((sum, e) => sum + e.quantity, 0),
     };
-    return { entries, issues, format, formatReason, ...(upload ? { upload } : {}), summary };
+    return { entries, issues, format, formatDetected, formatReason, ...(upload ? { upload } : {}), summary };
   }
 }
 
@@ -566,6 +836,7 @@ function inputTooLarge(upload: UploadInfo | undefined): ParseResult {
     entries: [],
     issues,
     format: upload && upload.fileType !== 'txt' ? 'csv' : 'plain-text',
+    formatDetected: true,
     formatReason: 'input too large to read',
     ...(upload ? { upload } : {}),
     summary: { linesRead: 0, entriesParsed: 0, errors: 1, distinctNames: 0, totalCopies: 0 },

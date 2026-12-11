@@ -137,7 +137,7 @@ describe('quantity forms (IMP-019, IMP-020)', () => {
     const r = parseCardText(line);
     expect(r.issues).toEqual([]);
     expect(r.entries).toEqual([
-      { line: 1, quantity, name: 'Lightning Rush', printing: null, section: null },
+      { line: 1, quantity, name: 'Lightning Rush', inputName: 'Lightning Rush', printing: null, section: null },
     ]);
   });
 
@@ -230,7 +230,7 @@ describe('printing codes (IMP-064, IMP-065, IMP-066)', () => {
     const r = parseCardText(line);
     expect(r.issues).toEqual([]);
     expect(r.entries).toEqual([
-      { line: 1, quantity, name, printing: { setCode, collectorNumber, text }, section: null },
+      { line: 1, quantity, name, ...(name ? { inputName: name } : {}), printing: { setCode, collectorNumber, text }, section: null },
     ]);
   });
 
@@ -367,7 +367,7 @@ describe('CSV uploads (readImportFile, IMP-040…045, IMP-062)', () => {
     expect(result.entries[0]).toMatchObject({ quantity: 3, name: 'Gust' });
   });
 
-  it('follows SPEC-003 AC 34 (codes in rows)', async () => {
+  it('IMP-040 / IMP-065 codes in rows (hypothetical names; AC 34 on F1: collection-import-f1.spec.ts)', async () => {
     const { text, result } = await uploadFile(
       'owned.csv',
       'Qty,Name\n3,Lightning Rush,RAD 001/167\nLightning Rush x2\n1,Lightning Rush,RAD,001a\n',

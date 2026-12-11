@@ -8,12 +8,13 @@ import { sourceLines } from './parse-card-list';
 
 type Fixture = ComponentFixture<ImportDialog>;
 
-function setup(): Fixture {
+/** RJ 2026-12-10: Add to your collection has no Upload file; the picker tests use Import deck, which keeps it. */
+function setup(kind: 'collection' | 'deck' = 'collection'): Fixture {
   TestBed.configureTestingModule({
     imports: [ImportDialog],
     providers: [
-      { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection' } },
-      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
+      { provide: MAT_DIALOG_DATA, useValue: { kind } },
+      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
     ],
   });
   const fixture = TestBed.createComponent(ImportDialog);
@@ -26,7 +27,9 @@ const deckRef = () => ({ close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.
 
 const el = (f: Fixture): HTMLElement => f.nativeElement;
 const textarea = (f: Fixture) => el(f).querySelector('textarea')!;
-const hint = (f: Fixture) => el(f).querySelector('.upload-hint')!.textContent!.trim();
+/** The file line: Import deck's upload hint, or Add to your collection's "Loaded …" line under the box. */
+const hint = (f: Fixture) =>
+  (el(f).querySelector('.upload-hint') ?? [...el(f).querySelectorAll('.field-hint')].pop())!.textContent!.replace(/\s+/g, ' ').trim();
 const alert = (f: Fixture) => el(f).querySelector('.error[role="alert"]')?.textContent?.trim();
 
 /** Lets the file read settle, then renders. */
@@ -111,7 +114,7 @@ describe('ImportDialog dropped files', () => {
 
 describe('ImportDialog upload state', () => {
   it('writes the upload into the text box and shows the file name', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['Qty,Name\n3,Gust\n'], 'my.csv'));
     expect(textarea(f).value).toBe('3 Gust');
     expect(hint(f)).toBe('Loaded my.csv');
@@ -119,7 +122,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('leaves the text box unchanged when an upload is rejected, and clears the error on edit', async () => {
-    const f = setup();
+    const f = setup('deck');
     type(f, '2 Void Gate');
     await pick(f, new File(['x'], 'old.xls'));
     expect(textarea(f).value).toBe('2 Void Gate');
@@ -130,7 +133,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('shows an error instead of "Loaded" when an upload has no lines', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['Quantity,Card Name\n'], 'empty.csv'));
     expect(textarea(f).value).toBe('');
     expect(alert(f)).toContain('empty.csv has no lines to import.');
@@ -138,7 +141,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('forgets the upload when the text box is emptied', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['3,Gust\n'], 'my.csv'));
     type(f, '');
     expect(hint(f)).not.toContain('Loaded');
@@ -147,7 +150,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('forgets the upload when a paste replaces the whole text, but not on a partial paste', async () => {
-    const f = setup();
+    const f = setup('deck');
     await pick(f, new File(['3,Gust\n'], 'my.csv'));
     type(f, '3 Gust\n1 Void Gate', 'insertFromPaste');
     expect(hint(f)).toBe('Loaded my.csv');
@@ -158,7 +161,7 @@ describe('ImportDialog upload state', () => {
   });
 
   it('applies only the latest file pick when reads overlap', async () => {
-    const f = setup();
+    const f = setup('deck');
     const slow = slowCsv('slow.csv', '5,Slow Card\n');
     const fast = slowCsv('fast.csv', '2,Fast Card\n');
     await pick(f, slow.file, false);
@@ -199,17 +202,17 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
   it('IMP-049 / IMP-027: Continue shows what matched, the lines left out, and Add as the default; Back keeps the text', async () => {
     const commit = vi.fn();
     const { f } = withCommitter(commit);
-    type(f, '3 Lightning Rush\n2 Gust\n1 Gost');
+    type(f, '3 Lightning Rush\n2 Gust\n1 Nothing Like It');
     click(f, 'Continue');
     await settle(f);
     expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('Ready: 5 copies of 2 cards.');
-    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 3: No card named "Gost" in the card data.');
+    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 3: No card named "Nothing Like It" in the card data.');
     const radios = el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(radios[0].checked).toBe(true);
     expect(el(f).textContent).toContain('Add cards');
     click(f, 'Back');
     await settle(f);
-    expect(textarea(f).value).toBe('3 Lightning Rush\n2 Gust\n1 Gost');
+    expect(textarea(f).value).toBe('3 Lightning Rush\n2 Gust\n1 Nothing Like It');
     expect(commit).not.toHaveBeenCalled();
   });
 
@@ -353,6 +356,177 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
   });
 });
 
+describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, IMP-068)', () => {
+  /** Lightning Rush at RAD 001/167, Kennen ×2, Gust. */
+  function pickCatalog() {
+    const c = makeCatalog(['Lightning Rush', 'Hextech Ray', 'Gust', 'Kennen, Heart of the Tempest', 'Kennen, Storm of Shuriken']);
+    c.printings = {
+      p_lr_001: {
+        printingId: 'p_lr_001',
+        cardKey: 'lightning rush',
+        setCode: 'RAD',
+        collectorNumber: '001/167',
+        publicCode: null,
+        rarity: null,
+        variant: { kind: 'unknown', label: null, evidence: null },
+        art: { thumbnailUrl: null, fullUrl: null, artist: null },
+      },
+    };
+    return c;
+  }
+  function open(commit: ImportCommitter['commit'] = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' })) {
+    const catalog = pickCatalog();
+    const close = vi.fn();
+    const committer: ImportCommitter = {
+      prepare: async (r) => ({ status: 'ok', resolved: resolveCollectionImport(r, catalog), catalog }),
+      commit,
+    };
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close, commit };
+  }
+  const buttonNamed = (f: Fixture, label: string) =>
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label);
+  async function continueWith(f: Fixture, text: string) {
+    type(f, text);
+    buttonNamed(f, 'Continue')!.click();
+    await settle(f);
+  }
+  /** The radio inputs of pick line `i`, by their label text. */
+  const choices = (f: Fixture, i: number) =>
+    Array.from(el(f).querySelectorAll<HTMLElement>(`li[data-pick="${i}"] mat-radio-button`)).map((b) => ({
+      label: b.textContent!.replace(/\s+/g, ' ').trim(),
+      input: b.querySelector<HTMLInputElement>('input[type="radio"]')!,
+    }));
+  async function choose(f: Fixture, i: number, label: string) {
+    choices(f, i)
+      .find((c) => c.label.startsWith(label))!
+      .input.click();
+    await settle(f);
+  }
+  const ready = (f: Fixture) => el(f).querySelector('.totals')!.textContent!.trim();
+
+  it('AC 5 / IMP-026 / IMP-027 / IMP-028: a typo lists its best match, nothing counts until it is picked, then Add imports it', async () => {
+    const { f, close, commit } = open();
+    await continueWith(f, '3 Lightnig Rush');
+    const line = el(f).querySelector('li[data-pick="0"]')!;
+    expect(line.textContent).toContain('Line 1: No card is named "Lightnig Rush". Pick the card you meant.');
+    expect(choices(f, 0).map((c) => c.label)).toEqual(['Lightning Rush (best match)', 'Leave it out']);
+    // pre-selected is a mark, not a pick (IMP-027): "Leave it out" is checked and nothing is counted
+    expect(choices(f, 0)[1].input.checked).toBe(true);
+    expect(ready(f)).toBe('Nothing to add yet. Pick a card for a line below.');
+    expect(buttonNamed(f, 'Add cards')).toBeUndefined();
+    await choose(f, 0, 'Lightning Rush');
+    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const [prepared, mode] = vi.mocked(commit).mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.resolved.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: {} } });
+    expect(close).toHaveBeenCalledWith('committed');
+  });
+
+  it('IMP-027: "Leave it out" takes a pick back (removal); choosing the same card twice counts once', async () => {
+    const { f, commit } = open();
+    await continueWith(f, '1 Gust\n3 Lightnig Rush');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    await choose(f, 0, 'Lightning Rush');
+    await choose(f, 0, 'Lightning Rush'); // double press
+    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    await choose(f, 0, 'Leave it out');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(vi.mocked(commit).mock.calls[0][0].resolved.cards).toEqual({ gust: { quantity: 1, byPrinting: {} } });
+  });
+
+  it('IMP-028: "Use all best matches" picks every pre-selected suggestion in one action, keeps other picks, then goes away', async () => {
+    const { f } = open();
+    await continueWith(f, '3 Lightnig Rush\n2 Hextek Rai\n1 Hextech Rayy');
+    expect(choices(f, 1).map((c) => c.label)).toEqual(['Hextech Ray', 'Leave it out']); // low: never marked
+    buttonNamed(f, 'Use all best matches')!.click();
+    await settle(f);
+    expect(choices(f, 0)[0].input.checked).toBe(true);
+    expect(choices(f, 1)[1].input.checked).toBe(true); // the low one is not picked
+    expect(choices(f, 2)[0].input.checked).toBe(true);
+    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
+    expect(document.activeElement?.classList.contains('pick-heading')).toBe(true);
+  });
+
+  it('AC 7 / IMP-029: Kennen lists both Kennen cards, none marked; the group is named by its line', async () => {
+    const { f } = open();
+    await continueWith(f, '1 Kennen');
+    expect(choices(f, 0).map((c) => c.label)).toEqual([
+      'Kennen, Heart of the Tempest',
+      'Kennen, Storm of Shuriken',
+      'Leave it out',
+    ]);
+    const group = el(f).querySelector('li[data-pick="0"] mat-radio-group')!;
+    const label = el(f).querySelector(`#${group.getAttribute('aria-labelledby')}`)!.textContent!;
+    expect(label).toContain('Line 1: "Kennen" matches more than one card. Pick one.');
+    expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
+    await choose(f, 0, 'Kennen, Storm of Shuriken');
+    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+  });
+
+  it('IMP-068 (b) in the dialog (hypothetical ids; AC 31 on F1: collection-import-f1.spec.ts): code and name disagree; picking the code\'s card commits its printing', async () => {
+    const { f, commit } = open();
+    await continueWith(f, '3 Hextech Ray RAD 001/167');
+    expect(el(f).querySelector('li[data-pick="0"]')!.textContent).toContain(
+      'RAD 001/167 is Lightning Rush, but the line says Hextech Ray. Pick one.',
+    );
+    expect(choices(f, 0).map((c) => c.label)).toEqual(['Lightning Rush', 'Hextech Ray', 'Leave it out']);
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    expect(vi.mocked(commit).mock.calls[0][0].resolved.cards).toEqual({
+      'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } },
+    });
+  });
+
+  it('AC 8 / IMP-030: an unknown card has no choices and stays in the left-out list', async () => {
+    const { f } = open();
+    await continueWith(f, '1 Gust\n2 Totally Fake Card');
+    expect(el(f).querySelector('.to-pick')).toBeNull();
+    expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 2: No card named "Totally Fake Card" in the card data.');
+  });
+
+  it('IMP-027: Back drops the picks; the next review starts with nothing picked', async () => {
+    const { f } = open();
+    await continueWith(f, '3 Lightnig Rush');
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Back')!.click();
+    await settle(f);
+    buttonNamed(f, 'Continue')!.click();
+    await settle(f);
+    expect(choices(f, 0)[1].input.checked).toBe(true);
+    expect(ready(f)).toBe('Nothing to add yet. Pick a card for a line below.');
+  });
+
+  it('IMP-072: while the commit runs a pick change does nothing', async () => {
+    let release!: () => void;
+    const commit = vi.fn<ImportCommitter['commit']>(() => new Promise((r) => (release = () => r({ status: 'written' }))));
+    const { f } = open(commit);
+    await continueWith(f, '3 Lightnig Rush');
+    await choose(f, 0, 'Lightning Rush');
+    buttonNamed(f, 'Add cards')!.click();
+    await settle(f);
+    await choose(f, 0, 'Leave it out');
+    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    release();
+    await settle(f);
+  });
+});
+
 describe('ImportDialog Deck Import focus (H-450, critique H-341 finding 2)', () => {
   const catalog = makeCatalog([{ name: 'Gust', category: 'spell' }]);
   function deckDialog() {
@@ -450,7 +624,7 @@ describe('ImportDialog Deck Import Save state (H-451, critique H-341 finding 3)'
 });
 
 describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16)', () => {
-  it('H-453 / DECK-001: the Import deck dialog gets the full-screen phone panel and a 720px (45rem) width', () => {
+  it('H-453 / DECK-001 / OWN-163: the Import deck dialog gets the tall phone sheet panel and a 720px (45rem) width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -466,7 +640,7 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(el(f).classList).toContain('deck-dialog');
   });
 
-  it('H-453 / H-773 COLL-094: Add to your collection gets the full-screen phone panel but keeps its own width', () => {
+  it('H-453 / H-773 COLL-094 / RJ 2026-12-10: Add to your collection adds no import panel and keeps its own width', () => {
     const ref = deckRef();
     TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -477,9 +651,25 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     });
     const f = TestBed.createComponent(ImportDialog);
     f.detectChanges();
-    expect(ref.addPanelClass).toHaveBeenCalledWith('import-deck-panel');
+    // RJ 2026-12-10: the phone sheet every form dialog is (TALL_SHEET_PANEL from its opener), not the import panel.
+    expect(ref.addPanelClass).not.toHaveBeenCalled();
     expect(ref.updateSize).not.toHaveBeenCalled();
     expect(el(f).classList).not.toContain('deck-dialog');
+  });
+
+  it('RJ 2026-12-10: Add to your collection has no Upload file, says "Paste the cards you own.", and labels its box above it', () => {
+    const f = setup();
+    expect(el(f).querySelector('input[type="file"]')).toBeNull();
+    expect([...el(f).querySelectorAll('button')].some((b) => b.textContent?.includes('Upload file'))).toBe(false);
+    expect(el(f).querySelector('.lede')!.textContent!.trim()).toBe('Paste the cards you own.');
+    const label = el(f).querySelector<HTMLLabelElement>('label.field-label')!;
+    expect([label.textContent!.trim(), label.htmlFor]).toEqual(['Card list', textarea(f).id]);
+    expect(textarea(f).getAttribute('aria-describedby')).toBe('import-format-hint');
+  });
+
+  it('Import deck keeps Upload file', () => {
+    const f = setup('deck');
+    expect(el(f).querySelector('input[type="file"]')).not.toBeNull();
   });
 });
 
@@ -612,5 +802,135 @@ describe('ImportDialog Deck Import Back keeps answers (H-480, DECK-100…102)', 
     const { f } = deckDialog();
     await continueWith(f, LIST.join('\n'));
     expect(el(f).querySelectorAll('.question.open mat-select.pick-zone')).toHaveLength(1);
+  });
+});
+
+describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-013; H-1149)', () => {
+  const README =
+    'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE';
+  const line = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const change = (f: Fixture) => el(f).querySelector<HTMLButtonElement>('.format-change');
+  const items = () => [...document.querySelectorAll<HTMLElement>('.format-menu [role="menuitemradio"]')];
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
+
+  for (const kind of ['collection', 'deck'] as const) {
+    it(`AC 22 (${kind}): no line with an empty box; the AC 16 code reads "Read as Deck code: the input is a deck code (version 2)." with Change; the menu lists Plain text, Section list, Deck code (Deck code marked); Plain text re-reads at once (MISSING_QUANTITY) and focus returns to Change`, async () => {
+      const f = setup(kind);
+      expect(el(f).querySelector('.format-line')).toBeNull();
+      type(f, README, 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Deck code: the input is a deck code (version 2).');
+      const btn = change(f)!;
+      expect(btn.textContent!.trim()).toBe('Change');
+      expect(btn.getAttribute('aria-label')).toBe('Change format');
+      expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+      // IMP-012: not an alert, announced politely.
+      expect(el(f).querySelector('.format-text')!.getAttribute('aria-live')).toBe('polite');
+      expect(el(f).querySelector('.format-line [role="alert"]')).toBeNull();
+
+      btn.focus();
+      btn.click();
+      f.detectChanges();
+      await settle(f);
+      expect(items().map((i) => i.textContent!.trim())).toEqual(['Plain text', 'Section list', 'Deck code']);
+      expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+
+      items()[0].click();
+      f.detectChanges();
+      await settle(f);
+      expect(line(f)).toBe('Read as Plain text: you chose Plain text.');
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+      expect(document.activeElement).toBe(change(f));
+    });
+
+    it(`AC 22 (${kind}): "3 Gust / Main Deck:" reads "Read as Section list: found section label Main Deck on line 2."; "3 Gust" reads "Read as Plain text: no section labels found."; OGN-265-1 is plain text`, () => {
+      const f = setup(kind);
+      type(f, '3 Gust\nMain Deck:');
+      expect(line(f)).toBe('Read as Section list: found section label Main Deck on line 2.');
+      type(f, '3 Gust', 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      type(f, 'OGN-265-1', 'insertFromPaste', true);
+      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+    });
+  }
+
+  it('IMP-013: the choice stays while the text is edited and goes when the box is cleared', async () => {
+    const f = setup('deck');
+    type(f, '3 Gust');
+    change(f)!.click();
+    f.detectChanges();
+    await settle(f);
+    items()[1].click(); // Section list
+    f.detectChanges();
+    await settle(f);
+    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    type(f, '3 Gust\n2 Hextech Ray');
+    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    type(f, '', 'deleteContentBackward', true);
+    expect(el(f).querySelector('.format-line')).toBeNull();
+    type(f, '3 Gust');
+    expect(line(f)).toBe('Read as Plain text: no section labels found.');
+  });
+
+  it('IMP-012: an uploaded CSV reads "Read as CSV or Excel rows: uploaded file <name>."; a new file clears a chosen format', async () => {
+    const f = setup('deck');
+    type(f, '3 Gust');
+    change(f)!.click();
+    f.detectChanges();
+    await settle(f);
+    items()[2].click(); // Deck code
+    f.detectChanges();
+    await settle(f);
+    expect(line(f)).toBe('Read as Deck code: you chose Deck code.');
+    await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
+    expect(line(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+  });
+});
+
+describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP-062; H-1163, H-1164)', () => {
+  const formatText = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const HINT = 'One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional: "3 Lightning Rush VEN 156/166".';
+  /** Invented shape-A rows (AC 66 form), not a real export. */
+  const SHAPE_A = 'Variant Number,Card Name,Foil,Quantity\nOGN-169,Gust,false,3\n';
+
+  for (const kind of ['collection', 'deck'] as const) {
+    it(`AC 72 (${kind}): the hint under the text box names the live printing "3 Lightning Rush VEN 156/166"`, () => {
+      const f = setup(kind);
+      const hintEl = el(f).querySelector('#import-format-hint')!;
+      expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
+    });
+
+    it(`H-1166 / AC 72 (${kind}): the text box's aria-describedby lists each id once: exactly "import-format-hint"`, () => {
+      const f = setup(kind);
+      const ids = textarea(f).getAttribute('aria-describedby')!.trim().split(/\s+/);
+      expect(ids).toEqual(['import-format-hint']);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+  }
+
+  it('AC 66 (collection, Add menu Import): a shape-A file fills the text box and the format line reads "…uploaded file <name>, read by its column names."', async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', file: new File([SHAPE_A], 'exportA.csv') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    await settle(f);
+    expect(textarea(f).value).toBe('3 Gust OGN-169');
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
+  });
+
+  it('AC 66 (deck, Upload file): the same shape-A file reads by its column names; a positional file does not', async () => {
+    const f = setup('deck');
+    await pick(f, new File([SHAPE_A], 'exportA.csv'));
+    expect(textarea(f).value).toBe('3 Gust OGN-169');
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
+    await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
+    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
   });
 });

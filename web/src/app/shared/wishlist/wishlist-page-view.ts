@@ -5,6 +5,7 @@
  */
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import type { CardPlaces, PlaceRef } from '../../core/copies/types';
+import { variantChipKey } from '../deck/variant-chip';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { Folder, UserDeck } from '../storage/records';
 import { makePrintingComparator } from '../collection/printing-sort';
@@ -22,14 +23,19 @@ export const WISH_PAGE_TEXT = {
   emptyHeading: 'Your wishlist is empty',
   emptyMessage: "Add cards you're looking for, or add a deck's missing cards from the deck page.",
   noMatch: 'No wishlist cards match these filters.',
+  clearSearch: 'Clear search',
   hint: 'Select a card to see its details.',
   skip: 'Skip to card details',
   anyHelp: 'Any printing counts.',
   ownNone: "You don't own any yet",
   remove: 'Remove from wishlist',
   gone: 'Card no longer in the card data',
-  searchLabel: 'Search by name',
 } as const;
+
+/** WISH-081 (b): the text-only no-match line, "No wishlist cards match “<text>”." (text trimmed). */
+export function wishNoMatchText(text: string): string {
+  return `No wishlist cards match “${text.trim()}”.`;
+}
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))
 
@@ -42,9 +48,18 @@ export function wishCountLine(views: readonly WishlistEntryView[]): string {
 
 // ---------------------------------------------------------------- tile (WISH-005)
 
+/**
+ * WISH-005 (v0.2.5, H-1400): the tile's printing text is the printing label without the variant word when the variant is
+ * alt-art or overnumbered (the ribbon, COLL-135, shows "AA" / "ON" instead): "OGN-010 Alt art" becomes "OGN-010".
+ * Every other kind keeps its label.
+ */
+export function tilePrintingText(v: WishlistEntryView): string {
+  return variantChipKey(v.variantRecordTypes, v.variantKind) ? v.printingLabel.split(' ')[0] : v.printingLabel;
+}
+
 /** "Want 2", or "Want 2 · OGN-012a Showcase" for a specific entry. */
 export function wantLine(v: WishlistEntryView): string {
-  return v.entry.anyPrinting ? `Want ${n(v.entry.want)}` : `Want ${n(v.entry.want)} · ${v.printingLabel}`;
+  return v.entry.anyPrinting ? `Want ${n(v.entry.want)}` : `Want ${n(v.entry.want)} · ${tilePrintingText(v)}`;
 }
 
 /** The shown name: the card name, or the WISH-082 (b) placeholder. */
@@ -127,7 +142,9 @@ export function wishlistSearchItems(views: readonly WishlistEntryView[], catalog
     const card = catalog.cards[v.entry.cardKey];
     if (!card) continue;
     const p = catalog.printings[v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId];
-    out.push({ id: v.entry.id, card, printings: p ? [p] : [] });
+    // SEARCH-015 (f): an Any entry is the card, so a number query checks every printing of it.
+    const all = v.entry.anyPrinting ? card.printingIds.map((id) => catalog.printings[id]).filter((x): x is Printing => !!x) : undefined;
+    out.push({ id: v.entry.id, card, printings: p ? [p] : [], ...(all && { numberPrintings: all }) });
   }
   return out;
 }

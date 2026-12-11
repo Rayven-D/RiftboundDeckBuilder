@@ -1,0 +1,31 @@
+name: Functions build and test
+
+# H-836: build and test functions/ (and shared/) on every PR into dev and every push to dev.
+# This workflow never deploys. Production deploy stays hosting-only; RJ deploys functions himself.
+on:
+  pull_request:
+    branches: [dev]
+    paths: ['functions/**', 'shared/**', 'firebase.json', '.github/workflows/functions-ci.yml']
+  push:
+    branches: [dev]
+    paths: ['functions/**', 'shared/**', 'firebase.json']
+
+jobs:
+  functions:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --prefix functions
+      - run: npm install -g firebase-tools
+      - run: npm run test:functions --prefix functions

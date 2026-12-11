@@ -12,7 +12,7 @@ export function emptySyncLog(): StoredSyncLog {
     schemaVersion: 1,
     uid: null,
     sessionExpected: false,
-    recordUpdatedAt: { collection: null, tags: null, locks: null, folders: null, wishlist: null },
+    recordUpdatedAt: { collection: null, tags: null, locks: null, folders: null, wishlist: null, sharing: null },
     knownDecks: {},
     rejected: [],
     cursors: { state: null, decks: null },
@@ -27,8 +27,9 @@ export function emptySyncLog(): StoredSyncLog {
     placements: {},
     copiesMigratedSynced: false,
     wishlist: {},
+    sharing: {},
     deckTombstones: {},
-    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [], folders: [], placements: [], wishlist: [] },
+    pending: { account: false, cards: [], tags: [], assignments: [], locks: [], decks: [], folders: [], placements: [], wishlist: [], sharing: [] },
     cloudDocs: [],
     deckCreated: {},
     lastBuild: null,
@@ -43,7 +44,8 @@ export type FullSyncLog = StoredSyncLog & {
   folders: NonNullable<StoredSyncLog['folders']>;
   placements: NonNullable<StoredSyncLog['placements']>;
   wishlist: NonNullable<StoredSyncLog['wishlist']>;
-  pending: StoredSyncLog['pending'] & { folders: string[]; placements: string[]; wishlist: string[] };
+  sharing: NonNullable<StoredSyncLog['sharing']>;
+  pending: StoredSyncLog['pending'] & { folders: string[]; placements: string[]; wishlist: string[]; sharing: string[] };
 };
 
 /** Deep copy (the log is plain JSON). Pure functions never mutate their input log. Fills fields added since v0.22. */
@@ -57,6 +59,9 @@ export function cloneLog(log: StoredSyncLog): FullSyncLog {
   next.wishlist ??= {};
   next.pending.wishlist ??= [];
   next.recordUpdatedAt.wishlist ??= null;
+  next.sharing ??= {};
+  next.pending.sharing ??= [];
+  next.recordUpdatedAt.sharing ??= null;
   return next as FullSyncLog;
 }
 
@@ -84,8 +89,9 @@ export function fnv1a(s: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+/** SYNC-013 v0.31: `m` is hashed only when the card has marks, so a card without marks hashes as before (no re-push). */
 export const hashCard = (c: CollectionCard): string =>
-  fnv1a(canonicalJson({ q: c.quantity, p: c.byPrinting }));
+  fnv1a(canonicalJson(c.marks ? { q: c.quantity, p: c.byPrinting, m: c.marks } : { q: c.quantity, p: c.byPrinting }));
 export const hashTag = (t: Tag): string =>
   fnv1a(
     canonicalJson({ label: t.label, key: t.key, colour: t.colour, x: t.excludeFromDecks, c: Date.parse(t.createdAt) }),
@@ -109,7 +115,21 @@ export const hashWishlistEntry = (e: WishlistEntry): string =>
     }),
   );
 
-export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' | 'folders' | 'placements' | 'wishlist';
+/**
+ * SYNC-172 (H-833): the sync-log key of a hide setting, one log area for the three maps of `state/sharing`
+ * (`d:` deck id, `f:` folder id, `c:` cardKey; a cardKey may hold `:`, so only the first one splits).
+ */
+export type SharingKind = 'd' | 'f' | 'c';
+export const sharingLogKey = (kind: SharingKind, key: string): string => `${kind}:${key}`;
+export function parseSharingLogKey(k: string): { kind: SharingKind; key: string } | null {
+  const kind = k.slice(0, 1);
+  if (k.charAt(1) !== ':' || (kind !== 'd' && kind !== 'f' && kind !== 'c')) return null;
+  return { kind, key: k.slice(2) };
+}
+/** A hidden item's value hash: every live stamp is the same value (`h: true`); the change time is the stamp. */
+export const SHARING_HIDDEN_HASH = 'h';
+
+export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' | 'folders' | 'placements' | 'wishlist' | 'sharing';
 
 const pendingArray = (log: StoredSyncLog, list: PendingList): string[] => (log.pending[list] ??= []);
 
@@ -149,6 +169,7 @@ export function pendingCount(log: StoredSyncLog): number {
     (p.folders?.length ?? 0) +
     (p.placements?.length ?? 0) +
     (p.wishlist?.length ?? 0) +
+    (p.sharing?.length ?? 0) +
     (p.copiesMigrated ? 1 : 0)
   );
 }

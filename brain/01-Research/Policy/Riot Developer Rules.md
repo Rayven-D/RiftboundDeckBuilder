@@ -2,7 +2,7 @@
 tags: [research, policy]
 area: policy
 status: verified
-as_of: 2026-11-23
+as_of: 2026-12-08
 sources:
   - url: https://developer.riotgames.com/ (Developer Portal "Please Don't / Please Do" list, provided by RJ from his portal account)
     tier: official
@@ -30,8 +30,11 @@ in [[Card Data & Images]]. Where the two differ, follow the **stricter** one.
 | 9 | No alternatives to official skill ranking (MMR/ELO and similar) | Consistent with [[ADR-0003 Tournament Results Only]]. |
 | 10 | Don't compromise game integrity or create an unfair advantage | A deck builder is fine. |
 | 11 | Gray areas: ask in the project application as an App Note | We have questions to ask (H-011). |
+| 12 | **Rate limits** of RJ's key: **20 requests every 1 second** and **100 requests every 2 minutes** (RJ, 2026-12-08, chat, from his Developer Portal; which key type these belong to was not stated; a production key may have other limits, not checked) | The card ingest makes **one** request per run (`riftbound-content-v1` returns every set in one response, [[Riot Content API Live Shape]] L1), far inside both limits. Any retry waits and stops after a few tries; no loop may call the API faster than the limits. [[Card Data Model]] CARD-067. |
 
 Encouraged by Riot: using art assets from the game (not logos), and tools that help players evaluate and improve their own play.
+
+**Key type (RJ, 2026-12-10, chat, verbatim):** "They only give production key to riftbound api". The Riftbound API key RJ holds is therefore a production key (H-1175); the rate limits in row 12 are that key's.
 
 ## Conflicts / uncertainties
 - Monetization: the general rules say "don't charge money" while the Riftbound policy allows transformative paid content. We'll stay fully free, so this doesn't affect us.

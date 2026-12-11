@@ -13,7 +13,8 @@ import { MatMenu, MatMenuTrigger } from '@angular/material/menu';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { FriendsBadge } from '../friends/friends-badge';
 import { Subject } from 'rxjs';
 import { STORAGE_KEYS } from '../storage/local-stores';
 import { emptySyncLog } from '../../shared/sync/sync-log';
@@ -276,15 +277,15 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(tab.hasAttribute('aria-current')).toBe(false);
     });
 
-    it('AC 81 signed in as RJ Smith: only the letter avatar (40px class), no visible label, named "Account: RJ Smith"; it opens the same menu, aria-expanded and the open look while open, never aria-current', async () => {
+    it('SYNC-150 (g) v0.25 / AC 100 / AC 81 signed in as RJ Smith: the letter avatar in the icon slot and the username as the tab label, named "Account: RJ Smith"; it opens the same menu, aria-expanded and the open look while open, never aria-current', async () => {
       const { fixture } = setupShell(synced({ username: 'RJ Smith' }), 'RJ Smith');
       await show(fixture);
       const tab = tabOf(fixture)!;
       expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith');
-      expect(tab.querySelector('.tab-label')).toBeNull();
-      const avatar = tab.querySelector('.avatar.avatar--tab')!;
+      expect(text(tab.querySelector('.tab-label'))).toBe('RJ Smith');
+      const avatar = tab.querySelector('.tab-icon > .avatar.avatar--tab')!;
       expect(text(avatar)).toBe('R');
-      expect(avatar.getAttribute('aria-hidden')).toBe('true');
+      expect(avatar.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(tab.getAttribute('aria-haspopup')).toBe('menu');
       tab.click();
       await show(fixture);
@@ -296,12 +297,13 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(document.querySelectorAll('.mat-mdc-menu-content mat-divider')).toHaveLength(3);
     });
 
-    it('AC 81 no username: the circle shows the person icon and the name is "Account"', async () => {
+    it('SYNC-150 (g) v0.25 / AC 100 / AC 81 no username: the circle shows the person icon, the label and the name are "Account"', async () => {
       const { fixture } = setupShell(synced());
       await show(fixture);
       const tab = tabOf(fixture)!;
       expect(tab.getAttribute('aria-label')).toBe('Account');
       expect(tab.querySelector('.avatar--tab app-icon')).not.toBeNull();
+      expect(text(tab.querySelector('.tab-label'))).toBe('Account');
     });
 
     it('SYNC-150 (g) one account component for both triggers: SyncService.start() runs once and one menu exists', async () => {
@@ -316,7 +318,9 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(tabOf(fixture)!.getAttribute('aria-haspopup')).toBe('menu');
     });
 
-    it('SYNC-150 (g) on a phone width the menu opens upward (yPosition above), at 40rem and wider below', async () => {
+    // Redesign B round 4 (RJ 2026-12-04): from 40rem the control is at the foot of the sidebar, so the menu opens
+    // upward there too, from the trigger's left edge (xPosition after); on a phone it still ends at the right (before).
+    it('SYNC-150 (g) on a phone width the menu opens upward and ends on the right; at 40rem and wider upward from the left edge', async () => {
       const listeners: ((e: MediaQueryListEvent) => void)[] = [];
       let matches = true;
       vi.stubGlobal('matchMedia', (q: string) => ({
@@ -331,16 +335,123 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         const { fixture } = setupShell(synced({ username: 'RJ Smith' }), 'RJ Smith');
         await show(fixture);
         const menu = fixture.debugElement.query(By.directive(MatMenu)).injector.get(MatMenu);
-        expect(menu.yPosition).toBe('above');
+        expect([menu.yPosition, menu.xPosition]).toEqual(['above', 'before']);
         matches = false;
         listeners.forEach((l) => l({ matches: false } as MediaQueryListEvent));
         await show(fixture);
-        expect(menu.yPosition).toBe('below');
+        expect([menu.yPosition, menu.xPosition]).toEqual(['above', 'after']);
       } finally {
         vi.unstubAllGlobals();
       }
     });
   });
+
+  // ---- H-832 (SPEC-018 FRND-002 (b), FRND-003; SPEC-010 SYNC-151 v0.27) ----
+  describe('FRND-002 (b) / FRND-003 phone account tab and menu (H-832)', () => {
+    /** As the SYNC-150 (g) block's shell: the account menu plus the tab bar's account column. */
+    @Component({
+      imports: [AccountMenu, NgTemplateOutlet],
+      template: `<app-account-menu /><nav class="tab-bar"><ul><li class="tab-account">
+        @if (tab.template(); as t) { <ng-container [ngTemplateOutlet]="t" /> }
+      </li></ul></nav>`,
+    })
+    class PhoneShell {
+      readonly tab = inject(AccountTab);
+    }
+    function phoneWidth(matches: boolean) {
+      vi.stubGlobal('matchMedia', (q: string) => ({ media: q, matches, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    }
+    function setupPhone() {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
+      const auth = new FakeAuth();
+      auth.uid = 'uA';
+      localStorage.clear();
+      localStorage.setItem(STORAGE_KEYS.syncLog, JSON.stringify(synced({ username: 'RJ Smith' })));
+      TestBed.configureTestingModule({
+        imports: [PhoneShell],
+        providers: [
+          provideRouter([{ path: 'friends', children: [] }]),
+          { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+          { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        ],
+      });
+      return TestBed.createComponent(PhoneShell);
+    }
+    const tabIn = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.tab-account button.account-tab')!;
+    async function render(f: ComponentFixture<unknown>): Promise<void> {
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('FRND-002 (b) / SYNC-151 / AC 7 at 390: [status] / [Friends 3] / [Sync now] / [...] / [Sign out], exactly 4 dividers; the tab avatar carries 3 and is named "Account: RJ Smith, 3 waiting in Friends"', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      const badge = TestBed.inject(FriendsBadge);
+      badge.active.set(true);
+      badge.requests.set(2);
+      badge.trades.set(1);
+      await render(fixture);
+      const tab = tabIn(fixture);
+      expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith, 3 waiting in Friends');
+      expect(text(tab.querySelector('.tab-badge .attention-badge'))).toBe('3');
+      tab.click();
+      await render(fixture);
+      const content = document.querySelector('.mat-mdc-menu-content')!;
+      const items = Array.from(content.querySelectorAll('[mat-menu-item]'));
+      expect(items.map((i) => text(i.querySelector('.friends-label') ?? i))).toEqual([
+        'Friends',
+        'Sync now',
+        'Account Information',
+        'Privacy notice',
+        "What's new",
+        'Sign out',
+      ]);
+      const friends = items[0] as HTMLAnchorElement;
+      expect(friends.getAttribute('href')).toBe('/friends');
+      expect(text(friends.querySelector('.visually-hidden'))).toBe(', 3 waiting for you');
+      expect(text(friends.querySelector('.attention-badge'))).toBe('3');
+      expect(content.querySelectorAll('mat-divider')).toHaveLength(4);
+      // its own group: a divider right before and right after it
+      expect(friends.previousElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
+      expect(friends.nextElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
+    });
+
+    it('FRND-002 (b) / AC 7 at 1440 the account menu has no Friends item and 3 dividers', async () => {
+      phoneWidth(false);
+      const fixture = setupPhone();
+      await render(fixture);
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.account-trigger')!.click();
+      await render(fixture);
+      const content = document.querySelector('.mat-mdc-menu-content')!;
+      expect(content.querySelector('a[href="/friends"]')).toBeNull();
+      expect(content.querySelectorAll('mat-divider')).toHaveLength(3);
+    });
+
+    it('FRND-003 (c) with 0 waiting the tab name and avatar are unchanged (no badge element)', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      expect(tabIn(fixture).getAttribute('aria-label')).toBe('Account: RJ Smith');
+      expect(tabIn(fixture).querySelector('.attention-badge')).toBeNull();
+    });
+
+    it('FRND-002 (b) / AC 7 under /friends the account tab has the active look and aria-current="page"', async () => {
+      phoneWidth(true);
+      const fixture = setupPhone();
+      await render(fixture);
+      expect(tabIn(fixture).hasAttribute('aria-current')).toBe(false);
+      await TestBed.inject(Router).navigateByUrl('/friends');
+      await render(fixture);
+      expect(tabIn(fixture).getAttribute('aria-current')).toBe('page');
+      expect(tabIn(fixture).classList).toContain('open');
+    });
+  });
+  // ---- end H-832 ----
 
   describe('SYNC-151 / H-189 N3 the menu lines up with its button', () => {
     it('SYNC-151 menuEdgeCorrection: a small leftward gap (the 15 px scrollbar gutter) is closed; none, rightward or large gaps are left', () => {
@@ -384,7 +495,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-152 Account Information (AC 73)', () => {
-    it('AC 73 the dialog: title, the username row with Change (named "Change username"), the hint, a separated Delete account and data with its line, Close; no route', async () => {
+    it('AC 73 / AC 110 / SYNC-169 / SYNC-152 the dialog: title, the username row with Change (named "Change username"), the hint, a separated Delete account and data with its line, Close; no route', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -396,7 +507,9 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(text(d)).toContain('RJ Smith');
       const change = buttonIn(d, 'Change')!;
       expect(change.getAttribute('aria-label')).toBe('Change username');
-      expect(text(d)).toContain('Shown at the top right. Only you can see it.');
+      // AC 110 / SYNC-152 v0.27: the hint is "Your friends see this name." and nothing says "Only you can see it."
+      expect(text(d)).toContain('Your friends see this name.');
+      expect(text(d)).not.toContain('Only you can see it.');
       expect(d.querySelector('hr')).not.toBeNull();
       const del = buttonIn(d, 'Delete account and data')!;
       expect(del.classList).toContain('danger');
@@ -407,7 +520,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(buttonIn(d, 'Sign out')).toBeUndefined(); // Sign out is in the menu
     });
 
-    it('AC 73 Change opens Change username on top; after Cancel focus is back on Change', async () => {
+    it('AC 73 / AC 110 / SYNC-169 / SYNC-155 Change opens Change username on top (hint "Your friends see this name."); after Cancel focus is back on Change', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -422,7 +535,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         await render(fixture);
         expect(text(top()!.querySelector('h2'))).toBe('Change username');
       });
-      expect(text(top())).toContain('Only you can see it.');
+      expect(text(top())).toContain('Your friends see this name.'); // AC 110 / SYNC-155 v0.27
+      expect(text(top())).not.toContain('Only you can see it.');
       const input = top()!.querySelector('input')!;
       await vi.waitFor(() => expect(document.activeElement).toBe(input));
       expect(input.value).toBe('RJ Smith');
@@ -466,7 +580,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(panes()).toHaveLength(1);
     });
 
-    it('AC 76 saving RJ Smith from Add username: one update, the header and the row update without a reload, focus back on the button, "Username saved." (6 s, polite)', async () => {
+    it('AC 76 / AC 104 saving RJ Smith from Add username: one claimUsername call, the header and the row update without a reload, focus back on the button, "Username saved." (6 s, polite)', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc());
       const auth = new FakeAuth();
@@ -489,7 +603,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       top()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
       await vi.waitFor(() => expect(panes()).toHaveLength(1));
       await render(fixture);
-      expect(db.writeLog).toEqual([['users/uA', 'update']]);
+      expect(db.writeLog).toEqual([]); // the callable writes, not the client (SYNC-168, SYNC-171)
+      expect(db.get('usernames/rj smith')).toMatchObject({ uid: 'uA', name: 'RJ Smith' });
       expect(db.reads).toBe(0);
       expect(db.get('users/uA').username).toBe('RJ Smith');
       expect(trigger(fixture).getAttribute('aria-label')).toBe('Account: RJ Smith');
@@ -502,7 +617,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-154 the one-time prompt, AC 75', () => {
-    it('AC 75 a brand-new account: "Choose a username" with its line, an empty focused field, Not now and Save; Save waits for the first sync', async () => {
+    it('AC 75 / AC 110 / SYNC-169 / SYNC-154 a brand-new account: "Choose a username" with its line, an empty focused field, Not now and Save; Save waits for the first sync', async () => {
       const db = new FakeFirestore();
       const auth = new FakeAuth();
       auth.nextSignIn = 'uA';
@@ -511,9 +626,11 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await sync.signInWithGoogle();
       await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a username'));
       const d = top()!;
+      // AC 110 / SYNC-154 v0.27
       expect(text(d)).toContain(
-        "It's shown at the top right of every page. Only you can see it, and you can change it any time in Account Information.",
+        'Friends find you by this name, and it must be unique. You can change it any time in Account Information.',
       );
+      expect(text(d)).not.toContain('Only you can see it');
       const input = d.querySelector('input')!;
       expect(input.value).toBe('');
       expect(input.getAttribute('autocomplete')).toBe('nickname');
@@ -529,6 +646,51 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(db.get('users/uA').username).toBeUndefined();
       expect(text(trigger(fixture).querySelector('.name'))).toBe('Account');
       await vi.waitFor(() => expect(document.activeElement).toBe(trigger(fixture)));
+    });
+
+    it('AC 106 / SYNC-170 (g) a released name: "Choose a new username" with the old name quoted, an empty field, Not now and Save; Not now leaves Account', async () => {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ usernameReleased: 'rj smith' }));
+      const auth = new FakeAuth();
+      auth.nextSignIn = 'uA';
+      const { fixture, sync } = setup(db, auth, null);
+      await render(fixture);
+      await sync.signInWithGoogle();
+      await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a new username'));
+      const d = top()!;
+      expect(text(d)).toContain(
+        'Your username “rj smith” is no longer available. Usernames are now unique. Choose a new one so friends can find you.',
+      );
+      expect(d.querySelector('input')!.value).toBe('');
+      expect(buttonIn(d, 'Save')).toBeDefined();
+      await vi.waitFor(() => expect(sync.accountReady()).toBe(true));
+      buttonIn(top()!, 'Not now')!.click();
+      await vi.waitFor(() => expect(panes()).toHaveLength(0));
+      await render(fixture);
+      expect(text(trigger(fixture).querySelector('.name'))).toBe('Account');
+      expect(db.get('users/uA').usernameReleased).toBe('rj smith');
+    });
+
+    it('AC 106 / SYNC-170 (g) saving Bee from "Choose a new username" removes usernameReleased and shows the name', async () => {
+      const db = new FakeFirestore();
+      db.docs.set('users/uA', accountDoc({ usernameReleased: 'rj smith' }));
+      const auth = new FakeAuth();
+      auth.nextSignIn = 'uA';
+      const { fixture, sync } = setup(db, auth, null);
+      await render(fixture);
+      await sync.signInWithGoogle();
+      await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a new username'));
+      await vi.waitFor(() => expect(sync.accountReady()).toBe(true));
+      await render(fixture);
+      const input = top()!.querySelector('input')!;
+      input.value = 'Bee';
+      input.dispatchEvent(new Event('input'));
+      top()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.waitFor(() => expect(panes()).toHaveLength(0));
+      await render(fixture);
+      expect(db.get('users/uA').username).toBe('Bee');
+      expect('usernameReleased' in db.get('users/uA')).toBe(false);
+      expect(trigger(fixture).getAttribute('aria-label')).toBe('Account: Bee');
     });
 
     it('AC 75 an existing account signing in on a new device gets no prompt', async () => {
@@ -741,6 +903,30 @@ describe('UsernameDialog (SPEC-010 SYNC-153…155, AC 74, AC 75, AC 76)', () => 
     expect(t.closed).toEqual([]);
     expect(t.input().value).toBe('Kai');
     expect(text(t.el.querySelector('.error'))).toBe("Couldn't save your username. Check your connection and try again.");
+  });
+
+  it('AC 103 / SYNC-168 (f) name-taken: the dialog stays open with the value, "That username is taken. Try another." under the field, aria-invalid, focus in the field', async () => {
+    const t = open({ save: async () => 'name-taken' });
+    await t.fixture.whenStable();
+    await t.type('rj smith');
+    buttonIn(t.el, 'Save')!.focus();
+    await t.save();
+    expect(t.closed).toEqual([]);
+    expect(t.input().value).toBe('rj smith');
+    const err = t.el.querySelector('.error')!;
+    expect(text(err)).toBe('That username is taken. Try another.');
+    expect(err.querySelector('app-icon')).not.toBeNull();
+    expect(t.input().getAttribute('aria-invalid')).toBe('true');
+    expect(t.input().getAttribute('aria-describedby')).toContain(err.id);
+    expect(document.activeElement).toBe(t.input());
+  });
+
+  it('SYNC-155 v0.27 a case-only change (rj smith → RJ Smith) is not "unchanged": it is saved', async () => {
+    const t = open({ current: 'rj smith' });
+    await t.fixture.whenStable();
+    await t.type('RJ Smith');
+    await t.save();
+    expect(t.saved).toEqual(['RJ Smith']);
   });
 
   it('AC 76 offline: Save is aria-disabled with "You\'re offline." above the buttons; pressing it does nothing', async () => {

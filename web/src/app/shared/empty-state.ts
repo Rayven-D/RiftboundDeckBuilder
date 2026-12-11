@@ -38,10 +38,13 @@ export type EmptyStateMessageRole = 'status' | 'alert' | null;
       justify-items: center;
       gap: var(--space-2);
       padding: var(--space-7) var(--space-4);
-      border: 1px dashed var(--color-border);
-      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
       background: var(--color-surface);
       text-align: center;
+      /* Round 6 (RM-05): fades in only; the route rise already moves it (none under reduced motion: the global
+         block). The keyframes are the global fade-in (styles.scss). */
+      animation: fade-in var(--dur-med) var(--ease-enter) both;
     }
     /* Focused only from script (H-115 Try again); it is not a control. */
     .empty-state:focus {

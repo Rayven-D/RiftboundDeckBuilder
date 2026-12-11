@@ -118,7 +118,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test('H-723 phone 390: the location button opens the "Show" sheet; picking a place shows it', async ({ page, context }) => {
+test('H-723 / COLL-121 phone 390: the location switcher (the heading row) opens the "Show" sheet; picking a place shows it', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -126,14 +126,17 @@ test('H-723 phone 390: the location button opens the "Show" sheet; picking a pla
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
   await expect(rail(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Place: Master collection' }).click();
+  // Keyboard, not a click: the blocked sync's "Couldn't sync" notice sits over the heading row on phones.
+  await page.getByRole('button', { name: 'Location: Master collection' }).focus();
+  await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Show' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('phone-sheet.png') });
   await sheet.getByRole('link', { name: /^In decks, / }).click();
   await expect(page).toHaveURL(/in=decks/);
-  await expect(page.getByRole('heading', { level: 2, name: 'In decks', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Place: In decks' })).toBeVisible();
+  // COLL-121: on phones the switcher names the place (no separate place heading) and takes focus after the pick.
+  await expect(page.getByRole('button', { name: 'Location: In decks' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Location: In decks' })).toBeFocused();
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 

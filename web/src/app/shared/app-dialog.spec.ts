@@ -4,7 +4,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog, MatDialogClose, MatDialogTitle } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppDialog, DIALOG_SHEET_PANEL } from './app-dialog';
+import { AppDialog, DIALOG_SHEET_PANEL, TALL_SHEET_PANEL } from './app-dialog';
 import { CARD_DIALOG_PANEL, PHONE } from './card-sheet/card-sheet';
 import { resetDialogHistory } from './dialog-history';
 import { ImportDialog } from './import/import-dialog';
@@ -132,13 +132,23 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     );
   });
 
-  it('H-773 / COLL-094 / OWN-153: the collection import at 390px opens full screen, with no handle and no sheet', () => {
+  it('RJ 2026-12-10: Add to your collection at 390px is the tall phone sheet with a handle, like the other form dialogs', () => {
     useWidth(true);
-    dialog.open(ImportDialog, { data: { kind: 'collection' }, width: '40rem' });
+    dialog.open(ImportDialog, { data: { kind: 'collection' }, width: '40rem', panelClass: TALL_SHEET_PANEL });
+    TestBed.tick();
+    const p = pane()!;
+    expect(p.classList).not.toContain('import-deck-panel');
+    expect(p.classList).toContain(DIALOG_SHEET_PANEL);
+    expect(p.classList).toContain(TALL_SHEET_PANEL);
+    expect(document.querySelector('.dialog-sheet-handle')).not.toBeNull();
+  });
+
+  it('Import deck at 390px keeps its import panel, with no handle and no sheet', () => {
+    useWidth(true);
+    dialog.open(ImportDialog, { data: { kind: 'deck' }, width: '40rem' });
     TestBed.tick();
     const p = pane()!;
     expect(p.classList).toContain('import-deck-panel');
-    expect(p.classList).not.toContain(DIALOG_SHEET_PANEL);
     expect(document.querySelector('.dialog-sheet-handle')).toBeNull();
   });
 

@@ -1,9 +1,11 @@
 <section class="mini" [attr.aria-labelledby]="uid + '-h'">
   <div class="head">
     <h2 class="title" [id]="uid + '-h'">Deck stats</h2>
-    <button type="button" class="expand" aria-haspopup="dialog" [attr.aria-describedby]="uid + '-h'" (click)="expand.emit()">
-      <app-icon name="open_in_full" />Expand
-    </button>
+    @if (expandable()) {
+      <button type="button" class="expand" aria-haspopup="dialog" [attr.aria-describedby]="uid + '-h'" (click)="expand.emit()">
+        <app-icon name="open_in_full" />Expand
+      </button>
+    }
   </div>
   <p class="line">{{ summary() }}</p>
 

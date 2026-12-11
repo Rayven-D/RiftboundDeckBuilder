@@ -162,7 +162,7 @@ describe('SYNC-153 username rules (v0.15, AC 74)', () => {
     expect(usernameInitial(null)).toBe('');
   });
 
-  it('SYNC-154 / SYNC-155 strings', () => {
+  it('SYNC-154 / SYNC-155 / SYNC-169 strings', () => {
     expect(USERNAME_TEXT.saved).toBe('Username saved.');
     expect(USERNAME_TEXT.saveFailed).toBe("Couldn't save your username. Check your connection and try again.");
     expect(USERNAME_TEXT.preparing).toBe('Getting your account ready…');

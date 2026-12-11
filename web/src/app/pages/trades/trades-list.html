@@ -1,0 +1,121 @@
+<!-- SPEC-019 TRADE-111 (H-834). Layout: Brief H-830 §4.5, §9; strings: the spec. -->
+@if (trades.loadFailed() || historyLoaded() === false) {
+  <div class="load-failed" role="alert">
+    <p><app-icon name="warning" />{{ trades.loadFailed() ? text.loadFailed : text.historyFailed }}</p>
+    <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+  </div>
+}
+
+@if (filter(); as f) {
+  <!-- TRADE-111 v0.1.13 (H-1125): the tab filtered to one friend. -->
+  <div class="trades-filter">
+    <p class="filter-line">{{ text.showingWith(f.name) }}</p>
+    <a matButton="outlined" class="show-all" routerLink="/friends/trades">{{ text.showAll }}</a>
+  </div>
+}
+
+@if (loading()) {
+  <div class="panel skeleton-delayed" aria-hidden="true">
+    @for (n of [1, 2, 3]; track n) {
+      <div class="row skeleton-row">
+        <span class="avatar skeleton-block"></span>
+        <span class="skeleton-bars"><span class="skeleton-block bar"></span><span class="skeleton-block bar short"></span></span>
+      </div>
+    }
+  </div>
+} @else if (allEmpty() && filter(); as f) {
+  <p class="empty-line no-trades-with">{{ text.noTradesWith(f.name) }}</p>
+} @else if (allEmpty()) {
+  <app-empty-state [heading]="text.noTrades" [message]="text.noTradesLine" />
+} @else {
+  @if (waitingForYou().length) {
+    <section class="friends-section" aria-labelledby="trades-you-heading">
+      <h2 id="trades-you-heading" tabindex="-1">{{ text.groupWaitingForYou }}</h2>
+      <div class="panel">
+        <ul class="rows" data-list="trades-you">
+          @for (r of waitingForYou(); track r.id) {
+            <li class="row trade-row">
+              <ng-container *ngTemplateOutlet="who; context: { r }" />
+              <span class="actions">
+                <a matButton="filled" class="review" [routerLink]="['/friends', 'trades', r.id]" [attr.aria-label]="text.review + ' ' + r.name + '’s trade'">{{ text.review }}</a>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+
+  @if (waitingForFriends().length) {
+    <section class="friends-section" aria-labelledby="trades-friends-heading">
+      <h2 id="trades-friends-heading" tabindex="-1">{{ text.groupWaitingForFriends }}</h2>
+      <div class="panel">
+        <ul class="rows" data-list="trades-friends">
+          @for (r of waitingForFriends(); track r.id) {
+            <li class="row trade-row">
+              <ng-container *ngTemplateOutlet="who; context: { r }" />
+              <span class="actions">
+                <a class="button button--outlined view" [routerLink]="['/friends', 'trades', r.id]" [attr.aria-label]="text.view + ' the trade with ' + r.name">{{ text.view }}</a>
+                <button
+                  matButton
+                  type="button"
+                  class="cancel-trade"
+                  [disabled]="busy() !== null || !sync.online()" disabledInteractive
+                  [attr.aria-label]="text.cancelTrade + ' with ' + r.name"
+                  (click)="cancel(r)"
+                >
+                  {{ text.cancelTrade }}
+                </button>
+              </span>
+              @if (rowError()?.id === r.id) {
+                <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+
+  @if (history().length) {
+    <section class="friends-section" aria-labelledby="trades-history-heading">
+      <h2 id="trades-history-heading" tabindex="-1">{{ text.groupHistory }}</h2>
+      <div class="panel">
+        <ul class="rows" data-list="trades-history">
+          @for (r of history(); track r.id) {
+            <li class="row trade-row history-row">
+              <a class="row-link" [routerLink]="['/friends', 'trades', r.id]">
+                <ng-container *ngTemplateOutlet="who; context: { r }" />
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+      @if (hasOlder()) {
+        <button matButton="outlined" type="button" class="show-older" [attr.aria-busy]="loadingOlder() ? 'true' : null" (click)="loadHistory()">
+          {{ text.showOlder }}
+        </button>
+      }
+    </section>
+  }
+}
+
+<ng-template #who let-r="r">
+  <span class="avatar" aria-hidden="true">{{ r.initial }}</span>
+  <span class="who">
+    <span class="name"
+      >{{ r.name }}<span class="sep" aria-hidden="true"> · </span
+      >@if (r.status) {<span class="closed-status"><app-icon [name]="r.status.icon" />{{ r.status.text }}</span>} @else {<span class="round">{{ r.round }}</span>}<span
+        class="sep"
+        aria-hidden="true"
+      > · </span
+      ><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span
+    >
+    <span class="line summary"
+      >{{ r.summary }}
+      @if (r.oneSided) {
+        <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
+      }
+    </span>
+  </span>
+</ng-template>

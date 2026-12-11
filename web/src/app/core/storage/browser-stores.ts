@@ -10,6 +10,7 @@ import {
   TrackedFolderStore,
   TrackedTagStore,
   TrackedWishlistStore,
+  TrackedSharingStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
 import { KeyValueBackend } from './kv-backend';
@@ -22,6 +23,7 @@ import {
   LocalTagStore,
   LocalViewStateStore,
   LocalWishlistStore,
+  LocalSharingStore,
   STORAGE_KEYS,
   clearLocalData,
 } from './local-stores';
@@ -61,6 +63,8 @@ export interface BrowserStores {
   folders: TrackedFolderStore;
   /** SPEC-016 / SYNC-021: the wishlist (`state/wishlist`). */
   wishlist: TrackedWishlistStore;
+  /** SPEC-018 FRND-040 / SYNC-172 (H-833): the hide settings (`state/sharing`). */
+  sharing: TrackedSharingStore;
   printingCodes: LocalPrintingCodeStore;
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
@@ -119,6 +123,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
   const rawLocks = new LocalDeckLockStore(backend, deckCardKeys);
   const rawFolders = new LocalFolderStore(backend);
   const rawWishlist = new LocalWishlistStore(backend);
+  const rawSharing = new LocalSharingStore(backend);
   const ctx: TrackingContext = { log, queue, now: opts.now, changed: opts.changed, readOnly: opts.readOnly };
 
   return {
@@ -128,6 +133,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     locks: new TrackedDeckLockStore(rawLocks, ctx, deckCardKeys),
     folders: new TrackedFolderStore(rawFolders, ctx),
     wishlist: new TrackedWishlistStore(rawWishlist, ctx),
+    sharing: new TrackedSharingStore(rawSharing, ctx),
     printingCodes: new LocalPrintingCodeStore(backend),
     viewState,
     log,
@@ -138,6 +144,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       locks: rawLocks,
       folders: rawFolders,
       wishlist: rawWishlist,
+      sharing: rawSharing,
       decks: rawDecks,
       clearAll: async () => clearLocalData(backend),
     },

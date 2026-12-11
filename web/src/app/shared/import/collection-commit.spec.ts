@@ -2,6 +2,7 @@ import { makeCatalog, makeCollection } from '../../core/decks/engine-fixtures';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import {
   addToCollection,
+  applyPicks,
   changedSinceCommit,
   commitNotice,
   nextUpdatedAt,
@@ -41,7 +42,7 @@ function codedCatalog(): CollectionCatalogView {
 const resolve = (text: string, catalog = codedCatalog()) => resolveCollectionImport(parseCardText(text), catalog);
 
 describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
-  it('IMP-025 / IMP-047: exact names resolve and merge by cardKey; other names are left out (IMP-027)', () => {
+  it('IMP-025 / IMP-047 / IMP-027: exact names resolve and merge by cardKey; a near-miss name waits for a pick', () => {
     const r = resolve('3 Lightning Rush\n2 Gust\n1 lightning rush\n2 Lightnin Rush');
     expect(r.cards).toEqual({
       'lightning rush': { quantity: 4, byPrinting: {} },
@@ -49,7 +50,8 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
     });
     expect(r.copies).toBe(6);
     expect(r.cardCount).toBe(2);
-    expect(r.leftOut).toEqual([{ line: 4, message: 'No card named "Lightnin Rush" in the card data.' }]);
+    expect(r.leftOut).toEqual([]);
+    expect(r.toPick.map((l) => [l.line, l.code, l.suggestions[0].displayName])).toEqual([[4, 'FUZZY_MATCH', 'Lightning Rush']]);
   });
 
   it('IMP-048 / IMP-067: a printing code resolves to its card and keeps the per-printing count', () => {
@@ -64,15 +66,23 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
     });
   });
 
+  it('IMP-067 (hypothetical ids; AC 32 on F1: collection-import-f1.spec.ts): VARIANT_UNMAPPED, a suffix not in the card data uses the base printing, counts, and adds a note', () => {
+    const r = resolve('1 RAD-001z Lightning Rush\n1 RAD-001a');
+    expect(r.cards['lightning rush']).toEqual({ quantity: 2, byPrinting: { 'rad-001': 1, 'rad-001a': 1 } });
+    expect(r.notes).toEqual([{ line: 1, message: "RAD-001z isn't in the card data, so the closest printing was used.", code: 'VARIANT_UNMAPPED' }]);
+    expect(r.leftOut).toEqual([]);
+    expect(r.toPick).toEqual([]);
+  });
+
   it('IMP-068 (b) / (c): code and name disagree', () => {
     // (b) the name is another card exactly: needs the user's pick, not counted
     const b = resolve('1 Gust RAD 001');
     expect(b.cardCount).toBe(0);
-    expect(b.leftOut[0].message).toBe('RAD 001 is Lightning Rush, but the line says Gust.');
+    expect(b.toPick[0].message).toBe('RAD 001 is Lightning Rush, but the line says Gust. Pick one.');
     // (c) the name matches nothing exactly: the code's card, with a note
     const c = resolve('1 Kenen RAD 002');
     expect(c.cards['gust']).toEqual({ quantity: 1, byPrinting: { 'rad-002': 1 } });
-    expect(c.notes[0].message).toBe('RAD 002 is Gust, so that card was used.');
+    expect(c.notes[0].message).toBe(`RAD 002 is Gust; "Kenen" isn't a card name, so the code was used.`);
   });
 
   it('IMP-069: a code not in the card data uses the name (a), or leaves a code-only line out (b)', () => {
@@ -99,10 +109,22 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
       expect(r.leftOut).toEqual([]);
     });
 
-    it('CARD-034 / IMP-025: Pit with A Pit and The Pit in the catalog is ambiguous and not counted', () => {
+    it('CARD-034 / IMP-025 / H-421: Pit with A Pit and The Pit is AMBIGUOUS_NAME, not counted until one is picked', () => {
       const r = resolve('2 Pit\n1 The Pit', articles());
       expect(r.cards).toEqual({ 'the pit': { quantity: 1, byPrinting: {} } });
-      expect(r.leftOut).toEqual([{ line: 1, message: '"Pit" matches more than one card: A Pit, The Pit.' }]);
+      expect(r.leftOut).toEqual([]);
+      expect(r.toPick).toEqual([
+        expect.objectContaining({ line: 1, code: 'AMBIGUOUS_NAME', message: '"Pit" matches more than one card. Pick one.' }),
+      ]);
+      expect(r.toPick[0].suggestions.map((x) => [x.displayName, x.preselected])).toEqual([
+        ['A Pit', false],
+        ['The Pit', false],
+      ]);
+      // H-421 / IMP-025: picking one card imports the line.
+      expect(applyPicks(r, new Map([[0, 'a pit']])).cards).toEqual({
+        'a pit': { quantity: 2, byPrinting: {} },
+        'the pit': { quantity: 1, byPrinting: {} },
+      });
     });
 
     it('CARD-034: an exact name wins over the article rule (Echo with The Echo and Echo)', () => {
@@ -116,14 +138,16 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
     it('CARD-034: a bare "The" is not a card name', () => {
       const r = resolve('1 The', articles());
       expect(r.cardCount).toBe(0);
-      expect(r.leftOut).toEqual([{ line: 1, message: 'No card named "The" in the card data.' }]);
+      expect(r.leftOut).toEqual([{ line: 1, message: 'No card named "The" in the card data.', code: 'UNKNOWN_CARD' }]);
     });
 
     it('CARD-034 / IMP-069 (a): an unknown code falls back to the name through the article rule', () => {
       const r = resolve('1 Dreaming Tree RAD 999\n1 Pit RAD 998', articles());
       expect(r.cards).toEqual({ 'the dreaming tree': { quantity: 1, byPrinting: {} } });
-      expect(r.notes).toEqual([{ line: 1, message: "RAD 999 isn't in the card data, so the card name was used." }]);
-      expect(r.leftOut).toEqual([{ line: 2, message: '"Pit" matches more than one card: A Pit, The Pit.' }]);
+      expect(r.notes).toEqual([{ line: 1, message: "RAD 999 isn't in the card data, so the card name was used.", code: 'UNKNOWN_PRINTING' }]);
+      expect(r.toPick.map((l) => [l.line, l.message])).toEqual([
+        [2, `RAD 998 isn't in the card data, so the card name was used. "Pit" matches more than one card. Pick one.`],
+      ]);
     });
   });
 

@@ -8,6 +8,8 @@
  *
  * Pure types and small guards only: no Angular, no storage access.
  */
+import type { CopyMarks } from '@shared/marks';
+import type { SharingMaps } from '@shared/sharing';
 
 export type CardKey = string;
 export type PrintingId = string;
@@ -21,6 +23,11 @@ export type IsoDateTime = string;
 export interface CollectionCard {
   quantity: number;
   byPrinting: Record<PrintingId, number>;
+  /**
+   * SPEC-003 0.28 IMP-083 (b), (c): foil and promo marks per copy key (`printingId` or `u`); absent = every copy unmarked.
+   * Never displayed (RJ: "Not display for it yet"); `schemaVersion` stays 1 and nothing is migrated.
+   */
+  marks?: CopyMarks;
 }
 
 export interface StoredCollection {
@@ -318,6 +325,23 @@ export interface StoredWishlist {
 export interface WishlistStore {
   load(): Promise<StoredWishlist | null>;
   save(w: StoredWishlist): Promise<void>;
+}
+
+// ---- SPEC-018 (Friends and Visibility, FRND-040…047; SPEC-010 SYNC-172), H-833 ----
+/**
+ * FRND-040: the local copy of `state/sharing`. The maps hold only hidden items (`h: true`); "shown again" is a
+ * tombstone in the sync log (`{ h: false, t }` in the cloud), so an item missing here is visible (FRND-041). The
+ * helpers in `@shared/sharing` (`isDeckHidden`, `isCardHidden`, …) read this record and the cloud document alike.
+ */
+export interface StoredSharing extends SharingMaps {
+  schemaVersion: 1;
+  updatedAt: IsoDateTime;
+}
+
+/** SYNC-172: the store interface (as SYNC-130). A newer or damaged record throws on load and is never overwritten. */
+export interface SharingStore {
+  load(): Promise<StoredSharing | null>;
+  save(s: StoredSharing): Promise<void>;
 }
 
 /** COPY-057: one lock per locked deck. */

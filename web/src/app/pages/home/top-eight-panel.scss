@@ -153,6 +153,13 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--space-4);
+    // Redesign B round 6 (RP-08): no scrollbar (it scrolls by touch, wheel and keyboard); a classic desktop scrollbar
+    // drew arrows under the cards.
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .entry {

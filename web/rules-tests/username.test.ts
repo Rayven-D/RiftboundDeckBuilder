@@ -1,11 +1,12 @@
 /**
- * SPEC-010 v0.14 / v0.15 SYNC-155 / SYNC-156 (H-176, H-207): `FirestoreRemoteStore.setUsername()` and the username in
- * `getAccount()`, against the Firestore emulator with the real rules (`npm run test:rules`). AC 22, AC 74, AC 76.
+ * SPEC-010 SYNC-156 / SYNC-168 / SYNC-170 (H-176, H-207; v0.27 H-831): the username in `getAccount()` and the
+ * `claimUsername` path of `FirestoreRemoteStore.setUsername()`, against the Firestore emulator with the real rules
+ * (`npm run test:rules`). The callable itself is tested in functions/test/claim-username.test.ts.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { RulesTestEnvironment, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Firestore, Timestamp, doc, getDoc, setDoc } from 'firebase/firestore';
+import { Firestore, Timestamp, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FirestoreRemoteStore } from '../src/app/core/sync/adapters/firebase-adapters';
 import { checkUsername } from '../src/app/shared/account/username';
@@ -45,34 +46,38 @@ beforeEach(async () => {
   });
 });
 
-describe('SYNC-155 / SYNC-156 FirestoreRemoteStore.setUsername against the emulator', () => {
-  it('AC 76 one update() of users/uA sets username, updatedAt and syncedAt (server time), keeps createdAt; getAccount reads it', async () => {
+describe('SYNC-156 / SYNC-168 / SYNC-170 FirestoreRemoteStore username against the emulator (v0.27, H-831)', () => {
+  it('SYNC-156 / SYNC-170 (g) getAccount reads username and usernameReleased', async () => {
     const remote = new FirestoreRemoteStore(db('uA'));
-    expect((await remote.getAccount('uA'))?.username).toBeUndefined();
-    expect(await remote.setUsername('uA', 'RJ Smith')).toBe('ok');
-    const d = await stored();
-    expect(d?.['username']).toBe('RJ Smith');
-    expect((d?.['createdAt'] as Timestamp).isEqual(T)).toBe(true);
-    expect((d?.['syncedAt'] as Timestamp).toMillis()).toBeGreaterThan(T.toMillis());
-    expect(Object.keys(d ?? {}).sort()).toEqual(['createdAt', 'lastClientVersion', 'schemaVersion', 'syncedAt', 'updatedAt', 'username']);
-    expect((await remote.getAccount('uA'))?.username).toBe('RJ Smith');
+    const acct = await remote.getAccount('uA');
+    expect(acct?.username).toBeUndefined();
+    expect(acct?.usernameReleased).toBeUndefined();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore() as unknown as Firestore, 'users/uA'), { usernameReleased: 'rj smith' });
+    });
+    expect((await remote.getAccount('uA'))?.usernameReleased).toBe('rj smith');
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore() as unknown as Firestore, 'users/uA'), { username: 'Bee', usernameReleased: deleteField() });
+    });
+    const after = await remote.getAccount('uA');
+    expect(after?.username).toBe('Bee');
+    expect(after?.usernameReleased).toBeUndefined();
   });
 
-  it('AC 22 / AC 74 / AC 76 the widest name the client accepts (20 × U+1D400) is written: no permission-denied', async () => {
+  it('SYNC-168 / SYNC-171 setUsername no longer writes the account document from the client: it goes through claimUsername', async () => {
+    const calls: string[] = [];
+    const remote = new FirestoreRemoteStore(db('uA'), async (u) => (calls.push(u), 'ok'));
+    expect(await remote.setUsername('uA', 'RJ Smith')).toBe('ok');
+    expect(calls).toEqual(['RJ Smith']);
+    expect((await stored())?.['username']).toBeUndefined(); // the fake claim wrote nothing; the client never does
+  });
+
+  it('SYNC-171 (f) the v0.26 client write path is now denied by the rules (even the widest valid name)', async () => {
     const name = BOLD_A.repeat(20);
     expect(checkUsername(name).ok).toBe(true);
-    expect(await new FirestoreRemoteStore(db('uA')).setUsername('uA', name)).toBe('ok');
-    expect((await stored())?.['username']).toBe(name);
-  });
-
-  it('SYNC-155 a missing account document is not recreated (update, never set): not-found', async () => {
-    await env.clearFirestore();
-    expect(await new FirestoreRemoteStore(db('uA')).setUsername('uA', 'RJ Smith')).not.toBe('ok');
-    expect(await stored()).toBeUndefined();
-  });
-
-  it('SYNC-110 another user cannot set uA’s username: permission-denied', async () => {
-    expect(await new FirestoreRemoteStore(db('uB')).setUsername('uA', 'Mallory')).toBe('permission-denied');
+    await expect(
+      updateDoc(doc(db('uA'), 'users/uA'), { username: name, updatedAt: T, syncedAt: serverTimestamp() }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
     expect((await stored())?.['username']).toBeUndefined();
   });
 });

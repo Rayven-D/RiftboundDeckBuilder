@@ -1,0 +1,134 @@
+<!-- SPEC-018 FRND-025, FRND-058, FRND-067, FRND-069 (H-860). Layout: Brief H-830 §5.1, §5.6; strings: the spec. -->
+<header class="page-header friend-header">
+  <app-back-link to="/friends" [label]="friendsText.title" />
+  <div class="page-title-row">
+    <h1>
+      <span class="avatar" aria-hidden="true">{{ initial() }}</span>
+      <span class="friend-name">{{ name() }}</span>
+    </h1>
+    @if (gate.open() && hasUsername() && state().error !== 'not-friends') {
+      <div class="page-actions">
+        <!-- FRND-025: Trade (SPEC-019, H-834); brief §7.8 (3) opens an empty new trade with this friend. -->
+        <a
+          matButton="filled"
+          class="trade"
+          [routerLink]="sync.online() ? tradeNew : null"
+          [queryParams]="tradeQuery()"
+          [attr.aria-label]="text.tradeWith(name())"
+          [attr.aria-disabled]="sync.online() ? null : 'true'"
+          [attr.title]="sync.online() ? null : text.offline"
+          ><app-icon matButtonIcon name="swap_horiz" /><span class="trade-label">{{ text.tradeWith(name()) }}</span></a
+        >
+        <button matIconButton type="button" class="more" [matMenuTriggerFor]="moreMenu" [attr.aria-label]="text.more(name())">
+          <app-icon name="more_vert" />
+        </button>
+        <mat-menu #moreMenu="matMenu" xPosition="before">
+          <button mat-menu-item type="button" (click)="refresh()">
+            <app-icon name="refresh" class="menu-icon" />{{ text.refresh }}
+          </button>
+          <button mat-menu-item type="button" class="danger" (click)="remove()">{{ text.removeFriend }}</button>
+        </mat-menu>
+      </div>
+    }
+  </div>
+  @if (gate.open() && hasUsername()) {
+    <p class="page-lede friend-lede">
+      <span class="read-only"><app-icon name="visibility" />{{ text.readOnly }}</span>
+      @if (asOf(); as at) {
+        <span class="as-of">{{ at }}@if (!sync.online()) {<span>{{ text.offlineSuffix }}</span>}</span>
+        <!-- FRND-069: Refresh beside "As of" (brief §5.1: a 44 px icon button). -->
+        <button
+          matIconButton
+          type="button"
+          class="refresh"
+          [class.refresh--busy]="state().loading"
+          [attr.aria-label]="text.refreshName(name())"
+          [attr.aria-busy]="state().loading ? 'true' : null"
+          [disabled]="state().loading"
+          (click)="refresh()"
+        >
+          <app-icon name="refresh" />
+        </button>
+      }
+    </p>
+  }
+</header>
+
+@if (!gate.open()) {
+  <app-sign-in-panel />
+} @else if (!hasUsername()) {
+  <!-- FRND-004: the friend pages show the same panel instead of the friend's data. -->
+  <app-empty-state [message]="friendsText.noUsername">
+    <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
+  </app-empty-state>
+} @else if (state().error === 'not-friends') {
+  <!-- FRND-067 (b) / FRND-091. -->
+  <app-empty-state [heading]="text.notFriendsHeading(name())" [message]="text.notFriendsLine(name())">
+    <a matButton="filled" routerLink="/friends">{{ text.backToFriends }}</a>
+  </app-empty-state>
+} @else if (state().error === 'sharing-unreadable') {
+  <!-- FRND-067 (d) / FRND-064: fail closed. -->
+  <app-empty-state [message]="text.sharingUnreadable(name())">
+    <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+  </app-empty-state>
+} @else if (!view()) {
+  @if (state().error === 'offline') {
+    <!-- FRND-067 (e). -->
+    <app-empty-state [message]="text.offlineNothing(name())" />
+  } @else if (state().error) {
+    <!-- FRND-067 (c). -->
+    <div class="load-failed" role="alert">
+      <p><app-icon name="warning" />{{ text.loadFailed(name()) }}</p>
+      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+    </div>
+  } @else {
+    <!-- Brief §5.6: the page's own skeleton, revealed after 200 ms. -->
+    <div class="friend-skeleton skeleton-delayed" aria-busy="true">
+      <span class="visually-hidden">Loading {{ name() }}'s cards…</span>
+      @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+        <div class="skeleton-tile" aria-hidden="true"></div>
+      }
+    </div>
+  }
+} @else {
+  <!-- FRND-001: Collection · Decks · Wishlist, route links like the Friends | Trades track. -->
+  @if (section() !== 'deck') {
+    <!-- H-919: a deck page drops the sub-nav; the back link and the breadcrumb cover it. -->
+    <nav class="friend-tabs" aria-label="{{ text.sections }}">
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'collection']" [class.active]="navSection() === 'collection'" [attr.aria-current]="navSection() === 'collection' ? 'page' : null">{{ text.collection }}</a>
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'decks']" [class.active]="navSection() === 'decks'" [attr.aria-current]="navSection() === 'decks' ? 'page' : null">{{ text.decks }}</a>
+      <a class="friend-tab" [routerLink]="['/friends', uid(), 'wishlist']" [class.active]="navSection() === 'wishlist'" [attr.aria-current]="navSection() === 'wishlist' ? 'page' : null">{{ text.wishlist }}</a>
+    </nav>
+  }
+
+  @if (state().error === 'failed') {
+    <div class="load-failed" role="alert">
+      <p><app-icon name="warning" />{{ text.loadFailed(name()) }}</p>
+      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+    </div>
+  }
+  @if (view()!.partial) {
+    <!-- FRND-064. -->
+    <p class="partial" role="status"><app-icon name="info" />{{ text.partial(name()) }}</p>
+  }
+
+  @if (catalogFailed()) {
+    <!-- COLL-090: the card data isn't loaded. -->
+    <app-empty-state message="Card data not loaded. Check your connection and reload the page." />
+  } @else if (stores(); as st) {
+    @switch (section()) {
+      @case ('collection') {
+        <app-friend-collection [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
+      }
+      @case ('decks') {
+        <app-friend-decks [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="name()" />
+      }
+      @case ('deck') {
+        <app-friend-deck [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="name()" [deckId]="deckId() ?? ''" />
+      }
+      @case ('wishlist') {
+        <app-friend-wishlist [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
+      }
+    }
+  }
+}

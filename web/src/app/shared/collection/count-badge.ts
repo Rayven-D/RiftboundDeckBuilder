@@ -2,15 +2,25 @@ import { Component, computed, input } from '@angular/core';
 import { copiesText } from './collection-view';
 
 /**
- * `×N` count badge (SPEC-007 COLL-016; Collection Components §3). Renders nothing below 2 copies
- * (RJ decision 3). The visible `×N` is hidden from assistive technology; outside a tile that already
- * names the count, set `announce` to add a visually hidden "3 copies".
+ * `×N` count badge (SPEC-007 COLL-016; Collection Components §3), the one copy-count badge of every host (Collection,
+ * a friend's collection, Home, Deck detail, the deck editor's results; COLL-125). Renders nothing below `from` copies
+ * (2, RJ decision 3; the editor shows it from 1, DECK-125). The visible `×N` is hidden from assistive technology;
+ * outside a tile that already names the count, set `announce` to add a visually hidden "3 copies".
+ *
+ * COLL-125 (H-1200, RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; numbers *default,
+ * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
+ * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
+ * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
+ * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
+ * `middle` puts it at the middle right for Wishlist Add cards (SPEC-016 WISH-024, RJ 2026-12-09: "Put it on the middle
+ * right"), vertically centred on the art at the same right inset, where it shows from 1 (`from` 1). Centred with
+ * `top: 0; bottom: 0; margin: auto`, not a transform, so the bump still plays in place.
  */
 @Component({
   selector: 'app-count-badge',
   template: `
-    @if (count() >= 2) {
-      <span class="badge" aria-hidden="true">{{ text() }}</span>
+    @if (count() >= from()) {
+      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" aria-hidden="true">{{ text() }}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -22,28 +32,48 @@ import { copiesText } from './collection-view';
     }
     .badge {
       position: absolute;
-      top: var(--space-1);
       right: var(--space-1);
+      bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
       z-index: 1;
-      display: inline-flex;
+      display: flex;
       align-items: center;
       justify-content: center;
-      height: 20px;
-      min-width: 28px;
+      height: 24px;
+      min-width: 32px;
       padding: 0 var(--space-1);
       border: 1px solid var(--color-border-strong);
       border-radius: var(--radius-sm);
       background: var(--color-surface-raised);
       box-shadow: var(--shadow-rest);
       color: var(--color-text);
-      font-size: var(--font-size-xs);
+      font-size: var(--font-size-sm);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       line-height: 1;
+      white-space: nowrap;
+    }
+    .badge.middle {
+      top: 0;
+      bottom: 0;
+      margin-block: auto;
     }
     @media (max-width: 40rem) {
       .badge {
-        height: 22px;
+        height: 26px;
+      }
+    }
+    /* Brief H-706 B5 / SPEC-006 AC 68: the editor's count-up bump. */
+    .badge.bump {
+      animation: count-bump var(--dur-fast) var(--ease-out);
+    }
+    @keyframes count-bump {
+      50% {
+        transform: scale(1.15);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .badge.bump {
+        animation: none;
       }
     }
     @media (forced-colors: active) {
@@ -65,6 +95,12 @@ import { copiesText } from './collection-view';
 export class CountBadge {
   readonly count = input.required<number>();
   readonly announce = input(false);
+  /** The smallest count that shows the badge: 2 (COLL-016, OWN-040), 1 in the deck editor's results (DECK-125). */
+  readonly from = input(2);
+  /** The editor's count-up bump (Brief H-706 B5): the host sets it again each time the count goes up. */
+  readonly bump = input(false);
+  /** Middle right instead of bottom right (SPEC-016 WISH-024, Wishlist Add cards only). */
+  readonly middle = input(false);
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }

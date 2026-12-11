@@ -119,6 +119,8 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
       cardName: card ? card.name : null,
       printingLabel: label ?? `Printing no longer found: ${entry.printingId}`,
       imageUrl: printing?.art.thumbnailUrl ?? null,
+      variantKind: printing?.variant.kind ?? null,
+      variantRecordTypes: printing?.recordTypes ?? null,
       deckLinked: deckPart(entry) >= 1,
       neededFor: nf,
       chipText: chipText(nf),
@@ -170,7 +172,32 @@ export function addCard(
   return { wishlist: { ...wishlist, updatedAt: now, entries: [...wishlist.entries, entry] }, outcome: 'added' };
 }
 
-/** WISH-021: the "Want <n>" badge of an Add cards result: Σ want over the card's entries (0 = no badge). */
+export type RemoveOneOutcome = 'lowered' | 'removed' | 'none';
+
+/**
+ * WISH-028 "Remove 1" (Add cards overlay): lowers one entry of the card by 1, the card's Any entry when it has one,
+ * else its most recently updated specific entry (*default, proposed*). An entry at 1 leaves the list (no Undo record:
+ * "Add 1" puts a copy back; its `fromDecks` are not restored). Lowering applies WISH-043 through `setWant`.
+ */
+export function removeOneCard(
+  wishlist: StoredWishlist,
+  cardKey: CardKey,
+  decks: readonly UserDeck[],
+  now: IsoDateTime,
+  keptDeckIds: readonly string[] = [],
+): { wishlist: StoredWishlist; outcome: RemoveOneOutcome } {
+  const own = wishlist.entries.filter((e) => e.cardKey === cardKey);
+  const target =
+    own.find((e) => e.anyPrinting) ??
+    [...own].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0];
+  if (!target) return { wishlist, outcome: 'none' };
+  if (target.want <= 1) {
+    return { wishlist: { ...wishlist, updatedAt: now, entries: wishlist.entries.filter((e) => e.id !== target.id) }, outcome: 'removed' };
+  }
+  return { wishlist: setWant(wishlist, target.id, target.want - 1, decks, now, keptDeckIds), outcome: 'lowered' };
+}
+
+/** WISH-024: the ×N count of an Add cards result: Σ want over the card's entries (0 = no badge). */
 export const wantedCopies = (wishlist: StoredWishlist, cardKey: CardKey): number =>
   wishlist.entries.filter((e) => e.cardKey === cardKey).reduce((s, e) => s + e.want, 0);
 

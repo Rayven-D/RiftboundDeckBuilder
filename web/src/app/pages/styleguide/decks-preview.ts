@@ -211,8 +211,8 @@ const CARD_STATES: readonly { id: string; label: string }[] = [
           </div>
         </aside>
         <div class="panel-side">
-          <p class="caption">Missing list below 64rem (collapsed past 10 lines, no counts):</p>
-          <app-deck-missing [view]="s.view" [showCounts]="false" [collapsible]="true" (copyRequested)="copied.set($event)" />
+          <p class="caption">Missing disclosure below 64rem (OWN-161):</p>
+          <app-deck-missing [view]="s.view" [showCounts]="false" [disclosure]="true" (copyRequested)="copied.set($event)" />
           <p class="caption">Ownership unavailable:</p>
           <app-deck-missing [view]="s.unavailableView" />
           @if (copied(); as mode) {

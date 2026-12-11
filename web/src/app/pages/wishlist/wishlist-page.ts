@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
   viewChildren,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
@@ -41,6 +42,7 @@ import { PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import {
@@ -51,6 +53,7 @@ import {
   emptyFilters,
   filterParams,
   hasFilters,
+  hasNoMatchFilters,
   matchItems,
   parseFilterParams,
   pruneFilters,
@@ -68,12 +71,13 @@ import {
   parseWishSort,
   sortWishlist,
   wishCountLine,
+  wishNoMatchText,
   wishlistSearchItems,
 } from '../../shared/wishlist/wishlist-page-view';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 
 const UNDO_MS = 10_000;
-const SKELETON_DELAY_MS = 200;
 const DESKTOP = '(min-width: 64rem)';
 
 type Phase = 'loading' | 'ready' | 'empty' | 'unreadable' | 'catalog-error';
@@ -109,6 +113,8 @@ function localToday(): string {
   host: { '(keydown)': 'onKeydown($event)' },
 })
 export class WishlistPage {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   private readonly app = inject(AppStores);
   private readonly cardData = inject(CardData);
   private readonly copies = inject(Copies);
@@ -116,11 +122,13 @@ export class WishlistPage {
   private readonly importer = inject(CollectionImport);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly text = WISH_PAGE_TEXT;
   protected readonly sorts = WISHLIST_SORTS;
@@ -128,8 +136,7 @@ export class WishlistPage {
   protected readonly cardDataReason = CARD_DATA_REASON;
 
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
-  protected readonly skeleton = Array.from({ length: 8 }, (_, i) => i);
+  protected readonly skeleton = skeletonSlots(8);
   private readonly loaded = signal<Loaded | null>(null);
 
   protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
@@ -154,6 +161,7 @@ export class WishlistPage {
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
   private readonly emptyAdd = viewChild<ElementRef<HTMLElement>>('emptyAdd');
   private readonly tiles = viewChildren(WishlistTile);
+  private readonly search = viewChild(CardSearchBar);
 
   // ---- derived
   protected readonly catalog = computed(() => this.loaded()?.catalog ?? null);
@@ -191,6 +199,13 @@ export class WishlistPage {
     return i ? buildGroups(i) : [];
   });
   protected readonly filtering = computed(() => hasFilters(this.filters()) || this.query().trim() !== '');
+  /**
+   * WISH-081 (a), (b): with a filter value on, "… match these filters." + Clear all; with only text (Include rules text
+   * and a mode with no value are not filters, SEARCH-052 (c)), the text message + Clear search.
+   */
+  protected readonly noMatchText = computed(() =>
+    !hasNoMatchFilters(this.filters()) && this.query().trim() ? wishNoMatchText(this.query()) : null,
+  );
 
   /** The entries shown, in the current order (WISH-006, WISH-020). */
   protected readonly shown = computed((): WishlistEntryView[] => {
@@ -261,7 +276,9 @@ export class WishlistPage {
           else this.announce(WISH_TEXT.left);
           return;
         }
-        if (id && !order.includes(id)) this.selectedId.set(null);
+        // H-1056 (11), *default, proposed*: a search or filter that hides the selected card selects the first shown
+        // entry (the hint only when nothing matches).
+        if (id && !order.includes(id)) this.selectedId.set(desktop ? (order[0] ?? null) : null);
         if (desktop && !this.autoSelected && order.length > 0) {
           this.autoSelected = true;
           if (!this.selectedId()) this.selectedId.set(order[0]);
@@ -304,50 +321,49 @@ export class WishlistPage {
   private async load(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq && !this.destroyed;
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
-    try {
-      const w = await this.wishlist.load();
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (first || this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
       if (!current()) return;
-      if (w === 'unreadable') {
-        this.loaded.set(null);
-        this.phase.set('unreadable'); // WISH-083: never overwritten
-        return;
-      }
-      const result = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
-      if (!current()) return;
-      this.catalogMissing.set(result.status === 'error');
-      if (w.entries.length === 0) {
-        // WISH-080: the empty state, also without card data (then its Add cards gives the COLL-090 reason, WISH-022).
-        this.loaded.set(
-          result.status === 'ok'
-            ? { wishlist: w, catalog: result.catalog, bans: null, places: emptyPlaces(), collection: null, decks: [], folders: [] }
-            : null,
-        );
-        this.phase.set('empty');
-        return;
-      }
-      if (result.status === 'error') {
-        this.loaded.set(null);
-        this.phase.set('catalog-error'); // WISH-082 (a)
-        return;
-      }
-      const [bans, input] = await Promise.all([this.cardData.loadBans().catch(() => null), this.copies.input()]);
-      if (!current()) return;
-      const places = input ? computePlaces({ ...input, catalog: result.catalog }) : emptyPlaces();
-      this.loaded.set({
-        wishlist: w,
-        catalog: result.catalog,
-        bans,
-        places,
-        collection: input?.collection ?? null,
-        decks: input ? input.decks.filter((d) => !input.readOnlyDeckIds?.has(d.id)) : [],
-        folders: input?.folders.folders ?? [],
-      });
-      this.phase.set('ready');
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
     }
+    const w = await this.wishlist.load();
+    if (!current()) return;
+    if (w === 'unreadable') {
+      this.loaded.set(null);
+      this.phase.set('unreadable'); // WISH-083: never overwritten
+      return;
+    }
+    const result = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
+    if (!current()) return;
+    this.catalogMissing.set(result.status === 'error');
+    if (w.entries.length === 0) {
+      // WISH-080: the empty state, also without card data (then its Add cards gives the COLL-090 reason, WISH-022).
+      this.loaded.set(
+        result.status === 'ok'
+          ? { wishlist: w, catalog: result.catalog, bans: null, places: emptyPlaces(), collection: null, decks: [], folders: [] }
+          : null,
+      );
+      this.phase.set('empty');
+      return;
+    }
+    if (result.status === 'error') {
+      this.loaded.set(null);
+      this.phase.set('catalog-error'); // WISH-082 (a)
+      return;
+    }
+    const [bans, input] = await Promise.all([this.cardData.loadBans().catch(() => null), this.copies.input()]);
+    if (!current()) return;
+    const places = input ? computePlaces({ ...input, catalog: result.catalog }) : emptyPlaces();
+    this.loaded.set({
+      wishlist: w,
+      catalog: result.catalog,
+      bans,
+      places,
+      collection: input?.collection ?? null,
+      decks: input ? input.decks.filter((d) => !input.readOnlyDeckIds?.has(d.id)) : [],
+      folders: input?.folders.folders ?? [],
+    });
+    this.phase.set('ready');
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -397,8 +413,17 @@ export class WishlistPage {
     this.filters.set(pruneFilters(f, this.groups()).filters);
   }
 
+  /** WISH-081 (a), (c): Clear all keeps the typed text (SEARCH-050); focus goes to the search field. */
   protected clearFilters(): void {
-    this.filters.set(emptyFilters()); // SEARCH-050: Clear all keeps the typed text
+    this.filters.set(emptyFilters());
+    afterNextRender(() => this.search()?.focus(), { injector: this.injector });
+  }
+
+  /** WISH-081 (b), (c): Clear search empties the box (the URL drops `q`), keeps every filter and toggle, focuses the field. */
+  protected clearSearch(): void {
+    const bar = this.search();
+    if (bar) bar.clear();
+    else this.query.set('');
   }
 
   // ---------------------------------------------------------------- tiles and details
@@ -413,8 +438,10 @@ export class WishlistPage {
     this.openDialog(v.entry.id);
   }
 
-  protected clearSelection(): void {
+  /** WISH-032 (d); H-1050 (c): ✕ leaves the sidebar, so focus goes to the tile that was selected. */
+  protected clearSelection(id: string): void {
     this.selectedId.set(null);
+    this.focusEntry(id);
   }
 
   protected skipToDetails(): void {
@@ -465,16 +492,71 @@ export class WishlistPage {
     });
   }
 
-  /** Focus returns to the tile, or the first tile when it left. */
+  /** Focus returns to the tile, or the first tile when it left; with no tiles left, H-1050 (e): the next control. */
   private focusTile(entryId: string): void {
-    afterNextRender(
+    this.focusWhen(
+      () => this.phase() !== 'loading',
       () => {
         const tiles = this.tiles();
-        (tiles.find((t) => t.view().entry.id === entryId) ?? tiles[0])?.focus();
+        const tile = tiles.find((t) => t.view().entry.id === entryId) ?? tiles[0];
+        if (tile) tile.focus();
+        else this.focusFallback();
       },
-      { injector: this.injector },
     );
   }
+
+  /**
+   * H-1050 / H-1066: focus after the page has caught up. `ready` says the data shows the change (the reload runs on
+   * a later frame); once it has held for two frames (so the view has rendered it), `focus` runs once, and again while
+   * focus is still on `<body>` (a re-render or a closing sheet can drop it), for up to about 2 s.
+   */
+  private focusWhen(ready: () => boolean, focus: () => void): void {
+    const frame = (fn: () => void) =>
+      typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16);
+    const lost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+    let readyFrames = 0;
+    let held = 0;
+    let focused = false;
+    let left = 120;
+    const step = () => {
+      if (this.destroyed || left-- <= 0) return;
+      if (readyFrames < 2) {
+        readyFrames = ready() ? readyFrames + 1 : 0;
+      } else if (!focused || lost()) {
+        focused = true;
+        held = 0;
+        focus();
+      } else if (++held >= 10) {
+        return;
+      }
+      frame(step);
+    };
+    frame(step);
+  }
+
+  /**
+   * H-1050 (WCAG 2.4.3): focus the entry's tile now, or, when it is not shown, the search field, the empty state's
+   * Add cards or the page heading, so focus never falls to `<body>`.
+   */
+  private focusEntry(entryId: string | null): void {
+    const tile = entryId ? this.tiles().find((t) => t.view().entry.id === entryId) : undefined;
+    if (tile) tile.focus();
+    else this.focusFallback();
+  }
+
+  private focusFallback(): void {
+    const candidates = [
+      this.host.querySelector<HTMLElement>('app-card-search input[type="search"]'),
+      this.emptyAdd()?.nativeElement,
+      this.addButton()?.nativeElement,
+      this.host.querySelector<HTMLElement>('h1'),
+    ];
+    for (const el of candidates) {
+      el?.focus();
+      if (el && document.activeElement === el) return;
+    }
+  }
+
 
   protected setWant(id: string, n: number): void {
     void this.wishlist.setWant(id, n).then((ok) => !ok && this.unavailable());
@@ -496,17 +578,38 @@ export class WishlistPage {
   protected async remove(id: string): Promise<void> {
     const v = this.byId().get(id);
     if (!v) return;
+    // H-1050 (a): from the sidebar, focus goes to the next tile in the shown order (the previous one at the end).
+    const fromSidebar = !this.dialogOpen && this.isDesktop();
+    const order = this.order();
+    const at = order.indexOf(id);
+    const next = at < 0 ? null : (order[at + 1] ?? order[at - 1] ?? null);
+    const wasSelected = this.selectedId() === id;
     this.removedHere.add(id);
     const undo = await this.wishlist.remove(id);
     if (undo === 'unavailable') {
       this.removedHere.delete(id);
       return this.unavailable();
     }
+    if (fromSidebar) {
+      // Move focus off the Remove button now (it leaves with the entry), then settle it once the page shows the change.
+      this.focusEntry(next);
+      this.focusWhen(() => !this.byId().has(id), () => this.focusEntry(next));
+    }
     const notice = this.snackBar.open(removedNotice(entryName(v)), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     notice.onAction().subscribe(() => {
-      void this.wishlist.undo(undo).then((r) => {
-        if (r === 'unavailable') return this.unavailable();
-        if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+      void this.wishlist.undo(undo).then(async (r) => {
+        if (r === 'unavailable') this.unavailable();
+        else if (r.partial) this.snackBar.open(WISH_TEXT.undidPart, undefined, noticeOptions('success'));
+        // H-1050 (b): the Undo button leaves with the notice: focus goes to the restored tile (selected again in the
+        // sidebar when it was selected before the Remove, *default, proposed*).
+        if (this.destroyed) return;
+        this.focusWhen(
+          () => r === 'unavailable' || this.byId().has(id),
+          () => {
+            if (wasSelected && this.isDesktop() && this.selectedId() === null && this.byId().has(id)) this.selectedId.set(id);
+            this.focusEntry(id);
+          },
+        );
       });
     });
   }
@@ -525,7 +628,7 @@ export class WishlistPage {
   protected openAdd(): void {
     const blocked = this.addBlocked();
     if (blocked) {
-      this.snackBar.open(blocked, undefined, noticeOptions());
+      this.pageNotices.info(this.snackBar, blocked);
       return;
     }
     const l = this.loaded();
@@ -545,6 +648,16 @@ export class WishlistPage {
       add: async (card) => {
         const out = await this.wishlist.addCard(card);
         await this.load(false);
+        return out;
+      },
+      remove: async (cardKey) => {
+        // The user removed it here: the selected entry leaving is not "That card left your wishlist." (WISH-032 (g)).
+        const sel = this.selectedId();
+        const mine = sel !== null && wishlist().entries.some((e) => e.id === sel && e.cardKey === cardKey);
+        if (mine) this.removedHere.add(sel);
+        const out = await this.wishlist.removeOneCard(cardKey);
+        await this.load(false);
+        if (mine && wishlist().entries.some((e) => e.id === sel)) this.removedHere.delete(sel);
         return out;
       },
     };

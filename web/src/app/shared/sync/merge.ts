@@ -6,6 +6,7 @@ import {
   StoredCollection,
   StoredDeckLocks,
   StoredFolders,
+  StoredSharing,
   StoredTags,
   StoredWishlist,
   Tag,
@@ -28,7 +29,10 @@ import {
   hashPlacement,
   hashTag,
   hashWishlistEntry,
+  SHARING_HIDDEN_HASH,
   isoToMs,
+  parseSharingLogKey,
+  sharingLogKey,
   msToIso,
   rememberCreated,
   removePending,
@@ -44,9 +48,12 @@ import {
   KNOWN_DOC_SCHEMA,
   LocksDoc,
   Ms,
+  PulledReceipt,
+  SharingDoc,
   StoredSyncLog,
   TagsDoc,
   WishlistDoc,
+  cardFromCloud,
   docChangeTime,
   isDeckTombstone,
   isFolderTombstone,
@@ -61,6 +68,7 @@ import {
   validDeck,
   validFolder,
   validFolderId,
+  validHiddenEntry,
   validLock,
   validPlacement,
   validTag,
@@ -68,6 +76,7 @@ import {
   validWishlistEntryId,
 } from './validate';
 import { combineDuplicates } from '../storage/wishlist-entries';
+import { finishRebase, rebasePulled } from './rebase';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
@@ -90,6 +99,8 @@ export interface LocalSnapshot {
   folders?: Area<StoredFolders>;
   /** SYNC-021 (v0.23). Optional for callers written before it: absent = no record. */
   wishlist?: Area<StoredWishlist>;
+  /** SYNC-172 (H-833). Optional for callers written before it: absent = no record. */
+  sharing?: Area<StoredSharing>;
   decks: UserDeck[];
   /** Deck ids whose stored record is newer or corrupt (DECK-091): never merged or pushed. */
   unreadableDecks: string[];
@@ -101,7 +112,10 @@ export interface PulledDocs {
   locks?: LocksDoc;
   folders?: FoldersDoc;
   wishlist?: WishlistDoc;
+  sharing?: SharingDoc;
   decks: Record<string, DeckDoc>;
+  /** SPEC-019 TRADE-105 (H-881): the trade receipts this pull read (absent: the receipts query didn't run). */
+  receipts?: PulledReceipt[];
   /** Every `decks` document was read (SYNC-045), so a missing one was purged (SYNC-044). */
   fullRead: boolean;
 }
@@ -123,6 +137,7 @@ export interface MergeResult {
   locks?: AnyStoredLocks;
   folders?: StoredFolders;
   wishlist?: StoredWishlist;
+  sharing?: StoredSharing;
   decksPut: UserDeck[];
   decksDelete: string[];
   log: StoredSyncLog;
@@ -131,6 +146,11 @@ export interface MergeResult {
   invalid: boolean;
   /** SYNC-046: areas whose cloud document is newer than this app ('collection' | 'tags' | 'locks' | 'folders' | 'wishlist' | 'deck:<id>'). */
   newerSchema: string[];
+  /**
+   * SPEC-019 TRADE-107 (H-881): names of the locked decks a trade left short, unlocked by this merge; the engine names
+   * them in the COPY-065 notice.
+   */
+  rebaseUnlocked?: string[];
 }
 
 export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
@@ -204,7 +224,20 @@ const sameDeck = (a: UserDeck, b: UserDeck) => {
   return canonicalJson(norm(a)) === canonicalJson(norm(b));
 };
 
+/**
+ * SPEC-019 TRADE-106 / TRADE-107 (H-881): the trade receipts are rebased first (`rebasePulled`: the device's value plus
+ * the trade's delta, stamped and pending, for every item a trade wrote that this device also changed), then the normal
+ * per-item merge runs on the rebased records, then the rebased records are written and the locked decks a trade left
+ * short are unlocked (`finishRebase`).
+ */
 export function mergePulled(input: MergeInput): MergeResult {
+  const pre = rebasePulled(input);
+  const result = mergeDocs({ ...input, local: pre.local, log: pre.log });
+  finishRebase(result, pre, input);
+  return result;
+}
+
+function mergeDocs(input: MergeInput): MergeResult {
   const { local, pulled, now, absentMeansDeleted } = input;
   const log = cloneLog(input.log);
   const result: MergeResult = { decksPut: [], decksDelete: [], log, notices: [], invalid: false, newerSchema: [] };
@@ -291,7 +324,7 @@ export function mergePulled(input: MergeInput): MergeResult {
           addPending(log, 'cards', k);
           continue;
         }
-        const value = c.q > 0 ? { quantity: c.q, byPrinting: { ...c.p } } : undefined;
+        const value = c.q > 0 ? cardFromCloud(c) : undefined;
         if (canonicalJson(cards[k]) !== canonicalJson(value)) {
           if (value) cards[k] = value;
           else delete cards[k];
@@ -360,6 +393,20 @@ export function mergePulled(input: MergeInput): MergeResult {
       if (merged) {
         result.wishlist = { ...merged, updatedAt: iso };
         log.recordUpdatedAt.wishlist = iso;
+      }
+    }
+  }
+
+  // ---- Sharing (SYNC-172, H-833): per hide setting, newer `t` wins, ties to the cloud ----
+  const localSharing = local.sharing ?? null;
+  if (localSharing !== 'unreadable' && pulled.sharing) {
+    const doc = pulled.sharing;
+    if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('sharing');
+    else {
+      const merged = mergeSharingDoc(localSharing, doc, log, absentMeansDeleted, now, result);
+      if (merged) {
+        result.sharing = { ...merged, updatedAt: iso };
+        log.recordUpdatedAt.sharing = iso;
       }
     }
   }
@@ -659,6 +706,75 @@ function mergeFolders(
     placements,
     copiesMigratedAt,
   };
+}
+
+/**
+ * SYNC-172 / SYNC-041 / SYNC-060 (H-833): `state/sharing` merges per entry of each map: the newer `t` wins and a tie
+ * goes to the cloud (SYNC-061). `{ h: true }` hides the item locally, `{ h: false }` (the "shown again" tombstone)
+ * shows it. Merge writes keep the pulled `t` and leave the pending set (SYNC-041). Returns the merged record, or null
+ * when nothing changed locally. Mutates `log` and `result`.
+ */
+function mergeSharingDoc(
+  local: StoredSharing | null,
+  doc: SharingDoc,
+  log: FullSyncLog,
+  absentMeansDeleted: boolean,
+  now: Ms,
+  result: MergeResult,
+): StoredSharing | null {
+  const next: StoredSharing = {
+    schemaVersion: 1,
+    updatedAt: local?.updatedAt ?? msToIso(now),
+    hiddenDecks: { ...(local?.hiddenDecks ?? {}) },
+    hiddenFolders: { ...(local?.hiddenFolders ?? {}) },
+    hiddenCards: { ...(local?.hiddenCards ?? {}) },
+  };
+  const maps = { d: next.hiddenDecks, f: next.hiddenFolders, c: next.hiddenCards } as const;
+  const cloud = { d: doc.hiddenDecks ?? {}, f: doc.hiddenFolders ?? {}, c: doc.hiddenCards ?? {} } as const;
+  let changed = false;
+  addCloudDoc(log, 'sharing');
+
+  for (const kind of ['d', 'f', 'c'] as const) {
+    for (const [key, ce] of Object.entries(cloud[kind])) {
+      if (!validHiddenEntry(kind, key, ce)) {
+        result.invalid = true;
+        continue;
+      }
+      const lk = sharingLogKey(kind, key);
+      const e = log.sharing[lk];
+      if (ce.t < (e?.t ?? -Infinity)) {
+        addPending(log, 'sharing', lk);
+        continue;
+      }
+      const was = maps[kind][key]?.h === true;
+      if (ce.h) {
+        if (!was || maps[kind][key].t !== ce.t) changed = true;
+        maps[kind][key] = { h: true, t: ce.t };
+      } else if (key in maps[kind]) {
+        delete maps[kind][key];
+        changed = true;
+      }
+      log.sharing[lk] = { t: ce.t, deleted: !ce.h, h: ce.h ? SHARING_HIDDEN_HASH : '' };
+      removePending(log, 'sharing', lk);
+      unreject(log, 'sharing', lk);
+    }
+  }
+
+  if (absentMeansDeleted) {
+    // SYNC-044: an entry the cloud no longer holds (purged tombstone) and this device has not changed is forgotten.
+    for (const lk of Object.keys(log.sharing)) {
+      const p = parseSharingLogKey(lk);
+      if (!p || p.key in cloud[p.kind] || log.pending.sharing.includes(lk)) continue;
+      if (p.key in maps[p.kind]) {
+        delete maps[p.kind][p.key];
+        changed = true;
+      }
+      delete log.sharing[lk];
+    }
+  }
+
+  if (!changed && local) return null;
+  return next;
 }
 
 /**

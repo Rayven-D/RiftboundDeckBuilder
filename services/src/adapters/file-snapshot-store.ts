@@ -35,17 +35,20 @@ async function readTextOrNull(file: string): Promise<string | null> {
 
 export class FileSnapshotStore implements SnapshotStore {
   readonly dataDir: string;
+  /** Where cards.json and cards.report.json live; `dataDir` unless `--out` names another folder. */
+  readonly outDir: string;
   private cache: { mtimeMs: number; size: number; snapshot: CardSnapshot } | null = null;
 
-  constructor(dataDir: string) {
+  constructor(dataDir: string, outDir: string = dataDir) {
     this.dataDir = dataDir;
+    this.outDir = outDir;
   }
 
   get snapshotFile(): string {
-    return path.join(this.dataDir, 'cards.json');
+    return path.join(this.outDir, 'cards.json');
   }
   get reportFile(): string {
-    return path.join(this.dataDir, 'cards.report.json');
+    return path.join(this.outDir, 'cards.report.json');
   }
   get variantRulesFile(): string {
     return path.join(this.dataDir, 'variant-rules.json');

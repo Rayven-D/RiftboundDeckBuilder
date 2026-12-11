@@ -15,8 +15,15 @@ function fakeDoc(opts: { api?: boolean; reduce?: boolean; overlay?: string } = {
   const started: FakeTransition[] = [];
   const doc = {
     documentElement: root,
-    defaultView: { matchMedia: () => ({ matches: !!opts.reduce }) },
+    defaultView: {
+      matchMedia: () => ({ matches: !!opts.reduce }),
+      innerWidth: 1000,
+      innerHeight: 800,
+      getComputedStyle: () => ({ visibility: 'visible' }),
+    },
     querySelector: (s: string) => root.querySelector(s),
+    querySelectorAll: (s: string) => root.querySelectorAll(s),
+    elementFromPoint: (): Element | null => null,
     startViewTransition: undefined as unknown,
   };
   if (opts.api !== false) {
@@ -57,6 +64,76 @@ describe('H-733 startScopedTransition', () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(doc.startViewTransition).not.toHaveBeenCalled();
     expect(root.classList).not.toContain('vt-theme');
+  });
+
+  /** A button with a layout box (jsdom has none), as the control under (5, 5). */
+  function button(root: HTMLElement, box = { left: 0, top: 0, right: 100, bottom: 40 }): HTMLButtonElement {
+    const b = document.createElement('button');
+    root.querySelector('body')!.append(b);
+    b.getBoundingClientRect = () => box as DOMRect;
+    b.getClientRects = () => [box] as unknown as DOMRectList;
+    return b;
+  }
+
+  /** Starts a transition whose update runs `update`; returns its skipTransition mock and a click on <html>. */
+  async function fade(doc: Document, root: HTMLElement, update: () => void = vi.fn()) {
+    void startScopedTransition(update, 'vt-view-swap', doc);
+    const skip = vi.mocked(doc.startViewTransition!).mock.results[0].value.skipTransition;
+    await flush(); // the update has run, as it has once the picture covers the page
+    const click = (clientX = 5, clientY = 5) =>
+      root.dispatchEvent(new MouseEvent('click', { clientX, clientY, ctrlKey: true, bubbles: true }));
+    return { skip, click };
+  }
+
+  it('OWN-162 (c), (d), H-806: a click on <html> ends the fade and reaches the same control in the same place once, with its modifiers and focus', async () => {
+    const { doc, root, started } = fakeDoc();
+    const b = button(root);
+    Object.assign(doc, { elementFromPoint: () => b });
+    const clicked = vi.fn();
+    b.addEventListener('click', (e) => clicked(e.ctrlKey, e.clientX));
+    const focus = vi.spyOn(b, 'focus');
+    const { skip, click } = await fade(doc, root);
+    click();
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(clicked.mock.calls).toEqual([[true, 5]]);
+    expect(focus).toHaveBeenCalledTimes(1);
+    click(); // nothing is sent twice
+    expect(clicked).toHaveBeenCalledTimes(1);
+    started[0].finish();
+    await flush();
+    click(); // over: clicks are the page's own again
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('OWN-162 (d) (1), (e): a click over a control that replaced another in the update ends the fade and activates neither', async () => {
+    const { doc, root, started } = fakeDoc();
+    const old = button(root);
+    let now: HTMLButtonElement | null = null;
+    Object.assign(doc, { elementFromPoint: () => now });
+    const clicked = vi.fn();
+    old.addEventListener('click', clicked);
+    const { skip, click } = await fade(doc, root, () => {
+      old.remove();
+      now = button(root);
+      now.addEventListener('click', clicked);
+    });
+    const focus = vi.spyOn(now!, 'focus');
+    click();
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+    started[0].finish();
+  });
+
+  it('OWN-162 (c): a drag is not a click and does not end the fade; a press on the picture does not move focus', async () => {
+    const { doc, root, started } = fakeDoc();
+    const { skip, click } = await fade(doc, root);
+    const down = new MouseEvent('mousedown', { clientX: 5, clientY: 5, cancelable: true });
+    root.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    click(60, 5);
+    expect(skip).not.toHaveBeenCalled();
+    started[0].finish();
   });
 
   it('without the API the update runs at once', () => {

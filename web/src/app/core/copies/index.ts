@@ -5,8 +5,12 @@
 export * from './types';
 export {
   NONE,
+  addedCardKeys,
   applyMoves,
   autoFill,
+  importFillMoves,
+  importFillOrder,
+  planImportFill,
   computePlaces,
   deckListOrder,
   deckPlace,

@@ -15,8 +15,10 @@ import {
   banLabel,
   buildCollectionView,
   cardDetail,
+  variantLabel,
   chunkRows,
   columnsFor,
+  gridLayout,
   copiesText,
   countLine,
   gridMove,
@@ -589,6 +591,18 @@ describe('Collection view: locks, dialog and ban (SPEC-008)', () => {
 // ---------------------------------------------------------------- grid layout and keyboard
 
 describe('Collection grid layout and keyboard', () => {
+  it('COLL-123 / SPEC-007 AC 53 (R-03): three tiles across with an 8 px gap on phones (109 px at 375, about 91 px at 320); the column minimum above 40rem', () => {
+    // 375 and 320 px windows less the 16 px gutters.
+    for (const [width, tile] of [[343, 109], [288, 90.7]] as const) {
+      const { cols, gap } = gridLayout(width, 144, 'phone');
+      expect({ cols, gap }).toEqual({ cols: 3, gap: 8 });
+      expect((width - gap * (cols - 1)) / cols).toBeCloseTo(tile, 0);
+      expect(rowHeightFor(width, cols, gap)).toBe(Math.round(((width - 16) / 3) * (88 / 63) + 8));
+    }
+    expect(gridLayout(1152, 144, 'desktop')).toEqual({ cols: 7, gap: 16 });
+    expect(gridLayout(736, 144, 'tablet')).toEqual({ cols: 4, gap: 12 });
+  });
+
   it('Components §5: 7 / 6 / 4 / 2 columns at 1440 / 1024 / 768 / 390, 2 down to 18rem and 1 below', () => {
     expect(columnsFor(1152, 144, 16)).toBe(7);
     expect(columnsFor(992, 144, 16)).toBe(6);
@@ -685,6 +699,21 @@ describe('Collection view: H-188 dialog details, tile name, count line, URL', ()
     const w = view(cat, coll);
     expect(cardDetail(w, 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
     expect(cardDetail(w, 'u:kaisa survivor')!.details).toBeNull();
+  });
+
+  it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the slug rarity "epic" reads "Epic" in the details line; null rarity is left out', () => {
+    const slug: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: 'epic' } } };
+    expect(cardDetail(view(slug, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
+    const none: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: null } } };
+    expect(cardDetail(view(none, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a');
+  });
+
+  it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the variant label is variant.label, else slugDisplayName(kind) ("Alt Art", never "Alt art")', () => {
+    const p = cat.printings['ks'];
+    expect(variantLabel({ ...p, variant: { kind: 'alt-art', label: null, evidence: null } })).toBe('Alt Art');
+    expect(variantLabel({ ...p, variant: { kind: 'special-alt', label: null, evidence: null } })).toBe('Special Alt');
+    expect(variantLabel({ ...p, variant: { kind: 'alt-art', label: 'Alt Art', evidence: null } })).toBe('Alt Art');
+    expect(variantLabel({ ...p, variant: { kind: 'base', label: 'Base', evidence: null } })).toBeNull();
   });
 
   it('COLL-103 (e) AC 38: an excluded entry yields "n not counted in your decks"; a plain entry yields none', () => {

@@ -99,7 +99,10 @@ for (const vp of VIEWPORTS) {
       await page.goto('/collection');
       await expect(page.locator('app-collection-tile').first()).toBeVisible();
       await page.waitForTimeout(300);
-      const firstBefore = await page.locator('app-collection-tile').first().innerText();
+      // COLL-115 v0.31 (H-1402) / COLL-123: a Collection tile shows no text (no name, no deck band); its accessible name says which card it is.
+      const firstTile = page.locator('app-collection-tile button.tile').first();
+      const firstBefore = (await firstTile.getAttribute('aria-label')) ?? '';
+      expect(firstBefore).not.toBe('');
       await page.evaluate(() => (window as unknown as Rec).__anims = []);
 
       if (vp.width < 640) {
@@ -109,7 +112,7 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('combobox', { name: 'Sort by' }).click();
         await page.getByRole('option', { name: 'Name' }).click();
       }
-      await expect(page.locator('app-collection-tile').first()).not.toHaveText(firstBefore); // the order changed
+      await expect(firstTile).not.toHaveAttribute('aria-label', firstBefore); // the order changed
       await page.waitForTimeout(400);
 
       const anims = await page.evaluate(() => (window as unknown as Rec).__anims);
@@ -201,7 +204,10 @@ for (const vp of VIEWPORTS) {
       const end = await scrollSettled(page);
       const scrolls = await page.evaluate(() => (window as unknown as Rec).__scrolls);
       const last = scrolls[scrolls.length - 1];
-      expect(Math.abs(end - last.top), 'it lands on the target').toBeLessThanOrEqual(2);
+      // H-789: with the compact grids the last section can sit less than a screen above the page end, so the browser
+      // clamps the scroll there.
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(Math.abs(end - Math.min(last.top, maxScroll)), 'it lands on the target').toBeLessThanOrEqual(2);
       if (m.reduce) {
         expect(scrolls.map((s) => s.behavior), 'one scroll, no animation').toEqual(['auto']);
       } else {

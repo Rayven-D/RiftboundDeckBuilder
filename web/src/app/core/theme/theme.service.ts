@@ -40,8 +40,20 @@ export class ThemeService {
       this.stored.set(next);
       this.apply(next);
     };
-    // SYNC-157 (d): with nothing stored the toggle's state follows the OS live.
-    const onOs = (e: MediaQueryListEvent) => this.osLight.set(e.matches);
+    // SYNC-157 (d): with nothing stored the toggle's state follows the OS live. Redesign B round 6 (RM-09): the
+    // stylesheet switches on its own in this same frame, so `theme-switching` (styles.scss) turns every colour
+    // transition off for two frames and the whole page changes at once instead of piece by piece. (A view transition
+    // can't help here: by the time this runs the old colours are already gone.)
+    const onOs = (e: MediaQueryListEvent) => {
+      if (this.stored() === null) {
+        const root = this.doc.documentElement;
+        root.classList.add('theme-switching');
+        const raf = win?.requestAnimationFrame?.bind(win);
+        if (raf) raf(() => raf(() => root.classList.remove('theme-switching')));
+        else root.classList.remove('theme-switching');
+      }
+      this.osLight.set(e.matches);
+    };
     win?.addEventListener('storage', onStorage);
     this.media?.addEventListener?.('change', onOs);
     inject(DestroyRef).onDestroy(() => {

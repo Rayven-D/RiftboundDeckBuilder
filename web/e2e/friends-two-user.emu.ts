@@ -1,0 +1,544 @@
+/**
+ * RJ 2026-12-08 ("2 dummy accounts running through adding / trading / deleting and just all friends functionality"):
+ * every friends flow the app has, driven by two fresh accounts on the emulators, at 1440 x 900, as the users do it.
+ * SPEC-018 (Friends and Visibility) and SPEC-019 (Trades); the counter / accept happy path is trades-two-user.emu.ts.
+ *
+ * 1. Requests: send, decline (silent), send, cancel, send, accept (FRND-005, FRND-010, FRND-013, FRND-014, FRND-020).
+ * 2. Friend pages and hiding: a card (collection and wishlist) and a deck, hide and show again (FRND-041, 043, 050,
+ *    052, 055, 057, 069).
+ * 3. Trades: one declined, one cancelled by the sender; collections unchanged (TRADE-031, 033, 035, 111, 113, 018).
+ * 4. Remove friend with an open trade (FRND-022, FRND-023, FRND-067 (b), FRND-092, TRADE-130).
+ * 4b. Removal by the other side while the viewer's friend page is open (FRND-023, FRND-067 (b); H-939).
+ * 5. Account deletion of a friend with an open trade (FRND-090, FRND-091, TRADE-131, SYNC-096).
+ *
+ * Run with `npm run e2e:emulators` (playwright.emulators.config.ts); see brain/05-Services/Browser Tests.md.
+ */
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { environment } from '../src/environments/environment.emulators';
+
+const PROJECT = environment.firebase.projectId;
+const AUTH = 'http://127.0.0.1:9099';
+const FIRESTORE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const ADMIN = { headers: { Authorization: 'Bearer owner' } };
+
+/** Short unique names (usernames are at most 20 characters); prefixes differ from the trade file's. */
+const RUN = Date.now().toString(36);
+const A = { email: `fa-${RUN}@example.test`, name: `Fa${RUN}` };
+const B = { email: `fb-${RUN}@example.test`, name: `Fb${RUN}` };
+
+/** Cards of the Small set both own (generated catalog, the same for every account; see trades-two-user.emu.ts). */
+const GIVE = { key: 'ashen gambit 31', name: 'Ashen Gambit 31', copy: 'GND-004' };
+const GET = { key: 'bright hauler 22', name: 'Bright Hauler 22', copy: 'GNC-113' };
+/** The card B hides (collection and wishlist). */
+const HIDE = GIVE;
+/** A collection tile of `card` (the tile's accessible name starts with the card name). */
+const tileOf = (page: Page, card: { name: string }) => page.locator('app-collection-tile').getByRole('button', { name: new RegExp(`^${card.name}(?!\\d)`) });
+
+// ---- helpers (as in trades-two-user.emu.ts) ----
+
+async function signIn(page: Page, email: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).first().click();
+  const dialog = page.getByRole('dialog');
+  const codesFor = async () =>
+    ((await (await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json()) as { oobCodes: { email: string; oobLink: string }[] }).oobCodes.filter(
+      (c) => c.email === email,
+    );
+  const had = (await codesFor()).length; // a second sign-in waits for its own, newer link
+  await dialog.getByRole('textbox').fill(email);
+  await dialog.getByRole('button', { name: 'Send link' }).click();
+  let link: string | undefined;
+  await expect
+    .poll(async () => {
+      const codes = await codesFor();
+      link = codes.length > had ? codes.pop()?.oobLink : undefined;
+      return !!link;
+    })
+    .toBe(true);
+  const sent = new URL(link!);
+  const back = new URL(sent.searchParams.get('continueUrl')!);
+  for (const k of ['mode', 'oobCode', 'apiKey', 'lang']) {
+    const v = sent.searchParams.get(k);
+    if (v) back.searchParams.set(k, v);
+  }
+  await page.goto(back.toString());
+}
+
+const contexts: BrowserContext[] = [];
+async function newPage(browser: Browser): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contexts.push(ctx);
+  return ctx.newPage();
+}
+
+async function newUser(browser: Browser, who: { email: string; name: string }): Promise<Page> {
+  const page = await newPage(browser);
+  await signIn(page, who.email);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Username').fill(who.name);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await page.getByRole('button', { name: 'Load test data' }).click();
+  await page.getByRole('dialog').getByText('Small: 150 cards').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Load' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  return page;
+}
+
+const notice = (page: Page) => page.locator('mat-snack-bar-container').last();
+const confirmDialog = (page: Page) => page.locator('app-confirm-dialog');
+
+const spa = (page: Page, path: string) =>
+  page.evaluate((p) => {
+    history.pushState({}, '', p);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+
+async function doc(path: string): Promise<Record<string, unknown>> {
+  const r = await fetch(`${FIRESTORE}/${path}`, ADMIN);
+  return ((await r.json()) as { fields?: Record<string, unknown> }).fields ?? {};
+}
+async function exists(path: string): Promise<boolean> {
+  return (await fetch(`${FIRESTORE}/${path}`, ADMIN)).status === 200;
+}
+async function uidOf(name: string): Promise<string> {
+  const f = await doc(`usernames/${name.toLowerCase()}`);
+  return (f['uid'] as { stringValue: string }).stringValue;
+}
+async function owned(uid: string, cardKey: string, copyKey: string): Promise<number> {
+  const cards = (await doc(`users/${uid}/state/collection`))['cards'] as { mapValue: { fields: Record<string, unknown> } } | undefined;
+  const card = cards?.mapValue.fields[cardKey] as { mapValue: { fields: { p?: { mapValue: { fields: Record<string, { integerValue: string }> } } } } } | undefined;
+  return Number(card?.mapValue.fields.p?.mapValue.fields[copyKey]?.integerValue ?? 0);
+}
+/** `state/sharing` → map[id].h (FRND-040). */
+async function hiddenIn(uid: string, map: 'hiddenCards' | 'hiddenDecks', id: string): Promise<boolean> {
+  const m = (await doc(`users/${uid}/state/sharing`))[map] as { mapValue: { fields?: Record<string, { mapValue: { fields: { h?: { booleanValue: boolean } } } }> } } | undefined;
+  return m?.mapValue.fields?.[id]?.mapValue.fields.h?.booleanValue === true;
+}
+interface TradeRec {
+  id: string;
+  status: string;
+  cancelReason: string | null;
+  parties: string[];
+}
+/** A Firestore REST value (only the kinds read here). */
+interface FsValue {
+  stringValue?: string;
+  arrayValue?: { values?: FsValue[] };
+}
+/** Every trade naming `uid` (admin list of `trades`). */
+async function tradesOf(uid: string): Promise<TradeRec[]> {
+  const r = (await (await fetch(`${FIRESTORE}/trades?pageSize=300`, ADMIN)).json()) as { documents?: { name: string; fields: Record<string, FsValue> }[] };
+  return (r.documents ?? [])
+    .map((d) => ({
+      id: d.name.split('/').pop()!,
+      status: d.fields['status']?.stringValue ?? '',
+      cancelReason: d.fields['cancelReason']?.stringValue ?? null,
+      parties: (d.fields['parties']?.arrayValue?.values ?? []).map((v) => v.stringValue ?? ''),
+    }))
+    .filter((t) => t.parties.includes(uid));
+}
+
+async function counts(uidA: string, uidB: string): Promise<number[]> {
+  return [await owned(uidA, GIVE.key, GIVE.copy), await owned(uidA, GET.key, GET.copy), await owned(uidB, GIVE.key, GIVE.copy), await owned(uidB, GET.key, GET.copy)];
+}
+
+async function openFriends(page: Page): Promise<void> {
+  await spa(page, '/friends');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friends');
+}
+async function openTrades(page: Page): Promise<void> {
+  await openFriends(page);
+  await page.locator('.friends-tab', { hasText: 'Trades' }).click();
+  await expect(page.locator('.friends-tab.active')).toContainText('Trades');
+}
+
+/** FRND-010: Add friend → Username → Send request; the dialog closes and the notice shows. */
+async function sendRequest(page: Page, to: string): Promise<void> {
+  await openFriends(page);
+  await page.getByRole('button', { name: 'Add friend' }).click();
+  await page.getByRole('dialog').getByLabel('Username').fill(to);
+  await page.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(notice(page)).toContainText(`Request sent to ${to}.`);
+  await expect(page.locator('[data-list="outgoing"]')).toContainText(`Waiting for ${to}`);
+}
+
+/** Picks one printing in the trade picker that `button` opens. */
+async function pick(page: Page, button: string, card: { name: string; copy: string }): Promise<void> {
+  const open = page.getByRole('button', { name: button });
+  await expect(open).not.toHaveAttribute('aria-disabled', 'true');
+  await open.click();
+  const picker = page.getByRole('dialog');
+  await picker.getByRole('searchbox').fill(card.name);
+  await picker.getByRole('button', { name: new RegExp(`${card.name} \\(${card.copy}`) }).first().click();
+  await picker.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+/** TRADE-004 (a): from the friends list, a two-sided trade (GIVE for GET); returns the new trade's id. */
+async function proposeTrade(page: Page, myUid: string, friend: string): Promise<string> {
+  const before = new Set((await tradesOf(myUid)).map((t) => t.id));
+  await openFriends(page);
+  await page.locator('[data-list="friends"]').getByRole('link', { name: `Trade with ${friend}` }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Trade with ${friend}`);
+  await pick(page, 'Add your cards', GIVE);
+  await pick(page, `Add ${friend}'s cards`, GET);
+  await page.getByRole('button', { name: 'Review trade' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
+  await expect(notice(page)).toContainText(`Trade sent to ${friend}.`);
+  let id = '';
+  await expect
+    .poll(async () => {
+      id = (await tradesOf(myUid)).find((t) => !before.has(t.id))?.id ?? '';
+      return id;
+    })
+    .not.toBe('');
+  return id;
+}
+
+async function tradeStatus(id: string, uid: string): Promise<TradeRec | undefined> {
+  return (await tradesOf(uid)).find((t) => t.id === id);
+}
+
+// ---- the flows ----
+
+test.describe.configure({ mode: 'serial' });
+
+let a: Page;
+let b: Page;
+let uidA = '';
+let uidB = '';
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(240_000);
+  a = await newUser(browser, A);
+  b = await newUser(browser, B);
+  [uidA, uidB] = [await uidOf(A.name), await uidOf(B.name)];
+});
+
+test.afterAll(async () => {
+  for (const c of contexts) await c.close().catch(() => undefined);
+});
+
+test('1. FRND-005 / 010 / 013 / 014 / 020: request declined (silent), request cancelled, request accepted; both lists', async () => {
+  test.setTimeout(240_000);
+  const req = `friendRequests/${uidA}_${uidB}`;
+
+  // FRND-005 (d): no friends yet.
+  await openFriends(a);
+  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+
+  // Send → B sees it (FRND-015, FRND-005 (c) tab count) → B declines (FRND-013: silent, request deleted).
+  await sendRequest(a, B.name);
+  await expect.poll(() => exists(req)).toBe(true);
+  await openFriends(b);
+  const incoming = b.locator('[data-list="incoming"] li', { hasText: A.name });
+  await expect(incoming).toContainText('wants to be friends');
+  await expect(b.locator('.friends-tab', { hasText: 'Friends' }).locator('.tab-count')).toHaveText('1');
+  await incoming.locator('[data-action="decline"]').click();
+  await expect(b.locator('[data-list="incoming"]')).toHaveCount(0);
+  await expect.poll(() => exists(req)).toBe(false);
+  // The request just leaves A's outgoing list, with no message (FRND-013, §11.14).
+  await expect(a.locator('[data-list="outgoing"]')).toHaveCount(0);
+  await expect(a.locator('mat-snack-bar-container', { hasText: 'declined' })).toHaveCount(0);
+  await expect(a.locator('[data-list="friends"]')).toHaveCount(0);
+
+  // Send again → A cancels before B answers (FRND-014): gone on both sides.
+  await sendRequest(a, B.name);
+  await expect(b.locator('[data-list="incoming"] li', { hasText: A.name })).toBeVisible();
+  await a.locator('[data-list="outgoing"] [data-action="cancel"]').click();
+  await expect(a.locator('[data-list="outgoing"]')).toHaveCount(0);
+  await expect(b.locator('[data-list="incoming"]')).toHaveCount(0);
+  await expect.poll(() => exists(req)).toBe(false);
+
+  // Send again → B accepts (FRND-013, FRND-020): both lists, both edges, the request deleted.
+  await sendRequest(a, B.name);
+  await b.locator('[data-list="incoming"] li', { hasText: A.name }).locator('[data-action="accept"]').click();
+  await expect(notice(b)).toContainText(`You're now friends with ${A.name}.`);
+  await expect(b.locator('[data-list="friends"]').getByText(A.name)).toBeVisible();
+  await expect(a.locator('[data-list="friends"]').getByText(B.name)).toBeVisible();
+  await expect(a.locator('[data-list="outgoing"]')).toHaveCount(0);
+  await expect(b.locator('[data-list="incoming"]')).toHaveCount(0);
+  await expect.poll(() => exists(req)).toBe(false);
+  expect(await exists(`users/${uidA}/friends/${uidB}`)).toBe(true);
+  expect(await exists(`users/${uidB}/friends/${uidA}`)).toBe(true);
+  expect(((await doc(`users/${uidA}/friends/${uidB}`))['username'] as { stringValue: string }).stringValue).toBe(B.name);
+
+  // FRND-011 (d): a request to a friend is refused under the field; the dialog stays open.
+  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('dialog').getByLabel('Username').fill(B.name);
+  await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+  await expect(a.getByRole('dialog')).toContainText(`You're already friends with ${B.name}.`);
+  await a.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(a.getByRole('dialog')).toBeHidden();
+});
+
+test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks and wishlist; B hides a card and a deck, then shows them', async () => {
+  test.setTimeout(300_000);
+  // B wishes for HIDE (so it is on B's wishlist) and notes the first deck.
+  await b.getByRole('link', { name: 'Wishlist' }).first().click();
+  await b.getByRole('button', { name: /Add cards/ }).first().click();
+  await b.getByRole('dialog').getByRole('button', { name: new RegExp(`Add.*${HIDE.name}`) }).first().click();
+  await b.keyboard.press('Escape');
+  await expect(b.getByText('Want 1').first()).toBeVisible();
+  await expect.poll(async () => JSON.stringify(await doc(`users/${uidB}/state/wishlist`)).includes(HIDE.key)).toBe(true);
+  await spa(b, '/decks');
+  await b.locator('app-deck-tile a').first().click();
+  await expect(b).toHaveURL(/\/decks\/[^/]+$/);
+  const deckId = new URL(b.url()).pathname.split('/').pop()!;
+  const deckLink = (page: Page) => page.locator(`app-deck-tile a[href="/friends/${uidB}/decks/${deckId}"]`);
+
+  // A opens B's pages (FRND-025, FRND-058): read-only header; the card, the deck and the wish are there.
+  await openFriends(a);
+  await a.locator('[data-list="friends"] li', { hasText: B.name }).getByRole('link', { name: 'View' }).click();
+  await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
+  await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
+  await expect(a.getByText('Friend · read-only')).toBeVisible();
+  await expect(a.getByText(/^As of /)).toBeVisible(); // FRND-069
+  const search = a.getByRole('searchbox', { name: 'Search', exact: true });
+  await search.fill(HIDE.name);
+  await expect(tileOf(a, HIDE).first()).toBeVisible();
+  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await expect(deckLink(a)).toHaveCount(1);
+  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(1);
+  await expect(a.locator('.wish-cell', { hasText: HIDE.name }).locator('.owned-chip')).toContainText('Owned by you'); // FRND-056
+
+  // B hides the card from the Collection card dialog (FRND-043, FRND-046) and the deck from More actions (FRND-041).
+  await spa(b, '/collection');
+  await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
+  await tileOf(b, HIDE).first().click();
+  await expect(b.getByRole('dialog')).toContainText(`Hides every printing of ${HIDE.name} from friends.`);
+  await b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' }).click();
+  await expect(notice(b)).toContainText('Hidden from friends.');
+  await expect(b.getByRole('dialog').getByRole('button', { name: 'Show to friends' })).toBeVisible();
+  await b.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+  await expect(b.getByRole('dialog')).toBeHidden();
+  await spa(b, `/decks/${deckId}`);
+  await b.getByRole('button', { name: 'More actions', exact: true }).click();
+  await b.getByRole('menuitem', { name: 'Hide from friends' }).click();
+  await expect(notice(b)).toContainText('Hidden from friends.');
+  await expect(b.getByText('Hidden from friends', { exact: true }).first()).toBeVisible();
+  // FRND-040: the owner's state/sharing reaches the cloud.
+  await expect.poll(() => hiddenIn(uidB, 'hiddenCards', HIDE.key)).toBe(true);
+  await expect.poll(() => hiddenIn(uidB, 'hiddenDecks', deckId)).toBe(true);
+
+  // A: the view is a snapshot (FRND-069); Refresh → the card is gone from collection and wishlist, the deck from Decks.
+  await a.locator('.friend-tab', { hasText: 'Collection' }).click();
+  await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
+  await search.fill(HIDE.name);
+  await expect(a.getByText('No cards match your search.')).toBeVisible();
+  await expect(tileOf(a, HIDE)).toHaveCount(0);
+  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await expect(deckLink(a)).toHaveCount(0);
+  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(0);
+  // The hidden deck's address shows the gone state, not the deck (FRND-057).
+  await spa(a, `/friends/${uidB}/decks/${deckId}`);
+  await expect(a.getByText("This deck isn't shared any more")).toBeVisible();
+
+  // B shows both again; A refreshes and sees them.
+  await spa(b, `/decks/${deckId}`);
+  await b.getByRole('button', { name: 'More actions', exact: true }).click();
+  await b.getByRole('menuitem', { name: 'Show to friends' }).click();
+  await expect(notice(b)).toContainText('Shown to friends.');
+  await spa(b, '/collection');
+  await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
+  await tileOf(b, HIDE).first().click();
+  await b.getByRole('dialog').getByRole('button', { name: 'Show to friends' }).click();
+  await expect(notice(b)).toContainText('Shown to friends.');
+  await b.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+  await expect.poll(() => hiddenIn(uidB, 'hiddenCards', HIDE.key)).toBe(false);
+  await expect.poll(() => hiddenIn(uidB, 'hiddenDecks', deckId)).toBe(false);
+
+  await spa(a, `/friends/${uidB}/collection`);
+  await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
+  await search.fill(HIDE.name);
+  await expect(tileOf(a, HIDE).first()).toBeVisible();
+  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await expect(deckLink(a)).toHaveCount(1);
+  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(1);
+});
+
+test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A cancels; nothing moves', async () => {
+  test.setTimeout(300_000);
+  const before = await counts(uidA, uidB);
+
+  // Declined: A proposes, B reviews and declines (TRADE-033 confirm).
+  const t1 = await proposeTrade(a, uidA, B.name);
+  expect((await tradeStatus(t1, uidA))?.status).toBe('pending');
+  await openTrades(b);
+  await b.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ }).click();
+  await expect(b.getByRole('heading', { level: 1 })).toHaveText(`Trade from ${A.name}`);
+  await b.locator('.bar-actions .decline').click();
+  await expect(confirmDialog(b)).toContainText(`Decline ${A.name}'s trade?`);
+  await confirmDialog(b).getByRole('button', { name: 'Decline trade' }).click();
+  await expect(notice(b)).toContainText('Trade declined.');
+  await expect(notice(a)).toContainText(`${B.name} declined your trade.`);
+  await expect.poll(async () => (await tradeStatus(t1, uidA))?.status).toBe('declined');
+  await openTrades(b);
+  await expect(b.locator('[data-list="trades-history"] li').first()).toContainText('You declined');
+  await openTrades(a);
+  await expect(a.locator('[data-list="trades-history"] li').first()).toContainText(`Declined by ${B.name}`);
+
+  // Cancelled: A proposes, then cancels from Waiting for friends (TRADE-018 confirm).
+  const t2 = await proposeTrade(a, uidA, B.name);
+  await openTrades(a);
+  const row = a.locator('[data-list="trades-friends"] li', { hasText: B.name });
+  await row.getByRole('button', { name: `Cancel trade with ${B.name}` }).click();
+  await expect(confirmDialog(a)).toContainText('Cancel this trade?');
+  await expect(confirmDialog(a)).toContainText(`${B.name} won't be able to accept it.`);
+  await confirmDialog(a).getByRole('button', { name: 'Cancel trade' }).click();
+  await expect(notice(a)).toContainText('Trade cancelled.');
+  await expect(notice(b)).toContainText(`${A.name} cancelled the trade.`);
+  await expect.poll(async () => (await tradeStatus(t2, uidA))?.status).toBe('cancelled');
+  expect((await tradeStatus(t2, uidA))?.cancelReason).toBe('byProposer');
+  await expect(a.locator('[data-list="trades-friends"]')).toHaveCount(0);
+  await openTrades(a);
+  await expect(a.locator('[data-list="trades-history"] li').first()).toContainText('You cancelled');
+  await openTrades(b);
+  await expect(b.locator('[data-list="trades-history"] li').first()).toContainText(`Cancelled by ${A.name}`);
+  await expect(b.locator('[data-list="trades-you"]')).toHaveCount(0);
+
+  // TRADE-035: nothing moved for either trade.
+  expect(await counts(uidA, uidB)).toEqual(before);
+});
+
+test('4. FRND-022 / 023 / 067 (b) / 092, TRADE-130: A removes B with a trade open; both lists, both pages, the trade cancelled', async () => {
+  test.setTimeout(240_000);
+  const before = await counts(uidA, uidB);
+  const t3 = await proposeTrade(a, uidA, B.name);
+  await openFriends(b);
+  await expect(b.locator('[data-list="friends"]').getByText(A.name)).toBeVisible();
+
+  await openFriends(a);
+  await a.getByRole('button', { name: `More for ${B.name}` }).click();
+  await a.getByRole('menuitem', { name: 'Remove friend' }).click();
+  await expect(confirmDialog(a)).toContainText(`Remove ${B.name}?`);
+  await expect(confirmDialog(a)).toContainText("You won't see each other's collections, decks or wishlists any more.");
+  await expect(confirmDialog(a)).toContainText(`Your open trades with ${B.name} will be cancelled.`);
+  await confirmDialog(a).getByRole('button', { name: 'Remove' }).click();
+  await expect(notice(a)).toContainText(`${B.name} was removed from your friends.`);
+
+  // Both lists update (B's with no message), both edges are gone.
+  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  await expect(b.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  await expect(b.locator('mat-snack-bar-container', { hasText: 'removed' })).toHaveCount(0);
+  await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
+  await expect.poll(() => exists(`users/${uidB}/friends/${uidA}`)).toBe(false);
+
+  // TRADE-130: the open trade is cancelled as 'unfriended'; History reads so on both sides; nothing moved.
+  await expect.poll(async () => (await tradeStatus(t3, uidA))?.status).toBe('cancelled');
+  expect((await tradeStatus(t3, uidA))?.cancelReason).toBe('unfriended');
+  await openTrades(a);
+  await expect(a.locator('[data-list="trades-history"] li').first()).toContainText("Cancelled: you're no longer friends");
+  await expect(a.locator('[data-list="trades-friends"]')).toHaveCount(0);
+  await openTrades(b);
+  await expect(b.locator('[data-list="trades-history"] li').first()).toContainText("Cancelled: you're no longer friends");
+  await expect(b.locator('[data-list="trades-you"]')).toHaveCount(0);
+  expect(await counts(uidA, uidB)).toEqual(before);
+
+  // FRND-023 / FRND-067 (b): A's cached view of B is dropped; B's pages say "no longer friends" (and B's of A's).
+  await spa(a, `/friends/${uidB}/collection`);
+  // FRND-067 (b): "the name from the cached edge, else 'this player'"; A's own removal deleted the edge, so either is right.
+  await expect(a.getByRole('heading', { level: 2, name: new RegExp(`^You're no longer friends with (${B.name}|this player)\\.$`) })).toBeVisible();
+  await expect(a.getByRole('main').getByRole('link', { name: 'Back to Friends' }).last()).toBeVisible();
+  await expect(a.locator('app-collection-tile')).toHaveCount(0);
+  await spa(b, `/friends/${uidA}/collection`);
+  await expect(b.getByText(/You're no longer friends with /)).toBeVisible();
+});
+
+test('4b. FRND-023 / 067 (b) (H-939): B removes A while A has B\'s page open; A\'s open and reopened pages say "no longer friends"', async () => {
+  test.setTimeout(180_000);
+  // Friends again (B accepts).
+  await sendRequest(a, B.name);
+  await openFriends(b);
+  await b.locator('[data-list="incoming"] li', { hasText: A.name }).locator('[data-action="accept"]').click();
+  await expect(b.locator('[data-list="friends"]').getByText(A.name)).toBeVisible();
+
+  // A opens B's collection (the view is cached, FRND-068).
+  await spa(a, `/friends/${uidB}/collection`);
+  await expect(a.getByText(/^As of /)).toBeVisible();
+  await expect(a.locator('app-collection-tile').first()).toBeVisible();
+
+  // B removes A (the other side); A's page stays open.
+  await b.getByRole('button', { name: `More for ${A.name}` }).click();
+  await b.getByRole('menuitem', { name: 'Remove friend' }).click();
+  await confirmDialog(b).getByRole('button', { name: 'Remove' }).click();
+  await expect(notice(b)).toContainText(`${A.name} was removed from your friends.`);
+  await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
+
+  // The open page drops the cached view and shows FRND-067 (b), not B's cards.
+  const gone = a.getByRole('heading', { level: 2, name: new RegExp(`^You're no longer friends with (${B.name}|this player)\\.$`) });
+  await expect(gone).toBeVisible();
+  await expect(a.locator('app-collection-tile')).toHaveCount(0);
+  await expect(a.getByText(/^As of /)).toHaveCount(0);
+  // Reopened (another section, then from the Friends page): still FRND-067 (b).
+  await spa(a, `/friends/${uidB}/wishlist`);
+  await expect(gone).toBeVisible();
+  await openFriends(a);
+  await expect(a.locator('[data-list="friends"]')).toHaveCount(0);
+  await spa(a, `/friends/${uidB}/collection`);
+  await expect(gone).toBeVisible();
+  await expect(a.locator('app-collection-tile')).toHaveCount(0);
+});
+
+test('5. FRND-090 / 091, TRADE-131, SYNC-096: B deletes the account with a trade open; A loses the friend, the name is free', async ({ browser }) => {
+  test.setTimeout(300_000);
+  // Friends again (B accepts), with an open trade.
+  await sendRequest(a, B.name);
+  await openFriends(b);
+  await b.locator('[data-list="incoming"] li', { hasText: A.name }).locator('[data-action="accept"]').click();
+  await expect(a.locator('[data-list="friends"]').getByText(B.name)).toBeVisible();
+  const t4 = await proposeTrade(a, uidA, B.name);
+  // A request from B to a third party would also go; B has none. A pending request from A? None (accepted).
+
+  // Deleting needs a sign-in in the last 5 minutes (SYNC-095): B signs in again on a fresh device.
+  await b.context().close();
+  const b2 = await newPage(browser);
+  await signIn(b2, B.email);
+  await expect(b2.locator('.account-trigger').first()).toContainText(B.name);
+  await b2.locator('.account-trigger').first().click();
+  await b2.getByRole('menuitem', { name: 'Account Information' }).click();
+  await b2.getByRole('dialog').getByRole('button', { name: 'Delete account and data' }).click();
+  const del = b2.locator('app-delete-account-dialog');
+  await del.getByLabel('Type delete to confirm').fill('delete');
+  await del.getByRole('button', { name: 'Delete account' }).click();
+  await expect(notice(b2)).toContainText('Your account and its data were deleted.', { timeout: 90_000 });
+
+  // FRND-090: both edges, the username claim, and B's requests are gone; the open trade is cancelled and anonymised.
+  await expect.poll(() => exists(`usernames/${B.name.toLowerCase()}`)).toBe(false);
+  await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
+  expect(await exists(`users/${uidB}/friends/${uidA}`)).toBe(false);
+  expect(await exists(`friendRequests/${uidA}_${uidB}`)).toBe(false);
+  expect(await exists(`friendRequests/${uidB}_${uidA}`)).toBe(false);
+  const t = await tradeStatus(t4, uidA);
+  expect(t?.status).toBe('cancelled');
+  expect(t?.cancelReason).toBe('accountDeleted');
+  expect(t?.parties).not.toContain(uidB);
+
+  // FRND-091: A's list loses B; B's pages say "no longer friends"; A's History reads "Cancelled: account deleted".
+  await openFriends(a);
+  await expect(a.locator('[data-list="friends"]')).toHaveCount(0);
+  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  // FRND-023 / FRND-091 (H-939): the view A cached while building the trade is dropped; B's page shows FRND-067 (b).
+  await spa(a, `/friends/${uidB}/collection`);
+  await expect(a.getByText(/You're no longer friends with /), "FRND-091: a deleted friend's page shows FRND-067 (b)").toBeVisible();
+  await expect(a.locator('app-collection-tile')).toHaveCount(0);
+  await expect(a.getByText(/^As of /)).toHaveCount(0);
+  await openTrades(a);
+  const last = a.locator('[data-list="trades-history"] li').first();
+  await expect(last).toContainText('Cancelled: account deleted');
+  await expect(last).toContainText('Deleted account'); // TRADE-131: the other party's name
+
+  // The username is free (FRND-090 deletes the claim): asking for it finds no one.
+  await openFriends(a);
+  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('dialog').getByLabel('Username').fill(B.name);
+  await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+  await expect(a.getByRole('dialog')).toContainText('No one has that username. Check the spelling.');
+  await a.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+});

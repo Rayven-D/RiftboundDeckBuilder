@@ -17,8 +17,9 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
@@ -28,6 +29,7 @@ import { CardData } from '../../core/cards/card-data';
 import {
   ZONE_ORDER,
   banStatus,
+  cachedDeckOwnership,
   computeDeckPool,
   ownedForDecksOf,
   storedLockState,
@@ -43,7 +45,8 @@ import {
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
-import { DeckStoreError } from '../../core/storage/local-stores';
+import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
+import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
@@ -79,6 +82,7 @@ import { openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import {
   CardFilters,
   CardSearchInput,
@@ -93,6 +97,8 @@ import type { FormatId, StoredTags } from '../../shared/storage/records';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { GuestBanner } from '../collection/guest-banner';
+import { afterPaint, skeletonSlots } from '../../shared/skeleton';
+import { BackLink } from '../../shared/back-link';
 
 /** DECK-117: the legality re-run waits this long after the last draft change. Replaceable in tests. */
 export const EDITOR_DEBOUNCE_MS = new InjectionToken<number>('EDITOR_DEBOUNCE_MS', { providedIn: 'root', factory: () => 150 });
@@ -108,11 +114,14 @@ interface Loaded {
   collection: StoredCollection | null;
   pool: SharedPool | null;
   ownedForDecks: (k: string) => number;
+  /** SEARCH-036: the account's tags; null = not loaded (Your tags hidden). */
+  tags: StoredTags | null;
+  /** SEARCH-036 (e): the card's owned tag targets; null when the collection or tags couldn't be read. */
+  ownedTargets: ((cardKey: string) => readonly string[]) | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
-const SKELETON_DELAY_MS = 200;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 
 function localToday(): string {
@@ -132,12 +141,14 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [RouterLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption, DeckStatsSection],
+  imports: [RouterLink, BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption, DeckStatsSection],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class DeckEditor {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   /** The deck id; null = New deck (`/decks/new`). */
   readonly deckId = input<string | null>(null);
 
@@ -148,6 +159,7 @@ export class DeckEditor {
   private readonly gate = inject(SignInGate);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
@@ -162,7 +174,6 @@ export class DeckEditor {
   protected readonly zones = ZONE_ORDER;
   protected readonly formats = DECK_FORMATS;
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly draft = signal<UserDeck>(newDraft(''));
   /** DECK-124: a name the user typed for a new deck; null = follows the Legend. */
@@ -205,7 +216,11 @@ export class DeckEditor {
   /** DECK-124: a new deck needs one card before Save. */
   protected readonly needsCard = computed(() => this.isNew() && this.total() === 0);
   protected readonly backLink = computed(() => (this.isNew() ? ['/decks'] : ['/decks', this.deckId()]));
-  protected readonly backText = computed(() => (this.isNew() ? 'Back to Decks' : `Back to ${this.stored()?.name ?? 'deck'}`));
+  /** H-788 (R-05): the back link shows the destination's name: "Decks" for a new deck, else the deck's name. */
+  protected readonly backLabel = computed(() => (this.isNew() ? 'Decks' : (this.stored()?.name ?? 'Deck')));
+  /** R-06 (H-788, Brief H-786 §2.3): the editor skeleton's 8 result tiles and 6 deck rows. */
+  protected readonly skeletonTiles = skeletonSlots(8);
+  protected readonly skeletonRows = skeletonSlots(6);
 
   /** DECK-117: the draft the legality runs on, about 150 ms behind the last change. */
   private readonly checkedDraft = signal<UserDeck | null>(null);
@@ -264,6 +279,8 @@ export class DeckEditor {
       sets: l.catalog.sets,
       ownedQuantity: (k) => l.collection?.cards[k]?.quantity ?? 0,
       banStatus: bans ? (k) => banStatus(bans, k, format, 'global', this.today).status : null,
+      tags: l.tags,
+      ...(l.ownedTargets && { ownedTargets: l.ownedTargets }),
     };
   });
   private readonly groups = computed(() => {
@@ -352,7 +369,28 @@ export class DeckEditor {
     effect(() => {
       if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
     });
+    // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
+    // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.tags || e.key === null) void this.refreshTags();
+    };
+    addEventListener('storage', onStorage);
+    this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.refreshTags());
+    effect(() => {
+      const groups = this.groups();
+      untracked(() => {
+        const f = this.searchFilters();
+        if (f.tag.length === 0 || this.phase() !== 'ready') return;
+        const offered = new Set(groups.find((g) => g.id === 'tag')?.options.map((o) => o.value) ?? []);
+        const kept = f.tag.filter((id) => offered.has(id));
+        if (kept.length === f.tag.length) return;
+        this.searchFilters.set({ ...f, tag: kept });
+        const text = ignoredNotice(f.tag.length - kept.length);
+        if (text) this.pageNotices.info(this.snackBar, text);
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
+      removeEventListener('storage', onStorage);
       this.destroyed = true;
       this.sheetRef?.close();
     });
@@ -360,88 +398,114 @@ export class DeckEditor {
 
   // ---------------------------------------------------------------- loading
 
+  /** H-1029: re-reads the tags only (Your tags options, owned targets, the exclude flag in `ownedForDecks`). */
+  private async refreshTags(): Promise<void> {
+    const l = this.loaded();
+    if (!l || this.phase() !== 'ready' || l.tags === null) return;
+    const tags = await this.stores.tags.load().catch(() => undefined);
+    const cur = this.loaded();
+    if (tags === undefined || !cur || cur !== l || this.destroyed) return;
+    const next = tags ?? EMPTY_TAGS;
+    if (cur.tags && next.updatedAt === cur.tags.updatedAt && JSON.stringify(next) === JSON.stringify(cur.tags)) return;
+    let ownedTargets = cur.ownedTargets;
+    if (ownedTargets && cur.catalog) {
+      const input: DeckOwnershipInput = {
+        collection: cur.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: cur.catalog.catalogVersion, cards: {} },
+        tags: next,
+        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+        catalog: cur.catalog,
+      };
+      ownedTargets = (k) => (cur.collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
+    }
+    this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next }) });
+  }
+
   private async load(id: string | null): Promise<void> {
     const seq = ++this.loadSeq;
     const current = () => seq === this.loadSeq && !this.destroyed;
     this.phase.set('loading');
-    const timer = setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS);
-    try {
-      const s = this.stores;
-      let stored: UserDeck | null = null;
-      if (id !== null) {
-        try {
-          stored = await s.decks.get(id);
-        } catch {
-          // DECK-091 / DECK-110: a newer record is read-only; its /edit route goes to Deck detail.
-          if (current()) this.leave(['/decks', id]);
-          return;
-        }
-        if (!stored) {
-          if (current()) this.phase.set('not-found');
-          return;
-        }
-        if (isReadOnlyDeck(stored)) {
-          if (current()) this.leave(['/decks', id]);
-          return;
-        }
-      }
-      let collectionUnreadable = false;
-      const [decks, locks, collection, tags] = await Promise.all([
-        s.decks.list().catch((): UserDeck[] => []),
-        s.locks.load().then(
-          (l): readonly AnyLock[] => l?.locks ?? [],
-          () => null,
-        ),
-        s.collection.load().catch(() => {
-          collectionUnreadable = true;
-          return null;
-        }),
-        s.tags.load().catch(() => {
-          collectionUnreadable = true;
-          return null;
-        }),
-      ]);
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
       if (!current()) return;
-      // DECK-123: a locked deck's cards can't be edited; /edit goes to Deck detail with the notice.
-      if (stored && storedLockState(locks, stored)?.locked) {
-        this.leave(['/decks', stored.id]);
-        this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+    }
+    const s = this.stores;
+    let stored: UserDeck | null = null;
+    if (id !== null) {
+      try {
+        stored = await s.decks.get(id);
+      } catch {
+        // DECK-091 / DECK-110: a newer record is read-only; its /edit route goes to Deck detail.
+        if (current()) this.leave(['/decks', id]);
         return;
       }
-      const catalogResult = await Promise.resolve()
-        .then(() => this.cardData.loadCatalog())
-        .catch(() => null);
-      const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
-      const legality = await Promise.resolve()
-        .then(() => this.cardData.loadLegalityData())
-        .catch(() => null);
-      if (!current()) return;
-      let pool: SharedPool | null = null;
-      if (!collectionUnreadable && catalog) {
-        const input: DeckOwnershipInput = {
-          collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
-          tags: tags ?? EMPTY_TAGS,
-          printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
-          catalog,
-        };
-        pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
+      if (!stored) {
+        if (current()) this.phase.set('not-found');
+        return;
       }
-      this.loaded.set({
-        stored,
-        catalog,
-        legality,
-        collection: collectionUnreadable ? null : collection,
-        pool,
-        ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
-      });
-      this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
-      this.typedName.set(null);
-      this.checkedDraft.set(null);
-      this.phase.set('ready');
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
+      if (isReadOnlyDeck(stored)) {
+        if (current()) this.leave(['/decks', id]);
+        return;
+      }
     }
+    let collectionUnreadable = false;
+    const [decks, locks, collection, tags] = await Promise.all([
+      s.decks.list().catch((): UserDeck[] => []),
+      s.locks.load().then(
+        (l): readonly AnyLock[] => l?.locks ?? [],
+        () => null,
+      ),
+      s.collection.load().catch(() => {
+        collectionUnreadable = true;
+        return null;
+      }),
+      s.tags.load().catch(() => {
+        collectionUnreadable = true;
+        return null;
+      }),
+    ]);
+    if (!current()) return;
+    // DECK-123: a locked deck's cards can't be edited; /edit goes to Deck detail with the notice.
+    if (stored && storedLockState(locks, stored)?.locked) {
+      this.leave(['/decks', stored.id]);
+      this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+      return;
+    }
+    const catalogResult = await Promise.resolve()
+      .then(() => this.cardData.loadCatalog())
+      .catch(() => null);
+    const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
+    const legality = await Promise.resolve()
+      .then(() => this.cardData.loadLegalityData())
+      .catch(() => null);
+    if (!current()) return;
+    let pool: SharedPool | null = null;
+    let ownedTargets: Loaded['ownedTargets'] = null;
+    if (!collectionUnreadable && catalog) {
+      const input: DeckOwnershipInput = {
+        collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
+        tags: tags ?? EMPTY_TAGS,
+        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+        catalog,
+      };
+      pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
+      // SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry.
+      ownedTargets = (k) => (collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
+    }
+    this.loaded.set({
+      stored,
+      catalog,
+      legality,
+      collection: collectionUnreadable ? null : collection,
+      pool,
+      ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
+      tags: collectionUnreadable ? null : tags,
+      ownedTargets,
+    });
+    this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
+    this.typedName.set(null);
+    this.checkedDraft.set(null);
+    this.phase.set('ready');
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -621,6 +685,7 @@ export class DeckEditor {
   }
 
   protected async save(): Promise<void> {
+    const from = this.pageNotices.current();
     if (this.saving() || this.phase() !== 'ready') return;
     if (this.needsCard()) {
       // Brief H-706 B8: a press while disabled moves to the search (desktop / tablet) or opens Add cards (phone).
@@ -660,7 +725,7 @@ export class DeckEditor {
         return;
       }
       if (isCardChange(stored, draft) && storedLockState(locks, latest)?.locked) {
-        this.snackBar.open(EDITOR_TEXT.lockedSave, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, EDITOR_TEXT.lockedSave, from);
         return;
       }
       const record = savedRecord(stored, draft, { id: stored.id, now, catalogVersion, name: stored.name });

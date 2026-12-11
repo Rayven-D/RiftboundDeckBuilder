@@ -1,6 +1,6 @@
 import { Component, Signal, WritableSignal, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { CardSearchBar, SearchSort } from '../search/card-search-bar';
-import { CardFilters, FilterGroup, NO_MATCH_FILTERS, emptyFilters, hasFilters } from '../search/card-search';
+import { CardFilters, FilterGroup, NO_MATCH_FILTERS, emptyFilters, hasNoMatchFilters } from '../search/card-search';
 import { EmptyState } from '../empty-state';
 import { EditorResult, EditorResultView } from './editor-result';
 import { EDITOR_TEXT } from './editor-draft';
@@ -101,6 +101,12 @@ export interface EditorSearchContext {
     :host(.in-sheet) app-card-search {
       top: 0;
     }
+    /* H-1002: in the phone sheet stick flush under the head, not below the body's --space-2 top padding (as Wishlist). */
+    @media (max-width: 40rem) {
+      :host(.in-sheet) app-card-search {
+        top: calc(var(--space-2) * -1);
+      }
+    }
     .results {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
@@ -109,9 +115,11 @@ export interface EditorSearchContext {
       padding: 0;
       list-style: none;
     }
+    /* DECK-147 (R-03; Brief H-786 §3.1): three compact tiles across at 40rem and below, 8 px apart. */
     @media (max-width: 40rem) {
       .results {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-2);
       }
     }
     .skip {
@@ -140,9 +148,9 @@ export interface EditorSearchContext {
       align-items: center;
       gap: var(--space-3);
       padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--color-warning);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
+      border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+      border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
     }
     .banner p {
       margin: 0;
@@ -160,7 +168,8 @@ export class EditorSearch {
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
   protected readonly limit = signal(RESULT_PAGE);
   protected readonly shown = computed(() => this.ctx().results().slice(0, this.limit()));
-  protected readonly filtering = computed(() => hasFilters(this.ctx().filters()));
+  /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
+  protected readonly filtering = computed(() => hasNoMatchFilters(this.ctx().filters()));
   private readonly bar = viewChild<CardSearchBar>('bar');
 
   constructor() {

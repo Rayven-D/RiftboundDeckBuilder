@@ -1,5 +1,6 @@
 import { afterNextRender, booleanAttribute, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { OwnershipState } from './ownership';
+import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
 
 /**
  * Card image with the ownership treatment (SPEC-005 OWN-030..036): full color, left-to-right
@@ -10,6 +11,10 @@ import { OwnershipState } from './ownership';
  * `decorative` when the name is already shown or announced next to the image (e.g. the card tile's
  * heading); the image then gets `alt=""` and the missing-image placeholder is hidden from assistive
  * technology, so the name is not read twice.
+ *
+ * Images (SPEC-001 CARD-005, CARD-055): a plain `<img>` link to Riot's media host, lazy and async-decoded; never
+ * downloaded, re-hosted or drawn to a canvas. When the URL is null or the image fails to load, the existing
+ * missing-image placeholder shows instead.
  */
 @Component({
   selector: 'app-card-art',
@@ -24,21 +29,27 @@ import { OwnershipState } from './ownership';
       [class.art--arriving]="arriving()"
       [style.--fill]="fill()"
     >
-      @if (imageUrl(); as url) {
+      @if (ribbon(); as r) {
+        <!-- COLL-135: AA / ON / SIG / ULT / SP chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
+        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" aria-hidden="true">{{ r.text }}</span>
+      }
+      @if (shownUrl(); as url) {
         <img
           class="card-image"
           [src]="url"
           [alt]="altText()"
           [attr.loading]="eager() ? 'eager' : 'lazy'"
+          decoding="async"
           [attr.fetchpriority]="eager() ? 'high' : null"
           (load)="onLoad($event)"
-          (error)="pending.set(false)"
+          (error)="onError(url)"
         />
         <img
           class="card-image dimmed"
           [src]="url"
           alt=""
           [attr.loading]="eager() ? 'eager' : 'lazy'"
+          decoding="async"
           aria-hidden="true"
         />
       } @else {
@@ -87,6 +98,63 @@ import { OwnershipState } from './ownership';
     .art--landscape .card-image {
       object-fit: contain;
       background: var(--color-surface-raised);
+    }
+    /* COLL-135 (f) (H-1404, RJ: "right middle - right above the number count"): right edge 4 px in, bottom edge 4 px
+       above the ×N badge's top (24 px badge at 4 px: 32 px; 26 px at 40rem and below: 34 px), lifted with the badge
+       (--count-badge-lift). No badge: where the badge's top would be, no gap (28 px; 30 px at 40rem and below). */
+    .ribbon {
+      position: absolute;
+      right: var(--space-1);
+      bottom: calc(var(--count-badge-lift, 0px) + 28px);
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+    }
+    .ribbon--badge {
+      bottom: calc(var(--count-badge-lift, 0px) + 32px);
+    }
+    @media (max-width: 40rem) {
+      .ribbon {
+        bottom: calc(var(--count-badge-lift, 0px) + 30px);
+      }
+      .ribbon--badge {
+        bottom: calc(var(--count-badge-lift, 0px) + 34px);
+      }
+    }
+    .ribbon--aa {
+      background: var(--color-variant-aa);
+      color: var(--color-variant-aa-text);
+    }
+    .ribbon--sig {
+      background: var(--color-variant-sig);
+      color: var(--color-variant-sig-text);
+    }
+    .ribbon--sp {
+      background: var(--color-variant-sp);
+      color: var(--color-variant-sp-text);
+    }
+    .ribbon--ult {
+      background: var(--color-variant-ult);
+      color: var(--color-variant-ult-text);
+    }
+    .ribbon--on {
+      background: var(--color-variant-on);
+      color: var(--color-variant-on-text);
+    }
+    @media (forced-colors: active) {
+      .ribbon {
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+      }
     }
     .art--partial::after {
       content: '';
@@ -169,6 +237,20 @@ export class CardArt {
   /** Animate a fill change after the first render over `--dur-fill` (OWN-035; the deck tile's Legend art). */
   readonly animateChange = input(false, { transform: booleanAttribute });
 
+  /**
+   * The printing's `variant.kind` (COLL-135): 'alt-art' draws a blue "AA" chip, 'overnumbered' a green "ON" chip,
+   * 'signature' a purple "SIG" chip (RJ 2026-12-09), every other kind (or null) none. The chip is `aria-hidden`.
+   */
+  readonly variant = input<string | null | undefined>(null);
+  /** COLL-135 (k): the printing's `recordTypes` (Riot verbatim); the chip is chosen from these, `variant` is the fallback. */
+  readonly recordTypes = input<readonly string[] | null | undefined>(null);
+  /** COLL-135 (f): the host shows a ×N badge on this art, so the chip sits 4 px above it (else where its top would be). */
+  readonly badge = input(false, { transform: booleanAttribute });
+  protected readonly ribbon = computed(() => {
+    const key = variantChipKey(this.recordTypes(), this.variant());
+    return key ? { kind: key, text: VARIANT_CHIP_TEXT[key] } : null;
+  });
+
   /** First row of a list: load now, not lazily (it is likely the LCP image; NG0913). */
   readonly eager = input(false, { transform: booleanAttribute });
 
@@ -192,6 +274,14 @@ export class CardArt {
     return m !== null && m.name === this.name() && m.landscape;
   });
 
+  /** The last URL that failed to load: the placeholder shows instead until the URL changes. */
+  private readonly failedUrl = signal<string | null>(null);
+  /** The image to show; null = the missing-image placeholder (no URL, or it failed to load). */
+  protected readonly shownUrl = computed(() => {
+    const url = this.imageUrl();
+    return url && url !== this.failedUrl() ? url : null;
+  });
+
   /** S8: the image had not loaded at the first render; hidden until it has. */
   protected readonly pending = signal(false);
   /** S8: the fade's transition is on (from the first pending render on, so the fade-in runs). */
@@ -211,6 +301,11 @@ export class CardArt {
   protected onLoad(e: Event): void {
     const img = e.target as HTMLImageElement;
     this.measured.set({ name: this.name(), landscape: img.naturalWidth > img.naturalHeight });
+    this.pending.set(false);
+  }
+
+  protected onError(url: string): void {
+    this.failedUrl.set(url);
     this.pending.set(false);
   }
 

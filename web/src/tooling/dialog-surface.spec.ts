@@ -24,11 +24,11 @@ function rule(selector: string): string {
 const DIALOG = '.cdk-overlay-pane:not(.card-dialog-panel) .mat-mdc-dialog-surface';
 
 describe('H-113 dialog surface', () => {
-  it('H-113: dialog surface is raised in dark and white (surface) in light; dark dialog border is #434c56 = rgb(67, 76, 86)', () => {
+  it('H-113: dialog surface is raised in dark and white (surface) in light; dark dialog border is #3a424b = rgb(58, 66, 75) (Redesign B)', () => {
     const dark = topLevelBlock(':root');
     const light = topLevelBlock('@mixin light-tokens');
     expect(dark).toContain('--color-surface-dialog: var(--color-surface-raised);');
-    expect(dark).toContain('--color-border-dialog: #434c56;');
+    expect(dark).toContain('--color-border-dialog: #3a424b;');
     expect(light).toContain('--color-surface-dialog: var(--color-surface);');
     expect(light).toContain('--color-border-dialog: #d3d9e0;');
   });

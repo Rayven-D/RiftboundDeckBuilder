@@ -1,3 +1,4 @@
+import { MatSnackBar } from '@angular/material/snack-bar';
 /**
  * Deck detail `/decks/:id` end to end over real tracked stores and a fixed catalog (SPEC-005 OWN-010, OWN-011,
  * OWN-050…053, OWN-110…119; ACs 7, 8, 17, 27…31, 33; SPEC-006 DECK-081…085, ACs 27…29; SPEC-008 SHARE-025, AC 22).
@@ -155,20 +156,21 @@ describe('Deck detail (H-254)', () => {
     it('OWN-010 / SPEC-005 AC 28: back link, name, description, source line, legality with Rule check, summary, Copy missing list, Edit cards (H-711, OWN-122) and More', async () => {
       const deck = { ...detailDeck(), notes: 'Budget list, swap the sideboard later.' };
       const h = await setup(URL_, { decks: [deck] });
-      expect(q(h, 'a.back')!.getAttribute('href')).toBe('/decks');
+      expect(q(h, 'app-back-link a.back-link')!.getAttribute('href')).toBe('/decks');
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo');
       expect(text(q(h, '.description-text'))).toBe('Budget list, swap the sideboard later.');
       expect(text(q(h, '.source'))).toBe('Imported');
       expect(text(q(h, '.legality'))).toBe('Not fully checked');
-      expect(text(q(h, '.meta button'))).toBe('Rule check');
+      expect(text(q(h, '.meta-line button'))).toBe('Rule check');
       expect(text(q(h, '.cards'))).toBe('2 of 8 cards fully available');
       // H-669: Copy missing list is in the Missing panel now, not in the header.
       expect(q(h, 'header.deck-header .copy-main, header.deck-header .split-main')).toBeNull();
       await openMissing(h);
       expect(text(q(h, '.tabpanel .missing-head .copy-main'))).toBe('Copy missing list');
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
-      expect(text(q(h, '.title-row button.edit-cards'))).toBe('Edit cards'); // DECK-080 active again (v0.19)
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Hide from friends', 'Version history', 'Delete']);
+      // DECK-080 active again (v0.19); OWN-156 (H-788): Edit cards is on the ownership row.
+      expect(text(q(h, '.ownership-row button.edit-cards'))).toBe('Edit cards');
       expect(document.title).toBe('Kennen Tempo · Rift Builder');
     });
 
@@ -314,6 +316,50 @@ describe('Deck detail (H-254)', () => {
       scrollTo.mockRestore();
     });
 
+    it('OWN-110 / H-791: a stray scrollend before arrival does not end the jump; scrolling away from the target, or stopping short of it, does', async () => {
+      const h = await setup(URL_);
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const height = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(window.innerHeight + 2000);
+      const rect = (top: number) => ({ top, bottom: top + 30, left: 0, right: 0, width: 0, height: 30, x: 0, y: top, toJSON: () => ({}) });
+      vi.spyOn(q(h, '#zone-sideboard')!, 'getBoundingClientRect').mockImplementation(() => rect(1500 - window.scrollY) as DOMRect);
+      const links = qa(h, '.section-nav a');
+      const current = () => links.filter((a) => a.getAttribute('aria-current') === 'location').map(text);
+      const at = async (y: number, ...events: string[]) => {
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+        for (const e of events) dispatchEvent(new Event(e));
+        await settle(h, 2);
+      };
+
+      // The end of an earlier scroll, then this jump's frames (target 1500 − 64 − 12 = 1424).
+      links[5].click();
+      await at(0, 'scrollend');
+      await at(2, 'scroll');
+      await at(700, 'scroll');
+      expect(current()).toEqual(['Sideboard 2']);
+      // The user scrolls back up while it is in flight: the normal test takes over at once.
+      await at(500, 'scroll');
+      expect(current()).toEqual(['Runes 12']);
+
+      // Stopped short of the target: back to the normal test after the quiet moment.
+      await at(0, 'scroll');
+      links[5].click();
+      await at(600, 'scroll', 'scrollend');
+      expect(current()).toEqual(['Sideboard 2']);
+      await new Promise((r) => setTimeout(r, 200));
+      await settle(h, 2);
+      expect(current()).toEqual(['Runes 12']);
+
+      // Arrived: pinned until the user scrolls.
+      links[5].click();
+      await at(1424, 'scroll', 'scrollend', 'scroll');
+      expect(current()).toEqual(['Sideboard 2']);
+      await at(1300, 'scroll');
+      expect(current()).toEqual(['Runes 12']);
+      await at(0);
+      height.mockRestore();
+      scrollTo.mockRestore();
+    });
+
     it('OWN-110: without scrollend the jump ends after a quiet moment', async () => {
       const h = await setup(URL_);
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
@@ -413,6 +459,19 @@ describe('Deck detail (H-254)', () => {
       expect(text(lr)).not.toContain('other deck');
     });
 
+    it('OWN-158 (a), (b) / SPEC-005 AC 82 (R-03): every tile has the compact overlays (shown at 40rem and below): the state chip with the short count, hidden from assistive technology; the full face and the accessible name are unchanged', async () => {
+      const h = await setup(URL_, { width: 'phone' });
+      const lr = tile(h, 'main:lightning rush');
+      const chip = lr.querySelector('app-ownership-chip.compact-chip')!;
+      expect(text(chip)).toBe('1 of 3');
+      expect(chip.classList).toContain('chip--partial');
+      expect(chip.getAttribute('aria-hidden')).toBe('true');
+      expect(text(lr.querySelector('.labels app-ownership-chip'))).toBe('1 of 3 available');
+      expect(lr.querySelector('.name')!.classList).toContain('full');
+      expect(lr.getAttribute('aria-label')).toMatch(/^Lightning Rush, Main Deck, 1 of 3 available/);
+      expect(lr.querySelector('.compact-ban')).toBeNull();
+    });
+
     it('H-663: with other decks (one locked) using the cards, no tile or row shows other-deck information in Card or List view, nor in its name; the dialog still does', async () => {
       const deck2Id = '0b7c0000-0000-4000-8000-0000000000a2';
       const h = await setup(URL_, { decks: [detailDeck(), detailDeck(deck2Id, 'Jinx Aggro')], owned: { ...DETAIL_OWNED, 'Lightning Rush': 3 }, locks: [deck2Id], width: 'phone' });
@@ -468,12 +527,14 @@ describe('Deck detail (H-254)', () => {
       expect(q(h, '.view-toggle button[aria-pressed="true"]')!.textContent).toContain('List view');
     });
 
-    it('OWN-111 (d) / OWN-113 / AC 29: below 64rem no panel; the missing list sits under the header; a press opens the dialog and Escape returns focus', async () => {
+    it('OWN-111 (d) / OWN-113 / OWN-161 / AC 29: below 64rem no panel; the missing block sits under the header, collapsed; a press opens the dialog and Escape returns focus', async () => {
       for (const width of ['phone', 'tablet'] as const) {
         const h = await setup(URL_, { width });
         expect(q(h, 'aside.panel')).toBeNull();
         expect(text(q(h, '.missing-flow'))).toContain('Missing · 11 copies');
-        expect(q(h, '.missing-flow')!.textContent).not.toMatch(/copies available|%/);
+        // OWN-161: the block is collapsed; inside it the OWN-050 summary (e), still no percentage.
+        expect(q(h, '.missing-flow .block')!.hidden).toBe(true);
+        expect(q(h, '.missing-flow')!.textContent).not.toMatch(/%/);
         const lr = tile(h, 'main:lightning rush');
         expect(lr.getAttribute('aria-haspopup')).toBe('dialog');
         lr.click();
@@ -490,56 +551,113 @@ describe('Deck detail (H-254)', () => {
       }
     });
 
-    it('OWN-051: below 64rem a missing list over 10 lines shows 10 and "Show all n lines"; exactly 10 shows all', async () => {
-      const h = await setup(URL_, { width: 'tablet', owned: {} });
-      expect(q(h, '.missing-flow')!.querySelectorAll('li')).toHaveLength(10);
-      expect(Array.from(q(h, '.missing-flow')!.querySelectorAll('button')).some((b) => /Show all/.test(text(b)))).toBe(false);
-      TestBed.resetTestingModule();
+    it('OWN-161 / OWN-051 / AC 86: below 64rem the Missing block is collapsed behind Show; opened it has the summary and every line (no 10-line collapse), and the state is not kept', async () => {
       const eleven = makeDeck(DETAIL_DECK_ID, 'Eleven', { main: Array.from({ length: 11 }, (_, i) => [`Gone Card ${i + 1}`, 1] as [string, number]) });
-      const h2 = await setup(URL_, { width: 'tablet', decks: [eleven] });
-      const flow = q(h2, '.missing-flow')!;
-      expect(flow.querySelectorAll('li')).toHaveLength(10);
-      const more = Array.from(flow.querySelectorAll('button')).find((b) => /Show all/.test(text(b)))!;
-      expect(text(more)).toBe('Show all 11 lines');
-      more.click();
-      await settle(h2);
-      expect(flow.querySelectorAll('li')).toHaveLength(11);
-      expect(more.getAttribute('aria-expanded')).toBe('true');
+      for (const width of ['phone', 'tablet'] as const) {
+        const h = await setup(URL_, { width, decks: [eleven] });
+        const flow = q(h, '.missing-flow')!;
+        const toggle = flow.querySelector<HTMLButtonElement>('button[data-test="missing-toggle"]')!;
+        const block = () => flow.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')}`)!;
+        const shown = () => (toggle.firstChild as Text).data.trim();
+        expect(text(flow.querySelector('h2'))).toBe('Missing · 11 copies');
+        expect(shown()).toBe('Show');
+        expect([toggle.type, toggle.getAttribute('aria-label'), toggle.getAttribute('aria-expanded')]).toEqual(['button', 'Show missing cards, 11 copies', 'false']);
+        expect(block().hidden).toBe(true);
+        expect(block().querySelector('.copy-main')).not.toBeNull();
+        toggle.focus();
+        toggle.click();
+        await settle(h);
+        expect([shown(), toggle.getAttribute('aria-label'), toggle.getAttribute('aria-expanded')]).toEqual(['Hide', 'Hide missing cards', 'true']);
+        expect(document.activeElement).toBe(toggle);
+        expect(block().hidden).toBe(false);
+        expect(block().querySelectorAll('li')).toHaveLength(11);
+        expect(text(block())).toContain('0 of 11 copies available');
+        expect(Array.from(flow.querySelectorAll('button')).some((b) => /Show all|Show fewer/.test(text(b)))).toBe(false);
+        toggle.click();
+        await settle(h);
+        expect(block().hidden).toBe(true);
+        toggle.click();
+        await settle(h);
+        TestBed.resetTestingModule();
+        // Opened again (a new visit): collapsed.
+        const again = await setup(URL_, { width, decks: [eleven] });
+        expect(q(again, '[data-test="missing-toggle"]')!.getAttribute('aria-expanded')).toBe('false');
+        TestBed.resetTestingModule();
+      }
     });
 
-    it('H-475 / H-662 / H-668 / H-669: the title row holds the name, the lock toggle and More actions top-right (focus order name → lock → More); the header has no other actions row', async () => {
+    it('OWN-161 (b), (g) / AC 86: "1 copy"; no disclosure on desktop, when nothing is missing or ownership is unavailable', async () => {
+      const full = await setup(URL_, { width: 'phone', owned: DETAIL_ALL_OWNED });
+      expect(q(full, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(full, '.missing-flow .all'))).toContain('All cards available');
+      TestBed.resetTestingModule();
+      const one = makeDeck(DETAIL_DECK_ID, 'One', { main: [['Gone Card', 1]] });
+      let h = await setup(URL_, { width: 'phone', decks: [one] });
+      expect(text(q(h, '.missing-flow h2'))).toBe('Missing · 1 copy');
+      expect(q(h, '[data-test="missing-toggle"]')!.getAttribute('aria-label')).toBe('Show missing cards, 1 copy');
+      TestBed.resetTestingModule();
+      h = await setup(URL_, { decks: [one] });
+      await openMissing(h);
+      expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(h, '.tabpanel'))).toContain('0 of 1 copy available');
+      TestBed.resetTestingModule();
+      h = await setup(URL_, { width: 'phone', corruptCollection: true });
+      expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
+      expect(text(q(h, '.ownership-row .copies'))).toBe('Ownership unavailable');
+    });
+
+    it('OWN-156 / SPEC-005 AC 80 / H-662 / H-668 / H-669: compact header: title row (name, format, lock, More), one meta line, the ownership row (meter, copies, cards, Edit cards), Deck stats at the right', async () => {
       const h = await setup(URL_);
       const header = q(h, 'header.deck-header')!;
-      const main = header.querySelector('.header-top > .header-main')!;
-      expect(header.querySelector('.header-top > .actions')).toBeNull(); // H-669: Copy missing list moved to the Missing panel
-      expect(main.nextElementSibling).toBeNull();
-      for (const sel of ['.deck-name', '.meta', '.summary']) expect(main.querySelector(sel)).not.toBeNull();
-      // Focus order (DOM order of the header's controls): back → lock toggle (H-662) → Edit cards (H-711, OWN-122,
-      // before More) → More (H-668) → status → the Deck stats card's Expand (RJ 2026-12-01).
-      const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Decks', 'Lock deck', 'Edit cards', 'More actions', 'Rule check', 'Expand']);
-      // H-662: the toggle sits in the title row right after the name; H-668: More is the row's last item.
-      const titleRow = main.querySelector('.title-row')!;
-      // H-720 (OWN-149 (a)): the name and the main-format label share the title side, the label after the h1.
+      const info = header.querySelector('.header-body > .header-info')!;
+      expect(header.querySelector('.header-body > .header-info + app-deck-stats-compact.header-stats')).not.toBeNull();
+      // (a) the title row: name and format label, then the lock toggle and More (RJ: "Keep ⋮ on the name row").
+      const titleRow = info.querySelector(':scope > .title-row')!;
       expect(titleRow.firstElementChild!.matches('.deck-title')).toBe(true);
       expect(titleRow.querySelector('.deck-title > h1.deck-name + .deck-format')).not.toBeNull();
-      expect(titleRow.querySelector('.deck-title + app-lock-actions.variant-icon + button.edit-cards + button.more')).not.toBeNull();
+      expect(titleRow.querySelector('.deck-title + app-lock-actions.variant-icon + button.more')).not.toBeNull();
+      expect(titleRow.querySelector('button.edit-cards')).toBeNull();
+      // (b) one muted line: source, legality, Rule check, in that order.
+      const meta = info.querySelector(':scope > .meta-line')!;
+      expect(Array.from(meta.querySelectorAll('.source, .legality, button')).map((e) => e.className.split(' ')[0] || text(e))).toEqual([
+        'source',
+        'legality',
+        'text-button',
+      ]);
+      expect(meta.previousElementSibling).toBe(titleRow);
+      // (d) the ownership row: meter, copies and cards lines, Edit cards at the right (desktop).
+      const row = info.querySelector(':scope > .ownership-row')!;
+      expect(row.querySelector(':scope > .meter[aria-hidden="true"] > .meter-fill')).not.toBeNull();
+      expect(row.querySelector(':scope > .summary > .copies')).not.toBeNull();
+      expect(row.querySelector(':scope > .summary > .cards')).not.toBeNull();
+      expect(row.lastElementChild!.matches('button.edit-cards:not(.edit-cards--wide)')).toBe(true);
+      // Focus order (DOM order): back → lock toggle → More → Rule check → Edit cards → the Deck stats card's Expand.
+      const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
+      expect(controls).toEqual(['Back to Decks', 'Lock deck', 'More actions', 'Rule check', 'Edit cards', 'Expand']);
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 
-      const DESKTOP = (m: string | null) => m === '(min-width: 40rem)';
-      const desktop = (cls: string) => cssRules((s) => targets(s, cls)).filter((r) => DESKTOP(r.media));
-      expect(desktop('header-top')[0].style.getPropertyValue('display')).toBe('flex');
-      expect(desktop('header-top')[0].style.getPropertyValue('flex-wrap')).toBe('wrap');
-      expect(desktop('header-main')[0].style.getPropertyValue('min-width')).toBe('0px');
-      expect(cssRules((s) => s.trim() === '.header-top > .actions')).toEqual([]);
-      // Phones keep the one-column header (no flex row outside the desktop query).
-      expect(cssRules((s) => targets(s, 'header-top')).filter((r) => r.media === null).map((r) => r.style.getPropertyValue('display'))).toEqual(['grid']);
+      // From 40rem two columns: the deck info and an 18 to 22rem stats card.
+      const body = cssRules((s) => targets(s, 'header-body')).filter((r) => r.media === '(min-width: 40rem)');
+      expect(body[0].style.getPropertyValue('grid-template-columns')).toBe('minmax(0px, 1fr) minmax(18rem, 22rem)');
       // H-668: the title row never wraps (the buttons keep their place); More is pinned to the right edge.
-      const row = cssRules((s) => s.trim() === '.title-row').filter((r) => r.media === null)[0].style;
-      expect([row.getPropertyValue('flex-wrap'), row.getPropertyValue('align-items')]).toEqual(['nowrap', 'flex-start']);
+      const titleCss = cssRules((s) => s.trim() === '.title-row').filter((r) => r.media === null)[0].style;
+      expect([titleCss.getPropertyValue('flex-wrap'), titleCss.getPropertyValue('align-items')]).toEqual(['nowrap', 'flex-start']);
       const more = cssRules((s) => s.trim() === '.title-row > .more')[0].style;
       expect([more.getPropertyValue('flex-grow'), more.getPropertyValue('flex-shrink'), more.getPropertyValue('margin-inline-start')]).toEqual(['0', '0', 'auto']);
+      // The meter: 8rem x 6 px.
+      const meterCss = cssRules((s) => s.trim() === '.meter')[0].style;
+      expect([meterCss.getPropertyValue('width'), meterCss.getPropertyValue('height')]).toEqual(['8rem', '6px']);
+    });
+
+    it('OWN-156 (d) / SPEC-005 AC 80: the meter fills A / R from the left (12 of 23 → about 52 %); no meter while ownership is unavailable', async () => {
+      let h = await setup(URL_);
+      const fill = q(h, '.ownership-row .meter-fill')!;
+      expect(parseFloat(fill.style.width)).toBeCloseTo((12 / 23) * 100, 3);
+      TestBed.resetTestingModule();
+      h = await setup(URL_, { corruptCollection: true });
+      expect(q(h, '.ownership-row .meter')).toBeNull();
+      expect(text(q(h, '.ownership-row .copies'))).toBe('Ownership unavailable');
     });
 
     it('H-668 phone: More actions is on the title row and no actions row is left (Copy missing list stays under the Missing list); targets 44 px', async () => {
@@ -547,6 +665,8 @@ describe('Deck detail (H-254)', () => {
       const header = q(h, 'header.deck-header')!;
       expect(header.querySelector('.header-top > .actions')).toBeNull();
       expect(header.querySelector('.title-row > button.more[aria-label="More actions"]')).not.toBeNull();
+      // OWN-156 (d): on phones Edit cards is a full-width button at the end of the ownership row.
+      expect(header.querySelector('.ownership-row > button.edit-cards.edit-cards--wide')).not.toBeNull();
       const controls = Array.from(header.querySelectorAll<HTMLElement>('.title-row button')).map((b) => b.getAttribute('aria-label'));
       expect(controls).toEqual(['Lock deck', 'More actions']);
       expect(q(h, 'app-deck-missing .copy-main')).not.toBeNull();
@@ -554,7 +674,7 @@ describe('Deck detail (H-254)', () => {
       const size = cssRules((s) => s.trim() === '.more');
       expect(size.map((r) => [r.media, r.style.getPropertyValue('width'), r.style.getPropertyValue('height')])).toEqual([[null, '44px', '44px']]);
       await openMore(h);
-      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Version history', 'Delete']);
+      expect(menuItems().map(text)).toEqual(['Copy deck list', 'Download .txt', 'Duplicate', 'Rename', 'Hide from friends', 'Version history', 'Delete']);
     });
 
     describe('H-668 long names: two lines, then an ellipsis; a clamped name can be expanded', () => {
@@ -767,6 +887,7 @@ describe('Deck detail (H-254)', () => {
         ['Download .txt', false],
         ['Duplicate', true],
         ['Rename', true],
+        ['Hide from friends', false], // H-833 FRND-044: hiding is not an edit of the deck
         ['Version history', undefined], // OWN-127 / DECK-139: a link, open on a read-only deck too
         ['Delete', true],
       ]);
@@ -793,7 +914,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo (copy)');
     });
 
-    it('H-680 the Deck deleted notice shows only Undo (no OK); a swipe closes it and the deck stays deleted', async () => {
+    it('H-680 / SYNC-162 (c) the Deck deleted notice shows only Undo (no OK); a swipe on a phone closes it and the deck stays deleted', async () => {
       const h = await setup(URL_, { owned: DETAIL_ALL_OWNED });
       await openMore(h);
       menuItem('Delete').click();
@@ -805,11 +926,17 @@ describe('Deck detail (H-254)', () => {
       const el = document.querySelector<HTMLElement>('app-notice')!;
       vi.spyOn(document.querySelector('mat-snack-bar-container')!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
       const ev = (type: string, x: number) => new PointerEvent(type, { bubbles: true, clientX: x, pointerId: 3, pointerType: 'touch' });
-      el.dispatchEvent(ev('pointerdown', 10));
-      el.dispatchEvent(ev('pointermove', 60));
-      el.dispatchEvent(ev('pointermove', 200));
-      el.dispatchEvent(ev('pointerup', 200));
-      await vi.waitFor(() => expect(document.querySelector('app-notice')).toBeNull());
+      // SYNC-162 (c) v0.29 (H-972): the swipe is phones only, so the viewport is a phone from here.
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 40rem') }) as MediaQueryList);
+      try {
+        el.dispatchEvent(ev('pointerdown', 10));
+        el.dispatchEvent(ev('pointermove', 60));
+        el.dispatchEvent(ev('pointermove', 200));
+        el.dispatchEvent(ev('pointerup', 200));
+        await vi.waitFor(() => expect(document.querySelector('app-notice')).toBeNull());
+      } finally {
+        vi.unstubAllGlobals();
+      }
       await settle(h, 10);
       expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull();
     });
@@ -883,7 +1010,7 @@ describe('Deck detail (H-254)', () => {
 
     it('OWN-117 / OWN-151: Rule check opens "Rule check: Standard" listing what was not checked (no rules data loaded)', async () => {
       const h = await setup(URL_);
-      q(h, '.meta button')!.click();
+      q(h, '.meta-line button')!.click();
       await settle(h);
       expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
       expect(text(dialogEl())).toContain("The ban list couldn't load, so banned cards can't be checked.");
@@ -1161,14 +1288,16 @@ describe('Deck detail (H-254)', () => {
     });
 
     it('H-464: the section bar is opaque (no translucent mix, no blur) and sits on the content edges; the back link is only as wide as its content', async () => {
-      await setup(URL_);
+      const h = await setup(URL_);
       const bar = cssRules((s) => targets(s, 'deck-bar')).filter((r) => r.media === null);
       expect(bar.map((r) => r.style.getPropertyValue('background').trim())).toContain('var(--color-bg)');
       expect(bar.some((r) => /color-mix|transparent/.test(r.style.getPropertyValue('background')))).toBe(false);
       expect(bar.some((r) => r.style.getPropertyValue('backdrop-filter'))).toBe(false);
       expect(bar.some((r) => /content-gutter/.test(r.style.getPropertyValue('margin') + r.style.getPropertyValue('padding')))).toBe(false);
-      const back = cssRules((s) => targets(s, 'back')).filter((r) => r.media === null);
-      expect(back.map((r) => r.style.getPropertyValue('justify-self'))).toContain('start');
+      // H-788 (R-05): the back link is the shared app-back-link, a flex host as wide as its icon and text.
+      const back = q(h, 'app-back-link')!;
+      expect(back.style.getPropertyValue('display')).toBe('flex');
+      expect(back.querySelector('a.back-link')).not.toBeNull();
     });
 
     it('H-466 (1): a deck with one card reads "1 of 1 card fully available" in the header and the Missing tab', async () => {
@@ -1212,14 +1341,14 @@ describe('Deck detail (H-254)', () => {
 
     it('H-467 (1): the not-found state uses the populated header\'s back link (.back with arrow_back icon, 44px on phones), no placeholder eyebrow', async () => {
       const h = await setup('/decks/0b7c0000-0000-4000-8000-0000000000ff');
-      const back = q(h, 'header.deck-header > a.back')!;
+      // H-788 (R-05): the shared back link (44 px hit area at every width, styles.scss .back-link).
+      const back = q(h, 'header.deck-header > app-back-link > a.back-link')!;
       expect(back.getAttribute('href')).toBe('/decks');
       expect(text(back)).toBe('Decks');
+      expect(back.getAttribute('aria-label')).toBe('Back to Decks');
       expect(back.querySelector('app-icon')).not.toBeNull();
       expect(q(h, '.page-eyebrow')).toBeNull();
       expect(q(h, 'header.deck-header h1')).toBeNull(); // H-482: the empty state carries the only H1
-      const phone = cssRules((s) => targets(s, 'back')).filter((r) => r.media === '(max-width: 39.99rem)');
-      expect(phone.map((r) => r.style.getPropertyValue('min-height'))).toContain('44px');
     });
 
     it('H-467 (2) / H-662 / H-668: More (now on the title row) is 44px on every width, like the title-row lock toggle', async () => {
@@ -1338,14 +1467,23 @@ describe('Deck detail (H-254)', () => {
     };
     const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
 
+    it('OWN-158 (b) / SPEC-005 AC 82: the compact phone tile carries the short ban label ("Banned") and the short count over the art; the name keeps the dated ban text', async () => {
+      at('2026-11-28');
+      const h = await open(FORMAT_DECK);
+      const t = tile(h, 'main:fight or flight');
+      expect(text(t.querySelector('.compact-ban'))).toBe('Banned');
+      expect(t.querySelector('.compact-ban')!.getAttribute('aria-hidden')).toBe('true');
+      expect(t.getAttribute('aria-label')).toContain('banned since Mar 31, 2026');
+    });
+
     it('SPEC-005 AC 76 (OWN-155 (a), (c)): a Standard deck shows label "Standard", the Standard verdict, Rule check, Standard Banned chip and no 2v2 text or chip', async () => {
       at('2026-11-28');
       const h = await open(FORMAT_DECK);
       expect(text(q(h, '.deck-format'))).toBe('Format: Standard');
       expect(text(q(h, '.legality'))).toBe('Not legal in Standard today');
-      expect(qa(h, '.meta .format-chip')).toHaveLength(0);
+      expect(qa(h, '.meta-line .format-chip')).toHaveLength(0);
       expect(text(root(h))).not.toContain('2v2');
-      expect(Array.from(qa(h, '.meta button')).map(text)).toEqual(['Rule check']);
+      expect(Array.from(qa(h, '.meta-line button')).map(text)).toEqual(['Rule check']);
       expect(banOn(h, 'fight or flight')).toBe('Banned since Mar 31, 2026');
     });
 
@@ -1356,7 +1494,7 @@ describe('Deck detail (H-254)', () => {
         const h = await open(deck);
         expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
         expect(q(h, '.legality')).toBeNull();
-        expect(qa(h, '.meta button')).toHaveLength(0);
+        expect(qa(h, '.meta-line button')).toHaveLength(0);
         expect(qa(h, '.format-chip')).toHaveLength(0);
         expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
         expect(banOn(h, 'stealthy pursuer')).toBeNull();
@@ -1419,6 +1557,19 @@ describe('Deck detail (H-254)', () => {
       snackAction()!.click();
       await settle(h);
       expect(await wishes()).toEqual([]);
+    });
+
+    it('OWN-152 / WISH-054 (a) / H-1050 (b): Undo in the "Added …" notice puts focus back on Add to wishlist, not <body>', async () => {
+      const h = await setup(URL_, { decks: [twoRush(DETAIL_DECK_ID, 'Kennen Tempo')], owned: {} });
+      await openMissing(h);
+      addButton(h)!.focus();
+      await press(h);
+      expect(text(snackAction())).toBe('Undo');
+      snackAction()!.focus();
+      snackAction()!.click();
+      await settle(h);
+      expect(await wishes()).toEqual([]);
+      expect(document.activeElement).toBe(addButton(h));
     });
 
     it('SPEC-005 AC 69 / OWN-152 (d) / WISH-055: a complete deck has no button', async () => {
@@ -1498,8 +1649,9 @@ describe('Deck detail (H-254)', () => {
       expect(backend.get(STORAGE_KEYS.wishlist) ?? null).toBeNull();
     });
 
-    it('OWN-152 (a): below 64rem the button sits under the missing list, after Copy missing list', async () => {
+    it('OWN-152 (a) / OWN-161: below 64rem the button sits under the missing list, after Copy missing list, inside the disclosure', async () => {
       const h = await setup(URL_, { width: 'phone' });
+      expect(q(h, '.missing-flow [data-test="add-to-wishlist"]')!.closest('.block')!.hasAttribute('hidden')).toBe(true);
       const button = q(h, '.missing-flow [data-test="add-to-wishlist"]')!;
       expect(button.closest('.missing-head')).toBeNull();
       expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
@@ -1568,5 +1720,89 @@ describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; he
     const full = await expand(h);
     expect(full.querySelectorAll('.chart .col').length).toBe(8);
     expect(text(full.querySelector('.list-head'))).toBe('11 cards');
+  });
+});
+
+describe('Deck detail: Hide from friends (SPEC-018 FRND-041, FRND-044…046; H-833)', () => {
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('FRND-041 / FRND-046: More → Hide from friends hides the deck, shows the mark and "Hidden from friends." with Undo; Undo shows it again', async () => {
+    const h = await setup(URL_);
+    expect(q(h, 'app-hidden-badge')).toBeNull();
+    await openMore(h);
+    const item = menuItem('Hide from friends');
+    expect(item.getAttribute('title')).toBe("Friends won't see this deck or the cards in it.");
+    item.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true });
+    expect(text(q(h, 'app-hidden-badge'))).toBe('Hidden from friends');
+    expect(snack()).toBe('Hidden from friends.');
+    snackAction()!.click();
+    await settle(h, 10);
+    expect((await stores.sharing.load())!.hiddenDecks).toEqual({});
+    expect(q(h, 'app-hidden-badge')).toBeNull();
+    await openMore(h);
+    expect(menuItem('Hide from friends')).toBeTruthy();
+  });
+
+  it('FRND-044: hide is not a lock: a locked deck stays locked, and Show to friends works on it', async () => {
+    const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
+    await openMore(h);
+    menuItem('Hide from friends').click();
+    await settle(h, 10);
+    expect((await stores.locks.load())!.locks.map((l) => l.deckId)).toContain(DETAIL_DECK_ID);
+    await openMore(h);
+    const show = menuItem('Show to friends');
+    expect(show.disabled).toBeFalsy();
+    show.click();
+    await settle(h, 10);
+    expect(snack()).toBe('Shown to friends.');
+    expect((await stores.sharing.load())!.hiddenDecks).toEqual({});
+  });
+
+  const hideFirst = async () =>
+    stores.sharing.save({ schemaVersion: 1, updatedAt: '2026-12-05T10:00:00.000Z', hiddenDecks: { [DETAIL_DECK_ID]: { h: true, t: Date.now() - 1000 } }, hiddenFolders: {}, hiddenCards: {} });
+  async function deleteDeck(h: RouterTestingHarness): Promise<void> {
+    await openMore(h);
+    menuItem('Delete').click();
+    await settle(h);
+    Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === 'Delete')!.click();
+    await settle(h, 10);
+  }
+
+  it('FRND-045 (a) / SPEC-018 AC 13: deleting a hidden deck keeps hiddenDecks[id] during the Undo window and tombstones it only when the window ends', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true }); // window still open
+    TestBed.inject(MatSnackBar).dismiss(); // the 10 s window ends without Undo
+    await settle(h, 10);
+    await vi.waitFor(async () => expect((await stores.sharing.load())!.hiddenDecks).toEqual({}));
+    expect((await stores.log.load())!.sharing![`d:${DETAIL_DECK_ID}`]).toMatchObject({ deleted: true });
+  });
+
+  it('FRND-045 (a) / SPEC-018 AC 13: Undo of a hidden deck\'s delete brings it back still hidden', async () => {
+    const h = await setup(URL_);
+    await hideFirst();
+    await deleteDeck(h);
+    snackAction()!.click();
+    await settle(h, 10);
+    expect(await stores.decks.get(DETAIL_DECK_ID)).not.toBeNull();
+    expect((await stores.sharing.load())!.hiddenDecks[DETAIL_DECK_ID]).toMatchObject({ h: true });
+  });
+
+  it('FRND-045 (d): Duplicate of a hidden deck starts hidden', async () => {
+    const h = await setup(URL_);
+    await openMore(h);
+    menuItem('Hide from friends').click();
+    await settle(h, 10);
+    await openMore(h);
+    menuItem('Duplicate').click();
+    await settle(h, 10);
+    const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;
+    expect(Object.keys((await stores.sharing.load())!.hiddenDecks).sort()).toEqual([DETAIL_DECK_ID, copy.id].sort());
   });
 });

@@ -86,6 +86,32 @@ describe('CardArt', () => {
     expect(eager.getAttribute('fetchpriority')).toBe('high');
   });
 
+  it('CARD-005/055: the image is a lazy, async-decoded <img> link to the snapshot URL', () => {
+    const url = 'https://map.rgpub.io/public/riftbound/1.5.21/media/en/ogn281298card_image_mockup.png';
+    const img = render({ name: "Kai'Sa", imageUrl: url }).querySelector<HTMLImageElement>('img.card-image')!;
+    expect(img.getAttribute('src')).toBe(url);
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('decoding')).toBe('async');
+    expect(img.alt).toBe("Kai'Sa");
+  });
+
+  it('CARD-055: an image that fails to load falls back to the missing-image placeholder; a new URL tries again', () => {
+    const fixture = TestBed.createComponent(CardArt);
+    fixture.componentRef.setInput('state', 'full');
+    fixture.componentRef.setInput('fill', 1);
+    fixture.componentRef.setInput('name', 'Altar to Unity');
+    fixture.componentRef.setInput('imageUrl', 'https://example.test/broken.png');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('img.card-image')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.querySelector('.placeholder')!.textContent!.trim()).toBe('Altar to Unity');
+    fixture.componentRef.setInput('imageUrl', 'https://example.test/other.png');
+    fixture.detectChanges();
+    expect(el.querySelector('img.card-image')!.getAttribute('src')).toBe('https://example.test/other.png');
+  });
+
   it('uses the card name as alt text by default', () => {
     const el = render({ name: 'Rally Banner', imageUrl: 'card.png' });
     const imgs = el.querySelectorAll('img');

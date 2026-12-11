@@ -6,6 +6,7 @@
  * Data status (OWN-139, `unverified` until H-020): energy reads `stats.energy`, might `stats.might`, domains `domains`.
  * The live payload may hold none of them yet; the view then shows the OWN-137 messages, with no code change.
  */
+import { domainDisplayName } from '../cards/display-names';
 import type { CardKey, DeckCard, PlayableCard } from './types';
 
 export type DomainSegmentKind = 'deck-domain' | 'dual' | 'none' | 'outside' | 'unknown';
@@ -76,18 +77,18 @@ function categorize(card: PlayableCard, deck: string[] | null): Category {
   if (set.length === 0) return { key: '?none', rank: 3, sub: 0, segment: { kind: 'none', domains: [], label: 'No domain', outsideDeck: false } };
   if (deck !== null) {
     if (set.length === 1 && deck.includes(set[0])) {
-      return { key: set[0], rank: 1, sub: deck.indexOf(set[0]), segment: { kind: 'deck-domain', domains: set, label: set[0], outsideDeck: false } };
+      return { key: set[0], rank: 1, sub: deck.indexOf(set[0]), segment: { kind: 'deck-domain', domains: set, label: domainDisplayName(set[0]), outsideDeck: false } };
     }
     if (set.length > 1 && set.every((x) => deck.includes(x))) {
       // OWN-132 (c) (2): the dual category, counted whole, labelled in the Legend's order.
       const ordered = deck.filter((x) => set.includes(x));
-      const label = ordered.join(' + ');
+      const label = ordered.map(domainDisplayName).join(' + ');
       return { key: label, rank: 2, sub: label, segment: { kind: 'dual', domains: ordered, label, outsideDeck: false } };
     }
   }
   // OWN-132 (c) (4) and (e): any other known set, names alphabetical, its own segment in alphabetical order.
   const sorted = [...set].sort(byName);
-  const label = sorted.join(' + ');
+  const label = sorted.map(domainDisplayName).join(' + ');
   return { key: label, rank: 4, sub: label, segment: { kind: 'outside', domains: sorted, label, outsideDeck: deck !== null } };
 }
 
@@ -195,7 +196,8 @@ export function segmentLine(s: StatsSegment, total: number): string {
 export function deckDomainsLine(d: string[] | null): string {
   if (d === null) return 'Deck domains unknown: this deck has no known Legend.';
   if (d.length === 0) return 'Deck domains: none';
-  const list = d.length === 1 ? d[0] : `${d.slice(0, -1).join(', ')} and ${d[d.length - 1]}`;
+  const n = d.map(domainDisplayName); // CARD-058 (a)
+  const list = n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
   return `Deck domains: ${list}`;
 }
 

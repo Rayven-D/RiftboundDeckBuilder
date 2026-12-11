@@ -10,6 +10,8 @@ import { DeleteAccountResult, SyncEngine } from '../../shared/sync/sync-engine';
 import { statusText } from '../../shared/sync/status-text';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
+import type { FriendsRemote } from '../../shared/friends/friends';
+import type { TradesRemote } from '../../shared/trades/trades';
 import { AppStores } from '../storage/app-stores';
 import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
@@ -20,7 +22,13 @@ import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
-export type AdapterLoader = () => Promise<{ auth: AuthService; remote: RemoteStore }>;
+/** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends); H-880: `trades` is the SPEC-019 port. */
+export type AdapterLoader = () => Promise<{
+  auth: AuthService;
+  remote: RemoteStore;
+  friends?: FriendsRemote;
+  trades?: TradesRemote;
+}>;
 
 /**
  * Lazy loader of the Firebase adapters (SYNC-002): a dynamic `import()`, so `firebase` lands in a
@@ -104,6 +112,10 @@ export class SyncService {
   readonly accountReady = computed(() => this.gate.state() === 'open');
   /** SYNC-096: this device's own unfinished deletion of the signed-in account (Try again, Cancel deletion). */
   readonly deletion = signal<{ canCancel: boolean } | null>(null);
+  /** H-832: the signed-in uid once the session is restored (`null` signed out or still restoring). */
+  readonly uid = signal<string | null>(null);
+  /** The adapters are loaded once and shared by the engine and the friends side (one Firebase app). */
+  private adaptersOnce: ReturnType<AdapterLoader> | null = null;
 
   private readonly engine: SyncEngine;
   private started = false;
@@ -121,13 +133,14 @@ export class SyncService {
       local: stores.raw,
       log: stores.log,
       queue: stores.queue,
-      adapters: this.loadAdapters,
+      adapters: () => this.adapters(),
       now: () => Date.now(),
       appVersion: environment.appVersion,
       isOnline: () => navigator.onLine,
       notify: (m, kind) => this.notify(m, kind),
       leaveSignInLink: () => this.leaveSignInLink(),
       onAccountCreated: () => this.promptUsername(),
+      onUsernameReleased: (old) => this.promptUsername(old), // SYNC-170 (g)
       onStatus: (s) => {
         // H-679 / TEST-064 (c): a session for a uid becomes expected (the gate leaves signed-out) or a sign-in
         // reports a status: guest test data is discarded first; it is never uploaded or merged.
@@ -135,6 +148,7 @@ export class SyncService {
         this.status.set(s);
         this.username.set(this.engine.username());
         this.deletion.set(this.engine.unfinishedDeletion());
+        this.uid.set(this.engine.signedInUid);
         this.gate.set(this.engine.gate()); // SYNC-009
         this.app.externalWrite(); // H-679: a pull, first sync or sign-out may have changed the test marker (CardData)
       },
@@ -178,6 +192,48 @@ export class SyncService {
   pendingCount(): number {
     return this.engine.pendingCount();
   }
+
+  /** The adapters, loaded on first use; a failed load (a lost chunk) is retried by the next caller. */
+  private adapters(): ReturnType<AdapterLoader> {
+    this.adaptersOnce ??= this.loadAdapters().catch((e: unknown) => {
+      this.adaptersOnce = null;
+      throw e;
+    });
+    return this.adaptersOnce;
+  }
+
+  /**
+   * H-832 (SPEC-018): the friends port of the loaded adapters. Call only with a session (`uid()` set): the engine has
+   * loaded the adapters by then, so this loads nothing new. `null` when the adapters have no friends side.
+   */
+  async friendsRemote(): Promise<FriendsRemote | null> {
+    return (await this.adapters()).friends ?? null;
+  }
+
+  // ---- H-880 trades (SPEC-019 TRADE-101, TRADE-102) ----
+  /** The trades port of the loaded adapters (as `friendsRemote`); `null` when the adapters have no trades side. */
+  async tradesRemote(): Promise<TradesRemote | null> {
+    return (await this.adapters()).trades ?? null;
+  }
+
+  /**
+   * TRADE-101: push every local change now (pulling first when the last pull is over 60 s old) and report whether it
+   * all reached the cloud: `'offline'`, or `'not-synced'` when the gate is closed or anything is still pending after
+   * the flush (a failed write, or a deck deletion still inside its 10 s Undo window, SYNC-035). The trade call is sent
+   * only on `'ok'`.
+   */
+  async flushForTrade(): Promise<'ok' | 'offline' | 'not-synced'> {
+    if (!this.online()) return 'offline';
+    if (!this.accountReady()) return 'not-synced';
+    try {
+      await this.engine.flush();
+    } catch {
+      return 'not-synced';
+    }
+    if (!this.online()) return 'offline';
+    return this.engine.pendingCount() === 0 && this.status().kind !== 'error' ? 'ok' : 'not-synced';
+  }
+  // ---- end H-880 ----
 
   /**
    * SYNC-003 / SYNC-100 (H-141): the signed-in address for the account menu's identity line, read from Auth on
@@ -245,8 +301,9 @@ export class SyncService {
   }
 
   /**
-   * SYNC-155: saves a normalized, valid username (one update() of users/{uid}); on success the header and menu
-   * update through `username` and the success notice "Username saved." shows (SYNC-087, 6 s, polite).
+   * SYNC-155 / SYNC-168: saves a normalized, valid username (one `claimUsername` call); on success the header and
+   * menu update through `username` and the success notice "Username saved." shows (SYNC-087, 6 s, polite).
+   * 'name-taken' keeps the dialog open with its inline error.
    */
   async saveUsername(value: string): Promise<UsernameSaveResult> {
     const r = await this.engine.setUsername(value);
@@ -257,13 +314,15 @@ export class SyncService {
   /**
    * SYNC-154: the one-time "Choose a username" prompt after a sign-in that created the account, over the page the
    * sign-in returned to, also while the first sync runs (Save waits for it). Not now or Escape: no name. Focus
-   * then goes to the header account control.
+   * then goes to the header account control. With `released` (SYNC-170 (g)): the "Choose a new username" prompt
+   * for a name the migration released; Not now closes it for this session.
    */
-  async promptUsername(): Promise<void> {
+  async promptUsername(released?: string): Promise<void> {
     if (this.destroyed) return;
     const data: UsernameDialogData = {
-      mode: 'choose',
+      mode: released === undefined ? 'choose' : 'released',
       current: null,
+      released,
       online: this.online,
       ready: this.accountReady,
       save: (v) => this.saveUsername(v),
@@ -276,6 +335,26 @@ export class SyncService {
     const control = controls.find((el) => el.getClientRects().length > 0) ?? controls[0];
     if (control) control.focus();
     else refocusAfterDialog(undefined);
+  }
+
+  /**
+   * H-832 (SPEC-018 FRND-004): the SYNC-155 Add username dialog, opened from the Friends page's no-username panel.
+   * Focus returns to `opener`; the page shows its content as soon as the name is saved (no reload).
+   */
+  async openAddUsername(opener?: HTMLElement): Promise<void> {
+    const data: UsernameDialogData = {
+      mode: 'add',
+      current: null,
+      online: this.online,
+      ready: this.accountReady,
+      save: (v) => this.saveUsername(v),
+    };
+    const ref = this.dialog.open<UsernameDialog, UsernameDialogData, string>(
+      UsernameDialog,
+      dialogConfig('small', { data, autoFocus: false, restoreFocus: opener ?? true }),
+    );
+    await firstValueFrom(ref.afterClosed());
+    if (!this.destroyed) refocusAfterDialog(opener);
   }
 
   deleteAccount(): Promise<DeleteAccountResult> {

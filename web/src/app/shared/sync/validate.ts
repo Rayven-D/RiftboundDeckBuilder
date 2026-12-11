@@ -10,6 +10,7 @@ import {
   WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
+import { validMarks } from '@shared/marks';
 import { validForkedFrom, validHistory } from '../deck-history/history-shape';
 import type {
   CloudAssignment,
@@ -39,8 +40,9 @@ export function validCard(v: unknown): v is CloudCard {
   const counts = Object.values(v['p']);
   if (!counts.every((n) => isInt(n, 1, LIMITS.maxCardQuantity))) return false;
   const sum = (counts as number[]).reduce((s, n) => s + n, 0);
-  if (v['q'] === 0) return counts.length === 0;
-  return sum <= v['q']; // COLL-002
+  if (v['q'] === 0) return counts.length === 0 && v['m'] === undefined; // a tombstone has no `m`
+  // SYNC-013 / SYNC-047 v0.31: `m` (SPEC-003 IMP-083 marks) has only f / p / fp of 1…9999 per copy key, within its count.
+  return sum <= v['q'] && validMarks(v['m'], v['q'], v['p'] as Record<string, number>, LIMITS.maxCardQuantity); // COLL-002
 }
 
 export function validTag(v: unknown): v is CloudTag {
@@ -157,4 +159,13 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;
   const cards = deckCards(v as unknown as Parameters<typeof deckCards>[0]);
   return cards.length <= LIMITS.maxDeckEntries && cards.reduce((s, c) => s + c.qty, 0) <= LIMITS.maxDeckCopies;
+}
+
+/**
+ * SYNC-047 / SYNC-172 (H-833): an entry of a `state/sharing` map: exactly `{ h: boolean, t: ms }`, under a key of the
+ * map's kind (a deck UUID, a folder id, or a non-empty cardKey of at most 500 characters).
+ */
+export function validHiddenEntry(kind: 'd' | 'f' | 'c', key: string, v: unknown): v is { h: boolean; t: number } {
+  const keyOk = kind === 'd' ? DECK_ID_PATTERN.test(key) : kind === 'f' ? validFolderId(key) : isStr(key, 1, 500);
+  return keyOk && isObj(v) && Object.keys(v).length === 2 && typeof v['h'] === 'boolean' && isTime(v['t']);
 }

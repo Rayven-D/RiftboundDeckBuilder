@@ -17,6 +17,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
+import { DomainSwatch, domainSwatchColor } from './domain-swatch';
 import {
   CardFilters,
   FilterChip,
@@ -40,6 +41,8 @@ export interface SearchSort {
 }
 
 const DEBOUNCE_MS = 150;
+/** H-1056 (16): each bar's Sort by label gets its own id (Add cards opens a second bar over the page's). */
+let nextSortLabel = 0;
 
 /** SEARCH-021 and SEARCH-028 modes (brief A3 labels). */
 export const DOMAIN_MODES = [
@@ -62,7 +65,7 @@ export const KW_MODES = [
  */
 @Component({
   selector: 'app-card-search',
-  imports: [Icon, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
+  imports: [Icon, DomainSwatch, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
   templateUrl: './card-search-bar.html',
   styleUrl: './card-search-bar.scss',
 })
@@ -71,8 +74,8 @@ export class CardSearchBar {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  /** SEARCH-010: "Search cards by name" in card-level hosts, "Search by name" on Collection. */
-  readonly label = input('Search cards by name');
+  /** SEARCH-010 (v0.4.15, RJ 2026-12-09 "Just say search"): every card search box reads "Search"; no host passes its own. */
+  readonly label = input('Search');
   /** The committed name text (150 ms after typing stops). */
   readonly text = model('');
   readonly filters = model<CardFilters>(emptyFilters());
@@ -91,6 +94,8 @@ export class CardSearchBar {
   readonly countText = input<string | null>(null);
   /** Id the host's list can point `aria-describedby` at. */
   readonly countId = input('search-count');
+  /** H-1056 (16): this instance's Sort by label id, so the combobox names itself from its own label. */
+  protected readonly sortLabelId = `sort-label-${++nextSortLabel}`;
 
   /** What the field shows (before the debounce commits it). */
   protected readonly draft = signal('');
@@ -103,6 +108,8 @@ export class CardSearchBar {
     this.activeFilters() > 0 ? `Filters, ${this.activeFilters()} active` : 'Filters',
   );
   protected readonly domainModes = DOMAIN_MODES;
+  /** SEARCH-056 (d): a chip shows a swatch only for a domain that has a colour. */
+  protected readonly hasSwatch = (d: string) => domainSwatchColor(d) !== null;
   protected readonly kwModes = KW_MODES;
   /** Keyword menus: the text typed in their "Filter keywords" field. */
   protected readonly kwFilter = signal('');

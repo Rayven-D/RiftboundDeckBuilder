@@ -26,6 +26,7 @@ import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
 import { EDITOR_DEBOUNCE_MS } from './deck-editor';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 import type { CollectionCatalogView } from '../../core/decks';
+import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 
@@ -345,8 +346,8 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     const after = await stored();
     expect(typeof after.cardsEditedAt).toBe('string');
     expect(JSON.stringify(after.source)).toBe(JSON.stringify(TOURNAMENT));
-    // Deck detail header: the chip right after the source line
-    const chip = q(h, '.source .edited-chip')!;
+    // Deck detail header: the chip right after the source line (OWN-156 (b): on the one meta line)
+    const chip = q(h, '.meta-line .source + .edited-chip')!;
     expect(text(chip.querySelector('span[aria-hidden="true"]'))).toBe('Edited');
     expect(text(chip.querySelector('.visually-hidden'))).toBe('Edited after adding from the tournament');
     // the deck tile on Decks; an imported deck edited the same way shows no chip
@@ -363,11 +364,12 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(chips[0].closest('app-deck-tile')!.querySelector('.name-text'))).toBe('Kennen Tempo');
   });
 
-  it('SPEC-006 AC 49 (DECK-124) / SPEC-005 AC 49 (OWN-123): New deck from the title row, name follows the Legend until typed, Save creates a manual deck', async () => {
+  it('SPEC-006 AC 49 (DECK-124) / SPEC-005 AC 81 (OWN-157): New deck from the Add deck menu, name follows the Legend until typed, Save creates a manual deck', async () => {
     const h = await setup('/decks');
-    const button = q(h, '.head .new-deck')!;
-    expect(text(button)).toBe('New deck');
-    button.click();
+    q(h, '.head button.add-deck')!.click();
+    await settle(h);
+    const item = Array.from(document.querySelectorAll<HTMLElement>('.add-deck-menu [mat-menu-item]')).find((i) => text(i) === 'New deck')!;
+    item.click();
     await settle(h);
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
@@ -417,11 +419,10 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(actions).toContain('New deck');
   });
 
-  it('SPEC-005 AC 49 (OWN-122): Edit cards on Deck detail opens /decks/<id>/edit (desktop before More; phone full width)', async () => {
+  it('SPEC-005 AC 49 (OWN-122) / OWN-156 (d): Edit cards on Deck detail opens /decks/<id>/edit (desktop at the right of the ownership row; phone full width)', async () => {
     const h = await setup(`/decks/${ID}`);
-    const titleRow = q(h, '.title-row')!;
-    const buttons = Array.from(titleRow.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-    expect(buttons.indexOf('Edit cards')).toBe(buttons.indexOf('More actions') - 1);
+    expect(q(h, '.title-row button.edit-cards')).toBeNull();
+    expect(q(h, '.ownership-row > button.edit-cards:last-child')).not.toBeNull();
     q(h, 'button.edit-cards')!.click();
     await settle(h);
     expect(url()).toBe(EDIT);
@@ -583,5 +584,22 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
     await open(h);
     expect(text(q(h, 'app-deck-stats .body'))).toBe('No Main Deck cards yet.');
     expect(q(h, 'app-deck-stats .chart')).toBeNull();
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): the deck editor search, `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays', async () => {
+    const h = await setup(EDIT);
+    const scope = q(h, 'app-editor-search')!;
+    for (const c of NOT_FILTERS) {
+      const bar = searchBarIn(scope);
+      bar.filters.set(c.filters);
+      bar.text.set('zzzz');
+      await settle(h);
+      expect(noMatchState(scope), c.name).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search'] });
+      pressNoMatch(scope, 'Clear search');
+      await settle(h);
+      expect(searchBarIn(scope).text(), c.name).toBe('');
+      expect(searchBarIn(scope).filters(), c.name).toEqual(c.filters);
+      expect(noMatchState(scope).buttons, c.name).toEqual([]);
+    }
   });
 });

@@ -538,7 +538,7 @@ let deleteDialogSeq = 0;
   template: `
     <app-dialog-shell title="Delete your Rift Builder account?">
       <p>
-        This deletes your account and the collection, folders, tags, decks, locks and wishlist saved in it,
+        This deletes your account and the collection, folders, tags, decks, locks, wishlist and friends saved in it,
         including the copy on this device and on every other device that syncs it. This can't be undone.
       </p>
       @if (signInFirst) {

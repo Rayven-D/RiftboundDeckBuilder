@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatIsoDate } from '../../core/decks';
 import type { CollectionCatalogView } from '../../core/decks/types';
@@ -10,7 +10,8 @@ import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { StatusLabel } from '../status-label';
 import { landscapeFor } from '../collection/collection-view';
-import { playableFacts } from '../deck-detail/detail-view';
+import { CardFactsSection } from '../card-facts/card-facts-section';
+import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from '../collection/keyword-list';
 import {
   WISH_PAGE_TEXT,
   entryName,
@@ -116,7 +117,7 @@ export class WishlistStepper {
  */
 @Component({
   selector: 'app-wishlist-details',
-  imports: [CardArt, Icon, RouterLink, StatusLabel, WishlistStepper],
+  imports: [CardArt, Icon, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList],
   template: `
     @let v = view();
     <div class="art-block">
@@ -178,8 +179,8 @@ export class WishlistStepper {
       </section>
 
       <section class="section">
-        <h3>You own</h3>
-        <p class="lead">{{ lead() }}</p>
+        <!-- WISH-033 (f); H-1056 (12): the lead ("You own 6") is the section heading, so "You own" is not said twice. -->
+        <h3 class="own-lead">{{ lead() }}</h3>
         @if (rows().length > 0) {
           <ul class="rows">
             @for (r of rows(); track r.key) {
@@ -189,18 +190,17 @@ export class WishlistStepper {
         }
       </section>
 
-      @if (facts(); as f) {
-        <section class="section">
-          <h3>Card</h3>
-          <p>{{ f.typeLine }}</p>
-          <p>{{ f.domains }}</p>
-          @if (f.stats) {
-            <p>{{ f.stats }}</p>
-          }
-          @if (f.text) {
-            <p class="rules">{{ f.text }}</p>
-          }
-        </section>
+      @if (card(); as c) {
+        <!-- WISH-033 (g) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows. -->
+        <app-card-facts class="section" [card]="c" />
+        <!-- WISH-033 (g) "keywords per SPEC-011" / KW-057: the same Keywords rows as the Collection dialog, after the
+             rules text; hidden when the card has none (KW-053). -->
+        @if (keywordRows().length > 0) {
+          <section class="section">
+            <h3>Keywords</h3>
+            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+          </section>
+        }
       }
     }
 
@@ -243,6 +243,9 @@ export class WishlistStepper {
       margin-top: var(--space-4);
       padding-top: var(--space-4);
       border-top: 1px solid var(--color-border);
+      /* WISH-033 (g): the shared Card block takes this sheet's heading size. */
+      --card-facts-heading-size: var(--font-size-sm);
+      --card-facts-heading-gap: var(--space-2);
     }
     h3 {
       margin: 0 0 var(--space-2);
@@ -311,13 +314,10 @@ export class WishlistStepper {
     .chev {
       font-size: 20px;
     }
-    .lead {
+    h3.own-lead {
+      color: var(--color-text);
       font-size: var(--font-size-md);
       font-weight: 600;
-    }
-    .rules {
-      margin-top: var(--space-2);
-      white-space: pre-line;
     }
     .remove {
       display: inline-flex;
@@ -365,13 +365,12 @@ export class WishlistDetails {
   protected readonly name = computed(() => entryName(this.view()));
   protected readonly card = computed(() => this.catalog().cards[this.view().entry.cardKey] ?? null);
   protected readonly landscape = computed(() => landscapeFor(this.card()?.category));
+  /** SPEC-011 KW-057: keyword rows of the card (tier 1 or tier 2 reminder text). */
+  protected readonly keywordIndex = inject(KEYWORD_INDEX);
+  protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
   protected readonly ban = computed(() => wishBanLabel(this.view(), formatIsoDate));
   protected readonly lead = computed(() => ownLead(this.view()));
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));
-  protected readonly facts = computed(() => {
-    const c = this.card();
-    return c ? playableFacts(c) : null;
-  });
   protected readonly printingMissing = computed(() => !this.catalog().printings[this.view().entry.printingId]);
   protected readonly options = computed(() => {
     const cat = this.catalog();

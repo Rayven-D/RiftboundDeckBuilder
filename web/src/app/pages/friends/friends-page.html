@@ -1,0 +1,211 @@
+<!-- SPEC-018 FRND-004, FRND-005 (H-832). Layout: Brief H-830 §4.1; strings: the spec (Open question 15). -->
+<header class="page-header">
+  <div class="page-title-row">
+    <h1>{{ text.title }}</h1>
+    @if (hasUsername()) {
+      <div class="page-actions">
+        <!-- FRND-005 (a): filled, person_add; icon-only on phones (the label stays as its accessible name). -->
+        <button matButton="filled" type="button" class="add-friend" aria-haspopup="dialog" (click)="openAdd($event)">
+          <app-icon matButtonIcon name="person_add" /><span class="add-friend-label">{{ text.addFriend }}</span>
+        </button>
+      </div>
+    }
+  </div>
+  @if (username(); as name) {
+    <!-- FRND-005 (b): your username with Copy. -->
+    <p class="page-lede your-name">
+      <span>{{ text.yourUsername }} <strong class="own-name">{{ name }}</strong></span>
+      <button matButton type="button" class="copy" [attr.aria-label]="text.copyName" (click)="copy()">
+        <app-icon matButtonIcon name="content_copy" />{{ text.copy }}
+      </button>
+    </p>
+  }
+</header>
+
+@if (!hasUsername()) {
+  <!-- FRND-004: only this line and Add username; no listener runs and no badge shows. -->
+  <app-empty-state [message]="text.noUsername">
+    <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ text.addUsername }}</button>
+  </app-empty-state>
+} @else {
+  <!-- FRND-005 (c): two route links, not a tablist, so Back and deep links work. -->
+  <nav class="friends-tabs" aria-label="Friends sections">
+    <a routerLink="/friends" class="friends-tab" [class.active]="tab() === 'friends'" [attr.aria-current]="tab() === 'friends' ? 'page' : null"
+      >{{ text.friends }}@if (friendsCount() > 0) {<span class="tab-count" aria-hidden="true">{{ friendsCount() }}</span
+        ><span class="visually-hidden">, {{ friendsCount() }} waiting</span>}</a
+    >
+    <a routerLink="/friends/trades" id="trades-tab" class="friends-tab" [class.active]="tab() === 'trades'" [attr.aria-current]="tab() === 'trades' ? 'page' : null"
+      >{{ text.trades }}@if (tradesCount() > 0) {<span class="tab-count" aria-hidden="true">{{ tradesCount() }}</span
+        ><span class="visually-hidden">, {{ tradesCount() }} waiting</span>}</a
+    >
+  </nav>
+
+  @if (!sync.online()) {
+    <p class="offline-alert" role="status"><app-icon name="warning" />{{ offlineText }}</p>
+  }
+
+  @if (tab() === 'friends') {
+    @if (friendsSvc.loadFailed()) {
+      <div class="load-failed" role="alert">
+        <p><app-icon name="warning" />{{ text.loadFailed }}</p>
+        <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+      </div>
+    }
+
+    <!-- FRND-005 (d) Requests: incoming (Accept, Decline), then outgoing (Cancel request); left out when both are empty. -->
+    @if (hasRequests()) {
+      <section class="friends-section" aria-labelledby="requests-heading">
+        <h2 id="requests-heading" tabindex="-1">{{ text.requests }}</h2>
+        <div class="panel">
+          @if (incoming().length) {
+            <ul class="rows" data-list="incoming">
+              @for (r of incoming(); track r.uid; let i = $index) {
+                <li class="row">
+                  <span class="avatar" aria-hidden="true">{{ initial(r.name) }}</span>
+                  <span class="who">
+                    <span class="name">{{ r.name }}</span>
+                    <span class="line">{{ text.incomingLine }}</span>
+                  </span>
+                  <span class="actions">
+                    <button
+                      matButton
+                      type="button"
+                      data-action="decline"
+                      [disabled]="busy() !== null || !sync.online()"
+                      disabledInteractive
+                      [attr.aria-label]="text.decline + ' ' + r.name + '’s request'"
+                      (click)="decline(r, i)"
+                    >
+                      {{ text.decline }}
+                    </button>
+                    <button
+                      matButton="filled"
+                      type="button"
+                      data-action="accept"
+                      [disabled]="busy() !== null || !sync.online()"
+                      disabledInteractive
+                      [attr.aria-label]="text.accept + ' ' + r.name + '’s request'"
+                      (click)="accept(r, i)"
+                    >
+                      {{ text.accept }}
+                    </button>
+                  </span>
+                  @if (rowError()?.key === key('incoming', r.uid)) {
+                    <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (outgoing().length) {
+            <ul class="rows" data-list="outgoing">
+              @for (r of outgoing(); track r.uid; let i = $index) {
+                <li class="row">
+                  <span class="avatar" aria-hidden="true">{{ initial(r.name) }}</span>
+                  <span class="who">
+                    <span class="name">{{ text.waitingFor(r.name) }}</span>
+                  </span>
+                  <span class="actions">
+                    <button
+                      matButton
+                      type="button"
+                      data-action="cancel"
+                      [disabled]="busy() !== null || !sync.online()"
+                      disabledInteractive
+                      [attr.aria-label]="text.cancelRequest + ' to ' + r.name"
+                      (click)="cancel(r, i)"
+                    >
+                      {{ text.cancelRequest }}
+                    </button>
+                  </span>
+                  @if (rowError()?.key === key('outgoing', r.uid)) {
+                    <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- FRND-005 (d) Friends: sorted by name; View, Trade (when built) and ⋮ with Remove friend. -->
+    <section class="friends-section" aria-labelledby="friends-heading">
+      <h2 id="friends-heading" tabindex="-1">{{ text.friends }}</h2>
+      @if (loading()) {
+        <div class="panel skeleton-delayed" aria-hidden="true">
+          @for (n of [1, 2, 3]; track n) {
+            <div class="row skeleton-row">
+              <span class="avatar skeleton-block"></span>
+              <span class="skeleton-bars"><span class="skeleton-block bar"></span><span class="skeleton-block bar short"></span></span>
+            </div>
+          }
+        </div>
+      } @else if (friends().length === 0) {
+        <p class="empty-line">{{ text.empty }}</p>
+      } @else {
+        <div class="panel">
+          <ul class="rows" data-list="friends">
+            @for (f of friends(); track f.uid; let i = $index) {
+              <li class="row">
+                <span class="avatar" aria-hidden="true">{{ initial(f.username) }}</span>
+                <span class="who friend-who">
+                  <span class="name">{{ f.username }}</span>
+                  @if (waiting().get(f.uid); as w) {
+                    <!-- FRND-005 (f) (H-1125, brief §4.1): outlined chip; on phones the row's muted second line. -->
+                    <a
+                      class="trade-chip"
+                      [routerLink]="w.link"
+                      [queryParams]="w.query"
+                      [attr.aria-label]="text.tradeWaitingName(w.count, f.username)"
+                      (click)="$event.stopPropagation()"
+                      ><app-icon name="swap_horiz" />{{ text.tradeWaiting(w.count) }}</a
+                    >
+                  }
+                </span>
+                <span class="actions">
+                  @if (friendPagesBuilt) {
+                    <a class="button button--outlined" [routerLink]="['/friends', f.uid, 'collection']">{{ text.view }}</a>
+                  }
+                  @if (tradesBuilt) {
+                    <!-- SPEC-019 TRADE-004 (a) (H-834): an empty new trade with this friend. -->
+                    <a
+                      class="button button--outlined trade"
+                      [routerLink]="['/friends', 'trades', 'new']"
+                      [queryParams]="{ with: f.uid }"
+                      [attr.aria-label]="'Trade with ' + f.username"
+                      ><app-icon name="swap_horiz" />{{ text.trade }}</a
+                    >
+                  }
+                  <button
+                    matIconButton
+                    type="button"
+                    class="more"
+                    data-action="more"
+                    [disabled]="busy() !== null"
+                    disabledInteractive
+                    [attr.aria-label]="text.more(f.username)"
+                    [matMenuTriggerFor]="friendMenu"
+                  >
+                    <app-icon name="more_vert" />
+                  </button>
+                  <mat-menu #friendMenu="matMenu" xPosition="before">
+                    <button mat-menu-item type="button" [disabled]="!sync.online()" (click)="remove(f, i)">
+                      {{ text.removeFriend }}
+                    </button>
+                  </mat-menu>
+                </span>
+                @if (rowError()?.key === key('friends', f.uid)) {
+                  <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  } @else {
+    <!-- FRND-005 (e): the Trades tab, SPEC-019 TRADE-111 (H-834). -->
+    <app-trades-list />
+  }
+}

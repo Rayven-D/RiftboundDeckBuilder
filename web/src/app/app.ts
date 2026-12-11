@@ -1,5 +1,17 @@
+import { MatTooltip } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import {
+  ApplicationRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, skip, take } from 'rxjs';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -7,22 +19,48 @@ import { AccountMenu } from './core/sync/account-menu';
 import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
 import { Icon, IconName } from './shared/icon';
+import { scrollTopOnNewPage } from './shared/list-scroll';
+import { startScopedTransition } from './shared/scoped-transition';
+// ---- H-832 friends (SPEC-018 FRND-002, FRND-003) ----
+import { AttentionBadge } from './shared/attention-badge';
+import { TradeBannerView } from './core/trades/trade-banner';
+import { FriendsBadge } from './core/friends/friends-badge';
+// ---- end H-832 ----
+
+/** Redesign B: the device's sidebar choice (like `device-theme`: outside the `rift.` cache, never synced). */
+export const SIDEBAR_KEY = 'device-sidebar';
+
+interface Crumb {
+  label: string;
+  path: string;
+}
+
+/** Breadcrumb labels for the first path segment. */
+const SECTIONS: Record<string, string> = {
+  decks: 'Decks',
+  collection: 'Collection',
+  wishlist: 'Wishlist',
+  friends: 'Friends', // H-832 (FRND-001)
+  tournaments: 'Tournaments',
+  changelog: "What's new",
+  privacy: 'Privacy notice',
+  styleguide: 'Component preview',
+};
 
 interface NavItem {
   path: string;
   label: string;
-  /** WISH-002: only the Wishlist tab has an icon on the desktop tabs (outlined; `activeIcon` when active). */
-  icon?: IconName;
-  activeIcon?: IconName;
+  /** Redesign B: every sidebar item has an icon (outlined, never swapped for a filled glyph: WISH-002). */
+  icon: IconName;
+  /** H-832 (FRND-003): the item carries the Friends attention badge. */
+  badge?: boolean;
 }
 
-interface TabItem extends NavItem {
-  icon: IconName;
-}
+type TabItem = NavItem;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, AccountMenu, ThemeToggle, MatTooltip, AttentionBadge, TradeBannerView],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' },
@@ -36,6 +74,8 @@ export class App {
   protected readonly cold = signal(true);
 
   constructor() {
+    this.watchShell();
+    scrollTopOnNewPage(); // H-1055
     // SPEC-015 (H-721): the one-time copies migration (COPY-090) and the load repair (COPY-065) run on every page.
     // Loaded after the first frame, so the copies engine stays out of the initial bundle.
     const injector = inject(Injector);
@@ -68,11 +108,22 @@ export class App {
 
   /** Main tabs. There is no Import page (SYNC-159): each import opens from its own page. */
   protected readonly nav: NavItem[] = [
-    { path: '/decks', label: 'Decks' },
-    { path: '/collection', label: 'Collection' },
-    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
-    { path: '/tournaments', label: 'Tournaments' },
+    { path: '/decks', label: 'Decks', icon: 'playing_cards' },
+    { path: '/collection', label: 'Collection', icon: 'stacks' },
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
+    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist, before Tournaments; on phones it is in the account menu instead.
+    { path: '/friends', label: 'Friends', icon: 'group', badge: true },
+    { path: '/tournaments', label: 'Tournaments', icon: 'trophy' },
   ];
+
+  // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
+  protected readonly friendsBadge = inject(FriendsBadge);
+  /** FRND-002 (a): the rail tooltip ("Friends · 3 waiting" while the badge shows). */
+  protected navTooltip(item: NavItem): string {
+    const n = item.badge ? this.friendsBadge.count() : 0;
+    return n >= 1 ? `${item.label} · ${n} waiting` : item.label;
+  }
+  // ---- end H-832 ----
 
   /**
    * Phone bottom bar (RJ, 2026-11-24; SYNC-150: no Import), each an icon over its label. The fourth item, the
@@ -82,7 +133,7 @@ export class App {
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h): five tabs; "Events" is Tournaments' phone label only.
-    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark', activeIcon: 'bookmark_filled' },
+    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
     { path: '/tournaments', label: 'Events', icon: 'trophy' },
   ];
 
@@ -92,6 +143,112 @@ export class App {
   protected readonly scrolled = signal(false);
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  /**
+   * Redesign B round 6 (RB-01, default, proposed): the user's own choice, kept per device ('expanded' or
+   * 'collapsed'); null until they choose, so the width decides.
+   */
+  private readonly choice = signal(readChoice());
+
+  /** 40rem to 80rem: with no stored choice the sidebar starts as the icon rail (1024 is too narrow for 240px). */
+  private readonly narrow = signal(false);
+
+  /** The sidebar shows icons only: the stored choice wins at every width, else the width decides. */
+  protected readonly railed = computed(() => {
+    const choice = this.choice();
+    return choice ? choice === 'collapsed' : this.narrow();
+  });
+
+  private readonly url = signal('/');
+  private readonly docTitle = signal('');
+
+  /** Redesign B: Home › section › page; the page's own name comes from the document title (deck names included). */
+  protected readonly crumbs = computed<Crumb[]>(() => {
+    const segments = this.url().split(/[?#]/)[0].split('/').filter(Boolean);
+    const home: Crumb = { label: 'Home', path: '/' };
+    if (!segments.length) return [home];
+    const section = SECTIONS[segments[0]];
+    if (!section) return [home];
+    const crumbs = [home, { label: section, path: '/' + segments[0] }];
+    // H-860 FRND-001: a friend's pages read "Home › Friends › {name} › Collection" (or the deck's name); the title is
+    // "{name} · {page} · Rift Builder", so its parts are the trail (the uid never shows).
+    if (segments[0] === 'friends' && segments.length > 2 && segments[1] !== 'trades') {
+      const parts = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').split(' · ').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        crumbs.push({ label: parts[0], path: `/friends/${segments[1]}/collection` });
+        crumbs.push({ label: parts.slice(1).join(' · '), path: this.url() });
+        return crumbs;
+      }
+    }
+    // H-834 (brief H-830 §3): the trade screens read "Home › Friends › Trades › New trade" (or "Trade with Ana").
+    if (segments[0] === 'friends' && segments[1] === 'trades' && segments.length > 2) {
+      crumbs.push({ label: 'Trades', path: '/friends/trades' });
+    }
+    if (segments.length > 1) {
+      const page = this.docTitle().replace(/\s*·\s*Rift Builder\s*$/, '').trim();
+      if (page && page !== section) crumbs.push({ label: page, path: this.url() });
+    }
+    return crumbs;
+  });
+
+  private readonly appRef = inject(ApplicationRef);
+
+  protected toggleSidebar(): void {
+    const next: SidebarChoice = this.railed() ? 'expanded' : 'collapsed';
+    try {
+      localStorage.setItem(SIDEBAR_KEY, next);
+    } catch {
+      // storage unavailable: the choice lasts for this page only
+    }
+    void startScopedTransition(() => {
+      this.choice.set(next);
+      this.appRef.tick();
+    }, 'vt-sidebar');
+  }
+
+  private watchShell(): void {
+    const router = inject(Router);
+    router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => this.url.set((e as NavigationEnd).urlAfterRedirects));
+    const doc = globalThis.document;
+    const destroyRef = inject(DestroyRef);
+    if (doc) {
+      const read = () => this.docTitle.set(doc.title);
+      read();
+      if (typeof MutationObserver === 'function') {
+        const observer = new MutationObserver(read);
+        observer.observe(doc.head, { childList: true, subtree: true, characterData: true });
+        destroyRef.onDestroy(() => observer.disconnect());
+      }
+    }
+    // Redesign B round 6 (RP-01): where the on-screen keyboard overlays the page instead of resizing it (iOS; Android
+    // resizes, index.html `interactive-widget`), --kb-inset is the height it covers, so bottom sheets sit above it.
+    const vv = globalThis.visualViewport;
+    if (doc && vv) {
+      const root = doc.documentElement;
+      const update = () => {
+        const inset = Math.max(0, Math.round(globalThis.innerHeight - vv.height - vv.offsetTop));
+        root.style.setProperty('--kb-inset', `${inset}px`);
+      };
+      vv.addEventListener('resize', update);
+      vv.addEventListener('scroll', update);
+      destroyRef.onDestroy(() => {
+        vv.removeEventListener('resize', update);
+        vv.removeEventListener('scroll', update);
+      });
+    }
+    const mq = globalThis.matchMedia?.('(min-width: 40.0625rem) and (max-width: 79.99rem)');
+    if (mq) {
+      this.narrow.set(mq.matches);
+      const onChange = (ev: MediaQueryListEvent) => this.narrow.set(ev.matches);
+      mq.addEventListener?.('change', onChange);
+      destroyRef.onDestroy(() => mq.removeEventListener?.('change', onChange));
+    }
+  }
 
   protected onScroll(): void {
     this.scrolled.set(window.scrollY > 4);
@@ -104,5 +261,16 @@ export class App {
   protected skipToMain(event: Event): void {
     event.preventDefault();
     this.main().nativeElement.focus();
+  }
+}
+
+type SidebarChoice = 'expanded' | 'collapsed';
+
+function readChoice(): SidebarChoice | null {
+  try {
+    const v = globalThis.localStorage?.getItem(SIDEBAR_KEY);
+    return v === 'expanded' || v === 'collapsed' ? v : null;
+  } catch {
+    return null;
   }
 }

@@ -88,7 +88,7 @@ describe('Collection CSV export (SPEC-003 IMP-055, SPEC-007 AC 24)', () => {
     },
   };
 
-  it('IMP-055 SPEC-003 AC 35 (A10): writes exactly the AC rows, in printingSortKey order, quoting and splitting as specified', () => {
+  it('IMP-055 rules 1-9 (hypothetical ids; AC 35 on F1: collection-import-f1.spec.ts): writes exactly the AC rows, in printingSortKey order, quoting and splitting as specified', () => {
     const out = exportCollectionCsv(input);
     expect(out.csv).toBe(
       [
@@ -107,7 +107,7 @@ describe('Collection CSV export (SPEC-003 IMP-055, SPEC-007 AC 24)', () => {
     expect(out.cards).toBe(3);
   });
 
-  it('IMP-055 SPEC-003 AC 35: the file reads back through the importer into the same lines with no issue', async () => {
+  it('IMP-055 round trip (hypothetical ids; AC 35 on F1: collection-import-f1.spec.ts): the file reads back through the importer into the same lines with no issue', async () => {
     const out = exportCollectionCsv(input);
     const file = await readImportFile(new File([out.csv], 'owned.csv', { type: 'text/csv' }));
     expect(file.text.split('\n')).toEqual([
@@ -232,7 +232,7 @@ describe('SPEC-003 AC 42: runes are exported and re-imported like any card (IMP-
     expect(deckOwnership(input, 'order rune')).toMatchObject({ owned: 3, ownedForDecks: 3 });
   });
 
-  it('IMP-055 IMP-071 the export writes 11,Chaos Rune and 3,Order Rune name-only, in rule 9 order', () => {
+  it('IMP-055 IMP-071 SPEC-001 CARD-031 the export writes the canonical names 11,Chaos Rune and 3,Order Rune name-only, in rule 9 order', () => {
     const out = exportCollectionCsv(input);
     expect(out.csv).toBe(
       ['Quantity,Card Name', '2,Lightning Rush RAD 001', '11,Chaos Rune', '3,Order Rune', ''].join(

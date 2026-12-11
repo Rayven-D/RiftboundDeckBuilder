@@ -1,9 +1,10 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, model, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import type { DeckOwnershipView } from '../../core/decks';
 import { Icon } from '../icon';
+import { playHeight } from '../motion';
 import { DETAIL_TEXT, cardsLine, copiesLine, excludedLine, missingCopies, missingGroups } from './detail-view';
 
 /** OWN-052 / OWN-053: the two copy actions. */
@@ -13,9 +14,8 @@ let nextId = 0;
 
 /**
  * The deck summary and missing list (SPEC-005 OWN-050…053; Decks Components §11 `app-deck-summary`): in the Missing tab
- * of the desktop panel (OWN-111 (c), counts shown, **no percentage**) and under the header below 64rem (OWN-051, counts
- * left to the header). The missing list is grouped by section; below 64rem it is collapsed past 10 lines (the panel
- * scrolls instead). "Copy missing list" is a split button with "Copy as one list" (OWN-053); hidden when nothing is
+ * of the desktop panel (OWN-111 (c), counts shown, **no percentage**) and under the header below 64rem, behind the
+ * Show / Hide row of OWN-161 (`disclosure`, H-800). The missing list is grouped by section. "Copy missing list" is a split button with "Copy as one list" (OWN-053); hidden when nothing is
  * missing or ownership is unavailable (OWN-116). OWN-152 (H-729): "Add to wishlist" sits right after it and shares its
  * place and visibility; the two wrap together.
  */
@@ -28,17 +28,7 @@ let nextId = 0;
       <p class="muted">{{ text.ownershipUnavailable }}</p>
     } @else {
       @if (showCounts()) {
-        <div class="counts">
-          @if (v.summary.copiesRequired === 0) {
-            <p class="copies">{{ text.noCards }}</p>
-          } @else {
-            <p class="copies">{{ copies() }}</p>
-            <p class="cards">{{ cards() }}</p>
-            @if (excluded(); as x) {
-              <p class="muted small">{{ x }}</p>
-            }
-          }
-        </div>
+        <ng-container [ngTemplateOutlet]="counts" />
       }
       @if (v.summary.copiesRequired > 0) {
         @if (v.missing.length === 0) {
@@ -46,42 +36,79 @@ let nextId = 0;
           <h2 class="missing-title">Missing</h2>
           <p class="all"><app-icon name="check_circle" />{{ text.allAvailable }}</p>
         } @else {
-          @if (showCopy() && copyPlacement() === 'heading') {
-            <!-- H-669 (RJ 2026-11-26): on desktop the split button sits on the Missing heading row, right-aligned. -->
-            <div class="missing-head">
-              <h2 class="missing-title">Missing <span class="muted">· {{ total() }} {{ total() === 1 ? 'copy' : 'copies' }}</span></h2>
-              <ng-container [ngTemplateOutlet]="actions" />
+          @if (disclosure()) {
+            <!-- OWN-161 (H-800): one row with Show / Hide; the block behind it stays hidden (not just clipped). -->
+            <div class="missing-row">
+              <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
+              <button
+                type="button"
+                class="toggle"
+                data-test="missing-toggle"
+                [attr.aria-expanded]="open()"
+                [attr.aria-controls]="listId"
+                [attr.aria-label]="open() ? 'Hide missing cards' : 'Show missing cards, ' + totalText()"
+                (click)="toggle()"
+              >
+                {{ open() ? 'Hide' : 'Show' }}<app-icon name="expand_more" class="chevron" />
+              </button>
+            </div>
+            <div class="block" [id]="listId" [hidden]="!open()">
+              <ng-container [ngTemplateOutlet]="counts" />
+              <ng-container [ngTemplateOutlet]="list" />
+              @if (showCopy()) {
+                <ng-container [ngTemplateOutlet]="actions" />
+              }
             </div>
           } @else {
-            <h2 class="missing-title">Missing <span class="muted">· {{ total() }} {{ total() === 1 ? 'copy' : 'copies' }}</span></h2>
-          }
-          <div [id]="listId">
-            @for (g of shownGroups(); track g.zone) {
-              <h3>{{ g.label }}</h3>
-              <ul class="lines">
-                @for (m of g.lines; track m.cardKey) {
-                  <li><span class="qty">{{ m.missing }}</span> {{ m.name }}</li>
-                }
-              </ul>
+            @if (showCopy() && copyPlacement() === 'heading') {
+              <!-- H-669 (RJ 2026-11-26): on desktop the split button sits on the Missing heading row, right-aligned. -->
+              <div class="missing-head">
+                <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
+                <ng-container [ngTemplateOutlet]="actions" />
+              </div>
+            } @else {
+              <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
             }
-          </div>
-          @if (fillable() > 0) {
-            <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
-            <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
-              <app-icon name="library_add" />{{ text.fillFree }}
-            </button>
-          }
-          @if (collapsible() && lineCount() > 10) {
-            <button type="button" class="text-button" [attr.aria-expanded]="expanded()" [attr.aria-controls]="listId" (click)="expanded.set(!expanded())">
-              {{ expanded() ? 'Show fewer' : 'Show all ' + lineCount() + ' lines' }}
-            </button>
-          }
-          @if (showCopy() && copyPlacement() === 'end') {
-            <ng-container [ngTemplateOutlet]="actions" />
+            <ng-container [ngTemplateOutlet]="list" />
+            @if (showCopy() && copyPlacement() === 'end') {
+              <ng-container [ngTemplateOutlet]="actions" />
+            }
           }
         }
       }
     }
+    <!-- OWN-050: the summary lines. -->
+    <ng-template #counts>
+      <div class="counts">
+        @if (view().summary.copiesRequired === 0) {
+          <p class="copies">{{ text.noCards }}</p>
+        } @else {
+          <p class="copies">{{ copies() }}</p>
+          <p class="cards">{{ cards() }}</p>
+          @if (excluded(); as x) {
+            <p class="muted small">{{ x }}</p>
+          }
+        }
+      </div>
+    </ng-template>
+    <ng-template #list>
+      <div>
+        @for (g of groups(); track g.zone) {
+          <h3>{{ g.label }}</h3>
+          <ul class="lines">
+            @for (m of g.lines; track m.cardKey) {
+              <li><span class="qty">{{ m.missing }}</span> {{ m.name }}</li>
+            }
+          </ul>
+        }
+      </div>
+      @if (fillable() > 0) {
+        <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
+        <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
+          <app-icon name="library_add" />{{ text.fillFree }}
+        </button>
+      }
+    </ng-template>
     <!-- OWN-052 / OWN-053: one copy control, placed at the end (phone, tablet) or on the heading row (desktop, H-669). -->
     <ng-template #actions>
       <div class="actions" [class.actions--head]="copyPlacement() === 'heading'">
@@ -182,11 +209,28 @@ let nextId = 0;
       color: var(--color-accent-text);
       font-weight: 600;
     }
-    .text-button {
+    /* OWN-161 (b): one full-width row, at least 44px; the Show / Hide button's target covers the whole row. */
+    .missing-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
       min-height: 44px;
-      margin-top: var(--space-1);
+    }
+    .missing-row .missing-title {
+      margin: 0;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-1);
+      min-width: 44px;
+      min-height: 44px;
       padding: 0;
       border: 0;
+      border-radius: var(--radius-sm);
       background: none;
       color: var(--color-accent-text);
       font: inherit;
@@ -194,8 +238,46 @@ let nextId = 0;
       font-weight: 600;
       cursor: pointer;
     }
-    .text-button:hover {
+    .toggle::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .toggle:hover {
       text-decoration: underline;
+    }
+    .toggle:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+    .chevron {
+      font-size: 20px;
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+    .toggle[aria-expanded='true'] .chevron {
+      transform: rotate(180deg);
+    }
+    .block {
+      padding: var(--space-2) 0 var(--space-4);
+    }
+    .block[hidden] {
+      display: none;
+    }
+    /* Brief H-733 S13: the content fades in on open only (the height is played by toggle()). */
+    @media (prefers-reduced-motion: no-preference) {
+      .block:not([hidden]) {
+        animation: missing-block-in var(--dur-fast) var(--ease-out) 60ms backwards;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chevron {
+        transition: none;
+      }
+    }
+    @keyframes missing-block-in {
+      from {
+        opacity: 0;
+      }
     }
     /* OWN-152 (a): Copy missing list, then Add to wishlist; when both don't fit they stack, right-aligned. */
     .actions {
@@ -265,13 +347,15 @@ let nextId = 0;
 })
 export class DeckMissing {
   readonly view = input.required<DeckOwnershipView>();
-  /** Show the copies and cards lines (the Missing tab); below 64rem the header already carries them. */
+  /** Show the copies and cards lines above the Missing heading (the Missing tab). */
   readonly showCounts = input(true);
   readonly showCopy = input(true);
   /** Where the copy control goes: after the list (phone and tablet) or on the heading row, right-aligned (desktop, H-669). */
   readonly copyPlacement = input<'heading' | 'end'>('end');
-  /** Collapse the list past 10 lines (below 64rem, OWN-051). */
-  readonly collapsible = input(false);
+  /** OWN-161 (below 64rem): the block sits behind one Show / Hide row while something is missing. */
+  readonly disclosure = input(false);
+  /** OWN-161 (c): the open state, held by the page (collapsed when Deck detail opens, never stored). */
+  readonly open = model(false);
   readonly copyRequested = output<CopyMode>();
   /** OWN-143: copies Fill with free copies could move (0 = the button is hidden: locked, read-only or nothing free). */
   readonly fillable = input(0);
@@ -284,22 +368,22 @@ export class DeckMissing {
 
   protected readonly text = DETAIL_TEXT;
   protected readonly listId = `missing-list-${++nextId}`;
-  protected readonly expanded = signal(false);
   protected readonly copies = computed(() => copiesLine(this.view()));
   protected readonly cards = computed(() => cardsLine(this.view()));
   protected readonly excluded = computed(() => excludedLine(this.view()));
-  protected readonly total = computed(() => missingCopies(this.view()));
-  protected readonly lineCount = computed(() => this.view().missing.length);
-  protected readonly shownGroups = computed(() => {
-    const groups = missingGroups(this.view());
-    if (!this.collapsible() || this.expanded() || this.lineCount() <= 10) return groups;
-    let left = 10;
-    return groups
-      .map((g) => {
-        const lines = g.lines.slice(0, Math.max(0, left));
-        left -= lines.length;
-        return { ...g, lines };
-      })
-      .filter((g) => g.lines.length > 0);
+  protected readonly totalText = computed(() => {
+    const n = missingCopies(this.view());
+    return `${n} ${n === 1 ? 'copy' : 'copies'}`;
   });
+  protected readonly groups = computed(() => missingGroups(this.view()));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** OWN-161 (f): the height changes per Brief H-733 S13 (instant under reduced motion); focus stays on the button. */
+  protected toggle(): void {
+    const el = this.host.nativeElement;
+    const from = el.offsetHeight;
+    this.open.update((x) => !x);
+    afterNextRender(() => playHeight(el, from), { injector: this.injector });
+  }
 }

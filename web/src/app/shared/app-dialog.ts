@@ -15,8 +15,15 @@ import { cssMs } from './motion';
 /** The phone sheet look for a plain dialog (styles.scss); the backdrop fades like the card sheet's. */
 export const DIALOG_SHEET_PANEL = 'dialog-sheet-panel';
 const SHEET_BACKDROP = 'card-sheet-backdrop';
-/** Full-screen phone dialogs that keep their own layout (Back still closes them): the import dialog holds pasted text. */
+/** Phone dialogs with no handle or swipe (Back still closes them): the import dialogs hold pasted text (OWN-153 (f)). */
 const NOT_A_SHEET = ['import-deck-panel'];
+/**
+ * A dialog that places itself (its own `position`, no sheet on phones; Back, Escape and the backdrop still close it):
+ * the Collection Add menu (SPEC-007 COLL-131, H-1106).
+ */
+export const FLOATING_DIALOG_PANEL = 'floating-dialog-panel';
+/** OWN-163 (H-1300): a plain dialog that is a tall sheet on phones (styles.scss `.tall-sheet-panel`): New folder. */
+export const TALL_SHEET_PANEL = 'tall-sheet-panel';
 
 const DRAG_SLOP_PX = 6;
 const RUBBER_BAND_PX = 8;
@@ -50,7 +57,7 @@ export class AppDialog extends MatDialog {
     // Back is ours unless a navigation is running (a route guard's dialog) or the dialog's config says otherwise.
     const back =
       !custom && this.router.currentNavigation() === null && cfg.closeOnNavigation !== true;
-    const sheet = back && isPhone();
+    const sheet = back && isPhone() && !classes(cfg.panelClass).includes(FLOATING_DIALOG_PANEL);
     if (back) cfg.closeOnNavigation = false;
     if (sheet) {
       // The pane slides (styles.scss), so Material's scale / fade is off; the size comes from `.dialog-sheet-panel`.
@@ -282,6 +289,9 @@ export class DialogSheet {
     if (e.touches.length !== 1 || this.closing || this.drag) return;
     const el = (e.target as Element | null)?.closest?.<HTMLElement>('.mat-mdc-dialog-content');
     if (!el || !this.pane.contains(el)) return;
+    // RJ 2026-12-10 (Add to your collection as a sheet): a text box scrolls on its own; a drag in it never closes the
+    // sheet, so pasted text can't be swiped away.
+    if ((e.target as Element | null)?.closest?.('textarea')) return;
     const t = e.touches[0];
     this.body = { id: t.identifier, el, state: bodyDragStart(t.clientX, t.clientY), samples: [] };
   }

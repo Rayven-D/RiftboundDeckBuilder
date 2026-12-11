@@ -18,7 +18,7 @@ const p = (
 });
 
 describe('printingSortKey (SPEC-001 CARD-070, ported for COLL-031)', () => {
-  it('CARD-070 SPEC-001 AC 20: 001, 002, 002a, 250, 300 overnumbered, SP1/005, SP1/012, SP2, SP10, then the next set', () => {
+  it('CARD-070: 001, 002, 002a, 250, 300 overnumbered, SP1/005, SP1/012, SP2, SP10, then the next set', () => {
     const all = [
       p('sp10', 'OGN', 'SP10/001'),
       p('next', 'SFD', '001'),
@@ -68,5 +68,24 @@ describe('printingSortKey (SPEC-001 CARD-070, ported for COLL-031)', () => {
       form: 'block',
     });
     expect(collectorKey('PROMO')).toMatchObject({ key: '#PROMO', form: 'code' });
+  });
+
+  it('CARD-037 (e) SPEC-001 0.5: prefixed form for runes and tokens', () => {
+    expect(collectorKey('R01a')).toEqual({ key: 'R1', block: 'R', number: 1, suffix: 'A', form: 'prefixed' });
+    expect(collectorKey('T01')).toEqual({ key: 'T1', block: 'T', number: 1, suffix: null, form: 'prefixed' });
+  });
+
+  it('CARD-070 SPEC-001 0.5: RAD 001/167, 184/167 overnumbered, SP1/005, R01, R01a, T01, then a code', () => {
+    const all = [
+      p('code', 'RAD', 'PROMO'),
+      p('t01', 'RAD', 'T01'),
+      p('r01a', 'RAD', 'R01a', 'alt-art'),
+      p('r01', 'RAD', 'R01', 'base'),
+      p('sp1', 'RAD', 'SP1/005', 'special-alt'),
+      p('184', 'RAD', '184/167', 'overnumbered'),
+      p('001', 'RAD', '001/167', 'base'),
+    ];
+    const ranks = printingRanks([{ code: 'RAD', name: 'Radiance', setOrder: 0, releaseStatus: null, printingCount: 7 }], Object.fromEntries(all.map((x) => [x.printingId, x])));
+    expect([...ranks.keys()]).toEqual(['001', '184', 'sp1', 'r01', 'r01a', 't01', 'code']);
   });
 });

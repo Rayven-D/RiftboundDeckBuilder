@@ -42,7 +42,7 @@ async function setup(url: string, s: Setup) {
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
-    loadApiCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
+    loadSnapshotCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
     loadBans: async () => s.bans ?? null,
   };
@@ -267,6 +267,28 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     await settle(h);
     expect(document.activeElement?.getAttribute('role') ?? '').toMatch(/^menuitem/);
+  });
+
+  it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): text with only Include rules text, Fits with no domain or Has all with no keyword is the text state (Clear search, no Clear all); the toggle and the mode stay', async () => {
+    const fury = fixtureCard('Fury Bolt', { domains: ['Fury'], keywords: ['Shield'] });
+    const calm = fixtureCard('Calm Wave', { domains: ['Calm'], keywords: ['Tank'] });
+    const data = { catalog: catalogOf([fury, calm]), collection: ownAll([{ card: fury, copies: [1] }, { card: calm, copies: [1] }]) };
+    const buttons = (h: RouterTestingHarness) => [...el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')].map((b) => b.textContent?.trim());
+    for (const extra of ['rules=1', 'domainMode=fits', 'kwMode=all']) {
+      TestBed.resetTestingModule();
+      const h = await setup(`/collection?q=zzzz&${extra}`, data);
+      expect(el(h).querySelector('app-empty-state h2')?.textContent?.trim()).toBe('No cards match “zzzz”.');
+      expect(buttons(h)).toEqual(['Clear search']);
+      [...el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')][0].click();
+      await settle(h);
+      expect(el(h).querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
+      expect(path()).toBe(`/collection?${extra}`);
+    }
+    // Fits with a domain picked is a filter: the filters message and Clear all.
+    TestBed.resetTestingModule();
+    const h = await setup('/collection?q=zzzz&domain=Fury&domainMode=fits', data);
+    expect(el(h).querySelector('app-empty-state h2')?.textContent?.trim()).toBe('No cards match these filters.');
+    expect(buttons(h)).toEqual(['Clear all']);
   });
 
   it('SPEC-014 AC 12 / SEARCH-050, SEARCH-052: no match with filters, chips above, remove one, Clear all keeps "rush"', async () => {

@@ -21,8 +21,8 @@ const metas = () => Array.from(document.querySelectorAll<HTMLMetaElement>('meta[
 
 function addMetas(): void {
   for (const [content, media] of [
-    ['#1b1f24', '(prefers-color-scheme: dark)'],
-    ['#f4f6f8', '(prefers-color-scheme: light)'],
+    ['#15181c', '(prefers-color-scheme: dark)'],
+    ['#f6f7f9', '(prefers-color-scheme: light)'],
   ]) {
     const m = document.createElement('meta');
     m.name = 'theme-color';
@@ -138,7 +138,7 @@ describe('SYNC-157 theme per device (ThemeService)', () => {
     expect(theme.effective()).toBe('light');
     expect(localStorage.getItem(THEME_KEY)).toBeNull();
     expect(html().hasAttribute('data-theme')).toBe(false);
-    expect(metas().map((m) => m.content)).toEqual(['#1b1f24', '#f4f6f8']); // the media-matched defaults
+    expect(metas().map((m) => m.content)).toEqual(['#15181c', '#f6f7f9']); // the media-matched defaults
   });
 
   it('AC 77 / SYNC-157 (b) storage that refuses writes: the toggle still applies for this page load and nothing throws', () => {

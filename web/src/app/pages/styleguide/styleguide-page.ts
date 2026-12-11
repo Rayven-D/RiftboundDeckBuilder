@@ -168,6 +168,21 @@ interface SampleCard {
         }
       </div>
 
+      <h3 class="sub">Variant ribbon (COLL-135: AA blue, ON green, SIG purple, SP orange, ULT pink)</h3>
+      <div class="frames">
+        @for (k of ribbonKinds; track k) {
+          <div class="frame">
+            <app-card-art name="Ribbon sample" state="full" [fill]="1" [imageUrl]="art('#4a6fb5')" [variant]="k" badge decorative />
+            <app-count-badge [count]="3" />
+          </div>
+        }
+        @for (k of ribbonKinds; track k) {
+          <div class="frame">
+            <app-card-art name="Ribbon sample, one copy" state="full" [fill]="1" [imageUrl]="art('#4a6fb5')" [variant]="k" decorative />
+          </div>
+        }
+      </div>
+
       <h3 class="sub">Lock band</h3>
       <div class="frames">
         @for (b of bands; track b.color) {
@@ -345,6 +360,7 @@ export class StyleguidePage {
   ];
 
   // ---- Collection preview (H-086, Collection Components §10)
+  protected readonly ribbonKinds = ['alt-art', 'overnumbered', 'signature', 'special-alt', 'ultimate', 'showcase'];
   protected readonly badgeCounts = [2, 12, 999];
   protected readonly bands = [
     { color: '#f4f1e8', copies: 2, decks: ['Jinx Aggro'] },

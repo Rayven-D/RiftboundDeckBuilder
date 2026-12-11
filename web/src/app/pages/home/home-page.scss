@@ -1,27 +1,39 @@
+/* SPEC-017 Home (H-787; Brief H-786 §1.2). Content-driven heights: nothing is tied to the viewport (HOME-060). */
 :host {
   display: block;
 
-  /* Vertical rhythm shared by every band below the hero (RJ, 2026-11-24: one section per screen). */
-  --band-space: clamp(3rem, 2rem + 6vh, 6.5rem);
+  /* Vertical rhythm between bands (Brief H-786 §1.2): 60px at 900px tall, 56px at 812. */
+  --band-space: clamp(2.5rem, 1.5rem + 4vh, 5rem);
 }
 
-/* ---- Hero ---- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Hero (HOME-010, HOME-061) ---- */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-5) 0 var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5) 0 var(--space-6);
 }
 
 .hero-title {
   margin: 0 0 var(--space-4);
-  font-size: clamp(2rem, 1rem + 2.6vw, 3.25rem);
-  line-height: 1.02;
+  /* HOME-012: fluid size, each line balanced, so no line ends on one orphan word at 375px. The cap (Brief: 3.5rem)
+   * is 3.125rem so each line stays on one line in the 36rem copy column at desktop widths (HOME-061 hero height). */
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 3.125rem);
+  line-height: 1.05;
   letter-spacing: -0.025em;
 
   .line {
     display: block;
+    text-wrap: balance;
   }
 
   .accent {
@@ -31,7 +43,7 @@
 
 .hero-lede {
   max-width: 34rem;
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--space-5);
   font-size: 1.125rem;
   color: var(--color-text-muted);
 }
@@ -49,49 +61,67 @@
   --mat-button-outlined-container-height: 48px;
 }
 
+/* HOME-063: every action is a 44px target. */
 .feature-actions a[matButton] {
   --mat-button-filled-container-height: 44px;
   --mat-button-outlined-container-height: 44px;
 }
 
-/* "Free": a quiet note beside the buttons. */
+/* "Free account": a quiet note beside the buttons. */
 .hero-note {
   margin: 0 0 0 var(--space-2);
+
+  /* Redesign B round 6 (RP-06): on phones the note sits on the content edge, under the buttons' left edge; round 7: on
+     its own row there, never squeezed beside Import deck at 360 to 390 px. */
+  @media (max-width: 40rem) {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
-/* The hero fills the first screen on desktop and tablet, content centered. */
-@media (min-width: 52.01rem) and (min-height: 36rem) {
+/* Two columns from 40rem (HOME-061): copy and actions left, fan right. */
+@media (min-width: 40.01rem) {
   .hero {
-    min-height: calc(100svh - var(--header-height) - var(--space-5));
-    padding: 0 0 var(--space-6);
+    grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-6) 0 var(--space-6);
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero {
+    gap: var(--space-7);
+    padding: var(--space-6) 0 var(--space-6);
   }
 }
 
 /*
- * One-time entrance (first home visit per load): the headline lines, lede and actions rise in with
- * a short stagger while the fan deals in (ownership-fan.scss). Opacity and transform only; the
- * resting style is the end state, so the copy shows if the animation never runs.
+ * HOME-070 (Brief H-786 §1.5): one short entrance, signed-out first visit only (the component decides), under 800ms
+ * in total with the fan (ownership-fan.scss). Opacity and transform only; the resting style is the end state, and
+ * reduced motion never runs it.
  */
 @media (prefers-reduced-motion: no-preference) {
   .hero--enter {
     .hero-title .line,
     .hero-lede,
     .hero-actions {
-      animation: rise-in var(--dur-slow) var(--ease-enter) backwards;
+      animation: rise-in var(--dur-med) var(--ease-enter) backwards;
     }
 
     .hero-title .line:nth-child(2) {
-      animation-delay: 80ms;
+      animation-delay: 60ms;
     }
 
     .hero-lede {
-      animation-delay: 180ms;
+      animation-delay: 120ms;
     }
 
     .hero-actions {
-      animation-delay: 260ms;
+      animation-delay: 180ms;
     }
   }
 }
@@ -99,7 +129,7 @@
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(var(--move-rise));
   }
 }
 
@@ -109,7 +139,7 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* ---- Step tiles ("How it works") ---- */
+/* ---- Step tiles ("How it works", HOME-011) ---- */
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -122,7 +152,7 @@
   gap: var(--space-1);
   padding: var(--space-5);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-rest);
   color: var(--color-text);
@@ -173,34 +203,64 @@
   color: var(--color-text-muted);
 }
 
-/* ---- Feature sections ---- */
+/* ---- Showcase bands (HOME-020…HOME-025) ---- */
 .feature {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'copy'
+    'panel';
+  gap: var(--space-5);
 }
 
-/* Desktop: each feature reads as about one screen, its content centered in it. */
-@media (min-width: 52.01rem) and (min-height: 36rem) {
+.feature-copy {
+  grid-area: copy;
+  max-width: 36rem;
+}
+
+.panel {
+  grid-area: panel;
+}
+
+/* HOME-025: from 40rem the panel sits beside the copy; --flip puts it on the left. Grid areas only, no `order`. */
+@media (min-width: 40.01rem) {
   .feature {
-    min-height: min(calc(80svh - var(--header-height)), 44rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'copy panel';
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .feature--flip {
+    grid-template-areas: 'panel copy';
   }
 }
 
-/* Panel on the left, copy on the right (copy goes first again on phones); same panel width. */
-.feature--flip {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-}
+@media (min-width: 64rem) {
+  .feature {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--space-7);
+  }
 
-.feature--flip .feature-copy {
-  order: 2;
+  .feature--flip {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+
+  .panel {
+    max-width: 46rem;
+  }
+
+  .feature--flip .panel {
+    justify-self: end;
+    width: 100%;
+  }
 }
 
 .feature-title {
   margin: 0 0 var(--space-3);
   font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
   line-height: 1.08;
+  text-wrap: balance;
 }
 
 .feature-text {
@@ -209,11 +269,14 @@
   color: var(--color-text-muted);
 }
 
+/* Panels are pictures (HOME-041): no hover effect; everything inside is inert. */
 .panel {
+  container-type: inline-size;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-lift);
 }
@@ -221,34 +284,84 @@
 .panel-bar {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.12em;
+  /* Redesign B round 6 (RB-12): the .eyebrow type (sans 11px / 700, 0.08em), not the old mono label. */
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-accent-text);
 }
 
-.panel-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+.panel-body {
   padding: var(--space-4);
+  pointer-events: none;
+  user-select: none;
 }
 
-/* ---- Phones and narrow tablets ---- */
-@media (max-width: 52rem) {
-  .hero,
-  .feature {
-    grid-template-columns: minmax(0, 1fr);
+/* Band 3: deck tile and compact stats, side by side when the panel has room (deck tile >= 280px, HOME-063). */
+.panel-body--deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@container (min-width: 36rem) {
+  .panel-body--deck {
+    grid-template-columns: minmax(17.5rem, 1fr) 15rem;
+  }
+}
+
+/* Band 4: rail left, one card tile right; the tile stays at least 96px wide (HOME-063). */
+.panel-body--collection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@container (min-width: 28rem) {
+  .panel-body--collection {
+    grid-template-columns: minmax(0, 14rem) 8rem;
+    justify-content: space-between;
     gap: var(--space-5);
   }
+}
 
+/* Band 5: two wishlist tiles in a row. */
+.panel-body--wishlist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: var(--space-4);
+}
+
+/* Band 6: the lock badge on top, then the two version rows. */
+.panel-body--history {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ex-deck-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.ex-deck-name {
+  font-weight: 600;
+}
+
+/* ---- Phones (HOME-025, HOME-063) ---- */
+@media (max-width: 40rem) {
   .hero {
-    padding: var(--space-2) 0 var(--space-6);
+    padding-top: var(--space-5);
   }
 
-  .feature--flip .feature-copy {
-    order: 0;
+  .feature-copy {
+    max-width: none;
   }
 
   .steps {
@@ -272,7 +385,7 @@
     display: none;
   }
 
-  .panel-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .panel-body {
+    padding: var(--space-3);
   }
 }

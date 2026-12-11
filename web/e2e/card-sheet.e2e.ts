@@ -25,6 +25,10 @@ async function start(page: Page, path: string, size = PHONE): Promise<void> {
   // The app nav link (header or tab bar): a router navigation, without Playwright scrolling anything.
   await page.locator(`a[href="${path}"]:visible`).first().dispatchEvent('click');
   await page.waitForURL((u) => u.pathname === path.split('?')[0]);
+  // These tests measure the sheet's own geometry and drags. The unreachable sync raises "Couldn't sync." at an
+  // unpredictable moment, and since SYNC-161 (c) / H-936 an open sheet moves below a notice, so notices are hidden
+  // here (a hidden notice has no box, so nothing moves); notice-dialog.e2e.ts covers the sheet with a notice.
+  await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' });
 }
 
 async function openCollectionCard(page: Page, nth = 4): Promise<string> {
@@ -32,8 +36,29 @@ async function openCollectionCard(page: Page, nth = 4): Promise<string> {
   const id = (await tile.getAttribute('data-entry'))!;
   await tile.click();
   await expect(sheet(page)).toBeVisible();
-  await page.waitForTimeout(350); // the slide-in
+  await slideInDone(page);
   return id;
+}
+
+/**
+ * H-817: waits for the slide-in to be over instead of a fixed 350 ms. The pane is visible on its first frame, but the
+ * CSS animation can start late when the main thread is busy (shown: the pane measured 13 to 812 px from the top at
+ * 350 ms). Done = no running animation on the pane and its top unchanged over three frames.
+ */
+async function slideInDone(page: Page): Promise<void> {
+  await expect
+    .poll(async () =>
+      sheet(page).evaluate(async (el) => {
+        if (el.getAnimations().length > 0) return false;
+        const tops: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          tops.push(el.getBoundingClientRect().top);
+        }
+        return tops.every((t) => t === tops[0]);
+      }),
+    )
+    .toBe(true);
 }
 
 /** Drags the sheet head down by `dy` px with the mouse (pointer events), over `ms` milliseconds. */
@@ -81,7 +106,8 @@ test('AC 1 / AC 2 / AC 3 / AC 7 / AC 16: Collection on a phone opens a bottom sh
   });
   expect(m.top).toBe(12); // no top inset in the test browser: the 12 px strip
   expect(m.bottom).toBe(PHONE.height);
-  expect(m.radius).toBe('8px 8px 0px 0px');
+  // Redesign B round 2 (option C roundness, kept in round 6): the sheet's top corners are --radius-xl, 20 px (was 8 px).
+  expect(m.radius).toBe('20px 20px 0px 0px');
   expect(m.handle).toEqual([8, 36, 4, 'true']);
   expect(m.headButtons).toEqual(['Close']);
   expect(m.headHeight).toBeGreaterThanOrEqual(60);
@@ -115,6 +141,8 @@ test('AC 4: the head stays put while the body scrolls, and its divider shows onl
 
 test('AC 12 / AC 15: Back closes the sheet, the URL and the page scroll stay, focus returns to the tile', async ({ page }) => {
   await start(page, '/collection');
+  // H-796: the skeleton page (R-06, H-788) is too short to scroll to 1500; scroll once the cards are there.
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
   await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
   await page.waitForTimeout(300);
   const url = page.url();
@@ -247,7 +275,11 @@ test('AC 20 / S7: at 1440 the Collection dialog is the centred dialog as before 
   await expect.poll(() => head.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Previous card', 'Next card', 'Close']);
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Close');
   const box = (await pane.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - (720 - 7.5))).toBeLessThanOrEqual(1); // centred in the viewport minus the page scrollbar
+  // Centred in the viewport minus the page scrollbar. Redesign B (round 1 "thin and quiet" scrollbars, checked in round 7):
+  // the scrollbar is 10 px, not 15, so the overlay is 1430 px and the centre 715, not 712.5; read from the overlay.
+  const room = await pane.evaluate((p) => p.parentElement!.getBoundingClientRect().width);
+  expect(Math.abs(box.x + box.width / 2 - room / 2)).toBeLessThanOrEqual(1);
+  expect(room).toBeLessThan(1440);
   await page.goBack();
   await expect(anyDialog(page)).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe('/collection');

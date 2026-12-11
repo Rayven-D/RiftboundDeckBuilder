@@ -102,6 +102,12 @@
   margin-top: var(--space-5);
 }
 
+// COLL-103 (i): the shared Card block (OWN-014a) takes this dialog's heading size.
+.card-facts {
+  --card-facts-heading-size: var(--font-size-sm);
+  --card-facts-heading-gap: var(--space-2);
+}
+
 h3 {
   margin: 0 0 var(--space-2);
   font-family: var(--font-sans);
@@ -343,6 +349,13 @@ p {
     border-top: 1px solid var(--color-border);
   }
 
+  // COLL-103 (i): the Card block (a component, not a <section>) keeps the same rhythm.
+  .info > .card-facts {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
   .info > .muted {
     margin-top: var(--space-2);
   }
@@ -365,3 +378,42 @@ p {
 }
 
 @include sheet.chrome();
+
+// H-833 (SPEC-018 FRND-043, brief H-830 §6.4): the Hidden mark under the printing line and the Friends section.
+.hidden-mark {
+  margin-top: var(--space-2);
+}
+
+.friends {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  h3 {
+    margin-bottom: 0;
+  }
+
+  button {
+    min-height: 44px;
+  }
+
+  app-icon {
+    margin-right: var(--space-1);
+    font-size: 18px;
+  }
+}
+
+// H-860 (brief H-830 §5.2): friend mode, the viewer's own count and Ask for this card under the printing line.
+.own-line {
+  margin-top: var(--space-1);
+}
+
+.ask {
+  margin-top: var(--space-3);
+
+  app-icon {
+    margin-inline-end: var(--space-2);
+    font-size: 18px;
+  }
+}

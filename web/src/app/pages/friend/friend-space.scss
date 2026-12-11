@@ -1,0 +1,206 @@
+// SPEC-018 friend space (H-860; Brief H-830 §5.1). Shared page-header pattern from styles.scss; the tab track and the
+// neutral avatar follow the Friends page (pages/friends/friends-page.scss).
+
+.friend-header h1 {
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.friend-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// A neutral avatar, so a friend never looks like "you" (your avatar is teal).
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.trade[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 40rem) {
+  .trade {
+    min-width: 44px;
+    padding-inline: var(--space-3);
+
+    app-icon {
+      margin: 0;
+    }
+  }
+
+  .trade-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.more {
+  width: 44px;
+  height: 44px;
+}
+
+.menu-icon {
+  margin-inline-end: var(--space-2);
+  font-size: 20px;
+}
+
+.friend-lede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.read-only {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2) 1px var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+
+  app-icon {
+    font-size: 14px;
+  }
+}
+
+.as-of {
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.refresh {
+  width: 44px;
+  height: 44px;
+  margin-block: -8px;
+}
+
+.refresh--busy app-icon {
+  animation: friend-spin var(--dur-slow, 0.6s) linear infinite;
+}
+
+@keyframes friend-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh--busy app-icon {
+    animation: none;
+  }
+}
+
+.friend-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: var(--space-5);
+  padding: 3px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+
+  @media (max-width: 40rem) {
+    display: flex;
+
+    .friend-tab {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
+
+.friend-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control-inner);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &.active {
+    background: var(--color-surface);
+    /* H-909: a 1px edge (3.26:1 dark, 3.02:1 light on the track) marks the active segment (WCAG 1.4.11), the same in all three segmented controls. */
+    box-shadow:
+      inset 0 0 0 1px var(--color-border-strong),
+      var(--shadow-rest);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse), (max-width: 39.99rem) {
+    min-height: 44px;
+  }
+}
+
+.load-failed,
+.partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+
+  p {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  app-icon {
+    flex: none;
+    font-size: 20px;
+  }
+}
+
+.friend-skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
+
+.skeleton-tile {
+  aspect-ratio: var(--card-aspect-ratio);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.danger {
+  color: var(--color-danger-text, var(--color-danger));
+}

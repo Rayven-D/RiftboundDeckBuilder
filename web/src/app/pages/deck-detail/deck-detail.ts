@@ -1,4 +1,5 @@
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PageNotices } from '../../shared/notice/page-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT } from '@angular/common';
 import {
@@ -16,6 +17,7 @@ import {
   signal,
   untracked,
   viewChild,
+  PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
@@ -88,6 +90,7 @@ import {
   firstCardId,
   fullArtUrl,
   headerSummary,
+  ownershipMeter,
   isReadOnlyDeck,
   mergedMissingText,
   navLabel,
@@ -116,7 +119,13 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/sharing.service';
+import { HiddenBadge } from '../../shared/deck/hidden-badge';
+import { isDeckHidden } from '@shared/sharing';
+import type { StoredSharing } from '../../shared/storage/records';
 import { computeDeckStats } from '../../core/decks/deck-stats';
+import { afterPaint } from '../../shared/skeleton';
+import { BackLink } from '../../shared/back-link';
 
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
@@ -176,11 +185,16 @@ interface Loaded {
 
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
-const SKELETON_DELAY_MS = 200;
 /** OWN-110: gap between the sticky bars and a section heading after a jump; the current-section test uses the same line. */
 const LAND_GAP = 12;
 /** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`). */
 const JUMP_IDLE_MS = 150;
+/** OWN-160: frames after a Card / List switch in which the place is held. */
+const PLACE_FRAMES = 6;
+/** OWN-110: a jump has arrived within this distance of its target (fractional scroll positions, rounded page height). */
+const JUMP_ARRIVED_PX = 1.5;
+/** OWN-110: moving this much further from the target during a jump means the user scrolled away. */
+const JUMP_AWAY_PX = 40;
 /** OWN-110: room left beside the current link when the section bar scrolls sideways to show it. */
 const NAV_MARGIN = 8;
 const DELETE_UNDO_MS = 10_000;
@@ -208,6 +222,7 @@ function localToday(): string {
 @Component({
   selector: 'app-deck-detail',
   imports: [
+    BackLink,
     RouterLink,
     GuestBanner,
     EmptyState,
@@ -223,17 +238,20 @@ function localToday(): string {
     MatMenuTrigger,
     MatDivider,
     DeckStatsCompact,
+    HiddenBadge,
   ],
   templateUrl: './deck-detail.html',
   styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
   host: {
     '(window:scroll)': 'onScroll()',
-    '(window:scrollend)': 'endJump()',
+    '(window:scrollend)': 'onScrollEnd()',
     '(window:focus)': 'checkToday()',
     '(document:visibilitychange)': 'checkToday()',
   },
 })
 export class DeckDetail {
+  /** R-06 (H-788): the pre-load paint wait counts as pending work (shared/skeleton.ts). */
+  private readonly pendingTasks = inject(PendingTasks);
   /** The deck id from the route. Another deck's link (an "Other decks" row) changes it in place. */
   readonly deckId = input.required<string>();
 
@@ -244,6 +262,7 @@ export class DeckDetail {
   private readonly cardData = inject(CardData);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = injectNotices();
+  private readonly pageNotices = inject(PageNotices);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
@@ -261,13 +280,21 @@ export class DeckDetail {
   private readonly copiesService = inject(Copies);
   private readonly fillNotices = inject(FillNotices);
   private readonly wishlist = inject(Wishlist);
+  /** H-833 (SPEC-018 FRND-041): the owner's hide settings; null until read (or unreadable: nothing shown as hidden). */
+  private readonly sharingService = inject(Sharing);
+  private readonly sharing = signal<StoredSharing | null>(null);
+  protected readonly sharingText = SHARING_TEXT;
+  /** FRND-041: this deck is hidden from friends (independent of the lock, FRND-044). */
+  protected readonly deckHidden = computed(() => {
+    const d = this.loaded();
+    return !!d && isDeckHidden(this.sharing(), d.deck.id);
+  });
   /** A second press while the write runs does nothing. */
   private wishlistBusy = false;
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
   protected readonly phase = signal<Phase>('loading');
-  protected readonly showSkeleton = signal(false);
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
@@ -290,6 +317,11 @@ export class DeckDetail {
   protected readonly header = computed(() => {
     const v = this.view();
     return v ? headerSummary(v) : null;
+  });
+  /** OWN-156 (d) (H-788): the ownership meter's fill (0…1); null = no meter. */
+  protected readonly meter = computed(() => {
+    const v = this.view();
+    return v ? ownershipMeter(v) : null;
   });
   protected readonly source = computed(() => {
     const d = this.loaded();
@@ -333,6 +365,8 @@ export class DeckDetail {
     return v ? findCard(v, this.selectedId()) : null;
   });
   protected readonly tab = signal<PanelTab>('card');
+  /** OWN-161 (c): the Missing disclosure below 64rem; in memory only, collapsed whenever a deck opens. */
+  protected readonly missingOpen = signal(false);
   /** Roving tab stop per section grid (OWN-038). */
   private readonly active = signal<Partial<Record<DeckZone, number>>>({});
   private readonly panelBody = viewChild<ElementRef<HTMLElement>>('panelBody');
@@ -342,9 +376,13 @@ export class DeckDetail {
   private today = localToday();
   private destroyed = false;
   private loadedId: string | null = null;
-  /** OWN-110: a section-bar jump in flight, and the section it pinned as current once it ended. */
-  private jumping: { zone: DeckZone } | null = null;
+  /** OWN-110: a section-bar jump in flight (its scroll target and last distance to it), and the section it pinned as current once it ended. */
+  private jumping: { zone: DeckZone; top: number; left: number } | null = null;
   private pinned: { zone: DeckZone; y: number } | null = null;
+  /** OWN-160 (c): the place a Card / List switch cut short by the page end left; `mode` is the view it was in. */
+  private keptPlace: { mode: DeckViewMode; index: number; top: number; endY: number } | null = null;
+  /** Ends the frames of `holdPlace()` in progress. */
+  private stopHold: () => void = () => undefined;
   private jumpTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set once a delete is under way: the page is leaving, so lock-change re-reads are skipped. */
   private leaving = false;
@@ -359,6 +397,9 @@ export class DeckDetail {
       untracked(() => {
         this.picked.set(null);
         this.tab.set('card');
+        this.missingOpen.set(false);
+        this.stopHold();
+        this.keptPlace = null;
         this.active.set({});
         this.descExpanded.set(false);
         this.nameExpanded.set(false);
@@ -434,8 +475,15 @@ export class DeckDetail {
     this.deckLocks.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     // H-722: an auto-fill, Fill, Move here or Undo this tab wrote (COPY-025: the fill changes at once, OWN-070).
     this.copiesService.changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
+    // H-833: a hide or show (this tab) or a pull / another tab (storage event) re-reads the hide settings.
+    this.sharingService.changed.pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    addEventListener('storage', this.onSharingStorage);
+    this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.readSharing());
+    void this.readSharing();
     this.destroyRef.onDestroy(() => {
+      removeEventListener('storage', this.onSharingStorage);
       this.destroyed = true;
+      this.stopHold();
       clearTimeout(this.jumpTimer);
       removeEventListener('storage', onStorage);
     });
@@ -470,26 +518,25 @@ export class DeckDetail {
       this.phase.set('loading');
       this.loaded.set(null);
     }
-    const timer = first ? setTimeout(() => current() && this.showSkeleton.set(true), SKELETON_DELAY_MS) : undefined;
-    try {
-      const result = await this.read(id);
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
       if (!current()) return;
-      if (result === null) {
-        // OWN-119 (b): also when the open deck is deleted elsewhere, with a polite status.
-        if (this.loadedId === id) this.status.set(DETAIL_TEXT.deletedElsewhere);
-        this.loadedId = null;
-        this.loaded.set(null);
-        this.phase.set('not-found');
-        return;
-      }
-      this.loadedId = id;
-      this.loaded.set(result);
-      this.phase.set('ready');
-      if (first) this.afterBack(id);
-    } finally {
-      clearTimeout(timer);
-      if (current()) this.showSkeleton.set(false);
     }
+    const result = await this.read(id);
+    if (!current()) return;
+    if (result === null) {
+      // OWN-119 (b): also when the open deck is deleted elsewhere, with a polite status.
+      if (this.loadedId === id) this.status.set(DETAIL_TEXT.deletedElsewhere);
+      this.loadedId = null;
+      this.loaded.set(null);
+      this.phase.set('not-found');
+      return;
+    }
+    this.loadedId = id;
+    this.loaded.set(result);
+    this.phase.set('ready');
+    if (first) this.afterBack(id);
   }
 
   /**
@@ -640,16 +687,24 @@ export class DeckDetail {
   /**
    * OWN-110: the section in view gets `aria-current="location"`: the last section whose heading has reached the
    * landing line (the bottom of the sticky bars plus `LAND_GAP`, the same line `jump()` scrolls a heading to). While a
-   * jump is in flight the target stays current; after it, the target stays current until the page scrolls again
-   * (a section near the end of the page may not be able to reach the line).
+   * jump is in flight the target stays current; after it, the target stays current until the user scrolls the page
+   * (a section near the end of the page may not be able to reach the line). H-791: only an arrival ends a jump (or the
+   * user scrolling away), so a late `scrollend` of an earlier scroll does not.
    */
   protected onScroll(): void {
     const v = this.view();
     if (!v) return;
     const y = this.scrollY();
+    if (this.keptPlace && Math.abs(y - this.keptPlace.endY) >= 2) this.keptPlace = null;
     if (this.jumping) {
-      this.armJumpEnd();
-      return;
+      const left = this.jumpDistance(this.jumping.top);
+      if (left <= this.jumping.left + JUMP_AWAY_PX) {
+        this.jumping.left = left;
+        this.armJumpEnd();
+        return;
+      }
+      clearTimeout(this.jumpTimer);
+      this.jumping = null;
     }
     if (this.pinned) {
       if (Math.abs(y - this.pinned.y) < 2) return;
@@ -691,7 +746,7 @@ export class DeckDetail {
   /**
    * OWN-110: an in-page link scrolls the page so the section heading lands just under the sticky bars (smoothly
    * unless reduced motion), focuses the heading and marks the section current at once. The page scroll is the only
-   * scroll started; `onScroll` leaves it alone until it ends (`scrollend`, or no scroll event for `JUMP_IDLE_MS`).
+   * scroll started; `onScroll` leaves it alone until it ends (`scrollend` at the target, or no scroll event for `JUMP_IDLE_MS`).
    */
   protected jump(e: Event, zone: DeckZone): void {
     e.preventDefault();
@@ -700,8 +755,9 @@ export class DeckDetail {
     if (!heading || !win) return;
     const reduce = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
     const top = Math.max(0, Math.round(this.scrollY() + heading.getBoundingClientRect().top - this.stickyOffset() - LAND_GAP));
+    this.stopHold();
     this.pinned = null;
-    this.jumping = { zone };
+    this.jumping = { zone, top, left: Infinity };
     this.setCurrentZone(zone);
     heading.focus({ preventScroll: true });
     // Brief H-733 S15: a target more than 1.5 screens away is reached by an instant jump to one screen short of it,
@@ -712,12 +768,25 @@ export class DeckDetail {
     this.armJumpEnd();
   }
 
-  /** Called on `scrollend` (window listener) or by the idle timer. */
-  protected endJump(): void {
-    if (!this.jumping) return;
+  /** How far the page still is from `top`, or from the end of the page when it can't scroll that far. */
+  private jumpDistance(top: number): number {
+    const max = Math.max(0, this.doc.documentElement.scrollHeight - (this.doc.defaultView?.innerHeight ?? 0));
+    return Math.abs(Math.min(top, max) - this.scrollY());
+  }
+
+  /** H-791: the `scrollend` of an earlier scroll can arrive right after a jump starts; only an arrival ends the jump. */
+  protected onScrollEnd(): void {
+    if (this.jumping && this.jumpDistance(this.jumping.top) <= JUMP_ARRIVED_PX) this.endJump();
+  }
+
+  /** At the target the section is pinned as current; a jump the user stopped short goes back to the normal test. */
+  private endJump(): void {
+    const jump = this.jumping;
+    if (!jump) return;
     clearTimeout(this.jumpTimer);
-    this.pinned = { zone: this.jumping.zone, y: this.scrollY() };
     this.jumping = null;
+    if (this.jumpDistance(jump.top) <= JUMP_ARRIVED_PX) this.pinned = { zone: jump.zone, y: this.scrollY() };
+    else this.onScroll();
   }
 
   private armJumpEnd(): void {
@@ -729,7 +798,8 @@ export class DeckDetail {
    * OWN-114 Card / List. Brief H-733 S1: the section at the reading line stays where it was (the views differ in
    * height, so the browser would otherwise clamp or keep a scroll offset that lands elsewhere), and the cards
    * cross-fade in place (`vt-view-swap`, styles.scss; the header, section bar and panel stay still). Reduced motion
-   * or no view transitions: the same anchor, an instant swap.
+   * or no view transitions: the same anchor, an instant swap. OWN-160: when the other view's page ends first, the
+   * page stops at its end and the place is kept in memory; switching straight back returns to it.
    */
   protected setMode(mode: DeckViewMode): void {
     const v = this.view();
@@ -737,15 +807,24 @@ export class DeckDetail {
     if (mode !== this.mode() && v && win) {
       const zones = v.sections.map((s) => s.zone);
       const line = this.stickyOffset() + LAND_GAP + 2;
-      const anchor = captureAnchor(this.sectionBoxes(zones), line, this.scrollY());
+      const boxes = this.sectionBoxes(zones);
+      const anchor = captureAnchor(boxes, line, this.scrollY());
+      const from = this.mode();
+      const kept = this.keptPlace;
+      this.keptPlace = null;
+      const back = kept && kept.mode === mode && Math.abs(this.scrollY() - kept.endY) < 2 ? kept : null;
       void startScopedTransition(
         () => {
           this.mode.set(mode);
           this.appRef.tick();
-          const after = anchor ? this.sectionBoxes(zones)[anchor.index] : undefined;
-          if (anchor && after) {
-            const dy = Math.round(anchorScrollDelta(anchor, after, line));
-            if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
+          if (back) {
+            this.holdPlace(() => this.sectionBoxes(zones)[back.index].top - back.top);
+          } else if (anchor) {
+            const left = () => anchorScrollDelta(anchor, this.sectionBoxes(zones)[anchor.index], line);
+            this.holdPlace(left, () => {
+              const cut = Math.abs(left()) >= 2;
+              this.keptPlace = cut ? { mode: from, index: anchor.index, top: boxes[anchor.index].top, endY: this.scrollY() } : null;
+            });
           }
         },
         'vt-view-swap',
@@ -757,6 +836,33 @@ export class DeckDetail {
     } catch {
       // a full or blocked storage keeps the choice for this page only
     }
+  }
+
+  /**
+   * Scrolls by what `left` says is missing, now and over the next `PLACE_FRAMES` frames (the new view can still change
+   * height in its first frames), then reports with `placed`. The user's own input, or another switch, ends it.
+   */
+  private holdPlace(left: () => number, placed?: () => void): void {
+    const win = this.doc.defaultView!;
+    this.stopHold();
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    let frame = 0;
+    let handle = 0;
+    const stop = () => {
+      win.cancelAnimationFrame(handle);
+      for (const type of inputs) win.removeEventListener(type, stop);
+      this.stopHold = () => undefined;
+    };
+    for (const type of inputs) win.addEventListener(type, stop, { passive: true });
+    this.stopHold = stop;
+    const step = () => {
+      const dy = Math.round(left());
+      if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
+      placed?.();
+      if (++frame > PLACE_FRAMES) stop();
+      else handle = win.requestAnimationFrame(step);
+    };
+    step();
   }
 
   /** Each section's heading top and section bottom, in viewport coordinates (S1 anchor). */
@@ -954,20 +1060,23 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d || this.guest() || this.wishlistBusy) return;
     if (d.wishlistBlocked !== null) {
-      this.snackBar.open(d.wishlistBlocked, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, d.wishlistBlocked);
       return;
     }
     this.wishlistBusy = true;
+    const from = this.pageNotices.current();
     const pin = this.app.pin();
+    // H-1050 (b): the control that had focus before the action (Add to wishlist) gets it back after Undo.
+    const before = this.doc.activeElement instanceof HTMLElement && this.doc.activeElement !== this.doc.body ? this.doc.activeElement : null;
     try {
       const r = await this.wishlist.addMissing(d.deck.id, d.readOnly ? d.deck : undefined);
       if (!pin.valid()) return;
       if (r.status === 'unavailable') {
-        this.snackBar.open(r.reason, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, r.reason, from);
         return;
       }
       if (r.notice.kind === 'info') {
-        this.snackBar.open(r.notice.text, undefined, noticeOptions('info'));
+        this.pageNotices.info(this.snackBar, r.notice.text, from);
         return;
       }
       const ref = this.snackBar.open(r.notice.text, 'Undo', { duration: WISH_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
@@ -975,6 +1084,7 @@ export class DeckDetail {
       const ended = pin.ended.subscribe(() => ref.dismiss());
       ref.afterDismissed().subscribe(() => ended.unsubscribe());
       ref.onAction().subscribe(() => {
+        this.refocus(before);
         if (pin.valid()) void this.undoWishlistAdd(r.undo);
       });
     } catch (err) {
@@ -982,6 +1092,15 @@ export class DeckDetail {
     } finally {
       this.wishlistBusy = false;
     }
+  }
+
+  /**
+   * H-1050 (b), WCAG 2.4.3: the Undo button leaves with its notice; focus goes back to the control that had it before
+   * the action, or to the Add to wishlist button when that control is gone (never to `<body>`).
+   */
+  private refocus(before: HTMLElement | null): void {
+    const target = before?.isConnected ? before : this.doc.querySelector<HTMLElement>('[data-test="add-to-wishlist"]');
+    target?.focus();
   }
 
   /** WISH-054 (a): Undo, one write; an entry changed since is left as it is. */
@@ -1035,6 +1154,8 @@ export class DeckDetail {
       return;
     }
     this.scheduleReload(); // the shared lines of this deck change too
+    // H-833 FRND-045 (d): a Duplicate of a hidden deck starts hidden (no notice of its own).
+    if (this.deckHidden()) await this.sharingService.set('deck', [copy.id], true);
     // COPY-038 / OWN-146: the copy holds no placements and takes its own free copies; the notice keeps Open, adds Undo.
     const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', copy.id]) };
     await this.fillNotices.afterWrite(copy.id, DETAIL_TEXT.duplicated, open);
@@ -1050,7 +1171,7 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d || d.readOnly) return;
     if (this.locked()) {
-      this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
+      this.pageNotices.info(this.snackBar, EDITOR_TEXT.lockedEdit);
       return;
     }
     void this.router.navigate(['/decks', d.deck.id, 'edit']);
@@ -1140,9 +1261,13 @@ export class DeckDetail {
     const ref = this.snackBar.open(DETAIL_TEXT.deleted, DETAIL_TEXT.undo, { duration: DELETE_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
     // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo and closes its notice.
     const ended = pin.ended.subscribe(() => ref.dismiss());
-    ref.afterDismissed().subscribe(() => {
+    const sharing = this.sharingService;
+    ref.afterDismissed().subscribe(({ dismissedByAction }) => {
       ended.unsubscribe();
       copies.releaseDeleted(removed.id);
+      // H-833 FRND-045 (a): the delete is final once the Undo window ends: the deck's hide entry becomes a tombstone,
+      // pushed with the deck tombstone (both wait for the window); an Undo keeps it hidden.
+      if (!dismissedByAction && pin.valid()) void sharing.forget('deck', removed.id, pin.stores);
     });
     ref.onAction().subscribe(async () => {
       if (!pin.valid()) return;
@@ -1154,6 +1279,34 @@ export class DeckDetail {
         this.snackBar.open(saveErrorText(err), 'OK', noticeOptions('error'));
       }
     });
+  }
+
+  // ---- H-833 Hide from friends (SPEC-018 FRND-041, FRND-044…046)
+  private readonly onSharingStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === STORAGE_KEYS.sharing) void this.readSharing();
+  };
+
+  private async readSharing(): Promise<void> {
+    const s = await this.sharingService.load();
+    if (!this.destroyed) this.sharing.set(s === 'unreadable' ? null : s);
+  }
+
+  /**
+   * FRND-041: More actions → Hide from friends / Show to friends, on every deck (locked, read-only and tournament decks
+   * too). Never locks, unlocks or moves anything (FRND-044). Notice with Undo, 6 s (FRND-046).
+   */
+  protected async toggleHidden(): Promise<void> {
+    const d = this.loaded();
+    if (!d) return;
+    const r = await this.sharingService.set('deck', [d.deck.id], !this.deckHidden());
+    if (r.status === 'unavailable') return void this.snackBar.open(r.reason, 'OK', noticeOptions('error'));
+    if (r.status !== 'done' || !r.changed.length) return;
+    const ref = this.snackBar.open(this.sharingService.notice(r, false), SHARING_TEXT.undo, {
+      duration: SHARING_UNDO_MS,
+      politeness: 'polite',
+      ...NOTICE_POSITION,
+    });
+    ref.onAction().subscribe(() => void this.sharingService.undo(r.undo));
   }
 
   /** `app-lock-actions` saved a change: recompute (DeckLocks.changed does the same; the reload is coalesced). */

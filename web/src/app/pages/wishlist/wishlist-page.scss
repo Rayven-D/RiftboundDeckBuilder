@@ -3,16 +3,7 @@
   display: block;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-
-  h1 {
-    margin: 0;
-  }
-}
+// H-788 (R-05): the title row is the shared .page-title-row (styles.scss).
 
 .add-cards {
   flex: none;
@@ -24,10 +15,24 @@
     padding: 0;
     justify-content: center;
   }
+}
 
+// WISH-022 / H-1053: both Add cards buttons (title row and empty state) share one disabled look.
+.add-cards,
+.empty-add {
   &[aria-disabled='true'] {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+}
+
+// H-1053: the empty-state Add cards has the title-row button's icon-label gap, and 44 px on phones (WISH-085) even
+// with a fine pointer (the global .button drops to 40 px for a mouse).
+.empty-add {
+  gap: var(--space-2);
+
+  @media (max-width: 40rem) {
+    min-height: 44px;
   }
 }
 
@@ -93,6 +98,13 @@
   min-width: 0;
 }
 
+// The sticky search bar bleeds by the page gutter, which is wider than the column gap: stop it at the column's
+// edge beside the sidebar so it never covers the panel.
+.layout--sidebar app-card-search {
+  margin-inline-end: 0;
+  --search-gutter-end: 0px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 9rem), 1fr));
@@ -103,6 +115,16 @@
 
   > li {
     min-width: 0;
+  }
+
+  // Redesign B round 7 (WISH-005, RJ 2026-12-02 "6 columns at 1440"): the 240px workspace sidebar leaves a 750px grid
+  // at 1440, where the 9rem minimum gives 4 columns. From 80rem (sidebar open by default) the minimum is a sixth of the
+  // grid, held between 6.75rem and the 9rem default, so 6 fit beside the sidebar and wider screens still add columns.
+  @media (min-width: 80rem) {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(6.75rem, (100% - 5 * var(--space-4)) / 6.05, var(--tile-min, 9rem)), 1fr)
+    );
   }
 
   @media (max-width: 40rem) {
@@ -185,9 +207,10 @@
     outline: none;
   }
 
+  // H-1056 (15): the ring clears the display face's first glyph (as the Collection place heading).
   &:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline-offset: 4px;
   }
 }
 

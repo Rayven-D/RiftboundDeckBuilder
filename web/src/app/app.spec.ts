@@ -10,6 +10,7 @@ import { SYNC_ADAPTERS } from './core/sync/sync.service';
 import { FakeAuth, FakeFirestore, FakeRemote } from './shared/sync/testing/fakes';
 import { STORAGE_KEYS } from './core/storage/local-stores';
 import { emptySyncLog } from './shared/sync/sync-log';
+import { FriendsBadge } from './core/friends/friends-badge';
 
 /**
  * H-486: the App renders the deferred account control, whose SyncService starts the sync engine. The Angular
@@ -62,22 +63,74 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render the text wordmark and main navigation (WISH-001: Decks, Collection, Wishlist, Tournaments)', async () => {
+  it('should render the text wordmark and main navigation (WISH-001; SPEC-018 FRND-002 (a) / AC 7: Decks, Collection, Wishlist, Friends, Tournaments)', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.wordmark')?.textContent).toContain('Rift Builder');
     const links = Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/tournaments']);
+    expect(links).toEqual(['/decks', '/collection', '/wishlist', '/friends', '/tournaments']);
     expect(Array.from(el.querySelectorAll('.site-nav a')).map((a) => a.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
       'Wishlist',
+      'Friends',
       'Tournaments',
     ]);
-    // WISH-002: the bookmark icon before the Wishlist label on the desktop tabs (only there).
-    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(1);
+    // Redesign B (2026-12-04): every sidebar item has an icon (WISH-002's bookmark is still the Wishlist one).
+    expect(el.querySelectorAll('.site-nav a app-icon')).toHaveLength(5);
     expect(el.querySelector('.site-nav a[href="/wishlist"] app-icon')).not.toBeNull();
+  });
+
+  it('WISH-002 (0.1.15) / SYNC-150 (h) no nav item swaps to a filled icon: the sidebar and the tab bar draw the same glyphs when Wishlist is active as when it is not', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const glyphs = () =>
+      Array.from(el.querySelectorAll('.site-nav a app-icon path, nav.tab-bar a app-icon path')).map((p) => p.getAttribute('d'));
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/decks');
+    await fixture.whenStable();
+    const idle = glyphs();
+    expect(idle.length).toBeGreaterThanOrEqual(9);
+    await router.navigateByUrl('/wishlist');
+    await fixture.whenStable();
+    expect(el.querySelector('.site-nav a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('nav.tab-bar a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
+    expect(glyphs()).toEqual(idle);
+    await router.navigateByUrl('/collection');
+    await fixture.whenStable();
+    expect(glyphs()).toEqual(idle);
+  });
+
+  it('FRND-003 / AC 7 the sidebar Friends item carries the red badge and the name "Friends, 3 waiting for you"; none at 0', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const friends = () => el.querySelector<HTMLAnchorElement>('.site-nav a[href="/friends"]')!;
+    expect(friends().querySelector('.attention-badge')).toBeNull();
+    expect(friends().textContent?.trim()).toBe('Friends');
+    const badge = TestBed.inject(FriendsBadge);
+    badge.active.set(true);
+    badge.requests.set(2);
+    badge.trades.set(1);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('3');
+    expect(friends().querySelector('.nav-label')?.textContent).toBe('Friends');
+    expect(friends().querySelector('.visually-hidden')?.textContent).toBe(', 3 waiting for you');
+    badge.requests.set(11);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')?.textContent?.trim()).toBe('9+');
+    badge.active.set(false);
+    await fixture.whenStable();
+    expect(friends().querySelector('.attention-badge')).toBeNull();
+  });
+
+  it('FRND-002 (b) Friends is not a phone tab: the bottom bar keeps its four links and the account column', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
+    expect(bar.querySelector('a[href="/friends"]')).toBeNull();
   });
 
   it('SYNC-150 / AC 71 the header has no Import button: the account control (deferred) is the only item after the tabs', async () => {
@@ -89,19 +142,29 @@ describe('App', () => {
     expect(header.textContent).not.toMatch(/\bImport\b/);
   });
 
-  it('SYNC-158 (a) / AC 79 / AC 82 the header holds one theme toggle "Dark theme", after the tabs and immediately before the account control, rendered at once (not deferred)', async () => {
+  it('SYNC-158 (a) / AC 79 / AC 82 one theme toggle "Dark theme" per layout, after the account control, rendered at once (not deferred)', async () => {
     const fixture = TestBed.createComponent(App);
-    const header = (fixture.nativeElement as HTMLElement).querySelector('header .header-row')!;
-    // before any change detection or defer block has run, the toggle is already in the template's first render
+    const el = fixture.nativeElement as HTMLElement;
+    const header = el.querySelector('header .header-row')!;
+    // before any change detection or defer block has run, the toggles are already in the template's first render
     fixture.detectChanges();
-    const toggles = header.querySelectorAll('button[aria-label="Dark theme"]');
-    expect(toggles).toHaveLength(1);
+    // Redesign B round 4 (RJ 2026-12-04): the phone header holds one toggle (after the breadcrumbs, which phones
+    // hide), and from 40rem the toggle is at the foot of the sidebar; CSS displays only one of the two at any width.
+    expect(header.querySelectorAll('button[aria-label="Dark theme"]')).toHaveLength(1);
     const actions = header.querySelector('.header-actions')!;
-    expect(actions.previousElementSibling?.matches('nav.site-nav')).toBe(true);
+    expect(actions.previousElementSibling?.matches('nav.breadcrumbs')).toBe(true);
+    expect(actions.children).toHaveLength(1);
     expect(actions.firstElementChild?.tagName.toLowerCase()).toBe('app-theme-toggle');
+    const footer = el.querySelector('.sidebar-footer')!;
+    expect(footer.querySelectorAll('button[aria-label="Dark theme"]')).toHaveLength(1);
     await fixture.whenStable();
-    // the deferred account control follows the toggle in the same group (DOM and Tab order: tabs, toggle, account)
-    expect(actions.children[1]?.tagName.toLowerCase()).toBe('app-account-menu');
+    // Round 5 (RJ 2026-12-04: "switch the rows"): the deferred account control comes first, then the toggle and
+    // Collapse (DOM and Tab order: nav, account, toggle, Collapse)
+    const toggle = footer.querySelector('app-theme-toggle')!;
+    const account = footer.querySelector('app-account-menu')!;
+    expect(account).not.toBeNull();
+    expect(account.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.nextElementSibling?.matches('button.sidebar-toggle')).toBe(true);
   });
 
   it('SYNC-158 (d) / SYNC-104 (e) / AC 69 / AC 79 the footer holds no Theme control (v0.17.0)', async () => {
@@ -138,7 +201,7 @@ describe('App', () => {
     expect(link.tabIndex).toBe(0);
     // v0.17.0 / Brief H-247 F1: the links share the legal line's row, after it in the DOM (reading order legal → links)
     const row = link.closest('.footer-row')!;
-    expect(row.querySelector(':scope > .legal + nav.footer-links')).not.toBeNull();
+    expect(row.querySelector(':scope > .legal-block + nav.footer-links')).not.toBeNull();
     expect(footer.querySelector('.legal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       `Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.`,
     );
@@ -184,14 +247,27 @@ describe('App', () => {
     expect(Array.from(footer.children).map((c) => c.className)).toEqual(['footer-row']);
     const row = footer.querySelector('.footer-row')!;
     expect(Array.from(row.children).map((c) => c.tagName.toLowerCase() + '.' + c.className)).toEqual([
-      'p.legal',
+      'div.legal-block',
       'nav.footer-links',
     ]);
     // the rendered legal wording is byte-identical to before H-247 (Riot's required notice; Angular collapses the
     // template's line break and indent to one space, so the surrounding spaces are part of the rendered text)
+    expect(row.querySelector('.legal-block')!.children).toHaveLength(2);
     expect(row.querySelector('.legal')!.textContent).toBe(
       ` Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. `,
     );
+  });
+
+  it('SYNC-104 (e) / AC 116 / H-1176 the footer shows Riot General Policies line under the Legal Jibber Jabber line, verbatim, in the same style', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('footer .legal'));
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toContain('"Legal Jibber Jabber"');
+    expect(lines[1].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`,
+    );
+    expect(lines[0].parentElement).toBe(lines[1].parentElement);
   });
 
   it('should show the Legal Jibber Jabber notice in the footer', async () => {
