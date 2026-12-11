@@ -7,6 +7,11 @@ board: H-1205, H-1206, H-1207, H-1208, H-1210, H-1211, H-1212
 
 Branch `loop/board-2026-12-11-no-dot` (5296437) against `origin/dev` (fde0295). Try 1 of H-1205 / H-1206 is [[Validation H-1205]]. Built from [[Brief No Middle Dot]] and [[My Collection]] 0.40.
 
+## Final verdict (retry 10, 2026-12-11)
+**PASS, H-1205 to H-1219** on `loop/board-2026-12-11-no-dot` (be165e7) against `origin/dev` (fde0295). This uses the orchestrator's rule (*default, proposed*): a visible regression or a failing test blocks, and a screen-reader nit blocks nothing.
+- Passed and set to `done`: H-1205, H-1206, H-1207, H-1208, H-1210, H-1211, H-1212, H-1213, H-1214, H-1215, H-1216, H-1217, H-1219. H-1218 (a flaky test that also fails on `dev`) stays open.
+- Final checks: lint is clean. Unit: 3337/3337. Full e2e: 319 pass, 1 skipped, 0 fail. Two-user emulator suite: 7/7. The four blockers from retry 9 are fixed in Chrome at 1440 and 390, light and dark. The `/\s,/` sweep finds nothing, and no `·` is visible. Details are under Retry 10 below.
+
 2026-12-11 · H-1205 · PASS · L-001, L-011, L-019, COLL-004 text · none
 2026-12-11 · H-1206 · PASS · lint, unit, grep for `#` before a number, COLL-004 test titles · none
 2026-12-11 · H-1207 · PASS · `card-dialog-printing.spec.ts` (4 tests, AC 88 renders `CardDialog`), lint, unit · none
@@ -253,3 +258,49 @@ Branch `loop/board-2026-12-11-no-dot` (27a4c8e, H-1219: `.sr-zero` on every Move
 - NIT: the Move To rows read the visible capital: "Generated Binder, Here now", "Kennen Tempo, Locked, complete"; other hidden twins are lowercase ("on 2 of 2 cards", "from Card Inbox"). No spec quotes these two names.
 - NIT: Retry 8's account-menu note still stands (chip read before the second line).
 - The board rows stay as they are: H-1212 and H-1219 failed, so nothing is set to `done`.
+
+## Retry 10
+Branch `loop/board-2026-12-11-no-dot` (be165e7, H-1219: the Home and Tournaments text alternative moved after `.panel-caption`, which is now `display: inline`; the trades row's hidden ", " moved before the chip, with `[lead]=false`; an 8 px end padding on the Move select value; `.legality` set to `align-items: baseline` with the icon centred) against `origin/dev` (fde0295). This is the final run, under the same rule as retry 9 (*default, proposed*). Lessons applied: L-024 (full e2e, emulator suite, screenshots against the base with measurements), L-023 (Chrome computed names, exact; sweep), L-017 (forced wraps), L-022, L-002, L-020 (no flake to rerun).
+
+2026-12-11 · H-1219 · PASS · lint, unit 3337/3337, full e2e 319/319 (1 skipped), emulator suite 7/7, Chrome probe at 1440/390 light and dark · none
+2026-12-11 · H-1212 · PASS · same, plus Chrome computed names (figcaptions, Move, trades rows), `/\s,/` sweep, screenshots and measurements against fde0295, forced wraps, L-022 grep · none (the notes below are not failures)
+
+### Checks run
+- **V-008:** lint is clean. Unit: 216 files and 3337 tests pass, with no `NG0` and nothing unhandled (L-002).
+- **Full e2e (`E2E_PORT=4393`, 20.2 min):** 319 passed, 1 skipped, 0 failed. This includes `redesign-h789.e2e.ts:291` (CAT-080), `no-space-comma-h1219` and the H-1218 and H-1220 tests. No flake this run, so L-020 did not apply. I restored the four `brain/07-Loop/H-1106-*.png` files the run rewrote.
+- **Emulator suite (`npm run e2e:emulators`, Java 21, `E2E_PORT=4393`):** 7 of 7 pass. This includes `trades-two-user.emu.ts`, which checks TRADE-111 `.closed-status` "Accepted" at line 597.
+- **Blocker 1, CAT-080 (Chrome, 1440/390 × light/dark):**
+  - `.panel-caption` reads exactly "Rift Builder / Tournaments, Example" on /tournaments and on Home, and the same "<place>, Example" form on the other four Home panels.
+  - Figure names, ariaSnapshot (identical in all four runs): "Rift Builder / Decks, Example. Example: a deck tile showing 55 of 66 copies available, and its stats: 31 cards, average might 2.4." The other panels follow the same pattern.
+  - Chrome's own computation (CDP name of a probe `aria-labelledby` the figcaption) is "RIFT BUILDER / DECKS, Example. Example: …". The capitals come from the `.panel-bar` `text-transform`, which is also on fde0295.
+  - There is no space before the "." in any of the 5 + 1 captions in any run. The `display: inline` change added no space.
+- **Blocker 2, TRADE-111 (emulators, a probe copy of the trades test, 1440/390):**
+  - The history row's chip text is "Accepted", and its link is named "Beamxj952mt, Accepted, just now You get 1, You give 2".
+  - The open row reads "Beamxj952mt, New trade". The full tree has no `/\s,/`.
+  - The gap from the name to the chip is 9.4 px. The chip text sits 1 px above the name's bottom, on the inline baseline.
+  - Forced wrap of the name group to 60 and 40 px: the chip starts at 0 px (L-017).
+  - In the screenshots the rows look right at both widths.
+- **Blocker 3, the Move From select (all four runs, 2 cards each):** the gap from "1 copy" to the arrow is **8 px** (it was 0). The trigger height is unchanged at 24 px.
+- **Blocker 4, the deck detail meta line (4 decks, all four runs):**
+  - Every text bottom is equal: "Imported", "Not legal in Standard today" and "Rule check" all sit at 187 px at 1440.
+  - On the tournament deck, "1st, Riftbound …", "E2E Pilot", "Source" and the verdict also sit at 187 px, with the dates on their own line.
+  - The icon box (169.5 to 185.5) and the `.legality` box match fde0295 exactly.
+  - Forced wrap at 390 (200 and 150 px): every item that wraps starts at 0 px.
+- **Visual comparison with fde0295 (the same real-card seed, reduced motion, 1440/390 × light/dark), for every screen the commit touches:**
+  - Home captions: the bar is 34.5 px high (33.5 on base, because of the chip). The caption text bottom and the chip text bottom match (24 px). The body follows the bar flush. At 120 px wide the chip wraps whole to the left edge.
+  - The other touched screens: /tournaments, deck detail (4 decks), Move (dialog and open select) and the trades rows.
+  - Spot-checks from retry 9: /decks, /wishlist, /collection, /friends, /friends/trades, /styleguide, /privacy, /changelog. They differ from fde0295 only by the intended chips and stacked lines.
+- **Sweep (L-023, CDP `getFullAXTree` names plus ariaSnapshot, `/\s,/` and a space before ". "):** Home, /tournaments, 4 deck details, the Move dialog and its select, and the 8 spot-check routes, in all four runs. **0** hits on HEAD, and **0** visible `·` in `innerText` (fde0295: 95 to 101 dot lines). The only snapshot matches are /privacy lines that start with "." after a bold run ("text: . Rift Builder is not…"). That is ariaSnapshot formatting: Chrome's StaticText has no space there (on fde0295 it did).
+- **L-022:** a literal grep for `·` and `&middot;` over `web/src/app` (`ts`, `html`, `scss`, `md`, `json`, outside `*.spec.ts`) finds code comments only.
+- **Cleanup:** I deleted the probe files and the base worktree. No server or emulator is left on 4393 to 4395, 9099, 8080 or 5001. The tree is clean.
+
+### Notes (not failures)
+- **Visible but within Brief B3:** at 390 the Move From trigger now ends the place name with an ellipsis, "Generated Bind…". The name needs 132 px and has 130 px, because the 8 px end padding takes the 5.6 px of slack it had on e1da80a, where the name showed in full.
+  - fde0295 showed "Generated Binder · 1 copy" in full.
+  - B3 says the name "keeps its existing ellipsis" when the name and the attribute don't fit, and the open options show full names.
+  - On e1da80a the same name was already cut at 375 and 360.
+  - I judged this the designed fallback for the gap that was asked for, not a regression. RJ may prefer a smaller name-to-copies gap (12 px) at phone width.
+- The emulator rows I shot in "dark" rendered light (the signed-in account's own theme wins over `prefers-color-scheme`). The chip is the shared `app-meta-chip`, whose dark contrast was measured in try 1.
+- NIT: Chrome reads the Home and Tournaments captions in capitals ("RIFT BUILDER / DECKS, Example. …") because of `text-transform` on `.panel-bar`. This is pre-existing on fde0295 and invisible.
+- NIT: the trades row link reads "…, just now You get 1, You give 2", with no comma between the time and the summary. This is unchanged by be165e7 and is the same form retry 7 checked.
+- NIT: retry 9's Move To row capitals ("Generated Binder, Here now") and retry 8's account-menu order still stand.
