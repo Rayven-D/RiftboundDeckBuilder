@@ -1,12 +1,12 @@
 ---
 tags: [adr, cards, dependency, privacy]
-status: proposed
+status: accepted
 date: 2026-12-11
 ---
 # ADR-0014: On-Device Card Scanning (Tesseract.js, self-hosted, lazy-loaded)
 
 ## Summary
-**Proposed, waiting for RJ.** To read the printed code on a card with the phone camera ([[Camera Card Scan]] SPEC-020, H-1102), add **one dependency, Tesseract.js v5** (Apache-2.0), run it **in the browser**, **self-host** its worker, core and English data with the app (no CDN), and load them **only when the player opens Scan cards**. Frames never leave the device. This ADR exists because RJ approves every ADR and a new dependency needs a reason (CLAUDE.md: "Don't add dependencies without a reason").
+**Accepted (RJ, 2026-12-11, chat, answering "Approve ADR-0014: add Tesseract.js (Apache-2.0) for on-phone text reading, served from our own site and downloaded only the first time someone opens Scan cards?": "Approve (Recommended)").** To read the printed code on a card with the phone camera ([[Camera Card Scan]] SPEC-020, H-1102), add **one dependency, Tesseract.js v5** (Apache-2.0), run it **in the browser**, **self-host** its worker, core and English data with the app (no CDN), and load them **only when the player opens Scan cards**. Frames never leave the device. This ADR exists because RJ approves every ADR and a new dependency needs a reason (CLAUDE.md: "Don't add dependencies without a reason").
 
 ## Context
 - **RJ, 2026-12-11, chat (H-1102):** "ok that plan works for me. You'll try to read some data on the card and the bottom left numbers/card number." and, after phone testing, "It looks to be good now. Let's implement it in the add your collections button."
@@ -24,8 +24,8 @@ date: 2026-12-11
 - **E. Native `BarcodeDetector`.** Not applicable: it reads barcodes and QR codes, not printed text, and none was seen on the two card fronts checked (fact 1.10, card backs not checked); support is partial (6.2, 6.3).
 - **F. Another OCR engine (for example ONNX Runtime Web with a model).** Not researched beyond fact 6.5 (a model must be supplied, no sizes); not compared.
 
-## Decision (proposed)
-Option **A**, subject to RJ's approval:
+## Decision (accepted)
+Option **A** (RJ 2026-12-11: "Approve (Recommended)", accepting it as written):
 1. **Dependency:** `tesseract.js` v5 (Apache-2.0). Version pinned. The builder checks its licence file and its own dependencies' licences and reports them.
 2. **Self-hosted:** the worker script, the WebAssembly core and the English trained data are served from the app's own origin (Firebase Hosting, ADR-0004), never from a CDN; the page makes no third-party request when the scanner opens (card images load from Riot's host, as elsewhere).
 3. **Lazy:** these files are not in the main bundle and are not fetched by the Collection page. They are fetched when Scan cards opens, once per browser cache.
