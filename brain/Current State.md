@@ -52,7 +52,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-019 [[Trades]] | 0.1.16 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 
 ## Waiting on RJ
-- **Board run 2026-12-11-1142:** H-1221 hit 3 tries (screen-reader nits; only docs gaps left, WIP on local `loop/H-1221-sr-nits`, see H-1227, H-1228): reset to `todo` or close it. H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
+- **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades (default, proposed):** gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
