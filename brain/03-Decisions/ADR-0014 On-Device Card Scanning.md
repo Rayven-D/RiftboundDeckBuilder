@@ -30,7 +30,7 @@ Option **A** (RJ 2026-12-11: "Approve (Recommended)", accepting it as written):
 2. **Self-hosted:** the worker script, the WebAssembly core and the English trained data are served from the app's own origin (Firebase Hosting, ADR-0004), never from a CDN; the page makes no third-party request when the scanner opens (card images load from Riot's host, as elsewhere).
 3. **Lazy:** these files are not in the main bundle and are not fetched by the Collection page. They are fetched when Scan cards opens, once per browser cache.
 4. **On the device only:** no frame, crop or recognised text is sent, stored or logged ([[Camera Card Scan]] SCAN-080). The privacy notice says so ([[Privacy Notice Draft]] 0.8, approved by RJ 2026-12-11, "Approve (Recommended)").
-5. **Size:** unknown today. The builder reports the transferred size of each file; RJ decides if it is acceptable ([[Camera Card Scan]] Open question 2).
+5. **Size:** as built (builder 2026-12-11, *default, proposed*): about **7.0 MB on first open** (worker 124 KB, core `wasm.js` about 3.9 MB with one of two variants fetched, `eng.traineddata.gz` 2.95 MB) from `/scan-reader/<version>/`, browser-cached after that; RJ decides if it is acceptable ([[Camera Card Scan]] Open question 2).
 6. **Reversible:** the scan screen and the reader are the only users; removing the dependency removes the feature and nothing else.
 
 ## Consequences
