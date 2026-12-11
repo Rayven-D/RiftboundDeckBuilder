@@ -13,23 +13,32 @@ const toLetters = (s) => [...s.toUpperCase()].map((ch) => TO_LETTER[ch] ?? ch).j
 const toDigits = (s) => [...s].map((ch) => (ch === 'g' || ch === 'q' ? '9' : TO_DIGIT[ch.toUpperCase()] ?? ch.toUpperCase())).join('');
 
 /**
- * Lenient parse of the bottom-left code strip, e.g. "OGN • 030a/298", "0GN 3O0a/298",
- * "OGN • 299* / 298", "RAD • R01". Returns null when nothing code-like is found.
+ * Lenient parse of OCR text that contains the bottom-left code somewhere, e.g. "OGN • 030a/298",
+ * "0GN 3O0a/298", "OGN • 299* / 298", "RAD • R01", possibly among other lines (flavour text,
+ * artist). Returns every code-like candidate, best-looking first (with a "/size" part first).
  */
-export function parseCode(raw) {
-  if (!raw) return null;
-  const text = raw.replace(/[•·∙●◦°]/g, ' ').replace(/\s+/g, ' ').trim();
-  const re = /([A-Za-z0-9]{3})[\s.,:;_\-'"`~]*([A-Za-z0-9|!]{1,4}\*?)(?:\s*[\/\\]\s*([A-Za-z0-9|!]{2,3}))?/g;
-  let best = null;
-  for (const m of text.matchAll(re)) {
-    best ??= m;
-    if (m[3]) { best = m; break; } // prefer a match that has the "/set size" part
+export function parseCodes(raw) {
+  if (!raw) return [];
+  const out = [];
+  const lines = raw.split(/[\r\n]+/);
+  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{3})[\s.,:;_\-'"`~*]*([A-Za-z0-9|!]{1,4}\*?)(?:\s*[\/\\]\s*([A-Za-z0-9|!]{2,3}))?/g;
+  for (const line of lines) {
+    const text = line.replace(/[•·∙●◦°]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const m of text.matchAll(re)) {
+      // Needs a real digit in the number, or the "/size" part; plain words are not codes.
+      if (!/[0-9]/.test(m[2]) && !m[3]) continue;
+      const set = toLetters(m[1]);
+      const num = normaliseNumber(m[2]);
+      const size = m[3] ? toDigits(m[3]) : null;
+      out.push({ set, num, size, code: `${set}-${num}${size ? '/' + size : ''}` });
+    }
   }
-  if (!best) return null;
-  const set = toLetters(best[1]);
-  const num = normaliseNumber(best[2]);
-  const size = best[3] ? toDigits(best[3]) : null;
-  return { set, num, size, code: `${set}-${num}${size ? '/' + size : ''}` };
+  return out.sort((a, b) => (b.size ? 1 : 0) - (a.size ? 1 : 0)).slice(0, 12);
+}
+
+/** The best-looking candidate, or null. */
+export function parseCode(raw) {
+  return parseCodes(raw)[0] ?? null;
 }
 
 function normaliseNumber(n) {
@@ -74,25 +83,35 @@ export function buildIndex(printings) {
 }
 
 /**
- * Snap raw OCR text to the nearest known code.
- * Returns { parsed, printing, dist, runnerUp } or { parsed, printing: null, reason }.
+ * Snap raw OCR text to the nearest known code. Every code-like candidate in the text is tried;
+ * the closest one wins. Returns { parsed, printing, dist, runnerUp } or { ..., printing: null, reason }.
  */
 export function snapCode(raw, index, maxDist = 2) {
-  const parsed = parseCode(raw);
-  if (!parsed) return { parsed: null, printing: null, reason: 'no code-like text' };
+  const cands = parseCodes(raw);
+  if (!cands.length) return { parsed: null, printing: null, reason: 'no code-like text' };
+  let best = null;
+  for (const parsed of cands) {
+    const r = snapOne(parsed, index);
+    if (!best || r.d < best.d) best = r;
+  }
+  const { parsed, e, d, second } = best;
+  const dist = round(d), runnerUp = round(second);
+  if (d > maxDist) return { parsed, printing: null, dist, runnerUp, reason: `too far (${dist} > ${maxDist})` };
+  if (second - d < 0.01) return { parsed, printing: null, dist, runnerUp, reason: 'tie between codes' };
+  return { parsed, printing: e.p, dist, runnerUp };
+}
+
+function snapOne(parsed, index) {
   const read = parsed.code.toUpperCase();
   const readShort = read.replace(/\/.*$/, '');
-  let best = null, bestD = Infinity, second = Infinity;
-  for (const e of index) {
+  let e = null, d = Infinity, second = Infinity;
+  for (const x of index) {
     // Compare with the set size when OCR read one; without it, compare the short form.
-    const d = parsed.size ? editDistance(read, e.full) : editDistance(readShort, e.short);
-    if (d < bestD) { second = bestD; bestD = d; best = e; }
-    else if (d < second) second = d;
+    const dx = parsed.size ? editDistance(read, x.full) : editDistance(readShort, x.short);
+    if (dx < d) { second = d; d = dx; e = x; }
+    else if (dx < second) second = dx;
   }
-  const dist = round(bestD), runnerUp = round(second);
-  if (bestD > maxDist) return { parsed, printing: null, dist, runnerUp, reason: `too far (${dist} > ${maxDist})` };
-  if (second - bestD < 0.01) return { parsed, printing: null, dist, runnerUp, reason: 'tie between codes' };
-  return { parsed, printing: best.p, dist, runnerUp };
+  return { parsed, e, d, second };
 }
 
 const round = (x) => Math.round(x * 100) / 100;

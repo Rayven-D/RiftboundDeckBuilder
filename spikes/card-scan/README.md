@@ -46,7 +46,8 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
    minimum focus distance). Battlefields go in the same box, turned either way; no button.
 2. Let it focus, or tap the video to focus there. The **Focus** bar shows the sharpness of the
    code strip; frames below the minimum are skipped without OCR.
-3. When the same code reads on 2 ticks in a row it locks: the phone buzzes, Riot's image shows,
+3. It locks on one read when the code is very close (edit distance 0.6 or less) and the name
+   confirms it, or when the same code reads on 2 of the last 3 reads. The lock rule is logged. Then the phone buzzes, Riot's image shows,
    the card goes on the pending list, and a countdown runs (default 3.5 s). Swap in the next card.
 4. A card left in view is not added twice. A second copy of the same card is added once a read
    sees no code or another code between them, or the frame stays soft for 0.8 s (swapping cards
@@ -55,10 +56,14 @@ resolves to `spikes/card-scan/public`, and the project comes from `spikes/card-s
 6. **Export JSON / CSV** when done and share the file. The JSON includes what the camera reports.
 
 ## How a tick works
-- Sharpness first (Laplacian variance of the code strip scaled to 64 px). Below the minimum
-  (default 40) the strip is skipped. On Riot's images: sharp 1,300 to 2,300, 1 px blur (still
-  read) 110 to 205, 2 px blur (no longer read) 14 to 21, empty table 0.
-- OCR the code strip in the orientation of the read in progress (else the one that last locked).
+- The upright code band is deliberately generous: the bottom ~20% of the box plus 10% below it,
+  and the left 2/3, because a real card is rarely lined up with the box. OCR reads it as sparse
+  text (page mode 11) and the code is searched for anywhere in the result. The crop is upscaled so
+  the code text is about 48 px tall. If one threshold polarity finds no code, the other is tried.
+- Sharpness first (Laplacian variance of the band scaled to 64 px). Below the minimum (default
+  15) the band is skipped as clearly blurry. Under the video: resolution, sharpness and the raw
+  OCR text of the last read. Crop boxes are shown by default.
+- OCR the code band in the orientation of the read in progress (else the one that last locked).
   On a miss, try one other orientation: upright, or a landscape card turned clockwise (its code
   then runs down the box's left edge, at the top) or counter-clockwise (up the right edge, at the
   bottom). The crop is turned upright before OCR. A turned read must match a landscape printing

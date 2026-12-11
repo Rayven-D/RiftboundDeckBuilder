@@ -16,9 +16,14 @@ export function guideRect(vw, vh, size = 0.55) {
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
-/** A crop given as fractions of the guide box ({x,y,w,h} in 0..1) -> video pixels. */
-export function cropRect(guide, f) {
-  return { x: guide.x + f.x * guide.w, y: guide.y + f.y * guide.h, w: f.w * guide.w, h: f.h * guide.h };
+/**
+ * A crop given as fractions of the guide box ({x,y,w,h}; may reach past the box) -> video
+ * pixels, clamped to the frame when vw/vh are given.
+ */
+export function cropRect(guide, f, vw = Infinity, vh = Infinity) {
+  const x0 = Math.max(0, guide.x + f.x * guide.w), y0 = Math.max(0, guide.y + f.y * guide.h);
+  const x1 = Math.min(vw, guide.x + (f.x + f.w) * guide.w), y1 = Math.min(vh, guide.y + (f.y + f.h) * guide.h);
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
 }
 
 /**
@@ -54,15 +59,17 @@ export function turnedCrop(f, dir) {
 }
 
 /**
- * Copy a region of the video onto `canvas`, turned upright by `angle`, scaled so its short side
- * is about `targetShort` px (small crops keep OCR fast), then grayscale + Otsu threshold, flipped
- * if needed so the text ends up dark on a light background (what Tesseract likes).
+ * Copy a region of the video onto `canvas`, turned upright by `angle`, scaled (`scale`, or so its
+ * short side is about `targetShort` px), then grayscale + Otsu threshold. The polarity is chosen
+ * so the background (the majority) is white and the text dark, which Tesseract likes; `flip`
+ * forces the other polarity, for a retry when the first one read nothing.
  */
-export function preprocess(video, r, canvas, { angle = 0, targetShort = 100 } = {}) {
+export function preprocess(video, r, canvas, { angle = 0, targetShort = 100, scale = null, flip = false } = {}) {
   const turned = angle !== 0;
   const uprightW = turned ? r.h : r.w;
   const uprightH = turned ? r.w : r.h;
-  const s = Math.min(3, Math.max(0.5, targetShort / Math.max(1, Math.min(uprightW, uprightH))), 1400 / Math.max(1, uprightW));
+  const want = scale ?? Math.min(3, Math.max(0.5, targetShort / Math.max(1, Math.min(uprightW, uprightH))));
+  const s = Math.min(want, 1600 / Math.max(1, uprightW));
   const w = Math.max(1, Math.round(uprightW * s));
   const h = Math.max(1, Math.round(uprightH * s));
   canvas.width = w;
@@ -88,7 +95,7 @@ export function preprocess(video, r, canvas, { angle = 0, targetShort = 100 } = 
   const t = otsu(hist, gray.length);
   let dark = 0;
   for (let p = 0; p < gray.length; p++) if (gray[p] <= t) dark++;
-  const invert = dark > gray.length / 2; // background is the majority; make it white
+  const invert = (dark > gray.length / 2) !== flip; // background is the majority; make it white
   for (let i = 0, p = 0; p < gray.length; i += 4, p++) {
     const isDark = gray[p] <= t;
     const v = isDark !== invert ? 0 : 255;
@@ -157,23 +164,26 @@ export async function createOcr(onProgress) {
     logger: (m) => onProgress?.(m),
   });
   let mode = null;
-  async function use(next) {
-    if (mode === next) return;
-    mode = next;
+  // psm 7 = one text line (turned Battlefield strip), 11 = sparse text anywhere (the tall
+  // portrait band), 6 = a block (the name area).
+  async function use(next, psm = '6') {
+    const key = next + psm;
+    if (mode === key) return;
+    mode = key;
     await worker.setParameters(
       next === 'code'
-        ? { tessedit_pageseg_mode: '7', tessedit_char_whitelist: CODE_WHITELIST } // one text line
-        : { tessedit_pageseg_mode: '6', tessedit_char_whitelist: NAME_WHITELIST }, // a block (name + subtitle)
+        ? { tessedit_pageseg_mode: psm, tessedit_char_whitelist: CODE_WHITELIST }
+        : { tessedit_pageseg_mode: psm, tessedit_char_whitelist: NAME_WHITELIST },
     );
   }
   return {
-    async readCode(canvas) {
-      await use('code');
+    async readCode(canvas, psm = '11') {
+      await use('code', psm);
       const { data } = await worker.recognize(canvas);
       return { text: data.text.trim(), confidence: data.confidence };
     },
     async readName(canvas) {
-      await use('name');
+      await use('name', '6');
       const { data } = await worker.recognize(canvas);
       return { text: data.text.trim(), confidence: data.confidence };
     },

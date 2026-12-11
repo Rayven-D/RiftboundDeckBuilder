@@ -24,6 +24,11 @@ const cases = [
   ['RAD • SP1/005', 'RAD-SP1/005'],
   ['UNL • T04', 'UNL-T04'],
   ['ogn 30a', 'OGN-030a/298'], // manual add box style
+  // A tall crop: the code is one line among flavour text, artist and copyright.
+  ['cost to have me enter ready\n"I really need a new gun."\nOGN • 030a/298 League Splash Team • ©2025RGI', 'OGN-030a/298'],
+  ['ASSAULT 2 (+2 while I\'m an attacker)\n\n0GN  247 / 298  Kudos Productions', 'OGN-247/298'],
+  ['When you play me, discard 2.\nLeague Splash Team 2025RGI', null],
+  ['ee a OGN * 247/298 7 Nudos Prod', 'OGN-247/298'], // the bullet read as "*"
   ['#@! ~~ ..', null],
   ['the quick brown fox', null],
   ['', null],

@@ -18,23 +18,28 @@ const DEFAULTS = {
   nameThreshold: 0.7,
   readName: true,
   watchGapDuringPause: true,
-  showCrops: false,
+  showCrops: true, // RJ needs to see what the scanner sees
   // Focus (H-1102 follow-up, RJ: "the cameras aren't focusing enough to read the texts")
   guideSize: 0.55, // guide box height as a share of the video height; smaller = hold the card farther away
-  minSharpness: 40, // skip OCR below this (Laplacian variance of the code strip); 0 = off
+  minSharpness: 15, // skip OCR only when clearly blurry (Laplacian variance of the code band); 0 = off
+  singleReadDist: 0.6, // lock on one read when the code is this close AND the name confirms
   softGapMs: 800, // soft frames for this long count as "card gone" for the same-card rule
   zoom: null, // hardware zoom; null = 2x when the camera allows it
   deviceId: null, // chosen camera; null = browser default (or the non-ultra-wide back camera)
-  // Portrait card crops, as fractions of the guide box, measured on Riot's card images
-  // (OGN-030a, OGN-247). Landscape cards held turned use LANDSCAPE_CROPS in ocr.js.
-  crops: { code: { x: 0.02, y: 0.935, w: 0.36, h: 0.06 }, name: { x: 0.04, y: 0.54, w: 0.92, h: 0.24 } },
+  // Portrait card crops, as fractions of the guide box. Deliberately generous: the real card is
+  // rarely lined up with the box, so the code band is the bottom ~20% plus 10% below the box and
+  // the left 2/3; OCR then looks for the code anywhere in it. Landscape cards held turned use
+  // LANDSCAPE_CROPS in ocr.js.
+  crops: { code: { x: -0.03, y: 0.78, w: 0.68, h: 0.32 }, name: { x: 0.0, y: 0.44, w: 1.0, h: 0.42 } },
+  v: 3, // settings version: saves from older builds (stricter crops and gates) are not reused
 };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-let settings = { ...structuredClone(DEFAULTS), ...load('scan.settings', {}) };
-// Older saves kept { portrait, landscape } crops; only the portrait ones carry over.
-settings.crops = { ...structuredClone(DEFAULTS.crops), ...(settings.crops?.portrait ?? (settings.crops?.code ? settings.crops : {})) };
-delete settings.landscape;
+const saved = load('scan.settings', {});
+// Saves from older builds: keep only the camera choice and zoom, so the new defaults apply.
+let settings = saved.v === DEFAULTS.v
+  ? { ...structuredClone(DEFAULTS), ...saved, crops: { ...structuredClone(DEFAULTS.crops), ...saved.crops } }
+  : { ...structuredClone(DEFAULTS), deviceId: saved.deviceId ?? null, zoom: saved.zoom ?? null };
 
 // ---------- data ----------
 let printings = [], index = [], byCode = new Map(), imageBase = '';
@@ -49,7 +54,7 @@ let ocr = null;
 let stream = null;
 let running = true;
 let phase = 'starting'; // starting | scanning | paused
-let streak = []; // ticks in a row with the same snapped code
+let recent = []; // the last few non-soft reads (a read with no code counts too)
 let lastAdded = null; // code of the last locked card
 let gapSeen = true; // a tick read no code / another code since lastAdded
 let pauseUntil = 0;
@@ -309,54 +314,70 @@ async function loop() {
   }
 }
 
-// One tick: try the code strip in the orientation that last locked; if that does not snap, try
-// one other orientation (a Battlefield is held turned inside the portrait box). A strip too soft
-// to read is skipped before OCR. The name is read only when the code snapped.
+// One tick: try the code band in the orientation of the read in progress (else the one that last
+// locked); if it does not snap, try one other orientation (a Battlefield is held turned inside the
+// portrait box). The upright band also gets a second try with the other threshold polarity. A
+// band too soft to read is skipped before OCR. The name is read only when the code snapped.
 async function tick() {
   const vw = video.videoWidth, vh = video.videoHeight;
   const g = guideRect(vw, vh, settings.guideSize);
   const t0 = performance.now();
-  // First choice: the orientation of the read in progress, else the one that last locked.
-  const first = streak.length ? streak[streak.length - 1].orient : lastOrient;
+  const lastHit = [...recent].reverse().find((x) => x.snap?.printing);
+  const first = lastHit ? lastHit.orient : lastOrient;
   const others = Object.keys(ORIENTATIONS).filter((o) => o !== first);
   const order = [first, others[turnPick++ % others.length]];
+  // Upscale so the code text is about 48 px tall (it is about 1.8% of the card height).
+  const scale = Math.min(4, Math.max(1, 48 / (0.018 * g.h)));
   const attempts = [];
   let hit = null;
   for (const o of order) {
-    const rect = cropRect(g, stripFraction(o, 'code'));
+    const rect = cropRect(g, stripFraction(o, 'code'), vw, vh);
     const sharp = sharpness(video, rect, sharpCanvas);
     if (settings.minSharpness > 0 && sharp < settings.minSharpness) { attempts.push({ o, sharp, skipped: true }); continue; }
-    preprocess(video, rect, $('cv-code'), { angle: ORIENTATIONS[o].angle, targetShort: 100 });
-    const code = await ocr.readCode($('cv-code'));
-    let snap = snapCode(code.text, index, settings.maxDist);
-    // Codes are unique, but a turned read must match a landscape printing and an upright read a
-    // portrait one: a cheap guard against false matches.
-    if (snap.printing && snap.printing.landscape !== ORIENTATIONS[o].landscape) {
-      snap = { ...snap, printing: null, reason: `orientation mismatch (${snap.printing.code} read ${o})` };
+    const polarities = o === 'up' ? [false, true] : [false];
+    let a = null;
+    for (const flip of polarities) {
+      preprocess(video, rect, $('cv-code'), { angle: ORIENTATIONS[o].angle, scale, flip });
+      const code = await ocr.readCode($('cv-code'), o === 'up' ? '11' : '7');
+      let snap = snapCode(code.text, index, settings.maxDist);
+      // Codes are unique, but a turned read must match a landscape printing and an upright read a
+      // portrait one: a cheap guard against false matches.
+      if (snap.printing && snap.printing.landscape !== ORIENTATIONS[o].landscape) {
+        snap = { ...snap, printing: null, reason: `orientation mismatch (${snap.printing.code} read ${o})` };
+      }
+      a = { o, sharp, code, snap, flip };
+      if (snap.printing) break;
     }
-    const a = { o, sharp, code, snap };
     attempts.push(a);
-    if (snap.printing) { hit = a; break; }
+    if (a.snap.printing) { hit = a; break; }
   }
   const sharp = Math.max(...attempts.map((a) => a.sharp));
   renderSharp(sharp);
-  // No hit and the first-choice strip was too soft: treat the whole tick as soft (neutral), so a
+  // No hit and the first-choice band was too soft: treat the whole tick as soft (neutral), so a
   // miss on the other orientation cannot count as "card gone" while the card is still there.
   const read = hit ?? (attempts[0].skipped ? null : attempts[0]);
   if (!read) {
     log.skippedSoft++;
+    renderLive(null, sharp);
     return { at: performance.now(), skipped: true, sharp, attempts, ms: Math.round(performance.now() - t0) };
   }
   let name = null, score = null;
   if (hit && settings.readName) {
-    preprocess(video, cropRect(g, stripFraction(hit.o, 'name')), $('cv-name'), { angle: ORIENTATIONS[hit.o].angle, targetShort: hit.o === 'up' ? 170 : 100 });
+    preprocess(video, cropRect(g, stripFraction(hit.o, 'name'), vw, vh), $('cv-name'), { angle: ORIENTATIONS[hit.o].angle, scale: Math.min(2, Math.max(0.6, 40 / (0.035 * g.h))) }); // name text ~3.5% of the card height -> ~40 px
     name = await ocr.readName($('cv-name'));
     score = nameScore(name.text, hit.snap.printing);
   }
   const ms = Math.round(performance.now() - t0);
   log.tickMs.push(ms);
   if (log.tickMs.length > 3000) log.tickMs.splice(0, log.tickMs.length - 3000);
-  return { at: performance.now(), orient: read.o, code: read.code, snap: read.snap, name, score, ms, sharp: read.sharp, attempts };
+  renderLive(read, sharp);
+  return { at: performance.now(), orient: read.o, code: read.code, snap: read.snap, flip: read.flip, name, score, ms, sharp: read.sharp, attempts };
+}
+
+// Under the video: resolution, sharpness and the last raw code text, so RJ sees what it sees.
+function renderLive(read, sharp) {
+  const raw = read ? read.code.text.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  $('live').textContent = `${video.videoWidth}×${video.videoHeight} · sharp ${sharp} · read: ${read ? (raw ? `"${raw}"` : '(nothing)') : '(soft, skipped)'}${read?.snap?.printing ? ` → ${read.snap.printing.code}` : ''}`;
 }
 
 function handle(r) {
@@ -372,22 +393,35 @@ function handle(r) {
 
   if (phase === 'paused') {
     note = 'paused (only watching for the card to change)';
-  } else if (!c) {
-    streak = [];
-    note = r.snap.parsed ? `no match: ${r.snap.reason}` : 'no code read';
-    setStatus('Looking for a card… hold its bottom-left corner in the orange box', '');
-  } else if (c === lastAdded && !gapSeen) {
-    streak = [];
+  } else if (c && c === lastAdded && !gapSeen) {
+    recent = [];
     note = 'same card still in view, not counted again';
     setStatus(`Same card still in view (${c}). Swap in the next card.`, 'warn');
   } else {
-    if (streak.length && streak[0].snap.printing.code !== c) streak = [];
-    streak.push(r);
-    note = `streak ${streak.length}/${settings.framesToLock}`;
-    if (streak.length >= settings.framesToLock) lock(streak);
-    else setStatus(`Reading… ${c}`, '');
+    recent.push(r);
+    if (recent.length > settings.framesToLock + 1) recent.shift();
+    const rule = c && lockRule(r, c);
+    if (rule) {
+      lock(recent.filter((x) => x.snap.printing?.code === c), rule);
+      note = `locked (${rule})`;
+    } else if (c) {
+      note = `read ${c}; ${recent.filter((x) => x.snap.printing?.code === c).length}/${settings.framesToLock} of the last ${recent.length}`;
+      setStatus(`Reading… ${c}`, '');
+    } else {
+      note = r.snap.parsed ? `no match: ${r.snap.reason}` : 'no code read';
+      setStatus('Looking for a card… hold it upright in the white box', '');
+    }
   }
   renderDebug(r, note);
+}
+
+// Lock rules: one read is enough when the code is very close and the name confirms it;
+// otherwise the same code on framesToLock of the last framesToLock + 1 reads.
+function lockRule(r, c) {
+  if (r.snap.dist <= settings.singleReadDist && r.score != null && r.score >= settings.nameThreshold) return 'single read + name';
+  const n = recent.filter((x) => x.snap.printing?.code === c).length;
+  if (n >= settings.framesToLock) return `${n} of last ${recent.length}`;
+  return null;
 }
 
 // A soft frame is neutral (keeps the streak and the same-card rule) unless frames stay soft
@@ -400,7 +434,7 @@ function handleSoft(r) {
     gapSeen = true;
     note += '; soft long enough: counts as card gone';
   }
-  if (now - softSince >= settings.softGapMs) streak = [];
+  if (now - softSince >= settings.softGapMs) recent = [];
   if (phase === 'scanning' && running) setStatus('Focusing… hold the card steady, about 20–30 cm away (tap to focus)', 'warn');
   renderDebug(r, note);
 }
@@ -413,7 +447,7 @@ function renderSharp(v) {
   $('sharp-text').textContent = `${ok ? 'sharp' : 'soft'} (${v})`;
 }
 
-function lock(ticks) {
+function lock(ticks, rule) {
   const last = ticks[ticks.length - 1];
   const p = last.snap.printing;
   const now = performance.now();
@@ -446,7 +480,9 @@ function lock(ticks) {
     nameScore: last.score,
     nameConfirm,
     flag,
+    lockRule: rule,
     ticksToLock: ticks.length,
+    polarityFlipped: !!last.flip,
     msSinceUnlock: Math.round(now - unlockAt),
     msSincePrevLock: lastLockAt ? Math.round(now - lastLockAt) : null,
     ocrMs: ticks.map((t) => t.ms),
@@ -464,7 +500,7 @@ function lock(ticks) {
   turnPick = 0;
   gapSeen = false;
   lastLockAt = now;
-  streak = [];
+  recent = [];
   phase = 'paused';
   pauseUntil = now + settings.pauseSec * 1000;
   showLock(p, flag, row ? row.count : 1);
@@ -515,7 +551,7 @@ function wireUi() {
     $('btn-run').setAttribute('aria-pressed', String(running));
     $('btn-run').textContent = running ? 'Pause scanning' : 'Resume scanning';
     if (!running) setStatus('Scanning paused (camera still on).', 'warn');
-    else { streak = []; if (phase === 'scanning') unlockAt = performance.now(); setStatus('Looking for a card…'); }
+    else { recent = []; if (phase === 'scanning') unlockAt = performance.now(); setStatus('Looking for a card…'); }
   };
   $('add-form').onsubmit = (e) => {
     e.preventDefault();
@@ -687,7 +723,8 @@ function renderSettings() {
   num(f, 'Min sharpness to read (0 = read every frame)', 'minSharpness', 0, 2000, 5);
   num(f, 'Soft this long counts as card gone (ms)', 'softGapMs', 200, 5000, 100);
   num(f, 'Pause after a lock (seconds)', 'pauseSec', 0, 10, 0.5);
-  num(f, 'Same code on this many reads in a row to lock', 'framesToLock', 1, 6, 1);
+  num(f, 'Lock when the same code reads this many times in the last (this + 1) reads', 'framesToLock', 1, 6, 1);
+  num(f, 'Lock on one read when the edit distance is at most this and the name confirms', 'singleReadDist', 0, 2, 0.1);
   num(f, 'Max edit distance to snap', 'maxDist', 0, 4, 0.5);
   num(f, 'Name match needed to confirm (0–1)', 'nameThreshold', 0, 1, 0.05);
   check(f, 'Read the name as a cross-check', 'readName');
@@ -762,7 +799,7 @@ function exportData() {
   };
 }
 
-const CSV_COLS = ['type', 'time', 'code', 'name', 'orientation', 'attempts', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'sharpness', 'zoom', 'codeConfidence', 'wrong', 'delta', 'count'];
+const CSV_COLS = ['type', 'time', 'code', 'name', 'lockRule', 'orientation', 'attempts', 'polarityFlipped', 'rawCode', 'rawName', 'parsed', 'dist', 'runnerUp', 'nameScore', 'nameConfirm', 'flag', 'ticksToLock', 'msSinceUnlock', 'msSincePrevLock', 'ocrMs', 'sharpness', 'zoom', 'codeConfidence', 'wrong', 'delta', 'count'];
 function toCsv(events) {
   const cell = (v) => {
     if (v == null) return '';
