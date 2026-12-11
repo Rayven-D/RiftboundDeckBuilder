@@ -90,6 +90,10 @@ function tradeData(): TradePickerData & { added: string[] } {
       added.push(r.cardKey);
       rows.update((all) => all.map((x) => (x.cardKey === r.cardKey && x.copyKey === r.copyKey ? { ...x, onTrade: x.onTrade + 1 } : x)));
     },
+    remove: (r) => {
+      added.splice(added.lastIndexOf(r.cardKey), 1);
+      rows.update((all) => all.map((x) => (x.cardKey === r.cardKey && x.copyKey === r.copyKey ? { ...x, onTrade: Math.max(0, x.onTrade - 1) } : x)));
+    },
     none: 'Nothing to trade.',
     added,
   };
@@ -330,7 +334,7 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     expect(tileCss).toMatch(/\.line \{ color: var\(--color-text-muted\); font-size: var\(--font-size-xs\);/);
   });
 
-  it('SEARCH-069 (d), (e) / AC 25f, AC 25i / TRADE-011: one tap-to-add overlay and the ×N at the middle right in every host; Remove 1 where the host removes (Wishlist, Collection), never in the trade picker', async () => {
+  it('SEARCH-069 (d), (e) / AC 25f, AC 25i / SEARCH-064 / TRADE-011 (H-1201): one tap-to-add overlay and the ×N at the middle right in every host: "Add 1" alone at 0, then "Add 1" over "Remove 1"; in the trade picker Remove 1 lowers the trade line and at 0 the split closes', async () => {
     for (const open of [openWishlist, openCollection]) {
       const p = await open();
       const li = p.querySelector<HTMLElement>('li.result')!;
@@ -343,13 +347,33 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     const data = tradeData();
     const p = await openTrade(data);
     const ionLi = () => p.querySelector<HTMLElement>(`li.result[data-pick="${ION.card.cardKey}|${ion}"]`)!;
-    ionLi().querySelector<HTMLButtonElement>('.half--add')!.click();
+    expect(ionLi().querySelector('.half--remove')).toBeNull();
+    const addBtn = ionLi().querySelector<HTMLButtonElement>('.half--add')!;
+    addBtn.click();
+    await settle();
+    addBtn.click();
+    await settle();
+    expect(data.added).toEqual([ION.card.cardKey, ION.card.cardKey]);
+    expect(text(ionLi().querySelector('app-count-badge .badge'))).toBe('×2');
+    expect(ionLi().querySelector('app-count-badge .badge')!.classList).toContain('middle');
+    expect(ionLi().querySelector('app-add-cards-tile')!.classList).toContain('add-cards-tile--split');
+    const remove = () => ionLi().querySelector<HTMLButtonElement>('.half--remove');
+    expect(text(remove())).toBe('Remove 1');
+    expect(remove()!.getAttribute('aria-label')).toBe('Remove 1 Ion Arc (OGN-012) from the trade');
+    expect(text(ionLi().querySelector('.on-trade'))).toBe('On trade: 2');
+    remove()!.click();
     await settle();
     expect(data.added).toEqual([ION.card.cardKey]);
     expect(text(ionLi().querySelector('app-count-badge .badge'))).toBe('×1');
-    expect(ionLi().querySelector('app-count-badge .badge')!.classList).toContain('middle');
-    expect(ionLi().querySelector('.half--remove')).toBeNull();
-    expect(text(ionLi().querySelector('.on-trade'))).toBe('On trade: 1');
+    remove()!.focus();
+    remove()!.click();
+    await settle();
+    expect(data.added).toEqual([]);
+    expect(remove()).toBeNull();
+    expect(ionLi().querySelector('app-count-badge .badge')).toBeNull();
+    expect(document.activeElement).toBe(ionLi().querySelector('.half--add'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(text(p.querySelector('.pick-status'))).toBe('Removed one Ion Arc.');
     // A locked printing: Add 1 is aria-disabled, its reason (with the lock) sits on the art and describes it.
     const locked = p.querySelector<HTMLElement>(`li.result[data-pick="${KAISA.card.cardKey}|${kaiAlt}"]`)!;
     const add = locked.querySelector('.half--add')!;

@@ -32,6 +32,7 @@ import {
   prefillFromQuery,
   relativeTime,
   removeLine,
+  removeCopy,
   reviewBlock,
   roundText,
   rowSummary,
@@ -191,6 +192,14 @@ describe('SPEC-019 the draft (TRADE-014, TRADE-015, TRADE-016, TRADE-140)', () =
     expect(setCount(d, 'get', RUSH, 'OGN-030', 0, 2).get[0].count).toBe(1);
     expect(setCount(d, 'get', RUSH, 'OGN-030', 150, 500).get[0].count).toBe(99);
     expect(removeLine(d, 'get', RUSH, 'OGN-030').get).toEqual([]);
+  });
+
+  it('SEARCH-069 (e) / AC 25i / TRADE-011 (H-1201): the picker\'s Remove 1 lowers the line by 1 and removes it at 0; no line, no change', () => {
+    const d = { ...emptyDraft(), get: [line(RUSH, 'OGN-030', 2)] };
+    const one = removeCopy(d, 'get', RUSH, 'OGN-030');
+    expect(one.get[0].count).toBe(1);
+    expect(removeCopy(one, 'get', RUSH, 'OGN-030').get).toEqual([]);
+    expect(removeCopy(d, 'give', RUSH, 'OGN-030')).toBe(d);
   });
 
   it('TRADE-017 the draft is changed only when its lines or boxes differ from where it started', () => {
