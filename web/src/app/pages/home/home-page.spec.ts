@@ -107,9 +107,15 @@ describe('HomePage (SPEC-017)', () => {
       ['Open Collection', '/collection'],
       ['Open Wishlist', '/wishlist'],
       ['Open Decks', '/decks'],
-      ['See winning decks', '/tournaments'],
     ]);
-    for (const b of sections(el).slice(2)) expect(b.querySelectorAll('.feature-actions a').length).toBe(1);
+    for (const b of sections(el).slice(2, -1)) expect(b.querySelectorAll('.feature-actions a').length).toBe(1);
+    // HOME-024 / AC 3 (v0.1.7, H-1193): the winning decks band has no action and no link; nothing on Home links to /tournaments.
+    expect(el.querySelectorAll('#winning-decks a[href]').length).toBe(0);
+    expect(el.querySelectorAll('#winning-decks .feature-actions').length).toBe(0);
+    expect(Array.from(el.querySelectorAll('a')).filter((a) => (a.getAttribute('href') ?? '').startsWith('/tournaments'))).toEqual([]);
+    expect(text(el.querySelector('#winning-decks .feature-text'))).toBe(
+      'The Top 8 decks of recent events, with their placings as published. Add one to your decks and see what you still need to build it.',
+    );
     const hrefs = Array.from(el.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
     expect(hrefs.filter((h) => h.startsWith('/import') || h.startsWith('/styleguide'))).toEqual([]);
   });
@@ -215,7 +221,7 @@ describe('HomePage (SPEC-017)', () => {
     }
   });
 
-  it('HOME-041 / AC 5: the only focusable controls are the hero buttons, the step links and the five band actions', async () => {
+  it('HOME-041 / AC 5: the only focusable controls are the hero buttons, the step links and the four band actions', async () => {
     const el = await render();
     const focusable = Array.from(
       el.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]'),
@@ -230,7 +236,6 @@ describe('HomePage (SPEC-017)', () => {
       'Open Collection',
       'Open Wishlist',
       'Open Decks',
-      'See winning decks',
     ]);
   });
 
