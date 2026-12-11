@@ -697,15 +697,18 @@ describe('Collection view: H-188 dialog details, tile name, count line, URL', ()
 
   it('COLL-103 (c) AC 34: a printing entry has set name and code, collector number and rarity; unassigned has none', () => {
     const w = view(cat, coll);
-    expect(cardDetail(w, 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
+    const d = cardDetail(w, 'p:ks')!;
+    expect(d.details).toBe('Origins (OGN) 007a'); // no "#", no dot between the set and the number
+    expect(d.rarityLine).toBe('Epic'); // COLL-004: rarity on its own line
     expect(cardDetail(w, 'u:kaisa survivor')!.details).toBeNull();
   });
 
   it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the slug rarity "epic" reads "Epic" in the details line; null rarity is left out', () => {
     const slug: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: 'epic' } } };
-    expect(cardDetail(view(slug, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a · Epic');
+    expect(cardDetail(view(slug, coll), 'p:ks')!.rarityLine).toBe('Epic');
     const none: CollectionCatalogView = { ...cat, printings: { ...cat.printings, ks: { ...cat.printings['ks'], rarity: null } } };
-    expect(cardDetail(view(none, coll), 'p:ks')!.details).toBe('Origins (OGN) · #007a');
+    expect(cardDetail(view(none, coll), 'p:ks')!.details).toBe('Origins (OGN) 007a');
+    expect(cardDetail(view(none, coll), 'p:ks')!.rarityLine).toBeNull();
   });
 
   it('CARD-058 (d2) AC 20 / COLL-004 (H-999): the variant label is variant.label, else slugDisplayName(kind) ("Alt Art", never "Alt art")', () => {
