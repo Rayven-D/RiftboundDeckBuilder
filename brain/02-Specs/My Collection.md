@@ -66,7 +66,7 @@ as_of: 2026-12-01
 - COLL-089 (v0.8, RJ 2026-11-24): **runes are cards**: listed, tagged, edited, exported and counted toward decks like any card, with no rune-specific text or section (COLL-087 withdrawn; SPEC-009 withdrawn).
 
 **Shared types:** `DeckOwnership` / `DeckOwnershipInput` (read by SPEC-005, SPEC-008) · `CollectionCatalogView` (catalog view read by the pure functions) · `Tag`, `TagTarget`, `StoredTags` · `CollectionEntry`, `EntryBan` · `CollectionQuery`, `CollectionQueryInput`.
-**Depends on:** [[Card Data Model]] v0.6.8, [[Deck Legality]] v0.8.10, [[Collection Import]] v0.29, [[Physical Copies and Folders]] v0.6, [[Keyword Explanations]] v0.3.7, [[Card Search and Filters]] v0.6. **Consumers:** [[Your Decks Ownership View]], [[Physical Copies and Folders]].
+**Depends on:** [[Card Data Model]] v0.6.8, [[Deck Legality]] v0.8.10, [[Collection Import]] v0.29, [[Physical Copies and Folders]] v0.6, [[Keyword Explanations]] v0.3.7, [[Card Search and Filters]] v0.7.1 (H-1199, H-1202; was v0.6). **Consumers:** [[Your Decks Ownership View]], [[Physical Copies and Folders]].
 **BLOCKED (needs research):**
 - Whether a foil is its own Riot API printing (COLL-011/016/020).
 - Rarity order (COLL-034); domain list (CARD-025); variant representation (CARD-040/041); API set order (CARD-071).

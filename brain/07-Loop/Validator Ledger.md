@@ -464,3 +464,7 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-10 | H-1198 | orchestrator | opus | PASS | try 1 | — | — |
 | 2026-12-10 | H-1191 | builder | opus | FAIL | try 1 | spec-drift, traceability | L-003, L-016 |
 | 2026-12-10 | H-1199 | spec-writer | sonnet | FAIL | try 1 | pins, over-claim, docs | L-001, L-011 |
+| 2026-12-10 | H-1191 | builder | opus | PASS | try 2 | — | L-003 |
+| 2026-12-10 | H-1201 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-10 | H-1199 | spec-writer | sonnet | FAIL | try 2 | pins, over-claim | L-001, L-011 |
+| 2026-12-10 | H-1202 | spec-writer | sonnet | FAIL | try 1 | pins, over-claim | L-001, L-011 |
