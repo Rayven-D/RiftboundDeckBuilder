@@ -34,6 +34,8 @@ in [[Card Data & Images]]. Where the two differ, follow the **stricter** one.
 
 Encouraged by Riot: using art assets from the game (not logos), and tools that help players evaluate and improve their own play.
 
+**Key type (RJ, 2026-12-10, chat, verbatim):** "They only give production key to riftbound api". The Riftbound API key RJ holds is therefore a production key (H-1175); the rate limits in row 12 are that key's.
+
 ## Conflicts / uncertainties
 - Monetization: the general rules say "don't charge money" while the Riftbound policy allows transformative paid content. We'll stay fully free, so this doesn't affect us.
 - Development keys expire and must be regenerated regularly. A daily data pipeline would need either the production key or a manual refresh.
