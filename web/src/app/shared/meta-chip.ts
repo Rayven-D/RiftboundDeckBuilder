@@ -6,7 +6,7 @@ import { Icon, IconName } from './icon';
  * label for a count or a short qualifier after a label ("Missing" [32 copies], "Main Deck" [37 / 40]). It replaced the
  * `·` separator (RJ 2026-12-11, idea B). Muted 12 px text, weight 600, fully round, never on card art.
  *
- * Screen readers: a hidden ", " leads the text (input `lead`, default on), so "Missing" + chip is read
+ * Screen readers: a hidden ", " leads the text (input `lead`, default on); a real space after it (`.sp`, or `.gap` when the lead is off) is the visual gap, and a wrapped chip starts at 0 (H-1219), so "Missing" + chip is read
  * "Missing, 32 copies". The host is inline and the lead is zero-size, not absolutely positioned, and the label sits in
  * inline flow (`.chip-row`), because Chrome adds a space before a flex item, an inline-flex box or an absolutely
  * positioned span ("Missing , 32 copies", H-1215 polish). Turn it off when the chip comes first or a spoken text already exists (then set
@@ -16,7 +16,7 @@ import { Icon, IconName } from './icon';
 @Component({
   selector: 'app-meta-chip',
   imports: [Icon],
-  template: `@if (lead()) {<span class="visually-hidden lead">, </span>}<span class="mc">@if (icon(); as i) {<app-icon [name]="i" />}<span class="t">{{ text() }}</span></span>`,
+  template: `@if (lead()) {<span class="visually-hidden lead">,<span class="sp">{{ ' ' }}</span></span>} @else {<span class="gap"></span>}<span class="mc">@if (icon(); as i) {<app-icon [name]="i" />}<span class="t">{{ text() }}</span></span>`,
   host: { class: 'meta-chip' },
   styles: `
     :host {
@@ -30,6 +30,13 @@ import { Icon, IconName } from './icon';
       clip-path: none;
       font-size: 0;
       line-height: 0;
+    }
+    .sp {
+      white-space: normal;
+      font-size: 1rem;
+    }
+    .gap::before {
+      content: ' ';
     }
     .mc {
       display: inline-flex;

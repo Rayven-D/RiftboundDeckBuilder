@@ -66,3 +66,30 @@ test('SPEC-007 COLL-113 (H-1211, idea B): a place tab reads "<place> | Collectio
   await page.goto('/collection');
   await expect(page).toHaveTitle('Collection | Rift Builder');
 });
+
+for (const width of [1440, 390]) {
+  test(`SPEC-005 OWN-170 (d) (H-1219, ${width}): a chip that wraps starts at the label's left edge (0 px), and the accessible name has no space before the comma`, async ({ page }) => {
+    await open(page, `/decks/${OPEN_DECK_ID}`, width);
+    if (width >= 1024) await page.getByRole('tab', { name: 'Missing' }).click();
+    else {
+      await page.locator('[data-test="missing-toggle"]').click();
+      await page.waitForTimeout(400);
+    }
+    const title = page.locator('.missing-title.chip-row').first();
+    await expect(title).toBeVisible();
+    // Narrow the heading until the chip drops under the label.
+    const offset = await title.evaluate((h) => {
+      const el = h as HTMLElement;
+      el.style.width = '1px'; // narrower than the label, so the chip drops under it
+      el.style.paddingInline = '0';
+      const chip = el.querySelector('.mc') as HTMLElement;
+      const hr = el.getBoundingClientRect();
+      const cr = chip.getBoundingClientRect();
+      return { wrapped: cr.top > hr.top + 4, left: Math.round((cr.left - hr.left) * 100) / 100 };
+    });
+    expect(offset.wrapped).toBe(true);
+    expect(offset.left).toBe(0);
+    const name = await accessibleName(page, '.missing-title.chip-row');
+    expect(name).toMatch(/^Missing, \d+ cop(y|ies)$/);
+  });
+}

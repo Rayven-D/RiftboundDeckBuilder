@@ -794,10 +794,22 @@ h1 {
 .chip-row {
   display: block;
 }
-/* Inline flow, not flex: Chrome puts a space before every flex item, so a flex row read "Missing , 11 copies". */
-.chip-row > app-meta-chip,
-.chip-row > * + * {
-  margin-inline-start: var(--space-2);
+/* Inline flow, not flex: Chrome puts a space before every flex item, so a flex row read "Missing , 11 copies".
+ * The gap is a real space (in `app-meta-chip`, after its hidden comma), so a wrapped chip starts at 0 (H-1219). */
+/* A hidden comma that stays in flow at zero size, so Chrome adds no space before it (same trick as the chip's). */
+.sr-comma {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  font-size: 0;
+  line-height: 0;
+}
+/* ...followed by the visual gap, a real space (collapses at a line start, so a wrapped part starts at 0). */
+.sr-comma .sr-sp {
+  white-space: normal;
+  font-size: 1rem;
 }
 .fact-row {
   display: flex;
