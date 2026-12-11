@@ -25,3 +25,9 @@ tags: [loop, validation]
 - **L-014: FAIL.** `brain/04-UI/Decks Components.md` line 471 (empty list row, OWN-008) still has actions `Import deck` · `Tournaments`. The v0.35 entry says live UI notes were updated "in the same change" and names two, so it is incomplete. Other grep hits in brain/04-UI are the nav tab, route, Source label "From Tournaments", the Events phone tab (brief H-708) and dated history/briefs; nav and tab are covered by Open question 31 as kept by default. Brief H-786 line 71 is a dated brief.
 - NOTE: the impacts entry cites Your Decks Ownership View 0.41 (version at the time of the change; SPEC-005 is now 0.41.1); history text, not a pin.
 - Row filed: H-1198 (ui-engineer).
+
+## Retry 3
+2026-12-10 · H-1192 / H-1198 · PASS · checks: H-1198 fix, grep of brain/04-UI live notes, L-014, L-011; code check through H-1193 (real browser, prod and emulator builds) · failures: none for the Accept; one MISSED drift filed as H-1202 (d)
+- `brain/04-UI/Decks Components.md` line 471: the empty-list row's action is `Import deck` (the Tournaments button marked removed, H-1192). The Accounts and Sync v0.35 impacts entry names Decks Components. PASS (H-1198).
+- No live spec or UI note offers a link to /tournaments; /tournaments opens by URL (checked in the prod build); 0 `a[href*="/tournaments"]` signed out (prod) and signed in (emulators) at 1440 and 390, both themes.
+- MISSED in tries 1 and 2: OWN-008 v0.41 says the empty state's "only action is Import deck … no other link or button", and AC 22 says "an **Import deck** button". But OWN-123 (RJ, H-715, "Yes to all") puts **New deck** next to Import deck in the empty state, and the build shows both. The spec text is wrong, not the code: H-1202 (d).

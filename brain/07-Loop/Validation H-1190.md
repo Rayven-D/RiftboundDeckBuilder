@@ -64,3 +64,9 @@ FAIL, one docs row: H-1194 (spec-writer, P1).
 - L-001 prose miss: SEARCH-065 (a) in SPEC-014 still pins "SPEC-005 0.37 OWN-163 (a)" and says "OWN-163 does not name this dialog". Untrue since 0.41.1. FAIL, H-1197.
 - L-019 scripted over all 13 edited spec files (new vs `dev`): every Depends-on / `pins:` line balanced. PASS.
 - L-014: Impacts list now consistent with the diff. PASS.
+
+## Retry 3
+2026-12-10 · H-1190 / H-1197 · PASS · checks: H-1197 fix (SEARCH-065 (a)), L-001 (scripted, SPEC-014 0.7 and its consumers), L-011, L-019 · failures: none for this item (H-1199's text problems are in [[Validation H-1191]], row H-1202)
+- SEARCH-065 (a) cites SPEC-005 **0.41.1** OWN-163 (a) and says OWN-163 (a) names this sheet since 0.41.1 (H-1194), *default, proposed*; "OWN-163 does not name" appears 0 times. PASS (H-1197).
+- The spec is now 0.7 (H-1199 superseded the planned 0.6.1 text bump); every live pin to SPEC-014 is 0.7 and the Spec Index shows 0.7. PASS.
+- The H-1190 Accept still holds after H-1199: one section (F2) names the element, its parts, tokens and the host table; every host cites it (WISH-021, COLL-134 (c), TRADE-011 / TRADE-012; the deck editor is RJ's exception); RJ's first quote is unchanged.
