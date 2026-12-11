@@ -38,6 +38,8 @@ export interface ScanLoopHost {
   status(status: IdleStatus): void;
   lock(lock: Lock): void;
   picker(request: PickerRequest): void;
+  /** SCAN-027 / SCAN-042: the name check after `lock` ended; `asked` = it opened the picker. Always called once per checked lock. */
+  nameChecked(lock: Lock, asked: boolean): void;
   /** SCAN-030: the pause just ended ("Next card"). */
   nextCard(): void;
 }
@@ -173,6 +175,7 @@ export class ScanLoop {
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
+      else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false);
     }
   }
 
@@ -326,15 +329,17 @@ export class ScanLoop {
 
   private async checkName(lock: Lock): Promise<void> {
     const slot = await this.acquire();
-    if (!slot) return;
-    const text = await slot.ocr
-      .readName(this.nameCanvas)
-      .then((r) => r.text)
-      .catch(() => null)
-      .finally(() => (slot.busy = false));
-    if (text === null) return;
+    const text = slot
+      ? await slot.ocr
+          .readName(this.nameCanvas)
+          .then((r) => r.text)
+          .catch(() => null)
+          .finally(() => (slot.busy = false))
+      : null;
     if (!this.running) return;
-    const request = this.decider.checkName(lock, { matches: matchNames(text, this.names), text });
+    const request = text === null ? null : this.decider.checkName(lock, { matches: matchNames(text, this.names), text });
+    // The sound first: the picker's own two-note plays when it opens (SCAN-042 (b)).
+    this.host.nameChecked(lock, request !== null);
     if (request) this.host.picker(request);
   }
 

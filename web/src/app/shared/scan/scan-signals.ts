@@ -56,6 +56,20 @@ export interface ChimeAudio {
 export type ChimeKind = 'confirmed' | 'choose';
 
 /**
+ * SCAN-042 (a): when a lock's sound plays. SCAN-021's one confident read and SCAN-025's code + name: the triad at once.
+ * A 2-of-3 lock (SCAN-022) that gets a name check (SCAN-027): after the check, the triad if the name is confirmed, else
+ * the picker's two-note as it opens (*default, proposed*).
+ */
+export function lockSoundNow(lock: { readonly rule: string; readonly nameCheck: boolean }): boolean {
+  return !(lock.rule === '2 of 3' && lock.nameCheck);
+}
+
+/** SCAN-042: the sound after a 2-of-3 lock's name check: the triad when the name was confirmed, nothing more when it asked. */
+export function soundAfterNameCheck(asked: boolean): ChimeKind | null {
+  return asked ? null : 'confirmed';
+}
+
+/**
  * SCAN-042: soft sine notes made in the browser (no audio file), gain about 0.1, a 10 ms attack and an exponential
  * decay each. Returns the number of notes scheduled (0 when audio can't play).
  */

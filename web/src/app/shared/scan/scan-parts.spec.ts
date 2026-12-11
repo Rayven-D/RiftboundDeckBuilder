@@ -22,7 +22,7 @@ import {
   stepUp,
 } from './scan-list';
 import { READER_BASE, READER_FILES, READER_VERSION, linesOf } from './scan-reader';
-import { CHIME_KEY, Chime, buzz, playChime, readChimeOn, writeChimeOn, type ChimeAudio } from './scan-signals';
+import { CHIME_KEY, Chime, buzz, lockSoundNow, playChime, readChimeOn, soundAfterNameCheck, writeChimeOn, type ChimeAudio } from './scan-signals';
 import { SCAN_TUNING } from './scan-tuning';
 import { printing, realScan } from './testing/scan-fixtures';
 import { MemoryBackend } from '../../core/storage/kv-backend';
@@ -200,6 +200,17 @@ describe('SPEC-020 the job rotation (SCAN-024, SCAN-031, SCAN-032)', () => {
     expect(seen).toEqual(new Set(['up', 'cw', 'ccw']));
   });
 
+  it('SCAN-031 / SCAN-020 each turned band is read in both binarisations in turn (a Battlefield turned clockwise gets Otsu too)', () => {
+    const p = new JobPlanner();
+    const bins: Record<string, Set<string>> = { cw: new Set(), ccw: new Set() };
+    for (let i = 0; i < 24; i++) {
+      const [, second] = p.plan(base);
+      if (second.kind === 'band' && second.o !== 'up') bins[second.o].add(second.bin);
+    }
+    expect(bins['cw']).toEqual(new Set(['adapt', 'otsu']));
+    expect(bins['ccw']).toEqual(new Set(['adapt', 'otsu']));
+  });
+
   it('SCAN-024 once the name is due it is read on 2 ticks of every 3', () => {
     const p = new JobPlanner();
     const names = Array.from({ length: 6 }, () => p.plan({ ...base, nameDue: true })[1].kind === 'name').filter(Boolean).length;
@@ -354,6 +365,14 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
     expect(notes.map((n) => n.hz)).toEqual([880, 1320]);
     expect(starts).toEqual([0, 0.09]);
     expect(SCAN_TUNING.chime.choose.map((n) => n.durMs)).toEqual([120, 130]);
+  });
+
+  it('SCAN-042 (a) / SCAN-043 which sound a lock plays and when: exact code and code + name the triad at once; a 2-of-3 lock after its name check (the triad when confirmed, nothing more when the picker asks, whose two-note plays as it opens)', () => {
+    expect(lockSoundNow({ rule: 'exact code', nameCheck: true })).toBe(true);
+    expect(lockSoundNow({ rule: 'code + name', nameCheck: false })).toBe(true);
+    expect(lockSoundNow({ rule: '2 of 3', nameCheck: true })).toBe(false);
+    expect(soundAfterNameCheck(false)).toBe('confirmed');
+    expect(soundAfterNameCheck(true)).toBeNull();
   });
 
   it('SCAN-042 the Chime service plays the sound asked for ("confirmed" or "choose")', () => {

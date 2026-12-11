@@ -34,7 +34,7 @@ import { ScanLoop } from './scan-loop';
 import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData } from './scan-picker';
 import { loadReader, type OcrWorker } from './scan-reader';
 import { makeScanSearch, type ScanSearch } from './scan-search';
-import { Chime, buzz, readChimeOn, writeChimeOn } from './scan-signals';
+import { Chime, buzz, lockSoundNow, readChimeOn, soundAfterNameCheck, writeChimeOn } from './scan-signals';
 import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
 import { buildCodeIndex, buildNameIndex, type CodeIndex, type NameIndex } from './snap';
@@ -154,6 +154,8 @@ export class ScanScreen {
 
   // ---- scanning
   protected readonly status = signal<string>(SCAN_TEXT.looking);
+  /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
+  private soundAfterCheck: number | null = null;
   protected readonly announcement = signal('');
   protected readonly shown = signal<Shown | null>(null);
   protected readonly locked = signal(false);
@@ -383,6 +385,7 @@ export class ScanScreen {
         status: (s) => this.onStatus(s),
         lock: (l) => this.onLock(l),
         picker: (r) => void this.onPicker(r),
+        nameChecked: (l, asked) => this.onNameChecked(l, asked),
         nextCard: () => this.onNextCard(),
       },
       workers,
@@ -427,9 +430,22 @@ export class ScanScreen {
     if (t) this.status.set(t);
   }
 
+  /**
+   * SCAN-042 (a): a confident lock (SCAN-021's one read, SCAN-025's code + name) plays the triad at once; a 2-of-3 lock
+   * (SCAN-022) waits for its name check: the triad if the name is confirmed, else the picker's two-note.
+   */
   private onLock(l: Lock): void {
     this.list.update((list) => addScanned(list, l.printing));
-    this.signalAdded(l.printing, true, true);
+    const waits = !lockSoundNow(l);
+    this.soundAfterCheck = waits ? l.at : null;
+    this.signalAdded(l.printing, true, !waits);
+  }
+
+  private onNameChecked(l: Lock, asked: boolean): void {
+    if (this.soundAfterCheck !== l.at) return;
+    this.soundAfterCheck = null;
+    const kind = soundAfterNameCheck(asked);
+    if (kind && this.chimeOn()) this.chime.play(kind);
   }
 
   /**

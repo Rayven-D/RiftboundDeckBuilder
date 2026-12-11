@@ -32,6 +32,7 @@ export class JobPlanner {
   private cyclePick = 0;
   private binTurn = 0;
   private nameBinTurn = 0;
+  private readonly otherTurn: Partial<Record<Orientation, number>> = {};
 
   /** Up to two jobs (one during the pause); the caller runs as many as it has free workers. */
   plan(i: PlanInput): Job[] {
@@ -50,8 +51,16 @@ export class JobPlanner {
     const cycle: Job[] = [];
     if (useTight) cycle.push({ kind: 'band', o: i.pref, bin });
     if (i.pref === 'up') for (const b of ['adapt', 'otsu', 'flip'] as const) if (b !== bin) cycle.push({ kind: 'band', o: 'up', bin: b });
-    for (const o of ORIENTATION_ORDER) if (o !== i.pref) cycle.push({ kind: 'band', o, bin: i.bandBin[o] ?? BINS[this.cyclePick % 2] });
-    jobs.push(cycle[this.cyclePick++ % cycle.length]);
+    for (const o of ORIENTATION_ORDER) if (o !== i.pref) cycle.push({ kind: 'band', o, bin: i.bandBin[o] ?? this.nextBin(o) });
+    const pick = cycle[this.cyclePick++ % cycle.length];
+    // Each other orientation's binarisations take turns on its own count (a shared count, with a cycle of even length,
+    // always gave the same orientation the same one: a Battlefield turned clockwise was never read with Otsu).
+    if (pick.kind === 'band' && pick.o !== i.pref && !i.bandBin[pick.o]) this.otherTurn[pick.o] = (this.otherTurn[pick.o] ?? 0) + 1;
+    jobs.push(pick);
     return jobs;
+  }
+
+  private nextBin(o: Orientation): Binarisation {
+    return BINS[(this.otherTurn[o] ?? 0) % BINS.length];
   }
 }
