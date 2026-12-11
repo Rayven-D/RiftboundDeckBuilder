@@ -185,6 +185,12 @@
   color: var(--color-danger);
 }
 
+.totals-bad {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .error {
   display: flex;
   align-items: center;
@@ -622,6 +628,35 @@
 /* Brief H-959 §3 (H-985): the card name in each row is weight 500. */
 .fill-card {
   font-weight: 500;
+}
+
+/* IMP-081 (b) v0.30 (H-1212, B3): the card left, its count right, "From <place>" on a muted second line. */
+.fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  padding-block: 2px;
+}
+
+.fill-card {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fill-card {
+  color: var(--color-text);
+}
+
+.fill-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.fill-from {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
 }
 
 @media (max-width: 40rem) {

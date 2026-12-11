@@ -438,7 +438,8 @@ describe('Collection view: locks, dialog and ban (SPEC-008)', () => {
 
   it('A5 SHARE-040: the dialog opens on the clicked printing with card-level sections and chips matching availability()', () => {
     const d = cardDetail(v, 'p:ks')!;
-    expect(d.printingLine).toBe('OGN-007a Showcase · 3 copies');
+    // COLL-103 (c) v0.40 (H-1212): the label with the "3 copies" chip, no "·".
+    expect([d.printingLabel, d.printingCount]).toEqual(['OGN-007a Showcase', '3 copies']);
     expect(d.ownedHeading).toBe('You own 6 across all printings');
     expect(d.printings.map((p) => [p.text, p.current])).toEqual([
       ['2 × OGN-007', false],

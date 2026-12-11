@@ -18,6 +18,11 @@ function text(e: Element | null | undefined): string {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/** textContent with whitespace collapsed (chips add their own hidden ", "). */
+function flat(e: Element | null | undefined): string {
+  return (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 /** The page text a sighted visitor reads: visually hidden sentences removed. */
 function visibleText(el: HTMLElement): string {
   const copy = el.cloneNode(true) as HTMLElement;
@@ -130,14 +135,14 @@ describe('HomePage (SPEC-017)', () => {
     );
     const actions = Array.from(band.querySelectorAll('a[href]')).filter((a) => !a.closest('[inert]'));
     expect(actions.map((a) => [text(a), a.getAttribute('href')])).toEqual([['Build a deck', '/decks/new']]);
-    expect(text(band.querySelector('.panel-caption'))).toBe('Rift Builder / Decks · example');
+    expect(flat(band.querySelector('.panel-caption'))).toBe('Rift Builder / Decks, Example'); // OWN-170 / Brief No Middle Dot §4: the Example chip
     const panel = el.querySelector('#deck-building .panel')!;
     const tile = panel.querySelector('app-deck-tile')!;
     expect(text(tile.querySelector('.name'))).toBe('Storm Control (example)');
     expect(text(tile.querySelector('.copies'))).toBe('55 of 66 copies available');
     expect(text(tile.querySelector('.percent'))).toBe('83%');
     const stats = panel.querySelector('app-deck-stats-compact')!;
-    expect(text(stats.querySelector('.line'))).toBe('31 cards · Average might 2.4');
+    expect(flat(stats.querySelector('.line'))).toBe('31 cards, Average might 2.4');
     expect(stats.querySelectorAll('.bars .col').length).toBe(8);
     expect(Array.from(stats.querySelectorAll('.bars .level')).map(text)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8+']);
     expect(stats.querySelectorAll('.stack .seg').length).toBe(2);
@@ -203,17 +208,17 @@ describe('HomePage (SPEC-017)', () => {
     const el = await render();
     const panels = Array.from(el.querySelectorAll('figure.panel'));
     expect(panels.length).toBe(5);
-    expect(panels.map((p) => text(p.querySelector('.panel-caption')))).toEqual([
-      'Rift Builder / Decks · example',
-      'Rift Builder / Collection · example',
-      'Rift Builder / Wishlist · example',
-      'Rift Builder / Deck history · example',
-      'Rift Builder / Tournaments · example',
+    expect(panels.map((p) => flat(p.querySelector('.panel-caption')))).toEqual([
+      'Rift Builder / Decks, Example',
+      'Rift Builder / Collection, Example',
+      'Rift Builder / Wishlist, Example',
+      'Rift Builder / Deck history, Example',
+      'Rift Builder / Tournaments, Example',
     ]);
     for (const p of panels) {
       const caption = p.querySelector('figcaption')!;
       expect(caption.closest('[inert]')).toBeNull();
-      expect(text(caption.querySelector('.visually-hidden'))).toMatch(/^\. Example: .+\.$/);
+      expect(text(caption.querySelector(':scope > .visually-hidden'))).toMatch(/^\. Example: .+\.$/);
       const body = p.querySelector('.panel-body')!;
       expect(body.hasAttribute('inert')).toBe(true);
       // Nothing in a panel sits outside the inert body except the caption.

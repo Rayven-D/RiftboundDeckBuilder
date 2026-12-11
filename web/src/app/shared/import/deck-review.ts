@@ -18,6 +18,7 @@ import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/for
 import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import type { CardKey } from '../storage/records';
 import {
   DECK_REVIEW_TEXT,
@@ -101,7 +102,7 @@ export const DECK_REVIEW_WORDS = {
  */
 @Component({
   selector: 'app-deck-review',
-  imports: [NgTemplateOutlet, MatButton, MatFormField, MatLabel, MatHint, MatError, MatInput, MatSelect, MatOption, MatOptgroup, Icon, NotCheckedList],
+  imports: [NgTemplateOutlet, MatButton, MatFormField, MatLabel, MatHint, MatError, MatInput, MatSelect, MatOption, MatOptgroup, Icon, MetaChip, NotCheckedList],
   template: `
     @let v = view();
     <h3 class="step-heading review-heading" tabindex="-1">{{ words.check }}</h3>
@@ -371,7 +372,8 @@ export const DECK_REVIEW_WORDS = {
           <h4 class="legality-sub">{{ ruleWords.banned }}</h4>
           <ul class="legality-list banned">
             @for (b of lg.banned; track $index) {
-              <li [class.upcoming]="b.upcoming">{{ b.text }} <span class="muted">· {{ b.zone }}@if (b.waveName) { · {{ b.waveName }}}</span></li>
+              <!-- OWN-170 B3 + B2 (H-1212): the card, then its zone on a muted second line with the wave as a chip. -->
+              <li [class.upcoming]="b.upcoming">{{ b.text }}<span class="ban-meta chip-row"><span class="visually-hidden">, </span><span class="muted">{{ b.zone }}</span>@if (b.waveName) {<app-meta-chip [text]="b.waveName" />}</span></li>
             }
           </ul>
         }

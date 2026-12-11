@@ -42,8 +42,8 @@ describe('H-722 card details and Missing area render the copies (SPEC-005 OWN-14
     moveButtons[0].click();
     expect(moved).toEqual([{ kind: 'folder', folderId: SHOWCASE }]);
     expect(text(el.querySelector('[data-test="not-available"]'))).toContain('3 owned but not available');
-    expect(text(el.querySelector('[data-test="not-available"]'))).toContain('Jinx Aggro · holds 2');
-    expect(text(el.querySelector('[data-test="not-available"]'))).toContain('Showcase · 1 · not used for decks');
+    expect(text(el.querySelector('[data-test="not-available"]'))).toContain('Jinx Aggro, Holds 2');
+    expect(text(el.querySelector('[data-test="not-available"]'))).toContain('Showcase, Not used for decks, 1 copy');
     expect(el.querySelector(`a[href="/decks/${JINX}"]`)).not.toBeNull();
     expect(text(el)).not.toContain('Other decks using this card');
   });

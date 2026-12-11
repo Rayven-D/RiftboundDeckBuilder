@@ -91,7 +91,8 @@
           [matMenuTriggerFor]="menu"
           (menuOpened)="onMenuOpened(b.id)"
         >
-          {{ b.label }}@if (n > 0) {<span class="n"> · {{ n }}</span>}<app-icon name="expand_more" />
+          <!-- H-1212 (idea B B2): the selected count is a chip; read "Domain, 2 selected". -->
+          {{ b.label }}@if (n > 0) {<app-meta-chip class="n" [text]="'' + n" [lead]="false" aria-hidden="true" /><span class="visually-hidden">, {{ n }} selected</span>}<app-icon name="expand_more" />
         </button>
         <mat-menu #menu="matMenu" class="search-menu">
           @for (s of b.sections; track $index) {

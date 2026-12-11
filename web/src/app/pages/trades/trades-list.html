@@ -103,16 +103,16 @@
 <ng-template #who let-r="r">
   <span class="avatar" aria-hidden="true">{{ r.initial }}</span>
   <span class="who">
+    <!-- TRADE-111 v0.1.19 (H-1212, idea B B3 + B2): the name bold with a status or round chip, the time muted at the
+         top right; at 390 the chip wraps whole under the name. No "·". -->
     <span class="name"
-      >{{ r.name }}<span class="sep" aria-hidden="true"> · </span
-      >@if (r.status) {<span class="closed-status"><app-icon [name]="r.status.icon" />{{ r.status.text }}</span>} @else {<span class="round">{{ r.round }}</span>}<span
-        class="sep"
-        aria-hidden="true"
-      > · </span
-      ><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span
+      ><span class="name-group chip-row"
+        ><span class="who-name">{{ r.name }}</span
+        >@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" />} @else {<app-meta-chip class="round" [text]="r.round" />}</span
+      ><span class="row-time"><span class="visually-hidden">, </span><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time></span></span
     >
     <span class="line summary"
-      >{{ r.summary }}
+      >@for (it of r.summary.items; track $index) {<span>@if ($index > 0) {<span class="visually-hidden">, </span>}{{ it }}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" />}
       @if (r.oneSided) {
         <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
       }

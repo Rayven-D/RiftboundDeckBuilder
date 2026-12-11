@@ -41,7 +41,7 @@ for (const width of [1440, 390]) {
     await expect(empty(page).getByRole('heading')).toHaveText(TEXT_MSG);
     await expect(empty(page).getByRole('button')).toHaveText(['Clear search']);
     await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
-    await expect(page.locator('#wish-count')).toHaveText('0 cards · 0 copies wanted');
+    await expect(page.locator('#wish-count')).toHaveText('0 cards, 0 copies wanted');
     await empty(page).getByRole('button', { name: 'Clear search' }).click();
     await expect(tiles(page)).toHaveCount(3);
     await expect(field(page)).toHaveValue('');

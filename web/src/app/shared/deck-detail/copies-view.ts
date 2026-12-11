@@ -17,12 +17,8 @@ export interface ShortfallLine {
   placeName?: string;
 }
 
-export interface NotAvailableRow {
-  /** A deck row links to the deck; a folder row is plain text. */
-  deckId: string | null;
-  text: string;
-  locked: boolean;
-}
+import type { NotAvailableRow } from './detail-view';
+export type { NotAvailableRow };
 
 export interface DeckCardCopiesView {
   /** "In this deck: 1 of 2". */
@@ -128,12 +124,12 @@ export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {
     if (u > 0 || e > 0) {
       const rows: NotAvailableRow[] = h.otherDecks
         .filter((o) => o.holds > 0)
-        .map((o) => ({ deckId: o.deckId, text: `${o.deckName} · holds ${o.holds}`, locked: o.locked }));
+        .map((o) => ({ deckId: o.deckId, name: o.deckName, attr: `Holds ${o.holds}`, locked: o.locked }));
       if (!a.foldersUnreadable) {
         for (const fo of a.folders) {
           if (fo.useForDecks) continue;
           const n = cp.rows.filter((r) => r.place.kind === 'folder' && r.place.folderId === fo.id && !r.excluded).reduce((t, r) => t + r.count, 0);
-          if (n > 0) rows.push({ deckId: null, text: `${fo.name} · ${n} · not used for decks`, locked: false });
+          if (n > 0) rows.push({ deckId: null, name: fo.name, attr: `${n} ${n === 1 ? 'copy' : 'copies'}`, note: 'Not used for decks', locked: false });
         }
       }
       notAvailable = { heading: u > 0 ? `${u} owned but not available` : null, rows, excluded: e > 0 ? `${e} excluded from decks` : null };

@@ -4,6 +4,7 @@ import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import type { DeckOwnershipView } from '../../core/decks';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { playHeight } from '../motion';
 import { DETAIL_TEXT, cardsLine, copiesLine, excludedLine, missingCopies, missingGroups } from './detail-view';
 
@@ -21,7 +22,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-deck-missing',
-  imports: [Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, NgTemplateOutlet],
+  imports: [Icon, MetaChip, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, NgTemplateOutlet],
   template: `
     @let v = view();
     @if (!v.ownershipAvailable) {
@@ -39,7 +40,7 @@ let nextId = 0;
           @if (disclosure()) {
             <!-- OWN-161 (H-800): one row with Show / Hide; the block behind it stays hidden (not just clipped). -->
             <div class="missing-row">
-              <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
+              <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
               <button
                 type="button"
                 class="toggle"
@@ -63,11 +64,11 @@ let nextId = 0;
             @if (showCopy() && copyPlacement() === 'heading') {
               <!-- H-669 (RJ 2026-11-26): on desktop the split button sits on the Missing heading row, right-aligned. -->
               <div class="missing-head">
-                <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
+                <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
                 <ng-container [ngTemplateOutlet]="actions" />
               </div>
             } @else {
-              <h2 class="missing-title">Missing <span class="muted">· {{ totalText() }}</span></h2>
+              <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
             }
             <ng-container [ngTemplateOutlet]="list" />
             @if (showCopy() && copyPlacement() === 'end') {
@@ -173,9 +174,6 @@ let nextId = 0;
     .missing-title {
       margin: 0 0 var(--space-2);
       font-size: var(--font-size-md);
-    }
-    .missing-title .muted {
-      font-weight: 400;
     }
     h3 {
       margin: var(--space-3) 0 var(--space-1);

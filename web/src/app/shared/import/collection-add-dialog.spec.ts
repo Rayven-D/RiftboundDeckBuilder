@@ -177,7 +177,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('SEARCH-065 (d) / AC 23e: Show list lists "Ion Arc · OGN-012 · 2" and "Kai\'Sa, Survivor · OGN-007a · 1" with − / + and Remove line; + raises the badge; Remove line removes the line and the badge', async () => {
+  it('SEARCH-065 (d) / AC 23e: Show list lists "Ion Arc" (OGN-012) with 2 and "Kai\'Sa, Survivor" (OGN-007a) with 1 with − / + and Remove line; + raises the badge; Remove line removes the line and the badge', async () => {
     await open(fake().data);
     await tap(addOf(ion), 2);
     await tap(addOf(kaiAlt));
@@ -186,7 +186,8 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     await tap(show);
     expect(footButton('Hide list').getAttribute('aria-expanded')).toBe('true');
     const rows = () => Array.from(container().querySelectorAll<HTMLElement>('.list-row'));
-    expect(rows().map((r) => text(r.querySelector('.row-text')))).toEqual(["Ion Arc · OGN-012 · 2", "Kai'Sa, Survivor · OGN-007a · 1"]);
+    expect(rows().map((r) => text(r.querySelector('.row-text')))).toEqual(['Ion Arc, OGN-012', "Kai'Sa, Survivor, OGN-007a"]);
+    expect(rows().map((r) => text(r.querySelector('.row-count')))).toEqual(['2', '1']);
     expect(rows()[0].querySelectorAll('.step--down, .step--up')).toHaveLength(2);
     await tap(rows()[0].querySelector('.step--up'));
     expect(badgeOf(ion)).toBe('×3');
@@ -194,7 +195,8 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     await tap(rows()[0].querySelector('.step--down'));
     expect(badgeOf(ion)).toBe('×2');
     await tap(Array.from(rows()[1].querySelectorAll('button')).find((b) => text(b) === 'Remove line')!);
-    expect(rows().map((r) => text(r.querySelector('.row-text')))).toEqual(['Ion Arc · OGN-012 · 2']);
+    expect(rows().map((r) => text(r.querySelector('.row-text')))).toEqual(['Ion Arc, OGN-012']);
+    expect(rows().map((r) => text(r.querySelector('.row-count')))).toEqual(['2']);
     expect(container().querySelector(`li.result[data-printing="${kaiAlt}"] app-count-badge .badge`)).toBeNull();
   });
 
@@ -331,8 +333,8 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
       mode: 'add',
       plan: { taken: 3, decks: [] } as unknown as FillStep['plan'],
       groups: [
-        { deckId: 'd1', deckName: 'Jinx Aggro', rows: [{ card: 'Ion Arc', rest: ' · 2 · from Card Inbox' }] },
-        { deckId: 'd2', deckName: 'Kennen Tempo', rows: [{ card: 'Ion Arc', rest: ' · 1 · from Card Inbox' }] },
+        { deckId: 'd1', deckName: 'Jinx Aggro', rows: [{ card: 'Ion Arc', count: '2', from: 'From Card Inbox' }] },
+        { deckId: 'd2', deckName: 'Kennen Tempo', rows: [{ card: 'Ion Arc', count: '1', from: 'From Card Inbox' }] },
       ],
       total: '3 copies into 2 decks.',
     };
@@ -349,7 +351,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(container().querySelector('app-card-search')).toBeNull(); // in place of the list
     expect(text(container().querySelector('.fill-total'))).toBe('3 copies into 2 decks.');
     expect(Array.from(container().querySelectorAll('.fill-deck-name')).map(text)).toEqual(['Jinx Aggro', 'Kennen Tempo']);
-    expect(Array.from(container().querySelectorAll('.fill-rows li')).map(text)).toEqual(['Ion Arc · 2 · from Card Inbox', 'Ion Arc · 1 · from Card Inbox']);
+    expect(Array.from(container().querySelectorAll('.fill-rows li')).map(text)).toEqual(['Ion Arc, 2, From Card Inbox', 'Ion Arc, 1, From Card Inbox']);
     await tap(footButton('Back'));
     await settle();
     expect(answer).toBe('back');

@@ -135,7 +135,7 @@ describe('StyleguidePage Buttons section (H-102)', { timeout: PAGE_TIMEOUT }, ()
     press('Shell with ✕');
     fixture.detectChanges();
     const shell = document.querySelector<HTMLElement>('mat-dialog-container')!;
-    expect(shell.querySelector('.mat-mdc-dialog-title')!.textContent!.trim()).toBe('Dialog shell · medium');
+    expect(shell.querySelector('.mat-mdc-dialog-title')!.textContent!.trim()).toBe('Dialog shell (medium)');
     expect(shell.querySelector('button.app-dialog-close')!.getAttribute('aria-label')).toBe('Close');
     TestBed.inject(MatDialog).closeAll();
     await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());

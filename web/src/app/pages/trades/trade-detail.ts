@@ -8,6 +8,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FriendViews } from '../../core/friends/friend-view.service';
+import { pageTitle } from '../../core/page-title';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
@@ -19,6 +20,7 @@ import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import {
   TRADE_TEXT,
@@ -33,7 +35,7 @@ import {
   myCounts,
   oneSidedSentence,
   relativeTime,
-  roundText,
+  roundParts,
   statusText,
   takeSources,
   takenText,
@@ -80,7 +82,7 @@ interface ShownLine {
 @Component({
   selector: 'app-trade-detail',
   providers: [TradeCards],
-  imports: [BackLink, CardArt, EmptyState, Icon, MatButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, CardArt, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink, SignInPanel],
   templateUrl: './trade-detail.html',
   styleUrls: ['./trade-page.scss', './trade-detail.scss'],
 })
@@ -142,7 +144,7 @@ export class TradeDetailPage {
     const t = this.shown();
     return t ? tradeTitle(t, this.me(), this.name()) : TRADE_TEXT.trades;
   });
-  protected readonly round = computed(() => roundText(this.shown()?.revision ?? 1));
+  protected readonly round = computed(() => roundParts(this.shown()?.revision ?? 1));
   protected readonly when = computed(() => {
     const t = this.shown();
     if (!t) return null;
@@ -156,7 +158,7 @@ export class TradeDetailPage {
   /** H-912: the action bar's totals from the viewer's side (TRADE-016's text). */
   protected readonly totals = computed(() => {
     const t = this.shown();
-    return t ? tradeTotals(t, this.me()) : '';
+    return t ? tradeTotals(t, this.me()) : { items: [], chip: null, text: '' };
   });
   protected readonly statusIcon = computed(() => {
     const t = this.shown();
@@ -209,7 +211,7 @@ export class TradeDetailPage {
     });
     effect(() => {
       const h = this.heading();
-      this.title.setTitle(`${h} · Rift Builder`);
+      this.title.setTitle(pageTitle(h));
     });
   }
 

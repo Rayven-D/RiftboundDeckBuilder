@@ -8,6 +8,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import type { RemovalChoice } from '../../core/copies';
 import { Icon } from '../icon';
+import { MetaChip } from '../meta-chip';
 import { DialogShell } from '../dialog/dialog-shell';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import {
@@ -48,7 +49,7 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
  */
 @Component({
   selector: 'app-import-confirm-dialog',
-  imports: [DialogShell, MatButton, MatIconButton, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, Icon, MetaChip],
   template: `
     @if (step() === 'confirm') {
       <app-dialog-shell [title]="data.title">
@@ -64,20 +65,24 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
       <app-dialog-shell [title]="text.title">
         @for (line of removal.lines; track $index; let i = $index) {
           <section class="line" [attr.aria-labelledby]="'removal-line-' + i">
-            <p class="line-text" [id]="'removal-line-' + i">{{ line.text }}</p>
+            <!-- IMP-050 / IMP-075 v0.30 (H-1212): the card with the "more to remove" chip, the printing on a muted second line. -->
+            <p class="line-text" [id]="'removal-line-' + i"
+              ><span class="chip-row">{{ line.card }}<app-meta-chip [text]="line.chip" /></span
+              ><span class="visually-hidden">, </span><span class="line-printing">{{ line.printing }}</span></p
+            >
             @for (row of line.rows; track $index; let j = $index) {
               <div class="row">
                 <span class="place" [id]="'removal-row-' + i + '-' + j">
-                  {{ row.text }}
+                  <span>{{ row.name }}</span>
                   @if (row.unlocksDeck) {
-                    <span class="unlocks">{{ text.unlocksDeck }}</span>
-                  }
+                    <span class="unlocks">&#32;{{ text.unlocksDeck }}</span>
+                  }<span class="visually-hidden">, </span><span class="has">{{ row.hasText }}</span>
                 </span>
                 <div class="stepper" role="group" [attr.aria-labelledby]="'removal-row-' + i + '-' + j">
                   <button
                     matIconButton
                     type="button"
-                    [attr.aria-label]="'Take fewer from ' + placeLabel(row.text)"
+                    [attr.aria-label]="'Take fewer from ' + row.name"
                     [disabled]="counts()[i][j] <= 0"
                     (click)="set(i, j, counts()[i][j] - 1)"
                   >
@@ -87,7 +92,7 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
                   <button
                     matIconButton
                     type="button"
-                    [attr.aria-label]="'Take more from ' + placeLabel(row.text)"
+                    [attr.aria-label]="'Take more from ' + row.name"
                     [disabled]="counts()[i][j] >= row.has"
                     (click)="set(i, j, counts()[i][j] + 1)"
                   >
@@ -136,6 +141,13 @@ export type ImportConfirmResult = { choice: RemovalChoice } | null;
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
+    .line-printing,
+    .has {
+      display: block;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+      font-weight: 400;
+    }
     .stepper {
       display: inline-flex;
       align-items: center;
@@ -166,10 +178,6 @@ export class ImportConfirmDialog {
   protected readonly complete = computed(() => stepComplete(this.removal, this.counts()));
   protected readonly unlocked = computed(() => unlockedNames(this.removal, this.counts()));
   protected readonly unlockedLine = computed(() => unlockedLineText(this.unlocked()));
-
-  protected placeLabel(rowText: string): string {
-    return rowText.replace(/ · has \d+$/, '');
-  }
 
   protected confirm(): void {
     if (this.data.removal) this.step.set('removal');

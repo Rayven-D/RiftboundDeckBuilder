@@ -161,7 +161,7 @@ test.describe('desktop 1440, mouse', () => {
     await dlg.getByRole('button', { name: 'Close' }).click();
     await expect(dlg).toBeHidden();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(page.locator('#wish-count')).toHaveText('2 cards · 4 copies wanted');
+    await expect(page.locator('#wish-count')).toHaveText('2 cards, 4 copies wanted');
     const wants = await page.locator('app-wishlist-tile').evaluateAll((els) =>
       els.map((e) => [e.querySelector('.name')?.textContent?.trim(), e.querySelector('.want')?.textContent?.trim()]),
     );

@@ -65,6 +65,8 @@
   .summary {
     flex: 1;
     min-width: 0;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
     text-align: end;
     font-size: var(--font-size-sm);
     font-weight: 400;
@@ -542,6 +544,13 @@ tr.all > * {
   margin: 2px 0 0;
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
+}
+
+// OWN-133 (b) v0.42 (H-1212): "Outside this deck's domains" on a muted second line, under the text after the swatch.
+.tip-note {
+  margin-top: 0;
+  padding-inline-start: calc(10px + var(--space-2));
+  opacity: 0.8;
 }
 
 .visually-hidden {

@@ -117,7 +117,7 @@ describe('SPEC-005 OWN-131 / OWN-133 energy bars and tooltip (AC 54, AC 55)', ()
     await tap(col('3'));
     expect(tip()).toBeNull();
     await tap(col('8+'));
-    expect(tipLines()).toEqual(['Energy 8+: 1 card', "Chaos: 1 of 1 (100%) · Outside this deck's domains"]);
+    expect(tipLines()).toEqual(['Energy 8+: 1 card', 'Chaos: 1 of 1 (100%)', "Outside this deck's domains"]);
     pointer(document.getElementById('outside')!, 'pointerdown', 'touch');
     await settle();
     expect(tip()).toBeNull();
@@ -208,7 +208,7 @@ describe('SPEC-005 OWN-134 / OWN-135 average and distribution (AC 56, AC 57)', (
     expect(tipLines()).toEqual(['Fury: 5 of 13 (38%)']);
     await key(hits[0], 'ArrowRight');
     expect(tipLines()).toEqual(['Calm: 4 of 13 (31%)']);
-    expect(hits[4].getAttribute('aria-label')).toBe("Chaos: 1 of 13 (8%) · Outside this deck's domains");
+    expect(hits[4].getAttribute('aria-label')).toBe("Chaos: 1 of 13 (8%), outside this deck's domains");
   });
 });
 
@@ -307,7 +307,7 @@ describe('SPEC-006 DECK-145 editor disclosure (Brief H-731 §3.1, §5.2)', () =>
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(btn.closest('h2')).not.toBeNull();
     expect(text(btn.querySelector('.title'))).toBe('Deck stats');
-    expect(text(btn.querySelector('.summary'))).toBe('13 cards · Average might 2.2');
+    expect(text(btn.querySelector('.summary'))).toBe('13 cards, Average might 2.2');
     expect(el.querySelector('.body')).toBeNull();
     btn.click();
     await settle();

@@ -54,7 +54,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(page.getByRole('heading', { level: 2, name: 'Main binder', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Main binder', exact: true })).toBeFocused();
   await expect(page.getByText('Nothing in Main binder yet')).toBeVisible();
-  await expect(page).toHaveTitle('Main binder · Collection · Rift Builder');
+  await expect(page).toHaveTitle('Main binder | Collection | Rift Builder');
   await expect(page.locator('#count-line')).toContainText('Used for decks');
 
   // COPY-021 / COPY-023: Move one copy from Card Inbox into Main binder.

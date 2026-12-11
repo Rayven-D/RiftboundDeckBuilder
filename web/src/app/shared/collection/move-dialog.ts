@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatOption, MatSelect } from '@angular/material/select';
+import { MatOption, MatSelect, MatSelectTrigger } from '@angular/material/select';
 import type { CopyMove, PlaceRef } from '../../core/copies/types';
 import type { CardKey, CopyKey } from '../storage/records';
 import { Icon } from '../icon';
@@ -13,8 +13,11 @@ import { DialogShell } from '../dialog/dialog-shell';
 export interface MoveItem {
   readonly cardKey: CardKey;
   readonly copyKey: CopyKey;
-  /** "Ion Arc · OGN-012". */
+  /** Plain text for names (OWN-170 B6): "Ion Arc (OGN-012)". */
   readonly label: string;
+  /** H-1212 (B3): shown as the name with the printing code on a muted second line; absent = `label` alone. */
+  readonly name?: string;
+  readonly code?: string;
   readonly max: number;
 }
 
@@ -44,7 +47,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
  */
 @Component({
   selector: 'app-move-dialog',
-  imports: [DialogShell, MatButton, MatIconButton, MatSelect, MatOption, Icon],
+  imports: [DialogShell, MatButton, MatIconButton, MatSelect, MatOption, MatSelectTrigger, Icon],
   template: `
     <app-dialog-shell [title]="title()">
       <div class="form">
@@ -52,12 +55,18 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
           <div class="row">
             <span class="label" id="move-from-label">From</span>
             @if (data.from || data.sources.length <= 1) {
-              <span class="value">{{ source()?.name }} · {{ copies(fromCount()) }}</span>
+              <!-- H-1212 (idea B B3): the place left, its copies muted at the right (here, in the options and the trigger). -->
+              <span class="value opt-row"><span class="opt-name">{{ source()?.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(fromCount()) }}</span></span>
             } @else {
               <!-- H-788 (OWN-159, Dialog Conventions 8): a Material select like the page's Sort, not a native select. -->
               <mat-select class="select" aria-labelledby="move-from-label" [value]="sourceIndex()" (valueChange)="pickSource($event)">
+                <mat-select-trigger
+                  ><span class="opt-row"><span class="opt-name">{{ source()?.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source() ? total(source()!) : 0) }}</span></span></mat-select-trigger
+                >
                 @for (s of data.sources; track $index) {
-                  <mat-option [value]="$index">{{ s.name }} · {{ copies(total(s)) }}</mat-option>
+                  <mat-option [value]="$index"
+                    ><span class="opt-row"><span class="opt-name">{{ s.name }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(total(s)) }}</span></span></mat-option
+                  >
                 }
               </mat-select>
             }
@@ -66,8 +75,15 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
             <div class="row">
               <span class="label" id="move-printing-label">Printing</span>
               <mat-select class="select" aria-labelledby="move-printing-label" [value]="key()" (valueChange)="pickKey($event)">
+                @if (key(); as sk) {
+                  <mat-select-trigger
+                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(sk) }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source()?.byKey?.get(sk) ?? 0) }}</span></span></mat-select-trigger
+                  >
+                }
                 @for (k of keys(); track k) {
-                  <mat-option [value]="k">{{ data.printingLabel(k) }} · {{ copies(source()?.byKey?.get(k) ?? 0) }}</mat-option>
+                  <mat-option [value]="k"
+                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(k) }}</span><span class="opt-attr"><span class="visually-hidden">, </span>{{ copies(source()?.byKey?.get(k) ?? 0) }}</span></span></mat-option
+                  >
                 }
               </mat-select>
             </div>
@@ -89,7 +105,12 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
           <ul class="items">
             @for (it of data.items; track it.copyKey + it.cardKey; let i = $index) {
               <li>
-                <span class="item-label">{{ it.label }}</span>
+                @if (it.name) {
+                  <!-- H-1212 (B3, second line because the row has a stepper): the name over its printing code. -->
+                  <span class="item-label">{{ it.name }}<span class="visually-hidden">, </span><span class="item-code">{{ it.code }}</span></span>
+                } @else {
+                  <span class="item-label">{{ it.label }}</span>
+                }
                 <div class="stepper" role="group" [attr.aria-label]="'Copies of ' + it.label">
                   <button matIconButton type="button" aria-label="Fewer copies" [disabled]="counts()[i] <= 0" (click)="setItem(i, counts()[i] - 1)">
                     <app-icon name="remove" />
@@ -120,17 +141,20 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
                   (change)="pickTo(d, $any($event.target))"
                 />
                 <app-icon [name]="d.icon" class="dest-icon" />
-                <span class="dest-name">{{ d.name }}</span>
-                @if (d.disabled || d.note) {
-                  <span class="dest-note" [id]="'dest-note-' + $index">
-                    @if (d.disabled === 'Locked, complete') {
-                      <app-icon name="lock" class="small" />
-                    } @else if (d.note === 'not used for decks') {
-                      <app-icon name="block" class="small" />
-                    }
-                    {{ d.disabled ?? d.note }}
-                  </span>
-                }
+                <!-- H-1212 (idea B B3): the reason or note on a muted second line under the name (no "·"). -->
+                <span class="dest-text">
+                  <span class="dest-name">{{ d.name }}</span>
+                  @if (d.disabled || d.note) {
+                    <span class="dest-note" [id]="'dest-note-' + $index">
+                      @if (d.disabled === 'Locked, complete') {
+                        <app-icon name="lock" class="small" />
+                      } @else if (d.note === 'not used for decks') {
+                        <app-icon name="block" class="small" />
+                      }
+                      {{ d.disabled ?? d.note }}
+                    </span>
+                  }
+                </span>
               </label>
             }
           </div>
@@ -213,6 +237,31 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
     .item-label {
       overflow-wrap: anywhere;
     }
+    .item-code {
+      display: block;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+    /* H-1212 (idea B B3): name left, attribute muted and right-aligned; options, trigger and the fixed From value. */
+    .opt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-3);
+      width: 100%;
+      min-width: 0;
+    }
+    .opt-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .opt-attr {
+      flex: none;
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .to {
       margin: 0;
       padding: 0;
@@ -253,6 +302,13 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
     .dest-icon {
       font-size: 20px;
     }
+    .dest-text {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      padding-block: var(--space-1);
+    }
     .dest-name {
       overflow-wrap: anywhere;
     }
@@ -262,10 +318,6 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
       gap: 2px;
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
-    }
-    .dest-note::before {
-      content: '·';
-      margin-right: var(--space-1);
     }
     .small {
       font-size: 14px;

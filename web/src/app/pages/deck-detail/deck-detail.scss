@@ -177,12 +177,14 @@ p {
   }
 }
 
-// OWN-156 (b): one muted line: source · legality · Rule check, wrapping as a whole only when needed.
+// OWN-156 (b) / OWN-170 (H-1212, idea B B4): one muted line of separate items (source, player, Source link, legality,
+// Rule check), no glyph between them, each item wrapping whole only when needed. Baseline-aligned, so a tournament
+// deck's dates line hangs under its title.
 .meta-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
+  align-items: baseline;
+  gap: 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -191,8 +193,9 @@ p {
   overflow-wrap: anywhere;
 }
 
-.sep {
-  color: var(--color-text-muted);
+.source-dates {
+  display: block;
+  font-size: var(--font-size-xs);
 }
 
 // Rule check: a 44 px hit area around a 20 px line (Brief H-786 §2.4).

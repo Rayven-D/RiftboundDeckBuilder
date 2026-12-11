@@ -51,7 +51,7 @@
     <!-- TRADE-011: Sending = your copies (anything but a locked deck). -->
     <section class="column" aria-labelledby="sending-heading">
       <div class="column-head">
-        <h2 id="sending-heading">{{ text.sending }}<span class="count">{{ text.headingCount(giveCount()) }}</span></h2>
+        <h2 id="sending-heading" class="chip-row">{{ text.sending }}<app-meta-chip class="count" [text]="text.headingCount(giveCount())" /></h2>
       </div>
       <mat-checkbox
         class="nothing-box"
@@ -88,7 +88,7 @@
     <!-- TRADE-012: Receiving = only what the friend lets you see (getFriendView). -->
     <section class="column" aria-labelledby="receiving-heading">
       <div class="column-head">
-        <h2 id="receiving-heading">{{ text.receiving }}<span class="count">{{ text.headingCount(getCount()) }}</span></h2>
+        <h2 id="receiving-heading" class="chip-row">{{ text.receiving }}<app-meta-chip class="count" [text]="text.headingCount(getCount())" /></h2>
         <button
           matIconButton
           type="button"
@@ -140,7 +140,8 @@
       <p class="review-msg" role="alert"><app-icon name="error" />{{ m }}</p>
     }
     <div class="bar-row">
-      <span class="totals">{{ totals() }}</span>
+      <!-- TRADE-016 v0.1.19 (H-1212): "You give a" and "You get b" as separate items, the kind as a chip. -->
+      @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index) {<span>@if ($index > 0) {<span class="visually-hidden">, </span>}{{ it }}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" />}</span>
       <span class="bar-actions">
         <!-- H-914: not on phones (the back link and the TRADE-017 discard confirm cover it). -->
         <button matButton type="button" class="cancel" (click)="cancel()">{{ text.cancel }}</button>
@@ -164,7 +165,8 @@
                 <span class="change-tag">{{ l.tag }}</span>
               }</span
             >
-            <span class="meta">{{ l.printing }} · {{ l.countText }}</span>
+            <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip. -->
+            <span class="meta fact-row"><span>{{ l.printing }}</span><span><span class="visually-hidden">, </span>{{ l.countText.text }}</span>@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" />}</span>
             @if (l.note; as note) {
               <span class="note" [class.warn]="note.warning">
                 @if (note.warning) {

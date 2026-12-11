@@ -35,14 +35,14 @@ describe('DeckStatsCompact (RJ 2026-12-01)', () => {
     const f = await render();
     const el = f.nativeElement as HTMLElement;
     expect(text(el.querySelector('h2'))).toBe('Deck stats');
-    expect(text(el.querySelector('.line'))).toBe('13 cards · Average might 2.2');
+    expect(text(el.querySelector('.line'))).toBe('13 cards, Average might 2.2');
     expect(el.querySelectorAll('.bars .col').length).toBe(9);
     expect(el.querySelectorAll('.stack .seg').length).toBe(5);
     // The drawn charts are hidden from screen readers; one sentence per chart stands in.
     expect(el.querySelector('.bars')!.getAttribute('aria-hidden')).toBe('true');
     expect(el.querySelector('.stack')!.getAttribute('aria-hidden')).toBe('true');
-    expect(text(el.querySelectorAll('.visually-hidden')[0])).toMatch(/^Energy: 0: 2, 1: 3/);
-    expect(text(el.querySelectorAll('.visually-hidden')[1])).toMatch(/^Domains: /);
+    expect(text(el.querySelectorAll(':not(app-meta-chip) > .visually-hidden')[0])).toMatch(/^Energy: 0: 2, 1: 3/);
+    expect(text(el.querySelectorAll(':not(app-meta-chip) > .visually-hidden')[1])).toMatch(/^Domains: /);
   });
 
   it('Expand emits once per click and says it opens a dialog', async () => {
@@ -64,7 +64,7 @@ describe('DeckStatsCompact (RJ 2026-12-01)', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.expand')).toBeNull();
     expect(el.querySelector('button')).toBeNull();
-    expect(text(el.querySelector('.line'))).toBe('13 cards · Average might 2.2');
+    expect(text(el.querySelector('.line'))).toBe('13 cards, Average might 2.2');
     expect(el.querySelectorAll('.bars .col').length).toBe(9);
   });
 

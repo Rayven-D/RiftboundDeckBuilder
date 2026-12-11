@@ -26,6 +26,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
+import { pageTitle } from '../../core/page-title';
 import {
   ZONE_ORDER,
   banStatus,
@@ -78,9 +79,10 @@ import { deckRulesOf, zoneTarget } from '../../shared/deck-detail/format-legalit
 import type { EditorResultView } from '../../shared/deck-editor/editor-result';
 import { EditorRow, RowMove } from '../../shared/deck-editor/editor-row';
 import { EditorSearch, EditorSearchContext } from '../../shared/deck-editor/editor-search';
-import { openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/editor-sheets';
+import { type EditorTray, openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/editor-sheets';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { PageNotices } from '../../shared/notice/page-notices';
 import {
@@ -141,7 +143,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [RouterLink, BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, GuestBanner, MatSelect, MatOption, DeckStatsSection],
+  imports: [RouterLink, BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -344,10 +346,12 @@ export class DeckEditor {
     retry: () => void this.retryCatalog(),
   };
 
-  /** Phone sheet tray: "Main Deck 37 / 40 · 52 cards" (the target from the format data only, DECK-117). */
-  protected readonly tray = computed(() => {
+  /** Phone sheet tray (DECK-112 v0.35): "Main Deck" with the chip "37 / 40" and "52 cards" muted at the right (the
+   *  target from the format data only, DECK-117). */
+  protected readonly tray = computed((): EditorTray => {
     const main = this.zoneRows().find((z) => z.zone === 'main');
-    return `${ZONE_LABEL.main} ${main?.count ?? 0}${main?.target ? ` / ${main.target}` : ''} · ${this.total()} cards`;
+    const n = main?.count ?? 0;
+    return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${this.total()} cards` };
   });
 
   constructor() {
@@ -367,7 +371,7 @@ export class DeckEditor {
       onCleanup(() => clearTimeout(t));
     });
     effect(() => {
-      if (this.phase() === 'ready') this.title.setTitle(`${this.isNew() ? 'New deck' : `Edit ${this.name()}`} · Rift Builder`);
+      if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? 'New deck' : `Edit ${this.name()}`));
     });
     // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
     // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.

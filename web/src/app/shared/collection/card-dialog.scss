@@ -291,6 +291,12 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* COLL-116 v0.40 (H-1212, B3): the printing on a muted second line under the place. */
+.where-printing {
+  display: block;
+  font-size: var(--font-size-xs);
+}
+
 .where-count {
   flex: none;
   min-width: 2ch;

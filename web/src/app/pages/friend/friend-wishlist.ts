@@ -24,6 +24,7 @@ import {
   type FriendView,
 } from '../../shared/friends/friend-view';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../../shared/storage/records';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
 import { entryName } from '../../shared/wishlist/wishlist-page-view';
@@ -122,14 +123,14 @@ export class FriendWishDialog {
  */
 @Component({
   selector: 'app-friend-wishlist',
-  imports: [WishlistTile, EmptyState, RouterLink, Icon],
+  imports: [WishlistTile, EmptyState, RouterLink, Icon, MetaChip],
   template: `
     @if (view().wishlist.length === 0) {
       <app-empty-state [message]="text.emptyWishlist(name())" />
     } @else if (!rows()) {
       <p class="muted" role="status">Loading card data…</p>
     } @else {
-      <p class="count-line" role="status">{{ countLine() }}</p>
+      <p class="count-line" role="status"><span class="chip-row">{{ countLine().text }}<app-meta-chip [text]="countLine().chip" /></span></p>
       <ul class="wish-grid">
         @for (r of rows(); track r.view.entry.id) {
           <li class="wish-cell">
@@ -239,7 +240,8 @@ export class FriendWishlist {
   protected readonly countLine = computed(() => {
     const rows = this.rows() ?? [];
     const copies = rows.reduce((s, r) => s + r.view.entry.want, 0);
-    return `${rows.length} ${rows.length === 1 ? 'card' : 'cards'} · ${copies} wanted`;
+    // H-1212 (idea B): "3 cards" with the chip "5 wanted".
+    return { text: `${rows.length} ${rows.length === 1 ? 'card' : 'cards'}`, chip: `${copies} wanted` };
   });
 
   protected open(row: FriendWishRow): void {

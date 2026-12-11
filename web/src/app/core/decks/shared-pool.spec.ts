@@ -129,14 +129,14 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
       expect(summarizeDeck(deck1, v, null, null).lockBadge).toBe('Locked');
     });
 
-    it('SHARE-040/042/043 Deck 2 sees 0 of 3 available, "Also in 1 other deck · 1 locked", and the breakdown', () => {
+    it('SHARE-040/042/043 Deck 2 sees 0 of 3 available, "Also in 1 other deck, 1 locked", and the breakdown', () => {
       const v = view(deck2, decks, locks, { [RAY]: 3 });
       const t = tile(v, 'main', 'hextech ray');
       expect(t).toMatchObject({
         allocated: 0,
         state: 'none',
         label: '0 of 3 available',
-        sharedLabel: 'Also in 1 other deck · 1 locked',
+        sharedLabel: 'Also in 1 other deck, 1 locked',
         ownedForDecks: 3,
         lockedByOthers: 3,
         available: 0,
@@ -200,12 +200,14 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
     expect(champ).toMatchObject({
       allocated: 1,
       state: 'full',
-      label: '1 of 1 available · 1 of 2 in this deck',
+      label: '1 of 1 available',
+      labelTotal: '1 of 2 in this deck',
     });
     expect(main).toMatchObject({
       allocated: 0,
       state: 'none',
-      label: '0 of 1 available · 1 of 2 in this deck',
+      label: '0 of 1 available',
+      labelTotal: '1 of 2 in this deck',
     });
     expect([
       champ.ownedForDecks,
@@ -251,7 +253,7 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
     });
   });
 
-  it('AC 8 (SHARE-001) Battlefield: 0 of 1 available, "· 1 locked", locked deck listed "needs 1 · holds 1"', () => {
+  it('AC 8 (SHARE-001) Battlefield: 0 of 1 available, ", 1 locked", locked deck listed "Needs 1", "Locked, holds 1"', () => {
     const locked = makeDeck('b1', 'Locked Field', { battlefields: [['Zaun Warrens', 1]] });
     const open = makeDeck('b2', 'Open Field', { battlefields: [['Zaun Warrens', 1]] });
     const t = tile(
@@ -261,7 +263,7 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
     );
     expect(t).toMatchObject({
       label: '0 of 1 available',
-      sharedLabel: 'Also in 1 other deck · 1 locked',
+      sharedLabel: 'Also in 1 other deck, 1 locked',
     });
     expect(t.otherUses).toEqual([use('b1', 'Locked Field', 1, true, 1, '2026-11-23T10:00:00Z')]);
   });

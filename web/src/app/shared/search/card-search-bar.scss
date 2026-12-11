@@ -234,7 +234,7 @@
   }
 
   .n {
-    font-variant-numeric: tabular-nums;
+    margin-left: var(--space-1);
   }
 
   @media (pointer: coarse) {

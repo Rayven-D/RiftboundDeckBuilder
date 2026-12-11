@@ -106,29 +106,30 @@
                 <!-- H-833 FRND-041: the owner's mark; hide is separate from the lock (FRND-044). -->
                 <app-hidden-badge />
               }
-              <span class="source">{{ d.tile.sourceLine
-              }}@if (source().pilot; as pilot) {
-                · {{ pilot }}
-              }@if (source().sourceUrl; as url) {
-                ·
+              <!-- OWN-003 / OWN-170 v0.42 (H-1212, idea B): separate items, no "·"; a tournament deck's dates sit on a
+                   muted second line under its title. -->
+              <span class="source">{{ d.tile.sourceTitle
+              }}@if (d.tile.sourceDates; as dates) {<span class="visually-hidden">, </span><span class="source-dates">{{ dates }}</span>}</span>
+              @if (source().pilot; as pilot) {
+                <span class="pilot">{{ pilot }}</span>
+              }
+              @if (source().sourceUrl; as url) {
                 <a class="source-link" [href]="url" target="_blank" rel="noopener noreferrer nofollow"
                   >Source<app-icon name="open_in_new" /><span class="visually-hidden"> (opens in a new tab)</span></a
                 >
-              }</span
-              >@if (d.tile.edited) {
+              }
+              @if (d.tile.edited) {
                 <!-- OWN-124: right after the source line. -->
                 <span class="edited-chip"><app-icon name="edit" /><span aria-hidden="true">Edited</span><span class="visually-hidden">Edited after adding from the tournament</span></span>
               }
               <!-- H-662: no lock badge here; the title-row icon shows the lock state. OWN-155 (H-780): a 2v2 deck shows
                    no verdict and no Rule check for now. -->
               @if (d.tile.legalityShown) {
-                <span class="sep" aria-hidden="true">·</span>
                 <span class="legality" [class]="'legality legality--' + d.tile.legalityVerdict">
                   <app-icon [name]="d.tile.legalityVerdict === 'legal' ? 'check_circle' : d.tile.legalityVerdict === 'illegal' ? 'block' : 'help'" />{{
                     d.tile.legalityLabel
                   }}
                 </span>
-                <span class="sep" aria-hidden="true">·</span>
                 <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
               }
             </p>
@@ -158,9 +159,10 @@
                 <span class="meter" aria-hidden="true"></span>
               }
               <p class="summary">
-                <span class="copies">{{ h.copies
+                <!-- OWN-010 (f) / OWN-170 (c): the percentage is a chip, aria-hidden; the hidden ", 51 percent" speaks it. -->
+                <span class="copies chip-row">{{ h.copies
                 }}@if (h.percent !== null) {
-                  <span aria-hidden="true"> · {{ h.percent }}%</span><span class="visually-hidden">, {{ h.percent }} percent</span>
+                  <app-meta-chip [text]="h.percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden">, {{ h.percent }} percent</span>
                 }</span>
                 @if (h.cards) {
                   <span class="cards">{{ h.cards }}</span>
@@ -268,8 +270,8 @@
         <div class="sections">
           @for (s of v.sections; track s.zone; let si = $index) {
             <section class="zone" [id]="'section-' + s.zone" [attr.aria-labelledby]="'zone-' + s.zone">
-              <h2 class="zone-title" [id]="'zone-' + s.zone" tabindex="-1">
-                {{ zoneLabel[s.zone] }} <span class="muted">{{ sectionCounts(s) }}</span>
+              <h2 class="zone-title chip-row" [id]="'zone-' + s.zone" tabindex="-1">
+                {{ zoneLabel[s.zone] }}@for (c of sectionCounts(s); track $index) {<app-meta-chip [text]="c" />}
               </h2>
               @if (s.cards.length === 0) {
                 <p class="empty-zone">{{ text.emptyZone }}</p>

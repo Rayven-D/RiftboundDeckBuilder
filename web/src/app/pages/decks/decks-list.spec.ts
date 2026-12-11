@@ -324,7 +324,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     const imported = { ...makeDeck(id(6), 'Imported deck', { main: [['Gust', 1]] }), updatedAt: '2026-11-19T12:00:00Z' };
     const { el, harness } = await setup({ decks: [t, imported], bans: BANS });
     const tile = tileOf(el, t.name);
-    expect(text(tile.querySelector('.source'))).toBe('1st, Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026');
+    expect(text(tile.querySelector('.source'))).toBe('1st, Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026');
     expect(text(tile.querySelector('.pilot'))).toBe('ASC Evansrhim');
     // No SPEC-002 data loaded in this setup: OWN-004 "Not fully checked" (never a legal colour or icon).
     expect(text(tile.querySelector('.legality'))).toBe('Not fully checked');

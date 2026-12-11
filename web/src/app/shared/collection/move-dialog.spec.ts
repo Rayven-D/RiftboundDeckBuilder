@@ -25,7 +25,7 @@ const DATA: MoveDialogData = {
   ],
   from: null,
   copyKey: 'p-ion',
-  printingLabel: () => 'Ion Arc · OGN-012',
+  printingLabel: () => 'Ion Arc (OGN-012)',
   destinations: () => [
     { key: 'none', place: { kind: 'none' }, icon: 'inbox', name: 'Card Inbox', note: null, disabled: null, cap: null },
   ],
@@ -51,7 +51,7 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
   });
 
-  it('OWN-159 / SPEC-005 AC 83: "From" is a Material select (no native select), labelled From, options "<place> · n copies"', async () => {
+  it('OWN-159 / SPEC-005 AC 83: "From" is a Material select (no native select), labelled From, options "<place>" with "n copies" on the right', async () => {
     dialog.open(MoveDialog, dialogConfig('medium', { data: DATA }));
     TestBed.tick();
     await new Promise((r) => setTimeout(r, 0));
@@ -61,16 +61,16 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     const from = c.querySelector<HTMLElement>('mat-select[aria-labelledby~="move-from-label"]')!;
     expect(from).not.toBeNull();
     expect(text(c.querySelector('#move-from-label'))).toBe('From');
-    expect(text(from)).toBe('Card Inbox · 1 copy');
+    expect(text(from)).toBe('Card Inbox, 1 copy');
     from.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
     TestBed.tick();
     await new Promise((r) => setTimeout(r, 0));
     TestBed.tick();
     const options = Array.from(document.querySelectorAll('mat-option')).map(text);
-    expect(options).toEqual(['Card Inbox · 1 copy', 'Binder · 2 copies']);
+    expect(options).toEqual(['Card Inbox, 1 copy', 'Binder, 2 copies']);
     (document.querySelectorAll<HTMLElement>('mat-option')[1]).click();
     TestBed.tick();
-    expect(text(from)).toBe('Binder · 2 copies');
+    expect(text(from)).toBe('Binder, 2 copies');
     // The stepper's maximum follows the new From count.
     expect(text(c.querySelector('.of'))).toBe('of 2');
   });

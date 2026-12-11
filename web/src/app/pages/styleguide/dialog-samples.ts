@@ -15,7 +15,7 @@ interface ShellSampleData {
   selector: 'app-styleguide-shell-sample',
   imports: [DialogShell, MatButton, MatDialogClose],
   template: `
-    <app-dialog-shell [title]="'Dialog shell · ' + data.size" [closeButton]="data.close">
+    <app-dialog-shell [title]="'Dialog shell (' + data.size + ')'" [closeButton]="data.close">
       <p>The shared frame: Material's title, content and actions, with one set of rules for every dialog.</p>
       <p class="note">This one is {{ width }} wide{{ data.close ? ', with the ✕ (it has no Cancel or Close)' : '' }}.</p>
       <ng-container dialogActions>

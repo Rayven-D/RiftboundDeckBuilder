@@ -74,7 +74,7 @@ describe('SPEC-005 OWN-133 tooltip text (AC 55)', () => {
     const s = stats();
     expect(barHeading(bar(s, '5'))).toBe('Energy 5: 0 cards');
     expect(barHeading(bar(s, '8+'))).toBe('Energy 8+: 1 card');
-    expect(segmentLine(bar(s, '8+').segments[0], 1)).toBe("Chaos: 1 of 1 (100%) · Outside this deck's domains");
+    expect(segmentLine(bar(s, '8+').segments[0], 1)).toBe("Chaos: 1 of 1 (100%), outside this deck's domains");
   });
 });
 
@@ -135,7 +135,7 @@ describe('SPEC-005 OWN-137 states and OWN-138 one computation (AC 58)', () => {
     const s = computeDeckStats({ legend: deck.legend, champion: null, main: [] }, cat.cards);
     expect(s.counted).toBe(0);
     expect(s.averageMight).toBeNull();
-    expect(statsSummary(s)).toBe('No Main Deck cards yet.');
+    expect(statsSummary(s)).toEqual({ text: 'No Main Deck cards yet.', chip: null });
   });
 
   it('OWN-137 (c) 3 counted cards not in the card data are in no figure', () => {
@@ -158,8 +158,8 @@ describe('SPEC-005 OWN-137 states and OWN-138 one computation (AC 58)', () => {
 
   it('OWN-138 (a) reads only the zones and the catalog; the summary line', () => {
     expect(computeDeckStats({ legend: deck.legend, champion: deck.champion, main: deck.main }, cat.cards)).toEqual(stats());
-    expect(statsSummary(stats())).toBe('13 cards · Average might 2.2');
-    expect(statsSummary(null)).toBe("Stats need the card data, which isn't loaded.");
+    expect(statsSummary(stats())).toEqual({ text: '13 cards', chip: 'Average might 2.2' }); // OWN-170: the average is a chip
+    expect(statsSummary(null)).toEqual({ text: "Stats need the card data, which isn't loaded.", chip: null });
   });
 
   it('DECK-145 / SPEC-006 AC 60 adding one Gust: Energy 1 = 4 (Fury 4 of 4), Fury 6 cards, average 28 / 14 = 2.0', () => {

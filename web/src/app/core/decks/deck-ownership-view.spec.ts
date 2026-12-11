@@ -77,12 +77,14 @@ describe('SPEC-005 computeDeckOwnership', () => {
     expect(main).toMatchObject({
       allocated: 2,
       state: 'full',
-      label: '2 of 2 available · 2 of 3 in this deck',
+      label: '2 of 2 available',
+      labelTotal: '2 of 3 in this deck',
     });
     expect(side).toMatchObject({
       allocated: 0,
       state: 'none',
-      label: '0 of 1 available · 2 of 3 in this deck',
+      label: '0 of 1 available',
+      labelTotal: '2 of 3 in this deck',
     });
     expect(main.allocationByZone).toEqual({
       main: { allocated: 2, required: 2 },
@@ -224,7 +226,7 @@ describe('SPEC-005 computeDeckOwnership', () => {
     const va = computeDeckOwnership(a, { status: 'ok', input, shared }, catalog, null, TODAY);
     expect(vb.sections[2].cards[0]).toMatchObject({
       label: '0 of 3 available',
-      sharedLabel: 'Also in 1 other deck · 1 locked',
+      sharedLabel: 'Also in 1 other deck, 1 locked',
     });
     expect(vb.missing).toEqual([
       { zone: 'main', cardKey: 'hextech ray', name: 'Hextech Ray', missing: 3 },
@@ -324,10 +326,10 @@ describe('SPEC-005 summarizeDeck', () => {
       addedAt: '2026-11-20T00:00:00Z',
     };
     expect(sourceLine({ ...deck, source: t })).toBe(
-      '1st, Riftbound Regional Championship: Europe · Nov 6, 2026 – Nov 8, 2026',
+      '1st, Riftbound Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026',
     );
     expect(sourceLine({ ...deck, source: { ...t, eventEndDate: '2026-11-06' } })).toBe(
-      '1st, Riftbound Regional Championship: Europe · Nov 6, 2026',
+      '1st, Riftbound Regional Championship: Europe, Nov 6, 2026',
     );
     expect(
       sourceLine({ ...deck, source: { kind: 'user', text: null, url: 'https://x.test' } }),

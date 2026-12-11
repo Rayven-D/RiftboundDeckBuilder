@@ -32,8 +32,8 @@ export const TRADE_TEXT = {
   counterLede: (f: string) => `Change what you send or what you get, then send it back to ${f}.`,
   sending: 'Sending',
   receiving: 'Receiving',
-  /** TRADE-016: "Sending · 3 cards". */
-  headingCount: (n: number) => ` · ${cards(n)}`,
+  /** TRADE-016 v0.1.19 (H-1212): "Sending" with the chip "3 cards". */
+  headingCount: (n: number) => cards(n),
   iSendNothing: 'I send nothing',
   /** TRADE-014 (RJ-approved wording, brief §11.10). */
   theySendNothing: (f: string) => `${f} sends nothing (a gift)`,
@@ -87,7 +87,9 @@ export const TRADE_TEXT = {
   tradeFrom: (f: string) => `Trade from ${f}`,
   tradeWith: (f: string) => `Trade with ${f}`,
   newTrade: 'New trade',
-  roundN: (n: number) => `Counter-offer · round ${n}`,
+  /** TRADE-018 v0.1.19: plain text (the tab title), "Counter-offer, round 2"; on the page "Counter-offer" [Round 2]. */
+  roundN: (n: number) => `Counter-offer, round ${n}`,
+  roundChip: (n: number) => `Round ${n}`,
   waitingForYou: 'Waiting for you',
   waitingFor: (f: string) => `Waiting for ${f}`,
   decline: 'Decline',
@@ -266,21 +268,37 @@ export function clampLines(lines: readonly TradeLine[], max: (l: TradeLine) => n
 const kindOf = (proposerEmpty: EmptySide): 'gift' | 'one-sided' | null =>
   proposerEmpty === 'receiving' ? 'gift' : proposerEmpty === 'sending' ? 'one-sided' : null;
 
-/** TRADE-016: the action bar's totals, "You give a · You get b", plus "(one-sided)" / "(gift)". */
-export function draftTotals(d: TradeDraft): string {
+/**
+ * TRADE-016 / TRADE-111 v0.1.19 (H-1212, idea B): a give / get summary as separate items ("You give 2", "You get 1")
+ * and an optional chip, "Gift" or "One-sided" (TRADE-014a). `text` is the plain-text form (B6), "You give 2, you get 1
+ * (gift)".
+ */
+export interface TradeSummary {
+  readonly items: readonly string[];
+  readonly chip: string | null;
+  readonly text: string;
+}
+
+const KIND_CHIP = { gift: 'Gift', 'one-sided': 'One-sided' } as const;
+
+function tradeSummary(items: readonly string[], kind: 'gift' | 'one-sided' | null): TradeSummary {
+  const plain = items.map((s, i) => (i === 0 ? s : s.charAt(0).toLowerCase() + s.slice(1))).join(', ');
+  return { items, chip: kind ? KIND_CHIP[kind] : null, text: kind ? `${plain} (${kind})` : plain };
+}
+
+/** TRADE-016: the action bar's totals, "You give a" and "You get b", plus the chip "One-sided" / "Gift". */
+export function draftTotals(d: TradeDraft): TradeSummary {
   const o = draftOffer(d);
-  const kind = kindOf(o.emptySide);
-  return `You give ${copiesOf(o.sending)} · You get ${copiesOf(o.receiving)}${kind ? ` (${kind})` : ''}`;
+  return tradeSummary([`You give ${copiesOf(o.sending)}`, `You get ${copiesOf(o.receiving)}`], kindOf(o.emptySide));
 }
 
 /**
- * H-912 (TRADE-016's totals on the trade page's bar): "You give a · You get b" from the viewer's side, with "(gift)" /
- * "(one-sided)" as on the trade screen; the status stays in the meta line under the title.
+ * H-912 (TRADE-016's totals on the trade page's bar): "You give a" and "You get b" from the viewer's side, with the
+ * "Gift" / "One-sided" chip as on the trade screen; the status stays in the meta line under the title.
  */
-export function tradeTotals(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): string {
+export function tradeTotals(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): TradeSummary {
   const v = viewerSides(trade, me);
-  const kind = kindOf(trade.emptySide);
-  return `You give ${copiesOf(v.give)} · You get ${copiesOf(v.get)}${kind ? ` (${kind})` : ''}`;
+  return tradeSummary([`You give ${copiesOf(v.give)}`, `You get ${copiesOf(v.get)}`], kindOf(trade.emptySide));
 }
 
 /** The "changed" / "new" tag of a counter's line against the offer it answers (TRADE-019; text, not colour). */
@@ -390,15 +408,24 @@ export function friendCounts(view: FriendView | null, cardKey: string, copyKey: 
   return { owned, locked, available: Math.max(0, owned - locked) };
 }
 
-/** TRADE-011: "`<a>` of `<o>` can be sent" plus " · `<l>` in locked decks". */
-export function myCountText(c: PickCounts): string {
-  return `${c.available} of ${c.owned} can be sent${c.locked >= 1 ? ` · ${c.locked} in locked decks` : ''}`;
+/** TRADE-011 / TRADE-012 v0.1.19 (H-1212): a picker count, the text and the optional "in locked decks" chip. */
+export interface CountParts {
+  readonly text: string;
+  readonly chip: string | null;
 }
 
-/** TRADE-012: "`<friend>` can send `<v>`" plus " · `<l>` in locked decks". */
-export function friendCountText(c: PickCounts, friend: string): string {
-  return `${friend} can send ${c.available}${c.locked >= 1 ? ` · ${c.locked} in locked decks` : ''}`;
+/** TRADE-011: "`<a>` of `<o>` can be sent", plus the chip "`<l>` in locked decks". */
+export function myCountText(c: PickCounts): CountParts {
+  return { text: `${c.available} of ${c.owned} can be sent`, chip: c.locked >= 1 ? `${c.locked} in locked decks` : null };
 }
+
+/** TRADE-012: "`<friend>` can send `<v>`", plus the chip "`<l>` in locked decks". */
+export function friendCountText(c: PickCounts, friend: string): CountParts {
+  return { text: `${friend} can send ${c.available}`, chip: c.locked >= 1 ? `${c.locked} in locked decks` : null };
+}
+
+/** A picker count as plain text (B6): "4 of 5 can be sent, 1 in locked decks". */
+export const countPartsText = (c: CountParts): string => (c.chip ? `${c.text}, ${c.chip}` : c.text);
 
 /** TRADE-011 / TRADE-012: why Add is `aria-disabled` (null when it works). */
 export function pickBlocked(c: PickCounts, side: Side, friend: string): string | null {
@@ -567,19 +594,24 @@ export function oneSidedSentence(place: OneSidedPlace, proposerEmpty: EmptySide,
   return null;
 }
 
-/** TRADE-111 / TRADE-014a: a Trades row's summary from the viewer's side. */
-export function rowSummary(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): string {
+/** TRADE-111 / TRADE-014a v0.1.19: a Trades row's summary from the viewer's side, as items plus a kind chip. */
+export function rowSummary(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): TradeSummary {
   const v = viewerSides(trade, me);
   const a = copiesOf(v.give);
   const b = copiesOf(v.get);
   const kind = kindOf(trade.emptySide);
-  if (kind) return a > 0 ? `You give ${a} · You get 0 (${kind})` : `You get ${b} · You give 0 (${kind})`;
-  return `You get ${b} · You give ${a}`;
+  if (kind) return tradeSummary(a > 0 ? [`You give ${a}`, 'You get 0'] : [`You get ${b}`, 'You give 0'], kind);
+  return tradeSummary([`You get ${b}`, `You give ${a}`], null);
 }
 
-/** TRADE-018: "New trade" (round 1) or "Counter-offer · round n"; the Trades row says just "Counter-offer" (TRADE-111). */
+/** TRADE-018: "New trade" (round 1) or "Counter-offer, round n" (plain text); the Trades row says just "Counter-offer"
+ *  (TRADE-111). On the trade page the round is a chip (`roundParts`). */
 export const roundText = (revision: number, short = false): string =>
   revision <= 1 ? TRADE_TEXT.newTrade : short ? 'Counter-offer' : TRADE_TEXT.roundN(revision);
+
+/** TRADE-018 v0.1.19 (H-1212): "New trade", or "Counter-offer" with the chip "Round n". */
+export const roundParts = (revision: number): { text: string; chip: string | null } =>
+  revision <= 1 ? { text: TRADE_TEXT.newTrade, chip: null } : { text: 'Counter-offer', chip: TRADE_TEXT.roundChip(revision) };
 
 /** TRADE-018: the trade page's title from the viewer's side. */
 export const tradeTitle = (trade: Pick<TradeRow, 'proposer'>, me: string, f: string): string =>
@@ -620,6 +652,9 @@ export function acceptBody(trade: Pick<TradeRow, 'proposer' | 'sending' | 'recei
 
 /** One round of TRADE-112's History list. */
 export interface HistoryRound {
+  /** TRADE-112 v0.1.19: the chip "Round n", before the label. */
+  round: string;
+  /** "Ana proposed", "You countered", "Cancelled (account deleted)". */
   label: string;
   at: number;
   /** null: compacted ("Offer details not kept") or not an offer. */
@@ -638,9 +673,12 @@ export function historyRounds(trade: Pick<TradeRow, 'history'>, me: string, f: s
     const name = you ? 'You' : h.by === 'system' ? '' : h.by === 'deleted' ? TRADE_TEXT.deletedAccount : f;
     const offer = h.action === 'proposed' || h.action === 'countered';
     const why = h.reason === 'unfriended' ? " (you're no longer friends)" : h.reason === 'accountDeleted' ? ' (account deleted)' : '';
-    const label = name ? `Round ${h.revision} · ${name} ${h.action}${why}` : `Round ${h.revision} · ${h.action}${why}`;
+    // TRADE-112 v0.1.19 (H-1212): the chip "Round n" first, then "Ana proposed (why)".
+    const round = `Round ${h.revision}`;
+    const label = name ? `${name} ${h.action}${why}` : `${h.action.charAt(0).toUpperCase()}${h.action.slice(1)}${why}`;
     const kept = offer && (h.sending !== undefined || h.receiving !== undefined);
     return {
+      round,
       label,
       at: typeof h.at === 'number' ? h.at : 0,
       sends: kept ? (h.sending ?? []) : null,

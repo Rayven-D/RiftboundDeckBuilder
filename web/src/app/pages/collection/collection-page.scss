@@ -197,6 +197,19 @@ cdk-virtual-scroll-viewport {
   .key {
     font-family: var(--font-mono);
   }
+
+  .unresolved-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-width: 28rem;
+  }
+
+  .qty {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 }
 
 .visually-hidden {
@@ -322,13 +335,7 @@ cdk-virtual-scroll-viewport {
 }
 
 .deck-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-
-  app-icon {
-    font-size: 16px;
-  }
+  align-self: center;
 }
 
 .tag-line {

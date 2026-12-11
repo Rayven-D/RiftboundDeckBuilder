@@ -347,7 +347,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(typeof after.cardsEditedAt).toBe('string');
     expect(JSON.stringify(after.source)).toBe(JSON.stringify(TOURNAMENT));
     // Deck detail header: the chip right after the source line (OWN-156 (b): on the one meta line)
-    const chip = q(h, '.meta-line .source + .edited-chip')!;
+    const chip = q(h, '.meta-line .edited-chip')!;
     expect(text(chip.querySelector('span[aria-hidden="true"]'))).toBe('Edited');
     expect(text(chip.querySelector('.visually-hidden'))).toBe('Edited after adding from the tournament');
     // the deck tile on Decks; an imported deck edited the same way shows no chip
@@ -433,7 +433,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(q(p, 'button.edit-cards--wide')).not.toBeNull();
   });
 
-  it('SPEC-006 AC 50 (DECK-125) / SPEC-005 AC 50 (OWN-125): full-colour results with "Own 3 · 2 in deck · 2 free" and "Not owned"; Gust darkened on Deck detail after Save', async () => {
+  it('SPEC-006 AC 50 (DECK-125) / SPEC-005 AC 50 (OWN-125): full-colour results with "Own 3" with the chips "2 in deck" and "2 free" and "Not owned"; Gust darkened on Deck detail after Save', async () => {
     const deck = kennen1({ main: [{ cardKey: 'lightning rush', name: 'Lightning Rush', qty: 2 }] });
     const other = makeDeck(OTHER, 'Other', { main: [['Lightning Rush', 1]] });
     const h = await setup(EDIT, {
@@ -442,7 +442,8 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
       locks: [nameLock(OTHER, 'lightning rush')],
     });
     const lr = result(h, 'lightning rush');
-    expect(text(lr.querySelector('.own'))).toMatch(/^Own 3 · 2 in deck · 2 free/);
+    expect(text(lr.querySelector('.own'))).toMatch(/^Own 3/);
+    expect(Array.from(lr.querySelectorAll('.own app-meta-chip')).map(text)).toEqual(['2 in deck', '2 free']);
     expect(text(lr.querySelector('.badge'))).toBe('×2');
     expect(lr.querySelector('app-card-art .art')!.className).toContain('art--full');
     const gust = result(h, 'gust');
@@ -498,7 +499,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     const h = await setup(EDIT);
     const headings = qa(h, 'h2.zone-heading').map(text);
     // H-720 (DECK-117): targets only from the format data; Main Deck counts the Chosen Champion (LEGAL-003).
-    expect(headings).toEqual(['Legend · 1', 'Chosen Champion · 0', 'Main Deck · 3 / 40', 'Battlefields · 0 / 3', 'Runes · 0 / 12', 'Sideboard · 0 / 10']);
+    expect(headings).toEqual(['Legend, 1', 'Chosen Champion, 0', 'Main Deck, 3 / 40', 'Battlefields, 0 / 3', 'Runes, 0 / 12', 'Sideboard, 0 / 10']);
     expect(rowNames(h, 'legend')).toEqual(['Kennen, Heart of the Tempest']);
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush']);
     expect(text(row(h, 'main', 'lightning rush').querySelector('.qty'))).toBe('3');
@@ -550,7 +551,7 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
     const legality = q(h, '.deck-panel .legality-block')!;
     expect(legality.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(q(h, 'app-deck-stats .disclosure')!.getAttribute('aria-expanded')).toBe('false');
-    expect(text(q(h, 'app-deck-stats .summary'))).toBe('13 cards · Average might 2.2');
+    expect(text(q(h, 'app-deck-stats .summary'))).toBe('13 cards, Average might 2.2');
     expect(q(h, 'app-deck-stats .chart')).toBeNull();
   });
 

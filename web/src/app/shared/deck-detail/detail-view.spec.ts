@@ -5,7 +5,7 @@ import { deckSource } from '../import/deck-import';
 import { cardFacts } from '../card-facts/card-facts';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_OWNED, detailDeck, detailView } from './detail-fixtures';
 import {
-  allocationLine,
+  allocationLines,
   applyRename,
   banText,
   breakdownLines,
@@ -35,6 +35,7 @@ import {
   parseViewMode,
   printingRowLabel,
   printingRowText,
+  printingRowTags,
   sectionCounts,
   sourceParts,
 } from './detail-view';
@@ -143,29 +144,29 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
     it('OWN-011 / AC 8: six sections in Riot order with counts; Runes like any section (AC 17)', () => {
       expect(view.sections.map((s) => s.zone)).toEqual(['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard']);
       expect(view.sections.map((s) => sectionCounts(s, view))).toEqual([
-        '· 1 card · 1 available',
-        '· 1 card · 0 available',
-        '· 6 cards · 4 available',
-        '· 1 card · 0 available',
-        '· 12 cards · 6 available',
-        '· 2 cards · 1 available',
+        ['1 card', '1 available'],
+        ['1 card', '0 available'],
+        ['6 cards', '4 available'],
+        ['1 card', '0 available'],
+        ['12 cards', '6 available'],
+        ['2 cards', '1 available'],
       ]);
     });
 
     it('OWN-011: "… locked in" in a locked deck; only the card count while ownership is unavailable', () => {
       const locked = detailView(deck, { owned: DETAIL_ALL_OWNED }, { locks: lock(deck.id) });
-      expect(sectionCounts(locked.sections[4], locked)).toBe('· 12 cards · 12 locked in');
+      expect(sectionCounts(locked.sections[4], locked)).toEqual(['12 cards', '12 locked in']);
       const v = computeDeckOwnership(deck, { status: 'unavailable', locks: [] }, DETAIL_CATALOG, null, '2026-11-25');
-      expect(sectionCounts(v.sections[2], v)).toBe('· 6 cards');
+      expect(sectionCounts(v.sections[2], v)).toEqual(['6 cards']);
     });
 
-    it('H-466 (3): an empty section reads "· 0 cards" with no "· 0 available" (also in a locked deck)', () => {
+    it('H-466 (3): an empty section has the one chip "0 cards" and no "0 available" chip (also in a locked deck)', () => {
       const noLegend = { ...deck, legend: null };
       const v = detailView(noLegend);
-      expect(sectionCounts(v.sections[0], v)).toBe('· 0 cards');
-      expect(sectionCounts(v.sections[1], v)).toBe('· 1 card · 0 available');
+      expect(sectionCounts(v.sections[0], v)).toEqual(['0 cards']);
+      expect(sectionCounts(v.sections[1], v)).toEqual(['1 card', '0 available']);
       const locked = detailView(noLegend, { owned: DETAIL_ALL_OWNED }, { locks: lock(deck.id) });
-      expect(sectionCounts(locked.sections[0], locked)).toBe('· 0 cards');
+      expect(sectionCounts(locked.sections[0], locked)).toEqual(['0 cards']);
     });
 
     it('H-482 / OWN-110 v0.11 / AC 34: empty Legend and Champion slots read "Legend 0" / "Champion 0"; other zones always count, 0 included', () => {
@@ -195,15 +196,15 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(neighbourId(view, 'sideboard:the empyrean', 1)).toBeNull();
     });
 
-    it('OWN-033 v0.9 / AC 4: a split card label has a count part and a deck-total part; OWN-042 per-zone allocation', () => {
+    it('OWN-033 v0.42 / OWN-042 / AC 4: a split card label has a count line and a deck-total line (separate fields); per-zone lines', () => {
       const main = card('main', 'the empyrean');
       const side = card('sideboard', 'the empyrean');
-      expect(main.label).toBe('2 of 2 available · 2 of 3 in this deck');
-      expect(labelParts(main.label)).toEqual({ count: '2 of 2 available', total: '2 of 3 in this deck' });
-      expect(labelParts(side.label)).toEqual({ count: '0 of 1 available', total: '2 of 3 in this deck' });
-      expect(allocationLine(main)).toBe('Main Deck 2 of 2 · Sideboard 0 of 1');
-      expect(labelParts('1 of 3 available')).toEqual({ count: '1 of 3 available', total: null });
-      expect(allocationLine(card('main', 'lightning rush'))).toBeNull();
+      expect([main.label, main.labelTotal]).toEqual(['2 of 2 available', '2 of 3 in this deck']);
+      expect(labelParts(main)).toEqual({ count: '2 of 2 available', total: '2 of 3 in this deck' });
+      expect(labelParts(side)).toEqual({ count: '0 of 1 available', total: '2 of 3 in this deck' });
+      expect(allocationLines(main)).toEqual(['Main Deck 2 of 2', 'Sideboard 0 of 1']);
+      expect(labelParts({ label: '1 of 3 available' })).toEqual({ count: '1 of 3 available', total: null });
+      expect(allocationLines(card('main', 'lightning rush'))).toEqual([]);
     });
 
     it('OWN-033 / AC 17: accessible names, e.g. "Chaos Rune, Runes, 6 of 9 available"', () => {
@@ -266,7 +267,8 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       const v = computeDeckOwnership(d, { status: 'ok', input, shared }, cat, null, '2026-11-25');
       const lr = v.sections[2].cards[0];
       expect(lr.printingsOwned.map(printingRowText)).toEqual(['OGN-001 ×2']);
-      expect(lr.excludedPrintings.map(printingRowText)).toEqual(['OGN-002 Foil ×1 · Collector']);
+      expect(lr.excludedPrintings.map(printingRowText)).toEqual(['OGN-002 Foil ×1']);
+      expect(lr.excludedPrintings.map(printingRowTags)).toEqual([['Collector']]); // OWN-170: tags are chips
       expect(printingRowLabel(lr.printingsOwned[0])).toBe('Show in Collection: OGN-001, 2 copies');
       expect(breakdownLines(lr)).toEqual([
         'Owned for decks: 2 (1 more excluded from decks)',
@@ -294,12 +296,12 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(printingRowText({ ...base, kind: 'missing-printing', printingCode: 'OGN-005', count: 1 })).toBe('Printing no longer found (OGN-005) ×1');
     });
 
-    it('SHARE-043: other-deck rows read "<name> · needs n · Locked, holds h" / "· Not locked"', () => {
-      expect(otherUseText({ deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' })).toBe('Jinx Aggro · needs 2 · Locked, holds 2');
-      expect(otherUseText({ deckId: 'b', deckName: 'Draven Midrange', need: 3, locked: false, hold: 0, lockedAt: null })).toBe('Draven Midrange · needs 3 · Not locked');
+    it('SHARE-043: other-deck rows read "<name>, needs n, locked, holds h" / ", not locked" as plain text (the panel stacks the parts)', () => {
+      expect(otherUseText({ deckId: 'a', deckName: 'Jinx Aggro', need: 2, locked: true, hold: 2, lockedAt: 'x' })).toBe('Jinx Aggro, needs 2, locked, holds 2');
+      expect(otherUseText({ deckId: 'b', deckName: 'Draven Midrange', need: 3, locked: false, hold: 0, lockedAt: null })).toBe('Draven Midrange, needs 3, not locked');
     });
 
-    it('H-713 SPEC-005 AC 51 / OWN-126: "2 owned but not available" with "Jinx Aggro · holds 2"; unlocked decks are not listed', () => {
+    it('H-713 SPEC-005 AC 51 / OWN-126: "2 owned but not available" with "Jinx Aggro" and "Holds 2"; unlocked decks are not listed', () => {
       const card = {
         lockedByOthers: 2,
         ownedExcluded: 0,
@@ -308,7 +310,7 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
           { deckId: 'b', deckName: 'Kennen Tempo', need: 1, locked: false, hold: 0, lockedAt: null },
         ],
       } as unknown as Parameters<typeof notAvailableView>[0];
-      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', text: 'Jinx Aggro · holds 2', locked: true }], excluded: null });
+      expect(notAvailableView(card)).toEqual({ heading: '2 owned but not available', rows: [{ deckId: 'a', name: 'Jinx Aggro', attr: 'Holds 2', locked: true }], excluded: null });
     });
 
     it('H-713 AC 51 / OWN-126: hidden when nothing is locked and nothing excluded; excluded copies are their own line', () => {
@@ -433,7 +435,7 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
 describe('OWN-158 compact phone tile text (R-03, H-789)', () => {
   it('OWN-158 (b) / SPEC-005 AC 82: the short count is the label without its last words; the full label stays for the name', () => {
     expect(shortCount('2 of 3 available')).toBe('2 of 3');
-    expect(shortCount('1 of 1 locked in · 2 of 3 in this deck')).toBe('1 of 1');
+    expect(shortCount('1 of 1 locked in')).toBe('1 of 1');
     expect(shortCount('1,200 of 1,500 available')).toBe('1,200 of 1,500');
     expect(shortCount('Ownership unavailable')).toBe('Ownership unavailable');
   });

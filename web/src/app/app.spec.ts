@@ -425,3 +425,25 @@ describe('App skip link', () => {
     expect(document.activeElement).toBe(el.querySelector('main'));
   });
 });
+
+describe('SPEC-005 OWN-170 (a) breadcrumbs read the piped title (H-1212)', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [App], providers: [provideRouter(routes), NO_FIREBASE] }).compileComponents();
+  });
+
+  it('OWN-170 (a): a deck page titled "Kennen Tempo | Rift Builder" reads "Home › Decks › Kennen Tempo"', async () => {
+    const fixture = TestBed.createComponent(App);
+    const el = fixture.nativeElement as HTMLElement;
+    await TestBed.inject(Router).navigateByUrl('/decks/some-deck');
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      await fixture.whenStable();
+    }
+    document.title = 'Kennen Tempo | Rift Builder';
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const crumbs = Array.from(el.querySelectorAll('nav.breadcrumbs li')).map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(crumbs).toEqual(['Home', 'Decks', 'Kennen Tempo']);
+    expect(el.querySelector('nav.breadcrumbs')!.textContent).not.toMatch(/[·|]/);
+  });
+});

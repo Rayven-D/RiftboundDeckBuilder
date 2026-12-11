@@ -333,13 +333,14 @@ export function savedRecord(
 // ---------------------------------------------------------------- results (DECK-125)
 
 /**
- * DECK-125 / COPY-077 ownership text: "Own N · M in deck", plus " · F free" when the copies available to this deck
- * differ from N; "Not owned" when N = 0.
+ * DECK-125 v0.36 / COPY-077 ownership text, as parts (H-1212, idea B): ["Own N", "M in deck"], plus "F free" when the
+ * copies available to this deck differ from N; ["Not owned"] when N = 0. The first part is plain text, the others
+ * are chips ("Own 3" [2 in deck] [1 free]).
  */
-export function ownershipText(owned: number, inDeck: number, free: number): string {
-  if (owned <= 0) return EDITOR_TEXT.notOwned;
-  const base = `Own ${owned} · ${inDeck} in deck`;
-  return free === owned ? base : `${base} · ${free} free`;
+export function ownershipText(owned: number, inDeck: number, free: number): readonly string[] {
+  if (owned <= 0) return [EDITOR_TEXT.notOwned];
+  const base = [`Own ${owned}`, `${inDeck} in deck`];
+  return free === owned ? base : [...base, `${free} free`];
 }
 
 /**

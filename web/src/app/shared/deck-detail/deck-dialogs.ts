@@ -262,7 +262,8 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
         <h3>{{ words.banned }}</h3>
         <ul>
           @for (b of data.banned; track $index) {
-            <li>{{ b.text }} <span class="muted">· {{ b.zone }}</span></li>
+            <!-- OWN-170 B3 (H-1212): the card left, its zone muted at the right. -->
+            <li><span class="attr-row"><span>{{ b.text }}</span><span class="muted"><span class="visually-hidden">, </span>{{ b.zone }}</span></span></li>
           }
         </ul>
       }
@@ -292,6 +293,14 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
     }
     .muted {
       color: var(--color-text-muted);
+    }
+    .attr-row {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .attr-row > .muted {
+      white-space: nowrap;
     }
   `,
 })

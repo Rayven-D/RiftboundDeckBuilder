@@ -74,6 +74,19 @@
   overflow-wrap: anywhere;
 }
 
+.row-code {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.row-count {
+  min-width: 2ch;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .steppers {
   display: inline-flex;
   flex: none;
@@ -182,4 +195,33 @@
 
 .fill-card {
   font-weight: 500;
+}
+
+/* IMP-081 (b) v0.30 (H-1212, B3): the card left, its count right, "From <place>" on a muted second line. */
+.fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  padding-block: 2px;
+}
+
+.fill-card {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fill-card {
+  color: var(--color-text);
+}
+
+.fill-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.fill-from {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
 }

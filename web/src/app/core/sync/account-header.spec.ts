@@ -191,7 +191,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
       const menu = await openMenu(fixture);
       const lines = Array.from(menu.children).slice(0, 3);
-      expect(lines.map(text)).toEqual(['RJ Smith', 'Signed in as rj@example.com', expect.stringMatching(/^Synced · /)]);
+      expect(lines.map(text)).toEqual(['RJ Smith', 'Signed in as rj@example.com', expect.stringMatching(/^Synced, /)]);
       const ids = lines.map((l) => l.id).join(' ');
       expect(document.querySelector('.mat-mdc-menu-panel')!.getAttribute('aria-describedby')).toBe(ids);
     });

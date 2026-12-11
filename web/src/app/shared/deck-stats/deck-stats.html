@@ -5,7 +5,8 @@
       <button type="button" class="disclosure" [attr.aria-expanded]="expanded()" [attr.aria-controls]="uid + '-body'" (click)="toggle()">
         <span class="title">Deck stats</span>
         @if (!expanded()) {
-          <span class="summary">{{ summary() }}</span>
+          @let sm = summary();
+          <span class="summary chip-row">{{ sm.text }}@if (sm.chip) {<app-meta-chip [text]="sm.chip" />}</span>
         }
         <app-icon name="expand_more" class="chevron" />
       </button>
@@ -200,6 +201,10 @@
               @for (l of tc.lines; track l.seg.label) {
                 @let f = fill(l.seg);
                 <p class="tip-line"><span class="swatch" [class]="'swatch fill fill--' + f.pattern" [style.--c1]="f.c1" [style.--c2]="f.c2"></span>{{ l.text }}</p>
+                @if (l.seg.outsideDeck) {
+                  <!-- OWN-133 (b) v0.42 (H-1212, B5): the note on its own muted second line. -->
+                  <p class="tip-line tip-note">{{ outsideNote }}</p>
+                }
               }
             </div>
           }

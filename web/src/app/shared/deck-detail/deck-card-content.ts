@@ -12,15 +12,17 @@ import type { NameLockContext } from './name-lock-action';
 import {
   DETAIL_TEXT,
   ZONE_LABEL,
-  allocationLine,
+  allocationLines,
   banText,
   breakdownLines,
   labelParts,
   notAvailableView,
-  otherUseText,
+  otherUseParts,
   printingRowLabel,
+  printingRowTags,
   printingRowText,
 } from './detail-view';
+import { MetaChip } from '../meta-chip';
 
 /**
  * The card content of SPEC-005 OWN-112, shown in the Card tab of the desktop panel (OWN-111) and in the card dialog
@@ -32,7 +34,7 @@ import {
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, RouterLink, MatButton, CardFactsSection],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, RouterLink, MatButton, CardFactsSection],
   template: `
     @let c = card();
     @if (headingLevel() === 2) {
@@ -59,9 +61,10 @@ import {
             <p class="muted">{{ text.ownershipUnavailable }}</p>
           } @else {
             <div class="section">
-              <p class="lead">{{ zoneLabel() }} · {{ parts().count }}</p>
-              @if (splitLine(); as split) {
-                <p class="muted">{{ split }}</p>
+              <!-- OWN-033 / OWN-042 v0.42 (H-1212): "<zone>" [count chip]; a split card's lines one per line, muted. -->
+              <p class="lead chip-row">{{ zoneLabel() }}<app-meta-chip [text]="parts().count" /></p>
+              @for (line of splitLines(); track $index) {
+                <p class="muted">{{ line }}</p>
               }
             </div>
             <section class="section" data-test="this-deck">
@@ -123,14 +126,14 @@ import {
                         [queryParams]="{ q: c.name }"
                         [attr.aria-label]="rowLabel(row)"
                         (click)="navigated.emit()"
-                        ><span class="link-text">{{ rowText(row) }}</span><app-icon name="chevron_right" class="chev" aria-hidden="true"
+                        ><span class="link-text">{{ rowText(row) }}@for (t of rowTags(row); track $index) {<app-meta-chip [text]="t" />}</span><app-icon name="chevron_right" class="chev" aria-hidden="true"
                       /></a>
                     </li>
                   }
                 </ul>
               }
               @if (c.excludedPrintings.length > 0) {
-                <p class="group">Owned · excluded from decks</p>
+                <p class="group chip-row">Owned<app-meta-chip text="Excluded from decks" /></p>
                 <ul class="plain links links--excluded">
                   @for (row of c.excludedPrintings; track $index) {
                     <li>
@@ -139,7 +142,7 @@ import {
                         [queryParams]="{ q: c.name }"
                         [attr.aria-label]="rowLabel(row)"
                         (click)="navigated.emit()"
-                        ><span class="link-text">{{ rowText(row) }}</span><app-icon name="chevron_right" class="chev" aria-hidden="true"
+                        ><span class="link-text">{{ rowText(row) }}@for (t of rowTags(row); track $index) {<app-meta-chip [text]="t" />}</span><app-icon name="chevron_right" class="chev" aria-hidden="true"
                       /></a>
                     </li>
                   }
@@ -155,16 +158,23 @@ import {
                   <ul class="plain links">
                     @for (row of na.rows; track $index) {
                       <li>
+                        <!-- OWN-126 v0.42 (H-1212, B3): the name left, the attribute muted at the right ("Holds 2"); a
+                             folder adds "Not used for decks" on a muted second line. -->
                         @if (row.deckId) {
-                          <a [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
+                          <a class="attr-row" [routerLink]="['/decks', row.deckId]" (click)="navigated.emit()"
                             ><span class="link-text"
                               >@if (row.locked) {
                                 <app-icon name="lock" class="lock" aria-label="Locked" />
-                              }{{ row.text }}</span
+                              }{{ row.name }}</span
+                            ><span class="row-attr"><span class="visually-hidden">, </span>{{ row.attr }}</span
                             ><app-icon name="chevron_right" class="chev" aria-hidden="true"
                           /></a>
                         } @else {
-                          <span class="link-text">{{ row.text }}</span>
+                          <span class="attr-row"
+                            ><span class="link-text stack"
+                              >{{ row.name }}@if (row.note) {<span class="visually-hidden">, </span><span class="muted note">{{ row.note }}</span>}</span
+                            ><span class="row-attr"><span class="visually-hidden">, </span>{{ row.attr }}</span></span
+                          >
                         }
                       </li>
                     }
@@ -184,11 +194,13 @@ import {
                 <ul class="plain links">
                   @for (use of c.otherUses; track use.deckId) {
                     <li>
+                      <!-- SHARE-043 v0.42 (H-1212, B3 + B2): the deck name, then "Needs 2" muted and a status chip. -->
+                      @let u = useParts(use);
                       <a [routerLink]="['/decks', use.deckId]" (click)="navigated.emit()"
-                        ><span class="link-text"
-                          >@if (use.locked) {
-                            <app-icon name="lock" class="lock" />
-                          }{{ useText(use) }}</span
+                        ><span class="link-text stack"
+                          >{{ u.name }}<span class="use-line"
+                            ><span class="visually-hidden">, </span><span class="muted">{{ u.need }}</span
+                            ><app-meta-chip [text]="u.status" [icon]="use.locked ? 'lock' : null" /></span></span
                         ><app-icon name="chevron_right" class="chev" aria-hidden="true"
                       /></a>
                     </li>
@@ -304,8 +316,39 @@ import {
     }
     .link-text {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--space-1);
+    }
+    /* OWN-170 B3 / B5 (H-1212): stacked parts (name over a muted line) and a right-aligned muted attribute. */
+    .link-text.stack {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+    .use-line {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1) var(--space-2);
+    }
+    .note {
+      font-size: var(--font-size-xs);
+    }
+    .links .attr-row {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .row-attr {
+      display: inline-block;
+      flex: none;
+      margin-left: auto;
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .chev {
       display: none;
@@ -407,13 +450,12 @@ export class DeckCardContent {
   protected readonly text = DETAIL_TEXT;
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly zoneLabel = computed(() => ZONE_LABEL[this.card().zone]);
-  protected readonly parts = computed(() => labelParts(this.card().label));
+  protected readonly parts = computed(() => labelParts(this.card()));
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));
-  /** "2 of 3 in this deck · Main Deck 2 of 2 · Sideboard 0 of 1" (only when split, OWN-042). */
-  protected readonly splitLine = computed(() => {
+  /** OWN-042 v0.42 (B5): "2 of 3 in this deck", "Main Deck 2 of 2", "Sideboard 0 of 1", one per line (only when split). */
+  protected readonly splitLines = computed(() => {
     const total = this.parts().total;
-    const zones = allocationLine(this.card());
-    return [total, zones].filter(Boolean).join(' · ') || null;
+    return [...(total ? [total] : []), ...allocationLines(this.card())];
   });
   protected readonly breakdown = computed(() => breakdownLines(this.card()));
   /** OWN-015: the ban label in every case, "Ban status unknown" included. */
@@ -425,7 +467,8 @@ export class DeckCardContent {
   });
   protected readonly rowText = printingRowText;
   protected readonly rowLabel = printingRowLabel;
-  protected readonly useText = otherUseText;
+  protected readonly rowTags = printingRowTags;
+  protected readonly useParts = otherUseParts;
   protected readonly notAvailable = computed(() => {
     const cv = this.copies();
     return cv ? cv.notAvailable : notAvailableView(this.card());

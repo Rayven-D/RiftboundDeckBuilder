@@ -28,6 +28,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
+import { pageTitle } from '../../core/page-title';
 import {
   computeDeckOwnership,
   computeDeckPool,
@@ -105,6 +106,7 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { LockActions } from '../../shared/deck/lock-actions';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import type { StoredFolders, StoredPrintingCodes } from '../../shared/storage/records';
 import type { PlaceRef } from '../../core/copies/types';
 import { Copies } from '../../core/copies/copies.service';
@@ -222,6 +224,7 @@ function localToday(): string {
 @Component({
   selector: 'app-deck-detail',
   imports: [
+    MetaChip,
     BackLink,
     RouterLink,
     GuestBanner,
@@ -425,8 +428,8 @@ export class DeckDetail {
     effect(() => {
       const d = this.loaded();
       const phase = this.phase();
-      if (phase === 'ready' && d) this.title.setTitle(`${d.deck.name} · Rift Builder`);
-      else if (phase === 'not-found') this.title.setTitle('Deck detail · Rift Builder');
+      if (phase === 'ready' && d) this.title.setTitle(pageTitle(d.deck.name));
+      else if (phase === 'not-found') this.title.setTitle(pageTitle('Deck detail'));
     });
 
     // H-668: the name is interactive only when the two-line clamp actually cuts it (no polling: ResizeObserver).
@@ -672,9 +675,9 @@ export class DeckDetail {
 
   // ---------------------------------------------------------------- sections
 
-  protected sectionCounts(s: ZoneSection): string {
+  protected sectionCounts(s: ZoneSection): string[] {
     const v = this.view();
-    return v ? sectionCounts(s, v) : '';
+    return v ? sectionCounts(s, v) : [];
   }
 
   protected readonly navLabel = navLabel;

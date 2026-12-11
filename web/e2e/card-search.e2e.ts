@@ -48,7 +48,7 @@ test('H-710 desktop: group buttons with data only, a menu applies at once, chips
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(type).toBeFocused();
-  await expect(type).toContainText('Type · 1');
+  await expect(type).toContainText('Type1, 1 selected');
 
   await bar.getByRole('button', { name: 'Clear all' }).click();
   await expect(bar.locator('.chip')).toHaveCount(0);

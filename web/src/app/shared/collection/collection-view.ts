@@ -492,8 +492,10 @@ export interface FitRow {
 export interface CardDetail {
   readonly tile: CollectionTile;
   readonly card: CardSummary;
-  /** "OGN-007a Showcase · 3 copies". */
-  readonly printingLine: string;
+  /** COLL-103 (c) v0.40 (H-1212, idea B): the heading is the printing label "OGN-007a Showcase" with the chip
+   *  "3 copies" (`printingCount`). */
+  readonly printingLabel: string;
+  readonly printingCount: string;
   /** COLL-004: the rarity on its own line under the details line; null when unknown. */
   readonly rarityLine: string | null;
   /** "1 not counted in your decks" when this entry is excluded (COLL-083). */
@@ -541,7 +543,8 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
   return {
     tile,
     card,
-    printingLine: `${tile.printingLabel} · ${copiesText(tile.count)}`,
+    printingLabel: tile.printingLabel,
+    printingCount: copiesText(tile.count),
     details: tile.details,
     rarityLine: tile.rarityLine ?? null,
     excludedLine: tile.excluded ? `${n(tile.count)} not counted in your decks` : null,

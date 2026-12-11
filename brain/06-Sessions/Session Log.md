@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-11: No middle dot, build (H-1212, H-1207; `loop/board-2026-12-11-no-dot`)
+- RJ: "yeah i hate it. i want to remove it", "Go with idea B (layout does the separating) i like those chips too", "Yes, build it". Built [[Brief No Middle Dot]] B1 to B6 and SPEC-005 OWN-170: the shared `app-meta-chip` (`web/src/app/shared/meta-chip.ts`, token `--color-chip-bg`) replaces every visible `·` in `web/src/app`; tab titles go through `pageTitle()` (`web/src/app/core/page-title.ts`, `<page> | Rift Builder`) and the breadcrumbs parse them with `titleParts()`. Plain-text strings use commas or brackets (B6). H-1207: rendered card-dialog test "SPEC-007 COLL-004 / AC 88" (`card-dialog-printing.spec.ts`). Departures in the builder summary (delete-copies select stays native; offline chip without an icon). Only HTML comments keep a `·`.
+
 ## 2026-12-10: Silent hotfix (PR #216, merge `e1be09d`)
 - RJ: "let's do a hotfit to prod". Shipped PR #215: one shared Add cards element (Collection, Wishlist, trade pickers; deck editor unchanged) and no links to Tournaments. Hosting deploy succeeded; live check: no /tournaments link on Home or /decks, /tournaments returns 200, the `app-add-cards-body` element is in the deployed chunks; the Add cards dialogs themselves need a signed-in account and were not opened on production. `origin/dev` kept.
 

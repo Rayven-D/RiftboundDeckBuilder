@@ -23,6 +23,8 @@ export const EXAMPLE_DECK_TILE: DeckTileSummary = {
   deckId: 'home-example',
   name: `${EXAMPLE_DECK} (example)`,
   sourceLine: 'Example deck',
+  sourceTitle: 'Example deck',
+  sourceDates: null,
   legalityVerdict: 'legal',
   legalityLabel: 'Legal in Standard as of Dec 1, 2026',
   legalityShown: true,

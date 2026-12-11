@@ -9,6 +9,7 @@ import { DeckStatsCompact } from '../../shared/deck-stats/deck-stats-compact';
 import { DeckTile } from '../../shared/deck/deck-tile';
 import { LockBadge } from '../../shared/deck/lock-badge';
 import { Icon, IconName } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
 import {
   EXAMPLE_ACTIVE_PLACE,
@@ -53,6 +54,7 @@ interface StepTile {
     RouterLink,
     MatButton,
     Icon,
+    MetaChip,
     OwnershipFan,
     TopEightExample,
     DeckTile,

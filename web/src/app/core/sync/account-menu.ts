@@ -28,6 +28,7 @@ import { TradesService } from '../trades/trades.service'; // H-880
 import { TradeNotices } from '../trades/trade-notices'; // H-834
 import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
+import { MetaChip } from '../../shared/meta-chip';
 import { MESSAGES } from '../../shared/sync/sync-engine';
 import { noticeOptions } from '../../shared/sync/notice';
 import { AccountInfoDialog, AccountInfoDialogData, UsernameDialog, UsernameDialogData } from './account-dialogs';
@@ -76,7 +77,7 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink, AttentionBadge],
+  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink, AttentionBadge],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -190,7 +191,12 @@ let accountMenuSeq = 0;
           @if (sync.status().kind === 'error') {
             <app-icon name="error" />
           }
-          <span>{{ sync.statusLine() }}</span>
+          @let sp = sync.statusParts();
+          <!-- SYNC-084 v0.36 (H-1212): the first line, the muted second line and the pending chip. -->
+          <span class="status-parts"
+            ><span class="chip-row">{{ sp.line }}@if (sp.chip) {<app-meta-chip [text]="sp.chip" />}</span
+            >@if (sp.sub) {<span class="status-sub"><span class="visually-hidden">, </span>{{ sp.sub }}</span>}</span
+          >
         </p>
         @if (!sync.online()) {
           <p class="menu-text">{{ offline }}</p>
@@ -327,6 +333,8 @@ let accountMenuSeq = 0;
     /* Error status: icon + text, not colour alone (as the dialogs' .error, H-106). */
     .menu-text.error { display: flex; gap: var(--space-1); align-items: flex-start; color: var(--color-danger); }
     .menu-text.error app-icon { flex: none; margin-top: 0.2em; }
+    .status-parts { display: block; min-width: 0; }
+    .status-sub { display: block; font-size: var(--font-size-xs); }
     /* SYNC-150 (g): one account trigger at any width. Below 40rem the header control is gone (display: none, so
        it's out of the accessibility tree too) and the tab bar's account tab takes over. */
     @media (max-width: 40rem) {

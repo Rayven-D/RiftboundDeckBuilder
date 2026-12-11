@@ -396,12 +396,14 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     // 23e
     await footer.getByRole('button', { name: 'Show list' }).click();
     const rows = footer.locator('.list-row .row-text');
-    await expect(rows).toHaveText(["Kai'Sa, Survivor · OGN-039/298 · 2", "Kai'Sa, Survivor · OGN-039a/298 · 1"]);
+    await expect(rows).toHaveText(["Kai'Sa, Survivor, OGN-039/298", "Kai'Sa, Survivor, OGN-039a/298"]);
+    await expect(footer.locator('.list-row .row-count')).toHaveText(['2', '1']); // H-1212 B3: the count sits between the steppers
     await footer.locator('.list-row').first().locator('.step--up').click();
     await expect(base.locator('app-count-badge')).toHaveText('×3');
     await expect(footer.locator('.totals')).toHaveText('4 copies of 1 card');
     await footer.locator('.list-row').nth(1).getByRole('button', { name: 'Remove line' }).click();
-    await expect(rows).toHaveText(["Kai'Sa, Survivor · OGN-039/298 · 3"]);
+    await expect(rows).toHaveText(["Kai'Sa, Survivor, OGN-039/298"]);
+    await expect(footer.locator('.list-row .row-count')).toHaveText(['3']);
     await expect(alt.locator('app-count-badge .badge')).toHaveCount(0);
     await alt.hover();
     await alt.locator('.half--add').click();

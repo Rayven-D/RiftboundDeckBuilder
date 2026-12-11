@@ -174,8 +174,8 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
       expect(subs).toContain('Banned cards');
       const banned = [...block.querySelectorAll('ul.banned li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
       expect(banned).toEqual([
-        'Nocturne, Horrifying, banned since Nov 23, 2026 · Main Deck · Radiance ban list update',
-        'Rhasa the Sunderer, banned since Nov 23, 2026 · Main Deck · Radiance ban list update',
+        'Nocturne, Horrifying, banned since Nov 23, 2026, Main Deck, Radiance ban list update',
+        'Rhasa the Sunderer, banned since Nov 23, 2026, Main Deck, Radiance ban list update',
       ]);
       expect(root.querySelector('.blockers')?.textContent?.trim()).toBe('Ready to save.');
     });
