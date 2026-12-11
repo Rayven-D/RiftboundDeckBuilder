@@ -29,14 +29,14 @@ Option **A** (RJ 2026-12-11: "Approve (Recommended)", accepting it as written):
 1. **Dependency:** `tesseract.js` v5 (Apache-2.0). Version pinned. The builder checks its licence file and its own dependencies' licences and reports them.
 2. **Self-hosted:** the worker script, the WebAssembly core and the English trained data are served from the app's own origin (Firebase Hosting, ADR-0004), never from a CDN; the page makes no third-party request when the scanner opens (card images load from Riot's host, as elsewhere).
 3. **Lazy:** these files are not in the main bundle and are not fetched by the Collection page. They are fetched when Scan cards opens, once per browser cache.
-4. **On the device only:** no frame, crop or recognised text is sent, stored or logged ([[Camera Card Scan]] SCAN-080). The privacy notice says so ([[Privacy Notice Draft]] 0.8, proposed).
+4. **On the device only:** no frame, crop or recognised text is sent, stored or logged ([[Camera Card Scan]] SCAN-080). The privacy notice says so ([[Privacy Notice Draft]] 0.8, approved by RJ 2026-12-11, "Approve (Recommended)").
 5. **Size:** unknown today. The builder reports the transferred size of each file; RJ decides if it is acceptable ([[Camera Card Scan]] Open question 2).
 6. **Reversible:** the scan screen and the reader are the only users; removing the dependency removes the feature and nothing else.
 
 ## Consequences
 - One new runtime dependency and a one-time download for people who use Scan.
 - The build must copy the reader's assets into the hosted output and serve them with long cache headers; the Content Security Policy, if the project has one, must allow the worker and WebAssembly from its own origin.
-- The privacy notice changes (0.8) and needs RJ's approval before the build ships.
+- The privacy notice changes (0.8, approved by RJ 2026-12-11, "Approve (Recommended)"); the builder swaps its blocks into the page when the feature ships.
 - Matching stays on the Riot card snapshot ([[ADR-0013 Card Data Snapshot]]); no new data source.
 - Riot's answer to the App Note question may change the feature ([[Camera Card Scan]] SCAN-083, Open question 12).
 
