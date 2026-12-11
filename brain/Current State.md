@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -52,6 +52,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-019 [[Trades]] | 0.1.16 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 
 ## Waiting on RJ
+- **Board run 2026-12-11-1142:** H-1221 hit 3 tries (screen-reader nits; only docs gaps left, WIP on local `loop/H-1221-sr-nits`, see H-1227, H-1228): reset to `todo` or close it. H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades:** no username migration (RJ 2026-12-10, verbatim: "Nah I'll just save them myself so we don't have to do the migration"; the only accounts are RJ's and his test account, which he re-saves to claim their names). Open for RJ (default, proposed): gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
@@ -73,7 +74,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-10-1824 (one PR, code):** e2e fixes (H-1173 stale band tests after SPEC-007 v0.31, H-1174 bulk-tags test race), the duplicate Import deck hint id (H-1166), and the builds' choices written into SPEC-003 0.29 and SPEC-019 0.1.16 (H-1165, H-1172). Full e2e green. The board has no agent-owned todo rows left; everything open waits on RJ or a blocker.
+**Board run 2026-12-11-1142 (one PR, code):** the flaky e2e trio fixed (H-1218, H-1185, H-1220), H-1222 Trades row. Next: cherry-pick `loop/H-1221-sr-nits`, then H-1227, H-1228, H-1223, H-1225, H-1226 (spec text only).
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
