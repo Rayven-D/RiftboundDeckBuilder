@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Card scan spike (H-1102)</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <!-- Tesseract.js v5 (Apache-2.0), spike only. Worker, core and English data come from jsdelivr too. -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Card scan spike</h1>
+    <span class="tag">H-1102 · test build</span>
+  </header>
+
+  <main>
+    <section class="stage-wrap">
+      <div id="stage" class="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <div id="overlay" class="overlay" aria-hidden="true">
+          <div id="guide" class="guide"></div>
+          <div id="crop-code" class="crop crop-code"></div>
+          <div id="crop-name" class="crop crop-name"></div>
+        </div>
+        <div id="camera-msg" class="camera-msg" hidden>
+          <p id="camera-msg-text"></p>
+          <button id="camera-retry" type="button" class="btn">Try the camera again</button>
+        </div>
+        <div id="lock" class="lock" hidden>
+          <img id="lock-img" alt="" />
+          <div class="lock-info">
+            <div id="lock-code" class="lock-code"></div>
+            <div id="lock-name" class="lock-name"></div>
+            <div id="lock-flag" class="lock-flag"></div>
+            <div id="lock-count" class="lock-count"></div>
+          </div>
+        </div>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Starting…</p>
+      <div class="controls">
+        <button id="btn-run" type="button" class="btn" aria-pressed="true">Pause scanning</button>
+        <button id="btn-orient" type="button" class="btn">Card: portrait</button>
+        <button id="btn-torch" type="button" class="btn" aria-pressed="false" hidden>Torch off</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Pending cards <span id="pending-total" class="muted"></span></h2>
+      <p class="muted small">Not saved to any collection. Kept on this phone only (localStorage).</p>
+      <form id="add-form" class="add-form">
+        <label for="add-input" class="sr-only">Add by code</label>
+        <input id="add-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Add by code, e.g. ogn 30a" />
+        <button type="submit" class="btn">Add</button>
+      </form>
+      <p id="add-msg" class="small" role="status"></p>
+      <ul id="pending" class="pending"></ul>
+      <button id="btn-clear" type="button" class="btn btn-quiet">Clear list</button>
+    </section>
+
+    <section class="panel">
+      <h2>Measurement</h2>
+      <p id="stats" class="stats"></p>
+      <div class="controls">
+        <button id="btn-export-json" type="button" class="btn">Export JSON</button>
+        <button id="btn-export-csv" type="button" class="btn">Export CSV</button>
+        <button id="btn-clear-log" type="button" class="btn btn-quiet">Clear log</button>
+      </div>
+    </section>
+
+    <details class="panel" id="debug-panel">
+      <summary>Debug: last read</summary>
+      <dl id="debug" class="debug"></dl>
+      <div id="crops-view" class="crops-view" hidden>
+        <p class="small">Code crop (as Tesseract sees it)</p>
+        <canvas id="cv-code"></canvas>
+        <p class="small">Name crop</p>
+        <canvas id="cv-name"></canvas>
+      </div>
+    </details>
+
+    <details class="panel" id="settings-panel">
+      <summary>Settings</summary>
+      <form id="settings" class="settings"></form>
+      <button id="btn-reset-settings" type="button" class="btn btn-quiet">Reset settings</button>
+    </details>
+  </main>
+</body>
+</html>
