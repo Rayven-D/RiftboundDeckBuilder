@@ -119,6 +119,14 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     }
   });
 
+  it('SYNC-104 (e) / AC 118 the Who we are heading has id who-we-are, and no other heading does', async () => {
+    const el = await render();
+    const ids = Array.from(el.querySelectorAll('h2')).filter((h) => h.id);
+    expect(ids).toHaveLength(1);
+    expect(ids[0].id).toBe('who-we-are');
+    expect(ids[0].textContent?.trim()).toBe('Who we are');
+  });
+
   it('SYNC-103 items 1–22 / AC 66 each item has its own heading, in the order of the draft', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('h2')).map(text)).toEqual([

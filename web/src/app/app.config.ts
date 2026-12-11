@@ -2,6 +2,7 @@ import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@
 import {
   ActivatedRouteSnapshot,
   provideRouter,
+  withInMemoryScrolling,
   Router,
   ViewTransitionInfo,
   withComponentInputBinding,
@@ -63,6 +64,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
+      // H-1187: the footer's /privacy#who-we-are link scrolls to the heading (the offset under the header is set in App).
+      withInMemoryScrolling({ anchorScrolling: 'enabled' }),
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: routeViewTransition,
