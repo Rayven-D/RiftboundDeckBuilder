@@ -27,6 +27,9 @@ import { SCAN_TUNING } from './scan-tuning';
 import { printing, realScan } from './testing/scan-fixtures';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { createBrowserStores } from '../../core/storage/browser-stores';
+import { COMMIT_TEXT } from '../../core/import/collection-import';
+import { scanErrorOf } from './scan-screen';
+import { SCAN_TEXT } from './scan-text';
 import packageJson from '../../../../package.json';
 import angularJson from '../../../../angular.json';
 
@@ -523,5 +526,21 @@ describe('SPEC-020 the self-hosted reader (SCAN-081)', () => {
     const word = { text: 'OGN', confidence: 90, bbox: { x0: 0, y0: 0, x1: 1, y1: 1 } };
     expect(linesOf({ text: '', confidence: 0, lines: [{ text: 'OGN', words: [word] }] })[0].words[0]).toEqual(word);
     expect(linesOf({ text: '', confidence: 0, blocks: [{ paragraphs: [{ lines: [{ text: 'x', words: [] }] }] }] })[0].text).toBe('x');
+  });
+});
+
+describe('SPEC-020 the error the screen shows (SCAN-070 to SCAN-074, SCAN-090)', () => {
+  it('SCAN-074 card data not loaded: the IMP-080 text with Try again (no Search for a card), once the camera and reader are fine', () => {
+    const e = scanErrorOf('ready', 'ready', 'failed')!;
+    expect(e.kind).toBe('data');
+    expect(e.message).toBe(COMMIT_TEXT.catalogError); // IMP-080's text, word for word
+    expect(e.search).toBe(false);
+  });
+
+  it('SCAN-070 to SCAN-073 / SCAN-090 the camera error comes first, then the reader; both offer Search for a card', () => {
+    expect(scanErrorOf({ error: 'denied' }, 'failed', 'failed')).toMatchObject({ kind: 'camera', message: SCAN_TEXT.denied, search: true });
+    expect(scanErrorOf({ error: 'none' }, 'ready', 'ready')).toMatchObject({ kind: 'camera', message: SCAN_TEXT.noCamera, search: true });
+    expect(scanErrorOf('ready', 'failed', 'failed')).toMatchObject({ kind: 'reader', message: SCAN_TEXT.readerFailed, search: true });
+    expect(scanErrorOf('pending', 'pending', 'pending')).toBeNull();
   });
 });

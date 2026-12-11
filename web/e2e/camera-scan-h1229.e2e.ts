@@ -522,4 +522,80 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(foreign.filter((r) => /jsdelivr|unpkg|cdn|tessdata|projectnaptha/i.test(r.url))).toEqual([]);
     expect(after.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.method !== 'OPTIONS')).toEqual([]);
   });
+
+  test('SCAN-003 (390): /collection?add=1 opens the same menu with Scan cards; no address opens the scanner directly', async ({ page }) => {
+    await blockFirebase(page.context());
+    await installFakeCamera(page, {});
+    await page.setViewportSize(PHONE);
+    await seedStorage(page, seed);
+    await page.goto('/collection?add=1');
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards'], { timeout: 20_000 });
+    await expect(screen(page)).toHaveCount(0);
+    expect((await camState(page)).constraints).toEqual([]);
+    await page.keyboard.press('Escape');
+    for (const url of ['/collection?scan=1', '/collection?add=scan', '/scan']) {
+      await page.goto(url);
+      await page.waitForTimeout(1500);
+      await expect(screen(page)).toHaveCount(0);
+    }
+    expect((await camState(page)).constraints).toEqual([]);
+  });
+
+  test('SCAN-092, SCAN-095 (390): Tab stays inside the scan screen; Escape closes only the topmost layer (picker, then the screen); every control is at least 44 x 44; the status pill is white on a dark scrim (4.5:1)', async ({ page }) => {
+    await open(page, PHONE, { caps: { focusMode: ['continuous'], torch: true } });
+    await openScan(page);
+    await ready(page);
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('app-scan-screen'))).toBe(true);
+    }
+    for (const b of await screen(page).locator('button:visible').all()) {
+      const r = (await b.boundingBox())!;
+      expect(Math.min(r.width, r.height), (await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? '').toBeGreaterThanOrEqual(44);
+    }
+    const [fg, bg] = await pill(page).evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+    expect(fg).toBe('rgb(255, 255, 255)');
+    const alpha = Number(/rgba?\(([^)]+)\)/.exec(bg)![1].split(',')[3] ?? 1);
+    expect(alpha).toBeGreaterThanOrEqual(0.6);
+    // The picker on top: Escape closes it only (the scan screen stays), then the screen.
+    await showCard(page, { code: null, name: ['Jinx', 'DEMOLITIONIST'] });
+    const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('app-scan-picker'))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(screen(page)).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(screen(page)).toHaveCount(0);
+  });
+
+  test('SCAN-094, SCAN-093 (1440): under reduced motion the tap ring and the guide do not animate; the locked guide comes with the status text', async ({ page }) => {
+    await open(page, DESKTOP, {}, 'reduce');
+    await openScan(page);
+    await ready(page);
+    const vid = await box(page, 'video');
+    await page.mouse.click(vid.x + vid.width * 0.3, vid.y + vid.height * 0.3);
+    const ring = screen(page).locator('.ring');
+    await expect(ring).toHaveCount(1);
+    expect(await ring.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+    const guide = screen(page).locator('.guide');
+    expect(await guide.evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration) || 0)).toBeLessThanOrEqual(0.01);
+    await showCard(page, DAUGHTER);
+    await expect(screen(page).locator('.guide--locked')).toHaveCount(1, { timeout: 30_000 });
+    await expect(pill(page)).toHaveText(/^Next card in/);
+  });
+
+  test('SCAN-075 (1440): once the reader has loaded, reading and the list work with the network off', async ({ page }) => {
+    await open(page, DESKTOP);
+    await openScan(page);
+    await ready(page);
+    await page.context().setOffline(true);
+    await showCard(page, DAUGHTER);
+    await expect(screen(page).locator('.row')).toHaveCount(1, { timeout: 30_000 });
+    await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
+    await page.context().setOffline(false);
+  });
 });

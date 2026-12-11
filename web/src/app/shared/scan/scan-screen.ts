@@ -61,8 +61,22 @@ export interface ScanScreenData {
 /** How the view closed: a written Add, the way out to Search for a card, or nothing (Close, Discard, Escape, Back). */
 export type ScanScreenResult = 'committed' | 'search';
 
-type Part = 'pending' | 'ready' | 'failed';
-type CameraPart = 'pending' | 'ready' | { readonly error: CameraError | 'ended' };
+export type Part = 'pending' | 'ready' | 'failed';
+export type CameraPart = 'pending' | 'ready' | { readonly error: CameraError | 'ended' };
+
+/**
+ * SCAN-070 to SCAN-074: the one error the screen shows, camera first, then the reader, then the card data. The camera
+ * and reader errors offer Search for a card (SCAN-090); the data error offers Try again only.
+ */
+export function scanErrorOf(c: CameraPart, reader: Part, data: Part) {
+  if (typeof c === 'object') {
+    const message = c.error === 'denied' ? SCAN_TEXT.denied : c.error === 'other' ? SCAN_TEXT.cameraFailed : SCAN_TEXT.noCamera;
+    return { kind: 'camera' as const, icon: 'no_photography' as const, message, search: c.error !== 'ended' };
+  }
+  if (reader === 'failed') return { kind: 'reader' as const, icon: 'error' as const, message: SCAN_TEXT.readerFailed, search: true };
+  if (data === 'failed') return { kind: 'data' as const, icon: 'error' as const, message: SCAN_TEXT.dataFailed, search: false };
+  return null;
+}
 
 interface Shown {
   readonly key: number;
@@ -142,16 +156,7 @@ export class ScanScreen {
     return '';
   });
   /** SCAN-070 to SCAN-074: one error at a time (camera, then reader, then card data). */
-  protected readonly error = computed(() => {
-    const c = this.camera();
-    if (typeof c === 'object') {
-      const message = c.error === 'denied' ? SCAN_TEXT.denied : c.error === 'other' ? SCAN_TEXT.cameraFailed : SCAN_TEXT.noCamera;
-      return { kind: 'camera' as const, icon: 'no_photography' as const, message, search: c.error !== 'ended' };
-    }
-    if (this.reader() === 'failed') return { kind: 'reader' as const, icon: 'error' as const, message: SCAN_TEXT.readerFailed, search: true };
-    if (this.cardData() === 'failed') return { kind: 'data' as const, icon: 'error' as const, message: SCAN_TEXT.dataFailed, search: false };
-    return null;
-  });
+  protected readonly error = computed(() => scanErrorOf(this.camera(), this.reader(), this.cardData()));
   /** The live preview shows (dimmed) once the stream plays. */
   protected readonly streaming = computed(() => this.camera() === 'ready' && !this.reviewing());
 
