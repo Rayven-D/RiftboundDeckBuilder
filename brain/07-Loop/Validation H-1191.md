@@ -107,3 +107,24 @@ Branch `loop/board-2026-12-10-add-cards`, HEAD db36043 (fixes c25ddd0 for H-1202
 
 ### Rows filed
 - H-1203 (spec-writer, P1). `next_id` 1203 → 1204 (H-1203 to H-1209 unused in the brain and in git history).
+
+## Retry 3
+2026-12-10 · H-1199 H-1202 H-1203 · FAIL (H-1203 leftovers; H-1199 and H-1202 text PASS) · checks: L-001 (scripted, incl. `[[Name]] vX`), L-019 (scripted), L-011, L-003 · failures: H-1203 (a)-(d) fixed; (c)'s Summary half, (e), (f), (g) not done (H-1204)
+
+### Checks
+- **(a) My Collection Depends-on:** `[[Card Search and Filters]] v0.7.1` (was v0.6). Fixed.
+- **(b) Accounts and Sync Depends-on:** `[[Your Decks Ownership View]] v0.41.2`. Fixed.
+- **(c) Wishlist Open line:** now says the shared element, Wishlist spacing and 3 across are RJ's, deck editor excluded. Fixed. **But** the Summary's v0.2.13 bullet (line 24) still says "the same one ... the deck editor use" and "phone grid (now 3 across) ... all *default, proposed*", unmarked, while the v0.2.14 bullet right after says the opposite. FAIL, L-011, H-1204 (a).
+- **(d) Empty Decks buttons:** SYNC-150 (i), Open question 31 (a), the line-26 Summary, AC 117 and the 5.1 entry credit Import deck and New deck to RJ's OWN-123 (H-715), and only "nothing replaces the Tournaments button" is the default. Fixed.
+- **L-001 (scripted over all live specs' joined Depends-on and `pins:` blocks, both `[[Name]] vX` and `SPEC-NNN X` forms, Spec Index, non-done rows, prose "pinned at"):** every live pin of SPEC-014 0.7.1, SPEC-007 0.39.1, SPEC-016 0.2.14, SPEC-005 0.41.2, SPEC-010 0.35.1, SPEC-006 0.35, SPEC-017 0.1.7, SPEC-019 0.1.18 is current; the Index cells match. Older numbers found are changelog or pin-history text, superseded SPEC-008, or the rows' own findings (NOTE). Prose: Trades 0.1.17/0.1.18 entries say "Pin SPEC-014 0.7" (0.1.18's should say 0.7.1; H-1204 (b)). Blocked rows H-640, H-1031, H-1032, H-132, H-1130 and doing row H-1194 carry old pins already (NOTE, not touched by the diff).
+- **L-019 (scripted):** no unbalanced `(` `)` or `[[` `]]` in any Depends-on or `pins:` block; Accounts and Sync 2/2 and My Collection 1/1 on the edited lines (0/0 before).
+- **L-011 on new text:** Accounts and Sync and the Wishlist Open line quote only RJ's words and label the rest *default, proposed*. Only the Wishlist Summary bullet above fails.
+- **L-003:** AC 25i and the host table still quote only "`<a>` of `<o>` can be sent"; no "can send" in the spec (H-1203 (f) not done; H-1204 (c)). TRADE-012 still lacks the period (H-1203 (g); H-1204 (d)). Changelog order is oldest-first at the foot of each spec and newest-first in the head list, consistent (no failure).
+
+### Verdicts
+- H-1199 PASS (docs; its pins and RJ labels are now correct).
+- H-1202 PASS (a)-(e) as filed, except the Wishlist Summary bullet (H-1204 (a)).
+- H-1203 FAIL: (c) Summary half, (e), (f), (g) not done.
+
+### Rows filed
+- H-1204 (spec-writer, P1). `next_id` 1204 -> 1205.
