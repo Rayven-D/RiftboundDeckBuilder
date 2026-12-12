@@ -175,7 +175,8 @@ for (const size of [PHONE, DESKTOP]) {
       expect(await stored(page)).toEqual(before);
     });
 
-    test(`SCAN-020 to SCAN-022, SCAN-028, SCAN-030, SCAN-040 to SCAN-043, SCAN-091 / SPEC-020 AC 10, AC 17, AC 30 (${at}): a lock shows the card, buzzes 80 ms, plays the bright triad once, lists x1 and counts down; the same card stays x1; after a swap it is x2`, async ({ page }) => {
+    test(`SCAN-020 to SCAN-022, SCAN-028, SCAN-030, SCAN-040 to SCAN-043, SCAN-091 / SPEC-020 AC 10, AC 17, AC 30 (${at}): H-1249: a lock shows the card, buzzes 80 ms, plays the bright triad once, lists x1 and counts down; the same card stays x1; after a swap it is x2`, async ({ page }) => {
+      test.setTimeout(120_000);
       await open(page, size);
       await openScan(page);
       await ready(page);
@@ -197,7 +198,12 @@ for (const size of [PHONE, DESKTOP]) {
       // The same card through the pause and after it: still x1, the status says it is still in view.
       await expect(pill(page)).toHaveText('Already added. Show the next card.', { timeout: 10_000 });
       await expect(live(page)).toHaveText(/Next card/);
+      // H-1249: held in the box for 15 s more, it is still one copy, with no second buzz or sound.
+      await page.waitForTimeout(15_000);
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
+      expect((await camState(page)).vibrate).toEqual([80]);
+      expect((await camState(page)).oscillators).toBe(3);
+      await expect(pill(page)).toHaveText('Already added. Show the next card.');
       // A swap: the frame is soft for over 0.8 s, then the card again.
       await showCard(page, null);
       await expect(pill(page)).toHaveText('Hold the card steady');

@@ -289,6 +289,20 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(lockOf(d.handle(tick(codeRead('OGN 265/298', 90)), 3600))?.printing.code).toBe('OGN-265/298');
   });
 
+  it('H-1249 / SCAN-028 / AC 10 a card left in view for 15 s is added once: ticks where only the name was read (no code read finished) are not "no code"', () => {
+    const d = decider();
+    const r = codeRead('OGN 247/298', 90);
+    expect(lockOf(d.handle(tick(r), 0))).not.toBeNull();
+    for (let t = 300; t <= 15_000; t += 300) {
+      d.endPauseIfDue(t);
+      // Every third tick the name read won the race (the card's name is sharp): no code read finished.
+      const res = t % 900 === 0 ? d.handle({ code: undefined, names: [nameRead('Daughter of the Void')] }, t) : d.handle(tick(r), t);
+      expect(lockOf(res)).toBeNull();
+      expect(pickerOf(res)).toBeNull();
+      if (t > 3600) expect(res).toEqual({ kind: 'idle', status: 'same-card' });
+    }
+  });
+
   it('SCAN-029 a soft frame is not read: the status says "Hold the card steady" (steady) and nothing locks', () => {
     const d = decider();
     expect(d.handle({ soft: true }, 0)).toEqual({ kind: 'idle', status: 'steady' });

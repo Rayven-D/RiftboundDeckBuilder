@@ -209,7 +209,8 @@ export class ScanLoop {
         ? hit
         : (codes.find((a) => a.hit && a.read.orient === pref) ?? codes.find((a) => a.hit) ?? codes.find((a) => a.read.orient === pref) ?? codes[0]);
     // Evidence was noted as each read finished (a late read still counts, as in the spike).
-    this.emit(d.handle({ code: chosen?.read ?? null, codes: [] }, this.now()), g);
+    // H-1249: when only a name read finished (the code read lost the race to a name hit), the tick has no code read.
+    this.emit(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), g);
     return true;
   }
 

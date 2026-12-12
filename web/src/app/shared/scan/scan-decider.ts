@@ -43,8 +43,12 @@ export type Tick =
   | { readonly soft: true }
   | {
       readonly soft?: false;
-      /** The code read the decision is about (the first hit, else the preferred orientation's), or null. */
-      readonly code: CodeRead | null;
+      /**
+       * The code read the decision is about (the first hit, else the preferred orientation's), or null (a code read
+       * that found nothing). `undefined`: no code read finished this tick (only the name was read), so it says nothing
+       * about whether the code is still in view (H-1249: such a tick counted as "no code" and re-added the card).
+       */
+      readonly code: CodeRead | null | undefined;
       /** Every code read of the tick (evidence for SCAN-025); defaults to `[code]`. */
       readonly codes?: readonly CodeRead[];
       /** Name reads of the tick (SCAN-024). */
@@ -250,12 +254,13 @@ export class ScanDecider {
     this.softSince = null;
     this.note(tick, now);
     if (this.phase === 'scanning' && this.noLockSince === null) this.noLockSince = now;
-    const read = tick.code;
+    const codeWasRead = tick.code !== undefined;
+    const read = tick.code ?? null;
     const p = read?.snap.printing ?? null;
     const full = !!p && !read?.snap.partial;
     const c = full && p ? p.printingId : null;
-    // No code, or another card: the last one has left the frame.
-    if (!this.lastAdded.has(p?.printingId ?? '') && (full || now >= this.gapHoldUntil)) this.gapSeen = true;
+    // No code, or another card: the last one has left the frame. A tick with no code read at all says nothing.
+    if (codeWasRead && !this.lastAdded.has(p?.printingId ?? '') && (full || now >= this.gapHoldUntil)) this.gapSeen = true;
     if (full && p && !this.lastAddedName.has(p.name)) this.nameGapSeen = true;
 
     if (this.phase === 'paused') return { kind: 'idle', status: 'paused' };
@@ -289,6 +294,7 @@ export class ScanDecider {
       }
       return { kind: 'idle', status: 'reading' };
     }
+    if (!codeWasRead) return { kind: 'idle', status: this.lastAdded.size && !this.gapSeen ? 'same-card' : 'looking' };
     this.pushRecent(read);
     return { kind: 'idle', status: 'looking' };
   }
