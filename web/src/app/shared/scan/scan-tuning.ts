@@ -13,8 +13,8 @@ export const SCAN_TUNING = {
   guideHeightShare: 0.55,
   /** SCAN-012: a card's proportions, width / height (5 : 7 portrait; Riot's cards are 63 x 88 mm). */
   cardAspect: 63 / 88,
-  /** SCAN-013, SCAN-032: the camera request, rear, up to 3840 x 2160, 2x hardware zoom. */
-  camera: { width: 3840, height: 2160, zoom: 2 },
+  /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
+  camera: { width: 3840, height: 2160 },
   /** SCAN-032: the code's text height fed to the reader, and the name's. */
   codeTextPx: 32,
   nameTextPx: 32,

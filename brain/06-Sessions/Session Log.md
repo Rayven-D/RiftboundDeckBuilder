@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-11: Scan camera, no zoom (H-1256, `loop/H-1102-scan-spike`)
+- Built SPEC-020 0.2.8 section M: no zoom anywhere (RJ: "no need for zoom omg i had to have 1x on my camera on my phone"), the Triple/Dual rear camera preferred (labels unverified on iOS), and the no-focus hint "Hold one card upright in the box, about 25 cm away." with taps ignored. Tests named for ACs 21 and 32 to 38.
+- Chose: with no label on the open camera, nothing is switched; one listed rear camera still replaces an ultra-wide one (SCAN-013).
+
 ## 2026-12-11: Scan sweep fixes (H-1249 to H-1255, `loop/H-1102-scan-spike`)
 - Fixed the 2026-12-11 scan sweep: same card re-added (a name-only tick read as "no code"), phone tray overflow, the COPY-094 line hiding the add notice with Undo (it now waits), the guide's dim over the pill, the search step's duplicate Back ("Back to printings", 44 px), late reads from before a gap or choice counting as evidence (likely cause of the stale Kai'Sa picker), and polish #8 to #23. Findings table in [[Camera Card Scan]] sweep note marked.
 - Chose (*default, proposed*): "Other printings" label in Change printing; Remove shows the app's Undo notice (10 s); scan lists of an account not signed in are cleared on load and when another tab signs out; Tesseract `debug_file: /dev/null`.

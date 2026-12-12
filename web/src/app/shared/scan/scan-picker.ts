@@ -62,7 +62,7 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
         </div>
       } @else {
         <div class="search-head">
-          <button matButton type="button" class="search-back" (click)="leaveSearch()"><app-icon name="arrow_back" />{{ words.backToPrintings }}</button>
+          <button matButton type="button" class="search-back" (click)="leaveSearch()"><app-icon name="arrow_back" />{{ data.mode === 'change' ? words.backToPrintings : words.back }}</button>
         </div>
         <label class="field-label" for="scan-picker-search">{{ words.searchLabel }}</label>
         <div class="search-field">

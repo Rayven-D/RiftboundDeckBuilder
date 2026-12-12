@@ -29,7 +29,7 @@ import { Icon } from '../icon';
 import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine } from '../import/add-list';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
-import { betterThanUltra, capsOf, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, type CameraError } from './scan-camera';
+import { bestRearCamera, capsOf, hasFocusControl, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, type CameraError } from './scan-camera';
 import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
 import { ScanListStore, addScanned, applyPickerChoice, changePrinting, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
@@ -149,6 +149,8 @@ export class ScanScreen {
   protected readonly reader = signal<Part>('pending');
   protected readonly cardData = signal<Part>('pending');
   protected readonly waitingLong = signal(false);
+  /** SCAN-104: the open camera reports focus control (tap to focus, the SCAN-012 hint). */
+  protected readonly focusCap = signal(true);
   /** IMP-084 (b): the review dialog is up; the camera is stopped and the stage is black. */
   protected readonly reviewing = signal(false);
   protected readonly ready = computed(
@@ -300,10 +302,10 @@ export class ScanScreen {
       if (!media?.getUserMedia) throw Object.assign(new Error('no camera API'), { name: 'NotFoundError' });
       let stream = await openCamera(media);
       if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return stopStream(stream);
-      // SCAN-013 (*default, proposed*): an ultra-wide lens opened first switches once, silently, to another rear camera.
+      // SCAN-102, SCAN-013: a better rear camera (Triple, Dual, else not ultra-wide or tele) is switched to once, silently.
       if (!this.lensChecked) {
         this.lensChecked = true;
-        const other = betterThanUltra(stream.getVideoTracks()[0]?.label ?? '', await rearCameras(media));
+        const other = bestRearCamera(stream.getVideoTracks()[0]?.label ?? '', await rearCameras(media));
         if (other) {
           const next = await openCamera(media, other.deviceId).catch(() => null);
           if (next) {
@@ -318,6 +320,7 @@ export class ScanScreen {
       track?.addEventListener('ended', () => this.onTrackEnded(gen));
       if (track) await setUpTrack(track);
       this.torchCap.set(!!capsOf(track).torch);
+      this.focusCap.set(hasFocusControl(capsOf(track)));
       this.torchOn.set(false);
       const video = this.video().nativeElement;
       video.muted = true;
@@ -575,7 +578,8 @@ export class ScanScreen {
   protected tapFocus(e: MouseEvent): void {
     const video = this.video().nativeElement;
     const track = this.stream?.getVideoTracks()[0];
-    if (!track || !video.videoWidth || !this.streaming()) return;
+    // SCAN-104: no focus control, no focus request and no ring.
+    if (!track || !video.videoWidth || !this.streaming() || !this.focusCap()) return;
     const stage = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const r = guideInStream(rectOf(video), { x: e.clientX, y: e.clientY, w: 0, h: 0 }, video.videoWidth, video.videoHeight);
     void focusAt(track, clamp01(r.x / video.videoWidth), clamp01(r.y / video.videoHeight));

@@ -5,7 +5,7 @@
  * The track's capabilities, `applyConstraints`, `stop`, `navigator.vibrate` and the Web Audio oscillators are spied.
  *
  * A test drives it through `window.__cam` (see `FakeCamState`): which card shows, a failing or hanging camera, the
- * device list for the ultra-wide switch.
+ * device list for the rear-camera switch (SCAN-102), the capabilities (SCAN-104) and the zoom setting (SCAN-103).
  */
 import type { Page } from '@playwright/test';
 
@@ -26,7 +26,8 @@ export interface FakeCamState {
   hang: boolean;
   label: string;
   devices: { deviceId: string; kind: string; label: string; groupId: string }[];
-  caps: Record<string, unknown>;
+  /** The track's capabilities; null = the track has no `getCapabilities` (SCAN-104). */
+  caps: Record<string, unknown> | null;
   constraints: MediaStreamConstraints[];
   applied: unknown[];
   stopped: number;
@@ -142,9 +143,14 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       const deviceId = (constraints?.video as { deviceId?: { exact?: string } } | undefined)?.deviceId?.exact;
       const label = deviceId ? (cam.devices as { deviceId: string; label: string }[]).find((d) => d.deviceId === deviceId)?.label ?? 'Back Camera' : (cam.label as string);
       Object.defineProperty(track, 'label', { value: label });
-      track.getCapabilities = () => cam.caps as MediaTrackCapabilities;
+      if (cam.caps) track.getCapabilities = () => cam.caps as MediaTrackCapabilities;
+      else Object.defineProperty(track, 'getCapabilities', { value: undefined });
+      // The zoom setting follows what was applied (1 until something sets it), for SCAN-103.
+      const settings: Record<string, unknown> = (cam.caps as { zoom?: unknown } | null)?.zoom ? { zoom: 1 } : {};
+      track.getSettings = () => ({ ...settings }) as MediaTrackSettings;
       track.applyConstraints = async (c?: MediaTrackConstraints) => {
         (cam.applied as unknown[]).push(JSON.parse(JSON.stringify(c ?? {})));
+        for (const set of [c ?? {}, ...((c?.advanced as object[] | undefined) ?? [])]) if ('zoom' in set) settings['zoom'] = (set as { zoom: unknown }).zoom;
       };
       const stop = track.stop.bind(track);
       track.stop = () => {

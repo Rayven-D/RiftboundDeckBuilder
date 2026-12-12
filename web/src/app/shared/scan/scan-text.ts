@@ -17,6 +17,8 @@ export const SCAN_TEXT = {
   loading: 'Loading',
   /** SCAN-012 (and SCAN-090's hint for a player who can't aim a camera is the tray's button below). */
   hint: 'Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.',
+  /** SCAN-104: the hint for a camera with no focus control (no "Tap to focus"). */
+  hintNoFocus: 'Hold one card upright in the box, about 25 cm away.',
   /** SCAN-018 (Brief §11 item 1: "Loading the card reader…", not SCAN-014's "Getting the card reader ready…"). */
   startingCamera: 'Starting the camera…',
   loadingReader: 'Loading the card reader…',

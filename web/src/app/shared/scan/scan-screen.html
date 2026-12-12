@@ -70,7 +70,7 @@
             </div>
           }
         } @else {
-          <p class="hint">{{ words.hint }}</p>
+          <p class="hint">{{ focusCap() ? words.hint : words.hintNoFocus }}</p>
         }
       }
     </div>

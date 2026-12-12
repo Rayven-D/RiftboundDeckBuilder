@@ -79,7 +79,7 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21: signing out while Scan cards is open
   await ctx.close();
 });
 
-test('H-1251 / SCAN-064 / IMP-073: on an account\'s first write the add notice with Undo shows; the one-time COPY-094 line waits until it is gone', async ({ browser }) => {
+test('SPEC-020 AC 38 / H-1251 / SCAN-064 / IMP-073: on an account\'s first write the add notice with Undo shows; the one-time COPY-094 line waits until it is gone', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await installFakeCamera(page, {});

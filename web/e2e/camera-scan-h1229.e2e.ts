@@ -12,6 +12,10 @@ import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { camState, installFakeCamera, removeCameraApi, showCard, type FakeCamState } from './fake-camera';
 
+/** SCAN-103: the open track's zoom setting (undefined where the camera has no zoom). */
+const zoomSetting = (page: Page) =>
+  page.evaluate(() => ((document.querySelector('app-scan-screen video') as HTMLVideoElement | null)?.srcObject as MediaStream | null)?.getVideoTracks()[0]?.getSettings().zoom);
+
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SHOTS = resolve(__dirname, '../../brain/07-Loop');
@@ -102,7 +106,7 @@ for (const size of [PHONE, DESKTOP]) {
       await other.close();
     });
 
-    test(`SCAN-010 to SCAN-014, SCAN-016, SCAN-018 / SPEC-020 AC 3, AC 21, AC 22, AC 29 (${at}): the full-screen view, rear camera request, warm-up lines, 5:7 guide at 55 %, zoom 2 and continuous focus, the ultra-wide switch, tap to focus, the tray clear of the guide; Escape closes an empty list with every track stopped`, async ({ page }) => {
+    test(`SCAN-010 to SCAN-014, SCAN-016, SCAN-018 / SPEC-020 AC 3, AC 21, AC 22, AC 29, AC 34 (${at}): the full-screen view, rear camera request, warm-up lines, 5:7 guide at 55 %, no zoom (1x) and continuous focus, the ultra-wide switch, tap to focus, the tray clear of the guide; Escape closes an empty list with every track stopped`, async ({ page }) => {
       await open(page, size, {
         label: 'Ultra Wide Camera',
         devices: [
@@ -139,7 +143,11 @@ for (const size of [PHONE, DESKTOP]) {
       expect(cam.constraints.some((c) => JSON.stringify(c).includes('"exact":"main"'))).toBe(true);
       expect(cam.live).toBe(1);
       expect(cam.applied).toContainEqual({ advanced: [{ focusMode: 'continuous' }] });
-      expect(cam.applied).toContainEqual({ advanced: [{ zoom: 2 }] });
+      // AC 21, AC 34 / SCAN-103: no zoom key anywhere, the track stays at 1x (the fake reports zoom 1 to 5).
+      expect(JSON.stringify(cam.constraints)).not.toContain('zoom');
+      expect(JSON.stringify(cam.applied)).not.toContain('zoom');
+      expect(await zoomSetting(page)).toBe(1);
+      await expect(screen(page).getByRole('slider')).toHaveCount(0);
       // AC 21: the guide is 5:7, 55 % of the view's height (plus or minus 2 %), centred; the hint under it.
       const g = await box(page, '.guide');
       expect(Math.abs(g.width / g.height - 63 / 88)).toBeLessThan(0.01);
@@ -316,7 +324,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(live(page)).toHaveText(/Still waiting for the camera\./);
   });
 
-  test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25, AC 30 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
+  test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25, AC 30, AC 35 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
     await open(page, PHONE);
     await openScan(page);
     await ready(page);
@@ -345,6 +353,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(field).toBeFocused();
     await field.fill('ogn 30a');
     await expect(picker.getByRole('status').filter({ hasText: /result/ })).toHaveText('1 result'); // H-1255 #11
+    // AC 35: in the picker's None of these the way back is "Back" (the footer is Skip, so it is the only Back).
+    await expect(picker.getByRole('button', { name: 'Back', exact: true })).toHaveCount(1);
+    await expect(picker.getByRole('button', { name: 'Back to printings' })).toHaveCount(0);
     const hit = picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art', exact: true });
     await expect(hit).toBeVisible();
     await hit.click();
@@ -371,7 +382,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 40_000 });
   });
 
-  test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12 / H-1253, H-1255 #14 to #16 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
+  test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12, AC 35, AC 36 / H-1253, H-1255 #14 to #16 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
     await open(page, PHONE);
     const before = await stored(page);
     await page.evaluate(() =>
@@ -735,14 +746,14 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await page.screenshot({ path: `${SHOTS}/H-1252-pill-above-dim-390.png` });
   });
 
-  test('H-1255 #12 (390): the empty tray button\'s name is a clean sentence', async ({ page }) => {
+  test('SPEC-020 AC 37 / H-1255 #12 (390): the empty tray button\'s name is a clean sentence', async ({ page }) => {
     await open(page, PHONE);
     await openScan(page);
     await ready(page);
     await expect.poll(() => axNames(page)).toContain('No cards yet. Hold a card in the box. Show list.');
   });
 
-  test('H-1255 #21 (390): camera denied: the tray reads "No cards yet"', async ({ page }) => {
+  test('SPEC-020 AC 37 / SCAN-070 / H-1255 #21 (390): camera denied: the tray reads "No cards yet"', async ({ page }) => {
     await open(page, PHONE, { fail: 'NotAllowedError' });
     await openScan(page);
     await expect(screen(page).locator('.error-message')).toBeVisible();
@@ -759,7 +770,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(picker.getByRole('status')).toHaveText("Read by name only (the code wasn't readable). Tap the right printing.");
   });
 
-  test('H-1255 #23 / SCAN-004, SCAN-063 (390): another tab signs out: this tab\'s scan view closes and its kept list goes; a tab reloaded signed out keeps none', async ({ page }) => {
+  test('SPEC-020 AC 38 / H-1255 #23 / SCAN-004, SCAN-063 (390): another tab signs out: this tab\'s scan view closes and its kept list goes; a tab reloaded signed out keeps none', async ({ page }) => {
     await open(page, PHONE);
     await openScan(page);
     await ready(page);
@@ -777,5 +788,98 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await page.evaluate(() => sessionStorage.setItem('rift.scan-list.someone-else', JSON.stringify({ v: 1, lines: [{ p: 'OGN-247/298', n: 1 }] })));
     await page.reload();
     await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')))).toEqual([]);
+  });
+
+  test('SCAN-102 / SPEC-020 AC 32 (390): with "Back Ultra Wide", "Back Camera" (open) and "Back Triple Camera" listed, the view switches once to the Triple camera, with no control; ultra-wide and telephoto only: it stays', async ({ page }) => {
+    await open(page, PHONE, {
+      label: 'Back Camera',
+      devices: [
+        { deviceId: 'uw', kind: 'videoinput', label: 'Back Ultra Wide Camera', groupId: 'g' },
+        { deviceId: 'main', kind: 'videoinput', label: 'Back Camera', groupId: 'g' },
+        { deviceId: 'tri', kind: 'videoinput', label: 'Back Triple Camera', groupId: 'g' },
+      ],
+    });
+    await openScan(page);
+    await ready(page);
+    const cam = await camState(page);
+    expect(cam.constraints.filter((c) => JSON.stringify(c).includes('"exact"'))).toHaveLength(1);
+    expect(JSON.stringify(cam.constraints)).toContain('"exact":"tri"');
+    expect(cam.live).toBe(1);
+    // No control: the bar holds only Close and Chime (no lens picker), and no message.
+    await expect(screen(page).locator('.bar button')).toHaveCount(2);
+    await expect(screen(page).getByRole('combobox')).toHaveCount(0);
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+  });
+
+  test('SCAN-102 / SPEC-020 AC 32 (1440): only "Back Ultra Wide Camera" (open) and "Back Telephoto Camera": nothing is switched and no message shows', async ({ page }) => {
+    await open(page, DESKTOP, {
+      label: 'Back Ultra Wide Camera',
+      devices: [
+        { deviceId: 'uw', kind: 'videoinput', label: 'Back Ultra Wide Camera', groupId: 'g' },
+        { deviceId: 'tele', kind: 'videoinput', label: 'Back Telephoto Camera', groupId: 'g' },
+      ],
+    });
+    await openScan(page);
+    await ready(page);
+    const cam = await camState(page);
+    expect(cam.constraints).toHaveLength(1);
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+  });
+
+  for (const [what, caps] of [
+    ['no focusMode', { torch: false }],
+    ['no getCapabilities', null],
+  ] as const) {
+    test(`SCAN-104 / SPEC-020 AC 33 (390): ${what}: the hint reads "Hold one card upright in the box, about 25 cm away."; a tap makes no focus request and shows no ring`, async ({ page }) => {
+      await open(page, PHONE, { caps });
+      await openScan(page);
+      await ready(page);
+      await expect(screen(page).locator('.hint')).toHaveCount(1);
+      await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 25 cm away.');
+      await expect(screen(page).getByText('Tap to focus')).toHaveCount(0);
+      const vid = await box(page, 'video');
+      await page.mouse.click(vid.x + vid.width * 0.3, vid.y + vid.height * 0.4);
+      await page.waitForTimeout(400);
+      await expect(screen(page).locator('.ring')).toHaveCount(0);
+      expect(JSON.stringify((await camState(page)).applied)).not.toMatch(/focusMode|pointsOfInterest/);
+      await expect(screen(page).locator('.error-message')).toHaveCount(0);
+    });
+  }
+
+  test('SCAN-103 / SPEC-020 AC 34 (390): a camera that reports no zoom: no zoom key requested or applied, no zoom control, no message', async ({ page }) => {
+    await open(page, PHONE, { caps: { focusMode: ['continuous'] } });
+    await openScan(page);
+    await ready(page);
+    const cam = await camState(page);
+    expect(JSON.stringify(cam.constraints)).not.toContain('zoom');
+    expect(JSON.stringify(cam.applied)).not.toContain('zoom');
+    expect(await zoomSetting(page)).toBeUndefined();
+    await expect(screen(page).getByRole('slider')).toHaveCount(0);
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+    // AC 33: with focus control the SCAN-012 hint, alone.
+    await expect(screen(page).locator('.hint')).toHaveCount(1);
+    await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+  });
+
+  test('SCAN-060 / SPEC-020 AC 36 (1440): Remove on OGN-030a/298 x2 shows the Undo notice for 10 s; Undo brings x2 back; left alone, the notice goes and the line stays removed', async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page, DESKTOP);
+    await page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 2 }] })));
+    await openScan(page);
+    await ready(page);
+    await expect.poll(() => rows(page)).toEqual(['OGN-030a/298 Alt Art x2']);
+    const remove = () => screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
+    const notice = page.locator('mat-snack-bar-container').filter({ hasText: 'Removed Jinx, Demolitionist.' });
+    await remove();
+    await expect(live(page)).toHaveText(/Removed Jinx, Demolitionist\./);
+    await expect(screen(page).locator('.row')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => rows(page)).toEqual(['OGN-030a/298 Alt Art x2']);
+    await remove();
+    await expect(notice).toBeVisible();
+    await page.waitForTimeout(9_000);
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveCount(0, { timeout: 3_000 });
+    await expect(screen(page).locator('.row')).toHaveCount(0);
   });
 });

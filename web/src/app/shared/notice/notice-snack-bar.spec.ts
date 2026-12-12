@@ -310,7 +310,7 @@ describe('openAfterActionNotice (H-1251, SCAN-064 / IMP-073 vs COPY-094)', () =>
     return { bar: { _openedSnackBarRef: ref } as never, dismissed };
   };
 
-  it('H-1251 / IMP-073 a notice with Undo stays; the COPY-094 line shows only after it is dismissed', () => {
+  it('SPEC-020 AC 38 / H-1251 / IMP-073 a notice with Undo stays; the COPY-094 line shows only after it is dismissed', () => {
     const { bar, dismissed } = fake({ action: 'Undo' });
     const show = vi.fn();
     openAfterActionNotice(bar, show);
@@ -319,7 +319,7 @@ describe('openAfterActionNotice (H-1251, SCAN-064 / IMP-073 vs COPY-094)', () =>
     expect(show).toHaveBeenCalledTimes(1);
   });
 
-  it('H-1251 with nothing open, or a plain notice (no action) open, it shows at once', () => {
+  it('SPEC-020 AC 38 / H-1251 with nothing open, or a plain notice (no action) open, it shows at once', () => {
     const show = vi.fn();
     openAfterActionNotice(fake(null).bar, show);
     openAfterActionNotice(fake({ action: '' }).bar, show);

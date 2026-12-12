@@ -1,8 +1,9 @@
 /**
  * SPEC-020 SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 to SCAN-072 (H-1229): the camera. A typed port of the
  * spike's `camera.js` without its testing tools (no lens picker, zoom slider, manual focus or capability readout:
- * SCAN-015). Every capability is optional: Chrome on Android offers most (focusMode, pointsOfInterest, zoom, torch),
- * iOS Safari fewer; anything missing is skipped with no message.
+ * SCAN-015). Every capability is optional: Chrome on Android offers most (focusMode, pointsOfInterest, torch), iOS
+ * Safari fewer; anything missing is skipped with no message. SCAN-103: the scan never applies zoom (RJ Q15: the camera
+ * stays at 1x on every device).
  */
 import { SCAN_TUNING } from './scan-tuning';
 
@@ -24,33 +25,45 @@ export function cameraErrorKind(e: unknown): CameraError {
   return 'other';
 }
 
-/** SCAN-011, SCAN-032: the rear camera, no audio, up to 3840 x 2160. */
-export function cameraConstraints(deviceId: string | null, zoom: boolean): MediaStreamConstraints {
+/** SCAN-011, SCAN-032, SCAN-103: the rear camera, no audio, up to 3840 x 2160; never a zoom key. */
+export function cameraConstraints(deviceId: string | null): MediaStreamConstraints {
   const size = { width: { ideal: SCAN_TUNING.camera.width }, height: { ideal: SCAN_TUNING.camera.height } };
-  const video: MediaTrackConstraints = deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: 'environment', ...size };
-  // Chrome offers zoom control only when zoom is asked for up front (pan-tilt-zoom permission).
-  return { audio: false, video: zoom ? ({ ...video, zoom: true } as MediaTrackConstraints) : video };
+  return { audio: false, video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: 'environment', ...size } };
 }
 
-/** Opens the camera; a browser that rejects the zoom request gets the request without it (permission errors are final). */
-export async function openCamera(media: Pick<MediaDevices, 'getUserMedia'>, deviceId: string | null = null): Promise<MediaStream> {
-  try {
-    return await media.getUserMedia(cameraConstraints(deviceId, true));
-  } catch (e) {
-    if (cameraErrorKind(e) === 'denied') throw e;
-    return media.getUserMedia(cameraConstraints(deviceId, false));
-  }
+/** Opens the camera (SCAN-011). */
+export function openCamera(media: Pick<MediaDevices, 'getUserMedia'>, deviceId: string | null = null): Promise<MediaStream> {
+  return media.getUserMedia(cameraConstraints(deviceId));
 }
 
 const ULTRA = /ultra|0[.,]5|wide[\s-]?angle/i;
+const TELE = /tele/i;
 
 /**
- * SCAN-013 (*default, proposed*, Open question 5): where the browser opened an ultra-wide lens first (recognised by its
- * label) and another rear camera is listed, the one to switch to, silently and once; else null.
+ * SCAN-102, SCAN-013 (*default, proposed*; the iPhone label words are unverified): how good a rear camera's label is.
+ * 3 = "Triple", 2 = "Dual" (the combined virtual cameras, which switch to macro on their own), 1 = a plain back or rear
+ * camera, 0 = only ultra-wide or telephoto (never chosen), -1 = no label (nothing to judge).
  */
-export function betterThanUltra(currentLabel: string, cams: readonly { readonly deviceId: string; readonly label: string }[]): { readonly deviceId: string } | null {
-  if (!ULTRA.test(currentLabel)) return null;
-  return cams.find((d) => !ULTRA.test(d.label) && d.deviceId) ?? null;
+export function cameraRank(label: string): number {
+  if (!label.trim()) return -1;
+  if (/triple/i.test(label)) return 3;
+  if (/dual/i.test(label)) return 2;
+  if (ULTRA.test(label) || TELE.test(label)) return 0;
+  return 1;
+}
+
+/**
+ * SCAN-102 (extends SCAN-013's ultra-wide rule): the rear camera to switch to, once and silently, when a better one
+ * than the open camera is listed; else null (no labels, or the open one is already the best; one listed rear camera is
+ * the best only when the open camera is ultra-wide, SCAN-013).
+ */
+export function bestRearCamera(currentLabel: string, cams: readonly { readonly deviceId: string; readonly label: string }[]): { readonly deviceId: string } | null {
+  // Without a label for the open camera there is nothing to judge (SCAN-102: no labels, no switch).
+  if (cameraRank(currentLabel) < 0) return null;
+  let best: { deviceId: string; label: string } | null = null;
+  for (const c of cams) if (c.deviceId && cameraRank(c.label) >= 1 && (!best || cameraRank(c.label) > cameraRank(best.label))) best = c;
+  if (!best) return null;
+  return cameraRank(best.label) > cameraRank(currentLabel) ? best : null;
 }
 
 /** Video inputs that look like rear cameras (labels are filled in only after permission); else every video input. */
@@ -61,10 +74,9 @@ export async function rearCameras(media: Pick<MediaDevices, 'enumerateDevices'>)
   return (back.length ? back : cams).map((d) => ({ deviceId: d.deviceId, label: d.label }));
 }
 
-/** Camera capabilities beyond the standard ones (Chrome's image-capture constraints). */
+/** Camera capabilities beyond the standard ones (Chrome's image-capture constraints). Zoom is never read (SCAN-103). */
 export interface ExtraCaps {
   readonly focusMode?: readonly string[];
-  readonly zoom?: { readonly min: number; readonly max: number; readonly step?: number };
   readonly torch?: boolean;
   readonly pointsOfInterest?: unknown;
 }
@@ -86,19 +98,15 @@ async function tryApply(track: MediaStreamTrack, c: Record<string, unknown>): Pr
   }
 }
 
-/** SCAN-013: the zoom to start at, 2x kept inside the camera's range; null when it has no zoom. */
-export function startZoom(caps: ExtraCaps, want: number = SCAN_TUNING.camera.zoom): number | null {
-  const z = caps.zoom;
-  if (!z || !(z.max > z.min)) return null;
-  return Math.min(z.max, Math.max(z.min, want));
+/** SCAN-104: the camera reports focus control (a `focusMode` capability). */
+export function hasFocusControl(caps: ExtraCaps): boolean {
+  return Array.isArray(caps.focusMode) && caps.focusMode.length > 0;
 }
 
-/** SCAN-013: continuous autofocus where offered, and the 2x start zoom. Missing capabilities are skipped. */
+/** SCAN-013: continuous autofocus where offered; no zoom (SCAN-103). Missing capabilities are skipped. */
 export async function setUpTrack(track: MediaStreamTrack): Promise<void> {
   const caps = capsOf(track);
   if ((caps.focusMode ?? []).includes('continuous')) await tryApply(track, { focusMode: 'continuous' });
-  const zoom = startZoom(caps);
-  if (zoom !== null) await tryApply(track, { zoom });
 }
 
 /**

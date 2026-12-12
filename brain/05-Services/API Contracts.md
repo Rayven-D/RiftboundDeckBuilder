@@ -1609,6 +1609,12 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   table), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
+- **Camera (`scan-camera.ts`, H-1256):** `cameraConstraints(deviceId)` = `{ audio: false, video: { facingMode:
+  'environment' | deviceId: { exact }, width: { ideal: 3840 }, height: { ideal: 2160 } } }`, never a `zoom` key, and no
+  `applyConstraints` sets zoom (SCAN-103); `setUpTrack` sets only `focusMode: 'continuous'` where offered.
+  `bestRearCamera(openLabel, rearCams)` (rank by `cameraRank`: Triple 3, Dual 2, plain back 1, ultra-wide or tele only 0,
+  no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (a non-empty `focusMode`) picks
+  the hint and whether a tap focuses (SCAN-104).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).

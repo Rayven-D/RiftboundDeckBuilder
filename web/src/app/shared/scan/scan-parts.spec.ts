@@ -6,7 +6,7 @@
  */
 import { ADD_LIST_TEXT, listTotalsText } from '../import/add-list';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsu, otsuBinarise, toGray } from './image-ops';
-import { betterThanUltra, cameraAvailable, cameraConstraints, cameraErrorKind, focusAt, openCamera, setTorch, setUpTrack, startZoom, stopStream } from './scan-camera';
+import { bestRearCamera, cameraAvailable, cameraConstraints, cameraErrorKind, cameraRank, focusAt, hasFocusControl, openCamera, setTorch, setUpTrack, stopStream } from './scan-camera';
 import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
 import { JobPlanner } from './scan-jobs';
 import {
@@ -58,7 +58,7 @@ describe('SPEC-020 SCAN-100 tuned values', () => {
   it('AC 29 / SCAN-100 the tuned values exist in one named constants object and equal the table (not user settings)', () => {
     expect(SCAN_TUNING.pauseMs).toBe(3500);
     expect(SCAN_TUNING.guideHeightShare).toBe(0.55);
-    expect(SCAN_TUNING.camera).toEqual({ width: 3840, height: 2160, zoom: 2 });
+    expect(SCAN_TUNING.camera).toEqual({ width: 3840, height: 2160 }); // SCAN-103: no zoom
     expect(SCAN_TUNING.codeTextPx).toBe(32);
     expect(SCAN_TUNING.nameTextPx).toBe(32);
     expect(SCAN_TUNING.minSharpness).toBe(15);
@@ -425,24 +425,25 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(cameraAvailable(null)).toBe(false);
   });
 
-  it('AC 3 / AC 21 / SCAN-011 the camera request is the rear camera, no audio, up to 3840 x 2160', () => {
-    const c = cameraConstraints(null, false);
+  it('AC 3 / AC 21 / AC 34 / SCAN-011, SCAN-103 the camera request is the rear camera, no audio, up to 3840 x 2160, with no zoom key', () => {
+    const c = cameraConstraints(null);
     expect(c.audio).toBe(false);
     expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } });
+    expect(JSON.stringify(cameraConstraints('tri'))).not.toContain('zoom');
   });
 
-  it('SCAN-011 a browser that rejects the zoom request gets the plain request; a denial is final', async () => {
+  it('AC 34 / SCAN-103 the camera opens with one request and no zoom key; a denial is final', async () => {
     const calls: MediaStreamConstraints[] = [];
     const ok = {} as MediaStream;
     const media = {
       getUserMedia: vi.fn(async (c: MediaStreamConstraints) => {
         calls.push(c);
-        if ((c.video as { zoom?: boolean }).zoom) throw Object.assign(new Error('x'), { name: 'TypeError' });
         return ok;
       }),
     };
     expect(await openCamera(media)).toBe(ok);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(calls)).not.toContain('zoom');
     const denied = { getUserMedia: vi.fn(async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }))) };
     await expect(openCamera(denied)).rejects.toMatchObject({ name: 'NotAllowedError' });
     expect(denied.getUserMedia).toHaveBeenCalledTimes(1);
@@ -461,9 +462,30 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
       { deviceId: 'a', label: 'Ultra Wide Camera' },
       { deviceId: 'b', label: 'Back Camera' },
     ];
-    expect(betterThanUltra('Ultra Wide Camera', cams)).toEqual(cams[1]);
-    expect(betterThanUltra('Back Camera', cams)).toBeNull();
-    expect(betterThanUltra('camera2 0, facing back', [])).toBeNull();
+    expect(bestRearCamera('Ultra Wide Camera', cams)).toEqual(cams[1]);
+    expect(bestRearCamera('Back Camera', cams)).toBeNull();
+    expect(bestRearCamera('camera2 0, facing back', [])).toBeNull();
+  });
+
+  it('AC 32 / SCAN-102 the best rear camera: Triple, then Dual, then a plain back camera; never ultra-wide or telephoto only; one camera or no labels: no switch', () => {
+    const c = (...labels: string[]) => labels.map((label, i) => ({ deviceId: `d${i}`, label }));
+    const a = c('Back Ultra Wide Camera', 'Back Camera', 'Back Triple Camera');
+    expect(bestRearCamera('Back Camera', a)).toEqual(a[2]);
+    const b = c('Back Dual Wide Camera', 'Back Camera', 'Back Telephoto Camera');
+    expect(bestRearCamera('Back Camera', b)).toEqual(b[0]);
+    const d = c('Back Ultra Wide Camera', 'Back Telephoto Camera');
+    expect(bestRearCamera('Back Ultra Wide Camera', d)).toBeNull();
+    expect(bestRearCamera('Back Telephoto Camera', d)).toBeNull();
+    expect(bestRearCamera('Back Camera', c('Back Camera'))).toBeNull();
+    expect(bestRearCamera('', c('', ''))).toBeNull();
+    expect(bestRearCamera('Back Triple Camera', a)).toBeNull();
+    expect([cameraRank('Back Triple Camera'), cameraRank('Back Dual Wide Camera'), cameraRank('Back Camera'), cameraRank('Back Telephoto Camera'), cameraRank('')]).toEqual([3, 2, 1, 0, -1]);
+  });
+
+  it('AC 33 / SCAN-104 focus control means a focusMode capability', () => {
+    expect(hasFocusControl({ focusMode: ['continuous'] })).toBe(true);
+    expect(hasFocusControl({})).toBe(false);
+    expect(hasFocusControl({ focusMode: [] })).toBe(false);
   });
 
   const track = (caps: object) => {
@@ -480,12 +502,10 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     };
   };
 
-  it('AC 21 / SCAN-013 continuous focus is set and the zoom starts at 2 (kept inside 1 to 5); no capability, no change and no error', async () => {
+  it('AC 21 / AC 34 / SCAN-013, SCAN-103 continuous focus is set and no zoom is applied (zoom 1 to 5 reported); no capability, no change and no error', async () => {
     const a = track({ focusMode: ['continuous', 'single-shot'], zoom: { min: 1, max: 5 } });
     await setUpTrack(a.t);
-    expect(a.applied).toEqual([{ focusMode: 'continuous' }, { zoom: 2 }]);
-    expect(startZoom({ zoom: { min: 1, max: 1.5 } })).toBe(1.5);
-    expect(startZoom({})).toBeNull();
+    expect(a.applied).toEqual([{ focusMode: 'continuous' }]);
     const b = track({});
     await expect(setUpTrack(b.t)).resolves.toBeUndefined();
     expect(b.applied).toEqual([]);
@@ -547,7 +567,7 @@ describe('SPEC-020 the error the screen shows (SCAN-070 to SCAN-074, SCAN-090)',
   });
 });
 
-describe('H-1255 #23 kept scan lists of an account that left (SCAN-004, SCAN-063)', () => {
+describe('AC 38 / H-1255 #23 kept scan lists of an account that left (SCAN-004, SCAN-063)', () => {
   afterEach(() => sessionStorage.clear());
 
   it('SCAN-063 a tab opened signed out keeps no scan list; signed in, only its own', () => {
@@ -573,13 +593,13 @@ describe('H-1255 #23 kept scan lists of an account that left (SCAN-004, SCAN-063
 });
 
 describe('H-1255 strings (SCAN-030, SCAN-101)', () => {
-  it('H-1255 #20 / SCAN-030 the countdown never reads 0.0 s while the pause runs', () => {
+  it('AC 37 / H-1255 #20 / SCAN-030 the countdown never reads 0.0 s while the pause runs', () => {
     expect(SCAN_TEXT.nextIn(3500)).toBe('Next card in 3.5 s');
     expect(SCAN_TEXT.nextIn(40)).toBe('Next card in 0.1 s');
     expect(SCAN_TEXT.nextIn(0)).toBe('Next card in 0.1 s');
   });
 
-  it('H-1255 #12 / H-1236 the tray button name: ", show list" after a count, a new sentence after the empty line', () => {
+  it('AC 37 / H-1255 #12 / H-1236 the tray button name: ", show list" after a count, a new sentence after the empty line', () => {
     expect(SCAN_TEXT.toggleName('3 copies of 2 cards', false)).toBe('3 copies of 2 cards, show list');
     expect(SCAN_TEXT.toggleName('3 copies of 2 cards', true)).toBe('3 copies of 2 cards, hide list');
     expect(SCAN_TEXT.toggleName(SCAN_TEXT.empty, false)).toBe('No cards yet. Hold a card in the box. Show list.');
