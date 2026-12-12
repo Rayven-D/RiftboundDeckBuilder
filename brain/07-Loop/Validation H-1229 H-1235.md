@@ -20,3 +20,17 @@ tags: [loop, validation]
 - NOTE: [[API Contracts]] heading still says "SPEC-020 0.2 SCAN-001…100" (now 0.2.2, SCAN-101).
 - NOTE: board rows H-1179 and H-1225 cite SPEC-010 0.37, which is not on `origin/dev` (0.36) or this branch (0.36.1): a version clash to watch when those branches merge.
 - NOT TESTED (RJ's or out of reach): a real camera, iOS, real audio and vibration, Riot's answer on scanning.
+
+## Retry 2
+
+2026-12-11 · H-1229 + H-1235 (retry 2, f102455) · **FAIL** · checks: full set again; lessons L-001, L-002, L-003, L-007, L-014, L-019, L-020, L-023 (names swept at 390 and 1440), L-024; V-008, V-009, V-010, V-011, V-012.
+- PASS V-008: lint clean, build OK, unit 3478/3478, no `NG0` or unhandled errors.
+- PASS e2e full suite: 344 passed, 1 skipped, 1 failed: `add-cards-h1191.e2e.ts:188` AC 25d (1440) wishlist (`Element is not visible` on the snack-bar button in `dismissNotice`). That file is not touched here. On rerun it passed 4/4 with `--repeat-each=4`, and the whole file passed 10/10: a flaky test (L-002). Row H-1241. The emulator suite ran alone after the e2e: 8/8 passed, including the new `camera-scan-signout.emu.ts` (AC 21); Java 21 first on PATH.
+- PASS H-1236: Chrome AX probe (CDP `getFullAXTree`) at 390 gives `102 copies of 2 cards, show list` / `, hide list`. A `/\s,/` sweep of every computed name on the scan screen, picker and search step at 390 and 1440 finds none. The e2e now asserts the exact name.
+- PASS H-1237: a scripted grep of test titles finds every SCAN MUST ID and ACs 1 to 30. New tests: AC 2 (empty state and `?add=1`), AC 4 at 75, AC 18 (only `device-scan-chime` added), AC 21 (emulators), AC 27 / SCAN-083 (`riot-wording.spec.ts`), AC 30, SCAN-015, and COLL-134 (g).
+- PASS H-1238: SCAN-055 and AC 25 now give `<name>, <code>` plus the variant label; the build matches (`Jinx, Demolitionist, OGN-030a/298 Alt Art`).
+- PASS H-1239: H-640's current pins are Collection Import 0.31 and My Collection 0.41. A scripted scan of live specs, Spec Index cells, open board rows, the brief, the UI Index and API Contracts finds no current pin below SPEC-020 0.2.3, SPEC-001 0.6.11, SPEC-003 0.31, SPEC-007 0.41 or SPEC-010 0.36.1. Older versions appear only in history.
+- PASS forced colours (390): the guide box keeps a 3 px border and the rows a 1 px border.
+- FAIL (spec-drift, L-023): SCAN-055 0.2.3 gives "Overnumbered" and "Signed" as variant labels. The app shows `Overnumber` and `Signature` (e.g. `Loose Cannon, OGN-301*/298 Overnumber, Signature`). Row H-1240.
+- NOTE: `check:privacy-release` still fails on "[set on release", as the release pattern expects. The empty list's "Add 1 copy" follows Brief H-1229 §9, and SEARCH-065 shows it the same way.
+- NOTE: the e2e run rewrote the two H-1106 menu screenshots; they were restored to the committed files.
