@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.70
+version: 1.72
 ---
 # API Contracts
 
@@ -180,9 +180,15 @@ Notes for the UI:
   text) is kept, an empty string never wins a CARD-015 conflict over text and is no `field-conflict`.
   `PlayableCard.championTag` is per card, from the printing CARD-015 keeps; `IngestionReport.championTagMismatches`
   lists **printings** whose own `tagIds` give another tag (or a champion unit whose tag is not its name), e.g.
-  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `cardTypeIds` is empty.
+  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `typeIds` is empty.
   `source.lastUpdated` is Riot's verbatim (`2026-12-07T17:46:38.192749+00:00`), so `catalogVersion` holds a second
   `+`: a reader splits at the **first** `+` only.
+- **v1.71 (SPEC-001 0.6.11, H-1260):** `PlayableCard.typeIds` / `type` / `category` come from the type word in Riot's `altText`
+  ("Riftbound Spell: ...") when it names exactly one known type, else from `cardTypeIds`; `domains` come from `colors` when every
+  value is a domain name, else from `domainIds` (the order of `domainIds` kept when the names agree). New `IngestionReport.sourceOverrides:
+  { printingId, field: 'cardTypeIds' | 'domainIds', riot: string[], used: string[] }[]`, sorted by `printingId` then `field`; a different
+  order alone is not listed. `unmappedTypes` and `isChampionUnit: null` now follow the resulting `typeIds`. Snapshot shape and
+  `schemaVersion` `'0.3'` unchanged; `data/cards.json` re-derived (39 RAD cards changed values).
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by
@@ -1851,6 +1857,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `PickLine.mark?`, `lineMark`, `cloneCard`, `cardFromCloud` / `cardToCloud`, `removeCopiesWithMarks`;
   `deleteFromCollection` returns `{ count, marks }` and `undoDelete` / `addCopies` take `marks`. IMP-046 (b), (c): shape
   A's `Foil` `true` adds `-Foil`; shapes B and C write the foil count as its own `-Foil` line.
+- v1.71 (2026-12-11, H-1260, SPEC-001 0.6.11): no endpoint change. Card type from `altText` and domains from `colors` first; new `IngestionReport.sourceOverrides`; snapshot shape unchanged, `data/cards.json` re-derived.
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
@@ -1884,4 +1891,4 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.69 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
   scan session key `rift.scan-list.<uid>`, the chime key `device-scan-chime`, `ScanScreenData`, `addMenuItems`, and
   `ImportDialogData.scan`; `clearAll` also clears the scan lists.
-- v1.70 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).
+- v1.72 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).

@@ -18,3 +18,6 @@ export function categoryOf(typeIds: readonly string[], superTypeIds: readonly st
   const first = typeIds[0];
   return first !== undefined && Object.hasOwn(TYPE_TO_CATEGORY, first) ? (TYPE_TO_CATEGORY[first] as CardCategory) : 'unknown';
 }
+
+/** CARD-024 (0.6.11): is this one of the type words the mapping table knows? */
+export const isKnownType = (word: string): boolean => Object.hasOwn(TYPE_TO_CATEGORY, word);

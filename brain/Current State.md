@@ -31,7 +31,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.7 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.6.11 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
 | SPEC-003 [[Collection Import]] | 0.29 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |

@@ -516,6 +516,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-11 | H-1223 | spec-writer | opus | FAIL | try 2 | docs | L-001, L-011, L-014, L-019, L-023 |
 | 2026-12-11 | H-1225 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-011, L-014, L-019, L-023 |
 | 2026-12-11 | H-1226 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-011, L-014, L-019, L-023 |
+| 2026-12-11 | H-1260 | builder | opus | FAIL | try 1 | spec-drift, docs | L-001, L-011, L-014 |
+| 2026-12-11 | H-1260, H-1261, H-1262, H-1263 | builder | opus | PASS | try 2 | — | — |
 | 2026-12-11 | H-1102 | spec-writer | sonnet | FAIL | try 1 | spec-drift, pins, docs, traceability | L-001, L-007, L-014 |
 | 2026-12-11 | H-1102 | spec-writer | sonnet | PASS | try 2 | — | — |
 | 2026-12-11 | H-1229 | builder | opus | FAIL | try 1 | a11y, traceability | L-023, L-007, L-003, L-001 |
