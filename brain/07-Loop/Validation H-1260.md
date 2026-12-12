@@ -28,3 +28,15 @@ Branch `loop/H-1260-card-type-domain` (d19e03a) against `origin/dev`. Spec: [[Ca
 - L-007: MUST IDs of SPEC-001 in no services test title: CARD-001, 003, 007, 023a, 038, 051, 057, 058, 072. None is touched here (some are web or display rules); older than this item.
 - `--rederive --out <dir>` fails unless `<dir>` already holds a `cards.json`; not changed here.
 - The e2e run rewrote four tracked `H-1106-*.png` files; restored. Probe file deleted, servers stopped.
+
+## Retry 1
+Commit 135fb94, checked as `git diff d19e03a..135fb94`: 9 files, all under `brain/`, no code or data, so suites and browser were not rerun. Covers H-1260 (try 2), H-1261, H-1262, H-1263. Lessons applied: L-001, L-011, L-019.
+
+2026-12-11 · H-1260, H-1261, H-1262, H-1263 · PASS · diff of the four fixes, pin scan, brackets, labels, V-009 on the touched notes · failures: none
+
+- **H-1261:** SEARCH-020, SEARCH-023 and the [[Deck Legality]] `category` and `domains` rows give the 0.6.11 sources and say no card is unknown today. [[Card Data Model]] Open question 28 (RJ) names the defaults, quotes only RJ's "Yes, fix it", and its count (Supernova and 25 others) matches the 26 wrong cards. SPEC-002 and SPEC-014 are not bumped: no rule changed.
+- **H-1262:** [[API Contracts]] header, note and changelog all say v1.71; v1.69 is H-1132's only.
+- **H-1263:** L7 points to L23 and L29 (16 RAD cards = 11 blank and 5 wrong, as counted in the first run); `as_of` is 2026-12-11 and names L29.
+- **L-001, L-019:** SPEC-001 pins all 0.6.11, brackets balanced.
+
+Note: [[Deck Legality]] line 19 and its Open questions entry at line 541 still name `cardTypeIds` / `domainIds`; both are dated v0.8.5 / SPEC-001 0.5 history, so not a failure.
