@@ -26,6 +26,27 @@
           <app-icon [name]="torchOn() ? 'flash_on' : 'flash_off'" />
         </button>
       }
+      @if (cameras().length > 1) {
+        <button
+          type="button"
+          class="round camera"
+          [attr.aria-label]="words.chooseCamera"
+          [matTooltip]="words.chooseCamera"
+          [matTooltipShowDelay]="300"
+          [matMenuTriggerFor]="cameraMenu"
+          (menuOpened)="onCameraMenu(true)"
+          (menuClosed)="onCameraMenu(false)"
+        >
+          <app-icon name="cameraswitch" />
+        </button>
+        <mat-menu #cameraMenu="matMenu" xPosition="before">
+          @for (c of cameras(); track c.id) {
+            <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="c.open" (click)="chooseCamera(c.id)">
+              <span class="check" aria-hidden="true">{{ c.open ? '✓' : '' }}</span>{{ c.name }}
+            </button>
+          }
+        </mat-menu>
+      }
       <button
         type="button"
         class="round chime"

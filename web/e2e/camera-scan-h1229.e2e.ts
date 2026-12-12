@@ -806,8 +806,8 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(cam.constraints.filter((c) => JSON.stringify(c).includes('"exact"'))).toHaveLength(1);
     expect(JSON.stringify(cam.constraints)).toContain('"exact":"tri"');
     expect(cam.live).toBe(1);
-    // No control: the bar holds only Close and Chime (no lens picker), and no message.
-    await expect(screen(page).locator('.bar button')).toHaveCount(2);
+    // Silent: no message; the bar holds Close, Choose camera (SCAN-105: three rear cameras are listed) and Chime.
+    await expect(screen(page).locator('.bar button')).toHaveCount(3);
     await expect(screen(page).getByRole('combobox')).toHaveCount(0);
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
   });
@@ -927,5 +927,207 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await torch.click();
     await expect.poll(async () => (await camState(page)).applied.at(-1)).toEqual({ advanced: [{ focusMode: 'continuous', torch: false }] });
     await expect(torch).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+// ---- SPEC-020 0.2.9 section N: choose the camera (H-1266) ----
+test.describe('H-1266 Scan cards: choose the camera', () => {
+  /** RJ's phone: the browser opens "camera 2" by itself, which has no torch; "camera 0" has one. */
+  const device = (deviceId: string, label: string) => ({ deviceId, kind: 'videoinput', label, groupId: 'g' });
+  const ANDROID = [device('c0', 'camera 0, facing back'), device('c2', 'camera 2, facing back'), device('c1', 'camera 1, facing front')];
+  const FULL = { focusMode: ['continuous', 'single-shot'], torch: true, zoom: { min: 1, max: 5 } };
+  const choose = (page: Page) => screen(page).getByRole('button', { name: 'Choose camera' });
+  const items = (page: Page) => page.getByRole('menuitemradio');
+  const ids = async (page: Page) => (await camState(page)).constraints.map((c) => (c.video as { deviceId?: { exact: string } }).deviceId?.exact ?? 'default');
+  const storedId = (page: Page) => page.evaluate(() => localStorage.getItem('device-scan-camera'));
+  const HINT = 'Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.';
+  const HINT_NO_FOCUS = 'Hold one card upright in the box, about 25 cm away.';
+  const seedList = (page: Page) =>
+    page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 2 }] })));
+  const LIST = ['OGN-030a/298 Alt Art x2'];
+
+  for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
+    test(`SCAN-105, SCAN-019 / SPEC-020 AC 39 (${at}): one rear camera: no "Choose camera"; two: an icon button beside torch and chime, 44 px or more, a menu button`, async ({ page }) => {
+      await open(page, size, { label: 'camera 0, facing back', devices: [ANDROID[0], ANDROID[2]], caps: FULL });
+      await openScan(page);
+      await ready(page);
+      await expect(choose(page)).toHaveCount(0);
+      await screen(page).getByRole('button', { name: 'Close' }).click();
+      await expect(screen(page)).toHaveCount(0);
+      await page.evaluate((d) => ((window as unknown as { __cam: { devices: unknown } }).__cam.devices = d), ANDROID);
+      await openScan(page);
+      await ready(page);
+      await expect(choose(page)).toHaveAttribute('aria-haspopup', 'menu');
+      await expect(choose(page)).toHaveAttribute('aria-expanded', 'false');
+      await expect(choose(page)).toHaveText('');
+      const b = (await choose(page).boundingBox())!;
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      await expect(screen(page).locator('.bar button')).toHaveCount(4);
+      for (const other of ['Torch', 'Chime']) {
+        const o = (await screen(page).getByRole('button', { name: other }).boundingBox())!;
+        expect(o.y).toBe(b.y);
+        expect(Math.abs(o.x - b.x)).toBeLessThanOrEqual(60);
+      }
+      expect(overlaps(b, await box(page, '.guide'))).toBe(false);
+      await choose(page).click();
+      await expect(items(page)).toHaveCount(2);
+      await page.screenshot({ path: `${SHOTS}/H-1266-menu-${at}.png` });
+    });
+  }
+
+  test('SCAN-106 / SPEC-020 AC 40 (390): "Camera 0" (checked) and "Camera 2", no front camera; no read while the menu is open; Escape and a press outside close it and change nothing', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
+    await openScan(page);
+    await ready(page);
+    await choose(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(items(page)).toHaveText([/Camera 0\s*$/, /^\s*Camera 2\s*$/]);
+    await expect(page.getByRole('menuitemradio', { name: 'Camera 0' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('menuitemradio', { name: 'Camera 2' })).toHaveAttribute('aria-checked', 'false');
+    await expect(choose(page)).toHaveAttribute('aria-expanded', 'true');
+    await showCard(page, DAUGHTER);
+    await page.waitForTimeout(6000);
+    await expect(strip(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(items(page)).toHaveCount(0);
+    await expect(screen(page)).toBeVisible();
+    await expect(choose(page)).toBeFocused();
+    // Reads go on once it is closed.
+    await expect(strip(page)).toBeVisible({ timeout: 30_000 });
+    await choose(page).click();
+    await page.mouse.click(20, 500);
+    await expect(items(page)).toHaveCount(0);
+    expect(await ids(page)).toEqual(['default']);
+    expect(await storedId(page)).toBeNull();
+  });
+
+  for (const [what, labels, shown] of [
+    ['iPhone labels as given', ['Back Triple Camera', 'Back Camera'], ['Back Triple Camera', 'Back Camera']],
+    ['no labels: by position', ['', ''], ['Camera 1', 'Camera 2']],
+    ['nothing looks like a rear camera: every video input', ['HD Webcam', 'USB Camera'], ['HD Webcam', 'USB Camera']],
+  ] as const) {
+    test(`SCAN-106 / SPEC-020 AC 40 (390): ${what}`, async ({ page }) => {
+      await open(page, PHONE, { label: labels[0], devices: labels.map((l, i) => device(`d${i}`, l)) });
+      await openScan(page);
+      await ready(page);
+      await choose(page).click();
+      expect((await items(page).allTextContents()).map((t) => t.replace('✓', '').trim())).toEqual(shown);
+      await expect(items(page).first()).toHaveAttribute('aria-checked', 'true');
+    });
+  }
+
+  test('SCAN-107, SCAN-103, SCAN-104, SCAN-019 / SPEC-020 AC 41 (390): the browser opens a camera with no torch and no focus; choosing Camera 0 gives its torch (reported late), focus and hint; back to Camera 2 turns the light off; the list stays, no zoom, scanning resumes', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 2, facing back', devices: ANDROID, capsOf: { c0: FULL, c2: { zoom: { min: 1, max: 5 } } }, capsLateMs: 600 });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    await expect(screen(page).locator('.hint')).toHaveText(HINT_NO_FOCUS);
+    await page.waitForTimeout(1000);
+    await expect(torch).toHaveCount(0);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
+    await ready(page);
+    await expect(torch).toBeVisible();
+    await expect(screen(page).locator('.hint')).toHaveText(HINT);
+    let cam = await camState(page);
+    expect(await ids(page)).toEqual(['default', 'c0']);
+    expect([cam.live, cam.stopped]).toEqual([1, 1]);
+    expect(JSON.stringify(cam.applied)).toContain('"focusMode":"continuous"');
+    await expect.poll(() => rows(page)).toEqual(LIST);
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    await choose(page).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Camera 0' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await ready(page);
+    await expect(torch).toHaveCount(0);
+    await screen(page).locator('.toggle').click(); // closes the tray (the hint's slot hides under it)
+    await expect(screen(page).locator('.hint')).toHaveText(HINT_NO_FOCUS);
+    cam = await camState(page);
+    expect([cam.live, cam.stopped]).toEqual([1, 2]);
+    expect(await zoomSetting(page)).toBe(1);
+    expect(JSON.stringify([cam.constraints, cam.applied])).not.toContain('"zoom"');
+    await expect.poll(() => rows(page)).toEqual(LIST);
+    await showCard(page, DAUGHTER);
+    await expect.poll(() => rows(page), { timeout: 30_000 }).toHaveLength(2);
+    // With the light on before, a camera that has a torch starts with it off.
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+  });
+
+  test('SCAN-107, SCAN-102, SCAN-015 / SPEC-020 AC 42, AC 18 (390): the choice is remembered and beats the automatic pick; one that is gone or will not open is dropped silently', async ({ page }) => {
+    await open(page, PHONE, { label: 'Back Camera', devices: [device('b', 'Back Camera'), device('uw', 'Back Ultra Wide Camera'), device('tri', 'Back Triple Camera')] });
+    const keysBefore = await page.evaluate(() => Object.keys(localStorage).sort());
+    const close = async () => {
+      await screen(page).getByRole('button', { name: 'Close' }).click();
+      await expect(screen(page)).toHaveCount(0);
+    };
+    await openScan(page);
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'tri']); // SCAN-102's own pick is not a choice
+    expect(await storedId(page)).toBeNull();
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Back Ultra Wide Camera' }).click();
+    await ready(page);
+    // AC 18: the one new key is the camera id.
+    expect((await page.evaluate(() => Object.keys(localStorage).sort())).filter((k) => !keysBefore.includes(k))).toEqual(['device-scan-camera']);
+    expect(await storedId(page)).toBe('uw');
+    await close();
+    await openScan(page);
+    await ready(page);
+    expect((await ids(page)).slice(3)).toEqual(['uw']);
+    await choose(page).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Back Ultra Wide Camera' })).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await close();
+    // It will not open: the default, with SCAN-102's pick; the choice is dropped, nothing is said.
+    const set = (patch: object) => page.evaluate((p) => Object.assign((window as unknown as { __cam: object }).__cam, p), patch);
+    await set({ broken: ['uw'] });
+    await openScan(page);
+    await ready(page);
+    expect((await ids(page)).slice(4)).toEqual(['uw', 'default', 'tri']);
+    expect(await storedId(page)).toBeNull();
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+    await close();
+    // An id that no longer exists.
+    await page.evaluate(() => localStorage.setItem('device-scan-camera', 'gone'));
+    await openScan(page);
+    await ready(page);
+    expect((await ids(page)).slice(7)).toEqual(['gone', 'default', 'tri']);
+    expect(await storedId(page)).toBeNull();
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+  });
+
+  test('SCAN-107, SCAN-070 (390): permission denied keeps the remembered camera and shows the usual error', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, fail: 'NotAllowedError' });
+    await page.evaluate(() => localStorage.setItem('device-scan-camera', 'c2'));
+    await openScan(page);
+    await expect(screen(page).locator('.error-message')).toContainText('denied');
+    expect(await ids(page)).toEqual(['c2']);
+    expect(await storedId(page)).toBe('c2');
+  });
+
+  test('SCAN-107 / SPEC-020 AC 43 (390): a switch that fails reopens "Camera 0", keeps the list, shows no error, and the menu still has it checked', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, broken: ['c2'] });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2', 'c0']);
+    await ready(page);
+    await expect(screen(page).locator('.error-message')).toHaveCount(0);
+    expect(await storedId(page)).toBeNull();
+    expect((await camState(page)).live).toBe(1);
+    await expect.poll(() => rows(page)).toEqual(LIST);
+    await choose(page).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Camera 0' })).toHaveAttribute('aria-checked', 'true');
+    // Choosing the open camera restarts nothing; it is remembered.
+    await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
+    await expect(items(page)).toHaveCount(0);
+    expect(await ids(page)).toHaveLength(3);
+    expect(await storedId(page)).toBe('c0');
   });
 });

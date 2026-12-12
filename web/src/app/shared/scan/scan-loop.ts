@@ -202,7 +202,8 @@ export class ScanLoop {
       jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
       attempts,
     );
-    if (!this.running) return true;
+    // A sheet or a menu opened over the view while this read ran: it does not count (SCAN-050, SCAN-106).
+    if (!this.running || this.host.hidden()) return true;
     const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
     const chosen =
       hit?.kind === 'code'

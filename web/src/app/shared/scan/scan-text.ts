@@ -13,6 +13,8 @@ export const SCAN_TEXT = {
   /** SCAN-019, SCAN-044. */
   torch: 'Torch',
   chime: 'Chime',
+  /** SCAN-105. */
+  chooseCamera: 'Choose camera',
   /** SCAN-018: the spinner's accessible name. */
   loading: 'Loading',
   /** SCAN-012 (and SCAN-090's hint for a player who can't aim a camera is the tray's button below). */

@@ -82,12 +82,9 @@
 
 .title {
   margin: 0;
-  overflow: hidden;
   font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--scan-on-video);
 
   &:focus {
@@ -101,6 +98,12 @@
 
 .grow {
   flex: 1;
+}
+
+// The menu's mark before the open camera (as the decks page's sort menu).
+.check {
+  display: inline-block;
+  width: 1.5em;
 }
 
 // SCAN-019 / Brief §8: 48 x 48 round icon buttons on the 65 % scrim; on = white fill, dark icon (plus the icon swap).
@@ -264,11 +267,13 @@
   }
 }
 
-.strip-art {
+.strip-art,
+.row-art {
   flex: none;
   width: 40px;
 }
-.strip-art--wide {
+.strip-art--wide,
+.row-art--wide {
   width: 56px;
 }
 
@@ -279,12 +284,18 @@
   min-width: 0;
 }
 
-.strip-name {
+.title,
+.strip-name,
+.row-name,
+.row-code {
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.strip-name {
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .strip-code {
@@ -497,10 +508,6 @@
   text-align: left;
   cursor: pointer;
 
-  &:focus-visible {
-    outline: 2px solid var(--color-accent);
-  }
-
   .chevron {
     flex: none;
     transform: rotate(180deg);
@@ -519,7 +526,8 @@
   -webkit-line-clamp: 2;
 }
 
-.add {
+.add,
+.start-over {
   flex: none;
   min-height: 48px;
 }
@@ -535,11 +543,6 @@
   flex: 1;
   margin: 0;
   font-size: 14px;
-}
-
-.start-over {
-  flex: none;
-  min-height: 48px;
 }
 
 .panel-head {
@@ -616,18 +619,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--color-accent);
-  }
-}
-
-.row-art {
-  flex: none;
-  width: 40px;
-}
-.row-art--wide {
-  width: 56px;
 }
 
 .row-text {
@@ -637,19 +628,13 @@
 }
 
 .row-name {
-  overflow: hidden;
   font-size: 15px;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .row-code {
-  overflow: hidden;
   font-size: 13px;
   color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 // H-1255 #9: the desktop panel has room for two lines; names and codes wrap there instead of cutting off.
@@ -680,10 +665,6 @@
   &:hover:not([aria-disabled='true']) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
   }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-accent);
-  }
 }
 
 .count {
@@ -711,6 +692,10 @@
 
 .cant-use {
   min-height: 48px;
+}
+
+:is(.toggle, .row-change, .step):focus-visible {
+  outline: 2px solid var(--color-accent);
 }
 
 // SCAN-094 / Brief §2, §3, §8: reduced motion: no slide, no drain, no ring animation, no colour transition.

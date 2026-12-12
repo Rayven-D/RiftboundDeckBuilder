@@ -148,7 +148,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       sharing: rawSharing,
       decks: rawDecks,
       // SYNC-091 / SCAN-063 (H-1229): sign-out also drops the Scan cards session list (session storage); the chime
-      // choice (`device-scan-chime`) is a device setting outside `rift.` and stays, like the theme (SYNC-141 (d)).
+      // and camera choices (`device-scan-chime`, `device-scan-camera`) are device settings outside `rift.` and stay, like the theme (SYNC-141 (d)).
       clearAll: async () => {
         clearScanLists(sessionStore());
         await clearLocalData(backend);

@@ -42,10 +42,15 @@ async function signIn(page: Page, email: string): Promise<void> {
 
 const scanKeys = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')));
 
-test('SCAN-004 / SYNC-091 / SPEC-020 AC 21: signing out while Scan cards is open closes the view, stops every track and clears the scan list', async ({ browser }) => {
+test('SCAN-004 / SYNC-091 / SPEC-020 AC 21, AC 42: signing out while Scan cards is open closes the view, stops every track and clears the scan list; the chosen camera stays (SCAN-107, SYNC-141 (d))', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const scanTab = await ctx.newPage();
-  await installFakeCamera(scanTab, {});
+  await installFakeCamera(scanTab, {
+    devices: [
+      { deviceId: 'back', kind: 'videoinput', label: 'Back Camera', groupId: 'g' },
+      { deviceId: 'c2', kind: 'videoinput', label: 'camera 2, facing back', groupId: 'g' },
+    ],
+  });
   await signIn(scanTab, USER.email);
   const dialog = scanTab.getByRole('dialog');
   await dialog.getByLabel('Username').fill(USER.name);
@@ -58,6 +63,10 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21: signing out while Scan cards is open
   await scanTab.getByRole('menuitem', { name: 'Scan cards' }).click();
   const scan = scanTab.locator('app-scan-screen');
   await expect(scan.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
+  await scan.getByRole('button', { name: 'Choose camera' }).click();
+  await scanTab.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+  await expect(scan.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
+  expect(await scanTab.evaluate(() => localStorage.getItem('device-scan-camera'))).toBe('c2');
   await showCard(scanTab, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
   await expect(scan.locator('.row')).toHaveCount(1, { timeout: 30_000 });
   await expect.poll(() => scanKeys(scanTab)).toHaveLength(1);
@@ -76,6 +85,7 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21: signing out while Scan cards is open
   await expect(scanTab.getByRole('alertdialog')).toHaveCount(0);
   expect((await camState(scanTab)).live).toBe(0);
   expect(await scanKeys(scanTab)).toEqual([]);
+  expect(await scanTab.evaluate(() => localStorage.getItem('device-scan-camera'))).toBe('c2');
   await ctx.close();
 });
 

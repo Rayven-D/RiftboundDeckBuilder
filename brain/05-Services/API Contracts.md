@@ -1624,6 +1624,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   H-1265: capabilities are read after the video plays and re-read for up to 2 s (`watchCaps`), without holding `ready`.
   `hasTorch(caps)`: `true`, or a list with `true`. `setTorch` returns `'done' | 'unconfirmed' | 'refused'` (checked
   against `getSettings().torch` where reported); focus requests carry the torch state, torch requests continuous focus.
+- **Chosen camera (SCAN-105 to SCAN-107, H-1266):** `localStorage['device-scan-camera']` = one `deviceId`, written only
+  when the user picks a camera that opens, removed when that camera will not open; outside the `rift.` prefix so sign-out
+  keeps it (SYNC-141 (d)). Opening order: the one just picked, the one this screen had open, the remembered one, then the
+  default (SCAN-011 with SCAN-102's one switch). `rearCameras(inputs, openId)` and `cameraName(label, index)` make the menu.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).

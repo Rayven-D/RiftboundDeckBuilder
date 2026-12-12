@@ -1,6 +1,6 @@
 /**
  * SPEC-020 SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 to SCAN-072 (H-1229): the camera. A typed port of the
- * spike's `camera.js` without its testing tools (no lens picker, zoom slider, manual focus or capability readout:
+ * spike's `camera.js` without its testing tools (no zoom slider, manual focus or capability readout:
  * SCAN-015). Every capability is optional: Chrome on Android offers most (focusMode, pointsOfInterest, torch), iOS
  * Safari fewer; anything missing is skipped with no message. SCAN-103: the scan never applies zoom (RJ Q15: the camera
  * stays at 1x on every device).
@@ -66,12 +66,62 @@ export function bestRearCamera(currentLabel: string, cams: readonly { readonly d
   return cameraRank(best.label) > cameraRank(currentLabel) ? best : null;
 }
 
-/** Video inputs that look like rear cameras (labels are filled in only after permission); else every video input. */
-export async function rearCameras(media: Pick<MediaDevices, 'enumerateDevices'>): Promise<{ deviceId: string; label: string }[]> {
+const BACK = /back|rear|environment/i;
+
+export interface CameraInput {
+  readonly deviceId: string;
+  readonly label: string;
+}
+
+/** Every video input (labels are filled in only after permission). */
+export async function videoInputs(media: Pick<MediaDevices, 'enumerateDevices'>): Promise<CameraInput[]> {
   const all = (await media.enumerateDevices?.().catch(() => [])) ?? [];
-  const cams = all.filter((d) => d.kind === 'videoinput');
-  const back = cams.filter((d) => /back|rear|environment|facing back/i.test(d.label));
-  return (back.length ? back : cams).map((d) => ({ deviceId: d.deviceId, label: d.label }));
+  return all.filter((d) => d.kind === 'videoinput').map((d) => ({ deviceId: d.deviceId, label: d.label }));
+}
+
+/**
+ * SCAN-106: the inputs that look like rear cameras, plus an open camera (`openId`) that is ultra-wide; else every
+ * video input.
+ */
+export function rearCameras(cams: readonly CameraInput[], openId: string | null = null): readonly CameraInput[] {
+  const back = cams.filter((d) => BACK.test(d.label) || (d.deviceId === openId && ULTRA.test(d.label)));
+  return back.length ? back : cams;
+}
+
+/** SCAN-106: "camera 0, facing back" (Android) is "Camera 0"; another label as given; none: its place in the list. */
+export function cameraName(label: string, index: number): string {
+  const android = /^camera2? (\d+), facing back$/i.exec(label.trim());
+  return android ? `Camera ${android[1]}` : label.trim() || `Camera ${index + 1}`;
+}
+
+/** The device a track comes from: as the track reports it, else the input with its label. */
+export function deviceIdOf(track: MediaStreamTrack | null, cams: readonly CameraInput[]): string | null {
+  const id = track?.getSettings?.().deviceId;
+  return id || (track?.label && cams.find((c) => c.label === track.label)?.deviceId) || null;
+}
+
+/**
+ * SCAN-107: the chosen camera's id, in `localStorage` under one key, nothing else. A device setting like the chime
+ * (`device-scan-chime`): not under `rift.`, so sign-out keeps it (SYNC-141 (d)).
+ */
+export const CAMERA_KEY = 'device-scan-camera';
+
+export function readCameraId(storage: Pick<Storage, 'getItem'> | null | undefined): string | null {
+  try {
+    return storage?.getItem(CAMERA_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stores the choice, or drops it (null). */
+export function writeCameraId(storage: Pick<Storage, 'setItem' | 'removeItem'> | null | undefined, id: string | null): void {
+  try {
+    if (id) storage?.setItem(CAMERA_KEY, id);
+    else storage?.removeItem(CAMERA_KEY);
+  } catch {
+    // Blocked storage: the choice holds for this screen only.
+  }
 }
 
 /** Camera capabilities beyond the standard ones (Chrome's image-capture constraints). Zoom is never read (SCAN-103). */

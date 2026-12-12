@@ -17,6 +17,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
@@ -29,7 +30,27 @@ import { Icon } from '../icon';
 import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine } from '../import/add-list';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
-import { bestRearCamera, capsOf, hasFocusControl, hasTorch, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, watchCaps, type CameraError } from './scan-camera';
+import {
+  bestRearCamera,
+  cameraErrorKind,
+  cameraName,
+  capsOf,
+  deviceIdOf,
+  focusAt,
+  hasFocusControl,
+  hasTorch,
+  openCamera,
+  readCameraId,
+  rearCameras,
+  setTorch,
+  setUpTrack,
+  stopStream,
+  videoInputs,
+  watchCaps,
+  writeCameraId,
+  type CameraError,
+  type CameraInput,
+} from './scan-camera';
 import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
 import { ScanListStore, addScanned, applyPickerChoice, changePrinting, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
@@ -117,7 +138,7 @@ const LAYOUT_SETTLE_MS = 1500;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatProgressSpinner, MatTooltip, Icon, CardArt],
+  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt],
   templateUrl: './scan-screen.html',
   styleUrl: './scan-screen.scss',
   host: {
@@ -138,6 +159,7 @@ export class ScanScreen {
   protected readonly max = ADD_LIST_MAX;
 
   private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
+  private readonly cameraMenu = viewChild(MatMenuTrigger);
   private readonly guideEl = viewChild<ElementRef<HTMLElement>>('guide');
 
   // ---- layout
@@ -186,6 +208,12 @@ export class ScanScreen {
    */
   private torchWanted = false;
   private torchBusy = false;
+  /** SCAN-105, SCAN-106: the cameras to choose from (the button shows from two), by name, the open one checked. */
+  private readonly inputs = signal<readonly CameraInput[]>([]);
+  private readonly cameraId = signal<string | null>(null);
+  protected readonly cameras = computed(() =>
+    rearCameras(this.inputs(), this.cameraId()).map((c, i) => ({ id: c.deviceId, name: cameraName(c.label, i), open: c.deviceId === this.cameraId() })),
+  );
   protected readonly chimeOn = signal(readChimeOn(localStore()));
 
   // ---- the list (SCAN-060 to SCAN-063)
@@ -227,7 +255,8 @@ export class ScanScreen {
   private cameraGen = 0;
   private readerGen = 0;
   private dataGen = 0;
-  private lensChecked = false;
+  /** The camera this screen last opened; reopened after the review, Try again or a failed switch. */
+  private openId: string | null = null;
   private shownKey = 0;
   private flip = false;
   private countdown: ReturnType<typeof setInterval> | undefined;
@@ -291,7 +320,8 @@ export class ScanScreen {
     if (this.cardData() !== 'ready') void this.startData();
   }
 
-  private async startCamera(): Promise<void> {
+  /** Opens and plays a camera: `pick` is the one just chosen in the menu (SCAN-107), else as `openBest` decides. */
+  private async startCamera(pick: string | null = null): Promise<void> {
     const gen = ++this.cameraGen;
     this.camera.set('pending');
     this.waitingLong.set(false);
@@ -306,21 +336,9 @@ export class ScanScreen {
     const media = globalThis.navigator?.mediaDevices;
     try {
       if (!media?.getUserMedia) throw Object.assign(new Error('no camera API'), { name: 'NotFoundError' });
-      let stream = await openCamera(media);
-      if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return stopStream(stream);
-      // SCAN-102, SCAN-013: a better rear camera (Triple, Dual, else not ultra-wide or tele) is switched to once, silently.
-      if (!this.lensChecked) {
-        this.lensChecked = true;
-        const other = bestRearCamera(stream.getVideoTracks()[0]?.label ?? '', await rearCameras(media));
-        if (other) {
-          const next = await openCamera(media, other.deviceId).catch(() => null);
-          if (next) {
-            stopStream(stream);
-            stream = next;
-          }
-        }
-        if (gen !== this.cameraGen || this.destroyed || this.reviewing()) return stopStream(stream);
-      }
+      const live = () => gen === this.cameraGen && !this.destroyed && !this.reviewing();
+      const stream = await this.openBest(media, pick, live);
+      if (!stream) return;
       this.stream = stream;
       const track = stream.getVideoTracks()[0] ?? null;
       track?.addEventListener('ended', () => this.onTrackEnded(gen));
@@ -343,6 +361,60 @@ export class ScanScreen {
       this.waitingLong.set(false);
       this.camera.set({ error: cameraErrorKind(e) });
     }
+  }
+
+  /**
+   * SCAN-107: the camera just picked, else the one this screen had open, else the remembered one; one that will not
+   * open is passed over (a remembered one is dropped, silently). With none of them, the default: the browser's rear
+   * camera (SCAN-011), switched once to a better one (SCAN-102, SCAN-013). Null when the view moved on meanwhile.
+   */
+  private async openBest(media: MediaDevices, pick: string | null, live: () => boolean): Promise<MediaStream | null> {
+    const keep = (stream: MediaStream) => (live() ? stream : (stopStream(stream), null));
+    const stored = readCameraId(localStore());
+    let stream: MediaStream | null = null;
+    for (const id of new Set([pick, this.openId, stored])) {
+      if (!id || stream) continue;
+      try {
+        stream = await openCamera(media, id);
+        if (id === pick && live()) writeCameraId(localStore(), id);
+      } catch (e) {
+        if (!live()) return null;
+        // No permission is no fault of this camera: the choice stays, and the error shows (SCAN-070).
+        if (id !== pick && cameraErrorKind(e) === 'denied') throw e;
+        if (id === stored) writeCameraId(localStore(), null);
+      }
+      if (!live()) return stream && keep(stream);
+    }
+    const automatic = !stream;
+    stream ??= await openCamera(media);
+    if (!live()) return keep(stream);
+    const cams = await videoInputs(media);
+    const better = automatic ? bestRearCamera(stream.getVideoTracks()[0]?.label ?? '', rearCameras(cams)) : null;
+    const next = better && live() ? await openCamera(media, better.deviceId).catch(() => null) : null;
+    if (next) {
+      stopStream(stream);
+      stream = next;
+    }
+    if (!live()) return keep(stream);
+    this.openId = deviceIdOf(stream.getVideoTracks()[0] ?? null, cams);
+    this.inputs.set(cams);
+    this.cameraId.set(this.openId);
+    return stream;
+  }
+
+  /** SCAN-107: another camera from the menu: the list stays, everything about the camera starts again. */
+  protected chooseCamera(id: string): void {
+    // The one already open: nothing to restart, it is only remembered.
+    if (id === this.openId && this.camera() === 'ready') return writeCameraId(localStore(), id);
+    this.stopCamera();
+    this.decider.warmUp();
+    this.clearLockView();
+    void this.startCamera(id);
+  }
+
+  /** SCAN-106: nothing is read while the menu is open. */
+  protected onCameraMenu(open: boolean): void {
+    this.covered += open ? 1 : -1;
   }
 
   /** SCAN-013, SCAN-019, SCAN-104: the torch button, the hint and continuous focus follow what the camera reports. */
@@ -536,6 +608,7 @@ export class ScanScreen {
   private async onPicker(request: PickerRequest): Promise<void> {
     const d = this.scanData;
     if (!d || this.destroyed) return;
+    this.cameraMenu()?.closeMenu(); // a name check that ends late asks over the open menu
     clearInterval(this.countdown);
     this.shown.set(null);
     this.locked.set(false);

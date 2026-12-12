@@ -6,7 +6,28 @@
  */
 import { ADD_LIST_TEXT, listTotalsText } from '../import/add-list';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsu, otsuBinarise, toGray } from './image-ops';
-import { bestRearCamera, cameraAvailable, cameraConstraints, cameraErrorKind, cameraRank, focusAt, hasFocusControl, hasTorch, openCamera, setTorch, setUpTrack, stopStream, watchCaps } from './scan-camera';
+import {
+  bestRearCamera,
+  CAMERA_KEY,
+  cameraAvailable,
+  cameraConstraints,
+  cameraErrorKind,
+  cameraName,
+  cameraRank,
+  deviceIdOf,
+  focusAt,
+  hasFocusControl,
+  hasTorch,
+  openCamera,
+  readCameraId,
+  rearCameras,
+  setTorch,
+  setUpTrack,
+  stopStream,
+  videoInputs,
+  watchCaps,
+  writeCameraId,
+} from './scan-camera';
 import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
 import { JobPlanner } from './scan-jobs';
 import {
@@ -690,5 +711,54 @@ describe('H-1255 strings (SCAN-030, SCAN-101)', () => {
   it('H-1255 #11 the hidden result count: "1 result", "2 results"', () => {
     expect(SCAN_TEXT.resultCount(1)).toBe('1 result');
     expect(SCAN_TEXT.resultCount(2)).toBe('2 results');
+  });
+});
+
+describe('SPEC-020 0.2.9 choose the camera (SCAN-105 to SCAN-107; H-1266)', () => {
+  const cams = (...labels: string[]) => labels.map((label, i) => ({ deviceId: `d${i}`, label }));
+  const names = (list: readonly { label: string }[]) => list.map((c, i) => cameraName(c.label, i));
+
+  it('AC 40 / SCAN-106 the rear cameras by name: Android numbers kept, other labels as given, no label by position, no front camera', () => {
+    expect(names(rearCameras(cams('camera 0, facing back', 'camera 2, facing back', 'camera 1, facing front')))).toEqual(['Camera 0', 'Camera 2']);
+    expect(names(rearCameras(cams('camera2 0, facing back', 'camera2 3, facing back')))).toEqual(['Camera 0', 'Camera 3']);
+    expect(names(rearCameras(cams('Back Triple Camera', 'Back Camera', 'Front Camera')))).toEqual(['Back Triple Camera', 'Back Camera']);
+    expect(names(rearCameras(cams('', '')))).toEqual(['Camera 1', 'Camera 2']);
+  });
+
+  it('AC 39, AC 40 / SCAN-106 no label looks like a rear camera: every video input; an open ultra-wide camera is listed with the rear ones', () => {
+    expect(names(rearCameras(cams('HD Webcam', 'USB Camera')))).toEqual(['HD Webcam', 'USB Camera']);
+    const uw = cams('Ultra Wide Camera', 'Back Camera');
+    expect(names(rearCameras(uw, 'd0'))).toEqual(['Ultra Wide Camera', 'Back Camera']);
+    expect(names(rearCameras(uw, 'd1'))).toEqual(['Back Camera']);
+    expect(rearCameras(cams('camera 0, facing back', 'camera 1, facing front'))).toHaveLength(1);
+  });
+
+  it('SCAN-106 only video inputs count; a device list that fails is empty', async () => {
+    const media = { enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'm', label: 'Mic' }, { kind: 'videoinput', deviceId: 'c', label: 'Cam' }] as MediaDeviceInfo[] };
+    expect(await videoInputs(media)).toEqual([{ deviceId: 'c', label: 'Cam' }]);
+    expect(await videoInputs({ enumerateDevices: async () => Promise.reject(new Error('no')) })).toEqual([]);
+  });
+
+  it('SCAN-106 the open camera: the id the track reports, else the input with its label, else unknown', () => {
+    const t = (label: string, deviceId?: string) => ({ label, getSettings: () => ({ deviceId }) }) as unknown as MediaStreamTrack;
+    const list = cams('camera 0, facing back', 'camera 2, facing back');
+    expect(deviceIdOf(t('x', 'd1'), list)).toBe('d1');
+    expect(deviceIdOf(t('camera 2, facing back'), list)).toBe('d1');
+    expect(deviceIdOf(t(''), cams('', ''))).toBeNull();
+    expect(deviceIdOf(null, list)).toBeNull();
+  });
+
+  it('AC 42 / SCAN-107 / SYNC-141 (d) the choice is one id under a key outside `rift.`, and can be dropped; blocked storage is no error', () => {
+    localStorage.removeItem(CAMERA_KEY);
+    expect(readCameraId(localStorage)).toBeNull();
+    writeCameraId(localStorage, 'd2');
+    expect(localStorage.getItem('device-scan-camera')).toBe('d2');
+    expect(readCameraId(localStorage)).toBe('d2');
+    expect(CAMERA_KEY.startsWith('rift.')).toBe(false);
+    writeCameraId(localStorage, null);
+    expect(localStorage.getItem(CAMERA_KEY)).toBeNull();
+    const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
+    expect(readCameraId(blocked)).toBeNull();
+    expect(() => writeCameraId(blocked, 'd2')).not.toThrow();
   });
 });
