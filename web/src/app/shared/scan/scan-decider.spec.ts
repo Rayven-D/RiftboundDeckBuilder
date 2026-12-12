@@ -29,6 +29,16 @@ describe('SPEC-020 locking (SCAN-021, SCAN-022)', () => {
     expect(l?.rule).toBe('exact code');
   });
 
+  it('AC 4 / SCAN-021 0GN 03Oa/298 (look-alike characters) read with confidence 75 is OGN-030a/298 at distance 0 and locks on that one read', () => {
+    const d = decider();
+    const r = codeRead('0GN 03Oa/298', 75);
+    expect(r.snap.printing?.code).toBe('OGN-030a/298');
+    expect(r.snap.dist).toBe(0);
+    const l = lockOf(d.handle(tick(r), 1000));
+    expect(l?.printing.code).toBe('OGN-030a/298');
+    expect(l?.rule).toBe('exact code');
+  });
+
   it('AC 4 / SCAN-021 OGN • 299*/298 at confidence 90 locks OGN-299*/298 (Daughter of the Void, overnumbered)', () => {
     const l = lockOf(decider().handle(tick(codeRead('OGN • 299*/298', 90)), 1000));
     expect(l?.printing.code).toBe('OGN-299*/298');

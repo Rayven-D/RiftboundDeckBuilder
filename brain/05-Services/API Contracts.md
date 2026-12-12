@@ -1595,7 +1595,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2 SCAN-001…100, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (SPEC-020 0.2.3 SCAN-001…101, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1876,3 +1876,4 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.69 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
   scan session key `rift.scan-list.<uid>`, the chime key `device-scan-chime`, `ScanScreenData`, `addMenuItems`, and
   `ImportDialogData.scan`; `clearAll` also clears the scan lists.
+- v1.70 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).

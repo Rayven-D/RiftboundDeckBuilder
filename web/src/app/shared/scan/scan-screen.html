@@ -126,9 +126,17 @@
   }
   @if (!desktop()) {
     <div class="tray-row">
-      <button type="button" class="toggle" [attr.aria-expanded]="expanded()" aria-controls="scan-rows" (click)="toggleList()">
+      <!-- SCAN-101 (H-1236): the name is set whole, so no hidden span can add a space before the comma. -->
+        <button
+          type="button"
+          class="toggle"
+          [attr.aria-expanded]="expanded()"
+          aria-controls="scan-rows"
+          [attr.aria-label]="totalsText() + (expanded() ? words.hideList : words.showList)"
+          (click)="toggleList()"
+        >
         <app-icon name="expand_more" class="chevron" aria-hidden="true" />
-        <span class="toggle-text">{{ totalsText() }}<span class="visually-hidden">{{ expanded() ? words.hideList : words.showList }}</span></span>
+        <span class="toggle-text">{{ totalsText() }}</span>
       </button>
       <ng-container *ngTemplateOutlet="addButton" />
     </div>

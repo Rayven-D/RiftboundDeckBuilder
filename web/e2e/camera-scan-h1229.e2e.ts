@@ -62,6 +62,15 @@ async function rows(page: Page): Promise<string[]> {
     .evaluateAll((els) => els.map((e) => `${e.querySelector('.row-code')?.textContent?.trim()} x${e.querySelector('.count')?.textContent?.trim()}`));
 }
 
+/** Every computed accessible name in Chrome's accessibility tree (CDP), as a screen reader gets them (L-023). */
+async function axNames(page: Page): Promise<string[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as { nodes: { ignored?: boolean; name?: { value?: string } }[] };
+  await cdp.detach();
+  return nodes.filter((n) => !n.ignored && n.name?.value).map((n) => String(n.name!.value));
+}
+const strayComma = (names: string[]) => names.filter((n) => /\s,/.test(n));
+
 const box = async (page: Page, sel: string) => (await screen(page).locator(sel).first().boundingBox())!;
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -73,7 +82,7 @@ for (const size of [PHONE, DESKTOP]) {
   const at = `${size.width}`;
 
   test.describe(`H-1229 Scan cards at ${at}`, () => {
-    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74 (${at}): four pills with Scan cards last; without navigator.mediaDevices three, no Scan cards`, async ({ page }) => {
+    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74, COLL-131 (a), COLL-134 (g) (${at}): four pills with Scan cards last; without navigator.mediaDevices three, no Scan cards`, async ({ page }) => {
       await open(page, size);
       await fab(page).click();
       await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
@@ -166,7 +175,7 @@ for (const size of [PHONE, DESKTOP]) {
       expect(await stored(page)).toEqual(before);
     });
 
-    test(`SCAN-020 to SCAN-022, SCAN-028, SCAN-030, SCAN-040 to SCAN-043, SCAN-091 / SPEC-020 AC 10, AC 17 (${at}): a lock shows the card, buzzes 80 ms, plays the bright triad once, lists x1 and counts down; the same card stays x1; after a swap it is x2`, async ({ page }) => {
+    test(`SCAN-020 to SCAN-022, SCAN-028, SCAN-030, SCAN-040 to SCAN-043, SCAN-091 / SPEC-020 AC 10, AC 17, AC 30 (${at}): a lock shows the card, buzzes 80 ms, plays the bright triad once, lists x1 and counts down; the same card stays x1; after a swap it is x2`, async ({ page }) => {
       await open(page, size);
       await openScan(page);
       await ready(page);
@@ -202,6 +211,29 @@ for (const size of [PHONE, DESKTOP]) {
       // The video was never stopped.
       expect(cam.stopped).toBe(0);
       expect(cam.live).toBe(1);
+    });
+
+    test(`H-1236 / SCAN-092, SCAN-101 (${at}): no computed accessible name on the scan screen, the picker or its search step has a space before a comma (Chrome's accessibility tree)`, async ({ page }) => {
+      await open(page, size);
+      await page.evaluate(() =>
+        sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 99 }, { p: 'OGN-265/298', n: 2 }] })),
+      );
+      await openScan(page);
+      await ready(page);
+      if (size === PHONE) {
+        await expect.poll(() => axNames(page)).toContain('101 copies of 2 cards, show list');
+        await screen(page).locator('.toggle').click();
+        await expect.poll(() => axNames(page)).toContain('101 copies of 2 cards, hide list');
+      }
+      expect(strayComma(await axNames(page))).toEqual([]);
+      await showCard(page, { code: null, name: ['Jinx', 'DEMOLITIONIST'] });
+      const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+      await expect(picker).toBeVisible({ timeout: 30_000 });
+      expect(strayComma(await axNames(page))).toEqual([]);
+      await picker.getByRole('button', { name: 'None of these' }).click();
+      await picker.getByLabel('Card name or code').fill('jinx');
+      await expect(picker.getByRole('button', { name: /^Jinx, Demolitionist, / }).first()).toBeVisible();
+      expect(strayComma(await axNames(page))).toEqual([]);
     });
   });
 }
@@ -275,7 +307,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…');
   });
 
-  test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
+  test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25, AC 30 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
     await open(page, PHONE);
     await openScan(page);
     await ready(page);
@@ -286,7 +318,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(picker).toHaveAttribute('aria-describedby', 'scan-picker-reason');
     const best = picker.locator('.opt-best');
     await expect(best).toBeFocused();
-    await expect(best).toHaveAttribute('aria-label', /^Jinx, Demolitionist, OGN-030.*, best guess$/);
+    // SCAN-055 / AC 25 (0.2.3): "<name>, <code>" (base), "<name>, <code> <variant>" otherwise; the first adds ", best guess".
+    await expect(best).toHaveAttribute('aria-label', 'Jinx, Demolitionist, OGN-030/298, best guess');
+    await expect(picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art', exact: true })).toHaveCount(1);
     expect(await picker.locator('.grid .opt').count()).toBeLessThanOrEqual(9);
     // SCAN-042 (RJ 2026-12-11): the picker opening plays the two-note; nothing is on the list yet, no buzz.
     expect((await camState(page)).notes).toEqual([880, 1320]);
@@ -301,7 +335,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     const field = picker.getByLabel('Card name or code');
     await expect(field).toBeFocused();
     await field.fill('ogn 30a');
-    const hit = picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art' });
+    const hit = picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art', exact: true });
     await expect(hit).toBeVisible();
     await hit.click();
     await expect(picker).toHaveCount(0);
@@ -335,8 +369,12 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     );
     await openScan(page);
     await expect(screen(page).locator('.toggle')).toContainText('3 copies of 2 cards', { timeout: READY });
+    // H-1236 / SCAN-101: the tray button's computed name, exactly (from Chrome's accessibility tree).
+    await expect.poll(() => axNames(page)).toContain('3 copies of 2 cards, show list');
     await screen(page).locator('.toggle').click();
     await expect(screen(page).locator('.toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => axNames(page)).toContain('3 copies of 2 cards, hide list');
+    await expect.poll(() => axNames(page)).not.toContain('3 copies of 2 cards, show list');
     const jinx = screen(page).locator('.row').first();
     await expect(jinx.locator('.row-change')).toHaveAttribute('aria-label', 'Change printing of Jinx, Demolitionist');
     await jinx.getByRole('button', { name: 'One more Jinx, Demolitionist' }).click();
@@ -441,13 +479,18 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.kept')).toHaveCount(0);
     await expect(screen(page).locator('.toggle')).toContainText('No cards yet. Hold a card in the box.');
     await expect(live(page)).toHaveText(/List cleared\./);
+    // SCAN-064 with an empty list: the Brief H-1229 §9 label, the Search list's rule `add(copies || 1)`, disabled.
+    await expect(screen(page).getByRole('button', { name: 'Add 1 copy' })).toHaveAttribute('aria-disabled', 'true');
     expect(await page.evaluate(() => sessionStorage.getItem('rift.scan-list.e2e-local-only-user'))).toBeNull();
   });
 
-  test('SCAN-019, SCAN-044 / SPEC-020 AC 18, AC 20 (390): the torch (only with the capability) and the chime mute, remembered on the device; a muted lock still buzzes and shows the card', async ({ page }) => {
+  test('SCAN-015, SCAN-019, SCAN-044 / SPEC-020 AC 18, AC 20, AC 30 (390): the torch (only with the capability) and the chime mute, remembered on the device; a muted lock still buzzes and shows the card', async ({ page }) => {
     await open(page, PHONE, { caps: { focusMode: ['continuous'], torch: true } });
+    const keysBefore = await page.evaluate(() => Object.keys(localStorage).sort());
     await openScan(page);
     await ready(page);
+    // AC 18: opening and scanning write nothing to localStorage.
+    expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(keysBefore);
     const torch = screen(page).getByRole('button', { name: 'Torch' });
     await expect(torch).toHaveAttribute('aria-pressed', 'false');
     await expect(torch).toHaveText('');
@@ -462,8 +505,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await chime.click();
     await expect(chime).toHaveAttribute('aria-pressed', 'false');
     expect(await icon()).not.toBe(speaker); // the muted speaker
-    const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('rift.')));
-    expect(keys).toContain('device-scan-chime');
+    // AC 18: the one new key is the chime choice; no scan setting or log.
+    const keys = await page.evaluate(() => Object.keys(localStorage).sort());
+    expect(keys.filter((k) => !keysBefore.includes(k))).toEqual(['device-scan-chime']);
     expect(await page.evaluate(() => localStorage.getItem('device-scan-chime'))).toBe('off');
     await showCard(page, DAUGHTER);
     await expect(strip(page)).toBeVisible({ timeout: 30_000 });
@@ -523,10 +567,20 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(after.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.method !== 'OPTIONS')).toEqual([]);
   });
 
-  test('SCAN-003 (390): /collection?add=1 opens the same menu with Scan cards; no address opens the scanner directly', async ({ page }) => {
+  test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same four pills; no camera request; no address opens the scanner directly', async ({ page }) => {
     await blockFirebase(page.context());
     await installFakeCamera(page, {});
     await page.setViewportSize(PHONE);
+    const empty: Seed = { ...seed, entries: { ...seed.entries } };
+    delete empty.entries[STORAGE_KEYS.collection];
+    await seedStorage(page, empty);
+    await page.goto('/collection');
+    const emptyAdd = page.locator('app-empty-state button', { hasText: 'Add to your collection' });
+    await expect(emptyAdd).toBeVisible({ timeout: 20_000 });
+    await emptyAdd.click();
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+    await page.keyboard.press('Escape');
+    expect((await camState(page)).constraints).toEqual([]);
     await seedStorage(page, seed);
     await page.goto('/collection?add=1');
     await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards'], { timeout: 20_000 });

@@ -351,7 +351,7 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
     return { ctx: ctx as unknown as ChimeAudio, notes, starts };
   };
 
-  it('SCAN-042 / AC 10 (RJ 2026-12-11) a confident lock plays the bright triad: C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 0.07 and 0.14 s, each 0.10 to 0.12 s, 10 ms attack, gain 0.1 (at most 0.15), no audio file', () => {
+  it('SCAN-042 / AC 10, AC 30 (RJ 2026-12-11) a confident lock plays the bright triad: C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 0.07 and 0.14 s, each 0.10 to 0.12 s, 10 ms attack, gain 0.1 (at most 0.15), no audio file', () => {
     const { ctx, notes, starts } = fakeAudio();
     expect(playChime(ctx, 'confirmed')).toBe(3);
     expect(notes.map((n) => n.hz)).toEqual([1047, 1319, 1568]);
@@ -362,7 +362,7 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
     expect(SCAN_TUNING.chime.gain).toBe(0.1);
   });
 
-  it('SCAN-042 / SCAN-052 (RJ 2026-12-11) the picker opening (an uncertain read) plays the two-note: 880 Hz at 0 for 0.12 s, 1320 Hz at 0.09 s for 0.13 s', () => {
+  it('SCAN-042 / SCAN-052 / AC 30 (RJ 2026-12-11) the picker opening (an uncertain read) plays the two-note: 880 Hz at 0 for 0.12 s, 1320 Hz at 0.09 s for 0.13 s', () => {
     const { ctx, notes, starts } = fakeAudio();
     expect(playChime(ctx, 'choose')).toBe(2);
     expect(notes.map((n) => n.hz)).toEqual([880, 1320]);
@@ -370,7 +370,7 @@ describe('SPEC-020 buzz, chime and mute (SCAN-041 to SCAN-044)', () => {
     expect(SCAN_TUNING.chime.choose.map((n) => n.durMs)).toEqual([120, 130]);
   });
 
-  it('SCAN-042 (a) / SCAN-043 which sound a lock plays and when: exact code and code + name the triad at once; a 2-of-3 lock after its name check (the triad when confirmed, nothing more when the picker asks, whose two-note plays as it opens)', () => {
+  it('SCAN-042 (a) / SCAN-043 / AC 30 which sound a lock plays and when: exact code and code + name the triad at once; a 2-of-3 lock after its name check (the triad when confirmed, nothing more when the picker asks, whose two-note plays as it opens)', () => {
     expect(lockSoundNow({ rule: 'exact code', nameCheck: true })).toBe(true);
     expect(lockSoundNow({ rule: 'code + name', nameCheck: false })).toBe(true);
     expect(lockSoundNow({ rule: '2 of 3', nameCheck: true })).toBe(false);
