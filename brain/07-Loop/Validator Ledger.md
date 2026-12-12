@@ -538,3 +538,6 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-11 | H-1255 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-11 | H-1256 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-11 | H-1251 | builder | opus | FAIL | try 1 | test-fail | L-002, L-024 |
+| 2026-12-11 | H-1251 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1257 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1259 | spec-writer | opus | PASS | try 1 | — | — |

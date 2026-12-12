@@ -21,3 +21,15 @@ tags: [loop, validation]
 - Pins at 0.2.8 and 0.7.1 everywhere; all 60 MUST IDs and ACs 1 to 38 named in tests; the RJ quote script finds no mismatch, Q14 and Q15 included.
 
 **Not tested:** a real phone camera (SCAN-102 to SCAN-104 ran on the fake camera only).
+
+## Retry 2
+
+2026-12-11 · H-1251, H-1257, H-1259 · `loop/H-1102-scan-spike` at 7ff051c (fix 89c42b6) · **PASS** · checks: V-008 to V-012, lessons L-001, L-002, L-011, L-019, L-020, L-023, L-024, Accept of each row · one P3 spec wording row filed (H-1264).
+
+- Lint clean. Unit 3494 of 3494 on the first run, no `NG0` or unhandled errors. Build OK (to a scratch folder, `web/dist` not touched).
+- Full e2e: 357 passed, 1 skipped, 0 failed; `motion.e2e.ts` 23 of 23, once at this commit (H-1257's Accept asks for twice; the coordinator asked for one full run). The spec file is unchanged. Emulator suite, run separately on Java 21: 9 of 9, including AC 38's add notice with Undo.
+- The notice tests open real `MatSnackBar` notices (the old ones used a fake). Three temporary edits to `openAfterCommitNotice`, each reverted, were all caught: waiting behind any notice fails both H-1257 tests; not asking again fails the second-add test; never waiting fails the AC 38 and second-add tests.
+- H-1259: SCAN-101 has "1 result" for one, as the app does; the Spec Index cell names ACs 35 to 38. Pin scan: no stale pin. Quote script: the only new quoted text since 6e330bb is "1 result"; the Spec Index quotes match RJ's words.
+- spec-drift (P3, H-1264): COPY-094 says the wait ends when the add notice is "replaced"; the app also waits for a second add's notice.
+
+**Not tested:** the second-add order in a real browser (unit tests only, animations off).
