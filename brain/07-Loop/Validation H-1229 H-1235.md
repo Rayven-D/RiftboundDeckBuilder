@@ -70,3 +70,11 @@ tags: [loop, validation]
 - PASS L-007: all 58 MUST IDs and ACs 1 to 31 are named in test titles; the AC numbering and titles are unchanged.
 - FAIL (docs, L-011 verbatim): Open question 22 quotes RJ as "see the card it scanned"; his Q5 words are "see the card it canned". Row H-1245 (P2).
 - NOTE: H-1229's build stands PASS from retry 2; no code has changed since.
+
+## Retry 7
+
+2026-12-11 · H-1235 / H-1245 (42c270e, SPEC-020 0.2.7) · **FAIL** · checks: a scripted diff of every quoted phrase near an RJ or Q cite in SPEC-020 (outside the RJ tables, split at `...`) against the Q1 to Q13 tables; L-001 pins for 0.2.7.
+- PASS H-1245: open question 22 now reads "see the card it canned"; all three uses in the spec match Q5.
+- PASS L-001: My Collection, Spec Index, brief, UI Index, the H-1229 row and API Contracts are at 0.2.7. The scripted scan of live specs and Index cells finds no lower current pin.
+- FAIL (docs, L-011 verbatim): the script found three more quotes, older than this retry, that differ from RJ's words. "...material library we're using" should be "were using" (Q11); "get another card ready" should be "get a nother card ready" (Q2, SCAN-028 Source); "a list of cards to add" should be "the list of cards to add" (Q1, SCAN-060 Source). Also "The add your collections button" is capitalised. Row H-1246 (P2).
+- Overall: H-1229 PASS (build passed in retry 2; no code has changed since 50107b0). H-1235 FAIL until H-1246 is fixed.
