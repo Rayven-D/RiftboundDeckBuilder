@@ -4,6 +4,7 @@ import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { ImportCommitter, resolveCollectionImport } from './collection-commit';
 import { type DeckImportCommitter, prepareDeckImport } from './deck-import';
 import { ImportDialog } from './import-dialog';
+import { preparedFromList } from './add-list';
 import { sourceLines } from './parse-card-list';
 
 type Fixture = ComponentFixture<ImportDialog>;
@@ -932,5 +933,81 @@ describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP
     expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
     await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
     expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+  });
+});
+
+describe('ImportDialog scan review (SPEC-003 IMP-084, H-1229)', () => {
+  const catalog = makeCatalog(['Lightning Rush', 'Gust']);
+  const rush = Object.values(catalog.printings).find((p) => p.cardKey === 'lightning rush')!;
+  const gust = Object.values(catalog.printings).find((p) => p.cardKey === 'gust')!;
+  const list = [
+    { printingId: rush.printingId, cardKey: rush.cardKey, count: 2 },
+    { printingId: gust.printingId, cardKey: gust.cardKey, count: 1 },
+  ];
+  const rows = [
+    { printingId: rush.printingId, name: 'Lightning Rush', label: 'TST-001', count: 2 },
+    { printingId: gust.printingId, name: 'Gust', label: 'TST-002', count: 1 },
+  ];
+  function open(commit: ImportCommitter['commit']) {
+    const close = vi.fn();
+    const committer: ImportCommitter = { prepare: vi.fn(), commit };
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer, scan: { prepared: preparedFromList(list, catalog), rows } } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close, committer };
+  }
+  const button = (f: Fixture, label: string) =>
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label);
+
+  it('IMP-084 (b) to (e) / SPEC-003 AC 78: opens on the review: "Check the cards", "Ready: 3 copies of 2 cards.", a "Scanned cards" list (name, code, ×n; named "<name>, <code>, <n> copies"), no text box, no radios, no Replace, one Add cards', async () => {
+    const { f, committer } = open(vi.fn());
+    await settle(f);
+    expect(el(f).querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
+    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('Ready: 3 copies of 2 cards.');
+    expect(el(f).querySelector('.scanned-heading')!.textContent!.trim()).toBe('Scanned cards');
+    const items = Array.from(el(f).querySelectorAll('.scanned-row'));
+    expect(items.map((r) => r.getAttribute('aria-label'))).toEqual(['Lightning Rush, TST-001, 2 copies', 'Gust, TST-002, 1 copy']);
+    expect(items.map((r) => r.querySelector('.scanned-count')!.textContent!.trim())).toEqual(['×2', '×1']);
+    expect(el(f).querySelector('textarea')).toBeNull();
+    expect(el(f).querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    expect(el(f).textContent).not.toContain('Replace');
+    expect(el(f).textContent).not.toContain('Not matched');
+    expect(button(f, 'Add cards')).toBeTruthy();
+    expect(committer.prepare).not.toHaveBeenCalled();
+  });
+
+  it('IMP-084 (f): Back writes nothing and closes with "back" (to the scan screen with its list)', async () => {
+    const commit = vi.fn();
+    const { f, close } = open(commit);
+    await settle(f);
+    button(f, 'Back')!.click();
+    expect(close).toHaveBeenCalledWith('back');
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('IMP-084 (g): Add cards commits an Add of the resolved list (per printing); a failed write stays on the review with the message; a written one closes "committed"', async () => {
+    const commit = vi
+      .fn<ImportCommitter['commit']>()
+      .mockResolvedValueOnce({ status: 'error', message: 'Disk full.' })
+      .mockResolvedValueOnce({ status: 'written' });
+    const { f, close } = open(commit);
+    await settle(f);
+    button(f, 'Add cards')!.click();
+    await settle(f);
+    expect(el(f).querySelector('.commit-error')!.textContent).toContain('Disk full.');
+    expect(el(f).querySelector('.scanned-row')).not.toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    button(f, 'Add cards')!.click();
+    await settle(f);
+    expect(close).toHaveBeenCalledWith('committed');
+    const [prepared, mode] = commit.mock.calls[1];
+    expect(mode).toBe('add');
+    expect(prepared.status === 'ok' && prepared.resolved.cards['lightning rush']).toEqual({ quantity: 2, byPrinting: { [rush.printingId]: 2 } });
   });
 });

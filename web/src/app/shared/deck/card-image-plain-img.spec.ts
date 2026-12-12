@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { CardArt } from './card-art';
 
 const SRC = join(process.cwd(), 'src');
+const SCAN_DIR = /[\\/]app[\\/]shared[\\/]scan[\\/]/u;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -18,7 +19,9 @@ describe('CARD-072 card images load only as plain <img> / CSS background', () =>
     const canvasRead = /getImageData|toDataURL|toBlob\(|drawImage|createImageBitmap/u;
     const imageFetch = /(\bfetch\(|\.get\()[^\n;]*(rgpub|\.png|\.jpe?g|\.webp|fullUrl|thumbnailUrl|illustrationUrl|imageUrl|art\.)/u;
     const hits: string[] = [];
-    for (const file of sources(SRC)) {
+    // SPEC-020 SCAN-080 (H-1229, ADR-0014): the scan reads the camera's own frames on a canvas; that is not a card
+    // image (checked in the next test), so shared/scan/ is outside this search.
+    for (const file of sources(SRC).filter((f) => !SCAN_DIR.test(f))) {
       readFileSync(file, 'utf8')
         .split(/\r?\n/u)
         .forEach((line: string, i: number) => {
@@ -26,6 +29,20 @@ describe('CARD-072 card images load only as plain <img> / CSS background', () =>
         });
     }
     expect(hits).toEqual([]);
+  });
+
+  it('CARD-072 / SCAN-080 / SCAN-082: the scan draws only the live video on its canvases, never a card image or an <img>', () => {
+    const files = sources(SRC).filter((f) => SCAN_DIR.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    const draws: string[] = [];
+    for (const file of files) {
+      for (const line of readFileSync(file, 'utf8').split(/\r?\n/u)) {
+        if (/drawImage\(|createImageBitmap|toDataURL|toBlob\(/u.test(line)) draws.push(line.trim());
+        expect(line).not.toMatch(/(\bfetch\(|\.get\()[^\n;]*(rgpub|\.png|\.jpe?g|\.webp|fullUrl|thumbnailUrl|imageUrl)/u);
+      }
+    }
+    // preprocess() and sharpnessOf() in scan-loop.ts, both handed the <video> (host.video).
+    expect(draws).toEqual(['ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);', 'ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);']);
   });
 
   it('CARD-072: card art renders the map.rgpub.io address as a plain <img src>', () => {

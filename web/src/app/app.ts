@@ -84,6 +84,15 @@ export class App {
     const injector = inject(Injector);
     let destroyed = false;
     inject(DestroyRef).onDestroy(() => (destroyed = true));
+    // H-1255 #23 (SCAN-004, SCAN-063): a tab keeps no scan list of an account that is not signed in here, and drops
+    // them when another tab signs out. Loaded after the first frame (the scan list code stays out of the initial bundle).
+    afterNextRender(() => {
+      void import('./shared/scan/scan-list-guard')
+        .then((m) => {
+          if (!destroyed) injector.get(DestroyRef).onDestroy(m.guardScanLists());
+        })
+        .catch(() => undefined);
+    });
     afterNextRender(() => {
       void import('./core/copies/copies.service')
         .then((m) => {

@@ -60,7 +60,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await fab(page).click();
     await expect(menu(page)).toBeVisible();
     await expect(page.locator('mat-dialog-container h2', { hasText: 'Add to your collection' })).toHaveCount(0);
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card']);
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
     // The button: an x, no label, name unchanged, expanded; drawn 56 x 56 in the floating button's own place.
     const x = page.getByRole('button', { name: 'Add to your collection' });
     await expect(x).toHaveCount(1);
@@ -145,9 +145,9 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
-    // Reopening shows the same three pills in the same order.
+    // Reopening shows the same pills in the same order.
     await fab(page).click();
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card']);
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
     await page.keyboard.press('Escape');
     expect(await stored(page)).toEqual(before);
   });
@@ -168,12 +168,15 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.keyboard.press('Enter');
     const paste = page.getByRole('menuitem', { name: 'Paste' });
     const search = page.getByRole('menuitem', { name: 'Search for a card' });
+    const scan = page.getByRole('menuitem', { name: 'Scan cards' }); // H-1229 COLL-134 (g): the fourth pill
     await expect(paste).toBeFocused();
     await expect(menu(page)).toHaveAttribute('aria-labelledby', 'add-menu-button');
-    await expect(pills(page)).toHaveCount(3);
+    await expect(pills(page)).toHaveCount(4);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(search).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(scan).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(twin(page)).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -183,7 +186,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.keyboard.press('Tab');
     await expect(paste).toBeFocused();
     await page.keyboard.press('End');
-    await expect(search).toBeFocused();
+    await expect(scan).toBeFocused();
     await page.keyboard.press('Home');
     await expect(paste).toBeFocused();
     // Nothing behind the menu takes focus: ten Tabs stay inside it.

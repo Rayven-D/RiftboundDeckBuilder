@@ -664,3 +664,42 @@
     margin-inline-end: auto;
   }
 }
+
+// SPEC-003 IMP-084 (H-1229): the Scan cards list on the review step, one row per printing: name and code, then ×n.
+.scanned-heading {
+  margin-top: var(--space-3);
+}
+.scanned {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.scanned-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.scanned-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.scanned-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scanned-code {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.scanned-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

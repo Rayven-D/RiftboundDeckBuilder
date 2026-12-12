@@ -35,7 +35,7 @@ import {
 } from '../../shared/import/collection-add-dialog';
 import { COMMIT_TEXT } from '../../core/import/collection-import';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { map, merge, take } from 'rxjs';
+import { firstValueFrom, map, merge, take } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -54,7 +54,14 @@ import {
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
-import { TALL_SHEET_PANEL } from '../../shared/app-dialog';
+import { FULL_SCREEN_DIALOG_PANEL, TALL_SHEET_PANEL } from '../../shared/app-dialog';
+import { DIALOG_MOTION } from '../../shared/motion';
+import { preparedFromList } from '../../shared/import/add-list';
+import { Chime } from '../../shared/scan/scan-signals';
+import { accountLeft, clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
+import type { ScanScreen, ScanScreenData, ScanScreenResult } from '../../shared/scan/scan-screen';
+import type { CollectionCatalogView } from '../../core/decks/types';
+import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
 import { routeTransitionDone } from '../../shared/route-transition';
@@ -100,7 +107,7 @@ import {
 import { exportCollectionCsv } from '../../shared/collection/export-csv';
 import { EmptyState } from '../../shared/empty-state';
 import { FileDrop } from '../../shared/import/file-drop';
-import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared/import/import-dialog';
+import { ImportDialog, ImportDialogData, ImportDialogResult, type ScannedRow } from '../../shared/import/import-dialog';
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { CollectionImport } from '../../core/import/collection-import';
 import { PageFab } from '../../shared/page-fab';
@@ -380,6 +387,10 @@ export class CollectionPage {
   /** SPEC-007 COLL-131 (H-1106): which button the open Add menu stands on; null while it is closed. */
   protected readonly addMenuOpen = signal<AddMenuData['variant'] | null>(null);
   private addMenuRef: MatDialogRef<AddMenu, AddAction> | null = null;
+  /** SPEC-020 (H-1229): the Scan cards view while it is open (one at a time). */
+  private scanRef: MatDialogRef<ScanScreen, ScanScreenResult> | null = null;
+  private scanOpening = false;
+  private readonly sync = inject(SyncService);
   private readonly addFile = viewChild<ElementRef<HTMLInputElement>>('addFile');
   private readonly overlayContainer = inject(OverlayContainer);
   /** COLL-134 (b): the picker's filter, the same as the dialog's own upload (IMP-001; `.xlsx` *default, proposed*). */
@@ -705,6 +716,13 @@ export class CollectionPage {
       const ok = !this.guest() && (open === 'fab' ? phase === 'ready' && !this.selecting() : phase === 'empty');
       if (!ok) untracked(() => this.addMenuRef?.close());
     });
+    // SPEC-020 SCAN-004: the Scan cards view closes when the page stops being importable (sign-out, a banner); the
+    // camera stops with it (SCAN-080) and its list is discarded.
+    effect(() => {
+      const phase = this.phase();
+      const ok = !this.guest() && (phase === 'ready' || phase === 'empty' || phase === 'loading');
+      if (!ok) untracked(() => this.closeScan());
+    });
     // SEARCH-043 / SEARCH-063: once the groups are known (and whenever the data changes them) the query is checked
     // against them: waiting URL or remembered params are applied, values no longer offered are dropped with the notice.
     effect(() => {
@@ -802,6 +820,11 @@ export class CollectionPage {
 
     // COLL-073: another tab changed the stores → refresh in place (scroll and dialog stay).
     const onStorage = (e: StorageEvent) => {
+      // H-1255 #23 (SCAN-004): signed out in another tab: the scan view closes and this tab's kept list goes.
+      if (accountLeft(e, STORAGE_KEYS.syncLog)) {
+        clearScanLists(sessionStore());
+        this.closeScan();
+      }
       if (e.key === STORAGE_KEYS.sharing || e.key === null) void this.readSharing();
       if (e.key === STORAGE_KEYS.sharing) return;
       if (e.key === null || (e.key.startsWith(KEY_PREFIX) && e.key !== STORAGE_KEYS.viewState))
@@ -825,6 +848,7 @@ export class CollectionPage {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       removeEventListener('storage', onStorage);
+      this.closeScan(); // SCAN-004: the page is gone (signed out): the scan view and its list go too
     });
 
     void this.load(true);
@@ -1836,6 +1860,7 @@ export class CollectionPage {
       // is already open (from the press); the ×, Escape, the scrim and Back return focus to the button.
       if (action === 'paste') return this.openImport();
       if (action === 'search') return void this.openAddSearch();
+      if (action === 'scan') return this.openScan();
       afterNextRender(() => refocusAfterDialog(this.addAnchor(variant) ?? this.fab()?.element()), { injector: this.injector });
     });
   }
@@ -1898,6 +1923,83 @@ export class CollectionPage {
       if (this.destroyed) return;
       refocus();
     });
+  }
+
+  /**
+   * COLL-134 (g) / SPEC-020 SCAN-001, SCAN-004, SCAN-010 (H-1229): Scan cards opens the full-screen scan view (loaded
+   * lazily, with the reader it loads, SCAN-081). Same gate as every add (sign-in, test data asks first). The chime's
+   * audio is made inside the menu press (SCAN-042). It lands as every import (IMP-072) and returns focus to the button.
+   */
+  private openScan(): void {
+    if (this.guest() || this.destroyed || this.scanRef || this.scanOpening) return;
+    if (this.testData()) return void this.blockedImport(() => this.openScan());
+    const chime = new Chime();
+    chime.prime();
+    this.scanOpening = true;
+    void this.launchScan(chime).finally(() => (this.scanOpening = false));
+  }
+
+  private async launchScan(chime: Chime): Promise<void> {
+    const { ScanScreen } = await import('../../shared/scan/scan-screen');
+    const uid = this.sync.uid() ?? (await this.stores.log.load().catch(() => null))?.uid ?? null;
+    if (this.destroyed || this.guest()) return chime.close();
+    const data: ScanScreenData = {
+      uid,
+      chime,
+      loadCatalog: async () => {
+        const c = await this.cardData.loadSnapshotCatalog();
+        return c.status === 'ok' ? c.catalog : null;
+      },
+      review: (list, catalog, rows) => this.reviewScan(list, catalog, rows),
+    };
+    const ref = this.dialog.open<ScanScreen, ScanScreenData, ScanScreenResult>(ScanScreen, {
+      ...DIALOG_MOTION,
+      data,
+      panelClass: FULL_SCREEN_DIALOG_PANEL,
+      width: '100%',
+      maxWidth: '100%',
+      height: '100dvh',
+      ariaLabelledBy: 'scan-title',
+      autoFocus: '#scan-title',
+      restoreFocus: false,
+    });
+    this.scanRef = ref;
+    ref.afterClosed().subscribe(async (result) => {
+      this.scanRef = null;
+      if (this.destroyed) return;
+      if (result === 'search') return void this.openAddSearch();
+      if (result === 'committed') await this.load(false);
+      if (this.destroyed) return;
+      afterNextRender(
+        () => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element(), emptyButton: this.emptyAdd()?.nativeElement })),
+        { injector: this.injector },
+      );
+    });
+  }
+
+  /**
+   * SPEC-003 IMP-084: the scan list in the Add to your collection dialog, opened on its review step; Add only. Resolves
+   * `'committed'` after a written Add (the importer shows the notice and its Undo, IMP-073), else `'back'`.
+   */
+  private async reviewScan(list: ScanList, catalog: CollectionCatalogView, rows: readonly ScannedRow[]): Promise<'committed' | 'back'> {
+    const ref = this.dialog.open<ImportDialog, ImportDialogData, ImportDialogResult>(
+      ImportDialog,
+      dialogConfig('large', {
+        data: { kind: 'collection', committer: this.importer, scan: { prepared: preparedFromList(list, catalog), rows } },
+        autoFocus: '.review-heading',
+        panelClass: TALL_SHEET_PANEL,
+      }),
+    );
+    return (await firstValueFrom(ref.afterClosed())) === 'committed' ? 'committed' : 'back';
+  }
+
+  /** SCAN-004: closes the scan view at once (no question) and discards its list from this tab. */
+  private closeScan(): void {
+    const ref = this.scanRef;
+    if (!ref) return;
+    this.scanRef = null;
+    clearScanLists(sessionStore());
+    ref.close();
   }
 
   /**

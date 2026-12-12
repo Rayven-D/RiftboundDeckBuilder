@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
-import { NOTICE_OK, injectNotices } from './notice-snack-bar';
+import { NOTICE_OK, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
 import { SWIPE_SLOP_PX, swipeAxis, swipeRelease } from './swipe';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -300,5 +300,56 @@ describe('H-680 notice buttons and swipe', () => {
     expect(swipeRelease(30, 300, 500)).toBe('snap');
     await swipe(30, 0); // the same 30 px with no wait between the moves and the release: a flick
     await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+  });
+});
+
+describe('openAfterCommitNotice (SPEC-015 COPY-094 vs SPEC-003 IMP-073; H-1251, H-1257)', () => {
+  const text = () => clean(container()?.textContent);
+  const copiesNotice = () => openAfterCommitNotice(snackBar, () => snackBar.open('Copies line', undefined, noticeOptions('info')));
+  const commitNotice = (message: string) => {
+    const ref = snackBar.open(message, 'Undo');
+    markCommitNotice(ref);
+    return ref;
+  };
+
+  it('SPEC-020 AC 38 / H-1251 the add notice with Undo stays; the COPY-094 line shows only after it is dismissed', async () => {
+    const add = commitNotice('Added 1 copy of 1 card.');
+    await tick();
+    copiesNotice();
+    await tick(20);
+    expect(text()).toContain('Added 1 copy of 1 card.');
+    expect(buttons()).toEqual(['Undo']);
+    add.dismiss();
+    await vi.waitFor(() => expect(text()).toContain('Copies line'));
+  });
+
+  it('H-1251 a second add in between: the COPY-094 line waits for that notice too', async () => {
+    commitNotice('Added 1 copy of 1 card.');
+    await tick();
+    copiesNotice();
+    const second = commitNotice('Added 2 copies of 2 cards.');
+    await tick(20);
+    expect(text()).toContain('Added 2 copies of 2 cards.');
+    second.dismiss();
+    await vi.waitFor(() => expect(text()).toContain('Copies line'));
+  });
+
+  it.each([
+    ["Couldn't sync.", NOTICE_OK],
+    ['Folder deleted.', 'Undo'],
+  ])('H-1257 / COPY-094 "%s" with %s open (not an add): the line shows at once and never queues behind it', async (message, action) => {
+    const other = snackBar.open(message, action);
+    await tick();
+    const show = vi.fn();
+    openAfterCommitNotice(snackBar, show);
+    expect(show).toHaveBeenCalledTimes(1);
+    other.dismissWithAction();
+    await tick(20);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('H-1251 with nothing open it shows at once', async () => {
+    copiesNotice();
+    await vi.waitFor(() => expect(text()).toContain('Copies line'));
   });
 });
