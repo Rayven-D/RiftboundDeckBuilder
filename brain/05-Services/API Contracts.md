@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.70
+version: 1.71
 ---
 # API Contracts
 
@@ -183,7 +183,7 @@ Notes for the UI:
   `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `typeIds` is empty.
   `source.lastUpdated` is Riot's verbatim (`2026-12-07T17:46:38.192749+00:00`), so `catalogVersion` holds a second
   `+`: a reader splits at the **first** `+` only.
-- **v1.69 (SPEC-001 0.6.11, H-1260):** `PlayableCard.typeIds` / `type` / `category` come from the type word in Riot's `altText`
+- **v1.71 (SPEC-001 0.6.11, H-1260):** `PlayableCard.typeIds` / `type` / `category` come from the type word in Riot's `altText`
   ("Riftbound Spell: ...") when it names exactly one known type, else from `cardTypeIds`; `domains` come from `colors` when every
   value is a domain name, else from `domainIds` (the order of `domainIds` kept when the names agree). New `IngestionReport.sourceOverrides:
   { printingId, field: 'cardTypeIds' | 'domainIds', riot: string[], used: string[] }[]`, sorted by `printingId` then `field`; a different
@@ -1818,6 +1818,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `PickLine.mark?`, `lineMark`, `cloneCard`, `cardFromCloud` / `cardToCloud`, `removeCopiesWithMarks`;
   `deleteFromCollection` returns `{ count, marks }` and `undoDelete` / `addCopies` take `marks`. IMP-046 (b), (c): shape
   A's `Foil` `true` adds `-Foil`; shapes B and C write the foil count as its own `-Foil` line.
+- v1.71 (2026-12-11, H-1260, SPEC-001 0.6.11): no endpoint change. Card type from `altText` and domains from `colors` first; new `IngestionReport.sourceOverrides`; snapshot shape unchanged, `data/cards.json` re-derived.
 - v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
   committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
   from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
