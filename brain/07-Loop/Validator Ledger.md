@@ -518,3 +518,28 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-11 | H-1226 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-011, L-014, L-019, L-023 |
 | 2026-12-11 | H-1260 | builder | opus | FAIL | try 1 | spec-drift, docs | L-001, L-011, L-014 |
 | 2026-12-11 | H-1260, H-1261, H-1262, H-1263 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1102 | spec-writer | sonnet | FAIL | try 1 | spec-drift, pins, docs, traceability | L-001, L-007, L-014 |
+| 2026-12-11 | H-1102 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-11 | H-1229 | builder | opus | FAIL | try 1 | a11y, traceability | L-023, L-007, L-003, L-001 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 1 | spec-drift, pins | L-001 |
+| 2026-12-11 | H-1229 | builder | opus | PASS | try 2 | — | L-023, L-002, L-020 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 2 | spec-drift | L-023 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 4 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 5 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 6 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 7 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 8 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 9 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | PASS | try 10 | — | L-011 |
+| 2026-12-11 | H-1249 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1250 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1252 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1253 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1254 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1255 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1256 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1251 | builder | opus | FAIL | try 1 | test-fail | L-002, L-024 |
+| 2026-12-11 | H-1251 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1257 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1259 | spec-writer | opus | PASS | try 1 | — | — |

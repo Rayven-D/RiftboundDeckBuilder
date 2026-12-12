@@ -2,7 +2,7 @@
 tags: [research, collection, options]
 area: cards
 status: proposed
-updated: 2026-12-09
+updated: 2026-12-11
 as_of: 2026-12-09
 board: [H-1100, H-1101, H-1102, H-1103, H-1104]
 sources:
@@ -34,6 +34,10 @@ RJ asked on 2026-12-09 for new ways to add physical cards to a collection. Today
 1. **Quick add by number or name** (H-1100, **RJ said yes on 2026-12-09, as a FAB menu: see the box above**). Type `ogn 30a` or `Jinx`, pick the printing and add, repeating fast. This reuses SEARCH-015 card-number search and the import commit. Small effort, exact, free, and uses Riot data only.
 2. **Set checklist** (H-1101). Show a whole set in collector-number order from the Riot snapshot, with a − / + on each tile, then review and add. This suits binders and freshly opened boosters. Medium effort, exact, free, Riot data only.
 3. **Scan the printed code with the camera** (H-1102). Read `OGN • 030a/298` from the bottom-left of the card on the device, check it against the 1,415 known codes, and confirm against the Riot card image. Large effort and needs a prototype first. Accuracy is unknown until we measure it. Free and private if it runs on the device. Ask Riot in an App Note.
+
+   > **RJ decided, 2026-12-11, in chat (H-1102), his words:** "ok that plan works for me. You'll try to read some data on the card and the bottom left numbers/card number. but i'd also like to keep it continuous. so once it locks and find the card, the video stream is still going. waits like 3/4 seconds for the user to get a nother card ready then look for another card"
+   >
+   > The plan he approved: read the printed code, snap it to the known codes, confirm with the Riot image; a throwaway spike on ~50 real cards first; artwork matching only as a later fallback, after the App Note answer. "3/4 seconds" is read as 3 to 4 seconds (*default, proposed*; a setting in the spike).
 4. **Presets for other tools' exports** (H-1103). Recognise the CSV or text that phone scanner apps export (Rift TCG Scanner, TCG Stacked and others), so players can scan there and import here. Small effort per format, but blocked on real sample files and on reading each site's terms.
 5. **"I own this deck"** (H-1104). One action on a deck adds the copies it is missing to the collection, for players who bought or built a whole list. Small effort; exact only if the player really owns the list.
 
@@ -84,8 +88,8 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 1. **Which options to take forward?** The board rows H-1100…H-1104 each ask for a yes, no or later.
 2. ~~Quick add placement (H-1100)~~ **Answered 2026-12-09:** a FAB menu with Paste, Import and Search for a card (box above).
 3. **Set checklist (H-1101):** may the checklist **set** absolute counts ("I own 2"), which can also remove copies like a Replace, or only **add** (proposed: add only, so no removal step)?
-4. **Camera spike (H-1102):** OK to try a browser OCR library (Tesseract.js, Apache-2.0, a new dependency) in a throwaway prototype, outside `web/`, to measure read rates? Can you photograph or lend ~50 real cards for the test (foils, alt-arts, signed)?
-5. **Camera and Riot (H-1102):** add a line to the H-011 App Note: "May the app read the set code and number from a player's own photo, on the device, and match it to API card data?"
+4. **Answered 2026-12-11, RJ, chat: "ok that plan works for me"** (box under option 3): the spike goes ahead, scanning continuously. Still open: can you photograph or lend ~50 real cards for the test (foils, alt-arts, signed)?
+5. **Answered 2026-12-11, RJ, chat: "ok that plan works for me".** **Camera and Riot (H-1102):** add a line to the H-011 App Note: "May the app read the set code and number from a player's own photo, on the device, and match it to API card data?"
 6. **Export presets (H-1103):** which other apps do you or testers use? Can you export a sample file from each (Rift TCG Scanner, TCG Stacked, Riftbound Companion, TCGplayer)?
 7. **"I own this deck" (H-1104):** should it add only the copies the deck is **missing** (proposed), or the whole list?
 8. **Answered 2026-12-09, RJ, chat: "Per printing".** Search for a card shows one result per printing.
@@ -93,7 +97,7 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 
 ## Uncertainties
 - Policy silence (fact 2.2) is from a fetch summary of the Riftbound policy page. Re-read the raw page before relying on it.
-- The code line was checked on two Unit cards only (fact 1.8). Legends, Battlefields, Runes and Tokens may place it elsewhere, which matters for the camera guide box.
+- The code line was checked on a Unit and a signed overnumber only (fact 1.8). Legends, Battlefields, Runes and Tokens may place it elsewhere, which matters for the camera guide box.
 - OCR accuracy and download size are unknown (facts 6.4, 6.6); the spike exists to measure them.
 - Third-party app formats and terms are mostly unverified (facts 3.x, 4.x).
 

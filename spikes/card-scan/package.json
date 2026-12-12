@@ -1,0 +1,6 @@
+{
+  "name": "card-scan-spike",
+  "private": true,
+  "type": "module",
+  "description": "H-1102 throwaway camera scan spike. No dependencies; see README.md."
+}

@@ -1,0 +1,111 @@
+/**
+ * SPEC-020 SCAN-100 (H-1229): the spike's tuned values (`spikes/card-scan/`, round 6, tuned on RJ's phone), in one
+ * named constants object. They are the starting values, **not settings** (RJ 2026-12-11: "No need for any settings or
+ * any of the testing settings"): nothing on the scan screen changes them and nothing stores them. A builder may change
+ * one to reach the acceptance checks and records it in the board report (SCAN-100).
+ */
+export const SCAN_TUNING = {
+  /** SCAN-030: the wait after a lock or a picker choice (RJ: "waits like 3/4 seconds", read as 3.5 s). */
+  pauseMs: 3500,
+  /** SCAN-030: the countdown text is updated about every 0.1 s. */
+  countdownStepMs: 100,
+  /** SCAN-012: the guide box's height as a share of the video's height. */
+  guideHeightShare: 0.55,
+  /** SCAN-012: a card's proportions, width / height (5 : 7 portrait; Riot's cards are 63 x 88 mm). */
+  cardAspect: 63 / 88,
+  /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
+  camera: { width: 3840, height: 2160 },
+  /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
+  capsWaitMs: 2000,
+  capsStepMs: 200,
+  /** SCAN-019 (H-1265): how long the track's torch setting may take to follow a request. */
+  torchSettleMs: 400,
+  torchStepMs: 50,
+  /** SCAN-032: the code's text height fed to the reader, and the name's. */
+  codeTextPx: 32,
+  nameTextPx: 32,
+  /** The code text is about 1.8 % of the card's height, the name about 3 % (spike, Riot images). */
+  codeTextShare: 0.018,
+  nameTextShare: 0.03,
+  /** SCAN-029: minimum sharpness (variance of a Laplacian of the code band scaled to 64 px). */
+  minSharpness: 15,
+  sharpnessSamplePx: 64,
+  /** SCAN-020, SCAN-021: max distance / exact distance / word confidence. */
+  maxDist: 2,
+  exactDist: 0.3,
+  minCodeConfidence: 60,
+  /** SCAN-020: a confusable pair (O/0, I/1, ...) costs this much in the edit distance. */
+  confusableCost: 0.3,
+  /** SCAN-022: the same full code on 2 of the last 3 reads. */
+  readsToLock: 2,
+  readsWindow: 3,
+  /** SCAN-024: the name read starts after this long on a sharp card without a lock. */
+  nameAfterMs: 1200,
+  /** SCAN-025: code and name reads this recent are combined. */
+  evidenceMs: 3000,
+  /** SCAN-052 (c): a partial code opens the picker after this long. */
+  partialPickerMs: 2500,
+  /** SCAN-024, SCAN-051: name similarity as evidence / as a strong name / as a picker option. */
+  nameEvidence: 0.7,
+  nameStrong: 0.8,
+  nameOption: 0.6,
+  /** SCAN-028: soft frames for this long count as the card gone. */
+  softGapMs: 800,
+  /** SCAN-051: options besides the best guess, and the close codes kept for it. */
+  pickerMaxOptions: 9,
+  pickerCodeCandidates: 5,
+  /** SCAN-041: one short buzz. */
+  vibrateMs: 80,
+  /** SCAN-042: two soft sine notes, about 0.2 s, modest gain. */
+  /**
+   * SCAN-042 (RJ 2026-12-11: "do the bright triad for a fully successfull scan, and the planned one already for one that
+   * we don't know fully so the user has to select a possible card"): `confirmed` = C6, E6, G6 at 0, 70 and 140 ms;
+   * `choose` = the two-note 880 Hz then 1320 Hz. Each note: a 10 ms attack and an exponential decay, gain 0.1.
+   */
+  chime: {
+    gain: 0.1,
+    attackMs: 10,
+    confirmed: [
+      { hz: 1047, atMs: 0, durMs: 110 },
+      { hz: 1319, atMs: 70, durMs: 110 },
+      { hz: 1568, atMs: 140, durMs: 120 },
+    ],
+    choose: [
+      { hz: 880, atMs: 0, durMs: 120 },
+      { hz: 1320, atMs: 90, durMs: 130 },
+    ],
+  },
+  /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
+  adaptiveC: 40,
+  /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */
+  tightMissLimit: 1,
+  /** SCAN-032: two reader workers in parallel. */
+  workers: 2,
+  /** SCAN-018 / SCAN-072 / SCAN-073 / SCAN-074 time limits. */
+  readerTimeoutMs: 20_000,
+  dataTimeoutMs: 20_000,
+  cameraWaitMs: 10_000,
+  /** SCAN-013: the tap-to-focus ring shows for about 1.2 s; single shot, then continuous again. */
+  tapRingMs: 1200,
+  refocusContinuousMs: 2500,
+  /**
+   * SCAN-020, SCAN-024 crops, as fractions of the guide box (they may reach past it). The code band: the bottom ~20 %
+   * of the box plus 10 % below it, the left two-thirds. The name area: 50 to 80 % of the box's height, 3 % to 78 %
+   * across (Legends' names sit lower than Units').
+   */
+  crops: {
+    code: { x: -0.03, y: 0.78, w: 0.68, h: 0.32 },
+    name: { x: 0.03, y: 0.5, w: 0.75, h: 0.3 },
+  },
+  /**
+   * SCAN-031: the crops on an upright landscape card (a Battlefield), as fractions of that card, measured on Riot's
+   * OGN-275 image: the code band is the bottom ~28 % plus 10 % past the edge, from 12 % past the left end to 60 %
+   * along; the name band at about 70 % of the height.
+   */
+  landscapeCrops: {
+    code: { x: -0.12, y: 0.72, w: 0.72, h: 0.38 },
+    name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 },
+  },
+} as const;
+
+export type ScanTuning = typeof SCAN_TUNING;

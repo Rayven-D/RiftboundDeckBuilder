@@ -1,0 +1,489 @@
+/**
+ * SPEC-020 SCAN-021 to SCAN-030, SCAN-050 to SCAN-053 (H-1229): what a read means. A typed port of the decision part
+ * of the spike's `app.js` (`handle`, `lockRule`, `handleSoft`, `agreement`, `strongName`, the picker options, the
+ * post-lock name check and the same-card rule). Pure: time comes in as `now` (ms), nothing touches the DOM, the
+ * camera, the reader or storage, so every rule is a unit test on text.
+ *
+ * Order of the rules for one tick (spike round 6):
+ *  1. a code candidate and a name read from the last 3 s agree -> lock "code + name", no picker (SCAN-025);
+ *  2. a full code read -> the same-card rule (SCAN-028), then "exact code" (SCAN-021) or "2 of 3" (SCAN-022);
+ *  3. a strong name (0.8 or more) with no agreeing code -> the picker, name only (SCAN-026, SCAN-052 (b));
+ *  4. a partial code never locks alone: 2 of the last 3 and 2.5 s after the sharp stretch began -> the picker
+ *     (SCAN-023, SCAN-052 (c)).
+ */
+import { SCAN_TUNING } from './scan-tuning';
+import type { ScanPrinting } from './scan-catalog';
+import { ORIENTATIONS, type Orientation } from './scan-geometry';
+import { nameScore, snapCode, type CodeIndex, type NameMatch, type NameIndex, matchNames, type Snap } from './snap';
+
+/** `warming` until camera, reader and card data are all ready (SCAN-018); nothing is read or locked then. */
+export type ScanPhase = 'warming' | 'scanning' | 'paused' | 'picker';
+
+/** SCAN-021, SCAN-022, SCAN-025. */
+export type LockRule = 'exact code' | '2 of 3' | 'code + name';
+
+/** One code read: the band or the tracked spot, in one orientation. */
+export interface CodeRead {
+  readonly orient: Orientation;
+  readonly snap: Snap;
+  /** The reader's word confidence for the code's words (SCAN-021), null when unknown. */
+  readonly confidence: number | null;
+  readonly how: 'band' | 'tight';
+  readonly raw: string;
+}
+
+/** One read of the name area (SCAN-024). */
+export interface NameRead {
+  readonly matches: readonly NameMatch[];
+  readonly text: string;
+}
+
+/** What one tick of the loop saw: a soft frame, or the reads made on a sharp one. */
+export type Tick =
+  | { readonly soft: true }
+  | {
+      readonly soft?: false;
+      /**
+       * The code read the decision is about (the first hit, else the preferred orientation's), or null (a code read
+       * that found nothing). `undefined`: no code read finished this tick (only the name was read), so it says nothing
+       * about whether the code is still in view (H-1249: such a tick counted as "no code" and re-added the card).
+       */
+      readonly code: CodeRead | null | undefined;
+      /** Every code read of the tick (evidence for SCAN-025); defaults to `[code]`. */
+      readonly codes?: readonly CodeRead[];
+      /** Name reads of the tick (SCAN-024). */
+      readonly names?: readonly NameRead[];
+    };
+
+/** A card the scan locked (SCAN-021, SCAN-022, SCAN-025). */
+export interface Lock {
+  readonly printing: ScanPrinting;
+  readonly rule: LockRule;
+  readonly orient: Orientation;
+  /** The near codes the read gave, for the picker after a failed name check. */
+  readonly snapTop: readonly { readonly printing: ScanPrinting; readonly dist: number }[];
+  /** SCAN-027: a name check follows (not after "code + name", which already read it). */
+  readonly nameCheck: boolean;
+  readonly at: number;
+}
+
+/** SCAN-052: why the picker opens. */
+export type PickerMode = 'confirm' | 'name' | 'partial';
+
+/** "Is this the right card?" (SCAN-050, SCAN-051). */
+export interface PickerRequest {
+  readonly mode: PickerMode;
+  readonly best: ScanPrinting;
+  /** At most 9 besides the best guess, each printing once (SCAN-051). */
+  readonly options: readonly ScanPrinting[];
+  readonly reason: string;
+}
+
+/** The status the screen shows while nothing locks (SCAN-014, SCAN-029, SCAN-028). */
+export type IdleStatus = 'looking' | 'reading' | 'steady' | 'same-card' | 'paused' | 'waiting';
+
+export type Decision =
+  | { readonly kind: 'idle'; readonly status: IdleStatus }
+  | { readonly kind: 'lock'; readonly lock: Lock }
+  | { readonly kind: 'picker'; readonly picker: PickerRequest };
+
+/** SCAN-052: the reason lines (SPEC-020's words). */
+export const PICKER_REASONS = {
+  confirmOther: (card: string) => `The name didn't match (name looks like ${card})`,
+  confirmNone: "The name didn't match (name not found)",
+  name: "Read by name only (the code wasn't readable). Tap the right printing.",
+  partial: (code: string) => `Only part of the code was readable (${code}). Tap the right card.`,
+} as const;
+
+/** "SFD-203/2" as printed, "SFD 203/2". */
+export function printedCode(code: string): string {
+  return code.replace('-', ' ');
+}
+
+/**
+ * SCAN-031 guard: a turned read must match a landscape printing and an upright read a portrait one (codes are unique,
+ * so this only rules out false matches).
+ */
+export function snapFor(text: string, o: Orientation, index: CodeIndex): Snap {
+  const snap = snapCode(text, index, SCAN_TUNING.maxDist);
+  if (snap.printing && snap.printing.landscape !== ORIENTATIONS[o].landscape) {
+    return { ...snap, printing: null, reason: `orientation mismatch (${snap.printing.code} read ${o})` };
+  }
+  return snap;
+}
+
+/**
+ * SCAN-051: the options after the best guess: every printing of the best guess's card, then each group in order, each
+ * printing once, at most 9 besides the guess.
+ */
+export function optionList(best: ScanPrinting, groups: readonly (readonly ScanPrinting[])[], printingsOf: (cardKey: string) => readonly ScanPrinting[], max: number = SCAN_TUNING.pickerMaxOptions): ScanPrinting[] {
+  const seen = new Set([best.printingId]);
+  const out: ScanPrinting[] = [];
+  const add = (p: ScanPrinting | undefined) => {
+    if (p && !seen.has(p.printingId) && out.length < max) {
+      seen.add(p.printingId);
+      out.push(p);
+    }
+  };
+  for (const p of printingsOf(best.cardKey)) add(p);
+  for (const group of groups) for (const p of group) add(p);
+  return out;
+}
+
+/** SCAN-051 for the name check (SCAN-027): other cards the name read matched at 0.6 or more, then the near codes. */
+export function confirmOptions(best: ScanPrinting, snapTop: readonly { readonly printing: ScanPrinting }[], matches: readonly NameMatch[], printingsOf: (cardKey: string) => readonly ScanPrinting[]): ScanPrinting[] {
+  return optionList(
+    best,
+    [...matches.filter((m) => m.card.name !== best.name && m.score >= SCAN_TUNING.nameOption).map((m) => m.card.printings), snapTop.map((t) => t.printing)],
+    printingsOf,
+  );
+}
+
+interface CodeEvidence {
+  readonly at: number;
+  readonly kind: 'code';
+  readonly codes: readonly { readonly p: ScanPrinting; readonly d: number }[];
+  readonly partial: boolean;
+  readonly read: CodeRead;
+}
+interface NameEvidence {
+  readonly at: number;
+  readonly kind: 'name';
+  readonly names: readonly NameMatch[];
+}
+type Evidence = CodeEvidence | NameEvidence;
+
+interface Recent {
+  readonly read: CodeRead | null;
+}
+
+/**
+ * The scan's decisions, one tick at a time. The screen owns the list; this owns when a card is a card.
+ */
+export class ScanDecider {
+  phase: ScanPhase = 'warming';
+  private recent: Recent[] = [];
+  private evidence: Evidence[] = [];
+  /** SCAN-028: the card just added; after a picker choice both the guess and the choice. */
+  private lastAdded = new Set<string>();
+  private lastAddedName = new Set<string>();
+  private gapSeen = true;
+  private nameGapSeen = true;
+  /** When the current stretch of sharp frames without a lock began (null = none). */
+  private noLockSince: number | null = null;
+  private softSince: number | null = null;
+  /** Until this time a missing code or a soft frame is not a gap (the guide box just changed size). */
+  private gapHoldUntil = -Infinity;
+  /**
+   * H-1254: evidence is dropped when the card leaves (soft gap), on a lock and on a picker choice; a read of a frame
+   * taken before that moment that finishes later (reads take up to 1.5 s on a phone) is not evidence any more.
+   */
+  private evidenceFloor = -Infinity;
+  private pauseUntil = 0;
+  private lastLockAt = 0;
+  /** SCAN-031: the orientation that last locked is tried first. */
+  lastOrient: Orientation = 'up';
+
+  constructor(
+    private readonly printingsOf: (cardKey: string) => readonly ScanPrinting[],
+    private readonly t = SCAN_TUNING,
+  ) {}
+
+  /** SCAN-018: everything is ready; scanning starts at once. */
+  start(): void {
+    this.phase = 'scanning';
+    this.resetReads();
+  }
+
+  /** SCAN-064 Back: the warm-up runs again, the same-card memory is kept. */
+  warmUp(): void {
+    this.phase = 'warming';
+    this.resetReads();
+  }
+
+  private resetReads(): void {
+    this.recent = [];
+    this.evidence = [];
+    this.noLockSince = null;
+    this.softSince = null;
+  }
+
+  /** How long the name read has been due: a sharp card in view this long without a lock (SCAN-024). */
+  noLockMs(now: number): number {
+    return this.noLockSince === null ? 0 : now - this.noLockSince;
+  }
+
+  /** SCAN-024: the name is read once a sharp card has been in view 1.2 s without a lock. */
+  nameDue(now: number): boolean {
+    return this.phase === 'scanning' && this.noLockMs(now) >= this.t.nameAfterMs;
+  }
+
+  /** SCAN-030: ms left in the pause (0 outside it). */
+  pauseLeft(now: number): number {
+    return this.phase === 'paused' ? Math.max(0, this.pauseUntil - now) : 0;
+  }
+
+  /** SCAN-030: ends the pause once it is over; true when it just ended ("Next card"). */
+  endPauseIfDue(now: number): boolean {
+    if (this.phase !== 'paused' || now < this.pauseUntil) return false;
+    this.phase = 'scanning';
+    this.noLockSince = null;
+    this.evidence = [];
+    return true;
+  }
+
+  /** The orientation to read first: the read in progress, else the one that last locked (SCAN-031). */
+  /**
+   * SCAN-028 (H-1229, *default, proposed*): the guide box changed size (the phone tray opened or closed, Brief §1.1),
+   * so the code band moved off the card for a moment. Until `until`, a read with no code or a soft frame does not count
+   * as the card leaving: the card in view is not added again.
+   */
+  holdGaps(until: number): void {
+    this.gapHoldUntil = until;
+    this.softSince = null;
+  }
+
+  preferredOrientation(): Orientation {
+    for (let i = this.recent.length - 1; i >= 0; i--) {
+      const r = this.recent[i].read;
+      if (r?.snap.printing) return r.orient;
+    }
+    return this.lastOrient;
+  }
+
+  /** One tick's reads -> what happens (SCAN-021 to SCAN-030). Nothing happens while warming or in the picker. */
+  handle(tick: Tick, now: number): Decision {
+    if (this.phase === 'warming') return { kind: 'idle', status: 'waiting' };
+    if (this.phase === 'picker') return { kind: 'idle', status: 'waiting' };
+    if (tick.soft) return this.handleSoft(now);
+    this.softSince = null;
+    this.note(tick, now);
+    if (this.phase === 'scanning' && this.noLockSince === null) this.noLockSince = now;
+    const codeWasRead = tick.code !== undefined;
+    const read = tick.code ?? null;
+    const p = read?.snap.printing ?? null;
+    const full = !!p && !read?.snap.partial;
+    const c = full && p ? p.printingId : null;
+    // No code, or another card: the last one has left the frame. A tick with no code read at all says nothing.
+    if (codeWasRead && !this.lastAdded.has(p?.printingId ?? '') && (full || now >= this.gapHoldUntil)) this.gapSeen = true;
+    if (full && p && !this.lastAddedName.has(p.name)) this.nameGapSeen = true;
+
+    if (this.phase === 'paused') return { kind: 'idle', status: 'paused' };
+
+    const agree = this.agreement(now);
+    if (agree && !(this.lastAdded.has(agree.p.printingId) && !this.gapSeen) && !this.nameBlocked(agree.p.name)) {
+      return this.lock({ printing: agree.p, rule: 'code + name', orient: agree.read.orient, snapTop: agree.read.snap.top, nameCheck: false }, now);
+    }
+    if (c && read && p) {
+      if (this.lastAdded.has(c) && !this.gapSeen) {
+        this.recent = [];
+        return { kind: 'idle', status: 'same-card' };
+      }
+      this.pushRecent(read);
+      const rule = this.lockRule(read, c);
+      if (rule) return this.lock({ printing: p, rule, orient: read.orient, snapTop: read.snap.top, nameCheck: true }, now);
+      return { kind: 'idle', status: 'reading' };
+    }
+    const named = this.strongName(now);
+    if (named) {
+      const card = named.names[0].card;
+      if (this.nameBlocked(card.name)) return { kind: 'idle', status: 'same-card' };
+      return this.picker(this.namePicker(named, now));
+    }
+    if (p && read) {
+      this.pushRecent(read);
+      const n = this.recent.filter((x) => x.read?.snap.printing?.printingId === p.printingId).length;
+      const waited = this.noLockMs(now);
+      if (n >= this.t.readsToLock && waited >= this.t.partialPickerMs && !this.nameBlocked(p.name) && !(this.lastAdded.has(p.printingId) && !this.gapSeen)) {
+        return this.picker(this.partialPicker(read, now));
+      }
+      return { kind: 'idle', status: 'reading' };
+    }
+    if (!codeWasRead) return { kind: 'idle', status: this.lastAdded.size && !this.gapSeen ? 'same-card' : 'looking' };
+    this.pushRecent(read);
+    return { kind: 'idle', status: 'looking' };
+  }
+
+  /**
+   * SCAN-028, SCAN-029: a soft frame is neutral (it keeps the reads and the same-card rule) unless frames stay soft for
+   * 0.8 s: then the card has most likely left the frame (an empty table counts as soft too).
+   */
+  private handleSoft(now: number): Decision {
+    if (now < this.gapHoldUntil) return { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'steady' };
+    this.softSince ??= now;
+    if (now - this.softSince >= this.t.softGapMs) {
+      this.gapSeen = true;
+      this.nameGapSeen = true;
+      this.recent = [];
+      this.evidence = [];
+      this.evidenceFloor = now;
+      this.noLockSince = null;
+    }
+    return { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'steady' };
+  }
+
+  private pushRecent(read: CodeRead | null): void {
+    this.recent.push({ read });
+    if (this.recent.length > this.t.readsWindow) this.recent.shift();
+  }
+
+  /**
+   * SCAN-021, SCAN-022: one read locks when the full code is at distance 0.3 or less and the reader is 60 or more
+   * confident in those words; otherwise the same full code on 2 of the last 3 reads. A partial read never counts.
+   */
+  private lockRule(read: CodeRead, printingId: string): LockRule | null {
+    const d = read.snap.dist ?? Infinity;
+    if (!read.snap.partial && d <= this.t.exactDist && (read.confidence ?? 0) >= this.t.minCodeConfidence) return 'exact code';
+    const n = this.recent.filter((x) => x.read?.snap.printing?.printingId === printingId && !x.read.snap.partial).length;
+    return n >= this.t.readsToLock ? '2 of 3' : null;
+  }
+
+  /** Evidence from one code read, kept 3 s for SCAN-025 (only while scanning). */
+  noteCode(read: CodeRead, now: number, frameAt = now): void {
+    if (this.phase !== 'scanning' || frameAt < this.evidenceFloor) return;
+    const near = read.snap.top
+      .filter((x) => x.dist <= this.t.maxDist && x.printing.landscape === ORIENTATIONS[read.orient].landscape)
+      .map((x) => ({ p: x.printing, d: x.dist }));
+    if (near.length) this.evidence.push({ at: now, kind: 'code', codes: near, partial: !!read.snap.partial, read });
+  }
+
+  /** Evidence from one name read (similarity 0.7 or more), kept 3 s for SCAN-025 and SCAN-026. */
+  noteName(read: NameRead, now: number, frameAt = now): void {
+    if (this.phase !== 'scanning' || frameAt < this.evidenceFloor) return;
+    const names = read.matches.filter((m) => m.score >= this.t.nameEvidence);
+    if (names.length) this.evidence.push({ at: now, kind: 'name', names });
+  }
+
+  private note(tick: Exclude<Tick, { soft: true }>, now: number): void {
+    for (const read of tick.codes ?? (tick.code ? [tick.code] : [])) this.noteCode(read, now);
+    for (const n of tick.names ?? []) this.noteName(n, now);
+  }
+
+  private fresh(now: number): Evidence[] {
+    this.evidence = this.evidence.filter((e) => now - e.at <= this.t.evidenceMs);
+    return this.evidence;
+  }
+
+  private nameBlocked(name: string): boolean {
+    return this.lastAddedName.has(name) && !this.nameGapSeen;
+  }
+
+  /**
+   * SCAN-025: a code candidate (even partial, low confidence or not the nearest) whose card's name matches a name read
+   * from the last 3 s. Closest code first, then the better name.
+   */
+  private agreement(now: number): { p: ScanPrinting; d: number; read: CodeRead } | null {
+    const ev = this.fresh(now);
+    const names = new Map<string, number>();
+    for (const e of ev) if (e.kind === 'name') for (const m of e.names) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
+    if (!names.size) return null;
+    let best: { key: number; p: ScanPrinting; d: number; read: CodeRead } | null = null;
+    for (const e of ev) {
+      if (e.kind !== 'code') continue;
+      for (const c of e.codes) {
+        const s = names.get(c.p.name);
+        if (s == null) continue;
+        const key = c.d - s;
+        if (!best || key < best.key) best = { key, p: c.p, d: c.d, read: e.read };
+      }
+    }
+    return best;
+  }
+
+  /** SCAN-026: the latest strong name read (0.8 or more), which identifies a card by itself but never locks. */
+  private strongName(now: number): NameEvidence | null {
+    const ev = this.fresh(now);
+    for (let i = ev.length - 1; i >= 0; i--) {
+      const e = ev[i];
+      if (e.kind === 'name' && e.names[0].score >= this.t.nameStrong) return e;
+    }
+    return null;
+  }
+
+  /** SCAN-052 (b): the card's printings, then other names that matched, then code candidates seen. */
+  private namePicker(named: NameEvidence, now: number): PickerRequest {
+    const card = named.names[0].card;
+    const best = card.printings[0];
+    const codes = this.fresh(now).flatMap((e) => (e.kind === 'code' ? e.codes.map((c) => c.p) : []));
+    const others = named.names.slice(1).filter((m) => m.score >= this.t.nameOption).map((m) => m.card.printings);
+    return { mode: 'name', best, options: optionList(best, [...others, codes], this.printingsOf), reason: PICKER_REASONS.name };
+  }
+
+  /** SCAN-052 (c): the card it most likely is, its printings, the other cards whose codes start the same way, and names read. */
+  private partialPicker(read: CodeRead, now: number): PickerRequest {
+    const best = read.snap.printing!;
+    const near = read.snap.top.filter((t) => t.dist <= this.t.maxDist).map((t) => t.printing);
+    const names = this.fresh(now).flatMap((e) => (e.kind === 'name' ? e.names.map((m) => m.card.printings) : []));
+    const options = optionList(best, [near, ...near.map((p) => this.printingsOf(p.cardKey)), ...names], this.printingsOf);
+    return { mode: 'partial', best, options, reason: PICKER_REASONS.partial(printedCode(read.snap.parsed?.code ?? best.code)) };
+  }
+
+  private picker(picker: PickerRequest): Decision {
+    this.phase = 'picker';
+    return { kind: 'picker', picker };
+  }
+
+  /** A lock: the card is the card in view; the pause starts (SCAN-030). */
+  private lock(l: Omit<Lock, 'at'>, now: number): Decision {
+    const lock: Lock = { ...l, at: now };
+    this.lastAdded = new Set([lock.printing.printingId]);
+    this.lastAddedName = new Set([lock.printing.name]);
+    this.lastOrient = lock.orient;
+    this.gapSeen = false;
+    this.nameGapSeen = false;
+    this.lastLockAt = now;
+    this.recent = [];
+    this.evidence = [];
+    this.evidenceFloor = now;
+    this.noLockSince = null;
+    this.phase = 'paused';
+    this.pauseUntil = now + this.t.pauseMs;
+    return { kind: 'lock', lock };
+  }
+
+  /**
+   * SCAN-027: the name check after a lock by SCAN-021 or SCAN-022. Confirmed (0.7 or more for the locked card): nothing.
+   * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A lock that
+   * is no longer the one on screen (its pause ended, or another came) asks nothing.
+   */
+  checkName(lock: Lock, read: NameRead | string, nameIndex?: NameIndex): PickerRequest | null {
+    if (!lock.nameCheck) return null;
+    const text = typeof read === 'string' ? read : read.text;
+    const matches = typeof read === 'string' ? (nameIndex ? matchNames(text, nameIndex) : []) : read.matches;
+    const p = lock.printing;
+    const own = matches.find((m) => m.card.name === p.name);
+    const score = own?.score ?? nameScore(text, p);
+    if (score >= this.t.nameEvidence) return null;
+    if (lock.rule === 'exact code') return null;
+    if (this.phase !== 'paused' || this.lastLockAt !== lock.at) return null;
+    const other = matches.find((m) => m.card.name !== p.name && m.score >= this.t.nameEvidence && m.score > score);
+    const request: PickerRequest = {
+      mode: 'confirm',
+      best: p,
+      options: confirmOptions(p, lock.snapTop, matches, this.printingsOf),
+      reason: other ? PICKER_REASONS.confirmOther(other.card.name) : PICKER_REASONS.confirmNone,
+    };
+    this.phase = 'picker';
+    return request;
+  }
+
+  /**
+   * SCAN-053: the picker closed with a choice (a printing) or none (Skip, None of these left without a result). The
+   * guess and the choice both count as the card in view (SCAN-028); the pause starts now.
+   */
+  chosen(request: PickerRequest, choice: ScanPrinting | null, now: number): void {
+    if (choice) {
+      this.lastAdded = new Set([choice.printingId, request.best.printingId]);
+      this.lastAddedName = new Set([choice.name, request.best.name]);
+      this.gapSeen = false;
+      this.nameGapSeen = false;
+      this.lastLockAt = now;
+    }
+    this.phase = 'paused';
+    this.pauseUntil = now + this.t.pauseMs;
+    this.recent = [];
+    this.evidence = [];
+    this.evidenceFloor = now;
+    this.noLockSince = null;
+  }
+}

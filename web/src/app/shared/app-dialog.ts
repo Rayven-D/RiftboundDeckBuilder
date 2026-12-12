@@ -22,6 +22,11 @@ const NOT_A_SHEET = ['import-deck-panel'];
  * the Collection Add menu (SPEC-007 COLL-131, H-1106).
  */
 export const FLOATING_DIALOG_PANEL = 'floating-dialog-panel';
+/**
+ * SPEC-020 SCAN-010 (H-1229): a full-screen dialog at every width (styles.scss `.scan-screen-panel`), never a phone sheet;
+ * Back, Escape and the inert page still come with it: the Scan cards view.
+ */
+export const FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel';
 /** OWN-163 (H-1300): a plain dialog that is a tall sheet on phones (styles.scss `.tall-sheet-panel`): New folder. */
 export const TALL_SHEET_PANEL = 'tall-sheet-panel';
 
@@ -57,7 +62,7 @@ export class AppDialog extends MatDialog {
     // Back is ours unless a navigation is running (a route guard's dialog) or the dialog's config says otherwise.
     const back =
       !custom && this.router.currentNavigation() === null && cfg.closeOnNavigation !== true;
-    const sheet = back && isPhone() && !classes(cfg.panelClass).includes(FLOATING_DIALOG_PANEL);
+    const sheet = back && isPhone() && !classes(cfg.panelClass).some((c) => c === FLOATING_DIALOG_PANEL || c === FULL_SCREEN_DIALOG_PANEL);
     if (back) cfg.closeOnNavigation = false;
     if (sheet) {
       // The pane slides (styles.scss), so Material's scale / fade is off; the size comes from `.dialog-sheet-panel`.

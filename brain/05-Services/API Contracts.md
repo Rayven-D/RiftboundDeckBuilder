@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.71
+version: 1.72
 ---
 # API Contracts
 
@@ -1601,6 +1601,52 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
+## Camera card scan (SPEC-020 0.2.9 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
+- **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
+  (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
+  `worker.min.js` (123,724 B), `tesseract-core-simd-lstm.wasm.js` (3,938,657 B) and `tesseract-core-lstm.wasm.js`
+  (3,938,277 B; the browser fetches one of the two), `lang/eng.traineddata.gz` (2,952,873 B). About 7.0 MB on the first
+  open, then the browser cache (the folder is versioned because `firebase.json` caches `*.js` immutably). The library's
+  ESM entry is in the lazy `scan-screen` chunk; nothing is requested on page load. A version bump changes the folder name;
+  the unit test checks the folder name against `package.json`.
+- **Code:** `web/src/app/shared/scan/`: pure parts (`snap.ts` code parsing and snapping, `scan-decider.ts` lock rules,
+  `scan-geometry.ts`, `image-ops.ts`, `scan-jobs.ts`, `scan-list.ts`, `scan-search.ts`, `scan-tuning.ts` = the SCAN-100
+  table), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
+  (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
+  excludes the folder and has a test of its own that the scan never draws or fetches a card image).
+- **Camera (`scan-camera.ts`, H-1256):** `cameraConstraints(deviceId)` = `{ audio: false, video: { facingMode:
+  'environment' | deviceId: { exact }, width: { ideal: 3840 }, height: { ideal: 2160 } } }`, never a `zoom` key, and no
+  `applyConstraints` sets zoom (SCAN-103); `setUpTrack` sets only `focusMode: 'continuous'` where offered.
+  `bestRearCamera(openLabel, rearCams)` (rank by `cameraRank`: Triple 3, Dual 2, plain back 1, ultra-wide or tele only 0,
+  no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (a non-empty `focusMode`) picks
+  the hint and whether a tap focuses (SCAN-104).
+  H-1265: capabilities are read after the video plays and re-read for up to 2 s (`watchCaps`), without holding `ready`.
+  `hasTorch(caps)`: `true`, or a list with `true`. `setTorch` returns `'done' | 'unconfirmed' | 'refused'` (checked
+  against `getSettings().torch` where reported); focus requests carry the torch state, torch requests continuous focus.
+- **Chosen camera (SCAN-105 to SCAN-107, H-1266):** `localStorage['device-scan-camera']` = one `deviceId`, written only
+  when the user picks a camera that opens, removed when that camera will not open; outside the `rift.` prefix so sign-out
+  keeps it (SYNC-141 (d)). Opening order: the one just picked, the one this screen had open, the remembered one, then the
+  default (SCAN-011 with SCAN-102's one switch). `rearCameras(inputs, openId)` and `cameraName(label, index)` make the menu.
+- **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
+  closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
+  (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
+- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count }] }`,
+  1 ≤ n ≤ 99, order kept. Cleared on Start over, Discard, a written Add, SCAN-004 (sign-out or the collection
+  becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key); H-1255: also when another tab signs out
+  or switches account (a `storage` event that drops the account in `rift.syncLog`, or a cleared localStorage), and on
+  app load every key but the signed-in account's (`clearOtherScanLists`, `accountLeft`, `signedInUid` in `scan-list.ts`).
+- **Chime choice (SCAN-044):** `localStorage['device-scan-chime']` = `on` | `off`, written only on toggle; outside the
+  `rift.` prefix so sign-out keeps it. **Sounds (SCAN-042, RJ 2026-12-11):** `Chime.play('confirmed')` on a confident
+  lock = C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 70, 140 ms; `Chime.play('choose')` when the picker opens = 880 Hz then
+  1320 Hz at 90 ms. Sine, 10 ms attack, exponential decay, gain 0.1. A pick from the picker plays nothing more.
+- **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
+  `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
+- **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
+  `ScannedRow { printingId, name, label, count }`. Opens on the review (Add only), lists "Scanned cards", and closes with
+  `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
+  The commit is the existing Owned Cards Import Add (one write, one Undo).
+
 ## Changelog
 - v0: created
 - v1 (2026-11-23, H-008): first endpoints: `GET /api/health`, `GET /api/sets`, `GET /api/cards`
@@ -1849,3 +1895,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   the shared parser's `NUM` also takes prefixed numbers `R01`, `R01a`, `T01` (tried last), and the CSV export writes
   `<n>,<name> <SET> <NUM>` for `collector.form` `prefixed` (`2,Calm Rune RAD R02a`). Legality: LEGAL-019a lookup,
   `resolverFor`, `bannedSet(…, keyOf)`, `LegalityCardView.riotName?`.
+- v1.69 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
+  scan session key `rift.scan-list.<uid>`, the chime key `device-scan-chime`, `ScanScreenData`, `addMenuItems`, and
+  `ImportDialogData.scan`; `clearAll` also clears the scan lists.
+- v1.72 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).

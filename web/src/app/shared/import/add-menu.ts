@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogRef } from '@angular/materia
 import { FLOATING_DIALOG_PANEL } from '../app-dialog';
 import { Icon, IconName } from '../icon';
 import { DIALOG_MOTION } from '../motion';
+import { cameraAvailable } from '../scan/scan-camera';
 
 /**
  * SPEC-007 COLL-131 to COLL-134 (H-1106; RJ 2026-12-09: "Let's allow something like this instead of immediately opening
@@ -20,7 +21,7 @@ import { DIALOG_MOTION } from '../motion';
  * state's button as itself (COLL-132 (b)); the page's own button steps out of sight while the menu is open.
  */
 
-export type AddAction = 'paste' | 'import' | 'search';
+export type AddAction = 'paste' | 'import' | 'search' | 'scan';
 
 export interface AddMenuItem {
   readonly action: AddAction;
@@ -30,12 +31,25 @@ export interface AddMenuItem {
   readonly icon: IconName;
 }
 
-/** COLL-131 (a): top to bottom, so Search for a card sits nearest the button. */
+/**
+ * COLL-131 (a) (My Collection 0.41): top to bottom; Scan cards (SPEC-020 SCAN-001, H-1229) is last, nearest the button,
+ * and present only where the browser can open a camera (SCAN-002, `addMenuItems`).
+ */
 export const ADD_MENU_ITEMS: readonly AddMenuItem[] = [
   { action: 'paste', label: 'Paste', icon: 'content_paste' },
   { action: 'import', label: 'Import', icon: 'upload' },
   { action: 'search', label: 'Search for a card', icon: 'search' },
+  { action: 'scan', label: 'Scan cards', icon: 'photo_camera' },
 ];
+
+/**
+ * SPEC-020 SCAN-002: the menu's actions for this browser, checked each time the menu opens. Without a secure context
+ * and `navigator.mediaDevices.getUserMedia` Scan cards is absent (not disabled): the three-action menu of before.
+ * Nothing here touches the camera (SCAN-005).
+ */
+export function addMenuItems(camera: boolean = cameraAvailable()): readonly AddMenuItem[] {
+  return camera ? ADD_MENU_ITEMS : ADD_MENU_ITEMS.filter((i) => i.action !== 'scan');
+}
 
 export const ADD_MENU_LABEL = 'Add to your collection';
 export const ADD_MENU_PANEL = 'add-menu-panel';
@@ -53,11 +67,11 @@ export interface AddMenuData {
 }
 
 /**
- * COLL-133 (b): where a key moves focus among the four stops (0 to 2 the pills, 3 the button), wrapping at the ends;
- * Home and End go to the first and the last pill. Null for any other key.
+ * COLL-133 (b): where a key moves focus among the stops (the `pills` pills, then the button), wrapping at the ends;
+ * Home and End go to the first and the last pill. Null for any other key. `pills` is 4 with Scan cards, else 3.
  */
-export function menuKeyTarget(index: number, key: string, shift = false): number | null {
-  const stops = ADD_MENU_ITEMS.length + 1;
+export function menuKeyTarget(index: number, key: string, shift = false, pills: number = ADD_MENU_ITEMS.length): number | null {
+  const stops = pills + 1;
   switch (key) {
     case 'ArrowDown':
       return (index + 1) % stops;
@@ -68,7 +82,7 @@ export function menuKeyTarget(index: number, key: string, shift = false): number
     case 'Home':
       return 0;
     case 'End':
-      return ADD_MENU_ITEMS.length - 1;
+      return pills - 1;
     default:
       return null;
   }
@@ -267,7 +281,8 @@ export class AddMenu {
   protected readonly ref = inject<MatDialogRef<AddMenu, AddAction>>(MatDialogRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly container = inject(OverlayContainer);
-  protected readonly items = ADD_MENU_ITEMS;
+  /** SCAN-002: checked as the menu opens. */
+  protected readonly items = addMenuItems();
   protected readonly label = ADD_MENU_LABEL;
   /** The empty state's button is drawn at its own size (COLL-132 (b)). */
   protected readonly size = this.data.anchor.getBoundingClientRect();
@@ -284,7 +299,7 @@ export class AddMenu {
   }
 
   protected onKey(e: KeyboardEvent, index: number): void {
-    const to = menuKeyTarget(index, e.key, e.shiftKey);
+    const to = menuKeyTarget(index, e.key, e.shiftKey, this.items.length);
     if (to === null) return;
     e.preventDefault();
     this.stops()[to]?.focus();

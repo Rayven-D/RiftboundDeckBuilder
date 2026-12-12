@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Card scan spike (H-1102)</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <!-- Tesseract.js v5 (Apache-2.0), spike only. Worker, core and English data come from jsdelivr too. -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Card scan spike</h1>
+    <span class="tag">H-1102 · test build</span>
+  </header>
+
+  <main>
+    <section class="stage-wrap">
+      <div id="stage" class="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <div id="overlay" class="overlay" aria-hidden="true">
+          <div id="guide" class="guide"></div>
+          <div id="crop-code" class="crop crop-code"></div>
+          <div id="crop-name" class="crop crop-name"></div>
+          <div id="crop-code-cw" class="crop crop-turned"></div>
+          <div id="crop-code-ccw" class="crop crop-turned"></div>
+          <div id="track-up" class="crop crop-tracked" hidden></div>
+          <div id="track-cw" class="crop crop-tracked" hidden></div>
+          <div id="track-ccw" class="crop crop-tracked" hidden></div>
+        </div>
+        <div id="focus-ring" class="focus-ring" hidden></div>
+        <div id="camera-msg" class="camera-msg" hidden>
+          <p id="camera-msg-text"></p>
+          <button id="camera-retry" type="button" class="btn">Try the camera again</button>
+        </div>
+        <div id="lock" class="lock" hidden>
+          <img id="lock-img" alt="" />
+          <div class="lock-info">
+            <div id="lock-code" class="lock-code"></div>
+            <div id="lock-name" class="lock-name"></div>
+            <div id="lock-flag" class="lock-flag"></div>
+            <div id="lock-count" class="lock-count"></div>
+          </div>
+        </div>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Starting…</p>
+      <p id="live" class="live" aria-hidden="true">–</p>
+      <p class="hint">Hold the card about 20–30 cm away, upright inside the white box (Battlefields too, turned either way). Let it focus, or tap the video to focus.</p>
+      <div class="focus-meter" aria-hidden="true">
+        <span>Focus</span><div class="bar"><div id="sharp-fill"></div></div><span id="sharp-text">–</span>
+      </div>
+      <div class="controls">
+        <button id="btn-run" type="button" class="btn" aria-pressed="true">Pause scanning</button>
+        <button id="btn-torch" type="button" class="btn" aria-pressed="false" hidden>Torch off</button>
+      </div>
+      <div class="cam-tools">
+        <label id="cam-select-wrap" hidden>Camera <select id="cam-select"></select></label>
+        <label id="zoom-wrap" hidden><span id="zoom-label">Zoom</span><input id="zoom" type="range" /></label>
+        <label id="mf-wrap" hidden><span id="mf-label">Manual focus</span><input id="mf" type="range" /></label>
+        <button id="btn-af" type="button" class="btn" hidden>Back to auto focus</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Pending cards <span id="pending-total" class="muted"></span></h2>
+      <p class="muted small">Not saved to any collection. Kept on this phone only (localStorage).</p>
+      <form id="add-form" class="add-form">
+        <label for="add-input" class="sr-only">Add by code</label>
+        <input id="add-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Add by code, e.g. ogn 30a" />
+        <button type="submit" class="btn">Add</button>
+      </form>
+      <p id="add-msg" class="small" role="status"></p>
+      <ul id="pending" class="pending"></ul>
+      <button id="btn-clear" type="button" class="btn btn-quiet">Clear list</button>
+    </section>
+
+    <section class="panel">
+      <h2>Measurement</h2>
+      <p id="stats" class="stats"></p>
+      <div class="controls">
+        <button id="btn-export-json" type="button" class="btn">Export JSON</button>
+        <button id="btn-export-csv" type="button" class="btn">Export CSV</button>
+        <button id="btn-clear-log" type="button" class="btn btn-quiet">Clear log</button>
+      </div>
+    </section>
+
+    <details class="panel" id="debug-panel">
+      <summary>Debug: last read and camera</summary>
+      <dl id="debug" class="debug"></dl>
+      <p class="small">Camera (what this phone reports) · <span id="focus-how">Tap focus: not tried</span></p>
+      <pre id="cam-info" class="cam-info">No camera.</pre>
+      <div id="crops-view" class="crops-view" hidden>
+        <p class="small">Code crop, last one tried (as Tesseract sees it)</p>
+        <canvas id="cv-code"></canvas>
+        <p class="small">Name crop (read after the lock)</p>
+        <canvas id="cv-name"></canvas>
+      </div>
+    </details>
+
+    <details class="panel" id="settings-panel">
+      <summary>Settings</summary>
+      <form id="settings" class="settings"></form>
+      <button id="btn-reset-settings" type="button" class="btn btn-quiet">Reset settings</button>
+    </details>
+  </main>
+
+  <div id="picker" class="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" hidden>
+    <h2 id="picker-title">Is this the right card?</h2>
+    <p id="picker-reason" class="small"></p>
+    <div id="picker-options" class="picker-options"></div>
+    <div class="controls">
+      <button id="picker-none" type="button" class="btn">None of these</button>
+      <button id="picker-skip" type="button" class="btn btn-quiet">Skip (don't add)</button>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!-- SPEC-020 / Brief H-1229 §1: the stage (camera, guide, status, lock strip) and the list (tray or side panel). -->
+<section class="stage" [class.stage--black]="!streaming()" aria-labelledby="scan-title">
+  <!-- SCAN-011: the live rear camera, never mirrored; the status line carries the information. -->
+  <video #video class="video" playsinline muted aria-hidden="true"></video>
+  <div class="tap" aria-hidden="true" (click)="tapFocus($event)"></div>
+  <div class="top-scrim" aria-hidden="true"></div>
+
+  <div class="chrome">
+    <header class="bar">
+      <button type="button" class="round close" [attr.aria-label]="words.close" [matTooltip]="words.close" [matTooltipShowDelay]="300" (click)="requestClose()">
+        <app-icon name="close" />
+      </button>
+      <h2 class="title" id="scan-title" tabindex="-1">{{ words.title }}</h2>
+      <span class="grow"></span>
+      @if (torchCap()) {
+        <button
+          type="button"
+          class="round torch"
+          [class.on]="torchOn()"
+          [attr.aria-label]="words.torch"
+          [attr.aria-pressed]="torchOn()"
+          [matTooltip]="words.torch"
+          [matTooltipShowDelay]="300"
+          (click)="toggleTorch()"
+        >
+          <app-icon [name]="torchOn() ? 'flash_on' : 'flash_off'" />
+        </button>
+      }
+      @if (cameras().length > 1) {
+        <button
+          type="button"
+          class="round camera"
+          [attr.aria-label]="words.chooseCamera"
+          [matTooltip]="words.chooseCamera"
+          [matTooltipShowDelay]="300"
+          [matMenuTriggerFor]="cameraMenu"
+          (menuOpened)="onCameraMenu(true)"
+          (menuClosed)="onCameraMenu(false)"
+        >
+          <app-icon name="cameraswitch" />
+        </button>
+        <mat-menu #cameraMenu="matMenu" xPosition="before">
+          @for (c of cameras(); track c.id) {
+            <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="c.open" (click)="chooseCamera(c.id)">
+              <span class="check" aria-hidden="true">{{ c.open ? '✓' : '' }}</span>{{ c.name }}
+            </button>
+          }
+        </mat-menu>
+      }
+      <button
+        type="button"
+        class="round chime"
+        [class.on]="chimeOn()"
+        [attr.aria-label]="words.chime"
+        [attr.aria-pressed]="chimeOn()"
+        [matTooltip]="words.chime"
+        [matTooltipShowDelay]="300"
+        (click)="toggleChime()"
+      >
+        <app-icon [name]="chimeOn() ? 'volume_up' : 'volume_off'" />
+      </button>
+    </header>
+
+    <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
+    <div class="pill-row">
+      @if (ready()) {
+        <p class="pill" aria-hidden="true">{{ status() }}</p>
+      }
+    </div>
+
+    <div class="band">
+      @if (ready()) {
+        <div #guide class="guide" [class.guide--locked]="locked()" aria-hidden="true"></div>
+      }
+    </div>
+
+    <div class="slot">
+      @if (ready()) {
+        @if (shown(); as s) {
+          @for (k of [s.key]; track k) {
+            <div class="strip">
+              <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
+                <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" decorative eager />
+              </span>
+              <span class="strip-text">
+                <span class="strip-name">{{ s.p.name }}</span>
+                <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
+              </span>
+              <span class="added-chip"><app-icon name="check" />{{ s.count > 1 ? words.addedNow(s.count) : words.added }}</span>
+              <span class="drain" aria-hidden="true"></span>
+            </div>
+          }
+        } @else {
+          <p class="hint">{{ focusCap() ? words.hint : words.hintNoFocus }}</p>
+        }
+      }
+    </div>
+  </div>
+
+  @if (ring(); as r) {
+    @for (k of [r.key]; track k) {
+      <span class="ring" aria-hidden="true" [style.left.px]="r.x" [style.top.px]="r.y"></span>
+    }
+  }
+
+  @if (!ready()) {
+    <div class="overlay" [class.overlay--preview]="streaming()" [attr.aria-busy]="!error() && !reviewing() ? 'true' : null">
+      @if (reviewing()) {
+        <!-- IMP-084 (b): the camera is stopped behind the review; the stage is black. -->
+      } @else if (error(); as err) {
+        <div class="column">
+          <app-icon [name]="err.icon" class="error-icon" aria-hidden="true" />
+          <p class="error-message" tabindex="-1">{{ err.message }}</p>
+          <div class="error-actions">
+            @if (err.search) {
+              <button matButton="outlined" type="button" class="on-video search-instead" (click)="searchInstead()">{{ words.searchForCard }}</button>
+            }
+            <button matButton="filled" type="button" class="try-again" (click)="tryAgain()">{{ words.tryAgain }}</button>
+          </div>
+        </div>
+      } @else {
+        <div class="column">
+          <mat-progress-spinner class="scan-spinner" mode="indeterminate" [diameter]="48" [strokeWidth]="4" [attr.aria-label]="words.loading" />
+          <p class="loading-text">{{ pendingText() }}</p>
+          @if (waitingLong()) {
+            <p class="waiting-text">{{ words.stillWaiting }}</p>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
+
+<!-- SCAN-060 to SCAN-064: the pending list. Phones: a bottom tray (collapsed or expanded). Desktop: the side panel. -->
+<section class="tray" [class.tray--open]="expanded() || desktop()" [attr.aria-label]="desktop() ? null : words.yourList" [attr.aria-labelledby]="desktop() ? 'scan-list-title' : null">
+  @if (desktop()) {
+    <div class="panel-head">
+      <h2 class="panel-title" id="scan-list-title">{{ words.yourList }}</h2>
+      @if (list().length) {
+        <p class="panel-totals">{{ totalsText() }}</p>
+      }
+    </div>
+  }
+  @if (keptCards(); as n) {
+    <div class="kept">
+      <p class="kept-text">{{ words.kept(n) }}</p>
+      <button matButton type="button" class="start-over" (click)="startOver()">{{ words.startOver }}</button>
+    </div>
+  }
+  @if (!desktop()) {
+    <div class="tray-row">
+      <!-- SCAN-101 (H-1236): the name is set whole, so no hidden span can add a space before the comma. -->
+        <button
+          type="button"
+          class="toggle"
+          [attr.aria-expanded]="expanded()"
+          aria-controls="scan-rows"
+          [attr.aria-label]="toggleName()"
+          (click)="toggleList()"
+        >
+        <app-icon name="expand_more" class="chevron" aria-hidden="true" />
+        <span class="toggle-text">{{ totalsText() }}</span>
+      </button>
+      <ng-container *ngTemplateOutlet="addButton" />
+    </div>
+  }
+  @if (expanded() || desktop()) {
+    <div class="rows-wrap" id="scan-rows">
+      @if (rows().length) {
+        <ul class="rows" [attr.aria-label]="words.yourList">
+          @for (row of rows(); track row.printingId; let i = $index) {
+            <li class="row" [class.row--fresh]="freshRow() === row.printingId">
+              <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.name)" (click)="change(row)">
+                <span class="row-art" [class.row-art--wide]="row.p?.landscape">
+                  <app-card-art [name]="row.name" state="full" [fill]="1" [imageUrl]="row.p?.imageUrl ?? null" [landscape]="row.p?.landscape ?? null" decorative />
+                </span>
+                <span class="row-text">
+                  <span class="row-name">{{ row.name }}</span>
+                  <span class="row-code">{{ row.label }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="step fewer"
+                [attr.aria-label]="words.oneFewer(row.name)"
+                [attr.aria-disabled]="row.count <= 1 ? 'true' : null"
+                (click)="fewer(row)"
+              >
+                <app-icon name="remove" />
+              </button>
+              <span class="count">{{ row.count }}</span>
+              <button
+                type="button"
+                class="step more"
+                [attr.aria-label]="words.oneMore(row.name)"
+                [attr.aria-disabled]="row.atMax ? 'true' : null"
+                [attr.title]="row.atMax ? listWords.atMax : null"
+                [attr.aria-describedby]="row.atMax ? 'scan-at-max' : null"
+                (click)="more(row)"
+              >
+                <app-icon name="add" />
+              </button>
+              <button type="button" class="step remove" [attr.aria-label]="words.remove(row.name)" (click)="remove(row, i)">
+                <app-icon name="delete" />
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="empty">
+          <p class="empty-text">{{ totalsText() }}</p>
+          <button matButton type="button" class="cant-use" (click)="searchInstead()">{{ words.cantUseCamera }}</button>
+        </div>
+      }
+    </div>
+  }
+  @if (desktop()) {
+    <div class="panel-foot"><ng-container *ngTemplateOutlet="addButton" /></div>
+  }
+  <span class="visually-hidden" id="scan-at-max">{{ listWords.atMax }}</span>
+</section>
+
+<ng-template #addButton>
+  <button
+    matButton="filled"
+    type="button"
+    class="add"
+    [disabled]="!list().length || cardData() !== 'ready'"
+    disabledInteractive
+    (click)="addCopies()"
+  >
+    {{ addText() }}
+  </button>
+</ng-template>
+
+<!-- SCAN-091: the one polite live region (not an alert). -->
+<p class="visually-hidden" role="status" aria-live="polite">{{ announcement() }}</p>

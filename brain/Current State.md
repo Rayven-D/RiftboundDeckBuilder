@@ -37,7 +37,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.33 `review` | Community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.38 `review` | Select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor; SAMPLE drop removes marks too (COLL-120 (h)) |
+| SPEC-007 [[My Collection]] | 0.41 `review` | Add menu's fourth action Scan cards (H-1102); select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor; SAMPLE drop removes marks too (COLL-120 (h)) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.31 `review` | Email-link sign-in, Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
@@ -50,8 +50,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
 | SPEC-019 [[Trades]] | 0.1.16 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+| SPEC-020 [[Camera Card Scan]] | 0.2 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
 
 ## Waiting on RJ
+- **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** ADR-0014 and privacy 0.8 are approved (2026-12-11); still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
 - **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).

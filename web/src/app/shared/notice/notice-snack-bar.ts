@@ -228,3 +228,22 @@ export function openTwoActionNotice(
   // The caller's options carry the top position (noticeOptions() or NOTICE_POSITION, H-671); this default is the same.
   return snackBar.openFromComponent(NoticeSnackBar, { ...NOTICE_POSITION, ...config, data: { message, action, extra } satisfies NoticeData });
 }
+
+/** The open notices of an add or import that carry its Undo (IMP-073); see `openAfterCommitNotice`. */
+const commitNotices = new WeakSet<MatSnackBarRef<unknown>>();
+
+/** IMP-073: marks `ref` as the add/import notice with Undo, the only notice the COPY-094 line waits for. */
+export function markCommitNotice(ref: MatSnackBarRef<unknown>): void {
+  commitNotices.add(ref);
+}
+
+/**
+ * H-1251, H-1257 (SPEC-015 COPY-094, SPEC-003 IMP-073): the copies notice never replaces an add's or import's notice
+ * with Undo: it shows once that one is gone. Any other open notice (with OK, or another action) is replaced at once.
+ */
+export function openAfterCommitNotice(snackBar: Pick<MatSnackBar, '_openedSnackBarRef'>, show: () => void): void {
+  const open = snackBar._openedSnackBarRef;
+  // Asked again after the dismissal: a newer commit's notice may have taken its place.
+  if (open && commitNotices.has(open)) open.afterDismissed().subscribe(() => openAfterCommitNotice(snackBar, show));
+  else show();
+}

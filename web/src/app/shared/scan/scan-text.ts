@@ -1,0 +1,108 @@
+/**
+ * SPEC-020 (H-1229): the scan screen's words. From the spec where it gives them; the rest from the ui-engineer brief
+ * (Brief H-1229 §9, *default, proposed*, marked below) for spec-writer to adopt. No middle dot anywhere.
+ */
+import { countLine } from '../collection/collection-view';
+
+const n = (v: number) => v.toLocaleString('en-US');
+
+export const SCAN_TEXT = {
+  /** SCAN-001, SCAN-010. */
+  title: 'Scan cards',
+  close: 'Close',
+  /** SCAN-019, SCAN-044. */
+  torch: 'Torch',
+  chime: 'Chime',
+  /** SCAN-105. */
+  chooseCamera: 'Choose camera',
+  /** SCAN-018: the spinner's accessible name. */
+  loading: 'Loading',
+  /** SCAN-012 (and SCAN-090's hint for a player who can't aim a camera is the tray's button below). */
+  hint: 'Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.',
+  /** SCAN-104: the hint for a camera with no focus control (no "Tap to focus"). */
+  hintNoFocus: 'Hold one card upright in the box, about 25 cm away.',
+  /** SCAN-018 (Brief §11 item 1: "Loading the card reader…", not SCAN-014's "Getting the card reader ready…"). */
+  startingCamera: 'Starting the camera…',
+  loadingReader: 'Loading the card reader…',
+  loadingData: 'Loading the card data…',
+  /** SCAN-072. */
+  stillWaiting: 'Still waiting for the camera. Allow camera access in the prompt or in your browser settings.',
+  /** SCAN-014. */
+  looking: 'Looking for a card',
+  steady: 'Hold the card steady',
+  reading: 'Reading…',
+  // H-1255 #20: rounded up to the tenth, so it never reads 0.0 s while the pause still runs.
+  nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
+  /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
+  sameCard: 'Already added. Show the next card.',
+  /** SCAN-091 announcements. */
+  ready: 'Ready',
+  nextCard: 'Next card',
+  addedAnnounce: (name: string, code: string, count: number) => `Added ${name}, ${code}. Now ${n(count)}.`,
+  removedAnnounce: (name: string) => `Removed ${name}.`,
+  /** *Default, proposed* (Brief §9, open item 7): after Start over. */
+  listCleared: 'List cleared.',
+  /** SCAN-040. */
+  added: 'Added',
+  addedNow: (count: number) => `Added, now ×${n(count)}`,
+  /** SCAN-050, SCAN-051, SCAN-055. */
+  pickerTitle: 'Is this the right card?',
+  bestGuess: 'Best guess',
+  /** *Default, proposed* (Brief §9): the label above the other options. */
+  otherPossibilities: 'Other possibilities',
+  noneOfThese: 'None of these',
+  skip: 'Skip',
+  back: 'Back',
+  /** H-1253 (*default, proposed*): the search step's way back to the options, named apart from the sheet's own Back. */
+  backToPrintings: 'Back to printings',
+  /** H-1255 #14 (*default, proposed*): the label over the other printings in Change printing (not the title again). */
+  otherPrintings: 'Other printings',
+  /** H-1255 #11: the hidden result count. */
+  resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
+  clearSearch: 'Clear search',
+  /** SCAN-061. */
+  changePrinting: 'Change printing',
+  onYourList: 'On your list',
+  /** *Default, proposed* (Brief §9): the search step. */
+  searchLabel: 'Card name or code',
+  searchPlaceholder: 'jinx or ogn 30a',
+  searchBefore: 'Type a card name or a printing code.',
+  noMatch: (q: string) => `No cards match “${q}”.`,
+  showMore: 'Show more cards',
+  /** SCAN-055: an option's name. */
+  optionName: (name: string, code: string, best: boolean) => `${name}, ${code}${best ? ', best guess' : ''}`,
+  /** SCAN-060. */
+  empty: 'No cards yet. Hold a card in the box.',
+  /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */
+  emptyShort: 'No cards yet',
+  /** H-1255 #12: the tray button's name; a totals line that already ends a sentence gets a new sentence. */
+  toggleName: (totals: string, expanded: boolean) =>
+    totals.endsWith('.') ? `${totals} ${expanded ? 'Hide list.' : 'Show list.'}` : `${totals}${expanded ? ', hide list' : ', show list'}`,
+  /** H-1255 #16 (*default, proposed*): the Undo notice after Remove. */
+  removedNotice: (name: string) => `Removed ${name}.`,
+  undo: 'Undo',
+  totals: (copies: number, cards: number) => countLine(copies, cards),
+  /** SCAN-092 row buttons. */
+  oneFewer: (name: string) => `One fewer ${name}`,
+  oneMore: (name: string) => `One more ${name}`,
+  remove: (name: string) => `Remove ${name}`,
+  changeOf: (name: string) => `Change printing of ${name}`,
+  /** *Default, proposed* (Brief §9): the desktop panel's heading. */
+  yourList: 'Your list',
+  /** *Default, proposed* (Brief §9): the list toggle's hidden suffix. */
+  showList: ', show list',
+  hideList: ', hide list',
+  /** SCAN-063. *Default, proposed* (Brief §9): the singular form. */
+  kept: (cards: number) => `Your earlier scan list (${n(cards)} ${cards === 1 ? 'card' : 'cards'}) is still here.`,
+  startOver: 'Start over',
+  /** SCAN-070 to SCAN-074. */
+  denied: 'Camera access was denied. Allow the camera for this site in your browser settings, then try again.',
+  noCamera: 'No usable camera was found, or another app is using it.',
+  cameraFailed: "The camera couldn't start.",
+  readerFailed: "The card reader couldn't load. Check your connection and try again.",
+  dataFailed: "Card data couldn't load, so the cards can't be matched yet. Try again in a moment.",
+  tryAgain: 'Try again',
+  searchForCard: 'Search for a card',
+  /** *Default, proposed* (Brief §9): SCAN-090's way out for a player who can't aim a camera. */
+  cantUseCamera: "Can't use the camera? Search for a card",
+} as const;

@@ -14,6 +14,7 @@ import {
   type AddAction,
   type AddMenuData,
   addMenuConfig,
+  addMenuItems,
   anchorOffsets,
   menuKeyTarget,
 } from './add-menu';
@@ -24,26 +25,41 @@ class Blank {}
 const rect = (r: Partial<DOMRect>) => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, ...r }) as DOMRect;
 
 describe('H-1106 Add menu rules (SPEC-007 COLL-131, COLL-133)', () => {
-  it('COLL-131 (a) / AC 74: three items, top to bottom Paste, Import, Search for a card (RJ\'s labels), each with a decorative icon', () => {
-    expect(ADD_MENU_ITEMS.map((i) => i.label)).toEqual(['Paste', 'Import', 'Search for a card']);
-    expect(ADD_MENU_ITEMS.map((i) => i.action)).toEqual(['paste', 'import', 'search']);
-    expect(ADD_MENU_ITEMS.map((i) => i.icon)).toEqual(['content_paste', 'upload', 'search']);
+  it('COLL-131 (a) / AC 74 / SCAN-001: top to bottom Paste, Import, Search for a card (RJ\'s labels) and Scan cards nearest the button, each with a decorative icon (a camera for Scan cards)', () => {
+    expect(ADD_MENU_ITEMS.map((i) => i.label)).toEqual(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+    expect(ADD_MENU_ITEMS.map((i) => i.action)).toEqual(['paste', 'import', 'search', 'scan']);
+    expect(ADD_MENU_ITEMS.map((i) => i.icon)).toEqual(['content_paste', 'upload', 'search', 'photo_camera']);
+  });
+
+  it('COLL-131 (a) / AC 74 / SCAN-002 / SPEC-020 AC 1: without the camera API Scan cards is absent (not disabled): the three-pill menu', () => {
+    expect(addMenuItems(false).map((i) => i.action)).toEqual(['paste', 'import', 'search']);
+    expect(addMenuItems(true).map((i) => i.action)).toEqual(['paste', 'import', 'search', 'scan']);
+  });
+
+  it('COLL-133 (b) / AC 76 (v0.41): with four pills Arrow Down three times reaches Scan cards, a fourth the x; End goes to Scan cards', () => {
+    expect(menuKeyTarget(0, 'ArrowDown', false, 4)).toBe(1);
+    expect(menuKeyTarget(2, 'ArrowDown', false, 4)).toBe(3);
+    expect(menuKeyTarget(3, 'ArrowDown', false, 4)).toBe(4);
+    expect(menuKeyTarget(4, 'ArrowDown', false, 4)).toBe(0);
+    expect(menuKeyTarget(0, 'End', false, 4)).toBe(3);
+    expect(menuKeyTarget(0, 'Tab', true, 4)).toBe(4);
   });
 
   it('COLL-133 (b) / AC 76: Arrow Down / Up and Tab / Shift+Tab wrap through Paste, Import, Search for a card and the x; Home and End go to the first and last pill', () => {
     // Paste (0) → Arrow Down twice → Search (2) → once more → the x (3) → once more → Paste (0).
-    expect(menuKeyTarget(0, 'ArrowDown')).toBe(1);
-    expect(menuKeyTarget(1, 'ArrowDown')).toBe(2);
-    expect(menuKeyTarget(2, 'ArrowDown')).toBe(3);
-    expect(menuKeyTarget(3, 'ArrowDown')).toBe(0);
-    expect(menuKeyTarget(0, 'ArrowUp')).toBe(3);
-    expect(menuKeyTarget(0, 'Tab', true)).toBe(3); // Shift+Tab from Paste goes to the x
-    expect(menuKeyTarget(3, 'Tab')).toBe(0);
-    expect(menuKeyTarget(1, 'Tab')).toBe(2);
-    expect(menuKeyTarget(3, 'End')).toBe(2);
-    expect(menuKeyTarget(2, 'Home')).toBe(0);
-    expect(menuKeyTarget(0, 'a')).toBeNull();
-    expect(menuKeyTarget(0, 'Enter')).toBeNull(); // Enter activates (a native button press)
+    // The three-pill menu (no camera API).
+    expect(menuKeyTarget(0, 'ArrowDown', false, 3)).toBe(1);
+    expect(menuKeyTarget(1, 'ArrowDown', false, 3)).toBe(2);
+    expect(menuKeyTarget(2, 'ArrowDown', false, 3)).toBe(3);
+    expect(menuKeyTarget(3, 'ArrowDown', false, 3)).toBe(0);
+    expect(menuKeyTarget(0, 'ArrowUp', false, 3)).toBe(3);
+    expect(menuKeyTarget(0, 'Tab', true, 3)).toBe(3); // Shift+Tab from Paste goes to the x
+    expect(menuKeyTarget(3, 'Tab', false, 3)).toBe(0);
+    expect(menuKeyTarget(1, 'Tab', false, 3)).toBe(2);
+    expect(menuKeyTarget(3, 'End', false, 3)).toBe(2);
+    expect(menuKeyTarget(2, 'Home', false, 3)).toBe(0);
+    expect(menuKeyTarget(0, 'a', false, 3)).toBeNull();
+    expect(menuKeyTarget(0, 'Enter', false, 3)).toBeNull(); // Enter activates (a native button press)
   });
 
   it('COLL-131 (b), (d): the menu\'s bottom right is the button\'s bottom right, wherever it rests or docks', () => {
@@ -79,7 +95,17 @@ describe('H-1106 Add menu (SPEC-007 COLL-131 to COLL-134)', () => {
     });
     dialog = TestBed.inject(MatDialog);
   });
+  // AC 74 (v0.41): the three-pill tests run without the camera API (jsdom has none; removed explicitly anyway).
+  const nav = navigator as Navigator & { mediaDevices?: unknown };
+  const withCamera = () => {
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(nav, 'mediaDevices', { value: { getUserMedia: vi.fn() }, configurable: true });
+  };
+  beforeEach(() => {
+    Object.defineProperty(nav, 'mediaDevices', { value: undefined, configurable: true });
+  });
   afterEach(() => {
+    Object.defineProperty(nav, 'mediaDevices', { value: undefined, configurable: true });
     dialog.closeAll();
     TestBed.tick();
     resetDialogHistory();
@@ -191,5 +217,35 @@ describe('H-1106 Add menu (SPEC-007 COLL-131 to COLL-134)', () => {
     expect(pane.classList).toContain(ADD_MENU_PANEL);
     expect(pane.classList).not.toContain('dialog-sheet-panel');
     expect(document.querySelector('.cdk-overlay-backdrop.cdk-overlay-dark-backdrop')).not.toBeNull();
+  });
+
+  it('COLL-131 (a) / AC 74, AC 76 / SCAN-001 / SPEC-020 AC 1: with the camera API four pills, Scan cards last with an aria-hidden icon; Arrow Down three times reaches it, End goes to it; choosing it closes with "scan"', async () => {
+    withCamera();
+    const o = await open('fab', true);
+    expect(items().map((b) => b.textContent?.trim())).toEqual(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+    expect(items()[3].querySelector('app-icon')?.getAttribute('aria-hidden')).toBe('true');
+    items()[0].focus();
+    for (let i = 0; i < 3; i++) (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(items()[3]);
+    items()[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(twin());
+    items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement).toBe(items()[3]);
+    items()[3].click();
+    TestBed.tick();
+    await vi.waitFor(() => expect(o.closed).toHaveBeenCalledWith('scan'));
+    expect(o.pickFile).not.toHaveBeenCalled();
+  });
+
+  it('SCAN-002 / SCAN-005: the availability is checked each time the menu opens; opening it never touches the camera', async () => {
+    withCamera();
+    const o = await open('fab');
+    expect(items()).toHaveLength(4);
+    expect((nav.mediaDevices as unknown as { getUserMedia: ReturnType<typeof vi.fn> }).getUserMedia).not.toHaveBeenCalled();
+    o.ref.close();
+    TestBed.tick();
+    Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
+    await open('fab');
+    expect(items()).toHaveLength(3);
   });
 });

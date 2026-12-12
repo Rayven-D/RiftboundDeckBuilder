@@ -4,7 +4,7 @@ import { type MarkCounts, addMarks, takeMarks } from '@shared/marks';
 import type { CardKey, CopyKey, DeckLock, Folder, FolderIcon, StoredCollection, StoredDeckLocks, StoredFolders, UserDeck } from '../../shared/storage/records';
 import type { BrowserStores } from '../storage/browser-stores';
 import { cryptoRandomInt } from '../../shared/storage/tag-id';
-import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { injectNotices, openAfterCommitNotice } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions } from '../../shared/sync/notice';
 import { CardData } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
@@ -735,6 +735,7 @@ export class Copies {
   }
 
   private notify(lines: string[]): void {
-    this.notices.open(lines.join(' '), undefined, noticeOptions('info'));
+    // COPY-094: after the notice with Undo of the add that triggered it, not in its place.
+    openAfterCommitNotice(this.notices, () => this.notices.open(lines.join(' '), undefined, noticeOptions('info')));
   }
 }

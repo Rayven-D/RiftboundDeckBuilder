@@ -15,6 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, skip, take } from 'rxjs';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { STORAGE_KEYS } from './core/storage/local-stores';
 import { AccountMenu } from './core/sync/account-menu';
 import { AccountTab } from './core/sync/account-tab';
 import { ThemeToggle } from './core/theme/theme-toggle';
@@ -84,6 +85,21 @@ export class App {
     const injector = inject(Injector);
     let destroyed = false;
     inject(DestroyRef).onDestroy(() => (destroyed = true));
+    // H-1255 #23 (SCAN-004, SCAN-063): a tab keeps no scan list of an account that is not signed in here, and drops
+    // them when another tab signs out. Loaded after the first frame (the scan list code stays out of the initial bundle).
+    afterNextRender(() => {
+      void import('./shared/scan/scan-list')
+        .then((m) => {
+          if (destroyed) return;
+          m.clearOtherScanLists(m.sessionStore(), m.signedInUid(globalThis.localStorage?.getItem(STORAGE_KEYS.syncLog) ?? null));
+          const onStorage = (e: StorageEvent) => {
+            if (m.accountLeft(e, STORAGE_KEYS.syncLog)) m.clearOtherScanLists(m.sessionStore(), m.signedInUid(e.key === null ? null : e.newValue));
+          };
+          addEventListener('storage', onStorage);
+          injector.get(DestroyRef).onDestroy(() => removeEventListener('storage', onStorage));
+        })
+        .catch(() => undefined);
+    });
     afterNextRender(() => {
       void import('./core/copies/copies.service')
         .then((m) => {
