@@ -3,7 +3,7 @@
  * triggers and options, the same-card rule and the pause, as pure-function tests on text (ACs 4 to 11, 19, 24).
  */
 import { PICKER_REASONS, ScanDecider, confirmOptions, optionList, type CodeRead, type Decision, type PickerRequest, type Tick } from './scan-decider';
-import { applyPickerChoice, addScanned } from './scan-list';
+import { applyPickerChoice, addScanned, changePrinting } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
@@ -37,6 +37,21 @@ describe('SPEC-020 locking (SCAN-021, SCAN-022)', () => {
     const l = lockOf(d.handle(tick(r), 1000));
     expect(l?.printing.code).toBe('OGN-030a/298');
     expect(l?.rule).toBe('exact code');
+  });
+
+  it('AC 31 / SCAN-021 (RJ: "Just trust the read for now..") a confident read of OGN-299/298 (the * missed, confidence 75) locks OGN-299/298 at once with no picker; Change printing to OGN-299*/298 moves the count', () => {
+    const d = decider();
+    const r = codeRead('OGN • 299/298', 75);
+    const decision = d.handle(tick(r), 1000);
+    expect(pickerOf(decision)).toBeNull();
+    const l = lockOf(decision)!;
+    expect(l.printing.code).toBe('OGN-299/298');
+    expect(l.rule).toBe('exact code');
+    // The name check after it asks nothing (a confident exact code is never questioned, SCAN-027).
+    expect(d.checkName(l, '')).toBeNull();
+    let list = addScanned(addScanned([], l.printing), l.printing);
+    list = changePrinting(list, 'OGN-299/298', printing('OGN-299*/298'));
+    expect(list.map((x) => [x.printingId, x.count])).toEqual([['OGN-299*/298', 2]]);
   });
 
   it('AC 4 / SCAN-021 OGN • 299*/298 at confidence 90 locks OGN-299*/298 (Daughter of the Void, overnumbered)', () => {
