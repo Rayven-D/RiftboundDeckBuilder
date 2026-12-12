@@ -2,7 +2,7 @@
 title: Brief H-1229 - Scan cards (camera scan screen)
 status: ready (RJ's words below are decided; everything else is *default, proposed*)
 board: H-1229
-source: "[[Camera Card Scan]] SPEC-020 0.2.3; [[Collection Import]] IMP-084; [[My Collection]] COLL-131 to COLL-134; [[Card Search and Filters]] SEARCH-065; [[Design Direction]]; [[Dialog Conventions]]; spike `spikes/card-scan/public/` (looked at, 390 x 844, 2026-12-11)"
+source: "[[Camera Card Scan]] SPEC-020 0.2.4; [[Collection Import]] IMP-084; [[My Collection]] COLL-131 to COLL-134; [[Card Search and Filters]] SEARCH-065; [[Design Direction]]; [[Dialog Conventions]]; spike `spikes/card-scan/public/` (looked at, 390 x 844, 2026-12-11)"
 date: 2026-12-11
 tags: [ui, brief, rj-requested, mobile, camera]
 ---
