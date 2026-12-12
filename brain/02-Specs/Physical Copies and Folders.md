@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-015
-version: 0.7
+version: 0.7.1
 updated: 2026-12-11
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014]
@@ -174,7 +174,7 @@ Source key: *RJ* = RJ 2026-11-28, chat, recorded in [[ADR-0010 Deck Building, Ph
 | COPY-091 | MUST | **Fill order** (RJ approved, H-725): (1) decks **fully locked** in the v2 store (every counted name locked), by their earliest name `lockedAt`; (2) the **locked names** of partly locked decks, by each name lock's `lockedAt` (that deck takes only those names in this step); (3) every deck's remaining needs, in **Decks list order** (most recently updated first). Each step uses the COPY-033 take rules from Card Inbox. | RJ approved, H-725 (locked copies were reserved before, so they keep them; then the top of the user's list) |
 | COPY-092 | MUST | **Nothing else changes.** The migration changes no deck's zones, `name`, `updatedAt`, order or version history, no quantity and no tag. | design rule |
 | COPY-093 | MUST | **Locks** (RJ approved, H-725): a v2 deck whose every counted name was locked becomes a `DeckLock` with `lockedAt` = its **latest** name `lockedAt` (the moment it became fully locked), if it is complete after COPY-091; otherwise it is unlocked. A partly locked deck becomes **unlocked** (its locked names were filled first in step (2)). A v1 store (one lock per deck) is read as every name locked. | RJ approved, H-725 |
-| COPY-094 | MUST | **Notice, once** (after the migration, info, top): "Your decks now hold their own copies. Cards that didn't fit stay missing." plus, when a deck lost its lock, "'`<deck name>`' is no longer locked: it didn't have all its copies." (*Direction* §8, wording proposal). | *Direction* §8 |
+| COPY-094 | MUST | **Notice, once** (after the migration, info, top): "Your decks now hold their own copies. Cards that didn't fit stay missing." plus, when a deck lost its lock, "'`<deck name>`' is no longer locked: it didn't have all its copies." (*Direction* §8, wording proposal). **(0.7.1, H-1102, *default, proposed*, builder 2026-12-11, H-1251) When an import commit's notice with its Undo (IMP-073) is on screen, this notice waits until that notice is dismissed (Undo used, its 10 s over, or replaced), so it never hides the Undo; this applies to every add, including the Scan cards list ([[Camera Card Scan]]).** | *Direction* §8; the ordering *default, proposed* |
 | COPY-095 | MUST | **Unreadable or newer data** stops the migration: nothing is written, the Decks and Collection pages show the existing unavailable states (OWN-062, COLL-071), and it runs on a later load. | design rule |
 | COPY-096 | MUST | **Test data** (SPEC-013): generated test decks and guest test data are written in the new model directly (with `copies` and per-deck locks); the test-data generator is changed with this build. | [[Test Data]] |
 
@@ -372,6 +372,7 @@ Nothing is BLOCKED on research. **Questions 3 to 18 are resolved: RJ 2026-11-30,
 - **Open for RJ (v0.7, H-1211): the no-dot forms in this spec.** RJ's words: "Go with idea B (layout does the separating) i like those chips too". *Default, proposed*: the "more to remove", "in deck" and "free" chips, the muted second lines (printing, "Has `<h>`", "Not used for decks", "From `<place>`") and the right-aligned "Needs `<m>` more" and "Holds `<h>`". RJ approves them through the PR.
 
 ## Changelog
+- 0.7.1 (H-1102, 2026-12-11; *default, proposed*, builder 2026-12-11 (H-1251), no RJ words; text only): COPY-094's one-time notice waits until the add notice with Undo is dismissed. No other requirement changed. Pins to 0.7.1 in the consumers. Open question: [[Camera Card Scan]] Open question 22.
 - 0.7 (H-1211, 2026-12-11; text only; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): COPY-021, COPY-062, COPY-070, COPY-074, COPY-077 (RJ's H-706 Q6 words kept, joined by chips since), COPY-078, the Summary line and ACs 1, 10, 14, 15 and 26 lose their `·` (forms in those rows). Pins SPEC-003 0.30, SPEC-005 0.42, SPEC-006 0.36, SPEC-007 0.40, SPEC-010 0.36, SPEC-014 0.8. Builder: H-1212.
 - 0.6 (H-1167, 2026-12-10; RJ, chat, 2026-12-10, verbatim in COPY-108; behaviour change, build H-1168): new **COPY-108**: foil and promo tracked and shown nowhere (RJ); *default, proposed*: the marks belong to the collection record (SPEC-003 0.28 IMP-083), no place carries them, moves and fills never change them, Delete and Remove from collection take unmarked copies first, nothing shows them. Data contract note, Out of scope line, AC 34, Open question 28. Pins SPEC-003 0.28, SPEC-006 0.33, SPEC-010 0.31.
 
