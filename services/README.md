@@ -67,6 +67,7 @@ Output (SPEC-001 0.5):
 - `data/cards.json`: the `CardSnapshot`, `schemaVersion` `'0.3'` (deterministic: sorted, fixed key order, so it diffs cleanly).
   First live run (2026-12-08, `data.version` 1.5.21): 6 sets, 1,108 cards, 1,415 printings.
 - `data/cards.report.json`: the `IngestionReport` (new sets, added/removed printings, unmapped types,
+  source overrides (type or domain taken from `altText` / `colors` instead of Riot's blank or wrong list),
   new properties, field conflicts, collector collisions, public-code / set-id mismatches, champion-tag
   problems, counts per variant kind, null counts).
 - `data/raw/riot-contents-<lastUpdated>.json`: the unmodified API response (`:` replaced by `-` for
