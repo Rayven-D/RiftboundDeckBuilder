@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-12: Release prep (`loop/release-2026-12-12`)
+- What's new 0.0.5 "Scan your cards" added and dated 2026-12-12.
+- Privacy notice "Last updated" dated 2026-12-12; release-state tests moved to the dated state.
+
 ## 2026-12-12: Scan camera let go, right camera first, Add another (H-1265 to H-1268, `loop/H-1102-scan-spike`)
 - RJ: "it's taking a while for the camera to start and i can't choose another camera". A scanner tab in the background kept its camera; it now stops when the page is hidden and reopens when shown. The autofocus camera is opened first; a picked camera that fails is named. "Add another" on the same-card message (SPEC-020 ACs 42 to 52).
 - Chose (*default, proposed*): notices over the scanner open below the status row; Undo after Remove brings back only that row; no "Add another" after a skipped "Is this the right card?".
