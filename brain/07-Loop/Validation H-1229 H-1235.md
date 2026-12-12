@@ -86,3 +86,11 @@ tags: [loop, validation]
 - PASS L-001: no current pin below 0.2.7 (My Collection, Spec Index, brief, UI Index, the H-1229 row, API Contracts; live specs and Index cells scanned).
 - FAIL (docs, L-011 verbatim): the bullet headed "RJ's words (verbatim ...)" quotes "is it the right card?", which RJ did not write (Q4: "ask the user if it's the right card"); the Spec Index cell and the 0.1 changelog quote it too. "Flash symbol" and "A circle spinner from the material library were using" capitalise RJ's words, the same issue H-1246 fixed for "the add your collections button". Row H-1247 (P2).
 - Overall: H-1229 PASS (build passed in retry 2; no code has changed since 50107b0). H-1235 FAIL until H-1247 is fixed.
+
+## Retry 9
+
+2026-12-11 · H-1235 / H-1247 (0014747, SPEC-020 0.2.7) · **FAIL** · checks: H-1247's Accept as written, a case-sensitive script over every quoted phrase in the whole of SPEC-020 and in its Spec Index cell, checked against the Q1 to Q13 tables; L-001 pins for 0.2.7.
+- PASS H-1247: in SPEC-020, every quote that refers to RJ is now an exact substring of the tables. Compared with retry 8, only "Flash symbol", "A circle spinner ..." and "is it the right card?" left the miss list; the other 104 misses are UI strings, fact quotes and note titles, the same set triaged in retry 8. "ask the user if it's the right card" appears 6 times and matches Q4.
+- PASS L-001: no current pin below 0.2.7.
+- FAIL (docs, L-011 case): the Spec Index SPEC-020 cell quotes "... no need for any settings ..."; Q5 has "No need for any settings" (capital N). Row H-1248 (P3, one character).
+- Overall: H-1229 PASS. H-1235 FAIL on this one character in the Spec Index cell; with it fixed, the Accept script passes.
