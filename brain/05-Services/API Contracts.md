@@ -180,9 +180,15 @@ Notes for the UI:
   text) is kept, an empty string never wins a CARD-015 conflict over text and is no `field-conflict`.
   `PlayableCard.championTag` is per card, from the printing CARD-015 keeps; `IngestionReport.championTagMismatches`
   lists **printings** whose own `tagIds` give another tag (or a champion unit whose tag is not its name), e.g.
-  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `cardTypeIds` is empty.
+  `OGN-235/298` while `karma channeler` has `karma`. `isChampionUnit` is `null` when `typeIds` is empty.
   `source.lastUpdated` is Riot's verbatim (`2026-12-07T17:46:38.192749+00:00`), so `catalogVersion` holds a second
   `+`: a reader splits at the **first** `+` only.
+- **v1.69 (SPEC-001 0.6.11, H-1260):** `PlayableCard.typeIds` / `type` / `category` come from the type word in Riot's `altText`
+  ("Riftbound Spell: ...") when it names exactly one known type, else from `cardTypeIds`; `domains` come from `colors` when every
+  value is a domain name, else from `domainIds` (the order of `domainIds` kept when the names agree). New `IngestionReport.sourceOverrides:
+  { printingId, field: 'cardTypeIds' | 'domainIds', riot: string[], used: string[] }[]`, sorted by `printingId` then `field`; a different
+  order alone is not listed. `unmappedTypes` and `isChampionUnit: null` now follow the resulting `typeIds`. Snapshot shape and
+  `schemaVersion` `'0.3'` unchanged; `data/cards.json` re-derived (39 RAD cards changed values).
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by

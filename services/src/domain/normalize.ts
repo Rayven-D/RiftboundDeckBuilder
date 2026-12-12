@@ -1,6 +1,6 @@
 // SPEC-001 0.5: map one live Riot API response (riftbound-content-v1, [[Riot Content API Live Shape]] L1-L22)
 // to a deterministic CardSnapshot plus an IngestionReport.
-import { categoryOf } from './category.ts';
+import { categoryOf, isKnownType } from './category.ts';
 import { collectorKey } from './collector.ts';
 import { compareCodePoint, compareNumber } from './compare.ts';
 import { IngestionError } from './errors.ts';
@@ -193,10 +193,28 @@ interface Staged {
   gameplay: Gameplay;
 }
 
-/** CARD-025: `colorless` dropped (`["colorless"]` → `[]`); Riot `[]` → null (unknown). */
+const DOMAIN_NAMES: ReadonlySet<string> = new Set(['fury', 'calm', 'mind', 'body', 'chaos', 'order', 'colorless']);
+
+/** CARD-025: `colorless` dropped (`["colorless"]` → `[]`); nothing usable → null (unknown). */
 function domainsOf(domainIds: readonly string[]): string[] | null {
   if (domainIds.length === 0) return null;
   return domainIds.filter((d) => d !== 'colorless');
+}
+
+const sameNames = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/** CARD-025 (0.6.11): the domain names in `colors` when every value is one, else `domainIds`; order of `domainIds` kept when the names agree. */
+function pickDomainIds(colors: readonly string[], domainIds: readonly string[]): string[] {
+  const fromColors = colors.map((c) => c.trim().toLowerCase());
+  if (fromColors.length === 0 || !fromColors.every((c) => DOMAIN_NAMES.has(c))) return [...domainIds];
+  return sameNames(fromColors, domainIds) ? [...domainIds] : fromColors;
+}
+
+/** CARD-024 (0.6.11): the one known type word of `altText` ("Riftbound <Type>: <name>. ..."), else `cardTypeIds`. */
+function pickTypeIds(altText: string | null, cardTypeIds: readonly string[]): string[] {
+  const word = /^\s*Riftbound\s+([^:]+):/i.exec(altText ?? '')?.[1]?.trim().toLowerCase();
+  return word !== undefined && isKnownType(word) ? [word] : [...cardTypeIds];
 }
 
 /** CARD-064: unwraps `data`; fails naming the missing field, so a flat (pre-0.5) response fails on `data.sets`. */
@@ -240,6 +258,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
   const publicCodeMismatches: string[] = [];
   const setIdMismatches: string[] = [];
   const unmappedTypes: IngestionReport['unmappedTypes'] = [];
+  const sourceOverrides: IngestionReport['sourceOverrides'] = [];
 
   rawSets.forEach((rs: unknown, setIndex: number) => {
     if (!isObject(rs)) {
@@ -321,7 +340,17 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
       const imageUrl = mediaUrl(mediaBaseUrl, cardImage); // CARD-056: the full card face is the shown image
 
       const collector = collectorKey(collectorNumber);
-      const typeIds = strList(rc['cardTypeIds']);
+      const riotTypeIds = strList(rc['cardTypeIds']);
+      const typeIds = pickTypeIds(nonEmpty(rc['altText']), riotTypeIds);
+      const riotDomainIds = Array.isArray(rc['domainIds']) ? strList(rc['domainIds']) : null;
+      const domainIds = riotDomainIds === null ? null : pickDomainIds(strList(rc['colors']), riotDomainIds);
+      // CARD-065: every value taken from altText / colors instead of Riot's own list; a different order alone is none.
+      if (!sameNames(typeIds, riotTypeIds)) {
+        sourceOverrides.push({ printingId: id, field: 'cardTypeIds', riot: riotTypeIds, used: typeIds });
+      }
+      if (riotDomainIds !== null && domainIds !== null && !sameNames(domainIds, riotDomainIds)) {
+        sourceOverrides.push({ printingId: id, field: 'domainIds', riot: riotDomainIds, used: domainIds });
+      }
       const superTypeIds = strList(rc['superTypeIds']);
       if (categoryOf(typeIds, superTypeIds) === 'unknown') unmappedTypes.push({ printingId: id, typeIds });
 
@@ -356,7 +385,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
         gameplay: {
           typeIds: typeIds.length > 0 ? typeIds : null,
           superTypeIds: Array.isArray(rc['superTypeIds']) ? superTypeIds : null,
-          domains: Array.isArray(rc['domainIds']) ? domainsOf(strList(rc['domainIds'])) : null,
+          domains: domainIds === null ? null : domainsOf(domainIds),
           tags: Array.isArray(rc['tagIds']) ? strList(rc['tagIds']) : null,
           text: typeof rc['description'] === 'string' ? rc['description'] : null,
           effect: typeof rc['effect'] === 'string' ? rc['effect'] : null,
@@ -570,6 +599,9 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
     removedPrintings: [...prevIds].filter((id) => !nowIds.has(id)).sort(compareCodePoint),
     newProperties: sortedUnique(newProperties),
     unmappedTypes: unmappedTypes.sort((a, b) => compareCodePoint(a.printingId, b.printingId)),
+    sourceOverrides: sourceOverrides.sort(
+      (a, b) => compareCodePoint(a.printingId, b.printingId) || compareCodePoint(a.field, b.field),
+    ),
     fieldConflicts: fieldConflicts.sort(
       (a, b) => compareCodePoint(a.cardKey, b.cardKey) || compareCodePoint(a.field, b.field),
     ),

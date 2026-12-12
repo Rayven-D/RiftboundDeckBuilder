@@ -37,7 +37,7 @@ function summarize(o: IngestOutcome, outDir: string): string {
     `catalogVersion ${r.catalogVersion}`,
     `sets ${o.snapshot.sets.length}, cards ${o.snapshot.cards.length}, printings ${o.snapshot.printings.length}`,
     `added ${r.addedPrintings.length}, removed ${r.removedPrintings.length}, new sets [${r.newSets.join(', ')}]`,
-    `unmapped types ${r.unmappedTypes.length}, field conflicts ${r.fieldConflicts.length}, collector collisions ${r.collectorCollisions.length}`,
+    `unmapped types ${r.unmappedTypes.length}, source overrides ${r.sourceOverrides.length}, field conflicts ${r.fieldConflicts.length}, collector collisions ${r.collectorCollisions.length}`,
     `public-code mismatches ${r.publicCodeMismatches.length}, set-id mismatches ${r.setIdMismatches.length}, champion tag unresolved ${r.championTagUnresolved.length}, mismatched ${r.championTagMismatches.length}`,
     `variants: ${variants}`,
     `new properties [${r.newProperties.join(', ')}], media base ${o.snapshot.source.mediaBaseUrl ?? '(empty: image URLs null)'}`,
