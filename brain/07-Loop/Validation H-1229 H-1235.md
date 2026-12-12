@@ -53,3 +53,11 @@ tags: [loop, validation]
 - PASS L-001: no current pin below SPEC-020 0.2.5 (My Collection, Spec Index, brief, UI Index, H-1229 row, API Contracts). Older versions appear only in the row texts of H-1235 and H-1242.
 - PASS L-007: all 58 SCAN MUST IDs and ACs 1 to 31 are named in test titles.
 - FAIL (docs, L-011): the Summary's default list names "the chime's sound", which SCAN-042 gives to RJ Q12. It also names "the recognition rules" with no carve-out for Q4 and Q13. SCAN-031's sentence on the band order and the last orientation sits under an RJ-only Source (Q3) with no label. The Summary's torch reference says SCAN-013 instead of SCAN-019. Row H-1243.
+
+## Retry 5
+
+2026-12-11 · H-1235 / H-1243 (7d16faa, SPEC-020 0.2.6) · **FAIL** · checks: L-011 in full (all RJ-labelled Source cells, the Summary both ways, the Open questions against the defaults, the AC 30 and AC 31 headers, the Spec Index cell); L-001 (0.2.6); L-007 (MUST IDs and ACs 1 to 31; AC numbers and titles unchanged against 0.2.5). Only brain notes changed since retry 4, so no code checks.
+- PASS H-1243: the Summary's default list no longer names the sounds or the reader. It carves out RJ's Q2, Q4 and Q13 parts of the recognition rules, and a new bullet lists Q6 to Q13. The new Source-column intro says a row citing RJ gives only the clause that says so. SCAN-031's band order and last-orientation rule are labelled default. The torch reference is SCAN-019. SCAN-012, 024, 042, 044, 052 and 081 and the AC 30 header split RJ's part from the defaults. The Spec Index 0.2.6 cell agrees and adds no RJ words.
+- PASS L-001: no current pin below SPEC-020 0.2.6. Older versions appear only in the row texts of H-1235, H-1242 and H-1243.
+- PASS L-007: all 58 MUST IDs and ACs 1 to 31 are named in test titles. AC numbering is unchanged.
+- FAIL (docs, L-011, open-question coverage): the Summary points "everything else" to Open questions 1 to 19. These defaults have no open question: the layout and the guide box's look (SCAN-012, SCAN-016); the torch's and mute's names, states and look (SCAN-019, SCAN-044); the remembered mute (only in closed OQ 4); the card view and list details (SCAN-040, 053, 060, 061). Row H-1244 (P2).
