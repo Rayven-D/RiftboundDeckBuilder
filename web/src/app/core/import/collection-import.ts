@@ -1,4 +1,4 @@
-import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { injectNotices, markCommitNotice } from '../../shared/notice/notice-snack-bar';
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
@@ -261,6 +261,7 @@ export class CollectionImport implements ImportCommitter {
       politeness: 'polite',
       ...NOTICE_POSITION,
     });
+    markCommitNotice(ref);
     // H-681: a sign-in, sign-out or guest switch ends the Undo: the notice closes and the commit is no longer undoable.
     const ended = last.pin.ended.subscribe(() => {
       if (this.last === last) this.last = null;

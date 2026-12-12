@@ -80,7 +80,6 @@ const overlaps = (a: { x: number; y: number; width: number; height: number }, b:
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 const DAUGHTER = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
-const KAISA = { code: 'OGN • 039/298', name: ["Kai'Sa", 'SURVIVOR'] };
 
 for (const size of [PHONE, DESKTOP]) {
   const at = `${size.width}`;
@@ -556,6 +555,8 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(cam.oscillators).toBe(0);
     await page.screenshot({ path: `${SHOTS}/H-1229-lock-390.png` });
     // Closed and opened again: still off; the torch is off again.
+    // The card is taken away first, or it can lock before `ready` sees the idle status.
+    await showCard(page, null);
     await screen(page).getByRole('button', { name: 'Close' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await openScan(page);
