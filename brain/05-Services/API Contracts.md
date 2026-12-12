@@ -1619,7 +1619,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   'environment' | deviceId: { exact }, width: { ideal: 3840 }, height: { ideal: 2160 } } }`, never a `zoom` key, and no
   `applyConstraints` sets zoom (SCAN-103); `setUpTrack` sets only `focusMode: 'continuous'` where offered.
   `bestRearCamera(openLabel, rearCams)` (rank by `cameraRank`: Triple 3, Dual 2, plain back 1, ultra-wide or tele only 0,
-  no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (a non-empty `focusMode`) picks
+  no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (`focusMode` with `single-shot` or `continuous`; manual only = none, H-1267) picks
   the hint and whether a tap focuses (SCAN-104).
   H-1265: capabilities are read after the video plays and re-read for up to 2 s (`watchCaps`), without holding `ready`.
   `hasTorch(caps)`: `true`, or a list with `true`. `setTorch` returns `'done' | 'unconfirmed' | 'refused'` (checked
@@ -1628,6 +1628,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   when the user picks a camera that opens, removed when that camera will not open; outside the `rift.` prefix so sign-out
   keeps it (SYNC-141 (d)). Opening order: the one just picked, the one this screen had open, the remembered one, then the
   default (SCAN-011 with SCAN-102's one switch). `rearCameras(inputs, openId)` and `cameraName(label, index)` make the menu.
+- **Letting the camera go (SCAN-017, SCAN-080, SCAN-102 (c)/(d), SCAN-107, H-1267):** one camera at a time.
+  `releaseStream(stream, lit)` waits for a running `applyConstraints` and turns a lit torch off (each 300 ms at most),
+  then stops; `stopStream` stops at once (`pagehide`). The next open waits for it. Hidden page: camera stopped, reopened
+  when shown; a request already running is kept, so a prompt is never asked twice. `openSteady(media, id, live)`: one retry
+  after 300 ms, without the 4K size, on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
+  refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
+- **Add another (SCAN-028, H-1268):** `ScanDecider.addedByHand(p, now)` and `ScanLoop.dropReads()`: a press counts as the
+  card in view, and reads started before it are dropped. `restoreLine(list, line, index)`: Undo brings back only that row.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).

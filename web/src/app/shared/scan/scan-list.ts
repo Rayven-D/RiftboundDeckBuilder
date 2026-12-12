@@ -34,6 +34,12 @@ export function stepDown(list: ScanList, printingId: PrintingId): ScanList {
   return list.map((l) => (l.printingId === printingId && l.count > 1 ? { ...l, count: l.count - 1 } : l));
 }
 
+/** SCAN-061 Undo: a removed line back at its place, or its count added to the line the card has got since (at most 99). */
+export function restoreLine(list: ScanList, line: ScanList[number], index: number): ScanList {
+  if (!list.some((l) => l.printingId === line.printingId)) return [...list.slice(0, index), line, ...list.slice(index)];
+  return list.map((l) => (l.printingId === line.printingId ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + line.count) } : l));
+}
+
 /**
  * SCAN-061 Change printing: the row's count moves to another printing of the card, merged into that printing's row when
  * one exists (the sum capped at 99), in place otherwise.

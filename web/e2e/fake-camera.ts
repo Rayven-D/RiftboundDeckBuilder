@@ -274,18 +274,18 @@ export async function removeCameraApi(page: Page): Promise<void> {
 
 /**
  * SCAN-106 (AC 46): holds the reader's answers back, so a test can act while a read runs (call before `page.goto`).
- * `hold`: which answers wait (the name reads are the ones in page mode 6); `lowConfidence`: words come back unsure, so
- * a code locks on its second read and its name is checked (SCAN-022, SCAN-027); `reads` counts the reads started.
+ * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
+ * with it (10: a code locks on its second read and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
  */
-export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; lowConfidence?: boolean }): Promise<void> {
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
   await page.addInitScript((init) => {
     const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0 };
     (window as unknown as { __reader: unknown }).__reader = reader;
-    const unsure = (v: unknown): void => {
+    const grade = (v: unknown): void => {
       if (!v || typeof v !== 'object') return;
       for (const [k, x] of Object.entries(v)) {
-        if (k === 'confidence') (v as Record<string, unknown>)[k] = 10;
-        else unsure(x);
+        if (k === 'confidence') (v as Record<string, unknown>)[k] = init.confidence;
+        else grade(x);
       }
     };
     const Native = window.Worker;
@@ -302,7 +302,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
           if (e.data?.action !== 'recognize' || e.data.status !== 'resolve') return fn(e);
-          if (init.lowConfidence) unsure(e.data.data);
+          if (init.confidence !== undefined) grade(e.data.data);
           const data = e.data;
           if (reader.hold === 'all' || (reader.hold === 'names' && this.names)) reader.held.push(() => fn({ data }));
           else fn({ data });

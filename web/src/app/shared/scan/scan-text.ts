@@ -37,6 +37,9 @@ export const SCAN_TEXT = {
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
   sameCard: 'Already added. Show the next card.',
+  /** SCAN-028 (RJ Q18): the button on that message; the rest *default, proposed*. */
+  addAnother: 'Add another',
+  addAnotherName: (name: string, label: string) => `Add another copy of ${name}, ${label}`,
   /** SCAN-091 announcements. */
   ready: 'Ready',
   nextCard: 'Next card',

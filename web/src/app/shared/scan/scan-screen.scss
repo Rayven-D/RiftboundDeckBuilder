@@ -145,10 +145,48 @@
   position: relative;
   z-index: 1; // H-1252: above the guide's outside dim
   display: flex;
+  align-items: center;
   justify-content: center;
-  min-height: 32px;
-  margin-top: var(--space-2);
+  height: 48px; // fixed: the guide box below must not move when "Add another" comes (SCAN-028)
   padding: 0 var(--side);
+}
+.pill-box--again {
+  display: flex;
+  align-items: center;
+  border-radius: 24px;
+  background: var(--scan-scrim);
+
+  .pill {
+    padding-right: var(--space-1);
+    background: none;
+    line-height: 18px;
+    white-space: normal;
+  }
+}
+.again {
+  flex: none;
+  min-height: 44px;
+  margin: 2px;
+  padding: 0 14px;
+  border: 1px solid var(--scan-on-video);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--scan-on-video);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--scan-on-video);
+    outline-offset: 2px;
+  }
 }
 
 .pill {

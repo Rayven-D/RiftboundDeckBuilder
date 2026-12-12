@@ -3,7 +3,7 @@
  * triggers and options, the same-card rule and the pause, as pure-function tests on text (ACs 4 to 11, 19, 24).
  */
 import { PICKER_REASONS, ScanDecider, confirmOptions, optionList, type CodeRead, type Decision, type PickerRequest, type Tick } from './scan-decider';
-import { applyPickerChoice, addScanned, changePrinting } from './scan-list';
+import { addScanned, applyPickerChoice, changePrinting, restoreLine } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
@@ -241,6 +241,34 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(d.endPauseIfDue(4499)).toBe(false);
     expect(d.endPauseIfDue(4500)).toBe(true);
     expect(d.phase).toBe('scanning');
+  });
+
+  it('AC 52 / SCAN-028 "Add another" while the next copy is in view: no read adds it a second time; taken away and shown again, it counts by itself', () => {
+    const d = decider();
+    const p = lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 0))!.printing;
+    d.endPauseIfDue(10_000);
+    d.handle(tick(null), 10_100); // the card was taken away
+    d.addedByHand(p, 10_200);
+    expect(d.phase).toBe('scanning');
+    for (let t = 10_300; t < 14_000; t += 300) expect(d.handle(tick(codeRead('OGN • 030a/298', 90)), t)).toEqual({ kind: 'idle', status: 'same-card' });
+    d.handle(tick(null), 14_100);
+    expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 14_400))?.printing).toBe(p);
+  });
+
+  it('AC 52 / SCAN-028 after "Add another" a different card still locks on its first read', () => {
+    const d = decider();
+    const p = lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 0))!.printing;
+    d.endPauseIfDue(10_000);
+    d.addedByHand(p, 10_000);
+    expect(lockOf(d.handle(tick(codeRead('OGN • 247/298', 90)), 10_100))?.printing.code).toBe('OGN-247/298');
+  });
+
+  it('SCAN-061 Undo puts back only the removed row: cards added meanwhile stay, and its copies join the row if it is back', () => {
+    const a = { ...addScanned([], printing('OGN-030a/298'))[0], count: 3 };
+    const b = addScanned([], printing('OGN-247/298'))[0];
+    expect(restoreLine([b], a, 1)).toEqual([b, a]);
+    expect(restoreLine([{ ...a, count: 1 }, b], a, 0)).toEqual([{ ...a, count: 4 }, b]);
+    expect(restoreLine([{ ...a, count: 98 }], a, 0)[0].count).toBe(99);
   });
 
   it('AC 10 / SCAN-028 the same card left in view is not counted again; after a soft gap of 0.8 s it is', () => {

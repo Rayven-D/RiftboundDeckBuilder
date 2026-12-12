@@ -64,7 +64,23 @@
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
     <div class="pill-row">
       @if (ready()) {
-        <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ note() || status() }}</p>
+        <div class="pill-box" [class.pill-box--again]="another()">
+          <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ another()?.atMax && !addedAgain() ? listWords.atMax : pillText() }}</p>
+          @if (another(); as b) {
+            <!-- SCAN-028: a press never moves focus here (mousedown). -->
+            <button
+              type="button"
+              class="again"
+              [attr.aria-label]="b.name"
+              [attr.aria-disabled]="b.atMax ? 'true' : null"
+              [attr.aria-describedby]="b.atMax ? 'scan-at-max' : null"
+              (mousedown)="$event.preventDefault()"
+              (click)="addAnother()"
+            >
+              {{ words.addAnother }}
+            </button>
+          }
+        </div>
       }
     </div>
 

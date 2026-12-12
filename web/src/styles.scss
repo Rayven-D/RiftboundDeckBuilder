@@ -1796,6 +1796,17 @@ html:has(.scan-screen-panel) {
   scrollbar-gutter: auto;
   overflow: hidden;
 }
+/* SCAN-028 (H-1268): over the scan view a notice opens below the top bar and the status row (56 + 48 px), so the Undo
+ * after Remove never covers "Add another"; it lies on the live picture, which is read from the video itself. */
+html:has(.scan-screen-panel) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+  margin-top: calc(56px + 48px + env(safe-area-inset-top) + var(--space-2));
+}
+/* ... and, beside the list (the scan view's desktop layout, a 24rem panel), centred on the camera, off the list. */
+@media (min-width: 64rem) and (orientation: landscape) {
+  html:has(.scan-screen-panel) .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .mat-mdc-snack-bar-container) {
+    padding-inline: 0 24rem;
+  }
+}
 .cdk-overlay-pane.scan-screen-panel .mat-mdc-dialog-surface {
   height: 100%;
   max-height: none !important; /* beats the desktop dialog cap (100svh - 4rem) */

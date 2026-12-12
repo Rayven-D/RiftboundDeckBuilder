@@ -251,6 +251,22 @@ export class ScanDecider {
     return this.lastOrient;
   }
 
+  /**
+   * SCAN-028 "Add another": a copy of `p` was added by hand. It is the card in view again, and what was read before the
+   * press no longer counts, so the same copy is not added a second time by a read (no pause: scanning goes on).
+   */
+  addedByHand(p: ScanPrinting, now: number): void {
+    this.lastAdded = new Set([...this.lastAdded, p.printingId]);
+    this.lastAddedName = new Set([...this.lastAddedName, p.name]);
+    this.gapSeen = false;
+    this.nameGapSeen = false;
+    this.softSince = null;
+    this.recent = [];
+    this.evidence = [];
+    this.evidenceFloor = now;
+    this.noLockSince = null;
+  }
+
   /** One tick's reads -> what happens (SCAN-021 to SCAN-030). Nothing happens while warming or in the picker. */
   handle(tick: Tick, now: number): Decision {
     if (this.phase === 'warming') return { kind: 'idle', status: 'waiting' };

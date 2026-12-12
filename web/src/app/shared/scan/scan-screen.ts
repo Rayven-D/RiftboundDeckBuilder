@@ -56,7 +56,7 @@ import {
 } from './scan-camera';
 import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
-import { ScanListStore, addScanned, applyPickerChoice, changePrinting, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
+import { ScanListStore, addScanned, applyPickerChoice, changePrinting, restoreLine, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
 import { ScanLoop } from './scan-loop';
 import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData } from './scan-picker';
 import { loadReader, type OcrWorker } from './scan-reader';
@@ -242,7 +242,7 @@ export class ScanScreen {
         printingId: l.printingId,
         p,
         name: p?.name ?? l.printingId,
-        label: p ? (p.variantLabel ? `${p.code} ${p.variantLabel}` : p.code) : l.printingId,
+        label: p ? printingText(p) : l.printingId,
         count: l.count,
         atMax: l.count >= ADD_LIST_MAX,
       };
@@ -250,6 +250,24 @@ export class ScanScreen {
   });
   /** Brief §3: the row just added carries the "Added" chip and a tint for the pause. */
   protected readonly freshRow = computed(() => (this.locked() ? (this.shown()?.p.printingId ?? null) : null));
+
+  // ---- "Add another" (SCAN-028, RJ Q18)
+  /** The printing last locked or chosen (corrected with Change printing): what a press adds. */
+  private readonly last = signal<ScanPrinting | null>(null);
+  /** The count after a press, for about 1 s in place of the message. */
+  protected readonly addedAgain = signal<number | null>(null);
+  private addedAgainTimer: ReturnType<typeof setTimeout> | undefined;
+  private sameCardAt = -Infinity;
+  /** The button, while the same-card message shows (it stays through "Added, now ×n", so a double tap adds two). */
+  protected readonly another = computed(() => {
+    const p = this.last();
+    if (!p || !this.ready() || this.note() || this.status() !== SCAN_TEXT.sameCard) return null;
+    return { name: SCAN_TEXT.addAnotherName(p.name, printingText(p)), atMax: listCount(this.list(), p.printingId) >= ADD_LIST_MAX };
+  });
+  protected readonly pillText = computed(() => {
+    const again = this.addedAgain();
+    return this.note() || (again === null ? this.status() : again > 1 ? SCAN_TEXT.addedNow(again) : SCAN_TEXT.added);
+  });
 
   private readonly decider = new ScanDecider((k) => this.scanData?.scan.printingsOf(k) ?? []);
   private scanData: ScanData | null = null;
@@ -317,6 +335,16 @@ export class ScanScreen {
         this.announce(err.message);
         afterNextRender(() => this.host.querySelector<HTMLElement>('.error-message')?.focus(), { injector: this.injector });
       });
+    });
+    // SCAN-028: focus on "Add another" is not lost when the message goes (it moves only then).
+    effect(() => {
+      if (this.another() || !this.host.querySelector('.again')?.matches(':focus')) return;
+      afterNextRender(
+        () => {
+          if (!document.activeElement || document.activeElement === document.body) this.host.querySelector<HTMLElement>('#scan-title')?.focus();
+        },
+        { injector: this.injector },
+      );
     });
     // SCAN-018: scanning starts at once when all three parts are ready.
     effect(() => {
@@ -680,7 +708,12 @@ export class ScanScreen {
       'same-card': SCAN_TEXT.sameCard,
     };
     const t = text[s];
-    if (t) this.status.set(t);
+    if (!t) return;
+    const now = performance.now();
+    if (s === 'same-card') this.sameCardAt = now;
+    // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
+    else if (this.status() === SCAN_TEXT.sameCard && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
+    this.status.set(t);
   }
 
   /**
@@ -692,6 +725,33 @@ export class ScanScreen {
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
     this.signalAdded(l.printing, true, !waits);
+  }
+
+  /**
+   * SCAN-028 "Add another" (RJ Q18): one more copy of the card in view, with a lock's sound, buzz and words, and no
+   * pause. A press that comes as a read locks a card adds nothing: the message is gone by then.
+   */
+  protected addAnother(): void {
+    const p = this.last();
+    const b = this.another();
+    if (!p || !b || this.decider.phase !== 'scanning') return;
+    if (b.atMax) return this.announce(ADD_LIST_TEXT.atMax);
+    this.loop?.dropReads();
+    this.decider.addedByHand(p, performance.now());
+    this.sameCardAt = performance.now();
+    this.list.update((l) => addScanned(l, p));
+    const count = listCount(this.list(), p.printingId);
+    this.signal('confirmed');
+    this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
+    this.addedAgain.set(count);
+    clearTimeout(this.addedAgainTimer);
+    this.addedAgainTimer = setTimeout(() => this.addedAgain.set(null), SCAN_TUNING.addedAgainMs);
+  }
+
+  /** SCAN-041, SCAN-042: the buzz, and the triad unless muted. */
+  private signal(sound: 'confirmed' | null): void {
+    buzz();
+    if (sound && this.chimeOn()) this.chime.play(sound);
   }
 
   private onNameChecked(l: Lock, asked: boolean): void {
@@ -708,10 +768,9 @@ export class ScanScreen {
    */
   private signalAdded(p: ScanPrinting, signal: boolean, triad = false): void {
     const count = listCount(this.list(), p.printingId);
-    if (signal) {
-      buzz();
-      if (triad && this.chimeOn()) this.chime.play('confirmed');
-    }
+    if (signal) this.signal(triad ? 'confirmed' : null);
+    this.last.set(p);
+    this.addedAgain.set(null);
     this.shown.set({ key: ++this.shownKey, p, count });
     this.locked.set(true);
     this.note.set('');
@@ -740,6 +799,7 @@ export class ScanScreen {
     clearInterval(this.countdown);
     this.shown.set(null);
     this.locked.set(false);
+    this.addedAgain.set(null);
   }
 
   /** SCAN-050 to SCAN-054: the picker; the scan waits while it is open, and the pause starts after the choice. */
@@ -763,6 +823,8 @@ export class ScanScreen {
     if (this.destroyed) return;
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
+    // The guess was taken off again: there is no card to add another of.
+    if (request.mode === 'confirm' && !choice) this.last.set(null);
     this.decider.chosen(request, choice, performance.now());
     if (out.shown) this.signalAdded(out.shown, out.signal);
     else this.startCountdown();
@@ -848,7 +910,7 @@ export class ScanScreen {
 
   /** SCAN-060 Remove; focus to the next row's change button, else the previous, else the toggle (desktop: Add). */
   protected remove(row: Row, index: number): void {
-    const before = this.list();
+    const line = this.list()[index];
     this.list.update((l) => removeLine(l, row.printingId));
     this.announce(SCAN_TEXT.removedAnnounce(row.name));
     // H-1255 #16 (*default, proposed*): the app's Undo notice, as for a deleted folder; Undo puts the row back.
@@ -856,7 +918,8 @@ export class ScanScreen {
     const ref = this.notices.open(SCAN_TEXT.removedNotice(row.name), SCAN_TEXT.undo, { duration: REMOVE_UNDO_MS, politeness: 'off', ...NOTICE_POSITION });
     this.removeNotice = ref;
     ref.onAction().subscribe(() => {
-      if (!this.destroyed) this.list.set(before);
+      // Only the row comes back: cards added meanwhile stay ("Add another" may have added this one again).
+      if (!this.destroyed && line) this.list.update((l) => restoreLine(l, line, index));
     });
     ref.afterDismissed().subscribe(() => {
       if (this.removeNotice === ref) this.removeNotice = null;
@@ -886,6 +949,7 @@ export class ScanScreen {
     });
     if (!choice || this.destroyed) return;
     this.list.update((l) => changePrinting(l, p.printingId, choice));
+    if (this.last()?.printingId === p.printingId) this.last.set(choice);
   }
 
   /** SCAN-063: Start over clears the kept list (no question; it only clears an unsaved list). */
@@ -1002,6 +1066,7 @@ export class ScanScreen {
     clearInterval(this.countdown);
     clearTimeout(this.ringTimer);
     clearTimeout(this.noteTimer);
+    clearTimeout(this.addedAgainTimer);
     for (const w of this.workers ?? []) void w.terminate();
     this.workers = null;
     this.chime.close();
@@ -1012,6 +1077,8 @@ function rectOf(el: Element) {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
+
+const printingText = (p: ScanPrinting) => (p.variantLabel ? `${p.code} ${p.variantLabel}` : p.code);
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 

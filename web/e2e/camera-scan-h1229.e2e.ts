@@ -225,9 +225,10 @@ for (const size of [PHONE, DESKTOP]) {
       await showCard(page, DAUGHTER);
       await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 30_000 });
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x2']);
+      // A less sure lock (SCAN-022) plays once its name is confirmed, so the sound may come a moment later.
+      await expect.poll(async () => (await camState(page)).oscillators, { timeout: 10_000 }).toBe(6);
       cam = await camState(page);
       expect(cam.vibrate).toEqual([80, 80]);
-      expect(cam.oscillators).toBe(6);
       // The video was never stopped.
       expect(cam.stopped).toBe(0);
       expect(cam.live).toBe(1);
@@ -743,7 +744,10 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     // The guide (with its outside dim) stays in the base layer; the pill's and the hint's rows sit above it.
     expect(await guide.evaluate((e) => getComputedStyle(e).zIndex)).toBe('auto');
     for (const sel of ['.pill', '.hint']) {
-      const layer = await screen(page).locator(sel).evaluate((e) => ({ position: getComputedStyle(e.parentElement!).position, z: getComputedStyle(e.parentElement!).zIndex }));
+      const layer = await screen(page).locator(sel).evaluate((e) => {
+        const row = getComputedStyle(e.closest('.pill-row, .slot')!);
+        return { position: row.position, z: row.zIndex };
+      });
       expect(layer).toEqual({ position: 'relative', z: '1' });
     }
     await page.screenshot({ path: `${SHOTS}/H-1252-pill-above-dim-390.png` });
@@ -1286,7 +1290,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
   }
 
   test('SCAN-106, SCAN-027, SCAN-050 / SPEC-020 AC 46 (390): a late name check that needs the card picker while the menu is open: the menu closes and the picker opens', async ({ page }) => {
-    await installHeldReader(page, { hold: 'names', lowConfidence: true });
+    await installHeldReader(page, { hold: 'names', confidence: 10 });
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
     await openScan(page);
     await ready(page);
@@ -1683,5 +1687,153 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect(await ids(page)).toEqual(['default', 'c2']);
     expect((await camState(page)).live).toBe(0);
     expect(await storedId(page)).toBeNull();
+  });
+});
+
+// ---- SPEC-020 0.2.9 SCAN-028 "Add another" (H-1268, RJ Q18) ----
+
+test.describe('H-1268 Scan cards: Add another', () => {
+  const ALT = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
+  const SAME = 'Already added. Show the next card.';
+  const again = (page: Page) => screen(page).locator('.again');
+  const one = (n: number) => [`OGN-030a/298 Alt Art x${n}`];
+  // A sure read: the small "030a" of the fake card is sometimes read unsurely, which rightly opens the picker.
+  const sure = (page: Page) => installHeldReader(page, { hold: 'none', confidence: 90 });
+  const scanned = async (page: Page, size = PHONE) => {
+    await sure(page);
+    await open(page, size);
+    await openScan(page);
+    await ready(page);
+    await showCard(page, ALT);
+    await expect(pill(page)).toHaveText(SAME, { timeout: 40_000 });
+  };
+
+  for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
+    test(`SCAN-028, SCAN-101 / SPEC-020 AC 52 (${at}): the button adds one copy with a lock's feedback and no pause; nothing is added by itself; a double tap adds two`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await scanned(page, size);
+      const button = again(page);
+      await expect(button).toHaveText('Add another');
+      await expect(button).toHaveAccessibleName('Add another copy of Jinx, Demolitionist, OGN-030a/298 Alt Art');
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      await page.screenshot({ path: `${SHOTS}/H-1268-add-another-${at}.png` });
+      expect(await rows(page)).toEqual(one(1));
+      await expect(pill(page)).toHaveText(SAME);
+      const before = await camState(page);
+      const focused = () => page.evaluate(() => document.activeElement?.className);
+      const focus = await focused();
+      await button.click();
+      await expect(pill(page)).toHaveText('Added, now ×2', { timeout: 900 });
+      await expect(live(page)).toContainText('Added Jinx, Demolitionist, OGN-030a/298. Now 2.');
+      expect(await focused()).toBe(focus);
+      const after = await camState(page);
+      expect(after.vibrate).toEqual([...before.vibrate, 80]);
+      expect(after.notes.slice(before.notes.length)).toEqual([1047, 1319, 1568]);
+      expect(await rows(page)).toEqual(one(2));
+      // No pause: no countdown, and the message is back after about 1 s.
+      await expect(pill(page)).toHaveText(SAME, { timeout: 1500 });
+      await page.waitForTimeout(6000);
+      expect(await rows(page)).toEqual(one(2));
+      await expect(button).toBeVisible();
+      await button.dblclick();
+      await page.waitForTimeout(1500);
+      expect(await rows(page)).toEqual(one(4));
+      // Muted: no sound.
+      await screen(page).getByRole('button', { name: 'Sound' }).or(screen(page).locator('.chime')).first().click();
+      const notes = (await camState(page)).notes.length;
+      await button.click();
+      await expect.poll(() => rows(page)).toEqual(one(5));
+      expect((await camState(page)).notes).toHaveLength(notes);
+    });
+  }
+
+  test('SCAN-028 / SPEC-020 AC 52 (390): at 99 the button is disabled with the list\'s words; a removed row comes back at x1; Undo then adds its copies to it', async ({ page }) => {
+    await sure(page);
+    await open(page, PHONE);
+    await page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 97 }] })));
+    await openScan(page);
+    await ready(page);
+    await showCard(page, ALT);
+    await expect(again(page)).toBeVisible({ timeout: 40_000 });
+    expect(await rows(page)).toEqual(one(98));
+    await again(page).click();
+    await expect.poll(() => rows(page)).toEqual(one(99));
+    const MAX = 'You can add up to 99 copies of one printing at once.';
+    await expect(again(page)).toBeDisabled();
+    await expect(again(page)).toHaveAccessibleDescription(MAX);
+    await expect(pill(page)).toHaveText(MAX);
+    await again(page).click({ force: true });
+    await expect(live(page)).toContainText(MAX);
+    expect(await rows(page)).toEqual(one(99));
+    await screen(page).locator('.step.remove').click();
+    await expect(screen(page).locator('.row')).toHaveCount(0);
+    await expect(again(page)).toBeEnabled();
+    await again(page).click();
+    await expect(pill(page)).toHaveText('Added');
+    expect(await rows(page)).toEqual(one(1));
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => rows(page)).toEqual(one(99));
+  });
+
+  test('SCAN-028, SCAN-061 / SPEC-020 AC 52 (390): after Change printing a press adds the corrected printing', async ({ page }) => {
+    await scanned(page);
+    expect(await rows(page)).toEqual(one(1));
+    await screen(page).locator('.row-change').click();
+    const picker = page.getByRole('dialog', { name: 'Change printing' });
+    await picker.getByRole('button', { name: /OGN-030\/298/ }).first().click();
+    await expect(picker).toHaveCount(0);
+    await expect(again(page)).toHaveAccessibleName('Add another copy of Jinx, Demolitionist, OGN-030/298', { timeout: 20_000 });
+    await again(page).click();
+    await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x2']);
+    await page.waitForTimeout(4000);
+    expect(await rows(page)).toEqual(['OGN-030/298 x2']);
+  });
+
+  test('SCAN-028 / SPEC-020 AC 52 (390): the message stays 2 s after the card leaves, focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
+    await scanned(page);
+    await again(page).focus();
+    await page.evaluate(() => {
+      const w = window as unknown as { __gone: number };
+      w.__gone = 0;
+      const t = performance.now();
+      const look = setInterval(() => {
+        if (document.querySelector('app-scan-screen .again')) return;
+        w.__gone = performance.now() - t;
+        clearInterval(look);
+      }, 20);
+      (window as unknown as { __cam: { card: unknown } }).__cam.card = null;
+    });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(1900);
+    await expect(screen(page).locator('#scan-title')).toBeFocused();
+    await showCard(page, ALT);
+    await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 30_000 });
+    expect(await rows(page)).toEqual(one(2));
+  });
+
+  test('SCAN-028 / SPEC-020 AC 52 (390): the 2 s do not hold back another card: it locks at once and the message goes', async ({ page }) => {
+    await scanned(page);
+    const t = Date.now();
+    await showCard(page, DAUGHTER);
+    await expect(strip(page).locator('.strip-name')).toHaveText('Daughter of the Void', { timeout: 30_000 });
+    console.log(`another card locked after ${Date.now() - t} ms`);
+    await expect(again(page)).toHaveCount(0);
+    await expect(pill(page)).toHaveText(/^Next card in/);
+  });
+
+  test('SCAN-028 / SPEC-020 AC 52 (390): a press while the next copy is being read adds one, not two', async ({ page }) => {
+    await scanned(page);
+    // The card is taken away and the next copy shown; its read is held while the message still shows.
+    await showCard(page, null);
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
+    await showCard(page, ALT);
+    await expect.poll(async () => (await readerState(page)).held, { intervals: [20] }).toBeGreaterThan(0);
+    await again(page).click({ timeout: 500 });
+    await releaseReader(page);
+    await page.waitForTimeout(6000);
+    expect(await rows(page)).toEqual(one(2));
   });
 });

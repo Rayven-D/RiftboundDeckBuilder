@@ -101,6 +101,8 @@ export class ScanLoop {
   private running = false;
   private readonly slots: Slot[];
   private readonly planner = new JobPlanner();
+  /** Goes up when running reads no longer count (`dropReads`). */
+  private epoch = 0;
   /** SCAN-032: where the code was last found, per orientation (guide-box fractions). */
   private tracked: Partial<Record<Orientation, Tracked>> = {};
   /** The binarisation that last found the code in each band (forgotten on a miss). */
@@ -135,6 +137,11 @@ export class ScanLoop {
 
   stop(): void {
     this.running = false;
+  }
+
+  /** SCAN-028: a read running now does not count (a copy was just added by hand). */
+  dropReads(): void {
+    this.epoch++;
   }
 
   /** A new camera or a resized view means new geometry: forget where the code was. */
@@ -198,12 +205,13 @@ export class ScanLoop {
       .plan({ pref, scanning: d.phase === 'scanning', nameDue: d.nameDue(this.now()), tracked: this.tracked, bandBin: this.bandBin })
       .slice(0, free.length);
     const attempts: Attempt[] = [];
+    const epoch = this.epoch;
     const hit = await firstHit(
       jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
       attempts,
     );
     // A sheet or a menu opened over the view while this read ran: it does not count (SCAN-050, SCAN-106).
-    if (!this.running || this.host.hidden()) return true;
+    if (!this.running || this.host.hidden() || epoch !== this.epoch) return true;
     const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
     const chosen =
       hit?.kind === 'code'

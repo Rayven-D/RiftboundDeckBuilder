@@ -21,6 +21,9 @@ export const SCAN_TUNING = {
   releaseWaitMs: 300,
   /** SCAN-107: how long the status line says that a picked camera did not open. */
   noteMs: 6000,
+  /** SCAN-028 "Add another": how long "Added, now ×n" shows, and how long the message stays once the card has left. */
+  addedAgainMs: 1000,
+  sameCardStayMs: 2000,
   /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
   capsWaitMs: 2000,
   capsStepMs: 200,
