@@ -61,3 +61,12 @@ tags: [loop, validation]
 - PASS L-001: no current pin below SPEC-020 0.2.6. Older versions appear only in the row texts of H-1235, H-1242 and H-1243.
 - PASS L-007: all 58 MUST IDs and ACs 1 to 31 are named in test titles. AC numbering is unchanged.
 - FAIL (docs, L-011, open-question coverage): the Summary points "everything else" to Open questions 1 to 19. These defaults have no open question: the layout and the guide box's look (SCAN-012, SCAN-016); the torch's and mute's names, states and look (SCAN-019, SCAN-044); the remembered mute (only in closed OQ 4); the card view and list details (SCAN-040, 053, 060, 061). Row H-1244 (P2).
+
+## Retry 6
+
+2026-12-11 · H-1235 / H-1244 (5ac1ae0, SPEC-020 0.2.7) · **FAIL** · checks: L-011 in full (attribution; coverage of the Summary's default list by open questions only; every quoted RJ phrase in the Open questions checked against the Q1 to Q13 tables); L-001 (0.2.7); L-007 (MUST IDs and ACs 1 to 31, numbering unchanged). No code changed since 50107b0 (`git diff 50107b0..HEAD -- web functions` is empty).
+- PASS H-1244: every item in the Summary's default list maps to an open question (6, 20, 16 and 11, 9 and 16, 17, 7, 16, 18, 15, 21, 22, 14, 2; none struck through). New questions 20 to 22 cover the layout and guide box, the torch and mute details with the remembered mute, and the card view and list. Question 6 now covers the availability rule and question 16 the 3.5 s pause. The Spec Index 0.2.7 cell agrees.
+- PASS L-001: no current pin below SPEC-020 0.2.7. Older versions appear only in history row texts.
+- PASS L-007: all 58 MUST IDs and ACs 1 to 31 are named in test titles; the AC numbering and titles are unchanged.
+- FAIL (docs, L-011 verbatim): Open question 22 quotes RJ as "see the card it scanned"; his Q5 words are "see the card it canned". Row H-1245 (P2).
+- NOTE: H-1229's build stands PASS from retry 2; no code has changed since.
