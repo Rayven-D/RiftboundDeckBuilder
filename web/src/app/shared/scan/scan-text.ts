@@ -27,7 +27,8 @@ export const SCAN_TEXT = {
   looking: 'Looking for a card',
   steady: 'Hold the card steady',
   reading: 'Reading…',
-  nextIn: (ms: number) => `Next card in ${(Math.max(0, ms) / 1000).toFixed(1)} s`,
+  // H-1255 #20: rounded up to the tenth, so it never reads 0.0 s while the pause still runs.
+  nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
   sameCard: 'Already added. Show the next card.',
   /** SCAN-091 announcements. */
@@ -48,6 +49,13 @@ export const SCAN_TEXT = {
   noneOfThese: 'None of these',
   skip: 'Skip',
   back: 'Back',
+  /** H-1253 (*default, proposed*): the search step's way back to the options, named apart from the sheet's own Back. */
+  backToPrintings: 'Back to printings',
+  /** H-1255 #14 (*default, proposed*): the label over the other printings in Change printing (not the title again). */
+  otherPrintings: 'Other printings',
+  /** H-1255 #11: the hidden result count. */
+  resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
+  clearSearch: 'Clear search',
   /** SCAN-061. */
   changePrinting: 'Change printing',
   onYourList: 'On your list',
@@ -61,6 +69,14 @@ export const SCAN_TEXT = {
   optionName: (name: string, code: string, best: boolean) => `${name}, ${code}${best ? ', best guess' : ''}`,
   /** SCAN-060. */
   empty: 'No cards yet. Hold a card in the box.',
+  /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */
+  emptyShort: 'No cards yet',
+  /** H-1255 #12: the tray button's name; a totals line that already ends a sentence gets a new sentence. */
+  toggleName: (totals: string, expanded: boolean) =>
+    totals.endsWith('.') ? `${totals} ${expanded ? 'Hide list.' : 'Show list.'}` : `${totals}${expanded ? ', hide list' : ', show list'}`,
+  /** H-1255 #16 (*default, proposed*): the Undo notice after Remove. */
+  removedNotice: (name: string) => `Removed ${name}.`,
+  undo: 'Undo',
   totals: (copies: number, cards: number) => countLine(copies, cards),
   /** SCAN-092 row buttons. */
   oneFewer: (name: string) => `One fewer ${name}`,

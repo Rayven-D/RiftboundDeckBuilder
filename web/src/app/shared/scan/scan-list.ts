@@ -163,6 +163,45 @@ export function clearScanLists(storage: Pick<Storage, 'length' | 'key' | 'remove
   }
 }
 
+/**
+ * H-1255 #23 (SCAN-004, SCAN-063): a tab that opens signed out, or as another account, holds no other account's kept
+ * scan list: every `rift.scan-list.*` key but the signed-in account's is removed.
+ */
+export function clearOtherScanLists(storage: Pick<Storage, 'length' | 'key' | 'removeItem'> | null | undefined, uid: string | null): void {
+  if (!storage) return;
+  try {
+    const keep = uid ? scanListKey(uid) : null;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k?.startsWith(SCAN_LIST_PREFIX) && k !== keep) keys.push(k);
+    }
+    for (const k of keys) storage.removeItem(k);
+  } catch {
+    // Blocked storage holds nothing to clear.
+  }
+}
+
+/** H-1255 #23: the account in a stored sync log (`rift.syncLog`), or null (none, signed out, unreadable). */
+export function signedInUid(syncLog: string | null): string | null {
+  try {
+    return syncLog ? ((JSON.parse(syncLog) as { uid?: string | null }).uid ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * H-1255 #23: another tab signed out (or switched account) when the sync log's account changed or went away (a
+ * `storage` event on the log's key, or a cleared localStorage).
+ */
+export function accountLeft(e: { readonly key: string | null; readonly oldValue: string | null; readonly newValue: string | null }, logKey: string): boolean {
+  if (e.key === null) return true;
+  if (e.key !== logKey) return false;
+  const before = signedInUid(e.oldValue);
+  return before !== null && signedInUid(e.newValue) !== before;
+}
+
 /** The tab's session storage, or null where reading it throws (blocked storage, a sandboxed frame). */
 export function sessionStore(): Storage | null {
   try {

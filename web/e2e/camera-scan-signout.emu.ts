@@ -78,3 +78,31 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21: signing out while Scan cards is open
   expect(await scanKeys(scanTab)).toEqual([]);
   await ctx.close();
 });
+
+test('H-1251 / SCAN-064 / IMP-073: on an account\'s first write the add notice with Undo shows; the one-time COPY-094 line waits until it is gone', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await installFakeCamera(page, {});
+  const who = { email: `scan2-${RUN}@example.test`, name: `Sd${RUN}` };
+  await signIn(page, who.email);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Username').fill(who.name);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await page.locator('app-empty-state button', { hasText: 'Add to your collection' }).click();
+  await page.getByRole('menuitem', { name: 'Scan cards' }).click();
+  const scan = page.locator('app-scan-screen');
+  await expect(scan.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
+  await showCard(page, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
+  await expect(scan.locator('.row')).toHaveCount(1, { timeout: 30_000 });
+  await scan.getByRole('button', { name: 'Add 1 copy' }).click();
+  await page.getByRole('dialog', { name: 'Add to your collection' }).getByRole('button', { name: 'Add cards' }).click();
+  const notice = page.locator('mat-snack-bar-container');
+  await expect(notice.getByText('Added 1 copy of 1 card.')).toBeVisible({ timeout: 30_000 });
+  await expect(notice.getByRole('button', { name: 'Undo' })).toBeVisible();
+  // Still the add notice a few seconds later (the migration runs after the write).
+  await page.waitForTimeout(3000);
+  await expect(notice.getByText('Added 1 copy of 1 card.')).toBeVisible();
+  await ctx.close();
+});

@@ -1815,4 +1815,9 @@ html:has(.scan-screen-panel) {
   .scan-spinner * {
     animation: none !important;
   }
+
+  /* H-1255 #17: the gap patch is the short tick that sat apart from the still arc. */
+  .scan-spinner .mdc-circular-progress__gap-patch {
+    display: none;
+  }
 }

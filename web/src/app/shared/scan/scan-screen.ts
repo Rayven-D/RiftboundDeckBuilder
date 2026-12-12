@@ -1,3 +1,6 @@
+import type { MatSnackBarRef } from '@angular/material/snack-bar';
+import { injectNotices } from '../notice/notice-snack-bar';
+import { NOTICE_POSITION } from '../sync/notice';
 import {
   Component,
   DestroyRef,
@@ -106,6 +109,9 @@ const ZWSP = '\u200b';
 const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
   Promise.race([p, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), ms))]);
 
+/** H-1255 #16: how long Remove's Undo stays (as the collection's Undo notices). */
+const REMOVE_UNDO_MS = 10_000;
+
 /** SCAN-028: how long after the tray opens or closes a missing code is not the card leaving (*default, proposed*). */
 const LAYOUT_SETTLE_MS = 1500;
 
@@ -162,6 +168,8 @@ export class ScanScreen {
 
   // ---- scanning
   protected readonly status = signal<string>(SCAN_TEXT.looking);
+  private readonly notices = injectNotices();
+  private removeNotice: MatSnackBarRef<unknown> | null = null;
   /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
   private soundAfterCheck: number | null = null;
   protected readonly announcement = signal('');
@@ -178,8 +186,9 @@ export class ScanScreen {
   protected readonly totals = computed(() => listTotals(this.list()));
   protected readonly totalsText = computed(() => {
     const t = this.totals();
-    return t.copies ? SCAN_TEXT.totals(t.copies, t.cards) : SCAN_TEXT.empty;
+    return t.copies ? SCAN_TEXT.totals(t.copies, t.cards) : this.error() ? SCAN_TEXT.emptyShort : SCAN_TEXT.empty;
   });
+  protected readonly toggleName = computed(() => SCAN_TEXT.toggleName(this.totalsText(), this.expanded()));
   protected readonly addText = computed(() => ADD_LIST_TEXT.add(this.totals().copies || 1));
   protected readonly rows = computed<Row[]>(() => {
     const scan = this.scanData?.scan;
@@ -281,7 +290,10 @@ export class ScanScreen {
     clearTimeout(this.waitTimer);
     // SCAN-072: a prompt nobody answers.
     this.waitTimer = setTimeout(() => {
-      if (gen === this.cameraGen && this.camera() === 'pending') this.waitingLong.set(true);
+      if (gen === this.cameraGen && this.camera() === 'pending') {
+        this.waitingLong.set(true);
+        this.announce(SCAN_TEXT.stillWaiting); // H-1255 #18 (SCAN-072, SCAN-091)
+      }
     }, SCAN_TUNING.cameraWaitMs);
     const media = globalThis.navigator?.mediaDevices;
     try {
@@ -592,8 +604,19 @@ export class ScanScreen {
 
   /** SCAN-060 Remove; focus to the next row's change button, else the previous, else the toggle (desktop: Add). */
   protected remove(row: Row, index: number): void {
+    const before = this.list();
     this.list.update((l) => removeLine(l, row.printingId));
     this.announce(SCAN_TEXT.removedAnnounce(row.name));
+    // H-1255 #16 (*default, proposed*): the app's Undo notice, as for a deleted folder; Undo puts the row back.
+    this.removeNotice?.dismiss();
+    const ref = this.notices.open(SCAN_TEXT.removedNotice(row.name), SCAN_TEXT.undo, { duration: REMOVE_UNDO_MS, politeness: 'off', ...NOTICE_POSITION });
+    this.removeNotice = ref;
+    ref.onAction().subscribe(() => {
+      if (!this.destroyed) this.list.set(before);
+    });
+    ref.afterDismissed().subscribe(() => {
+      if (this.removeNotice === ref) this.removeNotice = null;
+    });
     afterNextRender(
       () => {
         const changes = [...this.host.querySelectorAll<HTMLElement>('.row-change')];
@@ -723,6 +746,7 @@ export class ScanScreen {
   /** SCAN-080: the camera stops (and the torch with it), the reader ends; nothing is kept but the list. */
   private teardown(): void {
     this.destroyed = true;
+    this.removeNotice?.dismiss();
     this.loop?.stop();
     this.stopCamera();
     clearInterval(this.countdown);

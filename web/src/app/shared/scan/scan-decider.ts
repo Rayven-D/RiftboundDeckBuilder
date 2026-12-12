@@ -174,6 +174,11 @@ export class ScanDecider {
   private softSince: number | null = null;
   /** Until this time a missing code or a soft frame is not a gap (the guide box just changed size). */
   private gapHoldUntil = -Infinity;
+  /**
+   * H-1254: evidence is dropped when the card leaves (soft gap), on a lock and on a picker choice; a read of a frame
+   * taken before that moment that finishes later (reads take up to 1.5 s on a phone) is not evidence any more.
+   */
+  private evidenceFloor = -Infinity;
   private pauseUntil = 0;
   private lastLockAt = 0;
   /** SCAN-031: the orientation that last locked is tried first. */
@@ -311,6 +316,7 @@ export class ScanDecider {
       this.nameGapSeen = true;
       this.recent = [];
       this.evidence = [];
+      this.evidenceFloor = now;
       this.noLockSince = null;
     }
     return { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'steady' };
@@ -333,8 +339,8 @@ export class ScanDecider {
   }
 
   /** Evidence from one code read, kept 3 s for SCAN-025 (only while scanning). */
-  noteCode(read: CodeRead, now: number): void {
-    if (this.phase !== 'scanning') return;
+  noteCode(read: CodeRead, now: number, frameAt = now): void {
+    if (this.phase !== 'scanning' || frameAt < this.evidenceFloor) return;
     const near = read.snap.top
       .filter((x) => x.dist <= this.t.maxDist && x.printing.landscape === ORIENTATIONS[read.orient].landscape)
       .map((x) => ({ p: x.printing, d: x.dist }));
@@ -342,8 +348,8 @@ export class ScanDecider {
   }
 
   /** Evidence from one name read (similarity 0.7 or more), kept 3 s for SCAN-025 and SCAN-026. */
-  noteName(read: NameRead, now: number): void {
-    if (this.phase !== 'scanning') return;
+  noteName(read: NameRead, now: number, frameAt = now): void {
+    if (this.phase !== 'scanning' || frameAt < this.evidenceFloor) return;
     const names = read.matches.filter((m) => m.score >= this.t.nameEvidence);
     if (names.length) this.evidence.push({ at: now, kind: 'name', names });
   }
@@ -428,6 +434,7 @@ export class ScanDecider {
     this.lastLockAt = now;
     this.recent = [];
     this.evidence = [];
+    this.evidenceFloor = now;
     this.noLockSince = null;
     this.phase = 'paused';
     this.pauseUntil = now + this.t.pauseMs;
@@ -476,6 +483,7 @@ export class ScanDecider {
     this.pauseUntil = now + this.t.pauseMs;
     this.recent = [];
     this.evidence = [];
+    this.evidenceFloor = now;
     this.noLockSince = null;
   }
 }

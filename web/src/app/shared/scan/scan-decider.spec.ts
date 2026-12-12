@@ -303,6 +303,31 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     }
   });
 
+  it('H-1254 / SCAN-025, SCAN-052 a name read of a frame taken before the card left (finishing late) does not open a stale name-only picker for the next card', () => {
+    const d = decider();
+    // Kai'Sa in view; a name read starts at 1000 (slow reader).
+    d.handle(tick(null), 0);
+    // The table empties: soft for 0.8 s and more.
+    for (let t = 1100; t <= 2200; t += 100) d.handle({ soft: true }, t);
+    // The old read finishes now, for a frame taken at 1000.
+    d.noteName(nameRead("Kai'Sa\nSURVIVOR"), 2300, 1000);
+    // The next card: a partial code and no name.
+    const res = d.handle(tick(codeRead('SFD • 203', 80)), 2400);
+    expect(pickerOf(res)?.mode).not.toBe('name');
+    expect(pickerOf(res)?.best.name).not.toBe("Kai'Sa");
+  });
+
+  it('H-1254 / SCAN-053 after Skip, a name read of a frame from before the Skip is not evidence', () => {
+    const d = decider();
+    d.handle(tick(null), 0);
+    const p = pickerOf(d.handle(tick(null, "Kai'Sa\nSURVIVOR"), 1300))!;
+    expect(p.mode).toBe('name');
+    d.chosen(p, null, 2000);
+    d.endPauseIfDue(5600);
+    d.noteName(nameRead("Kai'Sa\nSURVIVOR"), 5700, 1900);
+    expect(pickerOf(d.handle(tick(null), 5800))).toBeNull();
+  });
+
   it('SCAN-029 a soft frame is not read: the status says "Hold the card steady" (steady) and nothing locks', () => {
     const d = decider();
     expect(d.handle({ soft: true }, 0)).toEqual({ kind: 'idle', status: 'steady' });

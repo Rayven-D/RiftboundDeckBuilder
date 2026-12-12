@@ -139,6 +139,10 @@
   align-items: center;
 }
 
+.search-back {
+  min-height: 44px; // H-1253 / SCAN-095
+}
+
 .field-label {
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -153,6 +157,7 @@
 .search-icon {
   position: absolute;
   left: 12px;
+  font-size: 20px; // H-1255 #15
   color: var(--color-text-muted);
   pointer-events: none;
 }
@@ -161,7 +166,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 48px;
-  padding: 0 var(--space-3) 0 40px;
+  padding: 0 48px 0 40px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface);
@@ -173,9 +178,33 @@
     color: var(--color-text-muted);
   }
 
+  // H-1255 #15: the app's own clear button, not the browser's.
+  &::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
+  }
+}
+
+.search-clear {
+  position: absolute;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
   }
 }
 

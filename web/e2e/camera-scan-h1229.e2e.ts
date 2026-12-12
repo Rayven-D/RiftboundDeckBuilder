@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { camState, installFakeCamera, removeCameraApi, showCard, type FakeCamState } from './fake-camera';
 
@@ -262,7 +262,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(strip(page)).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toHaveCount(0);
     await expect(screen(page).locator('.row')).toHaveCount(0);
-    await expect(screen(page).locator('.panel-totals')).toHaveText('No cards yet');
+    // H-1255 #13: one empty message in the panel (no second "No cards yet" under the heading).
+    await expect(screen(page).locator('.panel-totals')).toHaveCount(0);
+    await expect(screen(page).locator('.empty-text')).toHaveText('No cards yet. Hold a card in the box.');
     // Close works during the warm-up (shown here by focus, pressed in the next test).
     await expect(screen(page).getByRole('button', { name: 'Close' })).toBeEnabled();
     release();
@@ -302,7 +304,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible({ timeout: 15_000 });
   });
 
-  test('SCAN-072 / SPEC-020 AC 15 (1440): no answer for 10 s shows "Still waiting for the camera…"', async ({ page }) => {
+  test('SCAN-072 / SPEC-020 AC 15 / H-1255 #18 (1440): no answer for 10 s shows "Still waiting for the camera…"', async ({ page }) => {
     await open(page, DESKTOP, { hang: true });
     await openScan(page);
     await expect(screen(page).locator('.waiting-text')).toHaveText(
@@ -310,6 +312,8 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
       { timeout: 15_000 },
     );
     await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…');
+    // H-1255 #18 (SCAN-091): the added line is announced too.
+    await expect(live(page)).toHaveText(/Still waiting for the camera\./);
   });
 
   test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25, AC 30 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
@@ -340,6 +344,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     const field = picker.getByLabel('Card name or code');
     await expect(field).toBeFocused();
     await field.fill('ogn 30a');
+    await expect(picker.getByRole('status').filter({ hasText: /result/ })).toHaveText('1 result'); // H-1255 #11
     const hit = picker.getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art', exact: true });
     await expect(hit).toBeVisible();
     await hit.click();
@@ -366,7 +371,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 40_000 });
   });
 
-  test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
+  test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12 / H-1253, H-1255 #14 to #16 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
     await open(page, PHONE);
     const before = await stored(page);
     await page.evaluate(() =>
@@ -396,12 +401,31 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await jinx.locator('.row-change').click();
     const change = page.getByRole('dialog', { name: 'Change printing' });
     await expect(change.locator('.opt-best app-meta-chip')).toHaveText('On your list');
+    await expect(change.locator('.others-label')).toHaveText('Other printings'); // H-1255 #14
+    // H-1253: in the search step the way back to the printings is named apart from the sheet's Back, and 44 px tall.
+    await change.getByRole('button', { name: 'None of these' }).click();
+    const toPrintings = change.getByRole('button', { name: 'Back to printings' });
+    expect((await toPrintings.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(change.getByRole('button', { name: 'Back', exact: true })).toHaveCount(1);
+    // H-1255 #15: the app's clear button, not the browser's.
+    await change.getByLabel('Card name or code').fill('jinx');
+    await change.getByRole('button', { name: 'Clear search' }).click();
+    await expect(change.getByLabel('Card name or code')).toHaveValue('');
+    await expect(change.getByLabel('Card name or code')).toBeFocused();
+    await toPrintings.click();
+    await expect(change.locator('.opt-best')).toBeFocused();
     await change.getByRole('button', { name: /^Jinx, Demolitionist, OGN-030\/298/ }).click();
     await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
     // Remove: announced, focus to the next row.
     await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
     await expect(live(page)).toHaveText(/Removed Jinx, Demolitionist\./);
     await expect(screen(page).locator('.row-change').first()).toBeFocused();
+    await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
+    // H-1255 #16 (*default, proposed*): Remove offers Undo in the app's notice; Undo puts the row back.
+    const notice = page.locator('mat-snack-bar-container').filter({ hasText: 'Removed Jinx, Demolitionist.' });
+    await notice.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
+    await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
     await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
     // Close asks.
     await screen(page).getByRole('button', { name: 'Close' }).click();
@@ -548,9 +572,13 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect((await camState(page)).stopped).toBe(0);
   });
 
-  test('SCAN-081, SCAN-080 / SPEC-020 AC 16, AC 27 (1440): no reader request on page load; on open the worker, core and English data come from our own origin, no other host, nothing uploaded', async ({ page }) => {
+  test('SCAN-081, SCAN-080 / SPEC-020 AC 16, AC 27 / H-1255 #22 (1440): no reader request on page load; on open the worker, core and English data come from our own origin, no other host, nothing uploaded', async ({ page }) => {
     const requests: { url: string; method: string }[] = [];
     page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    const noise: string[] = [];
+    page.on('console', (m) => {
+      if (/Estimating resolution/.test(m.text())) noise.push(m.text());
+    });
     await open(page, DESKTOP);
     expect(requests.filter((r) => /scan-reader|tesseract|traineddata/i.test(r.url))).toEqual([]);
     const from = requests.length;
@@ -570,6 +598,8 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     for (const r of foreign) expect(new URL(r.url).hostname).toMatch(/^map\.rgpub\.io$|(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|gstatic\.com|google\.com)$/);
     expect(foreign.filter((r) => /jsdelivr|unpkg|cdn|tessdata|projectnaptha/i.test(r.url))).toEqual([]);
     expect(after.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.method !== 'OPTIONS')).toEqual([]);
+    // H-1255 #22: no "Estimating resolution" lines from the reader.
+    expect(noise).toEqual([]);
   });
 
   test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same four pills; no camera request; no address opens the scanner directly', async ({ page }) => {
@@ -586,6 +616,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
     await page.keyboard.press('Escape');
     expect((await camState(page)).constraints).toEqual([]);
+    // The menu's close settles first (it can still navigate), so the next page load is not aborted.
+    await expect(pills(page)).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
     await seedStorage(page, seed);
     await page.goto('/collection?add=1');
     await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards'], { timeout: 20_000 });
@@ -685,5 +718,64 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(await name.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.querySelector('app-scan-screen')!.scrollWidth <= document.querySelector('app-scan-screen')!.clientWidth)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/H-1250-tray-390.png` });
+  });
+
+  test('H-1252 / SCAN-095 (390): the status pill and the hint paint above the guide\'s outside dim (white text, no transform left on the guide)', async ({ page }) => {
+    await open(page, PHONE, {}, 'no-preference');
+    await openScan(page);
+    await ready(page);
+    const guide = screen(page).locator('.guide');
+    await expect.poll(() => guide.evaluate((e) => getComputedStyle(e).transform)).toBe('none');
+    // The guide (with its outside dim) stays in the base layer; the pill's and the hint's rows sit above it.
+    expect(await guide.evaluate((e) => getComputedStyle(e).zIndex)).toBe('auto');
+    for (const sel of ['.pill', '.hint']) {
+      const layer = await screen(page).locator(sel).evaluate((e) => ({ position: getComputedStyle(e.parentElement!).position, z: getComputedStyle(e.parentElement!).zIndex }));
+      expect(layer).toEqual({ position: 'relative', z: '1' });
+    }
+    await page.screenshot({ path: `${SHOTS}/H-1252-pill-above-dim-390.png` });
+  });
+
+  test('H-1255 #12 (390): the empty tray button\'s name is a clean sentence', async ({ page }) => {
+    await open(page, PHONE);
+    await openScan(page);
+    await ready(page);
+    await expect.poll(() => axNames(page)).toContain('No cards yet. Hold a card in the box. Show list.');
+  });
+
+  test('H-1255 #21 (390): camera denied: the tray reads "No cards yet"', async ({ page }) => {
+    await open(page, PHONE, { fail: 'NotAllowedError' });
+    await openScan(page);
+    await expect(screen(page).locator('.error-message')).toBeVisible();
+    await expect(screen(page).locator('.toggle')).toHaveText('No cards yet');
+  });
+
+  test('H-1255 #19 / SCAN-091 (1440): the picker\'s reason is spoken through a live region as it opens', async ({ page }) => {
+    await open(page, DESKTOP);
+    await openScan(page);
+    await ready(page);
+    await showCard(page, { code: null, name: ['Jinx', 'DEMOLITIONIST'] });
+    const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await expect(picker.getByRole('status')).toHaveText("Read by name only (the code wasn't readable). Tap the right printing.");
+  });
+
+  test('H-1255 #23 / SCAN-004, SCAN-063 (390): another tab signs out: this tab\'s scan view closes and its kept list goes; a tab reloaded signed out keeps none', async ({ page }) => {
+    await open(page, PHONE);
+    await openScan(page);
+    await ready(page);
+    await showCard(page, DAUGHTER);
+    await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card', { timeout: 30_000 });
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')))).toHaveLength(1);
+    // The other tab: the sign-out's device clear removes the account's records (the sync log first).
+    const other = await page.context().newPage();
+    await other.goto(STATIC_PAGE);
+    await other.evaluate((k) => localStorage.removeItem(k), STORAGE_KEYS.syncLog);
+    await expect(screen(page)).toHaveCount(0);
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')))).toEqual([]);
+    await other.close();
+    // A reload with a stale key from an account that is not signed in here: removed.
+    await page.evaluate(() => sessionStorage.setItem('rift.scan-list.someone-else', JSON.stringify({ v: 1, lines: [{ p: 'OGN-247/298', n: 1 }] })));
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')))).toEqual([]);
   });
 });

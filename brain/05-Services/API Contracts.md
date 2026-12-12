@@ -1614,7 +1614,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
 - **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count }] }`,
   1 ≤ n ≤ 99, order kept. Cleared on Start over, Discard, a written Add, SCAN-004 (sign-out or the collection
-  becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key).
+  becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key); H-1255: also when another tab signs out
+  or switches account (a `storage` event that drops the account in `rift.syncLog`, or a cleared localStorage), and on
+  app load every key but the signed-in account's (`clearOtherScanLists`, `accountLeft`, `signedInUid` in `scan-list.ts`).
 - **Chime choice (SCAN-044):** `localStorage['device-scan-chime']` = `on` | `off`, written only on toggle; outside the
   `rift.` prefix so sign-out keeps it. **Sounds (SCAN-042, RJ 2026-12-11):** `Chime.play('confirmed')` on a confident
   lock = C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 70, 140 ms; `Chime.play('choose')` when the picker opens = 880 Hz then

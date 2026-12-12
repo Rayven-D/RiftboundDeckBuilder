@@ -52,7 +52,7 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
             </span>
           </button>
           @if (data.options.length) {
-            <p class="others-label" aria-hidden="true">{{ data.mode === 'pick' ? words.otherPossibilities : words.changePrinting }}</p>
+            <p class="others-label" aria-hidden="true">{{ data.mode === 'pick' ? words.otherPossibilities : words.otherPrintings }}</p>
             <div class="grid">
               @for (p of data.options; track p.printingId) {
                 <ng-container [ngTemplateOutlet]="tile" [ngTemplateOutletContext]="{ $implicit: p }" />
@@ -62,7 +62,7 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
         </div>
       } @else {
         <div class="search-head">
-          <button matButton type="button" class="search-back" (click)="leaveSearch()"><app-icon name="arrow_back" />{{ words.back }}</button>
+          <button matButton type="button" class="search-back" (click)="leaveSearch()"><app-icon name="arrow_back" />{{ words.backToPrintings }}</button>
         </div>
         <label class="field-label" for="scan-picker-search">{{ words.searchLabel }}</label>
         <div class="search-field">
@@ -78,6 +78,9 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
             (input)="onQuery($event)"
             aria-describedby="scan-picker-search-hint"
           />
+          @if (query()) {
+            <button type="button" class="search-clear" [attr.aria-label]="words.clearSearch" (click)="clearQuery()"><app-icon name="close" /></button>
+          }
         </div>
         @if (!query().trim()) {
           <p class="search-hint" id="scan-picker-search-hint">{{ words.searchBefore }}</p>
@@ -85,7 +88,7 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
           <p class="visually-hidden" id="scan-picker-search-hint"></p>
           <app-empty-state [message]="words.noMatch(query().trim())" messageRole="status" />
         } @else {
-          <p class="visually-hidden" id="scan-picker-search-hint" role="status">{{ results().length }} results</p>
+          <p class="visually-hidden" id="scan-picker-search-hint" role="status">{{ words.resultCount(results().length) }}</p>
           <div class="options">
             <div class="grid">
               @for (p of shown(); track p.printingId) {
@@ -105,6 +108,8 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
         <button matButton="outlined" type="button" class="none" (click)="openSearch()">{{ words.noneOfThese }}</button>
       }
     </mat-dialog-actions>
+    <!-- H-1255 #19 (SCAN-091): the reason is also spoken as the sheet opens (filled after the first render). -->
+    <p class="visually-hidden" role="status">{{ spoken() }}</p>
 
     <ng-template #tile let-p>
       <button type="button" class="opt" [class.opt--wide]="p.landscape" [attr.aria-label]="label(p, false)" (click)="choose(p)">
@@ -130,6 +135,7 @@ export class ScanPicker {
   protected readonly reasonId = SCAN_PICKER_REASON_ID;
 
   protected readonly searching = signal(false);
+  protected readonly spoken = signal('');
   protected readonly query = signal('');
   private readonly limit = signal(SCAN_SEARCH_PAGE);
   protected readonly results = computed(() => this.data.search(this.query()));
@@ -145,13 +151,27 @@ export class ScanPicker {
     this.ref.close(p);
   }
 
+  constructor() {
+    afterNextRender(() => setTimeout(() => this.spoken.set(this.data.reason), 50));
+  }
+
   /** SCAN-054: None of these swaps the body for the search (same sheet), its field focused. */
   protected openSearch(): void {
+    // H-1255 #15: the body swaps in place at the height it had (no jump).
+    const body = this.host.querySelector<HTMLElement>('.picker-body');
+    if (body) body.style.minHeight = `${body.offsetHeight}px`;
     this.searching.set(true);
     afterNextRender(() => this.host.querySelector<HTMLElement>('.search-input')?.focus(), { injector: this.injector });
   }
 
+  protected clearQuery(): void {
+    this.query.set('');
+    this.limit.set(SCAN_SEARCH_PAGE);
+    this.host.querySelector<HTMLElement>('.search-input')?.focus();
+  }
+
   protected leaveSearch(): void {
+    this.host.querySelector<HTMLElement>('.picker-body')?.style.removeProperty('min-height');
     this.searching.set(false);
     this.query.set('');
     this.limit.set(SCAN_SEARCH_PAGE);

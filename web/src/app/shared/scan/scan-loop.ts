@@ -231,6 +231,7 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
     const info = preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
+    const frameAt = this.now();
     const code = await slot.ocr.readCode(slot.canvas, '11', true);
     const snap = snapFor(code.text, o, this.index);
     let confidence: number | null = code.confidence;
@@ -240,7 +241,7 @@ export class ScanLoop {
       confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
     } else if (this.bandBin[o] === bin) delete this.bandBin[o]; // another card: try them in turn again
     const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text };
-    this.decider.noteCode(read, this.now());
+    this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }
 
@@ -251,13 +252,14 @@ export class ScanLoop {
     const textPx = tr.textH * (ORIENTATIONS[o].landscape ? g.w : g.h);
     const scale = Math.min(4, Math.max(0.2, SCAN_TUNING.codeTextPx / Math.max(1, textPx)));
     preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale, bin: tr.bin, textPx: SCAN_TUNING.codeTextPx });
+    const frameAt = this.now();
     const code = await slot.ocr.readCode(slot.canvas, '7', false);
     const snap = snapFor(code.text, o, this.index);
     const hit = !!snap.printing && !snap.partial;
     if (hit) tr.misses = 0;
     else tr.misses++;
     const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };
-    this.decider.noteCode(read, this.now());
+    this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }
 
@@ -265,10 +267,11 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, SCAN_TUNING.crops.name, video.videoWidth, video.videoHeight);
     preprocess(video, rect, slot.canvas, { angle: 0, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
+    const frameAt = this.now();
     const name = await slot.ocr.readName(slot.canvas);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text };
-    this.decider.noteName(read, this.now());
+    this.decider.noteName(read, this.now(), frameAt);
     return { kind: 'name', read, hit: !!matches[0] && matches[0].score >= SCAN_TUNING.nameStrong };
   }
 

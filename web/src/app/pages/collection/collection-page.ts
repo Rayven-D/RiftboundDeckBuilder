@@ -58,7 +58,7 @@ import { FULL_SCREEN_DIALOG_PANEL, TALL_SHEET_PANEL } from '../../shared/app-dia
 import { DIALOG_MOTION } from '../../shared/motion';
 import { preparedFromList } from '../../shared/import/add-list';
 import { Chime } from '../../shared/scan/scan-signals';
-import { clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
+import { accountLeft, clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
 import type { ScanScreen, ScanScreenData, ScanScreenResult } from '../../shared/scan/scan-screen';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
@@ -820,6 +820,11 @@ export class CollectionPage {
 
     // COLL-073: another tab changed the stores → refresh in place (scroll and dialog stay).
     const onStorage = (e: StorageEvent) => {
+      // H-1255 #23 (SCAN-004): signed out in another tab: the scan view closes and this tab's kept list goes.
+      if (accountLeft(e, STORAGE_KEYS.syncLog)) {
+        clearScanLists(sessionStore());
+        this.closeScan();
+      }
       if (e.key === STORAGE_KEYS.sharing || e.key === null) void this.readSharing();
       if (e.key === STORAGE_KEYS.sharing) return;
       if (e.key === null || (e.key.startsWith(KEY_PREFIX) && e.key !== STORAGE_KEYS.viewState))

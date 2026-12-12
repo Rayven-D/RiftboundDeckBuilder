@@ -115,7 +115,9 @@
   @if (desktop()) {
     <div class="panel-head">
       <h2 class="panel-title" id="scan-list-title">{{ words.yourList }}</h2>
-      <p class="panel-totals">{{ list().length ? totalsText() : listWords.empty }}</p>
+      @if (list().length) {
+        <p class="panel-totals">{{ totalsText() }}</p>
+      }
     </div>
   }
   @if (keptCards(); as n) {
@@ -132,7 +134,7 @@
           class="toggle"
           [attr.aria-expanded]="expanded()"
           aria-controls="scan-rows"
-          [attr.aria-label]="totalsText() + (expanded() ? words.hideList : words.showList)"
+          [attr.aria-label]="toggleName()"
           (click)="toggleList()"
         >
         <app-icon name="expand_more" class="chevron" aria-hidden="true" />
@@ -185,7 +187,7 @@
         </ul>
       } @else {
         <div class="empty">
-          <p class="empty-text">{{ words.empty }}</p>
+          <p class="empty-text">{{ totalsText() }}</p>
           <button matButton type="button" class="cant-use" (click)="searchInstead()">{{ words.cantUseCamera }}</button>
         </div>
       }

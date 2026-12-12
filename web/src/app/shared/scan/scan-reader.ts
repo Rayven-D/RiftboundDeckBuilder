@@ -89,24 +89,48 @@ const OEM_LSTM_ONLY = 1;
 
 function wrap(worker: TesseractWorker): OcrWorker {
   let mode = '';
+  // A read still queued when the view closes must not reach the terminated worker (its port is gone).
+  let closed = false;
+  // The read in flight: terminate() waits for it, so the library never posts to a worker it already removed.
+  let busy: Promise<unknown> = Promise.resolve();
+  const track = <T,>(p: Promise<T>): Promise<T> => {
+    busy = p.catch(() => undefined);
+    return p;
+  };
+  /** A read cut off by terminate() ends empty; any other failure is the caller's. */
+  const ended = (e: unknown): { data: TesseractData } => {
+    if (closed) return { data: { text: '', confidence: 0 } as TesseractData };
+    throw e;
+  };
   const use = async (which: 'code' | 'name', psm: string) => {
     const key = which + psm;
     if (mode === key) return;
     mode = key;
-    await worker.setParameters({ tessedit_pageseg_mode: psm, tessedit_char_whitelist: which === 'code' ? CODE_WHITELIST : NAME_WHITELIST });
+    // H-1255 #22: Tesseract's own debug lines ("Estimating resolution as …") go to /dev/null, not the console.
+    await worker.setParameters({
+      tessedit_pageseg_mode: psm,
+      tessedit_char_whitelist: which === 'code' ? CODE_WHITELIST : NAME_WHITELIST,
+      debug_file: '/dev/null',
+    });
   };
   return {
     async readCode(image, psm, boxes) {
+      if (closed) return { text: '', confidence: 0, lines: null };
       await use('code', psm);
-      const { data } = await worker.recognize(image, {}, boxes ? { text: true, blocks: true } : { text: true });
+      if (closed) return { text: '', confidence: 0, lines: null };
+      const { data } = await track(worker.recognize(image, {}, boxes ? { text: true, blocks: true } : { text: true })).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence, lines: boxes ? linesOf(data) : null };
     },
     async readName(image) {
+      if (closed) return { text: '', confidence: 0 };
       await use('name', '6');
-      const { data } = await worker.recognize(image);
+      if (closed) return { text: '', confidence: 0 };
+      const { data } = await track(worker.recognize(image)).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence };
     },
     async terminate() {
+      closed = true;
+      await Promise.race([busy, new Promise((r) => setTimeout(r, 3000))]);
       await worker.terminate().catch(() => undefined);
     },
   };

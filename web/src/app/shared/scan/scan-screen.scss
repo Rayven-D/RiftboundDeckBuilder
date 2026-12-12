@@ -139,6 +139,8 @@
 }
 
 .pill-row {
+  position: relative;
+  z-index: 1; // H-1252: above the guide's outside dim
   display: flex;
   justify-content: center;
   min-height: 32px;
@@ -178,7 +180,7 @@
   box-shadow:
     0 0 0 2px var(--scan-halo),
     0 0 0 200vmax var(--scan-dim);
-  animation: guide-in var(--dur-med) var(--ease-enter) both;
+  animation: guide-in var(--dur-med) var(--ease-enter) backwards; // H-1252: no transform kept after the entry
   transition:
     border-color var(--dur-fast) var(--ease-out),
     border-width var(--dur-fast) var(--ease-out);
@@ -201,11 +203,17 @@
 }
 
 .slot {
+  position: relative;
+  z-index: 1; // H-1252
   display: flex;
   align-items: center;
   justify-content: center;
   height: var(--slot-h);
   padding: 0 var(--side);
+}
+
+:host(.desktop) .hint {
+  max-width: 420px; // H-1255 #10: Brief §1.2's 420 px desktop slot, two lines at most
 }
 
 :host(.expanded) .slot {

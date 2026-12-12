@@ -4,11 +4,11 @@
  * of its width or a fast flick; a short slow drag snaps back). A swipe never runs the action.
  */
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
-import { NOTICE_OK, injectNotices } from './notice-snack-bar';
+import { NOTICE_OK, injectNotices, openAfterActionNotice } from './notice-snack-bar';
 import { SWIPE_SLOP_PX, swipeAxis, swipeRelease } from './swipe';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -300,5 +300,29 @@ describe('H-680 notice buttons and swipe', () => {
     expect(swipeRelease(30, 300, 500)).toBe('snap');
     await swipe(30, 0); // the same 30 px with no wait between the moves and the release: a flick
     await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+  });
+});
+
+describe('openAfterActionNotice (H-1251, SCAN-064 / IMP-073 vs COPY-094)', () => {
+  const fake = (open: { action?: string } | null) => {
+    const dismissed = new Subject<void>();
+    const ref = open ? { instance: { data: { message: 'm', action: open.action } }, afterDismissed: () => dismissed } : null;
+    return { bar: { _openedSnackBarRef: ref } as never, dismissed };
+  };
+
+  it('H-1251 / IMP-073 a notice with Undo stays; the COPY-094 line shows only after it is dismissed', () => {
+    const { bar, dismissed } = fake({ action: 'Undo' });
+    const show = vi.fn();
+    openAfterActionNotice(bar, show);
+    expect(show).not.toHaveBeenCalled();
+    dismissed.next();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('H-1251 with nothing open, or a plain notice (no action) open, it shows at once', () => {
+    const show = vi.fn();
+    openAfterActionNotice(fake(null).bar, show);
+    openAfterActionNotice(fake({ action: '' }).bar, show);
+    expect(show).toHaveBeenCalledTimes(2);
   });
 });

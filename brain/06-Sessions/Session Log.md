@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-11: Scan sweep fixes (H-1249 to H-1255, `loop/H-1102-scan-spike`)
+- Fixed the 2026-12-11 scan sweep: same card re-added (a name-only tick read as "no code"), phone tray overflow, the COPY-094 line hiding the add notice with Undo (it now waits), the guide's dim over the pill, the search step's duplicate Back ("Back to printings", 44 px), late reads from before a gap or choice counting as evidence (likely cause of the stale Kai'Sa picker), and polish #8 to #23. Findings table in [[Camera Card Scan]] sweep note marked.
+- Chose (*default, proposed*): "Other printings" label in Change printing; Remove shows the app's Undo notice (10 s); scan lists of an account not signed in are cleared on load and when another tab signs out; Tesseract `debug_file: /dev/null`.
+
 ## 2026-12-11: Scan cards build (H-1229, `loop/H-1102-scan-spike`)
 - Built SPEC-020 0.2 in `web/src/app/shared/scan/` from the spike (reference only): the fourth Add pill "Scan cards" (camera API only), a full-screen scan view with the warm-up spinner, continuous locks with the card strip, buzz and chime, the "Is this the right card?" picker with search, the list with −, +, Remove and Change printing, and Done into the IMP-084 review (Add, Undo). Reader: Tesseract.js 5.1.1 self-hosted under `/scan-reader/5.1.1/`, lazy. Sign-out clears the scan lists (SYNC-091). Privacy notice 0.8 text swapped in; "Last updated" holds the release marker until release prep dates it.
 - RJ mid-build (SCAN-042): "do the bright triad for a fully successfull scan, and the planned one already for one that we don't know fully so the user has to select a possible card". Lock = C6-E6-G6; picker opening = the 880/1320 two-note; no sound after the pick (default, proposed).

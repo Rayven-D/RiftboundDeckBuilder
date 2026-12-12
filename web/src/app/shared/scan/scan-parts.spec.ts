@@ -20,6 +20,8 @@ import {
   serializeScanList,
   stepDown,
   stepUp,
+  accountLeft,
+  clearOtherScanLists,
 } from './scan-list';
 import { READER_BASE, READER_FILES, READER_VERSION, linesOf } from './scan-reader';
 import { CHIME_KEY, Chime, buzz, lockSoundNow, playChime, readChimeOn, soundAfterNameCheck, writeChimeOn, type ChimeAudio } from './scan-signals';
@@ -542,5 +544,50 @@ describe('SPEC-020 the error the screen shows (SCAN-070 to SCAN-074, SCAN-090)',
     expect(scanErrorOf({ error: 'none' }, 'ready', 'ready')).toMatchObject({ kind: 'camera', message: SCAN_TEXT.noCamera, search: true });
     expect(scanErrorOf('ready', 'failed', 'failed')).toMatchObject({ kind: 'reader', message: SCAN_TEXT.readerFailed, search: true });
     expect(scanErrorOf('pending', 'pending', 'pending')).toBeNull();
+  });
+});
+
+describe('H-1255 #23 kept scan lists of an account that left (SCAN-004, SCAN-063)', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('SCAN-063 a tab opened signed out keeps no scan list; signed in, only its own', () => {
+    sessionStorage.setItem(scanListKey('a'), '{}');
+    sessionStorage.setItem(scanListKey('b'), '{}');
+    sessionStorage.setItem('other', 'x');
+    clearOtherScanLists(sessionStorage, 'a');
+    expect(Object.keys(sessionStorage).sort()).toEqual(['other', scanListKey('a')]);
+    clearOtherScanLists(sessionStorage, null);
+    expect(Object.keys(sessionStorage)).toEqual(['other']);
+  });
+
+  it('SCAN-004 another tab signed out: the sync log lost its account, or localStorage was cleared; other writes are not', () => {
+    const log = 'rift.syncLog';
+    expect(accountLeft({ key: log, oldValue: '{"uid":"a"}', newValue: null }, log)).toBe(true);
+    expect(accountLeft({ key: log, oldValue: '{"uid":"a"}', newValue: '{"uid":null}' }, log)).toBe(true);
+    expect(accountLeft({ key: log, oldValue: '{"uid":"a"}', newValue: '{"uid":"b"}' }, log)).toBe(true);
+    expect(accountLeft({ key: null, oldValue: null, newValue: null }, log)).toBe(true);
+    expect(accountLeft({ key: log, oldValue: '{"uid":"a"}', newValue: '{"uid":"a","lastSyncAt":1}' }, log)).toBe(false);
+    expect(accountLeft({ key: log, oldValue: null, newValue: '{"uid":"a"}' }, log)).toBe(false);
+    expect(accountLeft({ key: 'rift.collection', oldValue: 'x', newValue: null }, log)).toBe(false);
+  });
+});
+
+describe('H-1255 strings (SCAN-030, SCAN-101)', () => {
+  it('H-1255 #20 / SCAN-030 the countdown never reads 0.0 s while the pause runs', () => {
+    expect(SCAN_TEXT.nextIn(3500)).toBe('Next card in 3.5 s');
+    expect(SCAN_TEXT.nextIn(40)).toBe('Next card in 0.1 s');
+    expect(SCAN_TEXT.nextIn(0)).toBe('Next card in 0.1 s');
+  });
+
+  it('H-1255 #12 / H-1236 the tray button name: ", show list" after a count, a new sentence after the empty line', () => {
+    expect(SCAN_TEXT.toggleName('3 copies of 2 cards', false)).toBe('3 copies of 2 cards, show list');
+    expect(SCAN_TEXT.toggleName('3 copies of 2 cards', true)).toBe('3 copies of 2 cards, hide list');
+    expect(SCAN_TEXT.toggleName(SCAN_TEXT.empty, false)).toBe('No cards yet. Hold a card in the box. Show list.');
+    expect(SCAN_TEXT.toggleName(SCAN_TEXT.emptyShort, true)).toBe('No cards yet, hide list');
+  });
+
+  it('H-1255 #11 the hidden result count: "1 result", "2 results"', () => {
+    expect(SCAN_TEXT.resultCount(1)).toBe('1 result');
+    expect(SCAN_TEXT.resultCount(2)).toBe('2 results');
   });
 });

@@ -228,3 +228,18 @@ export function openTwoActionNotice(
   // The caller's options carry the top position (noticeOptions() or NOTICE_POSITION, H-671); this default is the same.
   return snackBar.openFromComponent(NoticeSnackBar, { ...NOTICE_POSITION, ...config, data: { message, action, extra } satisfies NoticeData });
 }
+
+/**
+ * H-1251 (SPEC-020 SCAN-064, SPEC-003 IMP-073; SPEC-015 COPY-094): an information notice that comes on its own (the
+ * one-time migration line) never replaces a notice that offers an action (an import's "Added … ." with Undo): it shows
+ * once that one is gone. With nothing open, or a plain notice open, it shows at once.
+ */
+export function openAfterActionNotice(
+  snackBar: Pick<MatSnackBar, '_openedSnackBarRef'>,
+  show: () => void,
+): void {
+  const open = snackBar._openedSnackBarRef;
+  const action = (open?.instance as { data?: Partial<NoticeData> } | undefined)?.data?.action;
+  if (open && action) open.afterDismissed().subscribe(() => show());
+  else show();
+}
