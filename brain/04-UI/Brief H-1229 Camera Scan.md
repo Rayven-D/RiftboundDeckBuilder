@@ -98,7 +98,7 @@ Values for a notched phone (safe top 47, bottom 34). In a desktop browser at 390
 - **Enter:** opacity 0 to 1 and `translateY(var(--move-enter))` to 0 on `--dur-med` `--ease-enter`. **Leave** at the end of the pause: fade on `--dur-fast`; guide back to white; pill "Looking for a card"; live region "Next card".
 - The strip never covers the guide box and takes no taps (`pointer-events: none`): it is a receipt, editing is in the tray.
 - **Expanded tray / desktop panel:** the new row is inserted at the top with `playEnter` (`shared/motion.ts`) and carries the same "Added" chip and an accent tint (`color-mix(in srgb, var(--color-accent) 14%, transparent)`) for the pause, then the tint fades on `--dur-med`. On desktop the strip shows as well (there is room).
-- **Same card left in view** after the pause: no strip; pill reads the still-in-view string (§9, flagged).
+- **Same card left in view** after the pause: no strip; pill reads the still-in-view string (§9, flagged). **Add another (SPEC-020 0.2.9, SCAN-028, RJ Q18: "a button on that ... popup ... that allows the user to add the newly scanned card as another copy of it"; the rest *default, proposed*):** the pill carries a button "Add another" (at least 44 px tall, name "Add another copy of `<name>`, `<code and variant>`") only while that message shows; a press adds one copy of the printing last locked or chosen with the lock's feedback (triad unless muted, buzz, "Added, now ×n", live region), the pause does not restart, it comes back after about 1 s, is disabled at 99, adds a removed row back at ×1, the message stays at least 2 s after the card leaves, and focus is never moved to it.
 - **Reduced motion:** strip and chip appear and go instantly, no drain bar (hidden), colour change instant, no row enter. The text countdown is unchanged.
 - A picker choice that adds a card shows the strip for the chosen card when the sheet closes (one buzz, one chime, SCAN-043).
 
@@ -189,7 +189,7 @@ From the spec (exact): see SCAN-001, 010, 012, 014, 018, 019, 040, 044, 050, 052
 **Missing from the spec, proposed here (builder uses these; mark them *default, proposed* in code comments):**
 | Where | Proposed string |
 |---|---|
-| Pill, same card still in view (AC 10 says "the status says the card is still in view") | "Already added. Show the next card." |
+| Pill, same card still in view (AC 10 says "the status says the card is still in view") | "Already added. Show the next card." with the button "Add another" (name "Add another copy of `<name>`, `<code and variant>`", SCAN-028 0.2.9) |
 | SCAN-090 hint for a player who can't aim a camera (tray empty state, desktop panel empty state) | text button "Can't use the camera? Search for a card" |
 | Picker label above the other options | "Other possibilities" |
 | Search step field label / placeholder | label "Card name or code", placeholder "jinx or ogn 30a" |
