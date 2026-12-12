@@ -1790,6 +1790,12 @@ html:has(.sidebar.collapsed) {
   height: 100dvh !important;
   max-height: 100dvh !important;
 }
+/* H-1255 #8 (SCAN-010): while the scan view is open the page behind it is hidden, so the root's kept scrollbar gutter
+ * (H-095) is let go: the view covers the whole window instead of leaving a 10 px strip of page at the right. */
+html:has(.scan-screen-panel) {
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
 .cdk-overlay-pane.scan-screen-panel .mat-mdc-dialog-surface {
   height: 100%;
   max-height: none !important; /* beats the desktop dialog cap (100svh - 4rem) */

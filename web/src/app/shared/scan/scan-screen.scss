@@ -7,6 +7,7 @@
   --scan-accent-contrast: #042f2e;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr); // H-1250: long names never widen the view
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -432,6 +433,7 @@
   z-index: 4;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   max-height: 40dvh;
   padding-bottom: env(safe-area-inset-bottom);
@@ -574,6 +576,7 @@
 
 .row {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--space-1);
   min-height: 64px;
@@ -639,6 +642,12 @@
   color: var(--color-text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+// H-1255 #9: the desktop panel has room for two lines; names and codes wrap there instead of cutting off.
+:host(.desktop) :is(.row-name, .row-code) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .step {

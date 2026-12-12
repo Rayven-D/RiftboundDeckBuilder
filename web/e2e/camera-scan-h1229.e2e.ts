@@ -121,9 +121,8 @@ for (const size of [PHONE, DESKTOP]) {
       await openScan(page);
       // SCAN-010: full screen, above the header, sidebar and tab bar; titled; focus inside.
       // The overlay's box (a desktop window keeps its scrollbar gutter beside it); the screen fills the pane.
-      const overlay = (await page.locator('.cdk-overlay-container').boundingBox())!;
-      await expect.poll(async () => (await screen(page).boundingBox())!).toEqual({ x: 0, y: 0, width: overlay.width, height: size.height });
-      expect(overlay.width).toBeGreaterThanOrEqual(size.width - 16);
+      // H-1255 #8: the whole window, no strip of page at the right (the root's scrollbar gutter is let go while open).
+      await expect.poll(async () => (await screen(page).boundingBox())!).toEqual({ x: 0, y: 0, width: size.width, height: size.height });
       await expect(screen(page).getByRole('heading', { name: 'Scan cards' })).toBeFocused();
       // SCAN-018: the spinner ("Loading") with a status line, aria-busy, until ready; no guide meanwhile.
       await expect(screen(page).locator('mat-progress-spinner')).toHaveAttribute('aria-label', 'Loading');
@@ -657,5 +656,34 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.row')).toHaveCount(1, { timeout: 30_000 });
     await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
     await page.context().setOffline(false);
+  });
+
+  test('H-1250 / SCAN-016, SCAN-060 (390): long names in the open tray ellipsize; the view stays the screen\'s width and Chime, Add and every Remove stay on screen', async ({ page }) => {
+    await open(page, PHONE);
+    await page.evaluate(() =>
+      sessionStorage.setItem(
+        'rift.scan-list.e2e-local-only-user',
+        JSON.stringify({ v: 1, lines: [{ p: 'VEN-109/166', n: 3 }, { p: 'VEN-138a/166', n: 2 }, { p: 'OGN-247/298', n: 1 }] }),
+      ),
+    );
+    await openScan(page);
+    await ready(page);
+    await screen(page).locator('.toggle').click();
+    await expect(screen(page).locator('.row')).toHaveCount(3);
+    const view = (await page.locator('.cdk-overlay-container').boundingBox())!;
+    const inside = async (sel: ReturnType<typeof screen>) => {
+      const r = (await sel.boundingBox())!;
+      expect(r.x).toBeGreaterThanOrEqual(view.x - 0.5);
+      expect(r.x + r.width).toBeLessThanOrEqual(view.x + view.width + 0.5);
+    };
+    expect((await screen(page).boundingBox())!.width).toBeLessThanOrEqual(view.width + 0.5);
+    await inside(screen(page).getByRole('button', { name: 'Chime' }));
+    await inside(screen(page).getByRole('button', { name: 'Add 6 copies' }));
+    for (const b of await screen(page).getByRole('button', { name: /^Remove / }).all()) await inside(b);
+    const name = screen(page).locator('.row-name').first();
+    await expect(name).toHaveCSS('text-overflow', 'ellipsis');
+    expect(await name.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.querySelector('app-scan-screen')!.scrollWidth <= document.querySelector('app-scan-screen')!.clientWidth)).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/H-1250-tray-390.png` });
   });
 });
