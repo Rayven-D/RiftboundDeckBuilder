@@ -44,3 +44,12 @@ tags: [loop, validation]
 - PASS L-007: all 58 SCAN MUST IDs are named in test titles. ACs 1 to 31 are all named; AC 31 is in `scan-decider.spec.ts` (a confident `OGN-299/298` read at 75 locks with no picker, and Change printing moves the count to `OGN-299*/298`).
 - FAIL (docs, L-011): SCAN-021's new sentence includes "the player fixes it with Change printing (SCAN-061)", which is not in RJ's words and is not marked *default, proposed*. AC 31's header gives the whole AC to RJ. The Summary's RJ table (Q6 to Q12) leaves out the new answer. Row H-1242.
 - NOTE: "Just trust the read for now.." cannot be checked against the chat from here. The quote is consistent in SCAN-021, AC 31, the changelog, the Spec Index and the test title.
+
+## Retry 4
+
+2026-12-11 · H-1235 / H-1242 (f2b1844, SPEC-020 0.2.5) · **FAIL** · checks: L-011 in full on SPEC-020 (every RJ-labelled Source cell, the Summary table and bullets in both directions, the AC 31 header, the Spec Index cell); L-001 (0.2.5); L-007 (MUST IDs and ACs 1 to 31); lint; unit.
+- PASS lint; unit 3479/3479 with no `NG0` or unhandled errors.
+- PASS H-1242: the Q13 row quotes the question exactly as the coordinator gave it (both options) and RJ's answer "Just trust the read for now..". SCAN-021 gives RJ only option 1's text (trust the read; fix a wrong one via Change printing) and marks the rest *default, proposed*. The AC 31 header marks the printings and the steps as default. The Spec Index 0.2.5 cell agrees.
+- PASS L-001: no current pin below SPEC-020 0.2.5 (My Collection, Spec Index, brief, UI Index, H-1229 row, API Contracts). Older versions appear only in the row texts of H-1235 and H-1242.
+- PASS L-007: all 58 SCAN MUST IDs and ACs 1 to 31 are named in test titles.
+- FAIL (docs, L-011): the Summary's default list names "the chime's sound", which SCAN-042 gives to RJ Q12. It also names "the recognition rules" with no carve-out for Q4 and Q13. SCAN-031's sentence on the band order and the last orientation sits under an RJ-only Source (Q3) with no label. The Summary's torch reference says SCAN-013 instead of SCAN-019. Row H-1243.
