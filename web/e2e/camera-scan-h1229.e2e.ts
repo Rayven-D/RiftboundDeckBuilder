@@ -1709,7 +1709,6 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     });
   }
 
-  // AC 55's order of the torch-off and the running request is left to the spec (the code lets the running one end first).
   test('SCAN-080, SCAN-019 / SPEC-020 AC 55 (390): hidden with the light on and a focus request running: the request ends, the light is turned off, then the track stops', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 150 });
     await openScan(page);
