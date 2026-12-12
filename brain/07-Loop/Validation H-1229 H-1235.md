@@ -94,3 +94,9 @@ tags: [loop, validation]
 - PASS L-001: no current pin below 0.2.7.
 - FAIL (docs, L-011 case): the Spec Index SPEC-020 cell quotes "... no need for any settings ..."; Q5 has "No need for any settings" (capital N). Row H-1248 (P3, one character).
 - Overall: H-1229 PASS. H-1235 FAIL on this one character in the Spec Index cell; with it fixed, the Accept script passes.
+
+## Retry 10
+
+2026-12-11 · H-1235 / H-1248 (a25f6e8, SPEC-020 0.2.7) · **PASS** · check: H-1247 / H-1248 Accept script (case-sensitive, every quoted phrase in SPEC-020 and its Spec Index cell against the Q1 to Q13 tables).
+- 088e0c4 did not change the cell (the script still found the miss); a25f6e8 does: the cell quotes "implement it in the add your collections button. No need for any settings ... see the card it canned, ...", which matches Q5. No miss in the cell; the spec's quote list is unchanged from retry 9 (UI strings, fact quotes and note titles only). H-1248 verified.
+- Overall: H-1229 PASS (retry 2; no code has changed since 50107b0). H-1235 PASS.
