@@ -29,7 +29,7 @@ import { Icon } from '../icon';
 import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine } from '../import/add-list';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
-import { bestRearCamera, capsOf, hasFocusControl, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, type CameraError } from './scan-camera';
+import { bestRearCamera, capsOf, hasFocusControl, hasTorch, cameraErrorKind, focusAt, openCamera, rearCameras, setTorch, setUpTrack, stopStream, watchCaps, type CameraError } from './scan-camera';
 import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
 import { ScanListStore, addScanned, applyPickerChoice, changePrinting, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
@@ -180,6 +180,12 @@ export class ScanScreen {
   protected readonly ring = signal<{ x: number; y: number; key: number } | null>(null);
   protected readonly torchCap = signal(false);
   protected readonly torchOn = signal(false);
+  /**
+   * The light is, or may be, on: what focus requests keep and the next press switches. `torchOn` (the button) is true
+   * only once the camera confirmed it; see `toggleTorch`.
+   */
+  private torchWanted = false;
+  private torchBusy = false;
   protected readonly chimeOn = signal(readChimeOn(localStore()));
 
   // ---- the list (SCAN-060 to SCAN-063)
@@ -318,10 +324,6 @@ export class ScanScreen {
       this.stream = stream;
       const track = stream.getVideoTracks()[0] ?? null;
       track?.addEventListener('ended', () => this.onTrackEnded(gen));
-      if (track) await setUpTrack(track);
-      this.torchCap.set(!!capsOf(track).torch);
-      this.focusCap.set(hasFocusControl(capsOf(track)));
-      this.torchOn.set(false);
       const video = this.video().nativeElement;
       video.muted = true;
       video.srcObject = stream;
@@ -331,6 +333,9 @@ export class ScanScreen {
       clearTimeout(this.waitTimer);
       this.waitingLong.set(false);
       this.loop?.resetTracking();
+      // H-1265: the capabilities are read once the video plays, and looked for a little longer without holding `ready`.
+      this.focusCap.set(hasFocusControl(capsOf(track)));
+      if (track) void this.followCaps(gen, track);
       this.camera.set('ready');
     } catch (e) {
       if (gen !== this.cameraGen || this.destroyed) return;
@@ -338,6 +343,22 @@ export class ScanScreen {
       this.waitingLong.set(false);
       this.camera.set({ error: cameraErrorKind(e) });
     }
+  }
+
+  /** SCAN-013, SCAN-019, SCAN-104: the torch button, the hint and continuous focus follow what the camera reports. */
+  private followCaps(gen: number, track: MediaStreamTrack): Promise<void> {
+    let focusSet = false;
+    return watchCaps(
+      track,
+      (caps) => {
+        this.torchCap.set(hasTorch(caps));
+        this.focusCap.set(hasFocusControl(caps));
+        if (focusSet || !caps.focusMode?.includes('continuous')) return;
+        focusSet = true;
+        void setUpTrack(track, this.torchWanted);
+      },
+      () => gen === this.cameraGen && !this.destroyed && !this.reviewing(),
+    );
   }
 
   /** SCAN-072: a camera that ends mid-scan shows SCAN-071's first message and Try again. */
@@ -558,9 +579,17 @@ export class ScanScreen {
 
   protected async toggleTorch(): Promise<void> {
     const track = this.stream?.getVideoTracks()[0];
-    if (!track) return;
-    const on = !this.torchOn();
-    if (await setTorch(track, on)) this.torchOn.set(on);
+    if (!track || this.torchBusy) return;
+    const gen = this.cameraGen;
+    const on = !this.torchWanted;
+    this.torchBusy = true;
+    this.torchWanted = on;
+    const result = await setTorch(track, on);
+    if (gen !== this.cameraGen) return; // the camera stopped meanwhile, and the torch with it
+    this.torchBusy = false;
+    if (result === 'done') this.torchOn.set(on);
+    // Not confirmed: the light may be on although the camera says no (or still on), so the next press sends "off".
+    else this.torchWanted = !on || result === 'unconfirmed';
   }
 
   protected toggleChime(): void {
@@ -582,7 +611,7 @@ export class ScanScreen {
     if (!track || !video.videoWidth || !this.streaming() || !this.focusCap()) return;
     const stage = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const r = guideInStream(rectOf(video), { x: e.clientX, y: e.clientY, w: 0, h: 0 }, video.videoWidth, video.videoHeight);
-    void focusAt(track, clamp01(r.x / video.videoWidth), clamp01(r.y / video.videoHeight));
+    void focusAt(track, clamp01(r.x / video.videoWidth), clamp01(r.y / video.videoHeight), () => this.torchWanted);
     this.ring.set({ x: e.clientX - stage.left, y: e.clientY - stage.top, key: Date.now() });
     clearTimeout(this.ringTimer);
     this.ringTimer = setTimeout(() => this.ring.set(null), SCAN_TUNING.tapRingMs);
@@ -743,6 +772,8 @@ export class ScanScreen {
     this.stream = null;
     this.torchOn.set(false);
     this.torchCap.set(false);
+    this.torchWanted = false;
+    this.torchBusy = false;
     const video = this.video()?.nativeElement;
     if (video) video.srcObject = null;
   }

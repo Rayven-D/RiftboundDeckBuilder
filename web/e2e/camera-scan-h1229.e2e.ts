@@ -537,7 +537,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(Math.min(t.width, t.height)).toBeGreaterThanOrEqual(44);
     await torch.click();
     await expect(torch).toHaveAttribute('aria-pressed', 'true');
-    expect((await camState(page)).applied).toContainEqual({ advanced: [{ torch: true }] });
+    expect((await camState(page)).applied).toContainEqual({ advanced: [{ focusMode: 'continuous', torch: true }] });
     const chime = screen(page).getByRole('button', { name: 'Chime' });
     const icon = () => chime.locator('app-icon path').getAttribute('d');
     const speaker = await icon();
@@ -882,5 +882,50 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(notice).toBeVisible();
     await expect(notice).toHaveCount(0, { timeout: 3_000 });
     await expect(screen(page).locator('.row')).toHaveCount(0);
+  });
+
+  test('SCAN-019, SCAN-013, SCAN-104 / H-1265 (390): capabilities that appear a second late still give the Torch button, continuous focus and the tap-to-focus hint; the light stays on through tap to focus and the refocus; no zoom key (SCAN-103)', async ({ page }) => {
+    await open(page, PHONE, { caps: { focusMode: ['continuous', 'single-shot'], torch: true }, capsLateMs: 1000 });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    await expect(torch).toBeVisible({ timeout: 5_000 });
+    await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+    expect(JSON.stringify((await camState(page)).applied)).toContain('"focusMode":"continuous"');
+    const light = () =>
+      page.evaluate(() => {
+        const stream = (document.querySelector('app-scan-screen video') as HTMLVideoElement).srcObject as MediaStream;
+        return (stream.getVideoTracks()[0].getSettings() as { torch?: boolean }).torch;
+      });
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    expect(await light()).toBe(true);
+    const before = (await camState(page)).applied.length;
+    const vid = await box(page, 'video');
+    await page.mouse.click(vid.x + vid.width * 0.3, vid.y + vid.height * 0.4);
+    // The single shot, then the return to continuous focus.
+    await expect.poll(async () => (await camState(page)).applied.length, { timeout: 10_000 }).toBe(before + 2);
+    expect(await light()).toBe(true);
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    expect(JSON.stringify((await camState(page)).applied)).not.toContain('zoom');
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'false');
+    expect(await light()).toBe(false);
+  });
+
+  test('SCAN-019 / H-1265 (390): a torch request the camera ignores without an error never shows as on, and the next press sends "off" (the light may be lit while the settings read false)', async ({ page }) => {
+    await open(page, PHONE, { caps: { focusMode: ['continuous'], torch: true }, torch: 'ignored' });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    const before = (await camState(page)).applied.length;
+    await torch.click();
+    // The pair, then the torch alone.
+    await expect.poll(async () => (await camState(page)).applied.length).toBe(before + 2);
+    await page.waitForTimeout(700); // the settings are asked for 0.4 s
+    await expect(torch).toHaveAttribute('aria-pressed', 'false');
+    await torch.click();
+    await expect.poll(async () => (await camState(page)).applied.at(-1)).toEqual({ advanced: [{ focusMode: 'continuous', torch: false }] });
+    await expect(torch).toHaveAttribute('aria-pressed', 'false');
   });
 });

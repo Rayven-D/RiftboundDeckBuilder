@@ -6,7 +6,7 @@
  */
 import { ADD_LIST_TEXT, listTotalsText } from '../import/add-list';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsu, otsuBinarise, toGray } from './image-ops';
-import { bestRearCamera, cameraAvailable, cameraConstraints, cameraErrorKind, cameraRank, focusAt, hasFocusControl, openCamera, setTorch, setUpTrack, stopStream } from './scan-camera';
+import { bestRearCamera, cameraAvailable, cameraConstraints, cameraErrorKind, cameraRank, focusAt, hasFocusControl, hasTorch, openCamera, setTorch, setUpTrack, stopStream, watchCaps } from './scan-camera';
 import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
 import { JobPlanner } from './scan-jobs';
 import {
@@ -514,16 +514,97 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
   it('AC 21 / SCAN-013 a tap focuses at that point (single shot), then continuous again', async () => {
     const a = track({ focusMode: ['continuous', 'single-shot'] });
     let later: (() => void) | null = null;
-    expect(await focusAt(a.t, 0.3, 0.4, (fn) => (later = fn))).toBe('single-shot');
+    expect(await focusAt(a.t, 0.3, 0.4, undefined, (fn) => (later = fn))).toBe('single-shot');
     expect(a.applied[0]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'single-shot' });
     later!();
     await Promise.resolve();
     expect(a.applied[1]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'continuous' });
   });
 
+  /** A track with a light: each call replaces the last, so a request without `torch` turns it off. */
+  const lit = (caps: object, refuse: (c: Record<string, unknown>) => boolean = () => false, obeys = true) => {
+    const applied: Record<string, unknown>[] = [];
+    const light = { on: false };
+    const t = {
+      getCapabilities: () => caps,
+      getSettings: () => ({ torch: light.on }),
+      applyConstraints: async (c: { advanced: Record<string, unknown>[] }) => {
+        applied.push(c.advanced[0]);
+        if (refuse(c.advanced[0])) throw new Error('OverconstrainedError');
+        light.on = obeys && c.advanced[0]['torch'] === true;
+      },
+    } as unknown as MediaStreamTrack;
+    return { applied, light, t };
+  };
+  const both = { focusMode: ['continuous', 'single-shot'], torch: true };
+
+  it('SCAN-019 / SCAN-013 (H-1265) the torch stays on through tap to focus and the delayed return to continuous focus', async () => {
+    const a = lit(both);
+    expect(await setTorch(a.t, true)).toBe('done');
+    expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }]);
+    let later: (() => void) | null = null;
+    await focusAt(a.t, 0.3, 0.4, () => true, (fn) => (later = fn));
+    expect(a.applied[1]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'single-shot', torch: true });
+    expect(a.light.on).toBe(true);
+    later!();
+    await Promise.resolve();
+    expect(a.applied[2]).toEqual({ pointsOfInterest: [{ x: 0.3, y: 0.4 }], focusMode: 'continuous', torch: true });
+    expect(a.light.on).toBe(true);
+  });
+
+  it.each([true, false])('SCAN-019 / SCAN-013 (H-1265) the delayed refocus uses the torch state of the moment it fires (switched to %s meanwhile)', async (then) => {
+    const a = lit(both);
+    let torch = !then;
+    let later: (() => void) | null = null;
+    await focusAt(a.t, 0.5, 0.5, () => torch, (fn) => (later = fn));
+    torch = then;
+    later!();
+    await Promise.resolve();
+    expect(a.light.on).toBe(then);
+  });
+
+  it('SCAN-019 (H-1265) torch and focus refused together: the torch alone', async () => {
+    const a = lit(both, (c) => 'torch' in c && 'focusMode' in c);
+    expect(await setTorch(a.t, true)).toBe('done');
+    expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }, { torch: true }]);
+    expect(a.light.on).toBe(true);
+    // A focus request this camera would only do without the light is not made: the light stays on.
+    expect(await focusAt(a.t, 0.5, 0.5, () => true)).toBe('point');
+    expect(a.light.on).toBe(true);
+  });
+
+  it('SCAN-019 (H-1265) a torch request that resolves while the settings still say off is unconfirmed, and no "off" is sent after it; refused; not reported: the call is trusted', async () => {
+    const a = lit(both, undefined, false);
+    expect(await setTorch(a.t, true)).toBe('unconfirmed');
+    expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }, { torch: true }]);
+    expect(await setTorch(lit(both, () => true).t, true)).toBe('refused');
+    expect(await setTorch(track(both).t, true)).toBe('done');
+  });
+
+  it('SCAN-019 (H-1265) the torch capability is true, or a list with true; a lone false, a list without true, or nothing is no torch', () => {
+    for (const torch of [true, [true, false], [true]]) expect(hasTorch({ torch })).toBe(true);
+    for (const torch of [false, [false], [], undefined]) expect(hasTorch({ torch })).toBe(false);
+  });
+
+  it('SCAN-019 / SCAN-104 (H-1265) capabilities that appear late are seen; the wait is bounded (2 s) and ends with the camera', async () => {
+    let reads = 0;
+    const t = { getCapabilities: () => (++reads > 3 ? both : {}) } as unknown as MediaStreamTrack;
+    const seen: object[] = [];
+    let waited = 0;
+    const pause = async (ms: number) => void (waited += ms);
+    await watchCaps(t, (c) => seen.push(c), () => true, pause);
+    expect(seen).toEqual([{}, {}, {}, both]);
+    waited = 0;
+    await watchCaps(track({}).t, () => undefined, () => true, pause);
+    expect(waited).toBe(2000);
+    const none = vi.fn();
+    await watchCaps(t, none, () => false, pause);
+    expect(none).not.toHaveBeenCalled();
+  });
+
   it('AC 20 / SCAN-019 the torch is switched through the track; SCAN-080 stopping ends every track', async () => {
     const a = track({ torch: true });
-    expect(await setTorch(a.t, true)).toBe(true);
+    expect(await setTorch(a.t, true)).toBe('done');
     expect(a.applied).toEqual([{ torch: true }]);
     const t1 = { stop: vi.fn() };
     const t2 = { stop: vi.fn() };

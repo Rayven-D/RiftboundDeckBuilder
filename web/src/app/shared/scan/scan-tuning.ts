@@ -15,6 +15,12 @@ export const SCAN_TUNING = {
   cardAspect: 63 / 88,
   /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
   camera: { width: 3840, height: 2160 },
+  /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
+  capsWaitMs: 2000,
+  capsStepMs: 200,
+  /** SCAN-019 (H-1265): how long the track's torch setting may take to follow a request. */
+  torchSettleMs: 400,
+  torchStepMs: 50,
   /** SCAN-032: the code's text height fed to the reader, and the name's. */
   codeTextPx: 32,
   nameTextPx: 32,

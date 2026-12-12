@@ -77,7 +77,8 @@ export async function rearCameras(media: Pick<MediaDevices, 'enumerateDevices'>)
 /** Camera capabilities beyond the standard ones (Chrome's image-capture constraints). Zoom is never read (SCAN-103). */
 export interface ExtraCaps {
   readonly focusMode?: readonly string[];
-  readonly torch?: boolean;
+  /** A boolean, or the list of possible values (`[true, false]`; a lone `false` = no torch). */
+  readonly torch?: boolean | readonly boolean[];
   readonly pointsOfInterest?: unknown;
 }
 
@@ -98,36 +99,96 @@ async function tryApply(track: MediaStreamTrack, c: Record<string, unknown>): Pr
   }
 }
 
+/** SCAN-019: the camera reports a torch. */
+export function hasTorch(caps: ExtraCaps): boolean {
+  return caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true));
+}
+
 /** SCAN-104: the camera reports focus control (a `focusMode` capability). */
 export function hasFocusControl(caps: ExtraCaps): boolean {
   return Array.isArray(caps.focusMode) && caps.focusMode.length > 0;
 }
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * SCAN-013, SCAN-019, SCAN-104 (H-1265): reads the capabilities now and again for a short bounded time, because a
+ * browser may fill them in late. `seen` gets each reading; it ends once torch and focus are both there, the time is
+ * over, or the camera is no longer the open one.
+ */
+export async function watchCaps(track: MediaStreamTrack, seen: (caps: ExtraCaps) => void, alive: () => boolean, pause: (ms: number) => Promise<void> = wait): Promise<void> {
+  for (let left = SCAN_TUNING.capsWaitMs; alive(); left -= SCAN_TUNING.capsStepMs) {
+    const caps = capsOf(track);
+    seen(caps);
+    if ((hasTorch(caps) && hasFocusControl(caps)) || left <= 0) return;
+    await pause(SCAN_TUNING.capsStepMs);
+  }
+}
+
+/**
+ * A focus request that keeps the torch as it is: `applyConstraints` replaces the earlier constraints, so a focus call
+ * without the torch could turn it off. With the torch off, a camera that refuses the pair gets the focus alone.
+ */
+async function applyFocus(track: MediaStreamTrack, c: Record<string, unknown>, torch: boolean): Promise<boolean> {
+  if (!hasTorch(capsOf(track))) return tryApply(track, c);
+  return (await tryApply(track, { ...c, torch })) || (!torch && (await tryApply(track, c)));
+}
+
 /** SCAN-013: continuous autofocus where offered; no zoom (SCAN-103). Missing capabilities are skipped. */
-export async function setUpTrack(track: MediaStreamTrack): Promise<void> {
-  const caps = capsOf(track);
-  if ((caps.focusMode ?? []).includes('continuous')) await tryApply(track, { focusMode: 'continuous' });
+export async function setUpTrack(track: MediaStreamTrack, torch = false): Promise<void> {
+  if ((capsOf(track).focusMode ?? []).includes('continuous')) await applyFocus(track, { focusMode: 'continuous' }, torch);
 }
 
 /**
  * SCAN-013: tap to focus at (x, y), 0..1 of the frame: a single-shot focus there, then continuous again; where single
- * shot is missing, the point with continuous focus, or the point alone. Returns what was tried.
+ * shot is missing, the point with continuous focus, or the point alone. `torch` is asked at each request, so the light
+ * stays as it is at that moment (SCAN-019). Returns what was tried.
  */
-export async function focusAt(track: MediaStreamTrack, x: number, y: number, later: (fn: () => void, ms: number) => void = (fn, ms) => setTimeout(fn, ms)): Promise<string> {
+export async function focusAt(
+  track: MediaStreamTrack,
+  x: number,
+  y: number,
+  torch: () => boolean = () => false,
+  later: (fn: () => void, ms: number) => void = (fn, ms) => setTimeout(fn, ms),
+): Promise<string> {
   const modes = capsOf(track).focusMode ?? [];
   const point = { pointsOfInterest: [{ x, y }] };
-  if (modes.includes('single-shot') && (await tryApply(track, { ...point, focusMode: 'single-shot' }))) {
-    if (modes.includes('continuous')) later(() => void tryApply(track, { ...point, focusMode: 'continuous' }), SCAN_TUNING.refocusContinuousMs);
+  if (modes.includes('single-shot') && (await applyFocus(track, { ...point, focusMode: 'single-shot' }, torch()))) {
+    if (modes.includes('continuous')) later(() => void applyFocus(track, { ...point, focusMode: 'continuous' }, torch()), SCAN_TUNING.refocusContinuousMs);
     return 'single-shot';
   }
-  if (modes.includes('continuous') && (await tryApply(track, { ...point, focusMode: 'continuous' }))) return 'continuous';
-  if (await tryApply(track, point)) return 'point';
+  if (modes.includes('continuous') && (await applyFocus(track, { ...point, focusMode: 'continuous' }, torch()))) return 'continuous';
+  if (await applyFocus(track, point, torch())) return 'point';
   return 'none';
 }
 
-/** SCAN-019 (a): the torch on or off; false when the camera refused. */
-export function setTorch(track: MediaStreamTrack, on: boolean): Promise<boolean> {
-  return tryApply(track, { torch: on });
+/** The track's torch setting agrees with `on` (after a moment to settle), or is not reported (then the call is trusted). */
+async function torchIs(track: MediaStreamTrack, on: boolean): Promise<boolean> {
+  for (let left = SCAN_TUNING.torchSettleMs; ; left -= SCAN_TUNING.torchStepMs) {
+    const now = (track.getSettings?.() as { torch?: unknown } | undefined)?.torch;
+    if (typeof now !== 'boolean' || now === on) return true;
+    if (left <= 0) return false;
+    await wait(SCAN_TUNING.torchStepMs);
+  }
+}
+
+/** `unconfirmed`: the camera took the request, but its settings still say otherwise. `refused`: it took none. */
+export type TorchResult = 'done' | 'unconfirmed' | 'refused';
+
+/**
+ * SCAN-019 (a): the torch on or off, with continuous focus kept; a camera that does not do both gets the torch alone.
+ * `unconfirmed` is either a request ignored without an error (an `advanced` set that cannot be met is skipped) or a
+ * light that did change while the settings read wrong (WebKit bug 280970): the two cannot be told apart.
+ */
+export async function setTorch(track: MediaStreamTrack, on: boolean): Promise<TorchResult> {
+  const pair = (capsOf(track).focusMode ?? []).includes('continuous') ? [{ focusMode: 'continuous', torch: on }] : [];
+  let result: TorchResult = 'refused';
+  for (const c of [...pair, { torch: on }]) {
+    if (!(await tryApply(track, c))) continue;
+    if (await torchIs(track, on)) return 'done';
+    result = 'unconfirmed';
+  }
+  return result;
 }
 
 /** SCAN-080: every track ended, so the browser's camera indicator goes out (and the torch with it). */

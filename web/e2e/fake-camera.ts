@@ -28,6 +28,10 @@ export interface FakeCamState {
   devices: { deviceId: string; kind: string; label: string; groupId: string }[];
   /** The track's capabilities; null = the track has no `getCapabilities` (SCAN-104). */
   caps: Record<string, unknown> | null;
+  /** The capabilities are empty until this long after they are first read (SCAN-019, H-1265). */
+  capsLateMs: number;
+  /** `ignored`: a torch request resolves and the light stays off, as `advanced` sets may. */
+  torch: 'works' | 'ignored';
   constraints: MediaStreamConstraints[];
   applied: unknown[];
   stopped: number;
@@ -38,7 +42,7 @@ export interface FakeCamState {
 }
 
 /** Installs the fake before the app loads (call before `page.goto`). */
-export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'card'>> = {}): Promise<void> {
+export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsLateMs' | 'torch' | 'card'>> = {}): Promise<void> {
   await page.addInitScript((init) => {
     const W = 1920;
     const H = 1080;
@@ -49,6 +53,8 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       label: 'Back Camera',
       devices: [{ deviceId: 'back', kind: 'videoinput', label: 'Back Camera', groupId: 'g' }],
       caps: { focusMode: ['continuous', 'single-shot'], zoom: { min: 1, max: 5, step: 0.1 } },
+      capsLateMs: 0,
+      torch: 'works',
       constraints: [],
       applied: [],
       stopped: 0,
@@ -143,14 +149,23 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       const deviceId = (constraints?.video as { deviceId?: { exact?: string } } | undefined)?.deviceId?.exact;
       const label = deviceId ? (cam.devices as { deviceId: string; label: string }[]).find((d) => d.deviceId === deviceId)?.label ?? 'Back Camera' : (cam.label as string);
       Object.defineProperty(track, 'label', { value: label });
-      if (cam.caps) track.getCapabilities = () => cam.caps as MediaTrackCapabilities;
+      let firstRead = 0;
+      const capsNow = () => {
+        firstRead ||= performance.now();
+        return (performance.now() - firstRead >= (cam.capsLateMs as number) ? cam.caps : {}) as MediaTrackCapabilities;
+      };
+      if (cam.caps) track.getCapabilities = capsNow;
       else Object.defineProperty(track, 'getCapabilities', { value: undefined });
       // The zoom setting follows what was applied (1 until something sets it), for SCAN-103.
       const settings: Record<string, unknown> = (cam.caps as { zoom?: unknown } | null)?.zoom ? { zoom: 1 } : {};
+      const hasTorch = !!(cam.caps as { torch?: unknown } | null)?.torch;
+      if (hasTorch) settings['torch'] = false;
       track.getSettings = () => ({ ...settings }) as MediaTrackSettings;
       track.applyConstraints = async (c?: MediaTrackConstraints) => {
         (cam.applied as unknown[]).push(JSON.parse(JSON.stringify(c ?? {})));
         for (const set of [c ?? {}, ...((c?.advanced as object[] | undefined) ?? [])]) if ('zoom' in set) settings['zoom'] = (set as { zoom: unknown }).zoom;
+        // Each call replaces the earlier constraints: a request that leaves the torch out turns it off.
+        if (hasTorch) settings['torch'] = cam.torch === 'works' && !!(c?.advanced as { torch?: boolean }[] | undefined)?.some((set) => set.torch);
       };
       const stop = track.stop.bind(track);
       track.stop = () => {
