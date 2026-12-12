@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.72
+version: 1.74
 ---
 # API Contracts
 
@@ -1903,7 +1903,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   the shared parser's `NUM` also takes prefixed numbers `R01`, `R01a`, `T01` (tried last), and the CSV export writes
   `<n>,<name> <SET> <NUM>` for `collector.form` `prefixed` (`2,Calm Rune RAD R02a`). Legality: LEGAL-019a lookup,
   `resolverFor`, `bannedSet(…, keyOf)`, `LegalityCardView.riotName?`.
-- v1.69 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
+- v1.72 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
   scan session key `rift.scan-list.<uid>`, the chime key `device-scan-chime`, `ScanScreenData`, `addMenuItems`, and
   `ImportDialogData.scan`; `clearAll` also clears the scan lists.
-- v1.72 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).
+- v1.73 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).
+- v1.74 (2026-12-12, H-1265 to H-1268): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.9 (SCAN-001…107): late
+  camera capabilities and torch results, the chosen camera in `device-scan-camera`, letting the camera go, "Add another",
+  and Undo bringing back only its row.
