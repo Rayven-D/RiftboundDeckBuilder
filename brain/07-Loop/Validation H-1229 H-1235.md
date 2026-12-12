@@ -34,3 +34,13 @@ tags: [loop, validation]
 - FAIL (spec-drift, L-023): SCAN-055 0.2.3 gives "Overnumbered" and "Signed" as variant labels. The app shows `Overnumber` and `Signature` (e.g. `Loose Cannon, OGN-301*/298 Overnumber, Signature`). Row H-1240.
 - NOTE: `check:privacy-release` still fails on "[set on release", as the release pattern expects. The empty list's "Add 1 copy" follows Brief H-1229 §9, and SEARCH-065 shows it the same way.
 - NOTE: the e2e run rewrote the two H-1106 menu screenshots; they were restored to the committed files.
+
+## Retry 3
+
+2026-12-11 · H-1235 / H-1240 spec fixes + RJ's SCAN-021 decision (50107b0) · **FAIL** · scope set by the coordinator (H-1229's build passed in retry 2). Checks: L-011, L-023 (variant labels against `variantLabel`), L-001 (SPEC-020 0.2.4), L-007 (MUST IDs and ACs 1 to 31), lint, unit, and the scan e2e file.
+- PASS lint; unit 3479/3479 with no `NG0` or unhandled errors; `camera-scan-h1229.e2e.ts` 24/24.
+- PASS H-1240: SCAN-055 and AC 25 now take the label from `variantLabel` (the printing's `variant.label`, else `slugDisplayName(kind)`; null for base and unknown). This matches `collection-view.ts` lines 135 to 138, and the example "Loose Cannon, OGN-301*/298 Overnumber, Signature" is the Chrome AX name read in retry 2. The spec no longer lists any labels.
+- PASS L-001: a scripted scan of live specs, Spec Index cells, open board rows, the brief, the UI Index and API Contracts finds no current pin below SPEC-020 0.2.4. Older versions appear only in history (the H-1102 and H-1235 row texts).
+- PASS L-007: all 58 SCAN MUST IDs are named in test titles. ACs 1 to 31 are all named; AC 31 is in `scan-decider.spec.ts` (a confident `OGN-299/298` read at 75 locks with no picker, and Change printing moves the count to `OGN-299*/298`).
+- FAIL (docs, L-011): SCAN-021's new sentence includes "the player fixes it with Change printing (SCAN-061)", which is not in RJ's words and is not marked *default, proposed*. AC 31's header gives the whole AC to RJ. The Summary's RJ table (Q6 to Q12) leaves out the new answer. Row H-1242.
+- NOTE: "Just trust the read for now.." cannot be checked against the chat from here. The quote is consistent in SCAN-021, AC 31, the changelog, the Spec Index and the test title.
