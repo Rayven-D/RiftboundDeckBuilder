@@ -34,8 +34,11 @@ export interface FakeCamState {
   broken: string[];
   /** The capabilities are empty until this long after they are first read (SCAN-019, H-1265). */
   capsLateMs: number;
-  /** `ignored`: a torch request resolves and the light stays off, as `advanced` sets may. */
-  torch: 'works' | 'ignored';
+  /**
+   * `ignored`: a torch request resolves and the light stays off, as `advanced` sets may; `silent`: the settings do not
+   * report the torch; `stuck`: once on, the settings keep saying on; `no-pair`: torch and focus in one set are refused.
+   */
+  torch: 'works' | 'ignored' | 'silent' | 'stuck' | 'no-pair';
   constraints: MediaStreamConstraints[];
   applied: unknown[];
   stopped: number;
@@ -169,13 +172,16 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       // The zoom setting follows what was applied (1 until something sets it), for SCAN-103.
       const settings: Record<string, unknown> = { deviceId: openId, ...(caps?.['zoom'] ? { zoom: 1 } : {}) };
       const hasTorch = !!caps?.['torch'];
-      if (hasTorch) settings['torch'] = false;
+      if (hasTorch && cam.torch !== 'silent') settings['torch'] = false;
       track.getSettings = () => ({ ...settings }) as MediaTrackSettings;
       track.applyConstraints = async (c?: MediaTrackConstraints) => {
         (cam.applied as unknown[]).push(JSON.parse(JSON.stringify(c ?? {})));
         for (const set of [c ?? {}, ...((c?.advanced as object[] | undefined) ?? [])]) if ('zoom' in set) settings['zoom'] = (set as { zoom: unknown }).zoom;
         // Each call replaces the earlier constraints: a request that leaves the torch out turns it off.
-        if (hasTorch) settings['torch'] = cam.torch === 'works' && !!(c?.advanced as { torch?: boolean }[] | undefined)?.some((set) => set.torch);
+        const sets = (c?.advanced ?? []) as { torch?: boolean; focusMode?: string }[];
+        if (cam.torch === 'no-pair' && sets.some((set) => 'torch' in set && 'focusMode' in set)) throw new DOMException('fake', 'OverconstrainedError');
+        if (hasTorch && cam.torch !== 'silent')
+          settings['torch'] = cam.torch !== 'ignored' && (sets.some((set) => set.torch) || (cam.torch === 'stuck' && settings['torch'] === true));
       };
       const stop = track.stop.bind(track);
       track.stop = () => {
@@ -220,4 +226,61 @@ export async function camState(page: Page): Promise<FakeCamState> {
 /** Removes the camera API (the three-pill menu, SPEC-007 AC 74 v0.41). */
 export async function removeCameraApi(page: Page): Promise<void> {
   await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }));
+}
+
+/**
+ * SCAN-106 (AC 46): holds the reader's answers back, so a test can act while a read runs (call before `page.goto`).
+ * `hold`: which answers wait (the name reads are the ones in page mode 6); `lowConfidence`: words come back unsure, so
+ * a code locks on its second read and its name is checked (SCAN-022, SCAN-027); `reads` counts the reads started.
+ */
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; lowConfidence?: boolean }): Promise<void> {
+  await page.addInitScript((init) => {
+    const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0 };
+    (window as unknown as { __reader: unknown }).__reader = reader;
+    const unsure = (v: unknown): void => {
+      if (!v || typeof v !== 'object') return;
+      for (const [k, x] of Object.entries(v)) {
+        if (k === 'confidence') (v as Record<string, unknown>)[k] = 10;
+        else unsure(x);
+      }
+    };
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      private names = false;
+      override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
+        if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
+        if (message.action === 'recognize') {
+          reader.reads++;
+          if (this.names) reader.names++;
+        }
+        super.postMessage(message, options);
+      }
+      override set onmessage(fn: (e: { data: unknown }) => void) {
+        super.onmessage = (e: MessageEvent) => {
+          if (e.data?.action !== 'recognize' || e.data.status !== 'resolve') return fn(e);
+          if (init.lowConfidence) unsure(e.data.data);
+          const data = e.data;
+          if (reader.hold === 'all' || (reader.hold === 'names' && this.names)) reader.held.push(() => fn({ data }));
+          else fn({ data });
+        };
+      }
+    } as unknown as typeof Worker;
+  }, init);
+}
+
+/** The reads started so far (all, and the name reads) and the answers held back now. */
+export function readerState(page: Page): Promise<{ reads: number; names: number; held: number }> {
+  return page.evaluate(() => {
+    const r = (window as unknown as { __reader: { reads: number; names: number; held: unknown[] } }).__reader;
+    return { reads: r.reads, names: r.names, held: r.held.length };
+  });
+}
+
+/** Lets the held answers through, and every later one. */
+export async function releaseReader(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const r = (window as unknown as { __reader: { hold: string; held: (() => void)[] } }).__reader;
+    r.hold = 'none';
+    for (const f of r.held.splice(0)) f();
+  });
 }

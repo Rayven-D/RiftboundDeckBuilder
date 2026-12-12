@@ -559,7 +559,7 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
   };
   const both = { focusMode: ['continuous', 'single-shot'], torch: true };
 
-  it('SCAN-019 / SCAN-013 (H-1265) the torch stays on through tap to focus and the delayed return to continuous focus', async () => {
+  it('AC 45 / SCAN-019 / SCAN-013 (H-1265) the torch stays on through tap to focus and the delayed return to continuous focus', async () => {
     const a = lit(both);
     expect(await setTorch(a.t, true)).toBe('done');
     expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }]);
@@ -573,7 +573,7 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(a.light.on).toBe(true);
   });
 
-  it.each([true, false])('SCAN-019 / SCAN-013 (H-1265) the delayed refocus uses the torch state of the moment it fires (switched to %s meanwhile)', async (then) => {
+  it.each([true, false])('AC 45 / SCAN-019 / SCAN-013 (H-1265) the delayed refocus uses the torch state of the moment it fires (switched to %s meanwhile)', async (then) => {
     const a = lit(both);
     let torch = !then;
     let later: (() => void) | null = null;
@@ -584,7 +584,7 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(a.light.on).toBe(then);
   });
 
-  it('SCAN-019 (H-1265) torch and focus refused together: the torch alone', async () => {
+  it('AC 45 / SCAN-019 (H-1265) torch and focus refused together: the torch alone', async () => {
     const a = lit(both, (c) => 'torch' in c && 'focusMode' in c);
     expect(await setTorch(a.t, true)).toBe('done');
     expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }, { torch: true }]);
@@ -594,7 +594,7 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(a.light.on).toBe(true);
   });
 
-  it('SCAN-019 (H-1265) a torch request that resolves while the settings still say off is unconfirmed, and no "off" is sent after it; refused; not reported: the call is trusted', async () => {
+  it('AC 45 / SCAN-019 (H-1265) a torch request that resolves while the settings still say off is unconfirmed, and no "off" is sent after it; refused; not reported: the call is trusted', async () => {
     const a = lit(both, undefined, false);
     expect(await setTorch(a.t, true)).toBe('unconfirmed');
     expect(a.applied).toEqual([{ focusMode: 'continuous', torch: true }, { torch: true }]);
@@ -602,12 +602,12 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(await setTorch(track(both).t, true)).toBe('done');
   });
 
-  it('SCAN-019 (H-1265) the torch capability is true, or a list with true; a lone false, a list without true, or nothing is no torch', () => {
+  it('AC 45 / SCAN-019 (H-1265) the torch capability is true, or a list with true; a lone false, a list without true, or nothing is no torch', () => {
     for (const torch of [true, [true, false], [true]]) expect(hasTorch({ torch })).toBe(true);
     for (const torch of [false, [false], [], undefined]) expect(hasTorch({ torch })).toBe(false);
   });
 
-  it('SCAN-019 / SCAN-104 (H-1265) capabilities that appear late are seen; the wait is bounded (2 s) and ends with the camera', async () => {
+  it('AC 44 / SCAN-019 / SCAN-104 (H-1265) capabilities that appear late are seen; the wait is bounded (2 s) and ends with the camera', async () => {
     let reads = 0;
     const t = { getCapabilities: () => (++reads > 3 ? both : {}) } as unknown as MediaStreamTrack;
     const seen: object[] = [];
@@ -718,7 +718,7 @@ describe('SPEC-020 0.2.9 choose the camera (SCAN-105 to SCAN-107; H-1266)', () =
   const cams = (...labels: string[]) => labels.map((label, i) => ({ deviceId: `d${i}`, label }));
   const names = (list: readonly { label: string }[]) => list.map((c, i) => cameraName(c.label, i));
 
-  it('AC 40 / SCAN-106 the rear cameras by name: Android numbers kept, other labels as given, no label by position, no front camera', () => {
+  it('AC 40, AC 46 / SCAN-106 the rear cameras by name: Android numbers kept, other labels as given, no label by position, no front camera', () => {
     expect(names(rearCameras(cams('camera 0, facing back', 'camera 2, facing back', 'camera 1, facing front')))).toEqual(['Camera 0', 'Camera 2']);
     expect(names(rearCameras(cams('camera2 0, facing back', 'camera2 3, facing back')))).toEqual(['Camera 0', 'Camera 3']);
     expect(names(rearCameras(cams('Back Triple Camera', 'Back Camera', 'Front Camera')))).toEqual(['Back Triple Camera', 'Back Camera']);
