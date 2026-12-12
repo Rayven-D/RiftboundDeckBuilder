@@ -78,3 +78,11 @@ tags: [loop, validation]
 - PASS L-001: My Collection, Spec Index, brief, UI Index, the H-1229 row and API Contracts are at 0.2.7. The scripted scan of live specs and Index cells finds no lower current pin.
 - FAIL (docs, L-011 verbatim): the script found three more quotes, older than this retry, that differ from RJ's words. "...material library we're using" should be "were using" (Q11); "get another card ready" should be "get a nother card ready" (Q2, SCAN-028 Source); "a list of cards to add" should be "the list of cards to add" (Q1, SCAN-060 Source). Also "The add your collections button" is capitalised. Row H-1246 (P2).
 - Overall: H-1229 PASS (build passed in retry 2; no code has changed since 50107b0). H-1235 FAIL until H-1246 is fixed.
+
+## Retry 8
+
+2026-12-11 · H-1235 / H-1246 (7d4075a, SPEC-020 0.2.7) · **FAIL** · checks: a scripted diff of every quoted phrase in the whole of SPEC-020 (outside the RJ tables, split at `...`, case-sensitive) against the Q1 to Q13 tables, with each miss triaged by hand (UI strings, fact quotes and note titles are not RJ's); L-001 pins for 0.2.7.
+- PASS H-1246: "get a nother card ready", "material library were using", "the list of cards to add" and the lower-case "the add your collections button" now match Q2, Q11, Q1 and Q5.
+- PASS L-001: no current pin below 0.2.7 (My Collection, Spec Index, brief, UI Index, the H-1229 row, API Contracts; live specs and Index cells scanned).
+- FAIL (docs, L-011 verbatim): the bullet headed "RJ's words (verbatim ...)" quotes "is it the right card?", which RJ did not write (Q4: "ask the user if it's the right card"); the Spec Index cell and the 0.1 changelog quote it too. "Flash symbol" and "A circle spinner from the material library were using" capitalise RJ's words, the same issue H-1246 fixed for "the add your collections button". Row H-1247 (P2).
+- Overall: H-1229 PASS (build passed in retry 2; no code has changed since 50107b0). H-1235 FAIL until H-1247 is fixed.
