@@ -1397,7 +1397,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     });
   }
 
-  test('SCAN-102 (c) / SPEC-020 AC 48 (390): choosing the open camera in the menu before the switch is a choice: nothing is switched', async ({ page }) => {
+  test('SCAN-102 (c) / SPEC-020 AC 48, AC 54 (390): the due switch waits while the menu is open, and choosing the open camera there before the switch is a choice: nothing is switched', async ({ page }) => {
     await open(page, PHONE, S24);
     await openScan(page);
     await ready(page);
@@ -1588,7 +1588,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect((await camState(page)).live).toBe(1);
   });
 
-  test('SCAN-017 / SPEC-020 AC 50 (390): a permission prompt that hides the page for a moment is asked once', async ({ page }) => {
+  test('SCAN-017 / SPEC-020 AC 50, AC 54 (390): a permission prompt that hides the page for a moment is asked once', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, openMs: 1000 });
     await openScan(page);
     await expect.poll(() => ids(page)).toEqual(['default']);
@@ -1599,7 +1599,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect((await camState(page)).live).toBe(1);
   });
 
-  test('SCAN-017, SCAN-070 / SPEC-020 AC 50 (390): permission denied while the prompt hides the page: the error shows and it is not asked again', async ({ page }) => {
+  test('SCAN-017, SCAN-070 / SPEC-020 AC 50, AC 54 (390): permission denied while the prompt hides the page: the error shows and it is not asked again', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, openMs: 600, denyAfterOpenMs: true });
     await openScan(page);
     await expect.poll(() => ids(page)).toEqual(['default']);
@@ -1638,6 +1638,124 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect((await camState(page)).live).toBe(0);
   });
 
+  for (const how of ['hidden', 'pagehide'] as const) {
+    test(`SCAN-017, SCAN-080 / SPEC-020 AC 50 (390): ${how} on "camera 2" with the list, the torch on, the chime muted and the picker open: all but the camera stays, and the same camera comes back`, async ({ page }) => {
+      await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL });
+      await page.evaluate(() => {
+        sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 1 }] }));
+        localStorage.setItem('device-scan-camera', 'c2');
+      });
+      await openScan(page);
+      await ready(page);
+      const torch = screen(page).locator('.torch');
+      await screen(page).locator('.chime').click();
+      const muted = await page.evaluate(() => localStorage.getItem('device-scan-chime'));
+      await torch.click();
+      await expect(torch).toHaveAttribute('aria-pressed', 'true');
+      expect(await rows(page)).toEqual(['OGN-030a/298 Alt Art x1']);
+      await screen(page).locator('.row-change').click();
+      const picker = page.getByRole('dialog', { name: 'Change printing' });
+      await expect(picker).toBeVisible();
+      const sounds = await hold(page);
+      if (how === 'hidden') await hidePage(page, true);
+      else await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+      await expect.poll(async () => (await camState(page)).live).toBe(0);
+      await expect(picker).toBeVisible();
+      if (how === 'hidden') await hidePage(page, false);
+      else await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await expect.poll(() => ids(page)).toEqual(['c2', 'c2']);
+      await expect.poll(async () => (await camState(page)).live).toBe(1);
+      await expect(picker).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(picker).toHaveCount(0);
+      await ready(page);
+      await expect(torch).toHaveAttribute('aria-pressed', 'false');
+      await expect(screen(page).locator('.chime')).toHaveAttribute('aria-pressed', 'false');
+      await expect(screen(page).locator('.error-message')).toHaveCount(0);
+      expect(await rows(page)).toEqual(['OGN-030a/298 Alt Art x1']);
+      expect(await page.evaluate(() => localStorage.getItem('device-scan-chime'))).toBe(muted);
+      expect(await storedId(page)).toBe('c2');
+      expect(await hold(page)).toBe(sounds);
+      expect(await ids(page)).toEqual(['c2', 'c2']);
+    });
+  }
+
+  for (const what of ['the picker is open', 'a card was just added'] as const) {
+    test(`SCAN-102 (c) / SPEC-020 AC 54 (390): the due switch waits while ${what}`, async ({ page }) => {
+      await installHeldReader(page, { hold: 'none', confidence: 90 });
+      await open(page, PHONE, S24);
+      await seedList(page);
+      await openScan(page);
+      await ready(page);
+      if (what === 'the picker is open') {
+        await screen(page).locator('.toggle').click();
+        await screen(page).locator('.row-change').click();
+        const picker = page.getByRole('dialog', { name: 'Change printing' });
+        await expect(picker).toBeVisible();
+        await page.waitForTimeout(3000); // the 2 s of late capabilities are over
+        expect(await ids(page)).toEqual(['default']);
+        await page.keyboard.press('Escape');
+      } else {
+        // Added just before the switch is due: its pause (3.5 s) runs past it.
+        await page.waitForTimeout(500);
+        await showCard(page, DAUGHTER);
+        await expect(strip(page)).toBeVisible({ timeout: 10_000 });
+        expect(await ids(page)).toEqual(['default']);
+        await page.waitForTimeout(2500);
+        await expect(strip(page)).toBeVisible();
+        expect(await ids(page)).toEqual(['default']);
+      }
+      await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
+    });
+  }
+
+  // AC 55's order of the torch-off and the running request is left to the spec (the code lets the running one end first).
+  test('SCAN-080, SCAN-019 / SPEC-020 AC 55 (390): hidden with the light on and a focus request running: the request ends, the light is turned off, then the track stops', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 150 });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).locator('.torch');
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(195, 300);
+    await hidePage(page, true);
+    await expect.poll(async () => (await camState(page)).live).toBe(0);
+    expect((await camState(page)).applied.at(-1)).toEqual({ advanced: [{ torch: false }] });
+    expect(await held(page)).toEqual(CLEAN);
+  });
+
+  test('SCAN-080, SCAN-017 / SPEC-020 AC 55 (390): `pagehide` with the light on and a focus request running stops the track at once, with no wait', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 150 });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).locator('.torch');
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(195, 300);
+    const liveNow = await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      return (window as unknown as { __cam: { live: number } }).__cam.live;
+    });
+    expect(liveNow).toBe(0);
+  });
+
+  test('SCAN-080, SCAN-107 / SPEC-020 AC 55 (390): a pick while another open is in progress: the camera that was on is stopped first, and the one that arrives late is stopped on arrival', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: [...ANDROID, device('c3', 'camera 3, facing back')] });
+    await openScan(page);
+    await ready(page);
+    await page.evaluate(() => ((window as unknown as { __cam: { openMs: number } }).__cam.openMs = 1500));
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2']);
+    expect((await camState(page)).live).toBe(0); // the first one was stopped before this open
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 3' }).click();
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'c2', 'c3']);
+    expect(await camState(page)).toMatchObject({ live: 1, stopped: 2 });
+    expect(await storedId(page)).toBe('c3');
+  });
+
   test('SCAN-102 (d) / SPEC-020 AC 51 (390): labels known before opening: only "camera 0" is opened', async ({ page }) => {
     await open(page, PHONE, { ...S24, labelsKnown: true });
     await openScan(page);
@@ -1657,7 +1775,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     await expect(pill(page)).not.toContainText("didn't open");
   });
 
-  test('SCAN-107 (390): a second pick while the first is being retried wins; the first is not tried again and nothing is said about it', async ({ page }) => {
+  test('SCAN-107 / SPEC-020 AC 49 (390): a second pick while the first is being retried wins; the first is not tried again and nothing is said about it', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: [...ANDROID, device('c3', 'camera 3, facing back')], broken: ['c2'] });
     await openScan(page);
     await ready(page);
@@ -1729,6 +1847,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
       await expect(pill(page)).toHaveText('Added, now ×2', { timeout: 900 });
       await expect(live(page)).toContainText('Added Jinx, Demolitionist, OGN-030a/298. Now 2.');
       expect(await focused()).toBe(focus);
+      await expect(strip(page)).toHaveCount(0); // only the pill's text changes
       const after = await camState(page);
       expect(after.vibrate).toEqual([...before.vibrate, 80]);
       expect(after.notes.slice(before.notes.length)).toEqual([1047, 1319, 1568]);
@@ -1750,7 +1869,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     });
   }
 
-  test('SCAN-028 / SPEC-020 AC 52 (390): at 99 the button is disabled with the list\'s words; a removed row comes back at x1; Undo then adds its copies to it', async ({ page }) => {
+  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): at 99 the button is disabled with the list\'s words; a removed row comes back at x1; Undo then adds its copies to it', async ({ page }) => {
     await sure(page);
     await open(page, PHONE);
     await page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 97 }] })));
@@ -1792,7 +1911,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     expect(await rows(page)).toEqual(['OGN-030/298 x2']);
   });
 
-  test('SCAN-028 / SPEC-020 AC 52 (390): the message stays 2 s after the card leaves, focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
+  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message stays 2 s after the card leaves, focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
     await scanned(page);
     await again(page).focus();
     await page.evaluate(() => {
@@ -1836,4 +1955,54 @@ test.describe('H-1268 Scan cards: Add another', () => {
     await page.waitForTimeout(6000);
     expect(await rows(page)).toEqual(one(2));
   });
+
+  test('SCAN-028, SCAN-053 / SPEC-020 AC 53 (390): the guess skipped in "Is this the right card?" leaves the list and there is no "Add another"', async ({ page }) => {
+    await installHeldReader(page, { hold: 'none', confidence: 10 });
+    await open(page, PHONE);
+    await openScan(page);
+    await ready(page);
+    await showCard(page, { code: ALT.code, name: ['Daughter of the Void'] });
+    const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+    await expect(picker).toBeVisible({ timeout: 40_000 });
+    await expect(screen(page).locator('.strip-code, .row-code').or(picker.getByText('OGN-030a/298').first()).first()).toBeAttached();
+    await picker.getByRole('button', { name: 'Skip' }).click();
+    await expect(picker).toHaveCount(0);
+    expect(await rows(page)).toEqual([]);
+    await expect(pill(page)).toHaveText(SAME, { timeout: 15_000 }); // the pause is over, the card still there
+    await expect(again(page)).toHaveCount(0);
+  });
+
+  test('SCAN-028 / SPEC-020 AC 53 (390): without focus on the button, nothing moves when it goes', async ({ page }) => {
+    await scanned(page);
+    await screen(page).locator('.chime').focus();
+    await showCard(page, null);
+    await expect(again(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(screen(page).locator('.chime')).toBeFocused();
+  });
+
+  for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
+    test(`SCAN-060 / SPEC-020 AC 53 (${at}): Undo after Remove brings back only that row; its notice is below the status row${at === 1440 ? ', centred over the camera and off the list' : ''}`, async ({ page }) => {
+      await sure(page);
+      await open(page, size);
+      await page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 2 }] })));
+      await openScan(page);
+      await ready(page);
+      expect(await rows(page)).toEqual(one(2));
+      await screen(page).locator('.step.remove').click();
+      const undo = page.getByRole('button', { name: 'Undo' });
+      await expect(undo).toBeVisible();
+      await page.waitForTimeout(600); // its entry is over
+      const box = (await page.locator('.mat-mdc-snackbar-surface').filter({ has: undo }).boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(104);
+      if (at === 1440) {
+        const stage = (await screen(page).locator('.stage').boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(8);
+        expect(box.x + box.width).toBeLessThanOrEqual((await screen(page).locator('.tray').boundingBox())!.x);
+      }
+      await showCard(page, { code: 'OGN • 265/298', name: [] });
+      await expect(screen(page).locator('.row')).toHaveCount(1, { timeout: 8_000 });
+      await undo.click();
+      await expect.poll(async () => (await rows(page)).sort()).toEqual(['OGN-030a/298 Alt Art x2', 'OGN-265/298 x1']);
+    });
+  }
 });

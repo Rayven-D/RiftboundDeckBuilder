@@ -855,16 +855,20 @@ describe('SPEC-020 SCAN-102 (c), SCAN-080 (H-1266)', () => {
     return { t, log, stream: { getTracks: () => [t] } as unknown as MediaStream };
   };
 
-  it('SCAN-080 an idle, dark camera stops at once', () => {
+  it('AC 55 / SCAN-080 an idle, dark camera stops at once', () => {
     const a = track(async () => undefined);
     void releaseStream(a.stream, false);
     expect(a.log).toEqual(['stop']);
   });
 
-  it('SCAN-080 a camera that never answers is stopped all the same, and is asked nothing afterwards', async () => {
+  it('AC 55 / SCAN-080 a camera that never answers is waited for a bounded time, then stopped all the same, and is asked nothing afterwards', async () => {
     const a = track(() => new Promise(() => undefined));
     void setUpTrack(a.t);
+    const t = performance.now();
     await releaseStream(a.stream, true);
+    // 300 ms for the running request, 300 ms for the torch-off.
+    expect(performance.now() - t).toBeGreaterThan(250);
+    expect(performance.now() - t).toBeLessThan(2000);
     expect(a.log.at(-1)).toBe('stop');
     expect(a.log).toContain('{"torch":false}');
     const sent = a.log.length;

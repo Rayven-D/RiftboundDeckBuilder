@@ -68,10 +68,56 @@
   }
 }
 
-.bar {
+// Shared by the rules below (grouped for size).
+.round,
+.pill,
+.hint {
+  background: var(--scan-scrim);
+  color: var(--scan-on-video);
+}
+.bar,
+.tray-row,
+.kept {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+.strip-text,
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.round,
+.step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.toggle,
+.row-change {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:is(.title, .round, .again, .error-message):focus-visible {
+  outline: 2px solid var(--scan-on-video);
+  outline-offset: 2px;
+}
+
+.bar {
   height: var(--bar-h);
   margin-top: env(safe-area-inset-top);
   padding: 0 var(--side);
@@ -87,12 +133,8 @@
   font-weight: 600;
   color: var(--scan-on-video);
 
-  &:focus {
+  &:focus:not(:focus-visible) {
     outline: none;
-  }
-  &:focus-visible {
-    outline: 2px solid var(--scan-on-video);
-    outline-offset: 2px;
   }
 }
 
@@ -108,18 +150,9 @@
 
 // SCAN-019 / Brief §8: 48 x 48 round icon buttons on the 65 % scrim; on = white fill, dark icon (plus the icon swap).
 .round {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
   width: 48px;
   height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--scan-scrim);
-  color: var(--scan-on-video);
   font-size: 24px;
-  cursor: pointer;
 
   &.on {
     background: var(--scan-on-video);
@@ -127,8 +160,6 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--scan-on-video);
-    outline-offset: 2px;
     box-shadow: 0 0 0 4px var(--scan-halo);
   }
 
@@ -182,11 +213,6 @@
     opacity: 0.6;
     cursor: default;
   }
-
-  &:focus-visible {
-    outline: 2px solid var(--scan-on-video);
-    outline-offset: 2px;
-  }
 }
 
 .pill {
@@ -194,8 +220,6 @@
   min-height: 32px;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
-  background: var(--scan-scrim);
-  color: var(--scan-on-video);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -271,8 +295,6 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--scan-scrim);
-  color: var(--scan-on-video);
   font-size: 14px;
   line-height: 1.35;
   text-align: center;
@@ -294,7 +316,6 @@
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: var(--radius-lg);
   background: var(--scan-strip-bg);
-  color: var(--scan-on-video);
   pointer-events: none;
   animation: strip-in var(--dur-med) var(--ease-enter) both;
 
@@ -321,10 +342,7 @@
 }
 
 .strip-text {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .title,
@@ -418,7 +436,6 @@
   place-items: center;
   padding: calc(env(safe-area-inset-top) + var(--bar-h)) var(--side) var(--space-4);
   background: #000;
-  color: var(--scan-on-video);
 }
 
 .overlay--preview {
@@ -458,11 +475,10 @@
   font-size: 16px;
   text-wrap: balance;
 
-  &:focus {
+  &:focus:not(:focus-visible) {
     outline: none;
   }
   &:focus-visible {
-    outline: 2px solid var(--scan-on-video);
     outline-offset: 4px;
   }
 }
@@ -527,29 +543,15 @@
 }
 
 .tray-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
 }
 
 .toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
   gap: var(--space-1);
-  min-width: 0;
   min-height: 48px;
   padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
   font-size: 15px;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
 
   .chevron {
     flex: none;
@@ -576,9 +578,6 @@
 }
 
 .kept {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   padding: var(--space-2) var(--space-4) 0;
 }
 
@@ -648,26 +647,9 @@
 }
 
 .row-change {
-  display: flex;
-  flex: 1;
-  align-items: center;
   gap: var(--space-2);
-  min-width: 0;
   min-height: 44px;
   padding: var(--space-1) 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.row-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .row-name {
@@ -687,18 +669,11 @@
 }
 
 .step {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
   width: 44px;
   height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
   background: transparent;
   color: var(--color-text);
   font-size: 22px;
-  cursor: pointer;
 
   &[aria-disabled='true'] {
     opacity: 0.38;
