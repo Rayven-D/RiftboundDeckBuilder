@@ -27,6 +27,13 @@ test.beforeAll(async () => {
   seed = await buildRealSeed();
 });
 
+/** SCAN-017: the page goes to the background, or shows again. */
+const hidePage = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
 const fab = (page: Page) => page.locator('app-page-fab button');
 const pills = (page: Page) => page.getByRole('menuitem');
 const screen = (page: Page) => page.locator('app-scan-screen');
@@ -566,23 +573,17 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).getByRole('button', { name: 'Torch' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('SCAN-017 / SPEC-020 AC 23 (1440): while the page is hidden nothing is read; visible again, reads resume and the camera was never stopped', async ({ page }) => {
+  test('SCAN-017 / SPEC-020 AC 23 (1440): while the page is hidden nothing is read; visible again, the camera reopens and reads resume', async ({ page }) => {
     await open(page, DESKTOP);
     await openScan(page);
     await ready(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    await hidePage(page, true);
     await showCard(page, DAUGHTER);
     await page.waitForTimeout(5000);
     await expect(strip(page)).toHaveCount(0);
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    await hidePage(page, false);
     await expect(strip(page)).toBeVisible({ timeout: 30_000 });
-    expect((await camState(page)).stopped).toBe(0);
+    expect((await camState(page)).stopped).toBe(1);
   });
 
   test('SCAN-081, SCAN-080 / SPEC-020 AC 16, AC 27 / H-1255 #22 (1440): no reader request on page load; on open the worker, core and English data come from our own origin, no other host, nothing uploaded', async ({ page }) => {
@@ -988,6 +989,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
   /** RJ's phone: the browser opens "camera 2" by itself, which has no torch; "camera 0" has one. */
   const device = (deviceId: string, label: string) => ({ deviceId, kind: 'videoinput', label, groupId: 'g' });
   const ANDROID = [device('c0', 'camera 0, facing back'), device('c2', 'camera 2, facing back'), device('c1', 'camera 1, facing front')];
+  const MANUAL = { focusMode: ['manual'] };
   const FULL = { focusMode: ['continuous', 'single-shot'], torch: true, zoom: { min: 1, max: 5 } };
   const choose = (page: Page) => screen(page).getByRole('button', { name: 'Choose camera' });
   const items = (page: Page) => page.getByRole('menuitemradio');
@@ -1136,12 +1138,12 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     await expect(page.getByRole('menuitemradio', { name: 'Back Ultra Wide Camera' })).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     await close();
-    // It will not open: the default, with SCAN-102's pick; the choice is dropped, nothing is said.
+    // It will not open: SCAN-102's pick, opened first now that the labels are known; the choice is dropped, nothing is said.
     const set = (patch: object) => page.evaluate((p) => Object.assign((window as unknown as { __cam: object }).__cam, p), patch);
     await set({ broken: ['uw'] });
     await openScan(page);
     await ready(page);
-    expect((await ids(page)).slice(4)).toEqual(['uw', 'default', 'tri']);
+    expect((await ids(page)).slice(4)).toEqual(['uw', 'uw', 'tri']);
     expect(await storedId(page)).toBeNull();
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
     await close();
@@ -1149,7 +1151,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     await page.evaluate(() => localStorage.setItem('device-scan-camera', 'gone'));
     await openScan(page);
     await ready(page);
-    expect((await ids(page)).slice(7)).toEqual(['gone', 'default', 'tri']);
+    expect((await ids(page)).slice(7)).toEqual(['gone', 'tri']);
     expect(await storedId(page)).toBeNull();
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
   });
@@ -1163,14 +1165,20 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect(await storedId(page)).toBe('c2');
   });
 
-  test('SCAN-107 / SPEC-020 AC 43 (390): a switch that fails reopens "Camera 0", keeps the list, shows no error, and the menu still has it checked', async ({ page }) => {
+  test('SCAN-107 / SPEC-020 AC 43 (390): a switch that fails reopens "Camera 0", keeps the list, says "Camera 2 didn\'t open. Still using Camera 0.", and the menu still has it checked', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, broken: ['c2'] });
     await seedList(page);
     await openScan(page);
     await ready(page);
     await choose(page).click();
     await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
-    await expect.poll(() => ids(page)).toEqual(['default', 'c2', 'c0']);
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2', 'c2', 'c0']);
+    // SCAN-107 (RJ 2026-12-11): it is said, on the status line and in the live region, and goes after a while.
+    const said = "Camera 2 didn't open. Still using Camera 0.";
+    await expect(screen(page).locator('.pill')).toHaveText(said);
+    await expect(live(page)).toContainText(said);
+    await page.screenshot({ path: `${SHOTS}/H-1266-not-opened-390.png` });
+    await expect(screen(page).locator('.pill')).not.toHaveText(said, { timeout: 8_000 });
     await ready(page);
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
     expect(await storedId(page)).toBeNull();
@@ -1181,19 +1189,19 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     // Choosing the open camera restarts nothing; it is remembered.
     await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
     await expect(items(page)).toHaveCount(0);
-    expect(await ids(page)).toHaveLength(3);
+    expect(await ids(page)).toHaveLength(4);
     expect(await storedId(page)).toBe('c0');
   });
 
-  test('SCAN-107 / SPEC-020 AC 43 (390): a failed switch leaves the earlier stored choice', async ({ page }) => {
+  test('SCAN-107 / SPEC-020 AC 43, AC 49 (390): a failed switch leaves the earlier stored choice', async ({ page }) => {
     await open(page, PHONE, { label: 'camera 2, facing back', devices: [...ANDROID, device('c3', 'camera 3, facing back')], broken: ['c3'] });
     await page.evaluate(() => localStorage.setItem('device-scan-camera', 'c0'));
     await openScan(page);
     await ready(page);
     await choose(page).click();
     await page.getByRole('menuitemradio', { name: 'Camera 3' }).click();
-    await expect.poll(() => ids(page)).toEqual(['c0', 'c3', 'c0']);
-    await ready(page);
+    await expect.poll(() => ids(page)).toEqual(['c0', 'c3', 'c3', 'c0']);
+    await expect(screen(page).locator('.pill')).toHaveText("Camera 3 didn't open. Still using Camera 0.");
     expect(await storedId(page)).toBe('c0');
   });
 
@@ -1298,5 +1306,382 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     // Scanning goes on: the pause of the menu and the picker is over.
     await showCard(page, null);
     await ready(page);
+  });
+
+  const sizes = async (page: Page) => (await camState(page)).constraints.map((c) => !!(c.video as { width?: unknown }).width);
+
+  test('SCAN-107, SCAN-032 (390): a phone that lets go of the old camera after 200 ms: "Camera 2" opens on the one retry, is remembered, and nothing is said', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, releaseMs: 200 });
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2', 'c2']);
+    await ready(page);
+    // The retry asks for no size.
+    expect(await sizes(page)).toEqual([true, true, false]);
+    expect(await storedId(page)).toBe('c2');
+    expect((await camState(page)).live).toBe(1);
+    await choose(page).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Camera 2' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('SCAN-104, SCAN-013 / SPEC-020 AC 47 (390): a camera that only focuses by hand (an S24+ rear camera) gets the 25 cm hint, no focus request, no ring and no torch button', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 2, facing back', devices: [ANDROID[1], ANDROID[2]], caps: MANUAL });
+    await openScan(page);
+    await ready(page);
+    await page.waitForTimeout(2500);
+    await expect(screen(page).locator('.hint')).toHaveText(HINT_NO_FOCUS);
+    await expect(screen(page).locator('.torch')).toHaveCount(0);
+    await page.mouse.click(195, 300);
+    await page.waitForTimeout(200);
+    await expect(screen(page).locator('.ring')).toHaveCount(0);
+    expect((await camState(page)).applied).toEqual([]);
+  });
+
+  test('SCAN-104 / SPEC-020 AC 47 (390): manual, single-shot and continuous focus together count as focus control', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 2, facing back', devices: ANDROID, caps: { focusMode: ['manual', 'single-shot', 'continuous'] } });
+    await openScan(page);
+    await ready(page);
+    await expect(screen(page).locator('.hint')).toHaveText(HINT);
+  });
+
+  const S24 = { label: 'camera 2, facing back', devices: [device('c2', 'camera 2, facing back'), device('c1', 'camera 1, facing back'), device('c0', 'camera 0, facing back')], caps: MANUAL, capsOf: { c0: FULL } };
+
+  test('SCAN-102 (c) / SPEC-020 AC 48, AC 51 (390): labels not known yet: a default camera with no autofocus is switched once to "camera 0", with no message and nothing stored; the list stays', async ({ page }) => {
+    await open(page, PHONE, S24);
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    expect(await ids(page)).toEqual(['default']); // judged only after the late-capability time
+    await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
+    await ready(page);
+    await expect(screen(page).locator('.hint')).toHaveText(HINT);
+    await page.waitForTimeout(2500);
+    expect(await ids(page)).toEqual(['default', 'c0']);
+    expect(await storedId(page)).toBeNull();
+    expect((await camState(page)).maxLive).toBe(1);
+    await expect(live(page)).not.toContainText("didn't open");
+    expect(await rows(page)).toEqual(LIST);
+  });
+
+  test('SCAN-102 (c) / SPEC-020 AC 48 (390): when "camera 0" does not open, one retry, then silently back to "camera 2", and it is not tried again', async ({ page }) => {
+    await open(page, PHONE, { ...S24, broken: ['c0'] });
+    await openScan(page);
+    await ready(page);
+    await expect.poll(() => ids(page)).toEqual(['default', 'c0', 'c0', 'c2']);
+    await ready(page);
+    await page.waitForTimeout(2600);
+    expect(await ids(page)).toHaveLength(4);
+    expect(await storedId(page)).toBeNull();
+    await expect(live(page)).not.toContainText("didn't open");
+    await expect(pill(page)).not.toContainText("didn't open");
+    expect((await camState(page)).live).toBe(1);
+  });
+
+  for (const [what, cam, first] of [
+    ['the open camera has continuous focus', { ...S24, caps: { focusMode: ['manual', 'continuous'] } }, null],
+    ['a camera is remembered', S24, 'c1'],
+  ] as const) {
+    test(`SCAN-102 (c) / SPEC-020 AC 48 (390): nothing is switched when ${what}`, async ({ page }) => {
+      await open(page, PHONE, cam);
+      if (first) await page.evaluate((id) => localStorage.setItem('device-scan-camera', id), first);
+      await openScan(page);
+      await ready(page);
+      await page.waitForTimeout(2800);
+      expect(await ids(page)).toEqual([first ?? 'default']);
+    });
+  }
+
+  test('SCAN-102 (c) / SPEC-020 AC 48 (390): choosing the open camera in the menu before the switch is a choice: nothing is switched', async ({ page }) => {
+    await open(page, PHONE, S24);
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.waitForTimeout(2500);
+    expect(await ids(page)).toEqual(['default']); // the menu is open: it waits
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await page.waitForTimeout(1000);
+    expect(await ids(page)).toEqual(['default']);
+    expect(await storedId(page)).toBe('c2');
+  });
+
+  test('SCAN-107 / SPEC-020 AC 49 (390): scanning on "camera 2", "Camera 0" does not open: one retry, "camera 2" reopens, the list stays and it is said', async ({ page }) => {
+    await open(page, PHONE, { ...S24, caps: FULL, broken: ['c0'] });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
+    const said = "Camera 0 didn't open. Still using Camera 2.";
+    await expect(pill(page)).toHaveText(said);
+    await expect(live(page)).toContainText(said);
+    expect(await ids(page)).toEqual(['default', 'c0', 'c0', 'c2']);
+    expect(await rows(page)).toEqual(LIST);
+    expect(await storedId(page)).toBeNull();
+  });
+
+  test('SCAN-107 / SPEC-020 AC 49 (390): a remembered camera that fails at startup is passed over silently', async ({ page }) => {
+    await open(page, PHONE, { ...S24, caps: FULL, broken: ['c0'] });
+    await page.evaluate(() => localStorage.setItem('device-scan-camera', 'c0'));
+    await openScan(page);
+    await ready(page);
+    expect(await ids(page)).toEqual(['c0', 'c0', 'default']);
+    await expect(live(page)).not.toContainText("didn't open");
+    await expect(pill(page)).not.toContainText("didn't open");
+    expect(await storedId(page)).toBeNull();
+  });
+
+  // ---- no camera is left held (H-1266 audit, SCAN-080) ----
+
+  const held = async (page: Page) => {
+    const { live, maxLive, lateApplies, stoppedBusy, stoppedLit } = await camState(page);
+    return { live, maxLive, lateApplies, stoppedBusy, stoppedLit };
+  };
+  const CLEAN = { live: 0, maxLive: 1, lateApplies: 0, stoppedBusy: 0, stoppedLit: 0 };
+
+  test('SCAN-080 (390): Close while the camera is still opening: it is stopped as soon as it opens', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, openMs: 1200 });
+    await openScan(page);
+    await expect.poll(() => ids(page)).toEqual(['default']);
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    await expect.poll(async () => (await camState(page)).stopped).toBe(1);
+    expect(await held(page)).toEqual(CLEAN);
+  });
+
+  test('SCAN-080, SCAN-102 (390): the switch to a better camera never has two cameras on', async ({ page }) => {
+    await open(page, PHONE, { label: 'Back Camera', devices: [device('b', 'Back Camera'), device('tri', 'Back Triple Camera')] });
+    await openScan(page);
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'tri']);
+    expect(await held(page)).toEqual({ ...CLEAN, live: 1 });
+  });
+
+  test('SCAN-080, SCAN-102 (390): a better camera that does not open: the first one comes back', async ({ page }) => {
+    await open(page, PHONE, { label: 'Back Camera', devices: [device('b', 'Back Camera'), device('tri', 'Back Triple Camera')], broken: ['tri'] });
+    await openScan(page);
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'tri', 'tri', 'b']);
+    expect(await held(page)).toEqual({ ...CLEAN, live: 1 });
+  });
+
+  test('SCAN-080, SCAN-019, SCAN-013 (390): Close with the light on and a focus request running: the request ends, the light goes off, then the camera stops; nothing is sent after', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 120 });
+    await openScan(page);
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(195, 300);
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    await expect.poll(async () => (await camState(page)).live).toBe(0);
+    expect((await camState(page)).applied.at(-1)).toEqual({ advanced: [{ torch: false }] });
+    await page.waitForTimeout(3000); // past the delayed refocus
+    expect(await held(page)).toEqual(CLEAN);
+  });
+
+  test('SCAN-080, SCAN-107 (390): a switch with the light on lets the old camera go before the new one opens', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 100 });
+    await openScan(page);
+    await ready(page);
+    await screen(page).getByRole('button', { name: 'Torch' }).click(); // still being asked when the switch comes
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2']);
+    await ready(page);
+    expect(await held(page)).toEqual({ ...CLEAN, live: 1 });
+  });
+
+  test('SCAN-017, SCAN-080 / SPEC-020 AC 50 (390): `pagehide` stops the camera at once; coming back to the kept page starts it again', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
+    await openScan(page);
+    await ready(page);
+    const liveNow = await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      return (window as unknown as { __cam: { live: number } }).__cam.live;
+    });
+    expect(liveNow).toBe(0);
+    await page.waitForTimeout(300);
+    expect(await ids(page)).toEqual(['default']);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'c0']);
+    expect((await camState(page)).live).toBe(1);
+  });
+
+  const hold = (page: Page) => page.evaluate(() => (window as unknown as { __cam: { notes: unknown[]; oscillators: number } }).__cam.oscillators);
+
+  test('SCAN-017, SCAN-080, SCAN-019 / SPEC-020 AC 50 (390): hidden with the light on: light off, camera stopped; shown again: the same camera once, light off, list and choice kept, no sound, no error', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, caps: FULL, applyMs: 80 });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => storedId(page)).toBe('c2');
+    await ready(page);
+    const torch = screen(page).getByRole('button', { name: 'Torch' });
+    await torch.click();
+    await expect(torch).toHaveAttribute('aria-pressed', 'true');
+    const sounds = await hold(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { __errors: number };
+      w.__errors = 0;
+      new MutationObserver(() => (w.__errors += document.querySelectorAll('app-scan-screen .error-message').length)).observe(document.body, { childList: true, subtree: true });
+    });
+    await hidePage(page, true);
+    await expect.poll(async () => (await camState(page)).live).toBe(0);
+    expect(await page.evaluate(() => (document.querySelector('app-scan-screen video') as HTMLVideoElement).srcObject)).toBeNull();
+    await page.waitForTimeout(1500);
+    expect(await ids(page)).toEqual(['default', 'c2']); // nothing opens while hidden
+    await hidePage(page, false);
+    await ready(page);
+    await page.waitForTimeout(500);
+    expect(await ids(page)).toEqual(['default', 'c2', 'c2']);
+    await expect(torch).toHaveAttribute('aria-pressed', 'false');
+    expect(await rows(page)).toEqual(LIST);
+    expect(await storedId(page)).toBe('c2');
+    expect(await hold(page)).toBe(sounds);
+    expect(await page.evaluate(() => (window as unknown as { __errors: number }).__errors)).toBe(0);
+    expect(await held(page)).toEqual({ ...CLEAN, live: 1 });
+  });
+
+  test('SCAN-017 / SPEC-020 AC 50 (390): hidden while the picker is open: no read, the picker stays and still works after the camera is back', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    await expect.poll(() => rows(page)).toEqual(LIST);
+    await screen(page).locator('.row-change').click();
+    const picker = page.getByRole('dialog', { name: 'Change printing' });
+    await expect(picker).toBeVisible();
+    await hidePage(page, true);
+    await expect.poll(async () => (await camState(page)).live).toBe(0);
+    await showCard(page, DAUGHTER);
+    await hidePage(page, false);
+    await expect.poll(async () => (await camState(page)).live).toBe(1);
+    expect(await ids(page)).toEqual(['default', 'c0']);
+    await page.waitForTimeout(2500);
+    await expect(picker).toBeVisible();
+    await expect(screen(page).locator('.row')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(screen(page).locator('.row')).toHaveCount(2, { timeout: 30_000 });
+  });
+
+  test('SCAN-017 / SPEC-020 AC 50 (390): a camera that arrives while the page is hidden is stopped at once; shown again, the same one opens', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 2, facing back', devices: ANDROID, openMs: 1000, labelsKnown: true });
+    await openScan(page);
+    await expect.poll(() => ids(page)).toEqual(['c0']);
+    await hidePage(page, true);
+    await expect.poll(async () => (await camState(page)).stopped).toBe(1);
+    expect((await camState(page)).live).toBe(0);
+    await page.waitForTimeout(500);
+    expect(await ids(page)).toEqual(['c0']);
+    await hidePage(page, false);
+    await ready(page);
+    expect(await ids(page)).toEqual(['c0', 'c0']);
+    expect((await camState(page)).live).toBe(1);
+  });
+
+  test('SCAN-017 / SPEC-020 AC 50 (390): a permission prompt that hides the page for a moment is asked once', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, openMs: 1000 });
+    await openScan(page);
+    await expect.poll(() => ids(page)).toEqual(['default']);
+    await hidePage(page, true);
+    await hidePage(page, false);
+    await ready(page);
+    expect(await ids(page)).toEqual(['default']);
+    expect((await camState(page)).live).toBe(1);
+  });
+
+  test('SCAN-017, SCAN-070 / SPEC-020 AC 50 (390): permission denied while the prompt hides the page: the error shows and it is not asked again', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, openMs: 600, denyAfterOpenMs: true });
+    await openScan(page);
+    await expect.poll(() => ids(page)).toEqual(['default']);
+    await hidePage(page, true);
+    await page.waitForTimeout(1000);
+    await hidePage(page, false);
+    await expect(screen(page).locator('.error-message')).toHaveText(SCAN_TEXT.denied);
+    await page.waitForTimeout(500);
+    expect(await ids(page)).toEqual(['default']);
+  });
+
+  test('SCAN-017, SCAN-064 / SPEC-020 AC 50 (390): hidden and shown during the import review, or after Close: no camera opens', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
+    await seedList(page);
+    await openScan(page);
+    await ready(page);
+    await screen(page).getByRole('button', { name: 'Add 2 copies' }).click();
+    const review = page.getByRole('dialog', { name: 'Add to your collection' });
+    await expect(review).toBeVisible();
+    await hidePage(page, true);
+    await hidePage(page, false);
+    await page.waitForTimeout(500);
+    expect(await ids(page)).toEqual(['default']);
+    await review.getByRole('button', { name: 'Back' }).click();
+    await ready(page);
+    expect(await ids(page)).toEqual(['default', 'c0']);
+    await page.evaluate(() => sessionStorage.clear());
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    const discard = page.getByRole('button', { name: 'Discard' });
+    if (await discard.isVisible({ timeout: 1000 }).catch(() => false)) await discard.click();
+    await expect(screen(page)).toHaveCount(0);
+    await hidePage(page, true);
+    await hidePage(page, false);
+    await page.waitForTimeout(500);
+    expect(await ids(page)).toHaveLength(2);
+    expect((await camState(page)).live).toBe(0);
+  });
+
+  test('SCAN-102 (d) / SPEC-020 AC 51 (390): labels known before opening: only "camera 0" is opened', async ({ page }) => {
+    await open(page, PHONE, { ...S24, labelsKnown: true });
+    await openScan(page);
+    await ready(page);
+    await page.waitForTimeout(2600);
+    expect(await ids(page)).toEqual(['c0']);
+    expect(await storedId(page)).toBeNull();
+  });
+
+  test('SCAN-102 (d) / SPEC-020 AC 51 (390): labels known and "camera 0" does not open: the browser\'s default, nothing said, no further switch', async ({ page }) => {
+    await open(page, PHONE, { ...S24, labelsKnown: true, broken: ['c0'] });
+    await openScan(page);
+    await ready(page);
+    await page.waitForTimeout(2600);
+    expect(await ids(page)).toEqual(['c0', 'c0', 'default']);
+    await expect(live(page)).not.toContainText("didn't open");
+    await expect(pill(page)).not.toContainText("didn't open");
+  });
+
+  test('SCAN-107 (390): a second pick while the first is being retried wins; the first is not tried again and nothing is said about it', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: [...ANDROID, device('c3', 'camera 3, facing back')], broken: ['c2'] });
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2']); // then it waits 0.3 s
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 3' }).click();
+    await ready(page);
+    await page.waitForTimeout(1500);
+    expect(await ids(page)).toEqual(['default', 'c2', 'c3']);
+    expect(await storedId(page)).toBe('c3');
+    expect((await camState(page)).live).toBe(1);
+    await expect(live(page)).not.toContainText("didn't open");
+  });
+
+  test('SCAN-107, SCAN-080 (390): Close while a camera is being retried ends it: no later open, no camera left on', async ({ page }) => {
+    await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID, broken: ['c2'] });
+    await openScan(page);
+    await ready(page);
+    await choose(page).click();
+    await page.getByRole('menuitemradio', { name: 'Camera 2' }).click();
+    await expect.poll(() => ids(page)).toEqual(['default', 'c2']);
+    await screen(page).getByRole('button', { name: 'Close' }).click();
+    await expect(screen(page)).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(await ids(page)).toEqual(['default', 'c2']);
+    expect((await camState(page)).live).toBe(0);
+    expect(await storedId(page)).toBeNull();
   });
 });

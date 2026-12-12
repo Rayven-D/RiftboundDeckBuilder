@@ -64,7 +64,7 @@
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
     <div class="pill-row">
       @if (ready()) {
-        <p class="pill" aria-hidden="true">{{ status() }}</p>
+        <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ note() || status() }}</p>
       }
     </div>
 

@@ -39,8 +39,11 @@ import {
   focusAt,
   hasFocusControl,
   hasTorch,
-  openCamera,
+  firstChoice,
+  lowestNumbered,
+  openSteady,
   readCameraId,
+  releaseStream,
   rearCameras,
   setTorch,
   setUpTrack,
@@ -146,6 +149,8 @@ const LAYOUT_SETTLE_MS = 1500;
     '[class.expanded]': 'expanded() && !desktop()',
     '(pointerdown)': 'primeAudio()',
     '(document:visibilitychange)': 'onVisibility()',
+    '(window:pagehide)': 'onPageHide()',
+    '(window:pageshow)': 'onPageShow()',
   },
 })
 export class ScanScreen {
@@ -192,6 +197,9 @@ export class ScanScreen {
 
   // ---- scanning
   protected readonly status = signal<string>(SCAN_TEXT.looking);
+  /** SCAN-107: a line shown instead of the status for a while (a picked camera that did not open). */
+  protected readonly note = signal('');
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly notices = injectNotices();
   private removeNotice: MatSnackBarRef<unknown> | null = null;
   /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
@@ -257,6 +265,17 @@ export class ScanScreen {
   private dataGen = 0;
   /** The camera this screen last opened; reopened after the review, Try again or a failed switch. */
   private openId: string | null = null;
+  /** SCAN-102 (c): the open camera is the browser's, not a choice; the switch is made once; cameras that did not open. */
+  private byDefault = false;
+  private focusSwitched = false;
+  private readonly refused = new Set<string | null>();
+  /** SCAN-080: the camera being let go (a torch or focus request may still run); the next one opens after it. */
+  private leaving: MediaStream | null = null;
+  private released: Promise<unknown> = Promise.resolve();
+  /** SCAN-017: the page went (`pagehide`); the camera waits for it to show; the pick that was being opened then. */
+  private pageLeft = false;
+  private resumeOnShow = false;
+  private resumePick: string | null = null;
   private shownKey = 0;
   private flip = false;
   private countdown: ReturnType<typeof setInterval> | undefined;
@@ -320,9 +339,13 @@ export class ScanScreen {
     if (this.cardData() !== 'ready') void this.startData();
   }
 
-  /** Opens and plays a camera: `pick` is the one just chosen in the menu (SCAN-107), else as `openBest` decides. */
-  private async startCamera(pick: string | null = null): Promise<void> {
-    const gen = ++this.cameraGen;
+  /**
+   * Opens and plays a camera: `pick` is the one just chosen in the menu (SCAN-107), `auto` the one SCAN-102 (c) tries,
+   * else as `openBest` decides. The last camera is let go first: never two at once.
+   */
+  private async startCamera(pick: string | null = null, auto: string | null = null): Promise<void> {
+    this.stopCamera();
+    const gen = this.cameraGen;
     this.camera.set('pending');
     this.waitingLong.set(false);
     clearTimeout(this.waitTimer);
@@ -336,28 +359,30 @@ export class ScanScreen {
     const media = globalThis.navigator?.mediaDevices;
     try {
       if (!media?.getUserMedia) throw Object.assign(new Error('no camera API'), { name: 'NotFoundError' });
-      const live = () => gen === this.cameraGen && !this.destroyed && !this.reviewing();
-      const stream = await this.openBest(media, pick, live);
-      if (!stream) return;
-      this.stream = stream;
+      const current = () => gen === this.cameraGen && !this.destroyed && !this.reviewing();
+      // SCAN-017: a camera that arrives while the page is hidden is stopped, and opened again when it shows. A hidden
+      // page does not cancel the request itself (a permission prompt may hide the page), so it is never asked twice.
+      const live = () => current() && !this.away();
+      await this.released;
+      const stream = live() ? await this.openBest(media, pick, auto, live) : null;
+      if (!stream) {
+        if (current() && this.camera() === 'pending') this.waitForPage(pick, auto);
+        return;
+      }
       const track = stream.getVideoTracks()[0] ?? null;
       track?.addEventListener('ended', () => this.onTrackEnded(gen));
-      const video = this.video().nativeElement;
-      video.muted = true;
-      video.srcObject = stream;
-      await video.play().catch(() => undefined);
-      await whenPlaying(video);
+      await whenPlaying(this.video().nativeElement);
       if (gen !== this.cameraGen || this.destroyed) return;
       clearTimeout(this.waitTimer);
       this.waitingLong.set(false);
       this.loop?.resetTracking();
       // H-1265: the capabilities are read once the video plays, and looked for a little longer without holding `ready`.
       this.focusCap.set(hasFocusControl(capsOf(track)));
-      if (track) void this.followCaps(gen, track);
+      if (track) void this.followCaps(gen, track).then(() => this.seekFocus(gen, track));
       this.camera.set('ready');
     } catch (e) {
       if (gen !== this.cameraGen || this.destroyed) return;
-      clearTimeout(this.waitTimer);
+      this.stopCamera();
       this.waitingLong.set(false);
       this.camera.set({ error: cameraErrorKind(e) });
     }
@@ -368,47 +393,111 @@ export class ScanScreen {
    * open is passed over (a remembered one is dropped, silently). With none of them, the default: the browser's rear
    * camera (SCAN-011), switched once to a better one (SCAN-102, SCAN-013). Null when the view moved on meanwhile.
    */
-  private async openBest(media: MediaDevices, pick: string | null, live: () => boolean): Promise<MediaStream | null> {
-    const keep = (stream: MediaStream) => (live() ? stream : (stopStream(stream), null));
+  private async openBest(media: MediaDevices, pick: string | null, auto: string | null, live: () => boolean): Promise<MediaStream | null> {
+    const before = this.openId;
     const stored = readCameraId(localStore());
-    let stream: MediaStream | null = null;
-    for (const id of new Set([pick, this.openId, stored])) {
-      if (!id || stream) continue;
+    if (pick || !before) this.byDefault = false;
+    const ids = [...new Set([pick, auto, before, stored])].filter((id) => id !== null);
+    for (let i = 0; i <= ids.length; i++) {
+      if (i === ids.length && !auto && !this.focusSwitched) {
+        // SCAN-102 (d): with the labels known already, the right camera first, so only one is opened.
+        const first = firstChoice(await videoInputs(media), this.refused);
+        if (first) ids.push(first.deviceId);
+        this.focusSwitched = !!first;
+      }
+      const id = ids[i];
+      if (!id) break;
       try {
-        stream = await openCamera(media, id);
-        if (id === pick && live()) writeCameraId(localStore(), id);
+        const stream = await openSteady(media, id, live);
+        if (!stream) return null;
+        this.play(stream);
+        this.openId = deviceIdOf(stream.getVideoTracks()[0] ?? null, []) ?? id;
+        this.cameraId.set(this.openId);
+        if (id === pick) writeCameraId(localStore(), id);
+        else if (pick) this.sayNotOpened(pick, id === before);
+        // The menu's list is not waited for: the camera is known.
+        void videoInputs(media).then((cams) => live() && this.inputs.set(cams));
+        return stream;
       } catch (e) {
-        if (!live()) return null;
+        if (this.destroyed) return null;
+        this.refused.add(id);
         // No permission is no fault of this camera: the choice stays, and the error shows (SCAN-070).
         if (id !== pick && cameraErrorKind(e) === 'denied') throw e;
+        if (!live()) return null;
         if (id === stored) writeCameraId(localStore(), null);
       }
-      if (!live()) return stream && keep(stream);
     }
-    const automatic = !stream;
-    stream ??= await openCamera(media);
-    if (!live()) return keep(stream);
+    let stream = await openSteady(media, null, live);
+    if (!stream) return null;
+    this.play(stream); // it starts while the list is read
     const cams = await videoInputs(media);
-    const better = automatic ? bestRearCamera(stream.getVideoTracks()[0]?.label ?? '', rearCameras(cams)) : null;
-    const next = better && live() ? await openCamera(media, better.deviceId).catch(() => null) : null;
-    if (next) {
+    const better = bestRearCamera(stream.getVideoTracks()[0]?.label ?? '', rearCameras(cams));
+    if (!live()) return null;
+    if (better) {
+      // The first one is stopped before the better one opens: some phones do not open two at once.
+      const was = deviceIdOf(stream.getVideoTracks()[0] ?? null, cams);
       stopStream(stream);
-      stream = next;
+      this.stream = null;
+      stream = (await openSteady(media, better.deviceId, live).catch(() => null)) ?? (await openSteady(media, was, live));
+      if (!stream) return null;
+      this.play(stream);
     }
-    if (!live()) return keep(stream);
+    this.byDefault = !pick;
     this.openId = deviceIdOf(stream.getVideoTracks()[0] ?? null, cams);
     this.inputs.set(cams);
     this.cameraId.set(this.openId);
+    if (pick) this.sayNotOpened(pick, false);
     return stream;
+  }
+
+  /**
+   * SCAN-102 (c): the browser's own pick turned out to have no autofocus (an S24+ opens such a one first): the
+   * lowest-numbered other rear camera is tried, once and silently; `openBest` returns to this one if it does not open.
+   * Waits for a menu, a sheet or a just-added card to go.
+   */
+  private async seekFocus(gen: number, track: MediaStreamTrack): Promise<void> {
+    const due = () => gen === this.cameraGen && !this.destroyed && this.byDefault && !this.focusSwitched && !this.focusCap();
+    if (!due() || /front/i.test(track.label)) return;
+    const other = lowestNumbered(this.inputs(), new Set([...this.refused, this.openId]));
+    if (!other) return;
+    while (this.isHidden() || this.locked()) {
+      await new Promise((r) => setTimeout(r, SCAN_TUNING.capsStepMs));
+      if (!due()) return;
+    }
+    this.focusSwitched = true;
+    this.decider.warmUp();
+    void this.startCamera(null, other.deviceId);
+  }
+
+  /** The stream becomes the open one (so stopping the camera stops it) and starts to play. */
+  private play(stream: MediaStream): void {
+    this.stream = stream;
+    const video = this.video().nativeElement;
+    video.muted = true;
+    video.srcObject = stream;
+    void video.play().catch(() => undefined);
+  }
+
+  /** SCAN-107: a picked camera that did not open is said, on the status line and in the live region (`begin`). */
+  private sayNotOpened(pick: string, still: boolean): void {
+    const name = (id: string | null) => this.cameras().find((c) => c.id === id)?.name;
+    const now = name(this.openId);
+    const picked = name(pick);
+    if (now && picked) this.note.set(SCAN_TEXT.cameraFailedTo(picked, now, still));
   }
 
   /** SCAN-107: another camera from the menu: the list stays, everything about the camera starts again. */
   protected chooseCamera(id: string): void {
     // The one already open: nothing to restart, it is only remembered.
-    if (id === this.openId && this.camera() === 'ready') return writeCameraId(localStore(), id);
+    if (id === this.openId && this.camera() === 'ready') {
+      this.byDefault = false;
+      return writeCameraId(localStore(), id);
+    }
     this.stopCamera();
     this.decider.warmUp();
     this.clearLockView();
+    this.note.set('');
+    this.refused.delete(id);
     void this.startCamera(id);
   }
 
@@ -511,7 +600,9 @@ export class ScanScreen {
     );
     this.decider.start();
     this.status.set(SCAN_TEXT.looking);
-    this.announce(SCAN_TEXT.ready);
+    this.announce(this.note() || SCAN_TEXT.ready);
+    clearTimeout(this.noteTimer);
+    this.noteTimer = setTimeout(() => this.note.set(''), SCAN_TUNING.noteMs);
     this.loop.start();
   }
 
@@ -528,8 +619,54 @@ export class ScanScreen {
     return !!globalThis.document?.hidden || this.covered > 0 || this.reviewing();
   }
 
+  private away(): boolean {
+    return this.pageLeft || !!globalThis.document?.hidden;
+  }
+
+  /** SCAN-017, SCAN-080: a hidden page holds no camera (another tab or app could not open it); shown again, it restarts. */
   protected onVisibility(): void {
-    // SCAN-017: the loop sleeps while hidden and resumes by itself; the camera stays on.
+    if (this.away()) this.letCameraGo();
+    else this.onShow();
+  }
+
+  /** The page goes, or is kept by the browser for Back: no time to wait for a request or the torch. */
+  protected onPageHide(): void {
+    this.pageLeft = true;
+    const open = [this.stream, this.leaving];
+    this.letCameraGo();
+    for (const s of open) stopStream(s);
+  }
+
+  protected onPageShow(): void {
+    this.pageLeft = false;
+    if (!this.away()) this.onShow();
+  }
+
+  /** Nothing to do in the review or on an error (no camera is on); a request still open ends in `startCamera`. */
+  private letCameraGo(): void {
+    if (!this.stream) return;
+    this.stopCamera();
+    this.waitForPage();
+  }
+
+  /** The list, an open picker and the settings stay; only the camera's warm-up runs again. */
+  private waitForPage(pick: string | null = null, auto: string | null = null): void {
+    clearTimeout(this.waitTimer);
+    this.waitingLong.set(false);
+    this.resumeOnShow = true;
+    this.resumePick = this.refused.has(pick) ? null : pick;
+    if (auto || !this.openId) this.focusSwitched = false; // the switch was cut short, so it may still be made
+    this.decider.warmUp();
+    this.clearLockView();
+    this.soundAfterCheck = null;
+    this.note.set('');
+    this.camera.set('pending');
+  }
+
+  private onShow(): void {
+    if (!this.resumeOnShow) return;
+    this.resumeOnShow = false;
+    if (!this.reviewing() && this.camera() === 'pending') void this.startCamera(this.resumePick);
   }
 
   // ---------------------------------------------------------------- scanning (SCAN-014, SCAN-030, SCAN-040 to SCAN-043)
@@ -577,6 +714,7 @@ export class ScanScreen {
     }
     this.shown.set({ key: ++this.shownKey, p, count });
     this.locked.set(true);
+    this.note.set('');
     this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
     this.startCountdown();
   }
@@ -841,8 +979,12 @@ export class ScanScreen {
   private stopCamera(): void {
     this.cameraGen++;
     clearTimeout(this.waitTimer);
-    stopStream(this.stream);
+    const stream = this.stream;
     this.stream = null;
+    if (stream) {
+      this.leaving = stream;
+      this.released = Promise.all([this.released, releaseStream(stream, this.torchWanted || this.torchBusy || this.torchOn())]);
+    }
     this.torchOn.set(false);
     this.torchCap.set(false);
     this.torchWanted = false;
@@ -859,6 +1001,7 @@ export class ScanScreen {
     this.stopCamera();
     clearInterval(this.countdown);
     clearTimeout(this.ringTimer);
+    clearTimeout(this.noteTimer);
     for (const w of this.workers ?? []) void w.terminate();
     this.workers = null;
     this.chime.close();

@@ -163,6 +163,11 @@
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+
+  &.note {
+    white-space: normal; // long camera names
+    text-align: center;
+  }
 }
 
 // The free band; the guide follows the size rule: height = min(55 % of the view, the band minus 2 x space-3).

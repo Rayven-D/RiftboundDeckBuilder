@@ -18,8 +18,12 @@ import {
   focusAt,
   hasFocusControl,
   hasTorch,
+  firstChoice,
+  lowestNumbered,
   openCamera,
+  openSteady,
   readCameraId,
+  releaseStream,
   rearCameras,
   setTorch,
   setUpTrack,
@@ -503,9 +507,11 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect([cameraRank('Back Triple Camera'), cameraRank('Back Dual Wide Camera'), cameraRank('Back Camera'), cameraRank('Back Telephoto Camera'), cameraRank('')]).toEqual([3, 2, 1, 0, -1]);
   });
 
-  it('AC 33 / SCAN-104 focus control means a focusMode capability', () => {
+  it('AC 33, AC 47 / SCAN-104 focus control means single-shot or continuous focus', () => {
     expect(hasFocusControl({ focusMode: ['continuous'] })).toBe(true);
     expect(hasFocusControl({})).toBe(false);
+    expect(hasFocusControl({ focusMode: ['manual', 'single-shot'] })).toBe(true);
+    expect(hasFocusControl({ focusMode: ['manual'] })).toBe(false); // an S24+ rear camera (H-1266)
     expect(hasFocusControl({ focusMode: [] })).toBe(false);
   });
 
@@ -760,5 +766,110 @@ describe('SPEC-020 0.2.9 choose the camera (SCAN-105 to SCAN-107; H-1266)', () =
     const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
     expect(readCameraId(blocked)).toBeNull();
     expect(() => writeCameraId(blocked, 'd2')).not.toThrow();
+  });
+});
+
+describe('SPEC-020 SCAN-107 a camera that is busy at first (H-1266)', () => {
+  const err = (name: string) => Object.assign(new Error(name), { name });
+  const media = (...outs: (string | MediaStream)[]) => {
+    const asked: MediaStreamConstraints[] = [];
+    return {
+      asked,
+      getUserMedia: async (c: MediaStreamConstraints) => {
+        const out = outs[asked.length];
+        asked.push(c);
+        if (typeof out === 'string') throw err(out);
+        return out;
+      },
+    };
+  };
+  const stream = () => ({ getTracks: () => [{ stop: vi.fn() }] }) as unknown as MediaStream;
+  const waited: number[] = [];
+  const pause = async (ms: number) => void waited.push(ms);
+  beforeEach(() => void (waited.length = 0));
+
+  it.each(['NotReadableError', 'AbortError'])('AC 49 / SCAN-107 %s is tried again once, after 300 ms and with no size', async (name) => {
+    const s = stream();
+    const m = media(name, s);
+    expect(await openSteady(m, 'c2', () => true, pause)).toBe(s);
+    expect(waited).toEqual([300]);
+    expect(m.asked).toEqual([cameraConstraints('c2'), { audio: false, video: { deviceId: { exact: 'c2' } } }]);
+  });
+
+  it('SCAN-107 the tries are bounded: the second failure rejects', async () => {
+    const m = media('NotReadableError', 'NotReadableError', stream());
+    await expect(openSteady(m, 'c2', () => true, pause)).rejects.toMatchObject({ name: 'NotReadableError' });
+    expect(m.asked).toHaveLength(2);
+  });
+
+  it.each(['NotAllowedError', 'SecurityError', 'OverconstrainedError', 'NotFoundError'])('AC 49 / SCAN-070, SCAN-107 %s is never tried again', async (name) => {
+    const m = media(name);
+    await expect(openSteady(m, 'c2', () => true, pause)).rejects.toMatchObject({ name });
+    expect(m.asked).toHaveLength(1);
+    expect(waited).toEqual([]);
+  });
+
+  it('SCAN-107 a view that moved on ends the tries; a camera that opens too late is stopped', async () => {
+    let live = true;
+    const busy = media('NotReadableError', stream());
+    expect(await openSteady(busy, 'c2', () => live, async () => void (live = false))).toBeNull();
+    expect(busy.asked).toHaveLength(1);
+    live = true;
+    const stop = vi.fn();
+    const late = { getUserMedia: async () => ((live = false), { getTracks: () => [{ stop }] } as unknown as MediaStream) };
+    expect(await openSteady(late, 'c2', () => live, pause)).toBeNull();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SPEC-020 SCAN-102 (c), SCAN-080 (H-1266)', () => {
+  const cam = (deviceId: string, label: string) => ({ deviceId, label });
+
+  it('AC 48 / SCAN-102 (c) the lowest-numbered other rear camera, by number; none without an Android-style label', () => {
+    const cams = [cam('c10', 'camera 10, facing back'), cam('c2', 'camera 2, facing back'), cam('f', 'camera 1, facing front'), cam('c0', 'camera2 0, facing back')];
+    expect(lowestNumbered(cams, new Set())?.deviceId).toBe('c0');
+    expect(lowestNumbered(cams, new Set(['c0']))?.deviceId).toBe('c2');
+    expect(lowestNumbered(cams, new Set(['c0', 'c2', 'c10']))).toBeNull();
+    expect(lowestNumbered([cam('a', 'Back Camera'), cam('b', '')], new Set())).toBeNull();
+  });
+
+  it('AC 51 / SCAN-102 (d) the first camera to open when labels are known', () => {
+    const none = new Set<string | null>();
+    const s24 = [cam('c2', 'camera 2, facing back'), cam('c1', 'camera 1, facing front'), cam('c0', 'camera 0, facing back')];
+    expect(firstChoice(s24, none)?.deviceId).toBe('c0');
+    expect(firstChoice(s24, new Set(['c0']))?.deviceId).toBe('c2');
+    expect(firstChoice([cam('b', 'Back Camera'), cam('u', 'Back Ultra Wide Camera'), cam('t', 'Back Triple Camera')], none)?.deviceId).toBe('t');
+    expect(firstChoice([cam('u', 'Back Ultra Wide Camera'), cam('t', 'Back Telephoto Camera')], none)).toBeNull();
+    expect(firstChoice([cam('b', 'Back Camera'), cam('f', 'Front Camera')], none)).toBeNull(); // one rear camera: the default
+    expect(firstChoice([cam('', ''), cam('', '')], none)).toBeNull(); // no permission yet
+  });
+
+  const track = (answer: () => Promise<void>) => {
+    const log: string[] = [];
+    const t = {
+      readyState: 'live',
+      getCapabilities: () => ({ focusMode: ['continuous'], torch: true }),
+      applyConstraints: (c: { advanced: unknown[] }) => (log.push(JSON.stringify(c.advanced[0])), answer()),
+      stop: () => void log.push('stop'),
+    } as unknown as MediaStreamTrack;
+    return { t, log, stream: { getTracks: () => [t] } as unknown as MediaStream };
+  };
+
+  it('SCAN-080 an idle, dark camera stops at once', () => {
+    const a = track(async () => undefined);
+    void releaseStream(a.stream, false);
+    expect(a.log).toEqual(['stop']);
+  });
+
+  it('SCAN-080 a camera that never answers is stopped all the same, and is asked nothing afterwards', async () => {
+    const a = track(() => new Promise(() => undefined));
+    void setUpTrack(a.t);
+    await releaseStream(a.stream, true);
+    expect(a.log.at(-1)).toBe('stop');
+    expect(a.log).toContain('{"torch":false}');
+    const sent = a.log.length;
+    await focusAt(a.t, 0.5, 0.5);
+    expect(await setTorch(a.t, true)).toBe('refused');
+    expect(a.log).toHaveLength(sent);
   });
 });

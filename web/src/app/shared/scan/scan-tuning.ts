@@ -15,6 +15,12 @@ export const SCAN_TUNING = {
   cardAspect: 63 / 88,
   /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
   camera: { width: 3840, height: 2160 },
+  /** SCAN-107 (H-1266): the waits before a camera that did not start is tried again (one retry). */
+  cameraRetryMs: [300],
+  /** SCAN-080: how long a stop waits for a running request, and for the torch to go off. */
+  releaseWaitMs: 300,
+  /** SCAN-107: how long the status line says that a picked camera did not open. */
+  noteMs: 6000,
   /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
   capsWaitMs: 2000,
   capsStepMs: 200,

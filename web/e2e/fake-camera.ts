@@ -32,6 +32,20 @@ export interface FakeCamState {
   capsOf: Record<string, Record<string, unknown>>;
   /** Device ids that reject with NotReadableError when asked for by id (SCAN-107). */
   broken: string[];
+  /** A camera opened less than this long after the last one stopped rejects with NotReadableError (Android, SCAN-107). */
+  releaseMs: number;
+  /** The labels are readable before anything opened, as after an earlier permission (SCAN-102 (d)). */
+  labelsKnown: boolean;
+  /** How long an open, and an `applyConstraints` call, take. */
+  openMs: number;
+  /** The prompt is answered with No once `openMs` is over. */
+  denyAfterOpenMs: boolean;
+  applyMs: number;
+  /** The most cameras on at once; requests sent to a stopped camera; cameras stopped in the middle of a request, or lit. */
+  maxLive: number;
+  lateApplies: number;
+  stoppedBusy: number;
+  stoppedLit: number;
   /** The capabilities are empty until this long after they are first read (SCAN-019, H-1265). */
   capsLateMs: number;
   /**
@@ -49,7 +63,7 @@ export interface FakeCamState {
 }
 
 /** Installs the fake before the app loads (call before `page.goto`). */
-export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'capsLateMs' | 'torch' | 'card'>> = {}): Promise<void> {
+export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'releaseMs' | 'openMs' | 'denyAfterOpenMs' | 'labelsKnown' | 'applyMs' | 'capsLateMs' | 'torch' | 'card'>> = {}): Promise<void> {
   await page.addInitScript((init) => {
     const W = 1920;
     const H = 1080;
@@ -62,6 +76,15 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       caps: { focusMode: ['continuous', 'single-shot'], zoom: { min: 1, max: 5, step: 0.1 } },
       capsOf: {},
       broken: [],
+      releaseMs: 0,
+      labelsKnown: false,
+      openMs: 0,
+      denyAfterOpenMs: false,
+      applyMs: 0,
+      maxLive: 0,
+      lateApplies: 0,
+      stoppedBusy: 0,
+      stoppedLit: 0,
       capsLateMs: 0,
       torch: 'works',
       constraints: [],
@@ -149,13 +172,17 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
     draw();
 
     const media = navigator.mediaDevices;
+    let lastStop = -Infinity;
     media.getUserMedia = async (constraints?: MediaStreamConstraints) => {
       (cam.constraints as unknown[]).push(JSON.parse(JSON.stringify(constraints ?? {})));
       if (cam.hang) return new Promise<MediaStream>(() => undefined);
       if (cam.fail) throw new DOMException('fake', cam.fail as string);
       const deviceId = (constraints?.video as { deviceId?: { exact?: string } } | undefined)?.deviceId?.exact;
+      if (performance.now() - lastStop < (cam.releaseMs as number)) throw new DOMException('fake', 'NotReadableError');
       if (deviceId && (cam.broken as string[]).includes(deviceId)) throw new DOMException('fake', 'NotReadableError');
       if (deviceId && !(cam.devices as { deviceId: string }[]).some((d) => d.deviceId === deviceId)) throw new DOMException('fake', 'OverconstrainedError');
+      if (cam.openMs) await new Promise((r) => setTimeout(r, cam.openMs as number));
+      if (cam.denyAfterOpenMs) throw new DOMException('fake', 'NotAllowedError');
       const stream = canvas.captureStream(20);
       const track = stream.getVideoTracks()[0];
       const label = deviceId ? (cam.devices as { deviceId: string; label: string }[]).find((d) => d.deviceId === deviceId)?.label ?? 'Back Camera' : (cam.label as string);
@@ -174,9 +201,17 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       const hasTorch = !!caps?.['torch'];
       if (hasTorch && cam.torch !== 'silent') settings['torch'] = false;
       track.getSettings = () => ({ ...settings }) as MediaTrackSettings;
+      let ended = false;
+      let busy = 0;
       track.applyConstraints = async (c?: MediaTrackConstraints) => {
+        if (ended) (cam.lateApplies as number)++;
         (cam.applied as unknown[]).push(JSON.parse(JSON.stringify(c ?? {})));
         for (const set of [c ?? {}, ...((c?.advanced as object[] | undefined) ?? [])]) if ('zoom' in set) settings['zoom'] = (set as { zoom: unknown }).zoom;
+        if (cam.applyMs) {
+          busy++;
+          await new Promise((r) => setTimeout(r, cam.applyMs as number));
+          busy--;
+        }
         // Each call replaces the earlier constraints: a request that leaves the torch out turns it off.
         const sets = (c?.advanced ?? []) as { torch?: boolean; focusMode?: string }[];
         if (cam.torch === 'no-pair' && sets.some((set) => 'torch' in set && 'focusMode' in set)) throw new DOMException('fake', 'OverconstrainedError');
@@ -185,14 +220,23 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       };
       const stop = track.stop.bind(track);
       track.stop = () => {
+        if (ended) return;
+        ended = true;
+        lastStop = performance.now();
+        if (busy) (cam.stoppedBusy as number)++;
+        if (settings['torch']) (cam.stoppedLit as number)++;
         (cam.stopped as number)++;
         (cam.live as number)--;
         stop();
       };
       (cam.live as number)++;
+      cam.labelsKnown = true;
+      cam.maxLive = Math.max(cam.maxLive as number, cam.live as number);
       return stream;
     };
-    media.enumerateDevices = async () => cam.devices as unknown as MediaDeviceInfo[];
+    // Before permission a browser lists cameras without names or ids.
+    media.enumerateDevices = async () =>
+      (cam.labelsKnown ? cam.devices : (cam.devices as object[]).map((d) => ({ ...d, deviceId: '', label: '' }))) as unknown as MediaDeviceInfo[];
     navigator.vibrate = ((ms: number) => {
       (cam.vibrate as number[]).push(ms);
       return true;

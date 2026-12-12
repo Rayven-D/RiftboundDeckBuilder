@@ -15,6 +15,8 @@ export const SCAN_TEXT = {
   chime: 'Chime',
   /** SCAN-105. */
   chooseCamera: 'Choose camera',
+  /** SCAN-107 (RJ 2026-12-11): the camera picked in the menu did not open; `now` is the one that did. */
+  cameraFailedTo: (picked: string, now: string, still: boolean) => `${picked} didn't open. ${still ? 'Still using' : 'Using'} ${now}.`,
   /** SCAN-018: the spinner's accessible name. */
   loading: 'Loading',
   /** SCAN-012 (and SCAN-090's hint for a player who can't aim a camera is the tray's button below). */

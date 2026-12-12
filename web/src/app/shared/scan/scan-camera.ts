@@ -26,14 +26,43 @@ export function cameraErrorKind(e: unknown): CameraError {
 }
 
 /** SCAN-011, SCAN-032, SCAN-103: the rear camera, no audio, up to 3840 x 2160; never a zoom key. */
-export function cameraConstraints(deviceId: string | null): MediaStreamConstraints {
-  const size = { width: { ideal: SCAN_TUNING.camera.width }, height: { ideal: SCAN_TUNING.camera.height } };
+export function cameraConstraints(deviceId: string | null, sized = true): MediaStreamConstraints {
+  const size = sized ? { width: { ideal: SCAN_TUNING.camera.width }, height: { ideal: SCAN_TUNING.camera.height } } : {};
   return { audio: false, video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: 'environment', ...size } };
 }
 
 /** Opens the camera (SCAN-011). */
-export function openCamera(media: Pick<MediaDevices, 'getUserMedia'>, deviceId: string | null = null): Promise<MediaStream> {
-  return media.getUserMedia(cameraConstraints(deviceId));
+export function openCamera(media: Pick<MediaDevices, 'getUserMedia'>, deviceId: string | null = null, sized = true): Promise<MediaStream> {
+  return media.getUserMedia(cameraConstraints(deviceId, sized));
+}
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * SCAN-107: opens a camera that may still be busy, as Android can be while it lets go of the one just stopped: a "not
+ * readable" or aborted start is tried again after each of `cameraRetryMs`, the last time without asking for a size.
+ * Anything else (a denial, a camera that is gone) rejects at once. Null when the view moved on (`live`) meanwhile.
+ */
+export async function openSteady(
+  media: Pick<MediaDevices, 'getUserMedia'>,
+  deviceId: string | null,
+  live: () => boolean,
+  pause: (ms: number) => Promise<void> = wait,
+): Promise<MediaStream | null> {
+  const waits = SCAN_TUNING.cameraRetryMs;
+  for (let i = 0; live(); i++) {
+    try {
+      const stream = await openCamera(media, deviceId, i < waits.length);
+      if (live()) return stream;
+      stopStream(stream);
+    } catch (e) {
+      const name = (e as { name?: unknown } | null)?.name;
+      // A denial is told even when the view moved on, so the caller does not ask again by itself.
+      if (cameraErrorKind(e) === 'denied' || (live() && (i >= waits.length || (name !== 'NotReadableError' && name !== 'AbortError')))) throw e;
+      if (live()) await pause(waits[i]);
+    }
+  }
+  return null;
 }
 
 const ULTRA = /ultra|0[.,]5|wide[\s-]?angle/i;
@@ -88,9 +117,28 @@ export function rearCameras(cams: readonly CameraInput[], openId: string | null 
   return back.length ? back : cams;
 }
 
+const ANDROID = /^camera2? (\d+), facing back$/i;
+
+/** SCAN-102 (c): the lowest-numbered rear camera with an Android-style label, leaving out `not`. */
+export function lowestNumbered(cams: readonly CameraInput[], not: ReadonlySet<string | null>): CameraInput | null {
+  const number = (c: CameraInput) => Number(ANDROID.exec(c.label.trim())?.[1] ?? NaN);
+  return cams.filter((c) => c.deviceId && !not.has(c.deviceId) && number(c) >= 0).sort((a, b) => number(a) - number(b))[0] ?? null;
+}
+
+/**
+ * SCAN-102 (d): the labels are readable before anything opened (permission was given earlier), so the camera SCAN-102
+ * would end at is opened first: the lowest Android number, else the best label. Null: nothing to choose between.
+ */
+export function firstChoice(cams: readonly CameraInput[], not: ReadonlySet<string | null>): CameraInput | null {
+  const back = cams.filter((c) => c.deviceId && BACK.test(c.label));
+  if (back.length < 2) return null;
+  const usable = back.filter((c) => !not.has(c.deviceId) && cameraRank(c.label) > 0);
+  return lowestNumbered(usable, not) ?? usable.reduce<CameraInput | null>((a, c) => (a && cameraRank(a.label) >= cameraRank(c.label) ? a : c), null);
+}
+
 /** SCAN-106: "camera 0, facing back" (Android) is "Camera 0"; another label as given; none: its place in the list. */
 export function cameraName(label: string, index: number): string {
-  const android = /^camera2? (\d+), facing back$/i.exec(label.trim());
+  const android = ANDROID.exec(label.trim());
   return android ? `Camera ${android[1]}` : label.trim() || `Camera ${index + 1}`;
 }
 
@@ -140,13 +188,25 @@ export function capsOf(track: MediaStreamTrack | null): ExtraCaps {
   }
 }
 
-async function tryApply(track: MediaStreamTrack, c: Record<string, unknown>): Promise<boolean> {
-  try {
-    await track.applyConstraints({ advanced: [c as MediaTrackConstraintSet] });
-    return true;
-  } catch {
-    return false;
-  }
+/** Requests a camera has not answered yet, and cameras being stopped: SCAN-080 never stops one in the middle of a request. */
+const inFlight = new WeakMap<MediaStreamTrack, Promise<unknown>>();
+const ending = new WeakSet<MediaStreamTrack>();
+
+/** False when the camera refused, or is stopping or stopped (a late refocus or torch try asks it nothing). */
+function tryApply(track: MediaStreamTrack, c: Record<string, unknown>): Promise<boolean> {
+  return ending.has(track) || track.readyState === 'ended' ? Promise.resolve(false) : send(track, c);
+}
+
+async function send(track: MediaStreamTrack, c: Record<string, unknown>): Promise<boolean> {
+  const call = (async () => track.applyConstraints({ advanced: [c as MediaTrackConstraintSet] }))().then(
+    () => true,
+    () => false,
+  );
+  const all = Promise.all([inFlight.get(track), call]);
+  inFlight.set(track, all);
+  const ok = await call;
+  if (inFlight.get(track) === all) inFlight.delete(track);
+  return ok;
 }
 
 /** SCAN-019: the camera reports a torch. */
@@ -154,12 +214,10 @@ export function hasTorch(caps: ExtraCaps): boolean {
   return caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true));
 }
 
-/** SCAN-104: the camera reports focus control (a `focusMode` capability). */
+/** SCAN-104: the camera can focus by itself or on a tap; a manual-only one (seen on an S24+, H-1266) cannot. */
 export function hasFocusControl(caps: ExtraCaps): boolean {
-  return Array.isArray(caps.focusMode) && caps.focusMode.length > 0;
+  return Array.isArray(caps.focusMode) && caps.focusMode.some((m) => m === 'continuous' || m === 'single-shot');
 }
-
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * SCAN-013, SCAN-019, SCAN-104 (H-1265): reads the capabilities now and again for a short bounded time, because a
@@ -241,8 +299,25 @@ export async function setTorch(track: MediaStreamTrack, on: boolean): Promise<To
   return result;
 }
 
-/** SCAN-080: every track ended, so the browser's camera indicator goes out (and the torch with it). */
-export function stopStream(stream: MediaStream | null | undefined): void {
+/**
+ * SCAN-080: the camera let go cleanly, so the browser's indicator goes out and the next open finds it free: a request
+ * still running is waited for and a torch that may be lit (`lit`) is turned off first, each for a short bounded time.
+ * With neither, it stops at once.
+ */
+export async function releaseStream(stream: MediaStream | null, lit: boolean): Promise<void> {
+  for (const t of stream?.getTracks() ?? []) {
+    if (ending.has(t)) continue;
+    ending.add(t);
+    const soon = (p: Promise<unknown>) => Promise.race([p, wait(SCAN_TUNING.releaseWaitMs)]);
+    const busy = inFlight.get(t);
+    if (busy) await soon(busy);
+    if (lit && t.readyState !== 'ended' && hasTorch(capsOf(t))) await soon(send(t, { torch: false }));
+    stopStream({ getTracks: () => [t] });
+  }
+}
+
+/** Every track ended now, whatever it was doing. */
+export function stopStream(stream: Pick<MediaStream, 'getTracks'> | null | undefined): void {
   for (const t of stream?.getTracks() ?? []) {
     try {
       t.stop();
