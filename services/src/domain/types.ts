@@ -159,6 +159,7 @@ export interface IngestionReport {
   removedPrintings: string[];
   newProperties: string[];
   unmappedTypes: { printingId: string; typeIds: string[] }[];
+  sourceOverrides: { printingId: string; field: 'cardTypeIds' | 'domainIds'; riot: string[]; used: string[] }[]; // CARD-065
   fieldConflicts: { cardKey: string; field: string; printingIds: string[] }[];
   collectorCollisions: { setCode: string; collectorKey: string; cardKeys: string[] }[];
   publicCodeMismatches: string[];
