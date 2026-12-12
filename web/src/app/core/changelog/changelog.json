@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.0.5",
+    "date": "2026-12-12",
+    "title": "Scan your cards",
+    "bullets": [
+      "Scan cards with your camera from the Add menu. Each one joins a list you can check before adding.",
+      "Scanning several copies of the same card? Tap Add another.",
+      "Choose which camera to use, and turn on its light if it has one.",
+      "Pictures are read on your device and never sent or stored. The privacy notice now covers the camera.",
+      "Radiance cards now show the right type and domains."
+    ]
+  },
+  {
     "version": "0.0.4",
     "date": "2026-12-10",
     "title": "Friends, trades and real cards",

@@ -7,12 +7,11 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; SCAN-084 (H-1229): the 0.8 camera text waits for its release date. */
+/** SYNC-174 (b, c): "Effective" stays; SCAN-084 (H-1229): "Last updated" is the 2026-12-12 release date of the camera text. */
 const EFFECTIVE = 'Effective 2026-11-25';
-const SCAN_MARKER = '[set on release: date dev → main ships camera scan]';
-const UPDATED = `Last updated ${SCAN_MARKER}`;
+const UPDATED = 'Last updated 2026-12-12';
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships camera scan\]/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-12/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -47,11 +46,12 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / SCAN-084 (H-1229) the page keeps "Effective 2026-11-25"; "Last updated" shows the camera-scan release marker as written (the release step dates it)', async () => {
+  it('SYNC-174 (b, c) / AC 66 / SCAN-084 (H-1229) the page keeps "Effective 2026-11-25" and shows "Last updated 2026-12-12" with no release marker left', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('2026-11-25')).toHaveLength(2); // effective date
-    expect(text(el).split('[set on release')).toHaveLength(2); // only the last-updated marker
+    expect(text(el).split('2026-12-12')).toHaveLength(2); // last-updated date
+    expect(text(el)).not.toContain('[set on release');
   });
 
   it('SPEC-020 AC 28 / SCAN-084 (H-1229) the page carries Privacy Notice 0.9 word for word: the "no pictures" bullet, "Your camera" after "What we do not collect", the session-storage, chime and chosen-camera (SCAN-107, H-1266) sentences, and the "Who receives it" sentence', async () => {
