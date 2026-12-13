@@ -32,6 +32,10 @@ Option **A**. RJ decided (his words only): "A: email + password".
 
 *Default, proposed* (not RJ's): every item under "Common to A and B" above, as specified in [[Accounts and Sync]] section Q (SYNC-176…SYNC-183, Open question 33). No Cloud Function, no rules change.
 
+## Amendment 2026-12-13 (H-1314)
+RJ decided (his words only, chat, 2026-12-13): "Also sign in will default to user/pass, but have an option to send an email sign in link"; "Can people who have already signed into the app create a password on first sign on with this now to bring them to the new auth. We'll still support email sign on too, but require a password"; "Let's also be secure on sending the password as well right".
+*Default, proposed*: how it is built, in [[Accounts and Sync]] SYNC-184 to SYNC-186 (an `accounts:lookup` check after email-link sign-ins and restored sessions, a required Set a password dialog before the username prompt, Sign out as the only other way out, a reset-email fallback for older sessions, the password sent only to Firebase Auth over HTTPS).
+
 ## Consequences
 - B adds a Cloud Function and one production console/IAM step; A adds none; C changes the privacy notice (no email) and drops reset.
 - The privacy notice gains a line on passwords (stored hashed by Google Firebase; we never see them) for A and B.

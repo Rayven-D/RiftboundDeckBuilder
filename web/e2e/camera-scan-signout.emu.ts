@@ -21,8 +21,8 @@ async function signIn(page: Page, email: string): Promise<void> {
       (c) => c.email === email,
     );
   const had = (await codesFor()).length;
-  await dialog.getByRole('textbox').fill(email);
-  await dialog.getByRole('button', { name: 'Send link' }).click();
+  await dialog.getByRole('textbox', { name: 'Email address' }).fill(email);
+  await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click(); // SPEC-010 v0.37: the password layout's link button
   let link: string | undefined;
   await expect
     .poll(async () => {
@@ -38,6 +38,13 @@ async function signIn(page: Page, email: string): Promise<void> {
     if (v) back.searchParams.set(k, v);
   }
   await page.goto(back.toString());
+  // SPEC-010 v0.38 (SYNC-185): an account without a password sets one first; a later sign-in is not asked.
+  const setPw = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Set a password' }) });
+  if (await setPw.waitFor({ timeout: 8_000 }).then(() => true, () => false)) {
+    await setPw.getByLabel('New password', { exact: true }).fill(['E2e', 'pass', '1234'].join('-'));
+    await setPw.getByRole('button', { name: 'Save password' }).click();
+    await setPw.waitFor({ state: 'hidden' });
+  }
 }
 
 const scanKeys = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')));

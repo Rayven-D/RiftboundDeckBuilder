@@ -13,10 +13,11 @@ export const environment = {
   /** Written to `users/{uid}.lastClientVersion` (SYNC-012, ≤ 40 characters); see APP_VERSION above. */
   appVersion: typeof APP_VERSION === 'string' ? APP_VERSION : 'web-dev',
   /**
-   * SPEC-010 SYNC-006: sign-in providers shown and allowed, in button order. Only the email link is
-   * enabled in Firebase Auth (RJ, 2026-11-23); add 'google' here once it is enabled in the console.
+   * SPEC-010 SYNC-006: sign-in providers shown and allowed, in button order. v0.37 (SYNC-176, RJ 2026-12-13: "A: email +
+   * password"): email + password and the email link, both Firebase's Email/Password provider (password sign-in must be
+   * on in the console before this ships, H-1312); add 'google' here once it is enabled in the console.
    */
-  authProviders: ['email-link'] as ('email-link' | 'google')[],
+  authProviders: ['password', 'email-link'] as ('password' | 'email-link' | 'google')[],
   /**
    * SPEC-013 TEST-001 / TEST-080 (H-1183): "Load test data" is off for every user in production and preview. Public config,
    * not a secret. Remove, the banner and the generated catalog stay for anyone who still holds test data (TEST-041, TEST-081);

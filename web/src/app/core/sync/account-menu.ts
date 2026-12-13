@@ -40,6 +40,7 @@ import {
   SignOutDialogData,
 } from './sync-dialogs';
 import { AccountTab } from './account-tab';
+import { AUTH_PROVIDERS } from './auth-providers';
 import { SyncService, refocusAfterDialog } from './sync.service';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
@@ -406,6 +407,8 @@ let accountMenuSeq = 0;
 export class AccountMenu {
   protected readonly sync = inject(SyncService);
   private readonly dialog = inject(MatDialog);
+  /** SYNC-181 (v0.37): the Password row shows only when `password` is an enabled provider. */
+  private readonly providers = inject(AUTH_PROVIDERS);
   private readonly snackBar = injectNotices();
   /** The SYNC-096 "Some data couldn't be deleted." notice while it may be on screen (H-133). */
   private deleteFailedNotice: MatSnackBarRef<unknown> | null = null;
@@ -564,6 +567,7 @@ export class AccountMenu {
       editUsername: (opener) => this.editUsername(opener),
       deleteAccount: (opener) => this.openDelete(opener),
     };
+    if (this.providers.includes('password')) data.sendPasswordReset = () => this.sync.sendPasswordResetToMe(); // SYNC-181
     const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     this.infoRef = ref;
     ref.afterClosed().subscribe(() => {

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.78
+version: 1.79
 ---
 # API Contracts
 
@@ -611,6 +611,22 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   (exposed as `SyncService.deletion` and `cancelDeletion()`): Cancel is allowed only while
   `deletingRemovedAny === false`; it clears both fields, notifies "Your account wasn't deleted." and runs a
   normal sync (account check, pull, push).
+- **Email + password (SPEC-010 v0.37, SYNC-176…SYNC-181; H-1311):** `AuthProviderId` adds `'password'`
+  (environment default `['password', 'email-link']`). `AuthService.signInWithPassword(email, password, create)`
+  (Firebase `signInWithEmailAndPassword` / `createUserWithEmailAndPassword`; rejects with the Firebase error) and
+  `AuthService.sendPasswordReset(email)` (`sendPasswordResetEmail`). `SyncEngine.passwordAuth(email, password, create):
+  Promise<uid>` runs only the Firebase step and notifies nothing; `SyncEngine.finishSignIn(uid)` is the shared
+  after-sign-in path ("You're signed in.", sync log, first-sign-in flow) that `signIn()` now also uses;
+  `SyncEngine.sendPasswordReset(email)`. `SignInDialogData.passwordSignIn?` / `sendPasswordReset?` (set by
+  `SyncService.openSignIn` when `password` is enabled; the dialog closes with `'password'` and the service calls
+  `finishSignIn`). `AccountInfoDialogData.sendPasswordReset?` → `SyncService.sendPasswordResetToMe()` (notice on
+  success or failure). Error texts: `PASSWORD_TEXT`, `passwordErrorText(e, create)`, `resetLooksSent(e)`,
+  `PASSWORD_ROW_TEXT`. v0.38 (SYNC-184, SYNC-185): `AuthService.hasPassword(): Promise<boolean | null>` (one Identity
+  Toolkit `accounts:lookup` with the ID token; true when `passwordUpdatedAt` is present; null when unknown) and
+  `AuthService.setPassword(pw): Promise<'ok' | 'needs-recent-sign-in'>` (`updatePassword`); `SyncEngine.hasPassword()`,
+  `setPassword()`; engine dep `onSessionOpened(how)` ('email-link', 'password', 'google', 'restored') before the
+  session's first sync; `SyncService` opens `SetPasswordDialog` (`disableClose`) for 'email-link' and 'restored' when
+  `hasPassword()` is false, and the username prompts wait for it. No Firestore path, rule or callable changes. The password is never stored by the app.
 - **Account menu identity and deletion state (SYNC-003, SYNC-084, SYNC-096, SYNC-100; H-141, H-142):**
   `AuthService.currentEmail(): string | null` (the signed-in user's address as Auth reports it; Firebase
   adapter: `auth.currentUser?.email ?? null`), exposed as `SyncEngine.currentEmail()` (null while signed out
@@ -1944,5 +1960,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   of sure reads counts every code read, a card that has left loses its earlier evidence, SCAN-025 skips candidates that may
   not lock; the H-1276 note on the second read is corrected.
 - v1.78 (2026-12-13, H-1274, H-1284): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.12: the pill after Skip,
+- v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`.
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).

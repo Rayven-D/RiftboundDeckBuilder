@@ -9,6 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AccountMenu } from './account-menu';
 import { SEND_LINK_FAILED, SIGN_IN_INTRO, SignInDialog } from './sync-dialogs';
+import { AUTH_PROVIDERS } from './auth-providers';
 import { SYNC_ADAPTERS, SyncService } from './sync.service';
 import { environment } from '../../../environments/environment';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -37,7 +38,7 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
 
   /** The dialog on its own, with a controllable `sendEmailLink`. */
   async function dialog(
-    providers: readonly ('email-link' | 'google')[],
+    providers: readonly ('password' | 'email-link' | 'google')[],
     sendEmailLink: (email: string) => Promise<void> = async () => undefined,
   ) {
     TestBed.configureTestingModule({
@@ -75,7 +76,8 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
 
   describe('H-104 / AC 49 (a): email link is the only provider', () => {
     it('AC 49 / AC 1 / H-104 opened from the header: intro, the Email address field and one filled Send link, no provider button, focus in the field, no firebase load', async () => {
-      expect(environment.authProviders).toEqual(['email-link']);
+      // v0.37: the default config also has `password` (SYNC-176); this layout is the email-link-only one.
+      expect(environment.authProviders).toContain('email-link');
       let adapterLoads = 0;
       localStorage.clear();
       TestBed.configureTestingModule({
@@ -89,6 +91,7 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
             },
           },
           { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
+          { provide: AUTH_PROVIDERS, useValue: ['email-link'] },
         ],
       });
       const fixture = TestBed.createComponent(AccountMenu);

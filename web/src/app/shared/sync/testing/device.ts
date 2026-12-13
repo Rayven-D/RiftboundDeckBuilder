@@ -53,6 +53,8 @@ export class Device {
   adapterError: unknown = null;
   /** SYNC-154 (H-176): how often the engine asked for the username prompt: a first sign-in that created the account. */
   accountCreated = 0;
+  /** SYNC-184 (v0.38): each onSessionOpened `how`, in order. */
+  sessionsOpened: string[] = [];
   /** SYNC-170 (g) (H-831): each "Choose a new username" prompt the engine asked for, with the released name. */
   readonly releasedPrompts: string[] = [];
   /** SYNC-123: developer warnings the engine logged (instead of the console). */
@@ -92,6 +94,7 @@ export class Device {
       },
       onStatus: (s) => (this.status = s),
       onAccountCreated: () => this.accountCreated++,
+      onSessionOpened: (how) => this.sessionsOpened.push(how), // SYNC-184 (v0.38)
       onUsernameReleased: (old) => this.releasedPrompts.push(old),
       warn: (m) => this.warnings.push(m),
       repairAfterPull: (input) => this.repair?.(input) ?? null,

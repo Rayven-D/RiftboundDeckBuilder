@@ -6,7 +6,7 @@ import { enabledProviders } from '../../shared/sync/sync-types';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-async function dialog(providers: readonly ('email-link' | 'google')[] = ['email-link']) {
+async function dialog(providers: readonly ('password' | 'email-link' | 'google')[] = ['email-link']) {
   TestBed.configureTestingModule({
     imports: [SignInDialog],
     providers: [

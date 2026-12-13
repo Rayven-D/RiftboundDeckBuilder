@@ -275,7 +275,21 @@ export interface AccountInfoDialogData {
    * back to `opener` on Cancel.
    */
   deleteAccount: (opener: HTMLElement) => Promise<void>;
+  /**
+   * SYNC-181 (v0.37): Set a new password, by Firebase's reset email to the signed-in address; resolves when the notice
+   * shows. Absent when `password` is not an enabled provider (then the row is left out).
+   */
+  sendPasswordReset?: () => Promise<void>;
 }
+
+/** SYNC-181 (v0.37) strings, *default, proposed* (Open question 33). */
+export const PASSWORD_ROW_TEXT = {
+  line: "We'll email you a link to set a new password.",
+  button: 'Set a new password',
+  buttonName: 'Set a new password, by email',
+  sent: (email: string) => `We sent a link to ${email} to set a new password.`,
+  failed: "Couldn't send the email. Check your connection, then try again.",
+} as const;
 
 /** SYNC-152 strings. */
 export const ACCOUNT_INFO_TEXT = {
@@ -319,6 +333,25 @@ let accountInfoSeq = 0;
         </div>
         <p class="hint">{{ text.usernameHint }}</p>
       </section>
+      @if (data.sendPasswordReset) {
+        <!-- SYNC-181 (v0.37): the Password row; the same for everyone (the app can't tell whether a password is set). -->
+        <section class="row password-row" [attr.aria-labelledby]="passwordHeadingId">
+          <h3 class="label" [id]="passwordHeadingId">Password</h3>
+          <p class="hint" [id]="passwordLineId">{{ pwText.line }}</p>
+          <button
+            matButton
+            type="button"
+            class="edit set-password"
+            [attr.aria-label]="resetting() ? null : pwText.buttonName"
+            [attr.aria-describedby]="data.online() ? null : offlineId"
+            [disabled]="!data.online() || resetting()"
+            disabledInteractive
+            (click)="resetPassword()"
+          >
+            {{ resetting() ? 'Sending…' : pwText.button }}
+          </button>
+        </section>
+      }
       <hr class="rule" />
       <section class="row">
         @if (data.deletionError(); as err) {
@@ -373,6 +406,21 @@ export class AccountInfoDialog {
   protected readonly usernameHeadingId = `account-info-username-${this.seq}`;
   protected readonly deleteLineId = `account-info-delete-${this.seq}`;
   protected readonly offlineId = `account-info-offline-${this.seq}`;
+  protected readonly passwordHeadingId = `account-info-password-${this.seq}`;
+  protected readonly passwordLineId = `account-info-password-line-${this.seq}`;
+  protected readonly pwText = PASSWORD_ROW_TEXT;
+  protected readonly resetting = signal(false);
+
+  /** SYNC-181: one reset email per press; disabled (but focusable) offline and while it runs. */
+  protected async resetPassword(): Promise<void> {
+    if (!this.data.online() || this.resetting() || !this.data.sendPasswordReset) return;
+    this.resetting.set(true);
+    try {
+      await this.data.sendPasswordReset();
+    } finally {
+      this.resetting.set(false);
+    }
+  }
 
   protected edit(e: Event): void {
     void this.data.editUsername(e.currentTarget as HTMLElement);
