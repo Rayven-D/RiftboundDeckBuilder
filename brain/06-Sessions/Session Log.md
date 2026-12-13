@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-13: Release 2026-12-13 (PR #229, merge 1aa541a)
+- Shipped camera card scan (What's new 0.0.5 "Scan your cards"), the privacy notice's camera text, the Radiance type fix and the scanner fixes of PR #228 (H-1271 to H-1283).
+- After: `origin/dev` still there (03bf420); Actions deploy run 49124452390 success; live `/changelog` shows 0.0.5 December 13, 2026, `/privacy` "Last updated 2026-12-13", no console errors; build `web-prod-1aa541a`; `/scan-reader/**` served with the immutable cache header. No rules or index changes. Not tested: iPhone.
+
 ## 2026-12-12: Shaking card, no wrong card (H-1276, `loop/scan-release-fixes`)
 - SPEC-020 0.2.11 AC 61: while the last card is in view, another card locks only on 2 sure code reads in a row (or code and name); the second read comes from the whole band in another binarisation, since the same crop of the same frame repeated a misread.
 
