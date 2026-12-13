@@ -21,13 +21,17 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
     );
   });
 
-  it('SYNC-115 exempts every deck field (UserDeck fields plus deletedAt, updatedAt, createdAt, schemaVersion) except syncedAt', () => {
+  it('SYNC-115 0.36.3 (H-1282) exempts every deck field (UserDeck fields plus updatedAt, createdAt, schemaVersion) except syncedAt, and keeps one ascending index on deletedAt', () => {
     const userDeckFields = [
       'name', 'format', 'source', 'sourceFormat', 'notes', 'catalogVersion', 'duplicatedFrom', 'importRemovedLines',
       'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt', 'legend', 'champion', 'main', 'sideboard',
       'runes', 'battlefields',
     ];
-    expect([...exempt('decks')].sort()).toEqual([...userDeckFields, 'deletedAt', 'updatedAt', 'createdAt', 'schemaVersion'].sort());
+    expect([...exempt('decks')].sort()).toEqual([...userDeckFields, 'updatedAt', 'createdAt', 'schemaVersion'].sort());
+    // decks.deletedAt keeps exactly one ascending collection index (hotfix c6fd9c7).
+    const deletedAt = file.fieldOverrides.filter((o) => o.collectionGroup === 'decks' && o.fieldPath === 'deletedAt');
+    expect(deletedAt).toHaveLength(1);
+    expect(deletedAt[0].indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION' }]);
   });
 
   it('SYNC-115 SYNC-018 (c) AC 94 (H-712) exempts the deck history and forkedFrom from indexing', () => {

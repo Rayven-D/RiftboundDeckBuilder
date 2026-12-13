@@ -288,8 +288,10 @@ export class ScanLoop {
     const code = await slot.ocr.readCode(slot.canvas, '7', false);
     const snap = snapFor(code.text, o, this.index);
     const hit = !!snap.printing && !snap.partial;
-    // H-1276: another code while the last card is in the box is checked by the next read from the whole band in the
-    // next binarisation, not this same crop again (which repeats a misread of the same frame).
+    // H-1276: another code while the last card is in the box counts as a miss, so the next preferred read is usually
+    // the band. Not always (H-1279): a band read of the held card in between re-learns this crop and the read after it
+    // is this crop again; what keeps a repeated misread from locking is that any code read between breaks the row of
+    // sure reads (`ScanDecider`, SCAN-028).
     if (hit && !this.decider.isOtherCard(snap.printing!)) tr.misses = 0;
     else tr.misses++;
     const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };

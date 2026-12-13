@@ -499,7 +499,7 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
       expect([l?.printing.code, l?.rule]).toEqual(['OGN-247/298', 'exact code']);
     });
 
-    it('two sure reads of another card do not lock while a name read of the last 3 s named the last card and not that one; with its own name read too they do; code and name still lock', () => {
+    it('two sure reads of another card do not lock while a name read of the last 3 s named the last card and not that one; with its own name read too it locks (by code and name, H-1280); code and name still lock', () => {
       const other = codeRead('OGN 247/298', 90);
       const d = held();
       d.noteName(nameRead('Herald of the Arcane'), 4050);
@@ -507,8 +507,7 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
       const e = held();
       e.noteName(nameRead('Herald of the Arcane'), 4050);
       e.noteName(nameRead('Daughter of the Void'), 4060);
-      e.handle(tick(other), 4100);
-      expect(lockOf(e.handle(tick(other), 4200))?.printing.code).toBe('OGN-247/298');
+      expect(lockOf(e.handle(tick(other), 4100))?.printing.code).toBe('OGN-247/298');
       expect(lockOf(held().handle(tick(codeRead('OGN 247/', 30), 'Daughter of the Void'), 4100))?.rule).toBe('code + name');
     });
 
@@ -516,6 +515,111 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
       const d = held();
       for (let t = 4100; t <= 5000; t += 100) d.handle({ soft: true }, t);
       expect(lockOf(d.handle(tick(codeRead('OGN 247/298', 90)), 5100))?.rule).toBe('exact code');
+    });
+  });
+
+  describe('SCAN-028, SCAN-025 / SPEC-020 AC 61 (H-1278, H-1280): a card swapped straight for another', () => {
+    const MISTRESS = codeRead('SFD 203/221', 93);
+    /** `R` locked at 0 and still in view at 4000, with its own code and name read at 4000 (evidence for 3 s). */
+    const held = (r: CodeRead, name: string) => {
+      const d = decider();
+      d.handle(tick(r), 0);
+      d.endPauseIfDue(3500);
+      expect(d.handle(tick(r, name), 4000)).toEqual({ kind: 'idle', status: 'same-card' });
+      return d;
+    };
+
+    it('H-1278: the reads of the new card that make the last card count as left do not lock the last card again by its own code and name from before', () => {
+      const d = held(MISTRESS, 'Battle Mistress');
+      const herald = codeRead('OGN 265/298', 40);
+      expect(d.handle(tick(herald), 4200).kind).toBe('idle');
+      expect(d.handle(tick(herald), 4600).kind).toBe('idle');
+      // The third read over 0.8 s: Battle Mistress has left (SCAN-028 (b)) inside this tick.
+      const l = lockOf(d.handle(tick(herald), 5000));
+      expect(l?.printing.code).not.toBe('SFD-203/221');
+      expect([l?.printing.code, l?.rule]).toEqual(['OGN-265/298', '2 of 3']);
+    });
+
+    it('H-1278: name reads of the new card that make the last card count as left do not lock the last card again by its code and name from before', () => {
+      const d = held(codeRead('OGN 147/298', 90), 'Wildclaw Shaman');
+      const scorcher = () => ({ code: undefined, names: [nameRead('Blazing Scorcher')] });
+      for (const t of [4200, 4600]) expect(d.handle(scorcher(), t)).toEqual({ kind: 'idle', status: 'same-card' });
+      // The third name read over 0.8 s: Wildclaw Shaman has left (SCAN-028 (b)) inside this tick.
+      const res = d.handle(scorcher(), 5100);
+      expect(lockOf(res)).toBeNull();
+      expect(pickerOf(res)?.best.name).toBe('Blazing Scorcher');
+    });
+
+    it('H-1278: a read of a frame taken before the last card left, finishing after it left, does not bring its code and name back', () => {
+      const d = held(MISTRESS, 'Battle Mistress');
+      // Three other cards' unsure codes over 0.8 s (no 2 of 3): Battle Mistress has left at 5000.
+      for (const [t, code] of [[4200, 'OGN 265/298'], [4600, 'OGN 247/298'], [5000, 'OGN 147/298']] as const) {
+        expect(lockOf(d.handle({ code: codeRead(code, 40), codes: [] }, t))).toBeNull();
+      }
+      // Slow reads of a frame from 4500 finish now.
+      d.noteCode(MISTRESS, 5100, 4500);
+      d.noteName(nameRead('Battle Mistress'), 5150, 4500);
+      const res = d.handle({ code: undefined, names: [] }, 5200);
+      expect(lockOf(res)).toBeNull();
+      expect(pickerOf(res)).toBeNull();
+    });
+
+    it('H-1278 / AC 57: the last card shown again after it left locks again from fresh reads (x2), by code and name too', () => {
+      const d = held(MISTRESS, 'Battle Mistress');
+      for (let t = 4100; t <= 5000; t += 100) d.handle({ soft: true }, t);
+      expect(lockOf(d.handle(tick(codeRead('SFD 203/', 30), 'Battle Mistress'), 5100))?.rule).toBe('code + name');
+    });
+
+    it('H-1280 / AC 61: a card swapped in locks by its code and name although the code and name of the last card (from the last 3 s) tie with them', () => {
+      const d = held(codeRead('OGN 001/298', 90), 'Blazing Scorcher');
+      const res = d.handle(tick(codeRead('OGN * 147/298', 74), 'Wildclaw Shaman'), 4100);
+      expect([lockOf(res)?.printing.code, lockOf(res)?.rule]).toEqual(['OGN-147/298', 'code + name']);
+      expect(pickerOf(res)).toBeNull();
+    });
+
+    it('H-1280 / AC 61: a shaking card swapped in, its sure reads with misreads between, locks by code and name with no picker and the last card never again', () => {
+      const d = held(codeRead('OGN 001/298', 90), 'Blazing Scorcher');
+      const shaman = codeRead('OGN * 147/298', 61);
+      const seq: [CodeRead | null, string[]][] = [
+        [shaman, []],
+        [codeRead('DGN 47/298', 59), []],
+        [shaman, []],
+        [codeRead('OGN 14', 30), ['Wildclaw Shaman']],
+      ];
+      let locked: string | undefined;
+      for (const [i, [r, names]] of seq.entries()) {
+        const res = d.handle(tick(r, ...names), 4100 + i * 250);
+        expect(pickerOf(res)).toBeNull();
+        locked ??= lockOf(res)?.printing.code;
+      }
+      expect(locked).toBe('OGN-147/298');
+    });
+  });
+
+  describe('SCAN-028, SCAN-021 / SPEC-020 AC 61 (H-1279): "2 code reads in a row" counts every code read', () => {
+    it('H-1279: a sure read of the last card (noted only, not the read the tick decides on) between two sure misreads of another card breaks the row: no lock', () => {
+      const d = decider();
+      const R = codeRead('OGN 265/298', 94);
+      d.handle(tick(R), 0);
+      d.endPauseIfDue(3500);
+      expect(d.handle(tick(R), 7000)).toEqual({ kind: 'idle', status: 'same-card' });
+      expect(d.handle(tick(codeRead('OGN 200/298', 81)), 7266).kind).toBe('idle');
+      d.noteCode(R, 7285);
+      const res = d.handle(tick(codeRead('OGN 200/298', 83)), 7345);
+      expect(lockOf(res)).toBeNull();
+      // Two sure reads with nothing between still lock (the swap case).
+      expect(lockOf(d.handle(tick(codeRead('OGN 200/298', 83)), 7400))?.printing.code).toBe('OGN-200/298');
+    });
+
+    it('H-1279: an unsure code read noted between two sure reads of another card breaks the row too', () => {
+      const d = decider();
+      const R = codeRead('OGN 265/298', 94);
+      d.handle(tick(R), 0);
+      d.endPauseIfDue(3500);
+      d.handle(tick(R), 7000);
+      d.handle(tick(codeRead('OGN 200/298', 81)), 7266);
+      d.noteCode(codeRead('OGN 265/298', 20), 7285);
+      expect(lockOf(d.handle(tick(codeRead('OGN 200/298', 83)), 7345))).toBeNull();
     });
   });
 

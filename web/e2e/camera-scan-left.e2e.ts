@@ -166,6 +166,29 @@ test('SCAN-028, SCAN-021 / SPEC-020 AC 61 (390): a shaking card swapped straight
   await expect.poll(async () => (await list(page)).sort(), { timeout: 10_000 }).toEqual([`${a.row} x2`, `${b.row} x1`].sort());
 });
 
+/** H-1278, H-1280: back-to-back swaps (A, B, A, B, A with no gap), the card still and shaking, the list closed and open. */
+for (const [shake, open] of [
+  [0, false],
+  [0.01, true],
+] as const) {
+  test(`SCAN-028, SCAN-025 / SPEC-020 AC 61 (390, ${shake ? 'shaking' : 'still'}, the list ${open ? 'open' : 'closed'}) H-1278, H-1280: cards swapped back to back each lock once, with no picker, and the card taken away never counts again`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await openScan(page, PHONE, { open, cam: { shake } });
+    const [a, b] = [SHAKEN[0], SHAKEN[1]];
+    const counts: Record<string, number> = {};
+    for (const c of [a, b, a, b, a]) {
+      counts[c.row] = (counts[c.row] ?? 0) + 1;
+      const want = Object.entries(counts).map(([r, n]) => `${r} x${n}`).sort();
+      await showCard(page, c.card);
+      await expect.poll(async () => (await list(page)).sort(), { timeout: 15_000 }).toEqual(want);
+      await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
+      // The card held on: neither it nor the one taken away is counted again.
+      await page.waitForTimeout(2500);
+      expect((await list(page)).sort()).toEqual(want);
+    }
+  });
+}
+
 test('SCAN-028, SCAN-053 / SPEC-020 AC 59 (390): a skipped name-only card left in view is not asked about again for 30 s, with no sound and no "Add another"; taken away and shown again, it is', async ({ page }) => {
   test.setTimeout(150_000);
   const jinx = { code: null, name: ['Jinx', 'DEMOLITIONIST'] };

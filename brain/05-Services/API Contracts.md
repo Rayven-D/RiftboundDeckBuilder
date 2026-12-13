@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.76
+version: 1.77
 ---
 # API Contracts
 
@@ -1645,8 +1645,16 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   name check read.
   H-1276 (0.2.11): while the last card is in view, another card locks by SCAN-021 only on 2 sure code reads in a row and
   not when a name read of the last 3 s named the last card and not it (SCAN-025 code + name still locks); `ScanLoop` does
-  not track or remember a crop that read another card then, so the second read is from the whole band in another
-  binarisation.
+  not re-learn its tracked crop or band binarisation from a read of another card then. (Corrected in v1.77, H-1279: the
+  tight crop only gets a miss, so the next preferred read is usually the band, but a band read of the held card re-learns
+  the crop and the read after it can be the same tight crop again; what guards the lock is the row rule below.)
+  H-1278 to H-1280 (0.2.11, v1.77): "2 code reads in a row" counts **every** code read `noteCode` sees, in the order they
+  finish (`ScanDecider.sureRow`), not only the read a tick decides on: any code read between two sure reads of another card
+  (of the last card, unsure, or of nothing) breaks the row. When the last card counts as having left (its code, or its
+  name too), its own code candidates and name matches are dropped from the SCAN-025 evidence, and so are those of later
+  reads of frames taken before that moment (`CodeEvidence.frame`, `NameEvidence.frame`): it locks again only from reads
+  made once it is shown again. `agreement()` passes over candidates that may not lock (the last card while it is in view,
+  its name while that is held), so they never hide the card swapped in.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1925,3 +1933,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   has left the box, the guide box watched for any move, a skipped card kept quiet, focus kept over a camera restart.
 - v1.76 (2026-12-12, H-1276): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.11: another card locks on 2 sure
   reads in a row while the last card is in view.
+- v1.77 (2026-12-13, H-1278 to H-1280): no endpoint or shape change. "Camera card scan" still pins SPEC-020 0.2.11: the row
+  of sure reads counts every code read, a card that has left loses its earlier evidence, SCAN-025 skips candidates that may
+  not lock; the H-1276 note on the second read is corrected.
