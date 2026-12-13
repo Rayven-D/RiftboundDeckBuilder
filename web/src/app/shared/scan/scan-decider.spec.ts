@@ -247,12 +247,12 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     const d = decider();
     const p = lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 0))!.printing;
     d.endPauseIfDue(10_000);
-    d.handle(tick(null), 10_100); // the card was taken away
+    for (const t of [9000, 9400, 9900]) d.handle(tick(null), t); // the card was taken away
     d.addedByHand(p, 10_200);
     expect(d.phase).toBe('scanning');
     for (let t = 10_300; t < 14_000; t += 300) expect(d.handle(tick(codeRead('OGN • 030a/298', 90)), t)).toEqual({ kind: 'idle', status: 'same-card' });
-    d.handle(tick(null), 14_100);
-    expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 14_400))?.printing).toBe(p);
+    for (const t of [14_100, 14_500, 14_900]) d.handle(tick(null), t);
+    expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 15_200))?.printing).toBe(p);
   });
 
   it('AC 52 / SCAN-028 after "Add another" a different card still locks on its first read', () => {
@@ -286,34 +286,34 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(lockOf(d.handle(tick(r), 4700))?.printing.code).toBe('OGN-247/298');
   });
 
-  it('SCAN-028 a read of no code (or another code) since the lock lets the same card count again', () => {
+  it('SCAN-028 three reads in a row over 0.8 s of no code (or another code) since the lock, in the pause too, let the same card count again', () => {
     const d = decider();
     const r = codeRead('OGN 247/298', 90);
     d.handle(tick(r), 0);
-    d.handle(tick(null), 1000); // during the pause: the card left
+    for (const t of [1000, 1400, 1800]) d.handle(tick(null), t); // during the pause: the card left
     d.endPauseIfDue(3500);
     expect(lockOf(d.handle(tick(r), 3600))?.printing.code).toBe('OGN-247/298');
   });
 
-  it('SCAN-028 (H-1229) while the guide resizes (the tray opened) a missing code or soft frames are not the card leaving; another card still is', () => {
+  it('AC 58 / SCAN-028 (H-1272) for 1.5 s after the guide box moved a missing code or soft frames are not the card leaving; another card still is', () => {
     const d = decider();
     const r = codeRead('OGN 247/298', 90);
     d.handle(tick(r), 0);
-    d.holdGaps(1500);
-    d.handle(tick(null), 1000);
-    for (let t = 1000; t < 1500; t += 100) d.handle({ soft: true }, t);
+    d.guideMoved(100);
+    for (let t = 100; t < 800; t += 100) d.handle(tick(null), t);
+    for (let t = 800; t < 1600; t += 100) d.handle({ soft: true }, t);
     d.endPauseIfDue(3500);
     expect(d.handle(tick(r), 3600)).toEqual({ kind: 'idle', status: 'same-card' });
     // After the hold, a real gap counts again.
-    d.handle(tick(null), 3700);
-    expect(lockOf(d.handle(tick(r), 3800))?.printing.code).toBe('OGN-247/298');
+    for (const t of [3700, 4100, 4500]) d.handle(tick(null), t);
+    expect(lockOf(d.handle(tick(r), 4600))?.printing.code).toBe('OGN-247/298');
   });
 
   it('SCAN-028 (H-1229) during the hold another full code is still a different card', () => {
     const d = decider();
     d.handle(tick(codeRead('OGN 247/298', 90)), 0);
     d.endPauseIfDue(3500);
-    d.holdGaps(5000);
+    d.guideMoved(3500);
     expect(lockOf(d.handle(tick(codeRead('OGN 265/298', 90)), 3600))?.printing.code).toBe('OGN-265/298');
   });
 
@@ -380,6 +380,129 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 5000)).toEqual({ kind: 'idle', status: 'waiting' });
     d.start();
     expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 99)), 6000))?.printing.code).toBe('OGN-030a/298');
+  });
+
+  describe('SCAN-028 / SPEC-020 AC 57 (H-1271): when the last card has left', () => {
+    const R = codeRead('OGN 247/298', 90);
+    /** Daughter of the Void locked at 0, the pause over, still in view at 4000. */
+    const held = () => {
+      const d = decider();
+      d.handle(tick(R), 0);
+      d.endPauseIfDue(3500);
+      expect(d.handle(tick(R), 4000)).toEqual({ kind: 'idle', status: 'same-card' });
+      return d;
+    };
+    const wrong = codeRead('OGN 147/298', 0);
+
+    it('single odd reads (no code, a wrong code at confidence 0) between good ones for 60 s add nothing', () => {
+      const d = held();
+      for (let t = 4100, i = 0; t <= 64_000; t += 100, i++) {
+        const read = i % 4 === 0 ? null : i % 4 === 2 ? wrong : R;
+        expect(d.handle(tick(read), t).kind).toBe('idle');
+      }
+    });
+
+    it('a wrong code twice in 3 reads locks nothing, and two odd reads far apart in time are not three', () => {
+      const d = held();
+      for (const [i, read] of [wrong, R, wrong, wrong, R, wrong, null, R].entries()) expect(d.handle(tick(read), 4100 + i * 900).kind).toBe('idle');
+    });
+
+    it('three odd reads within 0.8 s are not the card leaving; over 0.8 s they are', () => {
+      const d = held();
+      for (const t of [4100, 4300, 4500, 4899]) d.handle(tick(null), t);
+      expect(d.handle(tick(R), 4950)).toEqual({ kind: 'idle', status: 'same-card' });
+      for (const t of [5000, 5400, 5800]) d.handle(tick(null), t);
+      expect(lockOf(d.handle(tick(R), 5900))?.printing.code).toBe('OGN-247/298');
+    });
+
+    it('a name read of the last card in that time keeps it in the box; one of a frame before it does not', () => {
+      const d = held();
+      for (const t of [4100, 4500]) d.handle(tick(null), t);
+      d.noteName(nameRead('Daughter of the Void'), 4600, 4550);
+      d.handle(tick(null), 4900);
+      expect(d.handle(tick(R), 5000)).toEqual({ kind: 'idle', status: 'same-card' });
+      for (const t of [5100, 5500]) d.handle(tick(null), t);
+      d.noteName(nameRead('Daughter of the Void'), 5600, 5050);
+      d.handle(tick(null), 5900);
+      expect(lockOf(d.handle(tick(R), 6000))?.printing.code).toBe('OGN-247/298');
+    });
+
+    it('SCAN-022 another card read unsurely locks once the last one has left, not before; a sure one at once', () => {
+      const d = held();
+      const unsure = codeRead('OGN 265/298', 20);
+      for (const t of [4100, 4300, 4500, 4700]) expect(d.handle(tick(unsure), t)).toEqual({ kind: 'idle', status: 'reading' });
+      const l = lockOf(d.handle(tick(unsure), 4900));
+      expect([l?.printing.code, l?.rule]).toEqual(['OGN-265/298', '2 of 3']);
+      expect(lockOf(held().handle(tick(codeRead('OGN 265/298', 90)), 4100))?.rule).toBe('exact code');
+    });
+
+    it('SCAN-026 one odd name read of another card opens no picker; a swapped-in card with a code and a name locks, and is not asked about by name first', () => {
+      const d = held();
+      expect(d.handle(tick(null, 'Herald of the Arcane'), 4100).kind).toBe('idle');
+      expect(d.handle(tick(R), 4200)).toEqual({ kind: 'idle', status: 'same-card' });
+      const e = held();
+      expect(e.handle(tick(null, 'Herald of the Arcane'), 4100).kind).toBe('idle');
+      expect(lockOf(e.handle(tick(codeRead('OGN 265/298', 20)), 4300))?.rule).toBe('code + name');
+    });
+
+    it('SCAN-023 a misread part of a code opens no picker while the last card is in view', () => {
+      const d = held();
+      for (let t = 4200; t < 12_000; t += 300) expect(d.handle(tick(t % 900 ? codeRead('SFD 203/2', 50) : R), t).kind).toBe('idle');
+    });
+
+    it('a layout change starts the count again: reads before it do not count', () => {
+      const d = held();
+      for (const t of [4100, 4500]) d.handle(tick(null), t);
+      d.guideMoved(4600);
+      for (const t of [5000, 5900, 6050]) d.handle(tick(null), t);
+      expect(d.handle(tick(R), 6150)).toEqual({ kind: 'idle', status: 'same-card' });
+    });
+  });
+
+  describe('SCAN-028, SCAN-053 / SPEC-020 AC 59 (H-1273): a skipped card stays quiet until it has left', () => {
+    const JINX = 'Jinx\nDEMOLITIONIST';
+    const skipped = () => {
+      const d = decider();
+      d.handle(tick(null), 0);
+      d.chosen(pickerOf(d.handle(tick(null, JINX), 1300))!, null, 2000);
+      d.endPauseIfDue(5500);
+      return d;
+    };
+
+    it('a name-only card: no picker for 30 s of no code and its name, nor is it added by any of its printings', () => {
+      const d = skipped();
+      for (let t = 5600; t < 36_000; t += 200) expect(d.handle(t % 600 ? tick(null) : tick(null, JINX), t).kind).toBe('idle');
+      for (const c of ['OGN 030/298', 'OGN 030a/298']) expect(d.handle(tick(codeRead(c, 95)), 36_100)).toEqual({ kind: 'idle', status: 'same-card' });
+    });
+
+    it('taken away and shown again it is asked about; another card found by name is asked about once 3 reads over 0.8 s named it', () => {
+      const d = skipped();
+      for (let t = 6000; t <= 7000; t += 200) d.handle({ soft: true }, t);
+      d.handle(tick(null), 7100);
+      expect(pickerOf(d.handle(tick(null, JINX), 8400))?.best.name).toBe('Jinx, Demolitionist');
+      const e = skipped();
+      for (const t of [6000, 6400, 6700]) expect(e.handle(tick(null, 'Herald of the Arcane'), t).kind).toBe('idle');
+      expect(pickerOf(e.handle(tick(null, 'Herald of the Arcane'), 6800))?.best.name).toBe('Herald of the Arcane');
+    });
+
+    it('three reads over 0.8 s of another card let it be asked about again; missing codes alone do not', () => {
+      const d = skipped();
+      for (let t = 6000; t <= 9000; t += 300) d.handle(tick(null), t);
+      expect(pickerOf(d.handle(tick(null, JINX), 9100))).toBeNull();
+      for (const t of [13_000, 13_400, 13_800]) d.handle(tick(codeRead('OGN 247/298', 20)), t); // it locks: it is the last card now
+      d.endPauseIfDue(17_500);
+      for (let t = 18_000; t < 21_000; t += 300) d.handle(tick(null), t);
+      expect(pickerOf(d.handle(tick(null, JINX), 21_100))?.mode).toBe('name');
+    });
+
+    it('the guess skipped after a name check: neither it nor the card its name looked like is asked about', () => {
+      const d = decider();
+      d.handle(tick(farRead()), 0);
+      const l = lockOf(d.handle(tick(farRead()), 100))!;
+      d.chosen(d.checkName(l, nameRead('Herald of the Arcane'))!, null, 1000);
+      d.endPauseIfDue(4500);
+      for (let t = 4600; t < 15_000; t += 200) expect(d.handle(t % 600 ? tick(farRead()) : tick(null, 'Herald of the Arcane'), t).kind).toBe('idle');
+    });
   });
 
   it('SCAN-031 the orientation that last locked is read first', () => {

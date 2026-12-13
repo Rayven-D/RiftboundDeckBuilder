@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-12: Scanner release blockers (H-1271 to H-1273, `loop/scan-release-fixes`)
+- A card left in the box counts once, a removed card stays out while in view, a skipped card stays quiet, focus survives a camera restart, the empty phone tray says its line once (SPEC-020 0.2.10, ACs 57 to 60).
+- Cause beyond the spec: after a layout change the reader could remember a misread and repeat it for seconds, so even "3 reads over 0.8 s" fired. An unsure other code is no longer remembered while the last card is in view.
+- Chose (*default, proposed*): a missing code alone does not let the last card's name ask or add again; after Skip on a name-only card, none of its printings is added until it has left; another card's name or partial code opens the picker only once the last card has left.
+- Swap to another card: sure codes as fast as before (about 0.12 s), unsure ones about 1 s (was 0.2 s), the price of the 0.8 s rule.
+
 ## 2026-12-12: Release prep (`loop/release-2026-12-12`)
 - What's new 0.0.5 "Scan your cards" added and dated 2026-12-12.
 - Privacy notice "Last updated" dated 2026-12-12; release-state tests moved to the dated state.

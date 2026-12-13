@@ -103,6 +103,8 @@ export class ScanLoop {
   private readonly planner = new JobPlanner();
   /** Goes up when running reads no longer count (`dropReads`). */
   private epoch = 0;
+  /** SCAN-028 (H-1272): the guide box the reads are made in, to see it move. */
+  private guide: Rect | null = null;
   /** SCAN-032: where the code was last found, per orientation (guide-box fractions). */
   private tracked: Partial<Record<Orientation, Tracked>> = {};
   /** The binarisation that last found the code in each band (forgotten on a miss). */
@@ -150,6 +152,21 @@ export class ScanLoop {
     this.bandBin = {};
   }
 
+  /**
+   * SCAN-028 (H-1272): the guide box changed size or place in the picture, whatever moved it (the tray, a row, a line,
+   * the window): reads made before do not count, and for a moment nothing counts as the card leaving.
+   */
+  private watchGuide(g: Rect): void {
+    const was = this.guide;
+    const slack = g.h * SCAN_TUNING.guideSlack;
+    if (was && Math.max(Math.abs(g.x - was.x), Math.abs(g.y - was.y), Math.abs(g.w - was.w), Math.abs(g.h - was.h)) <= slack) return;
+    this.guide = g;
+    if (!was) return;
+    this.dropReads();
+    this.resetTracking();
+    this.decider.guideMoved(this.now());
+  }
+
   private async run(): Promise<void> {
     const video = this.host.video;
     while (this.running) {
@@ -164,6 +181,7 @@ export class ScanLoop {
         await sleep(100);
         continue;
       }
+      this.watchGuide(g);
       try {
         if (!(await this.tick(g))) await sleep(15);
       } catch {
@@ -210,6 +228,8 @@ export class ScanLoop {
       jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
       attempts,
     );
+    const after = this.host.guide();
+    if (after) this.watchGuide(after);
     // A sheet or a menu opened over the view while this read ran: it does not count (SCAN-050, SCAN-106).
     if (!this.running || this.host.hidden() || epoch !== this.epoch) return true;
     const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
@@ -245,7 +265,10 @@ export class ScanLoop {
     const snap = snapFor(code.text, o, this.index);
     let confidence: number | null = code.confidence;
     const hit = !!snap.printing && !snap.partial;
-    if (hit) {
+    // H-1271: an unsure other code while the last card is still in the box is most likely a misread of that card: it is
+    // not remembered, or the next reads would look in the same wrong way and never find the right code again.
+    const misread = hit && this.decider.isOtherCard(snap.printing!) && (confidence ?? 0) < SCAN_TUNING.minCodeConfidence;
+    if (hit && !misread) {
       this.bandBin[o] = bin;
       confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
     } else if (this.bandBin[o] === bin) delete this.bandBin[o]; // another card: try them in turn again

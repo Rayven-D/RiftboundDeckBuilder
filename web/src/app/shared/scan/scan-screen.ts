@@ -136,9 +136,6 @@ const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
 /** H-1255 #16: how long Remove's Undo stays (as the collection's Undo notices). */
 const REMOVE_UNDO_MS = 10_000;
 
-/** SCAN-028: how long after the tray opens or closes a missing code is not the card leaving (*default, proposed*). */
-const LAYOUT_SETTLE_MS = 1500;
-
 @Component({
   selector: 'app-scan-screen',
   imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt],
@@ -258,6 +255,8 @@ export class ScanScreen {
   protected readonly addedAgain = signal<number | null>(null);
   private addedAgainTimer: ReturnType<typeof setTimeout> | undefined;
   private sameCardAt = -Infinity;
+  /** SCAN-092: the button that had focus when a camera restart took it away. */
+  private focusWanted: '.torch' | '.try-again' | null = null;
   /** The button, while the same-card message shows (it stays through "Added, now ×n", so a double tap adds two). */
   protected readonly another = computed(() => {
     const p = this.last();
@@ -346,6 +345,12 @@ export class ScanScreen {
         { injector: this.injector },
       );
     });
+    // SCAN-092 (H-1273): Torch and Try again go while the camera restarts; their focus waits on the title and returns.
+    effect(() => {
+      this.torchCap();
+      this.error();
+      untracked(() => this.keepFocus());
+    });
     // SCAN-018: scanning starts at once when all three parts are ready.
     effect(() => {
       if (this.ready()) untracked(() => this.begin());
@@ -355,6 +360,29 @@ export class ScanScreen {
       this.teardown();
     });
     afterNextRender(() => this.warmUp());
+  }
+
+  /** Runs before the view changes: which of the two buttons had focus; then after it, where the focus belongs. */
+  private keepFocus(): void {
+    const had = (['.torch', '.try-again'] as const).find((s) => this.host.querySelector(s)?.matches(':focus'));
+    if (had) this.focusWanted = had;
+    const wanted = this.focusWanted;
+    if (!wanted) return;
+    afterNextRender(
+      () => {
+        const title = this.host.querySelector<HTMLElement>('#scan-title');
+        const button = this.host.querySelector<HTMLElement>(wanted);
+        const at = document.activeElement;
+        // The user (or a sheet) moved the focus meanwhile: it stays there.
+        if (at && at !== document.body && at !== title && at !== button && !(wanted === '.try-again' && at.matches('.error-message'))) this.focusWanted = null;
+        else if (!button) title?.focus();
+        else {
+          button.focus();
+          this.focusWanted = null;
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   // ---------------------------------------------------------------- warm-up (SCAN-018)
@@ -823,8 +851,8 @@ export class ScanScreen {
     if (this.destroyed) return;
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
-    // The guess was taken off again: there is no card to add another of.
-    if (request.mode === 'confirm' && !choice) this.last.set(null);
+    // Skip: the card in view is not on the list, so there is none to add another of.
+    if (!choice) this.last.set(null);
     this.decider.chosen(request, choice, performance.now());
     if (out.shown) this.signalAdded(out.shown, out.signal);
     else this.startCountdown();
@@ -894,8 +922,6 @@ export class ScanScreen {
 
   protected toggleList(): void {
     this.expanded.update((v) => !v);
-    // SCAN-028: the guide resizes with the tray; the card in view is not counted again for that (*default, proposed*).
-    this.decider.holdGaps(performance.now() + LAYOUT_SETTLE_MS);
   }
 
   protected more(row: Row): void {

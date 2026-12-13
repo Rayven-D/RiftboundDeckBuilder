@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.74
+version: 1.75
 ---
 # API Contracts
 
@@ -1601,7 +1601,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2.9 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (SPEC-020 0.2.10 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1636,6 +1636,13 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
 - **Add another (SCAN-028, H-1268):** `ScanDecider.addedByHand(p, now)` and `ScanLoop.dropReads()`: a press counts as the
   card in view, and reads started before it are dropped. `restoreLine(list, line, index)`: Undo brings back only that row.
+- **When the last card has left (SCAN-028, H-1271 to H-1273):** `ScanDecider` keeps the last card (locked, chosen, or
+  skipped in the picker) until 0.8 s of soft frames, or 3 code reads in a row over 0.8 s without its code and no name read
+  of it (`goneReads`, `goneMs`). Its name alone, or a partial code with its name, brings it back only after soft frames or
+  3 such reads of another card; until it has left, another card's name or partial code opens no picker. `ScanLoop` compares the guide box (in stream pixels) before and after every read; a move
+  over 1 % of its height (`guideSlack`) calls `ScanDecider.guideMoved(now)`: reads made before are dropped and nothing
+  counts as leaving for 1.5 s (`layoutSettleMs`). Replaces `holdGaps(until)`. `PickerRequest.otherName?`: the other card a
+  name check read.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1910,3 +1917,5 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.74 (2026-12-12, H-1265 to H-1268): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.9 (SCAN-001…107): late
   camera capabilities and torch results, the chosen camera in `device-scan-camera`, letting the camera go, "Add another",
   and Undo bringing back only its row.
+- v1.75 (2026-12-12, H-1271 to H-1273): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.10: when the last card
+  has left the box, the guide box watched for any move, a skipped card kept quiet, focus kept over a camera restart.

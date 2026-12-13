@@ -224,7 +224,10 @@
         </ul>
       } @else {
         <div class="empty">
-          <p class="empty-text">{{ totalsText() }}</p>
+          <!-- SCAN-060: on a phone the tray's button above says it already. -->
+          @if (desktop()) {
+            <p class="empty-text">{{ totalsText() }}</p>
+          }
           <button matButton type="button" class="cant-use" (click)="searchInstead()">{{ words.cantUseCamera }}</button>
         </div>
       }
