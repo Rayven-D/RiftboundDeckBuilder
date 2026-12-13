@@ -877,3 +877,16 @@ describe('SPEC-020 SCAN-102 (c), SCAN-080 (H-1266)', () => {
     expect(a.log).toHaveLength(sent);
   });
 });
+
+describe('SPEC-020 0.2.12 words (SCAN-053, SCAN-091, SCAN-097, SCAN-101)', () => {
+  it('AC 62 / SCAN-053 the pill after Skip is "Skipped. Show the next card.", not the same-card message', () => {
+    expect(SCAN_TEXT.skipped).toBe('Skipped. Show the next card.');
+    expect(SCAN_TEXT.skipped).not.toBe(SCAN_TEXT.sameCard);
+  });
+  it('AC 63 / SCAN-091 Undo of a Remove says "Put back <name>, <code>. Now <n>."', () => {
+    expect(SCAN_TEXT.putBackAnnounce('Jinx, Demolitionist', 'OGN-030a/298', 2)).toBe('Put back Jinx, Demolitionist, OGN-030a/298. Now 2.');
+  });
+  it('AC 65 / SCAN-097 the hint of a phone held sideways is "Turn your phone upright to scan."', () => {
+    expect(SCAN_TEXT.hintSideways).toBe('Turn your phone upright to scan.');
+  });
+});

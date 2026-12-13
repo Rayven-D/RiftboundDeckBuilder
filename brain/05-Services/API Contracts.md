@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.77
+version: 1.78
 ---
 # API Contracts
 
@@ -1655,6 +1655,13 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   reads of frames taken before that moment (`CodeEvidence.frame`, `NameEvidence.frame`): it locks again only from reads
   made once it is shown again. `agreement()` passes over candidates that may not lock (the last card while it is in view,
   its name while that is held), so they never hide the card swapped in.
+  H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
+  ("Skipped. Show the next card.") in place of `sameCard`, with no Add another (SCAN-053); Undo of a Remove announces
+  `putBackAnnounce(name, code, count)` (SCAN-091); an error that is there when the screen opens takes focus (the dialog's
+  `autoFocus` is `app-scan-screen .error-message, #scan-title`, SCAN-092); `(orientation: landscape) and (max-height: 499.98px)`
+  swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
+  H-1284: with Add another showing, the pill keeps the width of the same-card words (`data-sizer`), so the button does not
+  move when the words become "Added, now ×2". `ScanDecider` is unchanged.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1936,3 +1943,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.77 (2026-12-13, H-1278 to H-1280): no endpoint or shape change. "Camera card scan" still pins SPEC-020 0.2.11: the row
   of sure reads counts every code read, a card that has left loses its earlier evidence, SCAN-025 skips candidates that may
   not lock; the H-1276 note on the second read is corrected.
+- v1.78 (2026-12-13, H-1274, H-1284): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.12: the pill after Skip,
+  Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
+  section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
