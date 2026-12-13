@@ -1,0 +1,252 @@
+// SPEC-020 SCAN-060 to SCAN-064, SCAN-094 (split from scan-screen.scss for its size budget; same component, applied after it).
+// ---------------------------------------------------------------- the tray (phones) and the panel (desktop)
+.tray {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: 40dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border-dialog);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+
+  > * {
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+}
+
+:host(.desktop) .tray {
+  max-height: none;
+  padding-bottom: 0;
+  border-top: 0;
+  border-left: 1px solid var(--color-border-dialog);
+  border-radius: 0;
+  box-shadow: none;
+
+  > * {
+    max-width: none;
+  }
+}
+
+.tray-row {
+  padding: var(--space-2) var(--space-4);
+}
+
+.toggle {
+  gap: var(--space-1);
+  min-height: 48px;
+  padding: 0 var(--space-1);
+  font-size: 15px;
+  font-weight: 600;
+
+  .chevron {
+    flex: none;
+    transform: rotate(180deg);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  &[aria-expanded='true'] .chevron {
+    transform: none;
+  }
+}
+
+.toggle-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.add,
+.start-over {
+  flex: none;
+  min-height: 48px;
+}
+
+.kept {
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.kept-text {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.panel-head {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.panel-totals {
+  margin: var(--space-1) 0 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.panel-foot {
+  margin-top: auto;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+
+  .add {
+    width: 100%;
+  }
+}
+
+.rows-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 64px;
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--color-border);
+  transition: background-color var(--dur-med) var(--ease-out);
+
+  &.row--fresh {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+.row-change {
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) 0;
+}
+
+.row-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.row-code {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  // SCAN-096 (b): the code and the variant label are never cut; a long label wraps (the name shortens first).
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+// SCAN-096 (b): at 320 wide the row gives its text the room (smaller art and gaps; the buttons keep 44 px).
+@media (max-width: 22.5rem) {
+  .row {
+    gap: 2px;
+    padding: 0 var(--space-2);
+  }
+  .row-art {
+    width: 32px;
+  }
+  .row-art--wide {
+    width: 44px;
+  }
+  .row-change {
+    gap: var(--space-1);
+  }
+  .count {
+    width: 24px;
+  }
+}
+
+// H-1255 #9: the desktop panel has room for two lines; names and codes wrap there instead of cutting off.
+:host(.desktop) :is(.row-name, .row-code) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.step {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 22px;
+
+  &[aria-disabled='true'] {
+    opacity: 0.38;
+    cursor: default;
+  }
+
+  &:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+}
+
+.count {
+  flex: none;
+  width: 28px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.empty-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.cant-use {
+  min-height: 48px;
+}
+
+:is(.toggle, .row-change, .step):focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+// SCAN-094 / Brief §2, §3, §8: reduced motion: no slide, no drain, no ring animation, no colour transition.
+@media (prefers-reduced-motion: reduce) {
+  .guide,
+  .strip,
+  .ring {
+    animation: none;
+  }
+  .guide,
+  .row,
+  .toggle .chevron {
+    transition: none;
+  }
+  .drain {
+    display: none;
+  }
+}

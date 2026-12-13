@@ -65,7 +65,8 @@
     <div class="pill-row">
       @if (ready()) {
         <div class="pill-box" [class.pill-box--again]="another()">
-          <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ another()?.atMax && !addedAgain() ? listWords.atMax : pillText() }}</p>
+          <!-- H-1284: with the button, the pill keeps the width of the same-card words ("Added, now ×2" is shorter), so the button stays under a second tap. -->
+          <p class="pill" [class.note]="!!note()" [attr.data-sizer]="another() ? words.sameCard : null" aria-hidden="true"><span class="pill-text">{{ another()?.atMax && !addedAgain() ? listWords.atMax : pillText() }}</span></p>
           @if (another(); as b) {
             <!-- SCAN-028: a press never moves focus here (mousedown). -->
             <button
@@ -107,7 +108,7 @@
             </div>
           }
         } @else {
-          <p class="hint">{{ focusCap() ? words.hint : words.hintNoFocus }}</p>
+          <p class="hint">{{ sideways() ? words.hintSideways : focusCap() ? words.hint : words.hintNoFocus }}</p>
         }
       }
     </div>

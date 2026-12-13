@@ -37,6 +37,10 @@ export const SCAN_TEXT = {
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
   sameCard: 'Already added. Show the next card.',
+  /** SCAN-053 (0.2.12, *default, proposed*): the pill after Skip, when nothing was added. */
+  skipped: 'Skipped. Show the next card.',
+  /** SCAN-097 (0.2.12, *default, proposed*): the hint of a phone held sideways. */
+  hintSideways: 'Turn your phone upright to scan.',
   /** SCAN-028 (RJ Q18): the button on that message; the rest *default, proposed*. */
   addAnother: 'Add another',
   addAnotherName: (name: string, label: string) => `Add another copy of ${name}, ${label}`,
@@ -45,6 +49,8 @@ export const SCAN_TEXT = {
   nextCard: 'Next card',
   addedAnnounce: (name: string, code: string, count: number) => `Added ${name}, ${code}. Now ${n(count)}.`,
   removedAnnounce: (name: string) => `Removed ${name}.`,
+  /** SCAN-091 (0.2.12, *default, proposed*): Undo of a Remove; the count is the restored row's. */
+  putBackAnnounce: (name: string, code: string, count: number) => `Put back ${name}, ${code}. Now ${n(count)}.`,
   /** *Default, proposed* (Brief §9, open item 7): after Start over. */
   listCleared: 'List cleared.',
   /** SCAN-040. */

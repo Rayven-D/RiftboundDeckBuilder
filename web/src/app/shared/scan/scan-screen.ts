@@ -129,6 +129,8 @@ interface ScanData {
 }
 
 const DESKTOP = '(min-width: 64rem) and (orientation: landscape)';
+/** SCAN-097: wider than tall and under 500 px high. */
+const SIDEWAYS = '(orientation: landscape) and (max-height: 499.98px)';
 const ZWSP = '\u200b';
 const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
   Promise.race([p, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), ms))]);
@@ -140,7 +142,7 @@ const REMOVE_UNDO_MS = 10_000;
   selector: 'app-scan-screen',
   imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt],
   templateUrl: './scan-screen.html',
-  styleUrl: './scan-screen.scss',
+  styleUrls: ['./scan-screen.scss', './scan-list.scss'],
   host: {
     '[class.desktop]': 'desktop()',
     '[class.expanded]': 'expanded() && !desktop()',
@@ -255,6 +257,10 @@ export class ScanScreen {
   protected readonly addedAgain = signal<number | null>(null);
   private addedAgainTimer: ReturnType<typeof setTimeout> | undefined;
   private sameCardAt = -Infinity;
+  /** SCAN-053: the card in view was skipped in the picker, so "same card" reads "Skipped" until a card is added. */
+  private skipped = false;
+  /** SCAN-097: the view is wider than tall and under 500 px high (a phone on its side). */
+  protected readonly sideways = signal(false);
   /** SCAN-092: the button that had focus when a camera restart took it away. */
   private focusWanted: '.torch' | '.try-again' | null = null;
   /** The button, while the same-card message shows (it stays through "Added, now ×n", so a double tap adds two). */
@@ -314,6 +320,10 @@ export class ScanScreen {
     const media = globalThis.matchMedia?.(DESKTOP);
     const onMedia = () => this.desktop.set(media?.matches ?? false);
     media?.addEventListener?.('change', onMedia);
+    const side = globalThis.matchMedia?.(SIDEWAYS);
+    const onSide = () => this.sideways.set(side?.matches ?? false);
+    onSide();
+    side?.addEventListener?.('change', onSide);
     // SCAN-042: the audio starts from the press that opened the screen.
     this.chime.prime();
     // SCAN-063: the list is kept in this tab's session storage after every change (once it has been read back).
@@ -357,6 +367,7 @@ export class ScanScreen {
     });
     inject(DestroyRef).onDestroy(() => {
       media?.removeEventListener?.('change', onMedia);
+      side?.removeEventListener?.('change', onSide);
       this.teardown();
     });
     afterNextRender(() => this.warmUp());
@@ -733,14 +744,14 @@ export class ScanScreen {
       looking: SCAN_TEXT.looking,
       reading: SCAN_TEXT.reading,
       steady: SCAN_TEXT.steady,
-      'same-card': SCAN_TEXT.sameCard,
+      'same-card': this.skipped ? SCAN_TEXT.skipped : SCAN_TEXT.sameCard,
     };
     const t = text[s];
     if (!t) return;
     const now = performance.now();
     if (s === 'same-card') this.sameCardAt = now;
     // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
-    else if (this.status() === SCAN_TEXT.sameCard && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
+    else if ((this.status() === SCAN_TEXT.sameCard || this.status() === SCAN_TEXT.skipped) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
     this.status.set(t);
   }
 
@@ -749,6 +760,7 @@ export class ScanScreen {
    * (SCAN-022) waits for its name check: the triad if the name is confirmed, else the picker's two-note.
    */
   private onLock(l: Lock): void {
+    this.skipped = false;
     this.list.update((list) => addScanned(list, l.printing));
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
@@ -851,7 +863,8 @@ export class ScanScreen {
     if (this.destroyed) return;
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
-    // Skip: the card in view is not on the list, so there is none to add another of.
+    // Skip: the card in view is not on the list, so there is none to add another of; the pill says it was skipped.
+    this.skipped = !choice;
     if (!choice) this.last.set(null);
     this.decider.chosen(request, choice, performance.now());
     if (out.shown) this.signalAdded(out.shown, out.signal);
@@ -945,7 +958,9 @@ export class ScanScreen {
     this.removeNotice = ref;
     ref.onAction().subscribe(() => {
       // Only the row comes back: cards added meanwhile stay ("Add another" may have added this one again).
-      if (!this.destroyed && line) this.list.update((l) => restoreLine(l, line, index));
+      if (this.destroyed || !line) return;
+      this.list.update((l) => restoreLine(l, line, index));
+      this.announce(SCAN_TEXT.putBackAnnounce(row.name, row.p?.code ?? row.printingId, listCount(this.list(), line.printingId)));
     });
     ref.afterDismissed().subscribe(() => {
       if (this.removeNotice === ref) this.removeNotice = null;
