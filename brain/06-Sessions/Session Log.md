@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-13: Scanner polish (H-1274) and the flaky double tap (H-1284), `loop/H-1274-scan-polish`
+- Builder: SPEC-020 0.2.12: "Skipped. Show the next card." after Skip, Undo announced, focus on an error at once, 320 px rows and pill, Back arrow centred, "Turn your phone upright to scan." sideways. H-1284 cause: the pill got shorter on the first tap ("Added, now ×2") and the centred button moved 63 px, so a second tap could miss; the pill now keeps its width. Screenshots in `brain/04-UI/screenshots/H-1274/`; rows left `todo` for the validator.
+
 ## 2026-12-13: Release 2026-12-13 (PR #229, merge 1aa541a)
 - Shipped camera card scan (What's new 0.0.5 "Scan your cards"), the privacy notice's camera text, the Radiance type fix and the scanner fixes of PR #228 (H-1271 to H-1283).
 - After: `origin/dev` still there (03bf420); Actions deploy run 49124452390 success; live `/changelog` shows 0.0.5 December 13, 2026, `/privacy` "Last updated 2026-12-13", no console errors; build `web-prod-1aa541a`; `/scan-reader/**` served with the immutable cache header. No rules or index changes. Not tested: iPhone.

@@ -1971,7 +1971,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     await picker.getByRole('button', { name: 'Skip' }).click();
     await expect(picker).toHaveCount(0);
     expect(await rows(page)).toEqual([]);
-    await expect(pill(page)).toHaveText(SAME, { timeout: 15_000 }); // the pause is over, the card still there
+    await expect(pill(page)).toHaveText(SCAN_TEXT.skipped, { timeout: 15_000 }); // the pause is over, the card still there (0.2.12: "Skipped", not "Already added")
     await expect(again(page)).toHaveCount(0);
   });
 

@@ -1960,7 +1960,7 @@ export class CollectionPage {
       maxWidth: '100%',
       height: '100dvh',
       ariaLabelledBy: 'scan-title',
-      autoFocus: '#scan-title',
+      autoFocus: 'app-scan-screen .error-message, #scan-title', // SCAN-092: an error that is there at once takes the focus
       restoreFocus: false,
     });
     this.scanRef = ref;
