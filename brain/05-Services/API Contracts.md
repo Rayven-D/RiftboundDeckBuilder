@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.75
+version: 1.76
 ---
 # API Contracts
 
@@ -1601,7 +1601,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2.10 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (SPEC-020 0.2.11 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1643,6 +1643,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   over 1 % of its height (`guideSlack`) calls `ScanDecider.guideMoved(now)`: reads made before are dropped and nothing
   counts as leaving for 1.5 s (`layoutSettleMs`). Replaces `holdGaps(until)`. `PickerRequest.otherName?`: the other card a
   name check read.
+  H-1276 (0.2.11): while the last card is in view, another card locks by SCAN-021 only on 2 sure code reads in a row and
+  not when a name read of the last 3 s named the last card and not it (SCAN-025 code + name still locks); `ScanLoop` does
+  not track or remember a crop that read another card then, so the second read is from the whole band in another
+  binarisation.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1919,3 +1923,5 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   and Undo bringing back only its row.
 - v1.75 (2026-12-12, H-1271 to H-1273): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.10: when the last card
   has left the box, the guide box watched for any move, a skipped card kept quiet, focus kept over a camera restart.
+- v1.76 (2026-12-12, H-1276): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.11: another card locks on 2 sure
+  reads in a row while the last card is in view.

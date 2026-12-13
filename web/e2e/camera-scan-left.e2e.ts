@@ -125,6 +125,47 @@ for (const size of [PHONE, DESKTOP]) {
   }
 }
 
+/** AC 61's cards and spots: the three cards and the three places of the validator's runs (H-1275). */
+const SHAKEN = [
+  { card: { code: 'OGN • 265/298', name: ['Herald of the Arcane'] }, row: 'OGN-265/298' },
+  { card: { code: 'SFD • 203/221', name: ['Battle Mistress'] }, row: 'SFD-203/221' },
+  { card: DAUGHTER, row: 'OGN-247/298' },
+];
+const SPOTS = [
+  { x: 0.05, y: 0, scale: 0.94 },
+  { x: 0, y: 0, scale: 1 },
+  { x: -0.03, y: 0.02, scale: 1.03 },
+];
+/** By default 9 runs (each card at each spot, the list open or closed in turn); `AC61_ALL=1` runs both for each (18). */
+const AC61 = SHAKEN.flatMap((c, i) =>
+  SPOTS.flatMap((spot, j) => (process.env['AC61_ALL'] ? [true, false] : [(i + j) % 2 === 0]).map((open) => ({ ...c, spot, j, open }))),
+);
+for (const r of AC61) {
+  test(`SCAN-028, SCAN-021 / SPEC-020 AC 61 (390, the list ${r.open ? 'open' : 'closed'}): ${r.row} held 20 s at spot ${r.j + 1} while it shakes up to 1 % of the box every 120 ms: no other card, still x1`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await openScan(page, PHONE, { open: r.open, cam: { held: r.spot, shake: 0.01 } });
+    await showCard(page, r.card);
+    await expect.poll(() => list(page), { timeout: 30_000 }).toEqual([`${r.row} x1`]);
+    await page.waitForTimeout(20_000);
+    expect(await list(page)).toEqual([`${r.row} x1`]);
+    expect((await camState(page)).vibrate).toEqual([80]);
+  });
+}
+
+test('SCAN-028, SCAN-021 / SPEC-020 AC 61 (390): a shaking card swapped straight for another: the other locks, and back again the first counts again', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openScan(page, PHONE, { cam: { shake: 0.01 } });
+  const [a, b] = [SHAKEN[2], SHAKEN[1]];
+  await showCard(page, a.card);
+  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual([`${a.row} x1`]);
+  await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
+  await showCard(page, b.card);
+  await expect.poll(async () => (await list(page)).sort(), { timeout: 10_000 }).toEqual([`${a.row} x1`, `${b.row} x1`].sort());
+  await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
+  await showCard(page, a.card);
+  await expect.poll(async () => (await list(page)).sort(), { timeout: 10_000 }).toEqual([`${a.row} x2`, `${b.row} x1`].sort());
+});
+
 test('SCAN-028, SCAN-053 / SPEC-020 AC 59 (390): a skipped name-only card left in view is not asked about again for 30 s, with no sound and no "Add another"; taken away and shown again, it is', async ({ page }) => {
   test.setTimeout(150_000);
   const jinx = { code: null, name: ['Jinx', 'DEMOLITIONIST'] };

@@ -24,6 +24,8 @@ export interface FakeCamState {
   fixed: boolean;
   /** With `fixed`: how far off the guide box the card is held, as shares of the box, and its size against it. */
   held: { x: number; y: number; scale: number };
+  /** With `fixed`: a hand that shakes; every 120 ms the card moves to a random place up to this share of the box off. */
+  shake: number;
   /** getUserMedia rejects with this DOMException name. */
   fail: string | null;
   /** getUserMedia never settles (an unanswered prompt). */
@@ -67,7 +69,7 @@ export interface FakeCamState {
 }
 
 /** Installs the fake before the app loads (call before `page.goto`). */
-export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'releaseMs' | 'openMs' | 'denyAfterOpenMs' | 'labelsKnown' | 'applyMs' | 'capsLateMs' | 'torch' | 'card' | 'fixed' | 'held'>> = {}): Promise<void> {
+export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'releaseMs' | 'openMs' | 'denyAfterOpenMs' | 'labelsKnown' | 'applyMs' | 'capsLateMs' | 'torch' | 'card' | 'fixed' | 'held' | 'shake'>> = {}): Promise<void> {
   await page.addInitScript((init) => {
     const W = 1920;
     const H = 1080;
@@ -75,6 +77,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       card: null,
       fixed: false,
       held: { x: 0, y: 0, scale: 1 },
+      shake: 0,
       fail: null,
       hang: false,
       label: 'Back Camera',
@@ -153,6 +156,11 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
 
     let heldCard: unknown = null;
     let heldAt = guide();
+    let jolt = { x: 0, y: 0 };
+    setInterval(() => {
+      const s = cam['shake'] as number;
+      jolt = { x: (Math.random() * 2 - 1) * s, y: (Math.random() * 2 - 1) * s };
+    }, 120);
     const draw = () => {
       const c = cam.card;
       if (c !== heldCard) {
@@ -170,7 +178,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       }
       ctx.fillStyle = '#3b3b3b';
       ctx.fillRect(0, 0, W, H);
-      const g = cam['fixed'] ? heldAt : guide();
+      const g = cam['fixed'] ? { ...heldAt, x: heldAt.x + jolt.x * heldAt.w, y: heldAt.y + jolt.y * heldAt.h } : guide();
       if (!c.turn) {
         ctx.translate(g.x, g.y);
         face(g.w, g.h, c);

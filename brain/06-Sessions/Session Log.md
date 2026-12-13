@@ -7,6 +7,9 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-12: Shaking card, no wrong card (H-1276, `loop/scan-release-fixes`)
+- SPEC-020 0.2.11 AC 61: while the last card is in view, another card locks only on 2 sure code reads in a row (or code and name); the second read comes from the whole band in another binarisation, since the same crop of the same frame repeated a misread.
+
 ## 2026-12-12: Scanner release blockers (H-1271 to H-1273, `loop/scan-release-fixes`)
 - A card left in the box counts once, a removed card stays out while in view, a skipped card stays quiet, focus survives a camera restart, the empty phone tray says its line once (SPEC-020 0.2.10, ACs 57 to 60).
 - Cause beyond the spec: after a layout change the reader could remember a misread and repeat it for seconds, so even "3 reads over 0.8 s" fired. An unsure other code is no longer remembered while the last card is in view.

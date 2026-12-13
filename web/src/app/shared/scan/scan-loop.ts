@@ -265,9 +265,9 @@ export class ScanLoop {
     const snap = snapFor(code.text, o, this.index);
     let confidence: number | null = code.confidence;
     const hit = !!snap.printing && !snap.partial;
-    // H-1271: an unsure other code while the last card is still in the box is most likely a misread of that card: it is
-    // not remembered, or the next reads would look in the same wrong way and never find the right code again.
-    const misread = hit && this.decider.isOtherCard(snap.printing!) && (confidence ?? 0) < SCAN_TUNING.minCodeConfidence;
+    // H-1271, H-1276: another code while the last card is still in the box may be a misread of that card: it is not
+    // remembered (until it locks), or the next reads would look in the same wrong way and repeat it.
+    const misread = hit && this.decider.isOtherCard(snap.printing!);
     if (hit && !misread) {
       this.bandBin[o] = bin;
       confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
@@ -288,7 +288,9 @@ export class ScanLoop {
     const code = await slot.ocr.readCode(slot.canvas, '7', false);
     const snap = snapFor(code.text, o, this.index);
     const hit = !!snap.printing && !snap.partial;
-    if (hit) tr.misses = 0;
+    // H-1276: another code while the last card is in the box is checked by the next read from the whole band in the
+    // next binarisation, not this same crop again (which repeats a misread of the same frame).
+    if (hit && !this.decider.isOtherCard(snap.printing!)) tr.misses = 0;
     else tr.misses++;
     const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };
     this.decider.noteCode(read, this.now(), frameAt);

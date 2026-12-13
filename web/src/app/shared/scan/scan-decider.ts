@@ -183,6 +183,8 @@ export class ScanDecider {
   /** Code reads in a row without its code; reads in a row of another card's full code or name. */
   private missing: Streak | null = null;
   private other: Streak | null = null;
+  /** SCAN-028 (H-1276): the printing the last code read found sure enough for SCAN-021, else null. */
+  private lastSure: string | null = null;
   /** When the current stretch of sharp frames without a lock began (null = none). */
   private noLockSince: number | null = null;
   private softSince: number | null = null;
@@ -226,6 +228,7 @@ export class ScanDecider {
   private resetStreaks(): void {
     this.missing = null;
     this.other = null;
+    this.lastSure = null;
   }
 
   /** How long the name read has been due: a sharp card in view this long without a lock (SCAN-024). */
@@ -312,7 +315,11 @@ export class ScanDecider {
     const full = !!p && !read?.snap.partial;
     const c = full && p ? p.printingId : null;
     // A tick with no code read at all says nothing.
-    if (codeWasRead) this.noteLeaving(p, full, now);
+    const sureBefore = this.lastSure;
+    if (codeWasRead) {
+      this.noteLeaving(p, full, now);
+      this.lastSure = read && c && this.sure(read) ? c : null;
+    }
 
     if (this.phase === 'paused') return { kind: 'idle', status: 'paused' };
 
@@ -326,7 +333,7 @@ export class ScanDecider {
         return { kind: 'idle', status: 'same-card' };
       }
       this.pushRecent(read);
-      const rule = this.lockRule(read, c);
+      const rule = this.lockRule(read, c, now, sureBefore === c);
       if (rule) return this.lock({ printing: p, rule, orient: read.orient, snapTop: read.snap.top, nameCheck: true }, now);
       return { kind: 'idle', status: 'reading' };
     }
@@ -410,12 +417,26 @@ export class ScanDecider {
    * confident in those words; otherwise the same full code on 2 of the last 3 reads, once the last card has left
    * (SCAN-028). A partial read never counts.
    */
-  private lockRule(read: CodeRead, printingId: string): LockRule | null {
-    const d = read.snap.dist ?? Infinity;
-    if (!read.snap.partial && d <= this.t.exactDist && (read.confidence ?? 0) >= this.t.minCodeConfidence) return 'exact code';
-    if (this.lastInView()) return null;
+  private lockRule(read: CodeRead, printingId: string, now: number, sureBefore: boolean): LockRule | null {
+    if (this.lastInView()) {
+      // SCAN-028 (H-1276): while the last card is in view, one sure read may be a misread of it: another card needs its
+      // code sure on 2 code reads in a row, and no recent name read of the last card and not of this one.
+      return this.sure(read) && sureBefore && !this.namedLastNot(read.snap.printing!.name, now) ? 'exact code' : null;
+    }
+    if (this.sure(read)) return 'exact code';
     const n = this.recent.filter((x) => x.read?.snap.printing?.printingId === printingId && !x.read.snap.partial).length;
     return n >= this.t.readsToLock ? '2 of 3' : null;
+  }
+
+  /** SCAN-021: a full code at distance 0.3 or less, read with confidence 60 or more. */
+  private sure(read: CodeRead): boolean {
+    return !read.snap.partial && (read.snap.dist ?? Infinity) <= this.t.exactDist && (read.confidence ?? 0) >= this.t.minCodeConfidence;
+  }
+
+  /** SCAN-028: a name read of the last 3 s named the last card and not `name`. */
+  private namedLastNot(name: string, now: number): boolean {
+    const names = this.fresh(now).flatMap((e) => (e.kind === 'name' ? e.names.map((m) => m.card.name) : []));
+    return names.some((n) => this.lastAddedName.has(n)) && !names.includes(name);
   }
 
   /** Evidence from one code read, kept 3 s for SCAN-025 (only while scanning). */
