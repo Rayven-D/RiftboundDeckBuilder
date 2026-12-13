@@ -139,14 +139,74 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(printing('OGN-281/298').orientation).toBe('landscape');
   });
 
-  it('AC13 CARD-024/025/029: no type and no domain', () => {
-    expect(card('antagonistic apparatus')).toMatchObject({ category: 'unknown', domains: null, isChampionUnit: null, type: '' });
-    // RAD-123/167 Protector's Shield has the same data gap.
-    expect(report.unmappedTypes).toEqual([
-      { printingId: 'RAD-009/167', typeIds: [] },
-      { printingId: 'RAD-123/167', typeIds: [] },
+  it('AC13 CARD-024/025/065: blank type and domain are filled from altText and colors, and reported', () => {
+    expect(card('antagonistic apparatus')).toMatchObject({ category: 'unit', domains: ['fury'], isChampionUnit: false, type: 'unit', typeIds: ['unit'] });
+    expect(card('protectors shield')).toMatchObject({ category: 'gear', domains: ['order'] });
+    expect(report.unmappedTypes).toEqual([]);
+    expect(report.sourceOverrides).toEqual([
+      { printingId: 'RAD-009/167', field: 'cardTypeIds', riot: [], used: ['unit'] },
+      { printingId: 'RAD-009/167', field: 'domainIds', riot: [], used: ['fury'] },
+      { printingId: 'RAD-123/167', field: 'cardTypeIds', riot: [], used: ['gear'] },
+      { printingId: 'RAD-123/167', field: 'domainIds', riot: [], used: ['order'] },
     ]);
-    expect(report.nullCounts.domains).toBe(2);
+    expect(report.nullCounts.domains).toBe(0);
+  });
+
+  const one = (over: Record<string, unknown>) =>
+    normalize(rawResponse([{ id: 'RAD', cards: [rawCard({ id: 'x', name: 'X', ...over })] }]));
+
+  it('AC13 CARD-024/025/065: wrong type and domain are corrected (Supernova: unit/order, printed Spell/Mind)', () => {
+    const r = one({ cardTypeIds: ['unit'], domainIds: ['order'], colors: ['Mind'], altText: 'Riftbound Spell: X. text' });
+    expect(r.snapshot.cards[0]).toMatchObject({ category: 'spell', type: 'spell', domains: ['mind'], isChampionUnit: false });
+    expect(r.report.sourceOverrides).toEqual([
+      { printingId: 'RAD-x', field: 'cardTypeIds', riot: ['unit'], used: ['spell'] },
+      { printingId: 'RAD-x', field: 'domainIds', riot: ['order'], used: ['mind'] },
+    ]);
+  });
+
+  it('AC13 CARD-025/065: colors "Red" is not a domain name, so domainIds stay and there is no override', () => {
+    const r = one({ colors: ['Red'], domainIds: ['fury'], altText: 'alt' });
+    expect(r.snapshot.cards[0]?.domains).toEqual(['fury']);
+    expect(r.report.sourceOverrides).toEqual([]);
+  });
+
+  it('AC13 CARD-025/065: the order of domainIds is kept and a different order alone is no override', () => {
+    const r = one({ colors: ['Mind', 'Calm'], domainIds: ['calm', 'mind'], cardTypeIds: ['legend'] });
+    expect(r.snapshot.cards[0]?.domains).toEqual(['calm', 'mind']);
+    expect(r.report.sourceOverrides).toEqual([]);
+  });
+
+  it('AC13 CARD-025: colors "Colorless" gives no domain ([]), not unknown', () => {
+    const r = one({ colors: ['Colorless'], domainIds: [] });
+    expect(r.snapshot.cards[0]?.domains).toEqual([]);
+  });
+
+  it('AC13 CARD-024/065: altText "Unit, Gear" names two types, so cardTypeIds stay and there is no override', () => {
+    const r = one({ cardTypeIds: ['unit'], altText: 'Riftbound Unit, Gear: X. text' });
+    expect(r.snapshot.cards[0]).toMatchObject({ category: 'unit', typeIds: ['unit'] });
+    expect(r.report.sourceOverrides).toEqual([]);
+  });
+
+  it('AC13 CARD-024: altText type is case-insensitive; "None" and an unknown word fall back to cardTypeIds', () => {
+    expect(one({ cardTypeIds: [], altText: 'Riftbound GEAR: X. t' }).snapshot.cards[0]?.category).toBe('gear');
+    expect(one({ cardTypeIds: ['spell'], altText: 'Riftbound None: X. t' }).snapshot.cards[0]?.category).toBe('spell');
+    expect(one({ cardTypeIds: ['spell'], altText: 'Riftbound Champion: X. t' }).snapshot.cards[0]?.category).toBe('spell');
+  });
+
+  it('AC13 CARD-024/025/029: nothing usable gives unknown, null domains, and is listed in unmappedTypes', () => {
+    const r = one({ cardTypeIds: [], domainIds: [], colors: [], altText: 'alt' });
+    expect(r.snapshot.cards[0]).toMatchObject({ category: 'unknown', domains: null, isChampionUnit: null, type: '' });
+    expect(r.report.unmappedTypes).toEqual([{ printingId: 'RAD-x', typeIds: [] }]);
+    expect(r.report.sourceOverrides).toEqual([]);
+  });
+
+  it('AC13 CARD-065: sourceOverrides are sorted by printingId, then field', () => {
+    const r = normalize(
+      rawResponse([
+        { id: 'RAD', cards: [rawCard({ id: 'b', name: 'B', cardTypeIds: [], altText: 'Riftbound Unit: B.' }), rawCard({ id: 'a', name: 'A', cardTypeIds: [], colors: ['Mind'], domainIds: [], altText: 'Riftbound Unit: A.' })] },
+      ]),
+    );
+    expect(r.report.sourceOverrides.map((o) => `${o.printingId} ${o.field}`)).toEqual(['RAD-a cardTypeIds', 'RAD-a domainIds', 'RAD-b cardTypeIds']);
   });
 
   it('AC14 CARD-028: stats as pip strings and pip count; keywords always []', () => {
@@ -246,8 +306,8 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(report.championTagUnresolved).toEqual(['OGN-269/298', 'OGN-303/298', 'OGN-310*/298', 'OGN-310/298', 'OGS-017/024', 'SFD-200/221', 'VEN-190*/166']);
   });
 
-  it('AC21 CARD-026/029 (0.6.6): RAD-009/167 with no cardTypeIds has isChampionUnit null and category unknown', () => {
-    expect(card('antagonistic apparatus')).toMatchObject({ isChampionUnit: null, category: 'unknown' });
+  it('AC21 CARD-026/029 (0.6.11): RAD-009/167 is a unit from altText, so isChampionUnit is false, not null', () => {
+    expect(card('antagonistic apparatus')).toMatchObject({ isChampionUnit: false, category: 'unit' });
     expect(card('icathian rain')).toMatchObject({ category: 'spell', isChampionUnit: false });
   });
 
@@ -458,7 +518,7 @@ describe('SPEC-001 0.5 normalize (edge cases)', () => {
 
   it('AC21 CARD-026/029 (0.6.6): isChampionUnit is null when cardTypeIds is empty, false for a typed non-champion', () => {
     const r = normalize(
-      rawResponse([{ id: 'RAD', cards: [rawCard({ id: 'n', name: 'No Type', cardTypeIds: [], superTypeIds: ['champion'] }), rawCard({ id: 's', name: 'Spell' })] }]),
+      rawResponse([{ id: 'RAD', cards: [rawCard({ id: 'n', name: 'No Type', cardTypeIds: [], altText: 'alt', superTypeIds: ['champion'] }), rawCard({ id: 's', name: 'Spell' })] }]),
     );
     expect(r.snapshot.cards.find((c) => c.cardKey === 'no type')).toMatchObject({ isChampionUnit: null, category: 'unknown' });
     expect(r.snapshot.cards.find((c) => c.cardKey === 'spell')?.isChampionUnit).toBe(false);

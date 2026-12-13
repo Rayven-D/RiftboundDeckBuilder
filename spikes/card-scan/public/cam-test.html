@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Camera test</title>
+<style>body{font:16px system-ui;margin:16px;background:#111;color:#eee}button{font:inherit;padding:14px 20px;margin:0 8px 12px 0;border-radius:10px;border:0;background:#2fd4b5;color:#000}video{width:120px;background:#333;display:block;margin-bottom:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#222;padding:10px;border-radius:8px}</style></head>
+<body><h1 style="font-size:20px">Camera test 2</h1><p>Tap Run and allow the camera. It takes about a minute, and the light may blink. Nothing is sent anywhere. Then tap Copy and paste the result into the chat.</p>
+<button id="run">Run</button><button id="copy" hidden>Copy</button><p id="st" role="status"></p><video id="v" muted playsinline></video><pre id="out"></pre>
+<script>
+const $=(i)=>document.getElementById(i),v=$('v'),wait=(ms)=>new Promise(r=>setTimeout(r,ms));let lines=[];
+const log=(s)=>{lines.push(s);$('out').textContent=lines.join('\n')};
+let stream=null;
+const stop=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null};
+const size=(w,h)=>w?{width:{ideal:w},height:{ideal:h}}:{};
+const caps=(t)=>{try{return t.getCapabilities?.()??{}}catch{return{}}};
+const brief=(c)=>`torch=${JSON.stringify(c.torch)} focus=${(c.focusMode||[]).join('/')||'-'}`;
+async function open(video){const t0=performance.now();
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video})}catch(e){return{err:`${e.name}: ${e.message}`,ms:Math.round(performance.now()-t0)}}
+ const t=stream.getVideoTracks()[0],gum=Math.round(performance.now()-t0),early=brief(caps(t));
+ v.srcObject=stream;const frame=new Promise(r=>{if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>r(true));else v.addEventListener('playing',()=>r(true),{once:true})});
+ v.play().catch(()=>{});const got=await Promise.race([frame,wait(8000).then(()=>false)]);
+ return{t,gum,early,frame:got?Math.round(performance.now()-t0):'none in 8 s'}}
+const show=(n,r)=>log(r.err?`${n}: FAILED ${r.err} (${r.ms} ms)`:`${n}: ok "${r.t.label}" open ${r.gum} ms, picture ${r.frame} ms, ${r.t.getSettings().width}x${r.t.getSettings().height}`);
+$('run').onclick=async()=>{$('run').disabled=true;lines=['Camera test 2'];
+ try{log(navigator.userAgent);$('st').textContent='Running, keep this page open...';
+ const list=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+ let cams=await list(),r;log('labels before opening any camera: '+(cams.some(c=>c.label)?'yes':'no'));
+ if(!cams.some(c=>c.label)){r=await open({facingMode:'environment'});show('Default, no size',r);stop();await wait(2500);cams=await list()}
+ const back=cams.filter(c=>/back|rear|environment/i.test(c.label)),use=back.length?back:cams;
+ use.sort((x,y)=>x.label.localeCompare(y.label));
+ const hd=size(3840,2160);
+ for(const c of use){const id={deviceId:{exact:c.deviceId}};log(`\n== ${c.label||'(no label)'}`);
+  for(const[n,x]of[['A app way: 4K',{...id,...hd}],['B old scanner way: 4K + zoom',{...id,...hd,zoom:true}],['C zoom, no size',{...id,zoom:true}],['D no size',id],['E 1280x720',{...id,...size(1280,720)}],['F 4K + zoom again',{...id,...hd,zoom:true}],['G app way again',{...id,...hd}]]){
+   r=await open(x);show(n,r);
+   if(!r.err){await wait(700);log('  '+brief(caps(r.t))+' zoom='+JSON.stringify(r.t.getSettings().zoom));
+    if(caps(r.t).torch){try{await r.t.applyConstraints({advanced:[{torch:true}]});await wait(500);log(`  light: accepted, reads ${r.t.getSettings().torch}`);await r.t.applyConstraints({advanced:[{torch:false}]})}catch(e){log(`  light: ${e.name}: ${e.message}`)}}}
+   stop();await wait(1200)}}
+ $('st').textContent='Done. Tap Copy.'}catch(e){log('TEST ERROR '+e);$('st').textContent='Stopped early. Tap Copy anyway.'}
+ stop();$('run').disabled=false;$('copy').hidden=false};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));$('st').textContent='Copied.'}catch{getSelection().selectAllChildren($('out'));$('st').textContent='Press and hold the text to copy it.'}};
+</script></body></html>

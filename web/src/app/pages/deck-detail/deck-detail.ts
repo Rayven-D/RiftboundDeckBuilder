@@ -189,7 +189,8 @@ const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
 /** OWN-110: gap between the sticky bars and a section heading after a jump; the current-section test uses the same line. */
 const LAND_GAP = 12;
-/** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`). */
+/** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`, or a
+ * jump stopped short). H-1218: it is decided one frame later, after that frame's scroll event (see `armJumpEnd`). */
 const JUMP_IDLE_MS = 150;
 /** OWN-160: frames after a Card / List switch in which the place is held. */
 const PLACE_FRAMES = 6;
@@ -387,6 +388,7 @@ export class DeckDetail {
   /** Ends the frames of `holdPlace()` in progress. */
   private stopHold: () => void = () => undefined;
   private jumpTimer: ReturnType<typeof setTimeout> | undefined;
+  private jumpFrame = 0;
   /** Set once a delete is under way: the page is leaving, so lock-change re-reads are skipped. */
   private leaving = false;
 
@@ -487,7 +489,7 @@ export class DeckDetail {
       removeEventListener('storage', this.onSharingStorage);
       this.destroyed = true;
       this.stopHold();
-      clearTimeout(this.jumpTimer);
+      this.clearJumpEnd();
       removeEventListener('storage', onStorage);
     });
   }
@@ -706,7 +708,7 @@ export class DeckDetail {
         this.armJumpEnd();
         return;
       }
-      clearTimeout(this.jumpTimer);
+      this.clearJumpEnd();
       this.jumping = null;
     }
     if (this.pinned) {
@@ -786,15 +788,31 @@ export class DeckDetail {
   private endJump(): void {
     const jump = this.jumping;
     if (!jump) return;
-    clearTimeout(this.jumpTimer);
+    this.clearJumpEnd();
     this.jumping = null;
     if (this.jumpDistance(jump.top) <= JUMP_ARRIVED_PX) this.pinned = { zone: jump.zone, y: this.scrollY() };
     else this.onScroll();
   }
 
+  /**
+   * H-1218: the quiet moment is checked again in the next frame, after that frame's scroll event. A long task on the
+   * main thread (150 ms or more) lets the timer run before the scroll event of a jump still under way; ending the jump
+   * then dropped its target, and a short page's last section was never marked current. A scroll event in that frame
+   * re-arms the timer (`onScroll`), so only a page that has really stopped ends the jump.
+   */
   private armJumpEnd(): void {
+    this.clearJumpEnd();
+    const win = this.doc.defaultView;
+    this.jumpTimer = setTimeout(() => {
+      if (win?.requestAnimationFrame) this.jumpFrame = win.requestAnimationFrame(() => this.endJump());
+      else this.endJump();
+    }, JUMP_IDLE_MS);
+  }
+
+  private clearJumpEnd(): void {
     clearTimeout(this.jumpTimer);
-    this.jumpTimer = setTimeout(() => this.endJump(), JUMP_IDLE_MS);
+    if (this.jumpFrame) this.doc.defaultView?.cancelAnimationFrame(this.jumpFrame);
+    this.jumpFrame = 0;
   }
 
   /**

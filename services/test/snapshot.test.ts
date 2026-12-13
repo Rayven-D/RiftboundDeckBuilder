@@ -22,6 +22,16 @@ describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () 
     expect(snapshot.sets.reduce((n, s) => n + s.printingCount, 0)).toBe(1415);
   });
 
+  it('AC13 CARD-024/025: no card has category unknown or null domains; Radiance cards hold their printed type and domain', () => {
+    expect(snapshot.cards.filter((c) => c.category === 'unknown').map((c) => c.cardKey)).toEqual([]);
+    expect(snapshot.cards.filter((c) => c.domains === null).map((c) => c.cardKey)).toEqual([]);
+    const printed = (name: string) => snapshot.cards.find((c) => c.name === name);
+    expect(printed('Hush')).toMatchObject({ domains: ['calm'], category: 'spell' });
+    expect(printed('Raucous Anthem')).toMatchObject({ domains: ['order'], category: 'spell' });
+    expect(printed('Hunker Down')).toMatchObject({ domains: ['calm'], category: 'spell' });
+    expect(printed('Supernova')).toMatchObject({ domains: ['mind'], category: 'spell' });
+  });
+
   it('AC18 CARD-036: 0 collector collisions (no set + collector key shared by two cards)', () => {
     const byCollector = new Map<string, Set<string>>();
     for (const p of snapshot.printings) {

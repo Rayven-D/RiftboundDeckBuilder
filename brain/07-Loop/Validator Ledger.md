@@ -504,3 +504,55 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-11 | H-1212 | builder | opus | FAIL | try 9 | test-fail, runtime | L-023, L-020 |
 | 2026-12-11 | H-1219 | builder | opus | PASS | try 7 | — | L-024 |
 | 2026-12-11 | H-1212 | builder | opus | PASS | try 10 | — | L-024, L-023 |
+| 2026-12-11 | H-1194 | spec-writer | sonnet | PASS | try 1 | — | L-001, L-014 |
+| 2026-12-11 | H-1218 | builder | sonnet | PASS | try 1 | — | L-020, L-002 |
+| 2026-12-11 | H-1185 | builder | sonnet | PASS | try 1 | — | L-020, L-002 |
+| 2026-12-11 | H-1220 | builder | sonnet | PASS | try 1 | — | L-020 |
+| 2026-12-11 | H-1221 | builder | sonnet | FAIL | try 1 | runtime, docs | L-023, L-024 |
+| 2026-12-11 | H-1221 | builder | opus | FAIL | try 2 | docs | L-023, L-024 |
+| 2026-12-11 | H-1222 | builder | opus | PASS | try 1 | — | L-023, L-024 |
+| 2026-12-11 | H-1223 | spec-writer | opus | FAIL | try 1 | pins, docs | L-001, L-019 |
+| 2026-12-11 | H-1221 | builder | opus | FAIL | try 3 | docs | L-001, L-011, L-014, L-019, L-023 |
+| 2026-12-11 | H-1223 | spec-writer | opus | FAIL | try 2 | docs | L-001, L-011, L-014, L-019, L-023 |
+| 2026-12-11 | H-1225 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-011, L-014, L-019, L-023 |
+| 2026-12-11 | H-1226 | spec-writer | opus | FAIL | try 1 | docs | L-001, L-011, L-014, L-019, L-023 |
+| 2026-12-11 | H-1260 | builder | opus | FAIL | try 1 | spec-drift, docs | L-001, L-011, L-014 |
+| 2026-12-11 | H-1260, H-1261, H-1262, H-1263 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1102 | spec-writer | sonnet | FAIL | try 1 | spec-drift, pins, docs, traceability | L-001, L-007, L-014 |
+| 2026-12-11 | H-1102 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-11 | H-1229 | builder | opus | FAIL | try 1 | a11y, traceability | L-023, L-007, L-003, L-001 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 1 | spec-drift, pins | L-001 |
+| 2026-12-11 | H-1229 | builder | opus | PASS | try 2 | — | L-023, L-002, L-020 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 2 | spec-drift | L-023 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 4 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 5 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 6 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 7 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 8 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | FAIL | try 9 | docs | L-011 |
+| 2026-12-11 | H-1235 | spec-writer | opus | PASS | try 10 | — | L-011 |
+| 2026-12-11 | H-1249 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1250 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1252 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1253 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1254 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1255 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1256 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1251 | builder | opus | FAIL | try 1 | test-fail | L-002, L-024 |
+| 2026-12-11 | H-1251 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-11 | H-1257 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-11 | H-1259 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-12 | H-1265 | builder | opus | PASS | try 1 | — | L-002 |
+| 2026-12-12 | H-1266 | builder | opus | PASS | try 1 | docs, pins | L-001, L-011, L-025 |
+| 2026-12-12 | H-1267 | builder | opus | PASS | try 1 | docs | L-011, L-025 |
+| 2026-12-12 | H-1268 | builder | opus | PASS | try 1 | docs | L-011, L-025 |
+| 2026-12-12 | H-1271 | builder | opus | PASS | try 1 | spec-drift, docs, pins | L-001, L-011 |
+| 2026-12-12 | H-1272 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-12 | H-1273 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-13 | H-1276 | builder | opus | FAIL | try 1 | spec-drift, test-fail | L-027 |
+| 2026-12-13 | H-1276 | builder | opus | PASS | try 2 | pins, test-fail | L-001 |
+| 2026-12-13 | H-1278 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1279 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1280 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1282 | builder | opus | PASS | try 1 | — | — |

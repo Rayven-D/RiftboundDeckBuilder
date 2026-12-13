@@ -96,7 +96,8 @@ export function placeNotices(doc: Document): void {
       w.classList.remove(NOTICE_CLEAR_CLASS);
       w.style.removeProperty(NOTICE_CLEAR_VAR);
     });
-    if (!dialog || !wrapper || isPhone(doc)) return;
+    // SCAN-010 (H-1229): the full-screen scan view never moves or shrinks for a notice (as on phones, it overlays).
+    if (!dialog || !wrapper || isPhone(doc) || wrapper.querySelector(':scope > .scan-screen-panel')) return;
     const notices = Array.from(doc.querySelectorAll('mat-snack-bar-container'))
       .map((n) => n.getBoundingClientRect())
       .filter((r) => r.height > 0);

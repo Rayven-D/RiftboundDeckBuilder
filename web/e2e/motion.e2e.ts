@@ -206,6 +206,26 @@ for (const vp of [
         await expectAnchorKept(page, at);
         expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeGreaterThan(4);
       }
+      // H-1185 (375, where it failed): the reading line in the gap below a section whose heading is out above (its share
+      // is over 1) keeps that share too; the page must not end first, so the check is real. At 1440 the Card view page
+      // ends before Battlefields' bottom reaches the line, so there is no such place to test.
+      if (vp.width < 1000) {
+        await page.evaluate(() => {
+          const line = document.querySelector('.deck-bar')!.getBoundingClientRect().bottom + 14;
+          const bottom = document.getElementById('section-battlefields')!.getBoundingClientRect().bottom;
+          scrollBy({ top: bottom + 10 - line, behavior: 'instant' });
+        });
+        await page.waitForTimeout(150);
+        const gap = await anchorHeading(page);
+        expect(gap.zone).toBe('battlefields');
+        expect(gap.top).toBeLessThan(0);
+        expect(gap.share).toBeGreaterThan(1);
+        await pressToggle(page, short);
+        await page.waitForTimeout(400);
+        const end = await pageEnd(page);
+        expect(end.y).toBeLessThan(end.max - 1.5);
+        await expectAnchorKept(page, gap);
+      }
       // At the very top: stays at the top both ways.
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await page.waitForTimeout(150);

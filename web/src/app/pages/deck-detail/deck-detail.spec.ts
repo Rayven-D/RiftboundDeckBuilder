@@ -366,6 +366,60 @@ describe('Deck detail (H-254)', () => {
       scrollTo.mockRestore();
     });
 
+    it('OWN-110 (f) / H-1218: the quiet moment is decided in the next frame; a scroll event in that frame keeps the jump, none ends it', async () => {
+      const h = await setup(URL_);
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const height = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(window.innerHeight + 2000);
+      const rect = (top: number) => ({ top, bottom: top + 30, left: 0, right: 0, width: 0, height: 30, x: 0, y: top, toJSON: () => ({}) });
+      vi.spyOn(q(h, '#zone-sideboard')!, 'getBoundingClientRect').mockImplementation(() => rect(1500 - window.scrollY) as DOMRect);
+      // Frames run only when the test says so.
+      const frames = new Map<number, FrameRequestCallback>();
+      let next = 0;
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => (frames.set(++next, cb), next));
+      const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => void frames.delete(id));
+      const runFrame = () => {
+        const due = [...frames.values()];
+        frames.clear();
+        due.forEach((cb) => cb(performance.now()));
+      };
+      const links = qa(h, '.section-nav a');
+      const current = () => links.filter((a) => a.getAttribute('aria-current') === 'location').map(text);
+      const at = async (y: number, ...events: string[]) => {
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+        for (const e of events) dispatchEvent(new Event(e));
+        await settle(h, 2);
+      };
+
+      links[5].click();
+      await at(300, 'scroll');
+      // A long task: 150 ms pass with no scroll event, but the page is still moving; its scroll event comes in the next frame.
+      await new Promise((r) => setTimeout(r, 200));
+      expect(current()).toEqual(['Sideboard 2']);
+      await at(700, 'scroll');
+      runFrame();
+      await settle(h, 2);
+      expect(current()).toEqual(['Sideboard 2']);
+      // Arrived (target 1424): pinned.
+      await at(1424, 'scroll', 'scrollend');
+      runFrame();
+      expect(current()).toEqual(['Sideboard 2']);
+
+      // Stopped short for real: 150 ms and the next frame with no scroll event end the jump.
+      await at(0, 'scroll');
+      links[5].click();
+      await at(600, 'scroll');
+      await new Promise((r) => setTimeout(r, 200));
+      expect(current()).toEqual(['Sideboard 2']);
+      runFrame();
+      await settle(h, 2);
+      expect(current()).toEqual(['Runes 12']);
+      await at(0);
+      raf.mockRestore();
+      caf.mockRestore();
+      height.mockRestore();
+      scrollTo.mockRestore();
+    });
+
     it('OWN-110: without scrollend the jump ends after a quiet moment', async () => {
       const h = await setup(URL_);
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);

@@ -142,6 +142,15 @@ describe('SYNC-161 (c) / H-901 / H-933 / H-936 a notice never covers any control
     }
   });
 
+  it('SCAN-010 (H-1229) the full-screen scan view gets no room at any width: the notice overlays it', () => {
+    const { wrapper } = dialog(0, 900);
+    wrapper.querySelector('.cdk-overlay-pane')!.classList.add('scan-screen-panel');
+    notice();
+    placeNotices(document);
+    expect(wrapper.classList.contains(NOTICE_CLEAR_CLASS)).toBe(false);
+    expect(wrapper.style.getPropertyValue(NOTICE_CLEAR_VAR)).toBe('');
+  });
+
   it('SYNC-161 (h) (H-971) a stale room from the desktop width is cleared once the viewport is a phone', () => {
     const { wrapper } = dialog(12, 832);
     notice();

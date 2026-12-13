@@ -1081,12 +1081,12 @@
       "name": "An Offer You Can't Refuse",
       "riotName": "An Offer You Can't Refuse",
       "subtitle": null,
-      "type": "gear",
+      "type": "spell",
       "typeIds": [
-        "gear"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "spell",
       "domains": [
         "chaos"
       ],
@@ -1426,12 +1426,16 @@
       "name": "Antagonistic Apparatus",
       "riotName": "Antagonistic Apparatus",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "unit",
+      "typeIds": [
+        "unit"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "unit",
+      "domains": [
+        "fury"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -2987,12 +2991,12 @@
       "name": "Battlefield Armorer",
       "riotName": "Battlefield Armorer",
       "subtitle": null,
-      "type": "spell",
+      "type": "unit",
       "typeIds": [
-        "spell"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "unit",
       "domains": [
         "order"
       ],
@@ -3255,7 +3259,7 @@
       "superTypeIds": [],
       "category": "unit",
       "domains": [
-        "body"
+        "fury"
       ],
       "isChampionUnit": false,
       "championTag": null,
@@ -5063,14 +5067,14 @@
       "name": "Burn Away",
       "riotName": "Burn Away",
       "subtitle": null,
-      "type": "gear",
+      "type": "spell",
       "typeIds": [
-        "gear"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "spell",
       "domains": [
-        "body"
+        "order"
       ],
       "isChampionUnit": false,
       "championTag": null,
@@ -5135,12 +5139,12 @@
       "name": "Bushwhack Trap",
       "riotName": "Bushwhack Trap",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "chaos"
       ],
@@ -6385,12 +6389,12 @@
       "name": "Coalesced Energy",
       "riotName": "Coalesced Energy",
       "subtitle": null,
-      "type": "spell",
+      "type": "unit",
       "typeIds": [
-        "spell"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "unit",
       "domains": [
         "fury"
       ],
@@ -6495,12 +6499,12 @@
       "name": "Command: Attack",
       "riotName": "Command: Attack",
       "subtitle": null,
-      "type": "gear",
+      "type": "spell",
       "typeIds": [
-        "gear"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "spell",
       "domains": [
         "calm"
       ],
@@ -6716,12 +6720,12 @@
       "name": "Consult the Heavens",
       "riotName": "Consult the Heavens",
       "subtitle": null,
-      "type": "unit",
+      "type": "spell",
       "typeIds": [
-        "unit"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "spell",
       "domains": [
         "calm"
       ],
@@ -8669,12 +8673,12 @@
       "name": "Demacian Illuminators",
       "riotName": "Demacian Illuminators",
       "subtitle": null,
-      "type": "spell",
+      "type": "unit",
       "typeIds": [
-        "spell"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "unit",
       "domains": [
         "order"
       ],
@@ -9348,12 +9352,12 @@
       "name": "Dockside Lock-Up",
       "riotName": "Dockside Lock-Up",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "order"
       ],
@@ -11246,12 +11250,16 @@
       "name": "Entrenched Boar",
       "riotName": "Entrenched Boar",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "unit",
+      "typeIds": [
+        "unit"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "unit",
+      "domains": [
+        "calm"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -11278,12 +11286,12 @@
       "name": "Ephemeral Ward",
       "riotName": "Ephemeral Ward",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "calm"
       ],
@@ -12203,12 +12211,16 @@
       "name": "Fanfare",
       "riotName": "Fanfare",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "spell",
+      "domains": [
+        "mind"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -14744,7 +14756,7 @@
       "superTypeIds": [],
       "category": "gear",
       "domains": [
-        "calm"
+        "mind"
       ],
       "isChampionUnit": false,
       "championTag": null,
@@ -16775,14 +16787,16 @@
       "name": "Hunker Down",
       "riotName": "Hunker Down",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
+      "category": "spell",
       "domains": [
         "calm"
       ],
-      "isChampionUnit": null,
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -16881,12 +16895,12 @@
       "name": "Hunting Blind",
       "riotName": "Hunting Blind",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "calm"
       ],
@@ -16955,12 +16969,16 @@
       "name": "Hush",
       "riotName": "Hush",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "spell",
+      "domains": [
+        "calm"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -17299,12 +17317,12 @@
       "name": "Improvised Projectile",
       "riotName": "Improvised Projectile",
       "subtitle": null,
-      "type": "gear",
+      "type": "spell",
       "typeIds": [
-        "gear"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "spell",
       "domains": [
         "mind"
       ],
@@ -17407,12 +17425,16 @@
       "name": "Industrious Mechsmith",
       "riotName": "Industrious Mechsmith",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "unit",
+      "typeIds": [
+        "unit"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "unit",
+      "domains": [
+        "mind"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -17551,12 +17573,12 @@
       "name": "Invigorating Bloom",
       "riotName": "Invigorating Bloom",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "calm"
       ],
@@ -22516,12 +22538,12 @@
       "name": "Meticulous Restorationist",
       "riotName": "Meticulous Restorationist",
       "subtitle": null,
-      "type": "gear",
+      "type": "unit",
       "typeIds": [
-        "gear"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "unit",
       "domains": [
         "order"
       ],
@@ -24027,7 +24049,7 @@
       "superTypeIds": [],
       "category": "gear",
       "domains": [
-        "order"
+        "body"
       ],
       "isChampionUnit": false,
       "championTag": null,
@@ -24801,12 +24823,16 @@
       "name": "One-Two Punch",
       "riotName": "One-Two Punch",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "spell",
+      "domains": [
+        "order"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -25187,12 +25213,12 @@
       "name": "Overloaded Traveler",
       "riotName": "Overloaded Traveler",
       "subtitle": null,
-      "type": "spell",
+      "type": "unit",
       "typeIds": [
-        "spell"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "unit",
       "domains": [
         "body"
       ],
@@ -26194,12 +26220,16 @@
       "name": "Pitiless Stalker",
       "riotName": "Pitiless Stalker",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "unit",
+      "typeIds": [
+        "unit"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "unit",
+      "domains": [
+        "chaos"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -26541,12 +26571,12 @@
       "name": "Portable Portal",
       "riotName": "Portable Portal",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "body"
       ],
@@ -27210,12 +27240,16 @@
       "name": "Protector's Shield",
       "riotName": "Protector's Shield",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "gear",
+      "typeIds": [
+        "gear"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "gear",
+      "domains": [
+        "order"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -27790,12 +27824,12 @@
       "name": "Rally for War",
       "riotName": "Rally for War",
       "subtitle": null,
-      "type": "gear",
+      "type": "spell",
       "typeIds": [
-        "gear"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "gear",
+      "category": "spell",
       "domains": [
         "fury"
       ],
@@ -27898,12 +27932,16 @@
       "name": "Raucous Anthem",
       "riotName": "Raucous Anthem",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "spell",
+      "domains": [
+        "order"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -29398,12 +29436,12 @@
       "name": "Resplendent Rostrum",
       "riotName": "Resplendent Rostrum",
       "subtitle": null,
-      "type": "spell",
+      "type": "gear",
       "typeIds": [
-        "spell"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "gear",
       "domains": [
         "calm"
       ],
@@ -30115,14 +30153,16 @@
       "name": "Rousing Display",
       "riotName": "Rousing Display",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
+      "category": "spell",
       "domains": [
         "order"
       ],
-      "isChampionUnit": null,
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -30459,12 +30499,12 @@
       "name": "Runeblade Anvil",
       "riotName": "Runeblade Anvil",
       "subtitle": null,
-      "type": "unit",
+      "type": "gear",
       "typeIds": [
-        "unit"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "gear",
       "domains": [
         "fury"
       ],
@@ -31088,12 +31128,16 @@
       "name": "Scorched Earth",
       "riotName": "Scorched Earth",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "spell",
+      "typeIds": [
+        "spell"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "spell",
+      "domains": [
+        "fury"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -31236,12 +31280,12 @@
       "name": "Scrutinizing Scope",
       "riotName": "Scrutinizing Scope",
       "subtitle": null,
-      "type": "spell",
+      "type": "gear",
       "typeIds": [
-        "spell"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "gear",
       "domains": [
         "mind"
       ],
@@ -33232,12 +33276,12 @@
       "name": "Siren of the Shallows",
       "riotName": "Siren of the Shallows",
       "subtitle": null,
-      "type": "spell",
+      "type": "unit",
       "typeIds": [
-        "spell"
+        "unit"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "unit",
       "domains": [
         "chaos"
       ],
@@ -36006,14 +36050,14 @@
       "name": "Supernova",
       "riotName": "Supernova",
       "subtitle": null,
-      "type": "unit",
+      "type": "spell",
       "typeIds": [
-        "unit"
+        "spell"
       ],
       "superTypeIds": [],
-      "category": "unit",
+      "category": "spell",
       "domains": [
-        "order"
+        "mind"
       ],
       "isChampionUnit": false,
       "championTag": null,
@@ -40858,12 +40902,16 @@
       "name": "Whirling Twirligig",
       "riotName": "Whirling Twirligig",
       "subtitle": null,
-      "type": "",
-      "typeIds": [],
+      "type": "gear",
+      "typeIds": [
+        "gear"
+      ],
       "superTypeIds": [],
-      "category": "unknown",
-      "domains": null,
-      "isChampionUnit": null,
+      "category": "gear",
+      "domains": [
+        "fury"
+      ],
+      "isChampionUnit": false,
       "championTag": null,
       "isSignature": false,
       "isPreview": null,
@@ -42171,12 +42219,12 @@
       "name": "Zero Point Inflection",
       "riotName": "Zero Point Inflection",
       "subtitle": null,
-      "type": "spell",
+      "type": "gear",
       "typeIds": [
-        "spell"
+        "gear"
       ],
       "superTypeIds": [],
-      "category": "spell",
+      "category": "gear",
       "domains": [
         "mind"
       ],

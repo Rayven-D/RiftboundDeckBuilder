@@ -3,6 +3,7 @@ import firebaseJson from '../../../firebase.json';
 import firebasePreviewJson from '../../../firebase.preview.json';
 import angularJson from '../../angular.json';
 import packageJson from '../../package.json';
+import { READER_BASE, READER_FILES } from '../app/shared/scan/scan-reader';
 import {
   PREVIEW_CHANNEL_ENV,
   PREVIEW_FIREBASE_CONFIG,
@@ -108,6 +109,19 @@ describe('SYNC-007 build and hosting configuration', () => {
     expect(previewHosting.public).toBe('web/dist/web-preview/browser');
     expect(previewHosting.public).not.toBe(prodHosting.public);
     expect(Object.keys(firebasePreviewJson)).toEqual(['hosting']);
+  });
+
+  it.each([['firebase.json', prodHosting], ['firebase.preview.json', previewHosting]])('SPEC-020 AC 56 / SCAN-081 %s keeps the reader files for a year, and they are served only under a versioned path', (_, hosting) => {
+    const rules = hosting['headers'] as { source: string; headers: { key: string; value: string }[] }[];
+    expect(rules.filter((r) => r.source === '/scan-reader/**')).toEqual([
+      { source: '/scan-reader/**', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+    ]);
+    const versioned = /^\/scan-reader\/\d+\.\d+\.\d+$/;
+    expect(READER_BASE).toMatch(versioned);
+    for (const f of Object.values(READER_FILES)) expect(f === READER_BASE || f.startsWith(`${READER_BASE}/`)).toBe(true);
+    const outputs = (ngBuild.options.assets as (string | { output?: string })[]).flatMap((a) => (typeof a === 'object' && a.output?.includes('scan-reader') ? [a.output] : []));
+    expect(outputs.length).toBeGreaterThan(0);
+    for (const o of outputs) expect(`/${o.replace(/^\//, '')}/`.startsWith(`${READER_BASE}/`)).toBe(true);
   });
 
   it('SYNC-007 the preview hosting rules match production apart from public and predeploy', () => {
