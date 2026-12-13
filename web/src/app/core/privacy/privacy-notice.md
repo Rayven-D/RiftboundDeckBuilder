@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated 2026-12-12
+Last updated 2026-12-13
 
 ## Who we are
 

@@ -28,11 +28,11 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / AC 11 the file ships the 0.0.5 release (2026-12-12) on top, word for word, then the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / AC 11 the file ships the 0.0.5 release (2026-12-13) on top, word for word, then the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
       {
         version: '0.0.5',
-        date: '2026-12-12',
+        date: '2026-12-13',
         title: 'Scan your cards',
         bullets: [
           'Scan cards with your camera from the Add menu. Each one joins a list you can check before adding.',

@@ -60,6 +60,13 @@ export const SCAN_TUNING = {
   nameOption: 0.6,
   /** SCAN-028: soft frames for this long count as the card gone. */
   softGapMs: 800,
+  /** SCAN-028 (H-1271): so do this many code reads in a row, over at least this long, without the card's code. */
+  goneReads: 3,
+  goneMs: 800,
+  /** SCAN-028 (H-1272): how long after the guide box moved nothing counts as the card gone. */
+  layoutSettleMs: 1500,
+  /** A move of the guide box smaller than this share of its height is no change. */
+  guideSlack: 0.01,
   /** SCAN-051: options besides the best guess, and the close codes kept for it. */
   pickerMaxOptions: 9,
   pickerCodeCandidates: 5,

@@ -7,6 +7,15 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-12: Shaking card, no wrong card (H-1276, `loop/scan-release-fixes`)
+- SPEC-020 0.2.11 AC 61: while the last card is in view, another card locks only on 2 sure code reads in a row (or code and name); the second read comes from the whole band in another binarisation, since the same crop of the same frame repeated a misread.
+
+## 2026-12-12: Scanner release blockers (H-1271 to H-1273, `loop/scan-release-fixes`)
+- A card left in the box counts once, a removed card stays out while in view, a skipped card stays quiet, focus survives a camera restart, the empty phone tray says its line once (SPEC-020 0.2.10, ACs 57 to 60).
+- Cause beyond the spec: after a layout change the reader could remember a misread and repeat it for seconds, so even "3 reads over 0.8 s" fired. An unsure other code is no longer remembered while the last card is in view.
+- Chose (*default, proposed*): a missing code alone does not let the last card's name ask or add again; after Skip on a name-only card, none of its printings is added until it has left; another card's name or partial code opens the picker only once the last card has left.
+- Swap to another card: sure codes as fast as before (about 0.12 s), unsure ones about 1 s (was 0.2 s), the price of the 0.8 s rule.
+
 ## 2026-12-12: Release prep (`loop/release-2026-12-12`)
 - What's new 0.0.5 "Scan your cards" added and dated 2026-12-12.
 - Privacy notice "Last updated" dated 2026-12-12; release-state tests moved to the dated state.
@@ -43,3 +52,6 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-0
 
 ## 2026-12-11: Silent hotfix (PR #219, merge `187a564`)
 - RJ: "Let's do a hotfix to prod as well for this". Shipped PR #218: no middle dot on screen (chips, muted second lines, "Page | Rift Builder" titles, stacked privacy dates) and the card dialog details line "Origins (OGN) 066a/298" with the rarity on its own line. No rules, indexes, functions, undated changelog or privacy placeholders. Hosting deploy succeeded; live check: /, /collection, /privacy and /riot.txt return 200, /privacy shows "Effective 2026-11-25" and "Last updated 2026-12-10" on separate lines, and the tab title reads "Privacy notice | Rift Builder". The card dialog needs a signed-in account and was not opened on production. `origin/dev` kept. H-1220 (flaky redesign e2e) is filed in this PR.
+
+## 2026-12-13: Camera scan swap fixes (H-1278, H-1279, H-1280) and H-1282 (`loop/scan-release-fixes`)
+- Builder: `ScanDecider` drops the last card's own code and name evidence when it counts as left (and from later reads of older frames), SCAN-025 skips candidates that may not lock, and "2 code reads in a row" counts every code read (`sureRow`). Real reader, 390: back-to-back swaps 6 re-locks and 2 pickers in 60 before, 0 and 0 in 60 after (median 269 ms, max 501 ms to lock); shaking holds 18 of 18 x1 with one buzz (45 confident other-code reads); still, layout, Start over, Add another and hide/show checks unchanged. H-1282: `indexes.test.ts` keeps one ascending index on `decks.deletedAt` (SYNC-115 0.36.3). [[API Contracts]] v1.77 corrects the H-1276 note. Rows left `todo` for validation.

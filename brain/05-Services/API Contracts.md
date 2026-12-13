@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.74
+version: 1.77
 ---
 # API Contracts
 
@@ -1601,7 +1601,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2.9 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (SPEC-020 0.2.11 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1636,6 +1636,25 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
 - **Add another (SCAN-028, H-1268):** `ScanDecider.addedByHand(p, now)` and `ScanLoop.dropReads()`: a press counts as the
   card in view, and reads started before it are dropped. `restoreLine(list, line, index)`: Undo brings back only that row.
+- **When the last card has left (SCAN-028, H-1271 to H-1273):** `ScanDecider` keeps the last card (locked, chosen, or
+  skipped in the picker) until 0.8 s of soft frames, or 3 code reads in a row over 0.8 s without its code and no name read
+  of it (`goneReads`, `goneMs`). Its name alone, or a partial code with its name, brings it back only after soft frames or
+  3 such reads of another card; until it has left, another card's name or partial code opens no picker. `ScanLoop` compares the guide box (in stream pixels) before and after every read; a move
+  over 1 % of its height (`guideSlack`) calls `ScanDecider.guideMoved(now)`: reads made before are dropped and nothing
+  counts as leaving for 1.5 s (`layoutSettleMs`). Replaces `holdGaps(until)`. `PickerRequest.otherName?`: the other card a
+  name check read.
+  H-1276 (0.2.11): while the last card is in view, another card locks by SCAN-021 only on 2 sure code reads in a row and
+  not when a name read of the last 3 s named the last card and not it (SCAN-025 code + name still locks); `ScanLoop` does
+  not re-learn its tracked crop or band binarisation from a read of another card then. (Corrected in v1.77, H-1279: the
+  tight crop only gets a miss, so the next preferred read is usually the band, but a band read of the held card re-learns
+  the crop and the read after it can be the same tight crop again; what guards the lock is the row rule below.)
+  H-1278 to H-1280 (0.2.11, v1.77): "2 code reads in a row" counts **every** code read `noteCode` sees, in the order they
+  finish (`ScanDecider.sureRow`), not only the read a tick decides on: any code read between two sure reads of another card
+  (of the last card, unsure, or of nothing) breaks the row. When the last card counts as having left (its code, or its
+  name too), its own code candidates and name matches are dropped from the SCAN-025 evidence, and so are those of later
+  reads of frames taken before that moment (`CodeEvidence.frame`, `NameEvidence.frame`): it locks again only from reads
+  made once it is shown again. `agreement()` passes over candidates that may not lock (the last card while it is in view,
+  its name while that is held), so they never hide the card swapped in.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1910,3 +1929,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.74 (2026-12-12, H-1265 to H-1268): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.9 (SCAN-001…107): late
   camera capabilities and torch results, the chosen camera in `device-scan-camera`, letting the camera go, "Add another",
   and Undo bringing back only its row.
+- v1.75 (2026-12-12, H-1271 to H-1273): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.10: when the last card
+  has left the box, the guide box watched for any move, a skipped card kept quiet, focus kept over a camera restart.
+- v1.76 (2026-12-12, H-1276): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.11: another card locks on 2 sure
+  reads in a row while the last card is in view.
+- v1.77 (2026-12-13, H-1278 to H-1280): no endpoint or shape change. "Camera card scan" still pins SPEC-020 0.2.11: the row
+  of sure reads counts every code read, a card that has left loses its earlier evidence, SCAN-025 skips candidates that may
+  not lock; the H-1276 note on the second read is corrected.

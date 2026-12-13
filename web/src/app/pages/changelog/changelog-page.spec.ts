@@ -90,7 +90,7 @@ describe('SPEC-012 ChangelogPage', () => {
     expect(text(all[0].querySelector('h2'))).toBe('Scan your cards');
     expect(text(all[0].querySelector('.meta'))).toContain('Version 0.0.5');
     expect(text(all[0].querySelector('.meta'))).not.toContain('Coming soon');
-    expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-12');
+    expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-13');
     expect(all[0].querySelectorAll('ul > li')).toHaveLength(5);
     expect(text(all[1].querySelector('h2'))).toBe('Friends, trades and real cards');
     expect(text(all[1].querySelector('.meta'))).toContain('Version 0.0.4');

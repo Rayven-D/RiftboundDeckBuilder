@@ -547,3 +547,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-12 | H-1266 | builder | opus | PASS | try 1 | docs, pins | L-001, L-011, L-025 |
 | 2026-12-12 | H-1267 | builder | opus | PASS | try 1 | docs | L-011, L-025 |
 | 2026-12-12 | H-1268 | builder | opus | PASS | try 1 | docs | L-011, L-025 |
+| 2026-12-12 | H-1271 | builder | opus | PASS | try 1 | spec-drift, docs, pins | L-001, L-011 |
+| 2026-12-12 | H-1272 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-12 | H-1273 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-13 | H-1276 | builder | opus | FAIL | try 1 | spec-drift, test-fail | L-027 |
+| 2026-12-13 | H-1276 | builder | opus | PASS | try 2 | pins, test-fail | L-001 |
+| 2026-12-13 | H-1278 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1279 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1280 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1282 | builder | opus | PASS | try 1 | — | — |

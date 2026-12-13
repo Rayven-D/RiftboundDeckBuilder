@@ -68,7 +68,11 @@ async function ready(page: Page): Promise<void> {
 /** The rows' "<name> <code>" text and counts, in order (the tray is opened on phones). */
 async function rows(page: Page): Promise<string[]> {
   const toggle = screen(page).locator('.toggle');
-  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click();
+    // The rows render with the expanded state (one change detection); read them only after it.
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
   return screen(page)
     .locator('.row')
     .evaluateAll((els) => els.map((e) => `${e.querySelector('.row-code')?.textContent?.trim()} x${e.querySelector('.count')?.textContent?.trim()}`));
