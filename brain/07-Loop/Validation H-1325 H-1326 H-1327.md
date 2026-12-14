@@ -6,7 +6,7 @@ tags: [loop, validation]
 2026-12-14 · H-1325, H-1326, H-1327 (builder; UI Sweep 2026-12-13 sign-in items, [[Sign-in]] #3, #8, #10 to #17; [[Accounts and Sync]] SPEC-010 0.38.2 → 0.38.3, SYNC-177, 178, 179, 185, Open question 36 (a) to (h)) on `loop/board-2026-12-14-1040`, uncommitted changes against HEAD 17ffda8f · **FAIL** · checks: Accept of all three rows, V-008 (web), V-009, V-010, V-011, L-001, L-002, L-003, L-007, L-011, L-014, L-019, L-023, L-024 (e2e grep), L-030 · 1 failure
 
 **Failures**
-- runtime / spec-drift (H-1494): SYNC-185 and H-1327 (14) say Set a password's read-only **Email address** is "in the muted text colour". The new `.fixed-email { color: var(--color-text-muted) }` rule loses to Material's input colour. Input: an email-link account in the emulators opens Set a password, light theme, at 1440 and at 390. Expected: the input's computed `color` is `--color-text-muted` (#56606b = rgb(86, 96, 107)). Actual: rgb(22, 29, 27) at both widths, the same colour as the editable New password field. In the screenshot the field still looks editable, which was finding #14. The Tab-order half works: `tabindex="-1"`, and Tab cycles Show password, Sign out, Save password, New password, never Email address. The unit test checks only `tabIndex`.
+- runtime / spec-drift (H-1502): SYNC-185 and H-1327 (14) say Set a password's read-only **Email address** is "in the muted text colour". The new `.fixed-email { color: var(--color-text-muted) }` rule loses to Material's input colour. Input: an email-link account in the emulators opens Set a password, light theme, at 1440 and at 390. Expected: the input's computed `color` is `--color-text-muted` (#56606b = rgb(86, 96, 107)). Actual: rgb(22, 29, 27) at both widths, the same colour as the editable New password field. In the screenshot the field still looks editable, which was finding #14. The Tab-order half works: `tabindex="-1"`, and Tab cycles Show password, Sign out, Save password, New password, never Email address. The unit test checks only `tabIndex`.
 
 **Passed**
 - H-1325 Accept: the unit test "a wrong password submitted before the opening focus has run ends with focus in Password" passes. With the `acted` guard removed (a temporary mutation, then restored byte for byte), it and the "typing alone" test fail (2 of 11), so the test catches the race. The e2e at 1440 ran 5 repeats of open, fill and Enter at once, with no wait for the heading. Focus was in Password with the mismatch line each time, and still there 600 ms later, past the enter animation. `signInDialogConfig` has `autoFocus: false`. With nothing typed, the opening focus lands in Email address at 1440 and at 390 (my run).
@@ -28,7 +28,7 @@ tags: [loop, validation]
 
 ## Retry 1
 
-2026-12-14 · H-1325, H-1326, H-1327, H-1494 · **PASS** · checks: H-1494 Accept, a re-measure in Chrome (light and dark, 1440 and 390), `password-sign-in.emu.ts`, a mutation check of the new e2e, core/sync unit specs, `ng lint`, L-030 · 0 failures
+2026-12-14 · H-1325, H-1326, H-1327, H-1502 · **PASS** · checks: H-1502 Accept, a re-measure in Chrome (light and dark, 1440 and 390), `password-sign-in.emu.ts`, a mutation check of the new e2e, core/sync unit specs, `ng lint`, L-030 · 0 failures
 
 **Fix:** Set a password's `mat-form-field` has the class `fixed-email-field`, which sets Material's token `--mat-form-field-outlined-input-text-color: var(--color-text-muted)` (no `!important`). The e2e has a new test, "H-1327 (14)", at 1440 and 390.
 
