@@ -229,7 +229,8 @@ import { tileOwnership } from '../deck/ownership';
             <app-card-facts class="section" [card]="c" />
           }
           @if (keywordRows().length > 0) {
-            <!-- FRND-071 (c): the Keywords section on a friend's deck (SPEC-011; catalog data, no friend data). -->
+            <!-- OWN-112 (h) / FRND-071 (c): the Keywords section on any deck's card details (SPEC-011; catalog data,
+                 no source line, K1), after the Card facts as in the Collection card dialog. -->
             <section class="section">
               <h3>Keywords</h3>
               <app-keyword-list [rows]="keywordRows()" [asOf]="keywordAsOf()" />
@@ -475,13 +476,15 @@ export class DeckCardContent {
   private readonly injector = inject(Injector);
   /** FRND-071 (c): the friend tile's count ("2 of 3 available"). */
   protected readonly friendCount = computed(() => tileOwnership(this.card().allocated, Math.max(1, this.card().required)).label);
-  /** FRND-071 (c): Keywords on a friend's deck only (OWN-112 has none); the index is read only in friend mode. */
-  private readonly keywordIndex = computed(() => (this.friend() ? this.injector.get(KEYWORD_INDEX)() : null));
+  /**
+   * OWN-112 (h) (v0.47.2, RJ 2026-12-14) and FRND-071 (c): Keywords on every deck's card details, own and friend's. The
+   * index is read lazily, when a card's details first render, so a deck page that never opens a card never reads it.
+   */
+  private readonly keywordIndex = computed(() => this.injector.get(KEYWORD_INDEX)());
   protected readonly keywordRows = computed(() => {
-    const index = this.keywordIndex();
-    return index ? cardKeywords(this.card().card, index) : [];
+    return cardKeywords(this.card().card, this.keywordIndex());
   });
-  protected readonly keywordAsOf = computed(() => this.keywordIndex()?.asOf ?? '');
+  protected readonly keywordAsOf = computed(() => this.keywordIndex().asOf);
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly zoneLabel = computed(() => ZONE_LABEL[this.card().zone]);
   protected readonly parts = computed(() => labelParts(this.card()));

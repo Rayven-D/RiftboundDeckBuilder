@@ -246,11 +246,11 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(banText({ status: 'not-banned' })).toBeNull();
     });
 
-    it('OWN-112 (g) / OWN-014a / OWN-060: card facts (K2, one line); null domains and domains [] are left out', () => {
+    it('OWN-112 (g) / OWN-014a / OWN-060: card facts; null domains read "Domain: Unknown", domains [] "Domain: None"', () => {
       const c = card('main', 'lightning rush');
-      expect(cardFacts(c.card!).lines).toEqual(['Spell']);
+      expect(cardFacts(c.card!).lines).toEqual(['Card Type: Spell', 'Domain: Unknown']);
       const facts = cardFacts({ ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } });
-      expect(facts.lines).toEqual(['Spell · 2 energy · 1 power']);
+      expect(facts.lines).toEqual(['Card Type: Spell', 'Domain: None', 'Energy: 2 | Power: 1']);
     });
   });
 
