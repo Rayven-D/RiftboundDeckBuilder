@@ -65,6 +65,8 @@ for (const size of [
     await expect(section).not.toContainText('Source: reminder text');
     // AC 24: the symbol tokens read as in the rules text line of the same dialog.
     await expect(dialog.locator('app-card-facts .rules')).toContainText('[1][C]');
+    // SPEC-005 OWN-014a v0.47.1 (RJ 2026-12-14, K2 reverted): the facts are labelled rows again (power 0 is left out).
+    await expect(dialog.locator('app-card-facts .fact')).toHaveText(['Card Type: Unit', 'Domain: Fury', 'Energy: 5', 'Might: 5']);
     // AC 20 / K1: reading order chip, reminder (no source line); nothing in the list takes focus.
     expect(await row.evaluate((li) => [...li.children].map((c) => c.className))).toEqual(['chip', 'definition']);
     await expect(section.locator('app-keyword-list').locator('button, a, input, [tabindex]')).toHaveCount(0);
