@@ -6,6 +6,7 @@
  * "N Owned by you" (FRND-056), the trade links (SPEC-019 entry points, brief §7.8), Copy deck list (FRND-059) and
  * Add to my decks (FRND-070, DECK-148).
  */
+import { displayName } from '../../core/cards/display-names';
 import type { FriendDeckView, FriendView, FriendWishlistEntry } from '@shared/friend-view';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { PlacesView } from '../../core/copies/types';
@@ -287,7 +288,10 @@ export function deckFromFriend(
   nowIso: string,
   catalog: CollectionCatalogView | null,
 ): UserDeck {
-  const name = (k: string, stored: string) => catalog?.cards[k]?.name ?? stored;
+  const name = (k: string, stored: string) => {
+    const c = catalog?.cards[k];
+    return c ? displayName(c) : stored;
+  };
   const z = zonesOf(d);
   const named = <T extends { cardKey: string; name: string } | null>(c: T): T => (c ? { ...c, name: name(c.cardKey, c.name) } : c);
   return {

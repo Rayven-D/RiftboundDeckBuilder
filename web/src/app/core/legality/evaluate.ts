@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import { legendAliases, nameKey, nameLookup } from '../cards/name-key';
 import { banListFor, bannedSet, listCovers, orderedWaves } from '../decks/ban-status';
 import type { BannedName } from '../decks/ban-status';
@@ -171,8 +172,9 @@ export function legalityCatalog(view: CollectionCatalogView): LegalityCatalog {
         .map((p) => ({ setCode: p.setCode, collectorNumber: p.collectorNumber, variant: { kind: p.variant.kind } }));
       cards[key] = {
         cardKey: c.cardKey,
-        name: c.name,
-        riotName: c.riotName,
+        // H-1412: rule-check messages show the display name; CARD-039 still reads Riot's name.
+        name: displayName(c),
+        riotName: c.riotName ?? c.name,
         type: c.type,
         category: c.category,
         domains: c.domains,

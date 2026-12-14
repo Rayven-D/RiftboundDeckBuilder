@@ -5,11 +5,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDecklistNote } from '../src/domain/decklist.ts';
 import { CardIndex } from '../src/domain/lookup.ts';
+import { nameKey } from '../src/domain/name-key.ts';
 import type { CardSnapshot, VariantKind } from '../src/domain/types.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const snapshot = JSON.parse(readFileSync(path.join(ROOT, 'data', 'cards.json'), 'utf8')) as CardSnapshot;
 const DECKLISTS = path.join(ROOT, 'brain', '01-Research', 'Decklists');
+/** The Legend cardKeys of the SPEC-001 0.6.12 snapshot: H-1412 adds friendlyName and keeps every key. */
+const LEGEND_KEYS_0_6_12 = ["agonys embrace", "bashful bloom", "battle mistress", "blade dancer", "blind monk", "bloodharbor ripper", "bounty hunter", "boy who shattered time", "butcher of the sands", "chembaroness", "curator of the sands", "dark child", "daughter of the void", "deceiver", "defender of tomorrow", "emperor of the sands", "exemplar of demacia", "eye of twilight", "fire below the mountain", "gloomist", "glorious executioner", "grand duelist", "grandmaster at arms", "green father", "hand of noxus", "heart of the tempest", "herald of the arcane", "hexplosives expert", "iron revenant", "keeper of the hammer", "lady of clockwork", "lady of luminosity", "loose cannon", "master of shadows", "matriarch of war", "mechanized menace", "might of demacia", "ninetailed fox", "piltover enforcer", "pride of nazumah", "pridestalker", "prodigal explorer", "purifier", "radiant dawn", "relentless storm", "rogue assassin", "scorn of the moon", "souls reflection", "starryeyed songstress", "swift scout", "the boss", "the exile", "unforgiven", "virtuoso", "void burrower", "voidreaver", "wuju bladesman", "wuju master"];
 
 describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () => {
   it('AC18 CARD-060/062: 6 sets, 1,415 printings, 1,108 cards from the 2026-12-08 payload', () => {
@@ -59,6 +62,23 @@ describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () 
     for (const p of snapshot.printings) {
       expect(p.art.illustrationUrl).toBe(p.media.illustration === null ? null : `${base}${p.media.illustration}`);
     }
+  });
+
+  it('AC11 H-1412: all 58 Legends, and only they, have a friendlyName "<champion>, <name>"; Legend cardKeys and names unchanged', () => {
+    const legends = snapshot.cards.filter((c) => c.category === 'legend');
+    expect(legends.map((c) => c.cardKey).sort()).toEqual(LEGEND_KEYS_0_6_12);
+    expect(legends.filter((c) => c.name !== c.riotName || c.cardKey !== nameKey(c.name)).map((c) => c.cardKey)).toEqual([]);
+    expect(legends.filter((c) => !c.friendlyName?.endsWith(`, ${c.name}`)).map((c) => c.cardKey)).toEqual([]);
+    expect(snapshot.cards.filter((c) => c.friendlyName !== null)).toHaveLength(58);
+    const byKey = (k: string) => legends.find((c) => c.cardKey === k)?.friendlyName;
+    expect(byKey('daughter of the void')).toBe("Kai'Sa, Daughter of the Void");
+    expect(byKey('agonys embrace')).toBe("Evelynn, Agony's Embrace");
+    expect(byKey('wuju bladesman')).toBe('Master Yi, Wuju Bladesman');
+    expect(byKey('wuju master')).toBe('Master Yi, Wuju Master');
+    const index = new CardIndex(snapshot);
+    for (const q of ["Evelynn, Agony's Embrace", "Agony's Embrace", 'agonys embrace']) expect(index.findCard(q)?.cardKey, q).toBe('agonys embrace');
+    expect(index.findCard('Master Yi, Wuju Bladesman')?.cardKey).toBe('wuju bladesman');
+    expect(index.findCard("Kai'Sa, Daughter of the Void")?.cardKey).toBe('daughter of the void');
   });
 
   it('AC18 CARD-035 V-003: every card name in the decklist notes resolves to exactly one card', () => {

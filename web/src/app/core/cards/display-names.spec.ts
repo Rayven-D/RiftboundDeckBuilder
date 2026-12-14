@@ -1,5 +1,7 @@
 import type { PlayableCard } from '../decks/types';
-import { cardTypeLabel, domainDisplayName, sameDomain, sameSlug, slugDisplayName } from './display-names';
+import committedSnapshot from '../../../../../data/cards.json';
+import { cardTypeLabel, displayName, domainDisplayName, sameDomain, sameSlug, slugDisplayName } from './display-names';
+import { legendAliases, nameLookup } from './name-key';
 
 const t = (category: PlayableCard['category'], isChampionUnit: boolean | null = null) => cardTypeLabel({ category, isChampionUnit });
 
@@ -73,5 +75,43 @@ describe('SPEC-001 CARD-058 (d) slug display names (H-999)', () => {
     expect(sameSlug('alt-art', 'ALT-ART')).toBe(true);
     expect(sameSlug('epic', 'rare')).toBe(false);
     expect(sameDomain).toBe(sameSlug);
+  });
+});
+
+describe('H-1412 AC11: Legend friendlyName and displayName', () => {
+  const cards = (committedSnapshot as unknown as { cards: PlayableCard[] }).cards;
+  const byKey = new Map(cards.map((c) => [c.cardKey, c]));
+
+  it('H-1412: displayName is friendlyName when set, else name', () => {
+    expect(displayName({ name: "Agony's Embrace", friendlyName: "Evelynn, Agony's Embrace" })).toBe("Evelynn, Agony's Embrace");
+    expect(displayName({ name: 'Gust', friendlyName: null })).toBe('Gust');
+    expect(displayName({ name: 'Gust' })).toBe('Gust');
+    expect(displayName({ name: 'Gust', friendlyName: '' })).toBe('Gust');
+  });
+
+  it("AC11 H-1412: the committed snapshot shows OGN-299/298 as Kai'Sa, Daughter of the Void with cardKey daughter of the void", () => {
+    const card = byKey.get('daughter of the void')!;
+    expect(card.printingIds).toContain('OGN-299/298');
+    expect(card.name).toBe('Daughter of the Void');
+    expect(displayName(card)).toBe("Kai'Sa, Daughter of the Void");
+    expect(displayName(byKey.get('agonys embrace')!)).toBe("Evelynn, Agony's Embrace");
+    expect(displayName(byKey.get('wuju bladesman')!)).toBe('Master Yi, Wuju Bladesman');
+    expect(displayName(byKey.get('wuju master')!)).toBe('Master Yi, Wuju Master');
+  });
+
+  it('AC11 H-1412: exactly the 58 Legends have a friendlyName, and it is the CARD-039 alias', () => {
+    const friendly = cards.filter((c) => c.friendlyName);
+    expect(friendly).toHaveLength(58);
+    expect(friendly.every((c) => c.category === 'legend')).toBe(true);
+    const aliases = new Map(legendAliases(cards).map((a) => [a.cardKey, a.alias]));
+    expect(friendly.filter((c) => aliases.get(c.cardKey) !== c.friendlyName).map((c) => c.cardKey)).toEqual([]);
+  });
+
+  it("AC11 CARD-039 H-1412: Evelynn, Agony's Embrace, Agony's Embrace and agonys embrace find the same card; Master Yi, Wuju Bladesman only the first", () => {
+    const find = nameLookup(byKey.keys(), legendAliases(cards));
+    for (const q of ["Evelynn, Agony's Embrace", "Agony's Embrace", 'agonys embrace']) {
+      expect(find(q), q).toMatchObject({ status: 'found', cardKey: 'agonys embrace' });
+    }
+    expect(find('Master Yi, Wuju Bladesman')).toMatchObject({ status: 'found', cardKey: 'wuju bladesman' });
   });
 });

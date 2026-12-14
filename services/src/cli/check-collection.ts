@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { FileSnapshotStore } from '../adapters/file-snapshot-store.ts';
 import { loadConfig, PROJECT_ROOT } from '../config.ts';
+import { displayName } from '../domain/legend-names.ts';
 import { CardIndex } from '../domain/lookup.ts';
 
 async function main(): Promise<number> {
@@ -44,7 +45,7 @@ async function main(): Promise<number> {
     const printings = index.printingsOf(card);
     const codes = printings.map((p) => p.publicCode ?? `${p.setCode}-${p.collectorNumber}`).join(', ');
     const art = printings[0]?.art.thumbnailUrl ? 'art ok' : 'no art url';
-    console.log(`OK    ${count}x ${card.name} [${card.category}; ${(card.domains ?? ['?']).join('/')}] printings: ${codes} (${art})`);
+    console.log(`OK    ${count}x ${displayName(card)} [${card.category}; ${(card.domains ?? ['?']).join('/')}] printings: ${codes} (${art})`);
   }
   console.log(`Test collection against ${snapshot.catalogVersion}: ${total} cards owned, ${misses} unresolved name(s)`);
   return misses === 0 ? 0 : 1;

@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import type { ImportFillPlan, PlaceRef, PlacesInput } from '../../core/copies';
 import { fillSources, folderOrder } from '../../core/copies';
 import { CARD_INBOX } from '../collection/places-view';
@@ -74,7 +75,8 @@ export function fillStep(input: PlacesInput, plan: ImportFillPlan, mode: CommitM
     const rows = cards.map((k) => {
       const moves = d.moves.filter((m) => m.cardKey === k);
       const count = moves.reduce((s, m) => s + m.count, 0);
-      const card = input.catalog?.cards[k]?.name ?? k;
+      const known = input.catalog?.cards[k];
+      const card = known ? displayName(known) : k;
       return { card, count: n(count), from: `From ${fillSources(moves, placeName, order)}` };
     });
     return { deckId: d.deckId, deckName: d.deckName, rows };

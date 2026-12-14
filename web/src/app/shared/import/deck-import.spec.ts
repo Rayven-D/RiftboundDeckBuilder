@@ -3,7 +3,11 @@
  * Card data is a small hand-made catalog with the SPEC-001 attributes the ACs assume (Deck Import, "Acceptance
  * criteria" preamble): categories, `isChampionUnit`, `championTag`, `isSignature`.
  */
+import committedSnapshot from '../../../../../data/cards.json';
+import { type CardSnapshotFile, catalogFromSnapshot } from '../../core/cards/card-snapshot';
 import { makeCard, makeCatalog } from '../../core/decks/engine-fixtures';
+import type { UserDeck } from '../../core/decks/types';
+import { exportDeckText } from '../deck-detail/detail-view';
 import type { CardCategory, CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
 import {
   DECK_REVIEW_TEXT,
@@ -1078,5 +1082,40 @@ describe('SPEC-006 N. Legend line that did not resolve; single-slot picks (DECK-
     expect(r.slots.champion?.method).toBe('user');
     expect(r.draft.importRemovedLines).toBeUndefined();
     expect(r.draft.champion!.qty + qtyOf(r.draft.main, 'mystery card')!).toBe(2);
+  });
+});
+
+describe('H-1412 AC11: a Legend with a friendlyName in Deck Import (live snapshot)', () => {
+  const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
+
+  it("DECK-085 / DECK-070 H-1412: the deck export writes the Legend as Kai'Sa, Daughter of the Void, and Deck Import reads the text back to the same cards", () => {
+    const deck = {
+      legend: { cardKey: 'daughter of the void', name: 'Daughter of the Void', qty: 1 },
+      champion: { cardKey: 'kaisa survivor', name: "Kai'Sa, Survivor", qty: 1 },
+      main: [{ cardKey: 'icathian rain', name: 'Icathian Rain', qty: 3 }],
+      sideboard: [],
+      runes: [],
+      battlefields: [],
+    } as unknown as UserDeck;
+    const text = exportDeckText(deck, live);
+    expect(text.split('\n')).toContain("1 Kai'Sa, Daughter of the Void");
+    const r = review(prep(text, live));
+    expect(r.lines.every((l) => l.zoneMethod === 'section')).toBe(true);
+    expect(r.draft.legend?.cardKey).toBe('daughter of the void');
+    expect(r.draft.champion?.cardKey).toBe('kaisa survivor');
+    expect(r.draft.main).toEqual([{ cardKey: 'icathian rain', name: 'Icathian Rain', qty: 3 }]);
+    // DECK-070: no name in the text, so the deck is named after the Legend's displayName.
+    expect(r.name).toBe("Kai'Sa, Daughter of the Void");
+  });
+
+  it("H-1412 / DECK-070: Legend lines in either form resolve to agonys embrace; review and default deck name show Evelynn, Agony's Embrace", () => {
+    for (const legendLine of ["1 Evelynn, Agony's Embrace", "1 Agony's Embrace"]) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('agonys embrace');
+      // The stored entry keeps the card's name; screens look the card up and show displayName.
+      expect(r.draft.legend?.name).toBe("Agony's Embrace");
+      expect(r.lines[0].name).toBe("Evelynn, Agony's Embrace");
+      expect(r.name).toBe("Evelynn, Agony's Embrace");
+    }
   });
 });

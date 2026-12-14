@@ -2,6 +2,7 @@
  * SPEC-020 SCAN-082 (H-1229): the printings a scan can match, built from the card snapshot (ADR-0013) and nothing
  * else. Pure: no Angular, no storage.
  */
+import { displayName } from '../../core/cards/display-names';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { printingCode, variantLabel } from '../collection/collection-view';
 import type { CardKey, PrintingId } from '../storage/records';
@@ -12,7 +13,7 @@ export interface ScanPrinting {
   readonly cardKey: CardKey;
   /** `publicCode`, e.g. 'OGN-030a/298', 'OGN-299*\/298', 'RAD-R01'; else `SET-number`. */
   readonly code: string;
-  /** The canonical name, 'Jinx, Demolitionist'. */
+  /** The shown name (`displayName`): 'Jinx, Demolitionist', a Legend's 'Evelynn, Agony's Embrace' (H-1412). */
   readonly name: string;
   /** Riot's printed name and subtitle ('Jinx', 'Demolitionist'). */
   readonly riotName: string;
@@ -43,7 +44,7 @@ function scanPrinting(p: Printing, catalog: CollectionCatalogView): ScanPrinting
     printingId: p.printingId,
     cardKey: p.cardKey,
     code: p.publicCode ?? printingCode(p),
-    name: card.name,
+    name: displayName(card),
     riotName: card.riotName ?? card.name,
     subtitle: card.subtitle ?? null,
     variant: p.variant.kind,

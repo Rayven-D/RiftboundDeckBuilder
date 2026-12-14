@@ -351,19 +351,19 @@ describe('SPEC-003 0.27 AC 71: a Legend written as champion + title beside its c
       [3, 'needs-review', undefined, undefined, undefined, ['PRINTING_NAME_MISMATCH']],
       [4, 'resolved', 'heart of the tempest', 'VEN-155/166', 'printing', ['PRINTING_NAME_MISMATCH']],
     ]);
-    expect(r.toPick.map((p) => [p.line, p.message])).toEqual([[3, 'VEN-155 is Heart of the Tempest, but the line says Kennen, Storm of Shuriken. Pick one.']]);
+    expect(r.toPick.map((p) => [p.line, p.message])).toEqual([[3, 'VEN-155 is Kennen, Heart of the Tempest, but the line says Kennen, Storm of Shuriken. Pick one.']]);
     expect(r.toPick[0].suggestions.map((s) => [s.cardKey, s.similarity, s.confidence, s.preselected])).toEqual([
       ['heart of the tempest', 1, 'high', false],
       ['kennen storm of shuriken', 1, 'high', false],
     ]);
     expect(r.notes).toEqual([
-      { line: 4, code: 'PRINTING_NAME_MISMATCH', message: `VEN-155 is Heart of the Tempest; "Kenen, Heart of the Tempest" isn't a card name, so the code was used.` },
+      { line: 4, code: 'PRINTING_NAME_MISMATCH', message: `VEN-155 is Kennen, Heart of the Tempest; "Kenen, Heart of the Tempest" isn't a card name, so the code was used.` },
     ]);
   });
 
   it('IMP-068 (b) (0.27): a Legend alias beside another card\'s code is a mismatch naming the alias\'s card', () => {
     const r = resolve('1 Kennen, Heart of the Tempest VEN-113');
-    expect(r.toPick.map((p) => p.message)).toEqual(['VEN-113 is Kennen, Storm of Shuriken, but the line says Heart of the Tempest. Pick one.']);
+    expect(r.toPick.map((p) => p.message)).toEqual(['VEN-113 is Kennen, Storm of Shuriken, but the line says Kennen, Heart of the Tempest. Pick one.']);
     expect(r.toPick[0].suggestions.map((s) => s.cardKey)).toEqual(['kennen storm of shuriken', 'heart of the tempest']);
   });
 });

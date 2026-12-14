@@ -105,7 +105,7 @@ for (const size of [PHONE, DESKTOP]) {
         await remove('Jinx, Demolitionist');
         want = ['OGN-247/298 x1', 'OGN-265/298 x1'];
       } else {
-        await remove('Daughter of the Void');
+        await remove("Kai'Sa, Daughter of the Void");
         if (action === 'Undo') {
           await page.waitForTimeout(2500);
           await page.getByRole('button', { name: 'Undo' }).click();

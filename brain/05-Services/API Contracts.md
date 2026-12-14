@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.79
+version: 1.80
 ---
 # API Contracts
 
@@ -189,6 +189,16 @@ Notes for the UI:
   { printingId, field: 'cardTypeIds' | 'domainIds', riot: string[], used: string[] }[]`, sorted by `printingId` then `field`; a different
   order alone is not listed. `unmappedTypes` and `isChampionUnit: null` now follow the resulting `typeIds`. Snapshot shape and
   `schemaVersion` `'0.3'` unchanged; `data/cards.json` re-derived (39 RAD cards changed values).
+- **v1.80 (H-1412, RJ 2026-12-14):** new `PlayableCard.friendlyName: string | null`. Set only for Legends whose champion
+  name N is known (the `riotName` shared by every champion unit with the Legend's `championTag`; one shared function,
+  `legendChampionNames` in `services/src/domain/legend-names.ts`, also used by the CARD-039 lookup; mirrored in
+  `web/src/app/core/cards/name-key.ts`): `"<N>, <name>"` (`Evelynn, Agony's Embrace`, `Master Yi, Wuju Bladesman`). `null`
+  for every other card and for a Legend with no N. `name`, `riotName`, `subtitle` and `cardKey` are unchanged for every card.
+  New `IngestionReport.legendNoChampion: string[]`: `cardKey`s of Legends left without a `friendlyName`, sorted. The CARD-032
+  collision check also fails when a Legend's `nameKey(friendlyName)` equals another card's key. Screens, messages and
+  exports (collection CSV, deck text) show `displayName(card) = friendlyName || name` (`web/src/app/core/cards/display-names.ts`);
+  name lookups (`GET /api/cards/:cardKey`, imports) and name search (CARD-038) accept either form. Snapshot `schemaVersion`
+  `'0.3'` unchanged; `data/cards.json` re-derived (only `friendlyName` added; 58 non-null, all Legends).
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by

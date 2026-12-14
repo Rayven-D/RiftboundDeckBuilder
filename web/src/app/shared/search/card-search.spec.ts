@@ -63,6 +63,24 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(names(bare, {}, 'the dreaming tree')).toEqual(['Dreaming Tree']);
   });
 
+  it("AC11 CARD-038 / SEARCH-010 H-1412: a Legend matches on its name or its friendlyName (evelynn agony, agony, master yi)", () => {
+    const legend = (name: string, friendlyName: string) => fixtureCard(name, { category: 'legend', friendlyName });
+    const inp = input([
+      legend("Agony's Embrace", "Evelynn, Agony's Embrace"),
+      legend('Wuju Bladesman', 'Master Yi, Wuju Bladesman'),
+      legend('Wuju Master', 'Master Yi, Wuju Master'),
+      fixtureCard('Evelynn, Siren', { isChampionUnit: true }),
+      fixtureCard('Gust'),
+    ]);
+    expect(names(inp, {}, 'evelynn agony')).toEqual(["Agony's Embrace"]);
+    expect(names(inp, {}, 'agony')).toEqual(["Agony's Embrace"]);
+    expect(names(inp, {}, "Evelynn, Agony's Embrace")).toEqual(["Agony's Embrace"]);
+    expect(names(inp, {}, 'master yi').sort()).toEqual(['Wuju Bladesman', 'Wuju Master']);
+    expect(names(inp, {}, 'evelynn').sort()).toEqual(["Agony's Embrace", 'Evelynn, Siren']);
+    // A card without a friendlyName matches on its cardKey only.
+    expect(names(inp, {}, 'master yi gust')).toEqual([]);
+  });
+
   describe('SPEC-014 AC 2 / SEARCH-020, SEARCH-021, SEARCH-005: Domain, Any of vs Fits', () => {
     const cards = [
       fixtureCard('A', { domains: ['Fury'] }),

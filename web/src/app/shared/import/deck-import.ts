@@ -15,6 +15,7 @@
  * Legality (DECK-050…056, H-344): the SPEC-002 engine (`core/legality`, H-194) runs on the draft as of today and the
  * review shows its verdict, failed rules, what was not checked and the banned cards; it never blocks Save.
  */
+import { displayName } from '../../core/cards/display-names';
 import { type NameLookupResult, legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import { banStatus } from '../../core/decks/ban-status';
 import { verdictLabel } from '../../core/decks/deck-ownership-view';
@@ -323,7 +324,7 @@ export function isChampionUnit(c: PlayableCard): boolean {
   return c.category === 'champion' || c.isChampionUnit === true;
 }
 
-const byName = (a: PlayableCard, b: PlayableCard) => a.name.localeCompare(b.name);
+const byName = (a: PlayableCard, b: PlayableCard) => displayName(a).localeCompare(displayName(b));
 
 /**
  * Continue: resolves every entry against the catalog (DECK-015, DECK-040). `sourceLines` is the text box split into
@@ -428,7 +429,7 @@ function resolveEntry(
   if (found.status === 'found') {
     const codeCard = catalog.cards[found.cardKey];
     // DECK-015: VARIANT_UNMAPPED is a note that does not block Save (IMP-067).
-    const first = promo ? T.promo(code, codeCard.name) : found.variantUnmapped ? T.variantUnmapped(code) : null;
+    const first = promo ? T.promo(code, displayName(codeCard)) : found.variantUnmapped ? T.variantUnmapped(code) : null;
     const firstKind = promo ? 'promo' : 'variantUnmapped';
     // IMP-068 (a), DECK-015 v0.32: the name is the code's card, or finds it through the CARD-039 Legend alias.
     const alias = e.name ? findAlias(e.name) : null;
@@ -436,14 +437,14 @@ function resolveEntry(
     if (!e.name || nameKey(e.name) === found.cardKey || aliasCards.includes(found.cardKey)) return ok(codeCard, first, firstKind);
     const named = exact(e.name) ?? (aliasCards.length === 1 ? catalog.cards[aliasCards[0]] ?? null : null);
     // DECK-015: PRINTING_NAME_MISMATCH blocks Save until the user picks (IMP-068 b).
-    if (named) return needs('PRINTING_NAME_MISMATCH', T.codeMismatch(code, codeCard.name, named.name), [codeCard, named]);
-    const used = T.codeUsed(code, codeCard.name);
+    if (named) return needs('PRINTING_NAME_MISMATCH', T.codeMismatch(code, displayName(codeCard), displayName(named)), [codeCard, named]);
+    const used = T.codeUsed(code, displayName(codeCard));
     return ok(codeCard, first ? `${first} ${used}` : used, 'codeUsed'); // IMP-068 (c)
   }
   if (found.status === 'ambiguous') {
     // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks one (DECK-015).
     const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
-    if (named) return ok(catalog.cards[named.cardKey], promo ? T.promo(code, catalog.cards[named.cardKey].name) : null, 'promo');
+    if (named) return ok(catalog.cards[named.cardKey], promo ? T.promo(code, displayName(catalog.cards[named.cardKey])) : null, 'promo');
     const choices = found.choices.map((c) => catalog.cards[c.cardKey]).filter(Boolean).sort(byName);
     return needs('AMBIGUOUS_PRINTING', T.ambiguousCode(code), choices);
   }
@@ -516,7 +517,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
   const removedLines: { line: number; name: string }[] = [];
   const leaveOut = (line: DeckImportLine, card: PlayableCard | null) => {
     removedRaw.push(line.raw);
-    removedLines.push({ line: line.line, name: card?.name ?? line.raw });
+    removedLines.push({ line: line.line, name: card ? displayName(card) : line.raw });
   };
   const attention: DeckImportLine[] = [];
   const placed: Placed[] = [];
@@ -538,12 +539,12 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
       card = picked;
       // H-452: the user kept the code's card over the typed name (DECK-015, IMP-068 b): same warning as IMP-068 (c).
       if (line.attention?.code === 'PRINTING_NAME_MISMATCH' && line.code && picked === line.choices[0])
-        notes.push({ id: line.id, line: line.line, message: T.codeUsed(line.code, picked.name), removable: true });
+        notes.push({ id: line.id, line: line.line, message: T.codeUsed(line.code, displayName(picked)), removable: true });
     } else if (line.note)
       notes.push({ id: line.id, line: line.line, message: line.note, removable: line.noteKind === 'codeUsed' });
     // DECK-026: tokens are rejected in any section, with a warning; their text goes to importRemovedLines.
     if (card.category === 'token') {
-      issues.push({ code: 'TOKEN_NOT_DECK_CARD', severity: 'warning', message: T.token(card.name), line: line.line });
+      issues.push({ code: 'TOKEN_NOT_DECK_CARD', severity: 'warning', message: T.token(displayName(card)), line: line.line });
       leaveOut(line, card);
       continue;
     }
@@ -759,7 +760,9 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
     issues.push({ code: 'NO_SIDEBOARD_SECTION', severity: 'info', message: T.noSideboard });
 
   // ---- Name (DECK-070), source (DECK-071), description (DECK-073) ----
-  const legendName = (legendCard as DeckCard | null)?.name ?? null;
+  // H-1412: the default name is the Legend's shown name (`Evelynn, Agony's Embrace`).
+  const legendPicked = legendCard as DeckCard | null;
+  const legendName = legendPicked ? displayName(p.catalog.cards[legendPicked.cardKey] ?? legendPicked) : null;
   const defaultName = legendName ? legendName.slice(0, LIMITS.maxDeckName) : T.fallbackName(displayDate(today));
   const name = s.typedName ?? defaultName;
   const trimmedName = name.trim();
@@ -803,7 +806,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
         id: x.line.id,
         line: x.line.line,
         qty: x.line.qty,
-        name: x.card.name,
+        name: displayName(x.card),
         zone,
         zoneMethod: zone ? (allMoved ? championMethod : x.method) : null,
         zoneReason: zone ? (allMoved ? championReason : x.reason) : null,
@@ -874,13 +877,14 @@ export function reviewLegality(
   const resolve = resolverFor(legalityCatalog(catalog));
   const banKey = (n: string) => resolve(n) ?? nameKey(n);
   const seen = new Set<string>();
+  const shown = (c: DeckCard) => displayName(catalog.cards[c.cardKey] ?? c);
   for (const { zone, card } of cards) {
     const key = `${zone}|${card.cardKey}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const b = banStatus(data.bans, card.cardKey, 'standard', 'global', asOf, banKey);
-    if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(card.name, b.bannedSince), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: false });
-    if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(card.name, b.effective), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: true });
+    if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(shown(card), b.bannedSince), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: false });
+    if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(shown(card), b.effective), zone: ZONE_LABEL[zone], waveName: b.waveName, upcoming: true });
   }
   return { verdict: result.verdict, label: verdictLabel(result, format?.name ?? 'Standard'), failed, notChecked, notCheckedItems, banned, unresolved, result };
 }
@@ -982,7 +986,7 @@ function place(line: DeckImportLine, card: PlayableCard, override: DeckZone | nu
     x.reason = `Section ${SECTION_LABELS[line.section]} (line ${line.line})`;
     const moveTo = sectionMismatch(card, line.section);
     if (moveTo)
-      x.mismatch = { message: DECK_REVIEW_TEXT.mismatch(card.name, CATEGORY_LABEL[card.category]), moveTo };
+      x.mismatch = { message: DECK_REVIEW_TEXT.mismatch(displayName(card), CATEGORY_LABEL[card.category]), moveTo };
     return x;
   }
   // DECK-032: unsectioned, by category.

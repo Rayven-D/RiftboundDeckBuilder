@@ -166,7 +166,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
       '1,Fury Rune OGN 007a/298',
       '999,Gust',
       '201,Gust',
-      '1,Heart of the Tempest VEN 197/166',
+      '1,"Kennen, Heart of the Tempest VEN 197/166"',
     ];
 
     it('AC 35: the file holds exactly the AC rows in printingSortKey order, with no Tags column', () => {
@@ -186,7 +186,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
         '1 Fury Rune OGN 007a/298',
         '999 Gust',
         '201 Gust',
-        '1 Heart of the Tempest VEN 197/166',
+        '1 Kennen, Heart of the Tempest VEN 197/166',
       ]);
       expect(result.issues).toEqual([]);
       expect(result.entries.map((e) => e.printing?.text ?? null)).toEqual(['OGN 007/298', null, 'OGN 007a/298', null, null, 'VEN 197/166']);

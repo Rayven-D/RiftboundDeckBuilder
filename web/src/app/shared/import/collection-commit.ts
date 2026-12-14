@@ -10,6 +10,7 @@
  * counts only once the user picks one (`applyPicks`, IMP-027); a name with no suggestion is left out (IMP-030).
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
+import { displayName } from '../../core/cards/display-names';
 import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
@@ -268,12 +269,16 @@ export function resolveCollectionImport(
   const aliases = legendAliases(Object.values(catalog.cards));
   const byName = nameLookup(Object.keys(catalog.cards), aliases);
   const byAlias = nameLookup([], aliases);
-  const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
+  // H-1412: suggestions and the IMP-029 prefix check use the shown name (a Legend's "<champion>, <name>").
+  const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: displayName(c) }));
   const cards: Record<CardKey, CollectionCard> = {};
   const leftOut: ReviewLine[] = [];
   const notes: ReviewLine[] = [];
   const toPick: PickLine[] = [];
-  const nameOf = (key: CardKey) => catalog.cards[key]?.name ?? key;
+  const nameOf = (key: CardKey) => {
+    const c = catalog.cards[key];
+    return c ? displayName(c) : key;
+  };
   /** A "pick one" suggestion: an exact identification, so similarity 1 and `high`, never pre-selected. */
   const exactChoice = (cardKey: CardKey, printingId: PrintingId | null = null): Suggestion => ({
     cardKey,
