@@ -386,6 +386,10 @@ let accountInfoSeq = 0;
     .name { flex: 1 1 10rem; min-width: 0; margin: 0; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
     .name.muted { font-weight: 400; color: var(--color-text-muted); }
     .hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    /* UI Sweep 2026-12-13: the Password row starts clear of the username hint, and its text button's label lines up
+       with the text above it (the button's own side padding pulled back). */
+    .password-row { margin-top: var(--space-5); }
+    .set-password { margin-inline-start: calc(-1 * var(--mat-button-text-horizontal-padding, 12px)); }
     .rule { width: 100%; margin: var(--space-5) 0; border: 0; border-top: 1px solid var(--color-border); }
     .error {
       display: flex;

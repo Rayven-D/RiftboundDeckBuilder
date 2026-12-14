@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enabledProviders } from '../../shared/sync/sync-types';
+import { MESSAGES } from '../../shared/sync/sync-engine';
 import {
   PASSWORD_TEXT,
   SEND_LINK_FAILED,
@@ -86,6 +87,18 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     expect(el.querySelector('[aria-label="Show password"]')?.getAttribute('aria-pressed')).toBe('false');
     expect(el.querySelector('.or')).toBeNull(); // no Google: no divider
     expect(text(el.querySelector('.switch'))).toBe('New here? Create account');
+  });
+
+  it('SYNC-177 (e) (UI Sweep 2026-12-13, WCAG 2.4.3) on phones Sign in comes first in the DOM, as it sits on top, so Tab follows the visual order', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) =>
+      ({ matches: q.includes('40rem'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList) as typeof window.matchMedia;
+    try {
+      const { el } = await dialog();
+      expect(buttons(el.querySelector('.actions')!)).toEqual(['Sign in', 'Email me a sign-in link']);
+    } finally {
+      window.matchMedia = real;
+    }
   });
 
   it('SYNC-177 (b) Sign in is aria-disabled until there is an @ and a password, and the show button reveals the password', async () => {
@@ -248,6 +261,9 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     expect(buttons(el)).not.toContain('Forgot password?');
     expect(el.querySelector('.link-button')!.classList).toContain('mat-mdc-unelevated-button');
     expect(el.querySelector('.submit')!.classList).toContain('mat-mdc-outlined-button');
+    // UI Sweep 2026-12-13: the email link way says what to do next, as a status (screen readers hear the change).
+    expect(text(el.querySelector('.link-hint'))).toBe(PASSWORD_TEXT.linkHint);
+    expect(el.querySelector('.link-hint')!.getAttribute('role')).toBe('status');
     // Sign in goes back to the password; the link button again, then a second press sends.
     await click('Sign in');
     expect(password()).not.toBeNull();
@@ -514,11 +530,19 @@ describe('Set a password, required (SPEC-010 v0.38 SYNC-185)', () => {
     expect(typed.value).toBe('');
   });
 
-  it('SYNC-185 (e) Sign out closes with "sign-out"; offline Save password is aria-disabled', async () => {
-    const { type, button, click, close } = await setPw({ online: signal(false) });
-    await type('12345678');
-    expect(button('Save password').getAttribute('aria-disabled')).toBe('true');
+  it('SYNC-185 (e) Sign out closes with "sign-out"', async () => {
+    const { click, close } = await setPw();
     await click('Sign out');
     expect(close).toHaveBeenCalledWith('sign-out');
+  });
+
+  it('SYNC-185 (e) (UI Sweep 2026-12-13 P1) offline: "You\'re offline." shows, Save password and Sign out are aria-disabled and a Sign out press does not close the dialog', async () => {
+    const { el, type, button, click, close } = await setPw({ online: signal(false) });
+    await type('12345678');
+    expect(text(el.querySelector('[role="status"]'))).toBe(MESSAGES.offline);
+    expect(button('Save password').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Sign out').getAttribute('aria-disabled')).toBe('true');
+    await click('Sign out');
+    expect(close).not.toHaveBeenCalled();
   });
 });

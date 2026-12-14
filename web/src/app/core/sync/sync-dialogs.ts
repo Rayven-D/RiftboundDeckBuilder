@@ -21,6 +21,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { NgTemplateOutlet } from '@angular/common';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import type { AuthProviderInfo } from '../../shared/sync/sync-types';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -62,6 +63,7 @@ export const PASSWORD_TEXT = {
   createFailed: "Couldn't create the account. Check your connection, then try again.",
   forgotNeedsEmail: 'Enter your email address, then choose Forgot password? again.',
   resetFailed: "Couldn't send the email. Check the address and your connection, then try again.",
+  linkHint: 'Enter your email, then choose Email me a sign-in link again. The link signs you in, no password needed.',
   resetSent: (address: string) => `If an account uses ${address}, we sent it a link to set a new password. Check your spam folder too.`,
 } as const;
 
@@ -138,6 +140,7 @@ export const AGE_LINE = 'For ages 16 and over.';
     MatSuffix,
     MatHint,
     Icon,
+    NgTemplateOutlet,
   ],
   template: `
     <app-dialog-shell [title]="create() ? 'Create account' : 'Sign in'">
@@ -201,7 +204,20 @@ export const AGE_LINE = 'For ages 16 and over.';
             <!-- RJ 2026-12-13: Email me a sign-in link and Sign in on one line, at opposite ends (Sign in on the right).
                  The link button first makes the email link the active way (filled, password and Forgot password?
                  hidden); pressed again it sends. Sign in then goes back to the password. -->
+            @if (linkMode()) {
+              <p class="link-hint" role="status">{{ pw.linkHint }}</p>
+            }
+            <!-- The DOM order follows the visual order (Tab, WCAG 2.4.3): link then Sign in on desktop, Sign in on top on phones. -->
             <div class="actions">
+              @if (phone()) {
+                <ng-container [ngTemplateOutlet]="submitTpl" />
+                <ng-container [ngTemplateOutlet]="linkTpl" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="linkTpl" />
+                <ng-container [ngTemplateOutlet]="submitTpl" />
+              }
+            </div>
+            <ng-template #linkTpl>
               @if (hasLink && !create()) {
                 <button
                   [matButton]="linkMode() ? 'filled' : 'outlined'"
@@ -216,6 +232,8 @@ export const AGE_LINE = 'For ages 16 and over.';
                   {{ sending() ? 'Sending…' : 'Email me a sign-in link' }}
                 </button>
               }
+            </ng-template>
+            <ng-template #submitTpl>
               <button
                 [matButton]="linkMode() ? 'outlined' : 'filled'"
                 type="submit"
@@ -226,7 +244,7 @@ export const AGE_LINE = 'For ages 16 and over.';
               >
                 {{ submitLabel() }}
               </button>
-            </div>
+            </ng-template>
             @if (error(); as err) {
               <p class="error" [id]="errorId"><app-icon name="error" />{{ err }}</p>
             }
@@ -373,6 +391,7 @@ export const AGE_LINE = 'For ages 16 and over.';
     }
     .error app-icon { flex: none; }
     .note { color: var(--color-text-muted); }
+    .link-hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
     /* SYNC-104 (c, f): the age line and the Privacy notice link, small and muted under the form. */
     .fine-print { margin: var(--space-3) 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
     .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }
@@ -412,7 +431,7 @@ export const AGE_LINE = 'For ages 16 and over.';
       .sent-actions { flex-direction: column; align-items: flex-start; gap: 0; }
       /* Full width on phones: the form is a column (stretch), the alt row wraps (100% basis). */
       /* Phones: one full-width button per row, Sign in on top. */
-      .actions { flex-direction: column-reverse; align-items: stretch; }
+      .actions { flex-direction: column; align-items: stretch; }
       .actions .submit { margin-inline-start: 0; }
       .alt button { flex: 1 1 100%; }
     }
@@ -489,6 +508,13 @@ export class SignInDialog {
   private readonly sentLine = viewChild<ElementRef<HTMLElement>>('sentLine');
 
   constructor() {
+    const mq = inject(DOCUMENT).defaultView?.matchMedia?.('(max-width: 40rem)');
+    if (mq) {
+      this.phone.set(mq.matches);
+      const onChange = (e: MediaQueryListEvent) => this.phone.set(e.matches);
+      mq.addEventListener?.('change', onChange);
+      inject(DestroyRef).onDestroy(() => mq.removeEventListener?.('change', onChange));
+    }
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -572,6 +598,8 @@ export class SignInDialog {
 
   /** RJ 2026-12-13: true once Email me a sign-in link was pressed: the link is the active way, the password is hidden. */
   protected readonly linkMode = signal(false);
+  /** Phones (the same 40rem query as the styles): Sign in comes first in the DOM, as it sits on top. */
+  protected readonly phone = signal(false);
 
   protected onSubmit(e: Event): void {
     if (this.linkMode()) {
@@ -765,6 +793,9 @@ let setPasswordSeq = 0;
     <app-dialog-shell [title]="text.title" [closeButton]="false">
       @if (step() === 'form') {
         <p>{{ text.intro(data.email) }}</p>
+        @if (!data.online()) {
+          <p class="note" role="status">{{ offline }}</p>
+        }
         <form class="pw" novalidate (submit)="save($event)">
           <!-- SYNC-185 / SYNC-186 (f): the account's email as the form's visible, read-only username field, so a password
                manager saves the new password for the right account. Required: Chromium (Playwright's build, 2026-12-13)
@@ -814,7 +845,11 @@ let setPasswordSeq = 0;
       }
       <ng-container dialogActions>
         @if (step() !== 'sent') {
-          <button matButton type="button" (click)="ref.close('sign-out')">Sign out</button>
+          <!-- UI Sweep 2026-12-13 P1: signing out needs the network (SYNC-081); offline it is disabled, so the required
+               dialog never closes while the sign-out fails. -->
+          <button matButton type="button" [disabled]="!data.online()" disabledInteractive (click)="data.online() && ref.close('sign-out')">
+            Sign out
+          </button>
         }
         @if (step() === 'form') {
           <button matButton="filled" type="button" class="save" [disabled]="!canSave()" disabledInteractive (click)="save($event)">
@@ -832,6 +867,7 @@ let setPasswordSeq = 0;
   `,
   styles: `
     .pw { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-1); }
+    .note { color: var(--color-text-muted); }
     .error {
       display: flex;
       align-items: flex-start;
@@ -850,6 +886,7 @@ export class SetPasswordDialog {
   private readonly announcer = inject(LiveAnnouncer);
   private destroyed = false;
   protected readonly text = SET_PASSWORD_TEXT;
+  protected readonly offline = MESSAGES.offline;
   protected readonly minHint = PASSWORD_TEXT.minHint;
   protected readonly max = PASSWORD_MAX;
   private readonly seq = ++setPasswordSeq;
