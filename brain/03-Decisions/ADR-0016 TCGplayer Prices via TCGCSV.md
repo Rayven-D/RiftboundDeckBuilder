@@ -21,12 +21,15 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 10. "And one more thing. We'll also do totals to the users collection. On mobile, it'll show as a chip when the users selects that folder about the total price of all cards in that folder. On desktop, it'll just show as a chip on the left folder selection. Wishlist will also have a grand total cost displayed there too"
 11. "Yes every copy counts as its own for every total amount. x3 a card will *3 the market price for it in calculations. Every folder in collections, even card inbox, master, and in decks, will show the totals"
 12. "In collections there is a default folder called "in decks" that is what I was referring to"
+13. Answers to the four open questions (signed-out visitors see prices; affiliate links; email TCGplayer; foil-marked copies): "1 yes", "2no", "3no", "4 if the card was specifically marked as foiled, use the foiled price. Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only"
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
 - Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
-- Each user can turn prices off in account settings; they are **on by default**.
+- Each user can turn prices off in account settings; they are **on by default**. Signed-out visitors see prices.
+- Plain links, no affiliate program, and no request to TCGplayer for approval.
+- A copy marked foil uses the Foil price. In Collection only, foil copies get a **FOIL** tag and their own tile, apart from the non-foil copies.
 - Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh. Every place in the Collection location rail gets a total chip: Master collection, Card Inbox, In decks and each folder (on the rail on desktop, on the selected place on phones). Every copy counts: ×3 is 3 × the price, and the Wishlist gets a grand total chip.
 - Riot stays the only source of card data.
 
@@ -77,7 +80,8 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 4. **Which price** (RJ). "Always use the current market price, not low or high or med." and "Each copy, if there is a normal price, use that normal price."
    - So a printing's price is its TCGplayer **Normal `marketPrice`** when there is one, else its **Foil `marketPrice`**.
    - RJ: "Alt arts, overneumber and SIG are all only foiled anyway". Those always get the Foil price, and TCGCSV agrees: all 291 of them are Foil only.
-   - The copy's own foil mark (IMP-083) does not change the price (*reading of RJ's words, to confirm*).
+   - **Foil-marked copies (RJ, words 13):** "if the card was specifically marked as foiled, use the foiled price." A copy with the foil mark (IMP-083) uses the Foil `marketPrice`. Every other copy uses Normal, else Foil.
+   - *Default, proposed:* a foil-marked copy of a printing with no Foil price falls back to Normal.
    - Stored per printing (*default, proposed*): `productId` and that one market price, plus for the whole document the TCGCSV build time and our sync time. No history; low, mid, high and direct-low are dropped.
 5. **No match** (RJ). "Any cards with no matches just won't show the price and have (0.00) as the default price" and "Cards with no matches won't have a link, but have "No Price Info" in replacement".
    - So a printing with no matched product shows **"No Price Info"** in place of a price, has **no TCGplayer link**, and counts as **0.00** in any total.
@@ -90,12 +94,12 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
    - *Default, proposed:*
      - The link is `https://www.tcgplayer.com/product/<productId>`, opening in a new tab. Checked 2026-12-14 to open the right product.
      - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $1.80 on TCGplayer".
-     - No affiliate code until RJ decides (open question 2).
+     - **Plain links, no affiliate code** (RJ, words 13: "2no").
 7. **The user switch** (RJ). "Have the price on)off switch in the account settings for the user. Default is on".
    - *Default, proposed:*
      - The setting is saved in the user's account and synced like other settings.
      - With it off, the app shows no prices, no "No Price Info" and no TCGplayer links.
-     - Signed-out visitors have no settings, so they see prices (the default, on).
+     - **Signed-out visitors see prices** (RJ, words 13: "1 yes"), as they have no settings.
 8. **Where prices appear** (RJ, words 6). "The cost will be displayed only as a tag/chip style throughout the whole app."
    - **Card info dialog**, everywhere it opens: "This will be displayed in card info dialog across the app as a tag/chip style."
    - **Wishlist card details** too: "Wishlist card details will show prices still".
@@ -131,6 +135,16 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
      - Nothing else (tiles, lists, Trades) shows prices until RJ adds it.
      - With the user switch off (decision 7), no chip shows anywhere.
      - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
+8a. **FOIL tag and foil tiles in Collection** (RJ, words 13). "Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only".
+   - Copies with the foil mark show a **FOIL** tag, like the printing chips SIG / ULT / SP / AA / ON ([[My Collection]] COLL-135).
+   - In Collection, foil copies of a printing form **their own tile**, apart from that printing's non-foil copies, each with its own count and price.
+   - **Collection only:** Decks, Deck detail, the deck editor, Wishlist and Trades keep one entry per printing, and decks still ignore marks (SPEC-006).
+   - This reverses [[Collection Import]] IMP-083 (j) "marks are not displayed" for the foil mark only. The promo mark stays hidden.
+   - *Default, proposed:*
+     - FOIL shows next to the printing chip, not instead of it.
+     - Its colour and position are for the ui-engineer brief.
+     - The foil tile's card info dialog shows the Foil price.
+     - Move, Remove and select mode act on the tile's own copies.
 9. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
    - Pages that show prices carry the line "Prices from TCGplayer, updated <date>" and the notice "This product uses TCGplayer data but is not endorsed or certified by TCGplayer." The notice also appears on the About or footer page.
    - No other price source is mixed into these numbers.
@@ -144,16 +158,13 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 ## Consequences
 - **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 11.
   - Since the price is the only TCGplayer link (decision 6), the site-wide switch also removes the links. Keeping links when prices are off would be a later choice.
-  - Optional mitigation: email developers@tcgplayer.com for written approval (RJ's call).
+  - RJ chose not to ask TCGplayer for approval (words 13: "3no").
 - **Riot-only rule.** It gains one exception: third-party **prices and product IDs**, never card data. After acceptance, update [[Current State]] Constraints and [[Card Data Model]] CARD-050.
 - **Totals understate.** No-match cards count as 0.00 (RJ). Today that affects only the 16 tokens, which are rarely bought.
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
-- **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. The privacy notice needs a line only if affiliate links come.
-- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] and the card info dialog, [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
+- **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. No affiliate links (RJ), so the privacy notice needs no change for prices.
+- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j)), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
-1. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
-2. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
-3. Email TCGplayer for written approval, or go ahead without it?
-4. A foil-marked copy of a base card that has both prices: Normal (*reading of "if there is a normal price, use that normal price"*) or Foil?
+None left: RJ answered all four (words 13). Waiting on RJ to accept the ADR.
