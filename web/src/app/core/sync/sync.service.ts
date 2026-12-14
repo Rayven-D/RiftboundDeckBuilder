@@ -302,8 +302,18 @@ export class SyncService {
     const has = await this.engine.hasPassword().catch(() => null);
     if (has !== false || this.destroyed) return;
     // After the session's first sync has opened the gate: opening a password form while the first sign-in sync runs
-    // crashed Chromium's page (H-1311 e2e, 2026-12-13). Signed out meanwhile: nothing to ask.
-    const gate = await firstValueFrom(toObservable(this.gate.state, { injector: this.injector }).pipe(filter((s) => s === 'open' || s === 'signed-out' || s === 'session-lost')));
+    // crashed Chromium's page (H-1311 e2e, 2026-12-13). Signed out meanwhile: nothing to ask. A fresh sign-in calls
+    // this while the gate still reads 'signed-out' (the log is updated just after), so 'signed-out' ends the wait
+    // only once the gate has left it (H-1311 retry 3: a fast lookup saw the old state and the dialog never opened).
+    let left = this.gate.state() !== 'signed-out';
+    const gate = await firstValueFrom(
+      toObservable(this.gate.state, { injector: this.injector }).pipe(
+        filter((s) => {
+          if (s !== 'signed-out') left = true;
+          return s === 'open' || s === 'session-lost' || (s === 'signed-out' && left);
+        }),
+      ),
+    );
     if (gate !== 'open' || this.destroyed) return;
     const email = this.engine.currentEmail();
     if (!email) return;
