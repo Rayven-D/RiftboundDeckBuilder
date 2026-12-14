@@ -2,7 +2,7 @@
  * SPEC-005 0.45 OWN-171 / OWN-112 (a) (H-1471): the art of the deck card content (the desktop Card tab and the deck
  * card dialog / sheet) is always full colour, whatever the card's fill; and SPEC-018 0.3 FRND-071 (c): the content's
  * friend mode for a card of a friend's deck (zone and held copies as the tile shows them, Card facts, Keywords; none of
- * the viewer's own sections or actions).
+ * the viewer's own sections or actions); SPEC-005 0.47.2 OWN-112 (h): Keywords on own deck card details too.
  */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -83,10 +83,39 @@ describe('SPEC-005 OWN-171 details art in full colour; SPEC-018 FRND-071 friend 
     expect(el.querySelectorAll('a, button')).toHaveLength(0);
   });
 
-  it('FRND-071 (c): the own deck content (not friend mode) has no Keywords section (OWN-112 unchanged)', () => {
+  it('OWN-112 (h) / AC 96 (v0.47.2, RJ 2026-12-14): own deck card details show the Keywords section after the Card block, with no source line', () => {
     const card = { ...cards()[0], card: scorcher, name: scorcher.name } as OwnershipCard;
     const el = render(card);
-    expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
     expect(text(el)).toContain('Your printings');
+    const headings = [...el.querySelectorAll('h3')].map(text);
+    expect(headings).toContain('Keywords');
+    expect(headings.indexOf('Keywords')).toBeGreaterThan(headings.indexOf('Card'));
+    const row = el.querySelector('app-keyword-list li')!;
+    expect(text(row.querySelector('.chip'))).toBe('Accelerate');
+    expect(text(row.querySelector('.definition'))).toContain('[1][C]');
+    expect(row.querySelector('.source')).toBeNull();
+    expect(text(el)).not.toContain('Source:');
+  });
+
+  it('OWN-112 (h) / AC 96: own deck card details of a card with no keyword show no Keywords heading', () => {
+    const plain = live.cards.find((c) => c.category === 'unit' && c.text && !c.text.includes('[')) as PlayableCard;
+    expect(plain).toBeDefined();
+    const el = render({ ...cards()[0], card: plain, name: plain.name } as OwnershipCard);
+    expect(el.querySelector('app-card-facts')).not.toBeNull();
+    expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
+    expect(el.querySelector('app-keyword-list')).toBeNull();
+  });
+});
+
+describe('SPEC-005 OWN-112 (h) / AC 96: the keyword index is read only when card details render', () => {
+  it('OWN-112 (h) / AC 96: nothing reads KEYWORD_INDEX until a deck card content renders', () => {
+    let reads = 0;
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: KEYWORD_INDEX, useFactory: () => (reads++, signal(realIndex)) }],
+    });
+    expect(reads).toBe(0);
+    const card = { ...detailView(detailDeck()).sections.flatMap((s) => s.cards)[0], card: scorcher, name: scorcher.name } as OwnershipCard;
+    render(card);
+    expect(reads).toBe(1);
   });
 });
