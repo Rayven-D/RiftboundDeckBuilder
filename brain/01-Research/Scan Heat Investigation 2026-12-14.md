@@ -93,6 +93,13 @@ So: it is not the camera merely being on. It is the reader that never rests, mad
 
 **Top 3 by heat saved for the risk:** 3 (no risk, no spec change), then 1, then 2 (with 4 as the follow-up test on RJ's phone).
 
+## The lag after the countdown (code read 2026-12-14, timings estimated)
+RJ, 2026-12-14: "I also notice a small lag between the tmer ending and it scanning a card again. Could we speed up that time?" Three causes in the code:
+1. **Reads during the pause do not count towards the next lock.** `ScanDecider.noteCode` and `noteName` ignore reads unless the phase is `scanning`, `handle()` returns `paused` before it keeps a read, and `endPauseIfDue` clears the evidence (`scan-decider.ts:262-266`). So a card swapped in during the countdown starts from zero when the countdown ends.
+2. **A swapped card still counts as "the last card in view"** until 3 code reads over at least 0.8 s miss its code (`goneReads`, `goneMs`). During the pause only one worker reads (`scan-jobs.ts:44`), about 2 reads in 3.5 s on RJ's phone, so that may not be met in time. Until then the new card needs **2 sure reads in a row** instead of 1 (`lockRule`, `scan-decider.ts:457-462`).
+3. **Read time:** 1.3 to 1.5 s per read on RJ's S24+ ([[Camera Card Scan]] Open question 1), so 1 or 2 extra reads add about 1.5 to 3 s after the countdown. *Estimate from the code and those timings, not measured on the phone.*
+**Proposed fix (fits the heat fix):** the cheap picture check sees the swap within a frame or two. Both workers then read the new card during the countdown, those reads count, and the lock fires the moment the countdown ends. The 3.5 s pause stays. Filed as H-1500 (spec-writer).
+
 ## Conflicts / uncertainties
 - No phone was measured; the phone figures are inferred from RJ's 2026-12-11 read times and the desktop proxy. A real check: RJ scans for 5 minutes before and after a fix, with Chrome remote debugging (`chrome://inspect` → Performance), noting read times and whether the phone throttles.
 - The fake camera's synthetic card is not a real card under real light; read counts per second depend on the scene.
