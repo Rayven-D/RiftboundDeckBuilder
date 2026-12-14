@@ -17,6 +17,7 @@ import {
   segmentLine,
   statsSummary,
   STATS_TEXT,
+  statsHaveNoData,
   type DeckStats,
   type StatsSegment,
 } from '../../core/decks/deck-stats';
@@ -84,9 +85,14 @@ export class DeckStatsSection implements OnDestroy {
   protected readonly tableOpen = signal(false);
   protected readonly summary = computed(() => statsSummary(this.stats()));
 
+  /** H-1422 (E15): counted cards, but none with might, energy or domain data. */
+  protected readonly noData = computed(() => {
+    const s = this.stats();
+    return s !== null && statsHaveNoData(s);
+  });
   protected readonly ready = computed(() => {
     const s = this.stats();
-    return s !== null && s.counted > 0 ? s : null;
+    return s !== null && s.counted > 0 && !this.noData() ? s : null;
   });
   protected readonly domainsLine = computed(() => deckDomainsLine(this.ready()?.deckDomains ?? null));
   protected readonly allNoEnergy = computed(() => {

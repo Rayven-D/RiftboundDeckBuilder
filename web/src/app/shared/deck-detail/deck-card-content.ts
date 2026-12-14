@@ -86,9 +86,8 @@ import { tileOwnership } from '../deck/ownership';
               @if (copies(); as cv) {
                 <!-- OWN-142 / COPY-079 (H-722): held copies, then the shortfall lines with Fill / Move here. -->
                 <ul class="plain lines">
-                  <li>{{ cv.heldLine }}</li>
                   @for (line of cv.keyLines; track $index) {
-                    <li class="muted">{{ line }}</li>
+                    <li>{{ line }}</li>
                   }
                   @if (cv.excludedHeldLine) {
                     <li class="muted">{{ cv.excludedHeldLine }}</li>
@@ -131,7 +130,6 @@ import { tileOwnership } from '../deck/ownership';
               @if (c.printingsOwned.length === 0) {
                 <p class="muted">{{ text.notOwned }}</p>
               } @else {
-                <p class="group">Counts toward this deck</p>
                 <ul class="plain links">
                   @for (row of c.printingsOwned; track $index) {
                     <li>
@@ -203,29 +201,26 @@ import { tileOwnership } from '../deck/ownership';
                 }
               </section>
             }
-            @if (!copies()) {
+            @if (!copies() && c.otherUses.length > 0) {
+            <!-- H-1422 (Copy Review K5): no empty section when no other deck uses the card. -->
             <section class="section">
               <h3>Other decks using this card</h3>
-              @if (c.otherUses.length === 0) {
-                <p class="muted">{{ text.noOtherDeck }}</p>
-              } @else {
-                <ul class="plain links">
-                  @for (use of c.otherUses; track use.deckId) {
-                    <li>
-                      <!-- SHARE-043 v0.42 (H-1212, B3 + B2): the deck name, then "Needs 2" muted and a status chip. -->
-                      @let u = useParts(use);
-                      <a [routerLink]="['/decks', use.deckId]" (click)="navigated.emit()"
-                        ><span class="link-text stack"
-                          ><span>{{ u.name }}<span class="visually-hidden sr-zero">{{ spoken(use) }}</span></span
-                          ><span class="use-line" aria-hidden="true"
-                            ><span class="muted">{{ u.need }}</span
-                            ><app-meta-chip [text]="u.status" [lead]="false" [icon]="use.locked ? 'lock' : null" /></span></span
-                        ><app-icon name="chevron_right" class="chev" aria-hidden="true"
-                      /></a>
-                    </li>
-                  }
-                </ul>
-              }
+              <ul class="plain links">
+                @for (use of c.otherUses; track use.deckId) {
+                  <li>
+                    <!-- SHARE-043 v0.42 (H-1212, B3 + B2): the deck name, then "Needs 2" muted and a status chip. -->
+                    @let u = useParts(use);
+                    <a [routerLink]="['/decks', use.deckId]" (click)="navigated.emit()"
+                      ><span class="link-text stack"
+                        ><span>{{ u.name }}<span class="visually-hidden sr-zero">{{ spoken(use) }}</span></span
+                        ><span class="use-line" aria-hidden="true"
+                          ><span class="muted">{{ u.need }}</span
+                          ><app-meta-chip [text]="u.status" [lead]="false" [icon]="use.locked ? 'lock' : null" /></span></span
+                      ><app-icon name="chevron_right" class="chev" aria-hidden="true"
+                    /></a>
+                  </li>
+                }
+              </ul>
             </section>
             }
           }

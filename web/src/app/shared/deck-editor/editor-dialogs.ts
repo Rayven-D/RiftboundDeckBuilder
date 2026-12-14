@@ -13,10 +13,10 @@ async function ask(dialog: MatDialog, data: ConfirmDialogData, closeOnNavigation
   return firstValueFrom(openConfirmDialog(dialog, data, { closeOnNavigation }).afterClosed());
 }
 
-/** DECK-120: "Discard your changes to <name>?" Keep editing (focused) / Discard changes (danger). True = discard. */
-export async function confirmDiscard(dialog: MatDialog, name: string): Promise<boolean> {
+/** DECK-120: "Discard changes?" (H-1422 I3) Keep editing (focused) / Discard changes (danger). True = discard. */
+export async function confirmDiscard(dialog: MatDialog): Promise<boolean> {
   const r = await ask(dialog, {
-    title: EDITOR_TEXT.discardTitle(name),
+    title: EDITOR_TEXT.discardTitle,
     cancel: EDITOR_TEXT.keep,
     confirm: EDITOR_TEXT.discard,
     danger: true,
@@ -24,21 +24,21 @@ export async function confirmDiscard(dialog: MatDialog, name: string): Promise<b
   return r === true;
 }
 
-/** DECK-094 / DECK-119: "This deck changed in another tab. Overwrite or reload?" Null = closed without a choice. */
+/** DECK-094 / DECK-119: "Deck changed in another tab. Overwrite or reload?" Null = closed without a choice. */
 export async function askConflict(dialog: MatDialog): Promise<'overwrite' | 'reload' | null> {
   const r = await ask(dialog, { title: EDITOR_TEXT.conflict, cancel: 'Reload', confirm: 'Overwrite' });
   return r === true ? 'overwrite' : r === false ? 'reload' : null;
 }
 
 /**
- * DECK-132: "Restore version <n>? Your deck's cards will match it." Cancel (focused) / Restore. True = restore.
+ * DECK-132: "Restore version <n>?" (no body, H-1422 Copy Review I5). Cancel (focused) / Restore. True = restore.
  * Opened right after the version sheet closes, whose history clean-up (`history.back()`, dialog-history) would close a
  * dialog that closes on navigation, so this one doesn't.
  */
 export async function confirmRestore(dialog: MatDialog, n: number): Promise<boolean> {
   const r = await ask(
     dialog,
-    { title: `Restore version ${n}?`, body: "Your deck's cards will match it.", confirm: 'Restore' },
+    { title: `Restore version ${n}?`, confirm: 'Restore' },
     false,
   );
   return r === true;

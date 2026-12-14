@@ -197,10 +197,10 @@ describe('Deck editor draft (SPEC-006 DECK-112…125)', () => {
     expect(rec.cardsEditedAt).toBeUndefined();
   });
 
-  it('DECK-125 AC 50 ownership parts (OWN-170 chips): "Own 3", "2 in deck", "2 free"; no free part when F = N, "Not owned" at 0', () => {
+  it('DECK-125 AC 50 ownership parts (OWN-170 chips): "Own 3", "2 in deck", "2 free"; no free part when F = N, "Not owned" at 0; H-1422 EDIT-C10 no "0 in deck"', () => {
     expect(ownershipText(3, 2, 2)).toEqual(['Own 3', '2 in deck', '2 free']);
     expect(ownershipText(3, 2, 3)).toEqual(['Own 3', '2 in deck']);
-    expect(ownershipText(3, 0, 1)).toEqual(['Own 3', '0 in deck', '1 free']);
+    expect(ownershipText(3, 0, 1)).toEqual(['Own 3', '1 free']);
     expect(ownershipText(0, 1, 0)).toEqual(['Not owned']);
     expect(addLabel(card('Gust'))).toBe('Add Gust to Main Deck');
     expect(addLabel(card('Zaun Warrens'))).toBe('Add Zaun Warrens to Battlefields');

@@ -77,11 +77,11 @@ export const SOURCE_OPTIONS: readonly { value: SourceOption; label: string }[] =
   { value: 'tournament', label: 'From Tournaments' },
 ];
 
-/** OWN-006 legality options: the OWN-004 labels without the date, format name per LEGAL-R08. */
+/** OWN-006 legality options: the OWN-004 labels, format name per LEGAL-R08 (H-1422 D10: no "today"). */
 export function legalityOptions(formatName: string): { value: LegalityOption; label: string }[] {
   return [
     { value: 'legal', label: `Legal in ${formatName}` },
-    { value: 'illegal', label: `Not legal in ${formatName} today` },
+    { value: 'illegal', label: `Not legal in ${formatName}` },
     { value: 'incomplete', label: 'Not fully checked' },
   ];
 }
@@ -171,7 +171,7 @@ export interface DeckListEntry {
   readonly deck: UserDeck;
   readonly view: DeckOwnershipView;
   readonly summary: DeckTileSummary;
-  /** OWN-145 / COPY-081 (H-722): "2 free copies can fill this" on an unlocked, short deck; null otherwise. */
+  /** OWN-145 / COPY-081 (H-722): "2 free copies" on an unlocked, short deck; null otherwise. */
   readonly freeHint?: string | null;
 }
 
@@ -217,8 +217,8 @@ export interface DeckListInput {
   readonly format: FormatName | null;
 }
 
-/** OWN-145 (*default, proposed*): "1 free copy can fill this" / "3 free copies can fill this". */
-export const freeHintText = (f: number): string => `${f} free ${f === 1 ? 'copy' : 'copies'} can fill this`;
+/** OWN-145: "1 free copy" / "3 free copies" (H-1422, RJ 2026-12-13, Copy Review D12). */
+export const freeHintText = (f: number): string => `${f} free ${f === 1 ? 'copy' : 'copies'}`;
 
 /**
  * Builds every tile from one `SharedPool` (SHARE-071, OWN-073). A new `DeckOwnershipInput` object is made on every

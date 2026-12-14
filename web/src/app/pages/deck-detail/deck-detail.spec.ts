@@ -23,6 +23,7 @@ import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
+import { DESC_COUNT_FROM } from '../../shared/deck-detail/deck-dialogs';
 import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
 import { cssRules, targets } from '../../shared/testing/css-rules';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from './deck-detail';
@@ -174,13 +175,13 @@ describe('Deck detail (H-254)', () => {
       expect(document.title).toBe('Kennen Tempo | Rift Builder');
     });
 
-    it('OWN-010 (f) / OWN-101 (d) / AC 33 / OWN-170: "12 of 23 copies available" with the "52%" chip, accessible text "52 percent"; the cards line has no percentage', async () => {
+    it('OWN-010 (f) / OWN-101 (d) / AC 33, H-1422 DECK-C3: "12 of 23 copies available" with no percentage chip; the meter shows the share', async () => {
       const h = await setup(URL_);
       const copies = q(h, '.copies')!;
-      expect(text(copies)).toBe('12 of 23 copies available52%, 52 percent');
-      // OWN-170 (c): the percentage is an aria-hidden chip; the hidden ", 52 percent" speaks it.
-      expect(text(copies.querySelector('app-meta-chip[aria-hidden="true"]'))).toBe('52%');
-      expect(text(copies.querySelector('.visually-hidden'))).toBe(', 52 percent');
+      expect(text(copies)).toBe('12 of 23 copies available');
+      expect(copies.querySelector('app-meta-chip')).toBeNull();
+      expect(text(copies)).not.toMatch(/%|percent/);
+      expect(q(h, '.meter-fill')).not.toBeNull();
       expect(text(q(h, '.cards'))).not.toMatch(/%|percent/);
     });
 
@@ -191,9 +192,9 @@ describe('Deck detail (H-254)', () => {
 
     it('OWN-010 (d) / OWN-104: a tournament deck shows the source line, the player and a plain Source link', async () => {
       const h = await setup(URL_, { decks: [{ ...detailDeck(), source: TOURNAMENT }] });
-      // OWN-003 / OWN-156 (b) / OWN-170 v0.42 (H-1212): separate items, no "·"; the dates on a muted second line.
-      expect(text(q(h, '.source'))).toBe('1st, Riftbound Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026');
-      expect(text(q(h, '.source .source-dates'))).toBe('Nov 6, 2026 – Nov 8, 2026');
+      // OWN-003 / OWN-156 (b): separate items, no "·". H-1422 E2: the source title only, no dates line.
+      expect(text(q(h, '.source'))).toBe('1st, Riftbound Regional Championship: Europe');
+      expect(q(h, '.source .source-dates')).toBeNull();
       expect(text(q(h, '.meta-line .pilot'))).toBe('ASC Evansrhim');
       expect(text(q(h, '.meta-line'))).not.toContain('·');
       expect(q(h, '.meta-line .sep')).toBeNull();
@@ -204,7 +205,7 @@ describe('Deck detail (H-254)', () => {
 
     it('OWN-010 (f) / AC 33: a locked complete deck reads "23 of 23 copies locked in" with the "100%" chip', async () => {
       const h = await setup(URL_, { owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] });
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in');
       expect(text(q(h, '#zone-runes'))).toBe('Runes, 12 cards, 12 locked in');
     });
 
@@ -212,13 +213,13 @@ describe('Deck detail (H-254)', () => {
       const h = await setup(URL_, { decks: [makeDeck(DETAIL_DECK_ID, 'Empty', {})] });
       expect(text(q(h, '.copies'))).toBe('No cards to count');
       expect(q(h, '.cards')).toBeNull();
-      expect(qa(h, '.empty-zone').map(text)).toEqual(Array(6).fill('No cards in this zone'));
-      expect(text(q(h, '.tabpanel'))).toBe('This deck has no cards.');
+      expect(qa(h, '.empty-zone').map(text)).toEqual(Array(6).fill('Empty')); // H-1422 E8b
+      expect(text(q(h, '.tabpanel'))).not.toContain('This deck has no cards.');
     });
 
     it('OWN-062 / OWN-101 (c) / AC 33: ownership unavailable → banner, no percentage, tiles full colour without labels', async () => {
       const h = await setup(URL_, { corruptCollection: true });
-      expect(text(q(h, '.banner[role="alert"]'))).toBe('Ownership unavailable: your collection could not be read.');
+      expect(text(q(h, '.banner[role="alert"]'))).toBe('Collection unreadable.'); // H-1422 E7
       expect(text(q(h, '.copies'))).toBe('Ownership unavailable');
       // No completion percentage anywhere (the Deck stats' domain percentages, H-730, are not ownership figures).
       const page = root(h).cloneNode(true) as HTMLElement;
@@ -237,7 +238,7 @@ describe('Deck detail (H-254)', () => {
 
     it('OWN-015: ban data not loaded → one page notice; no ban label on the tiles; "Ban status unknown" in the Card tab', async () => {
       const h = await setup(URL_);
-      expect(text(q(h, '.notice span'))).toBe("The ban list couldn't load, so ban status is unknown.");
+      expect(text(q(h, '.notice span'))).toBe('Ban list unavailable.'); // H-1422 D6
       expect(q(h, '.grid app-status-label')).toBeNull();
       expect(text(q(h, '.tabpanel app-status-label'))).toBe('Ban status unknown');
     });
@@ -248,7 +249,7 @@ describe('Deck detail (H-254)', () => {
       dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.collection }));
       await new Promise((r) => setTimeout(r, 50));
       await settle(h);
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available');
     });
   });
 
@@ -454,8 +455,9 @@ describe('Deck detail (H-254)', () => {
       q(h, '#deck-tab-missing')!.click();
       await settle(h);
       const missing = text(q(h, '.tabpanel'));
-      expect(missing).toContain('12 of 23 copies available');
-      expect(missing).toContain('2 of 8 cards fully available');
+      // H-1422 E5 / Decks finding 5: the counts are in the header only; the Missing tab starts at its list.
+      expect(missing).not.toContain('12 of 23 copies available');
+      expect(missing).not.toContain('2 of 8 cards fully available');
       expect(missing).toContain('Missing, 11 copies');
       expect(missing).toContain('Copy missing list');
       expect(missing).not.toMatch(/%|percent/);
@@ -491,7 +493,7 @@ describe('Deck detail (H-254)', () => {
       await new Promise((r) => setTimeout(r, 50));
       await settle(h);
       expect(text(q(h, '.tabpanel h2'))).toBe('Kennen, Heart of the Tempest');
-      expect(text(q(h, 'p[role="status"].visually-hidden'))).toBe('That card is no longer in this deck.');
+      expect(text(q(h, 'p[role="status"].visually-hidden'))).toBe('Card removed.'); // H-1422 E8b
     });
 
     it('OWN-038: each section grid is one Tab stop with arrow-key roving', async () => {
@@ -561,7 +563,7 @@ describe('Deck detail (H-254)', () => {
       const link = dialogEl()!.querySelector('.use-line')!.closest('a')!;
       expect(text(link.querySelector('.use-line'))).toBe('Needs 3Locked, holds 3'); // the visible muted line and the chip
       expect(link.querySelector('.use-line')!.getAttribute('aria-hidden')).toBe('true');
-      expect(d).toContain('Locked by other decks: 3');
+      expect(d).toContain('Locked elsewhere 3'); // H-1422 K3
     });
 
     it('OWN-114 / AC 30: List view rows "3× Lightning Rush" with the label; "1×" shown; Fizz in Main and Sideboard; remembered on this device', async () => {
@@ -604,7 +606,7 @@ describe('Deck detail (H-254)', () => {
         lr.click();
         await settle(h);
         expect(text(dialogEl()?.querySelector('h2'))).toBe('Lightning Rush');
-        expect(text(dialogEl())).toContain('Available to this deck: 1');
+        expect(text(dialogEl())).toContain('Available 1'); // H-1422 K3
         expect(text(dialogEl())).not.toMatch(/%|percent/);
         dialogEl()!.querySelector('app-deck-card-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await settle(h);
@@ -635,7 +637,9 @@ describe('Deck detail (H-254)', () => {
         expect(document.activeElement).toBe(toggle);
         expect(block().hidden).toBe(false);
         expect(block().querySelectorAll('li')).toHaveLength(11);
-        expect(text(block())).toContain('0 of 11 copies available');
+        // H-1422 E5: the counts are in the header only; the opened block starts at its list.
+        expect(text(block())).not.toContain('0 of 11 copies available');
+        expect(text(block())).not.toContain('cards fully available');
         expect(Array.from(flow.querySelectorAll('button')).some((b) => /Show all|Show fewer/.test(text(b)))).toBe(false);
         toggle.click();
         await settle(h);
@@ -663,18 +667,21 @@ describe('Deck detail (H-254)', () => {
       h = await setup(URL_, { decks: [one] });
       await openMissing(h);
       expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
-      expect(text(q(h, '.tabpanel'))).toContain('0 of 1 copy available');
+      expect(text(q(h, '.tabpanel'))).not.toContain('0 of 1 copy available'); // H-1422 E5
+      expect(text(q(h, '.ownership-row .copies'))).toBe('0 of 1 copy available');
       TestBed.resetTestingModule();
       h = await setup(URL_, { width: 'phone', corruptCollection: true });
       expect(q(h, '[data-test="missing-toggle"]')).toBeNull();
       expect(text(q(h, '.ownership-row .copies'))).toBe('Ownership unavailable');
     });
 
-    it('OWN-156 / SPEC-005 AC 80 / H-662 / H-668 / H-669: compact header: title row (name, format, lock, More), one meta line, the ownership row (meter, copies, cards, Edit cards), Deck stats at the right', async () => {
+    it('OWN-156 / SPEC-005 AC 80 / H-662 / H-668 / H-669: compact header: title row (name, format, lock, More), one meta line, the ownership row (meter, copies, cards, Edit cards); H-1422 DECK-C13: no Deck stats card when no stat can show', async () => {
       const h = await setup(URL_);
       const header = q(h, 'header.deck-header')!;
       const info = header.querySelector('.header-body > .header-info')!;
-      expect(header.querySelector('.header-body > .header-info + app-deck-stats-compact.header-stats')).not.toBeNull();
+      // The detail fixture's cards carry no energy, might or domains: the stats card is hidden and the header is one column.
+      expect(header.querySelector('app-deck-stats-compact')).toBeNull();
+      expect(header.querySelector('.header-body')!.classList).toContain('header-body--solo');
       // (a) the title row: name and format label, then the lock toggle and More (RJ: "Keep ⋮ on the name row").
       const titleRow = info.querySelector(':scope > .title-row')!;
       expect(titleRow.firstElementChild!.matches('.deck-title')).toBe(true);
@@ -697,7 +704,7 @@ describe('Deck detail (H-254)', () => {
       expect(row.lastElementChild!.matches('button.edit-cards:not(.edit-cards--wide)')).toBe(true);
       // Focus order (DOM order): back → lock toggle → More → Rule check → Edit cards → the Deck stats card's Expand.
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Back to Decks', 'Lock deck', 'More actions', 'Rule check', 'Edit cards', 'Expand']);
+      expect(controls).toEqual(['Back to Decks', 'Lock deck', 'More actions', 'Rule check', 'Edit cards']);
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 
@@ -859,7 +866,7 @@ describe('Deck detail (H-254)', () => {
       await new Promise((r) => setTimeout(r, 50));
       await settle(h);
       expect(dialogEl()).toBeNull();
-      expect(snack()).toBe('This card is no longer in this deck.');
+      expect(snack()).toBe('Card removed.'); // H-1422 E8b
     });
 
     it('OWN-061: an unknown card is a placeholder flagged "Card no longer in the card data", 0 available, in the missing list', async () => {
@@ -912,7 +919,9 @@ describe('Deck detail (H-254)', () => {
       menuItem('Rename').click();
       await settle(h);
       const d = dialogEl()!;
-      expect(text(d)).toContain('Decks from Tournaments keep their source.');
+      // H-1422 Decks finding 13 / E11: titled "Deck details"; no "Decks from Tournaments keep their source." hint.
+      expect(text(d.querySelector('h2'))).toBe('Deck details');
+      expect(text(d)).not.toContain('Decks from Tournaments keep their source.');
       const name = d.querySelector<HTMLInputElement>('input')!;
       name.value = '';
       name.dispatchEvent(new Event('input'));
@@ -935,16 +944,39 @@ describe('Deck detail (H-254)', () => {
       expect((await stores.locks.load())!.locks).toEqual([{ deckId: DETAIL_DECK_ID, lockedAt: '2026-11-23T10:00:00Z' }]);
       expect(text(q(h, 'h1'))).toBe('Kennen budget');
       expect(text(q(h, '.description-text'))).toBe('Budget list');
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in');
       expect(snack()).toBe('Deck renamed.');
+    });
+
+    it('H-1422 DECK-C15: the Description counter shows only near the limit (from 3,600 of 4,000) and is the field\'s description only then', async () => {
+      const h = await setup(URL_);
+      await openMore(h);
+      menuItem('Rename').click();
+      await settle(h);
+      const d = dialogEl()!;
+      const desc = d.querySelector('textarea')!;
+      expect(d.querySelector('#rename-desc-hint')).toBeNull();
+      expect(desc.hasAttribute('aria-describedby')).toBe(false);
+      desc.value = 'x'.repeat(3599);
+      desc.dispatchEvent(new Event('input'));
+      await settle(h);
+      expect(d.querySelector('#rename-desc-hint')).toBeNull();
+      desc.value = 'x'.repeat(3600);
+      desc.dispatchEvent(new Event('input'));
+      await settle(h);
+      expect(text(d.querySelector('#rename-desc-hint'))).toBe('3,600 of 4,000 characters');
+      expect(desc.getAttribute('aria-describedby')).toBe('rename-desc-hint');
+      expect(DESC_COUNT_FROM).toBe(0.9);
     });
 
     it('OWN-119 (c) / OWN-064 / AC 31: a read-only deck (schemaVersion 2) shows the banner and ownership; Rename, Duplicate and Delete are disabled; Copy and Export work', async () => {
       const deck = detailDeck();
       const raw = { [`${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`]: JSON.stringify({ ...deck, schemaVersion: 2 }) };
       const h = await setup(URL_, { decks: [], raw });
-      expect(text(q(h, '.banner--info p'))).toBe('This deck was saved by a newer version of Rift Builder. You can view it, but not change it.');
-      expect(text(q(h, '.copies'))).toBe('12 of 23 copies available52%, 52 percent');
+      expect(text(q(h, '.banner--info p'))).toBe('Saved by a newer version. View only.'); // H-1422 E6
+      // E6: said once; the Edit cards reason under the button is screen-reader only.
+      expect(q(h, '#edit-cards-reason')!.classList).toContain('visually-hidden');
+      expect(text(q(h, '.copies'))).toBe('12 of 23 copies available');
       await openMore(h);
       expect(menuItems().map((b) => [text(b), b.disabled])).toEqual([
         ['Copy deck list', false],
@@ -1077,16 +1109,17 @@ describe('Deck detail (H-254)', () => {
       q(h, '.meta-line button')!.click();
       await settle(h);
       expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
-      expect(text(dialogEl())).toContain("The ban list couldn't load, so banned cards can't be checked.");
+      expect(text(dialogEl())).toContain('Ban list unavailable.'); // H-1422 D6
     });
   });
 
   describe('states (OWN-119)', () => {
-    it('OWN-119 (b) / D3: an unknown id shows "This deck isn\'t in your decks" with Back to Decks', async () => {
+    it('OWN-119 (b) / D3, H-1422 E8: an unknown id shows "Deck not found", no sentence, and the back link as the one way back', async () => {
       const h = await setup('/decks/0b7c0000-0000-4000-8000-0000000000ff');
-      expect(text(q(h, 'app-empty-state h1'))).toBe("This deck isn't in your decks");
-      expect(text(q(h, 'app-empty-state p'))).toBe('It may have been deleted on another device.');
-      expect(q(h, 'app-empty-state a')!.getAttribute('href')).toBe('/decks');
+      expect(text(q(h, 'app-empty-state h1'))).toBe('Deck not found');
+      expect(q(h, 'app-empty-state p')).toBeNull();
+      expect(q(h, 'app-empty-state a, app-empty-state button')).toBeNull();
+      expect(q(h, 'header app-back-link a')!.getAttribute('href')).toBe('/decks');
     });
 
     it('OWN-119 (b) / D17: the open deck deleted in another tab → not found with a polite status', async () => {
@@ -1095,7 +1128,7 @@ describe('Deck detail (H-254)', () => {
       dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}` }));
       await new Promise((r) => setTimeout(r, 50));
       await settle(h);
-      expect(text(q(h, 'app-empty-state h1'))).toBe("This deck isn't in your decks");
+      expect(text(q(h, 'app-empty-state h1'))).toBe('Deck not found');
       expect(text(q(h, 'p[role="status"].visually-hidden'))).toBe('This deck is no longer in your decks.');
     });
   });
@@ -1125,14 +1158,14 @@ describe('Deck detail (H-254)', () => {
       expect(q(h, 'header.deck-header app-lock-badge')).toBeNull();
       expect(headerText(h)).not.toContain('Locked in on');
       expect(qa(h, 'header.deck-header button').filter((b) => /^(Unlock|Lock in)$/.test(text(b)))).toEqual([]);
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in');
     });
 
     it('H-665 / OWN-121 (e) / SHARE-083 v0.6: stored locks on names that are not fully owned do not hold: the deck is partly locked, "Lock deck", no badge, never "cards short"', async () => {
       const h = await setup(URL_, { locks: [DETAIL_DECK_ID] });
       expect(q(h, 'header.deck-header app-lock-badge')).toBeNull();
       expect(headerText(h)).not.toContain('Locked in on');
-      expect(text(q(h, '.copies'))).toBe('12 of 23 copies available52%, 52 percent');
+      expect(text(q(h, '.copies'))).toBe('12 of 23 copies available');
       expect(label(lockButton(h))).toBe('Lock deck');
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('false');
     });
@@ -1159,7 +1192,7 @@ describe('Deck detail (H-254)', () => {
       expect(snack()).toBe('Kennen Tempo is locked in.');
       expect(text(snackAction())).toBe('OK'); // H-680: no Undo, so only OK
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('true');
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies locked in');
       expect(text(q(h, '#zone-main'))).toBe('Main Deck, 6 cards, 6 locked in');
       expect(label(lockButton(h))).toBe('Unlock deck');
     });
@@ -1172,47 +1205,50 @@ describe('Deck detail (H-254)', () => {
       await settle(h);
       expect(dialogEl()).toBeNull();
       expect((await stores.locks.load())!.locks).toEqual([]);
-      expect(snack()).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053 (H-722)
+      expect(snack()).toBe('Kennen Tempo unlocked.'); // COPY-053 (H-722), H-1422 D16
       expect(text(snackAction())).toBe('OK'); // H-680: no Undo, so only OK
       expect(lockButton(h).getAttribute('aria-pressed')).toBe('false');
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available');
       expect(label(lockButton(h))).toBe('Lock deck');
       expect(document.activeElement).toBe(lockButton(h)); // focus stays on the toggle
     });
 
-    it('H-670 / SHARE-020 / OWN-116: an incomplete deck: the toggle is operable; pressing it shows "Can\'t lock. Missing 11 cards." (info), no dialog, nothing locked; no visible reason line, the reason stays its aria-describedby', async () => {
+    it('H-670 / SHARE-020 / OWN-116, H-1422 DECK-C4 / DECK-C5 / Decks finding 1: an incomplete deck: the toggle is operable with no hidden "cards short" description; pressing it shows "Can\'t lock. Missing 11 copies.", the Missing panel\'s number', async () => {
       const h = await setup(URL_);
       const btn = lockButton(h);
       expect(btn.getAttribute('aria-disabled')).toBeNull();
       expect(btn.getAttribute('aria-pressed')).toBe('false');
       expect(q(h, 'app-lock-actions .reason')).toBeNull(); // RJ: "Remove it to save space"
-      const reason = document.getElementById(btn.getAttribute('aria-describedby')!)!;
-      expect(reason.classList).toContain('visually-hidden');
-      expect(text(reason)).toBe('Lock in needs every card available: 6 cards short');
+      // DECK-C4: the accessible description is gone (it said "6 cards short", a second number).
+      expect(btn.hasAttribute('aria-describedby')).toBe(false);
+      expect(text(q(h, 'app-lock-actions'))).not.toContain('short');
+      // One number: the Missing panel's copies.
+      await openMissing(h);
+      expect(text(q(h, '.tabpanel'))).toContain('Missing, 11 copies');
       btn.click();
       await settle(h);
       expect(dialogEl()).toBeNull();
-      expect(snack()).toBe("Can't lock. Missing 11 cards.");
+      expect(snack()).toBe("Can't lock. Missing 11 copies.");
       expect(await stores.locks.load()).toBeNull();
       expect(btn.getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('H-670 singular: a deck missing one copy reads "Can\'t lock. Missing 1 card."', async () => {
+    it('H-670 singular, H-1422 DECK-C5: a deck missing one copy reads "Can\'t lock. Missing 1 copy."', async () => {
       const h = await setup(URL_, { owned: { ...DETAIL_ALL_OWNED, 'Order Rune': 2 } });
       lockButton(h).click();
       await settle(h);
-      expect(snack()).toBe("Can't lock. Missing 1 card.");
+      expect(snack()).toBe("Can't lock. Missing 1 copy.");
       expect(await stores.locks.load()).toBeNull();
     });
 
-    it('AC 36 / SHARE-096 (a) second example: 0 of the 3-copy card and 1 of the 2-copy card owned gives "Can\'t lock. Missing 4 cards." (copies, not names)', async () => {
+    it('AC 36 / SHARE-096 (a) second example: 0 of the 3-copy card and 1 of the 2-copy card owned gives "Can\'t lock. Missing 4 copies." (copies, not names)', async () => {
       // Stand-ins for the spec's Hextech Ray x3 (0 owned) and Gust x2 (1 owned): two names short, x = 3 + 1 = 4.
       const deck = makeDeck(DETAIL_DECK_ID, 'Kennen Tempo', { main: [['Lightning Rush', 3], ['Fizz, Trickster', 2]] });
       const h = await setup(URL_, { decks: [deck], owned: { 'Fizz, Trickster': 1 } });
       lockButton(h).click();
       await settle(h);
       expect(dialogEl()).toBeNull();
-      expect(snack()).toBe("Can't lock. Missing 4 cards.");
+      expect(snack()).toBe("Can't lock. Missing 4 copies.");
       expect(await stores.locks.load()).toBeNull();
     });
 
@@ -1224,7 +1260,7 @@ describe('Deck detail (H-254)', () => {
       await confirmLock(h);
       expect(snack()).toBe("Couldn't save the lock. Try again.");
       expect(await stores.locks.load()).toBeNull();
-      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available100%, 100 percent');
+      expect(text(q(h, '.copies'))).toBe('23 of 23 copies available');
       expect(label(lockButton(h))).toBe('Lock deck');
     });
 
@@ -1364,28 +1400,25 @@ describe('Deck detail (H-254)', () => {
       expect(back.querySelector('a.back-link')).not.toBeNull();
     });
 
-    it('H-466 (1): a deck with one card reads "1 of 1 card fully available" in the header and the Missing tab', async () => {
+    it('H-466 (1): a deck with one card reads "1 of 1 card fully available" in the header (H-1422 E5: not repeated in the Missing tab)', async () => {
       const one = makeDeck(DETAIL_DECK_ID, 'One card', { main: [['Lightning Rush', 1]] });
       const h = await setup(URL_, { decks: [one], owned: { 'Lightning Rush': 1 } });
       expect(text(q(h, '.deck-header .cards'))).toBe('1 of 1 card fully available');
       q(h, '#deck-tab-missing')!.click();
       await settle(h);
-      expect(text(q(h, '.tabpanel .cards'))).toBe('1 of 1 card fully available');
+      expect(q(h, '.tabpanel .cards')).toBeNull();
     });
 
-    it('SPEC-005 AC 38 / OWN-050 / H-521: a deck whose required total is 1 reads "1 of 1 copy available" with the chip "100%" in the header and "1 of 1 copy available" in the Missing tab, "1 of 1 copy locked in" when locked', async () => {
+    it('SPEC-005 AC 38 / OWN-050 / H-521: a deck whose required total is 1 reads "1 of 1 copy available" in the header, "1 of 1 copy locked in" when locked (H-1422: no chip, not repeated in the Missing tab)', async () => {
       const one = makeDeck(DETAIL_DECK_ID, 'One card', { main: [['Lightning Rush', 1]] });
       let h = await setup(URL_, { decks: [one], owned: { 'Lightning Rush': 1 } });
-      expect(text(q(h, '.deck-header .copies'))).toMatch(/^1 of 1 copy available100%/);
+      expect(text(q(h, '.deck-header .copies'))).toBe('1 of 1 copy available');
       q(h, '#deck-tab-missing')!.click();
       await settle(h);
-      expect(text(q(h, '.tabpanel .copies'))).toMatch(/^1 of 1 copy available/);
+      expect(q(h, '.tabpanel .copies')).toBeNull();
       TestBed.resetTestingModule();
       h = await setup(URL_, { decks: [one], owned: { 'Lightning Rush': 1 }, locks: [DETAIL_DECK_ID] });
-      expect(text(q(h, '.deck-header .copies'))).toMatch(/^1 of 1 copy locked in100%/);
-      q(h, '#deck-tab-missing')!.click();
-      await settle(h);
-      expect(text(q(h, '.tabpanel .copies'))).toMatch(/^1 of 1 copy locked in/);
+      expect(text(q(h, '.deck-header .copies'))).toBe('1 of 1 copy locked in');
     });
 
     it('H-466 (2): with nothing missing the Missing tab shows a plain "Missing" heading and "All cards available", no "0 copies"', async () => {
@@ -1471,14 +1504,14 @@ describe('Deck detail (H-254)', () => {
       expect(bar(h).slice(0, 2)).toEqual(['Legend', 'Champion 0']);
     });
 
-    it('H-482 / OWN-119 (b) / SPEC-005 AC 35: not found has one H1 "This deck isn\'t in your decks", no "Deck detail" text, the message and Back to Decks', async () => {
+    it('H-482 / OWN-119 (b) / SPEC-005 AC 35, H-1422 E8: not found has one H1 "Deck not found", no "Deck detail" text, no message, and one way back (the back link)', async () => {
       const h = await setup('/decks/does-not-exist');
       const h1s = qa(h, 'h1');
-      expect(h1s.map(text)).toEqual(["This deck isn't in your decks"]);
+      expect(h1s.map(text)).toEqual(['Deck not found']);
       expect(text(root(h))).not.toContain('Deck detail');
-      expect(text(q(h, 'app-empty-state p'))).toBe('It may have been deleted on another device.');
-      const back = Array.from(root(h).querySelectorAll('app-empty-state a')).find((a) => text(a) === 'Back to Decks')!;
-      expect(back.getAttribute('href')).toBe('/decks');
+      expect(q(h, 'app-empty-state p')).toBeNull();
+      expect(Array.from(root(h).querySelectorAll('a')).filter((a) => a.getAttribute('href') === '/decks')).toHaveLength(1);
+      expect(Array.from(root(h).querySelectorAll('a, button')).map(text)).not.toContain('Back to Decks');
       // Open question 19: the document title stays as built.
       expect(document.title).toBe('Deck detail | Rift Builder');
     });
@@ -1531,24 +1564,24 @@ describe('Deck detail (H-254)', () => {
     };
     const banOn = (h: RouterTestingHarness, cardKey: string) => text(tile(h, `main:${cardKey}`).querySelector('app-status-label')) || null;
 
-    it('OWN-158 (b) / SPEC-005 AC 82: the compact phone tile carries the short ban label ("Banned") and the short count over the art; the name keeps the dated ban text', async () => {
+    it('OWN-158 (b) / SPEC-005 AC 82: the compact phone tile carries the short ban label ("Banned") and the short count over the art; the name ends ", banned" (H-1422 C33: no date)', async () => {
       at('2026-11-28');
       const h = await open(FORMAT_DECK);
       const t = tile(h, 'main:fight or flight');
       expect(text(t.querySelector('.compact-ban'))).toBe('Banned');
       expect(t.querySelector('.compact-ban')!.getAttribute('aria-hidden')).toBe('true');
-      expect(t.getAttribute('aria-label')).toContain('banned since Mar 31, 2026');
+      expect(t.getAttribute('aria-label')).toMatch(/, banned$/);
     });
 
     it('SPEC-005 AC 76 (OWN-155 (a), (c)): a Standard deck shows label "Standard", the Standard verdict, Rule check, Standard Banned chip and no 2v2 text or chip', async () => {
       at('2026-11-28');
       const h = await open(FORMAT_DECK);
       expect(text(q(h, '.deck-format'))).toBe('Format: Standard');
-      expect(text(q(h, '.legality'))).toBe('Not legal in Standard today');
+      expect(text(q(h, '.legality'))).toBe('Not legal in Standard');
       expect(qa(h, '.meta-line .format-chip')).toHaveLength(0);
       expect(text(root(h))).not.toContain('2v2');
       expect(Array.from(qa(h, '.meta-line button')).map(text)).toEqual(['Rule check']);
-      expect(banOn(h, 'fight or flight')).toBe('Banned since Mar 31, 2026');
+      expect(banOn(h, 'fight or flight')).toBe('Banned');
     });
 
     it('SPEC-005 AC 77 (OWN-155 (a), (c)): a 2v2 deck shows label "2v2" and no verdict, Rule check, chip or ban chip, at any date', async () => {
@@ -1764,11 +1797,10 @@ describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; he
     expect(text(card(h).querySelector('.line'))).toBe('13 cards, Average might 2.2');
   });
 
-  it('OWN-137 (b) card data not loaded: the stats say the card data is not loaded', async () => {
+  it('OWN-137 (b), H-1422 DECK-C13: card data not loaded hides the Deck stats card (no stat can show); the header is one column', async () => {
     const h = await statsSetup({ catalogError: true });
-    expect(text(card(h).querySelector('.line'))).toBe("Stats need the card data, which isn't loaded.");
-    const full = await expand(h);
-    expect(text(full.querySelector('.body'))).toBe("Stats need the card data, which isn't loaded.");
+    expect(q(h, 'app-deck-stats-compact')).toBeNull();
+    expect(q(h, '.header-body')!.classList).toContain('header-body--solo');
   });
 
   it('OWN-138 (b) recomputes on store changes', async () => {

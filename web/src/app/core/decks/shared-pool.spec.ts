@@ -381,9 +381,9 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
       );
     const isLocked = (d: UserDeck) => shared.byDeck[d.id].locked;
 
-    it('SHARE-050 Rune Test reads "0 of 12 copies available", Empty Draft "No cards to count"; no badge, group none', () => {
+    it('SHARE-050 Rune Test reads "0 of 12 available", Empty Draft "No cards to count"; no badge, group none', () => {
       expect(summary(runeTest)).toMatchObject({
-        ownershipLine: '0 of 12 copies available',
+        ownershipLine: '0 of 12 available',
         lockBadge: null,
         ownershipFilter: 'none',
       });
@@ -394,9 +394,9 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
       });
     });
 
-    it('SHARE-051 v0.6 Ray Only (unlocked, 0 available) reads "0 of 3 copies available", no badge, group none', () => {
+    it('SHARE-051 v0.6 Ray Only (unlocked, 0 available) reads "0 of 3 available", no badge, group none', () => {
       expect(summary(rayOnly)).toMatchObject({
-        ownershipLine: '0 of 3 copies available',
+        ownershipLine: '0 of 3 available',
         lockBadge: null,
         ownershipFilter: 'none',
       });
@@ -498,7 +498,7 @@ describe('SPEC-008 Shared Cards and Lock-in (engine)', () => {
     it('AC 27 (SHARE-083) the last name locks the deck: locked, "Locked" badge, group locked, latest lockedAt', () => {
       const vt = v(tempo, [rayLock, gustLock]);
       expect(vt.lock).toMatchObject({ locked: true, lockedAt: gustLock.lockedAt, lockedNames: ['hextech ray', 'gust'] });
-      expect(summarizeDeck(tempo, vt, null, null)).toMatchObject({ lockBadge: 'Locked', ownershipFilter: 'locked', ownershipLine: '5 of 5 copies locked in' });
+      expect(summarizeDeck(tempo, vt, null, null)).toMatchObject({ lockBadge: 'Locked', ownershipFilter: 'locked', ownershipLine: '5 of 5 locked in' });
       expect(canLock(p([rayLock, gustLock]), tempo, false, true)).toEqual({ ok: false, reason: 'already-locked' });
     });
 

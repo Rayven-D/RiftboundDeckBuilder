@@ -14,7 +14,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { type ErrorStateMatcher, MatOptgroup, MatOption } from '@angular/material/core';
-import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
@@ -48,7 +48,7 @@ export const DECK_REVIEW_WORDS = {
   check: 'Check the deck',
   name: 'Deck name',
   fix: 'Lines to fix',
-  fixNote: 'Remove a line here, or go Back and fix it in the list.',
+  fixNote: 'Remove the line, or go Back.',
   remove: 'Remove line',
   removeLine: (line: number) => `Remove line ${line}`,
   sectionFor: (name: string) => `Section for ${name}`,
@@ -61,11 +61,11 @@ export const DECK_REVIEW_WORDS = {
   /** H-451 (§4): heading of the warnings list (the Owned Cards review's "Check these:" without the colon). */
   checks: 'Check these',
   use: (name: string) => `Use ${name}`,
-  legendNone: 'This list has no Legend. Pick one, or leave it empty.',
+  legendNone: 'No Legend. Pick one.',
   legendMany: 'Pick the deck\'s Legend. The other Legend lines are left out.',
-  championAsk: 'Pick the deck\'s Chosen Champion.',
-  /** H-452 (§4): DECK-034 (b) puts the other cards in the Main Deck. */
-  championMany: 'Pick the deck\'s Chosen Champion. The other Champion cards go in the Main Deck.',
+  championAsk: 'Pick the Chosen Champion.',
+  /** H-452 (§4): DECK-034 (b) puts the other cards in the Main Deck ("Also in the Main Deck:" lists them). */
+  championMany: 'Pick the Chosen Champion.',
   /** H-452 (§4): heading of the lines the champion slot sent to the Main Deck. */
   alsoMain: 'Also in the Main Deck:',
   zoneAsk: (line: number, name: string) => `Line ${line}: ${name}. Its card type isn't known, so pick its section.`,
@@ -78,21 +78,18 @@ export const DECK_REVIEW_WORDS = {
   otherCards: 'Other cards',
   /** H-452 (§4): the list also holds lines the user placed (critique finding 9). */
   inferred: 'Lines without a section',
-  inferredNote:
-    'These lines had no section label, so they were placed by card type or by your answers. Change any that are wrong.',
+  inferredNote: 'Placed by card type. Change if wrong.',
   /** H-452 (§4): the reason on a line the user placed. */
   pickedSection: 'You picked this section',
   moveTo: (zone: string) => `Move to ${zone}`,
-  /** H-452 (§4): names the lines left out (critique finding 10). `list` = "line 2 (Sorrel, Tide Reader), …". */
-  removed: (n: number, list: string) =>
-    n === 1
-      ? `1 line is left out of the deck: ${list}. It will be listed on the deck's page.`
-      : `${n} lines are left out of the deck: ${list}. They will be listed on the deck's page.`,
+  /** H-452 / H-1422 (I7): names the lines left out. `list` = "line 2 (Sorrel, Tide Reader), …". */
+  removed: (n: number, list: string) => `${n} ${n === 1 ? 'line' : 'lines'} left out: ${list}.`,
   removedItem: (line: number, name: string) => `line ${line} (${name})`,
   source: 'Source (optional)',
-  sourceHint: 'Where the list comes from, e.g. a player or a site.',
   link: 'Link (optional)',
-  linkHint: 'An http or https address. It opens only when you click it.',
+  /** EDIT-C7 (H-1422): the Rule check's toggle, as the deck editor's (DECK-117). */
+  problems: 'Problems',
+  notCheckedToggle: 'What was not checked',
 } as const;
 
 /**
@@ -102,7 +99,7 @@ export const DECK_REVIEW_WORDS = {
  */
 @Component({
   selector: 'app-deck-review',
-  imports: [NgTemplateOutlet, MatButton, MatFormField, MatLabel, MatHint, MatError, MatInput, MatSelect, MatOption, MatOptgroup, Icon, MetaChip, NotCheckedList],
+  imports: [NgTemplateOutlet, MatButton, MatFormField, MatLabel, MatError, MatInput, MatSelect, MatOption, MatOptgroup, Icon, MetaChip, NotCheckedList],
   template: `
     @let v = view();
     <h3 class="step-heading review-heading" tabindex="-1">{{ words.check }}</h3>
@@ -353,29 +350,47 @@ export const DECK_REVIEW_WORDS = {
         <p class="verdict" [class]="'verdict legality--' + lg.verdict">
           <app-icon [name]="lg.verdict === 'legal' ? 'check_circle' : lg.verdict === 'illegal' ? 'block' : 'help'" />{{ lg.label }}
         </p>
-        @if (lg.unresolved; as u) {
-          <p class="note unresolved-note">{{ u }}</p>
+        <!-- EDIT-C7 (H-1422, RJ 2026-12-13): the details sit behind one closed toggle, as in the deck editor (DECK-117). -->
+        @if (lg.unresolved || lg.failed.length || lg.notChecked.length || lg.banned.length) {
+          <button
+            type="button"
+            class="text-button legality-toggle"
+            aria-controls="deck-review-problems"
+            [attr.aria-expanded]="problemsOpen()"
+            (click)="problemsOpen.set(!problemsOpen())"
+          >
+            <span>{{ lg.failed.length || lg.banned.length ? words.problems : words.notCheckedToggle }}</span>
+            <app-icon [name]="problemsOpen() ? 'expand_more' : 'chevron_right'" />
+          </button>
         }
-        @if (lg.failed.length) {
-          <h4 class="legality-sub">{{ ruleWords.failed }}</h4>
-          <ul class="legality-list failed">
-            @for (f of lg.failed; track $index) {
-              <li>{{ f }}</li>
+        @if (problemsOpen()) {
+          <div id="deck-review-problems" class="legality-details">
+            @if (lg.unresolved; as u) {
+              <p class="note unresolved-note">{{ u }}</p>
             }
-          </ul>
-        }
-        @if (lg.notChecked.length) {
-          <h4 class="legality-sub">{{ ruleWords.notChecked }}</h4>
-          <app-not-checked-list listClass="legality-list not-checked" [items]="lg.notCheckedItems" />
-        }
-        @if (lg.banned.length) {
-          <h4 class="legality-sub">{{ ruleWords.banned }}</h4>
-          <ul class="legality-list banned">
-            @for (b of lg.banned; track $index) {
-              <!-- OWN-170 B3 + B2 (H-1212): the card, then its zone on a muted second line with the wave as a chip. -->
-              <li [class.upcoming]="b.upcoming">{{ b.text }}<span class="ban-meta chip-row"><span class="visually-hidden sr-comma">{{ ', ' }}</span><span class="muted">{{ b.zone }}</span>@if (b.waveName) {<app-meta-chip [text]="b.waveName" />}</span></li>
+            @if (lg.failed.length) {
+              <h4 class="legality-sub">{{ ruleWords.failed }}</h4>
+              <ul class="legality-list failed">
+                @for (f of lg.failed; track $index) {
+                  <li>{{ f }}</li>
+                }
+              </ul>
             }
-          </ul>
+            @if (lg.notChecked.length) {
+              <h4 class="legality-sub">{{ ruleWords.notChecked }}</h4>
+              <!-- Editor finding 8 (H-1422): the same list style as "Rules not met" (the component styles its own list). -->
+              <app-not-checked-list listClass="legality-list not-checked" [items]="lg.notCheckedItems" />
+            }
+            @if (lg.banned.length) {
+              <h4 class="legality-sub">{{ ruleWords.banned }}</h4>
+              <ul class="legality-list banned">
+                @for (b of lg.banned; track $index) {
+                  <!-- OWN-170 B3 + B2 (H-1212): the card, then its zone on a muted second line with the wave as a chip. -->
+                  <li [class.upcoming]="b.upcoming">{{ b.text }}<span class="ban-meta chip-row"><span class="visually-hidden sr-comma">{{ ', ' }}</span><span class="muted">{{ b.zone }}</span>@if (b.waveName) {<app-meta-chip [text]="b.waveName" />}</span></li>
+                }
+              </ul>
+            }
+          </div>
         }
       </section>
     }
@@ -418,7 +433,6 @@ export const DECK_REVIEW_WORDS = {
           [aria-describedby]="v.sourceError ? sourceErrorId : ''"
           (input)="onSource($event, 'sourceText')"
         />
-        <mat-hint>{{ words.sourceHint }}</mat-hint>
       </mat-form-field>
       @if (v.sourceError; as err) {
         <!-- Announced by the status line; linked to the Source field. -->
@@ -437,7 +451,6 @@ export const DECK_REVIEW_WORDS = {
             (input)="onSource($event, 'sourceUrl')"
             (blur)="checkLink()"
           />
-          <mat-hint>{{ words.linkHint }}</mat-hint>
         </mat-form-field>
         <!-- H-451 (WCAG 3.3.1): SOURCE_URL_INVALID under Link, checked on blur, not on every keystroke. -->
         @if (linkWarning(); as warn) {
@@ -447,6 +460,32 @@ export const DECK_REVIEW_WORDS = {
     </div>
   `,
   styleUrl: './import-dialog.scss',
+  // H-1422: the review's own additions (the shared stylesheet is the import dialog's).
+  styles: `
+    /* EDIT-C7: the Rule check toggle, as the deck editor's Problems toggle. */
+    .legality-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-accent-text);
+      font: inherit;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .legality-toggle:hover {
+      text-decoration: underline;
+    }
+    /* Editor finding 8: the not-checked list reads at the "Rules not met" list's size. */
+    app-not-checked-list {
+      display: block;
+      font-size: var(--font-size-sm);
+    }
+  `,
 })
 export class DeckReview {
   readonly prepared = input.required<PreparedDeck>();
@@ -479,6 +518,8 @@ export class DeckReview {
   readonly statusId = DECK_REVIEW_STATUS_ID;
   protected readonly sourceErrorId = 'deck-review-source-error';
   protected readonly linkWarningId = 'deck-review-link-warning';
+  /** EDIT-C7: the Rule check details, closed when the review opens (never stored). */
+  protected readonly problemsOpen = signal(false);
   /** The Link value as of the last blur; the warning is only for that value (typing hides it until the next blur). */
   private readonly checkedUrl = signal<string | null>(null);
   protected readonly linkWarning = computed(() => {

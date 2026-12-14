@@ -89,7 +89,7 @@ them from there; brief §14.10.)
       <h3 id=nameId class="name">Kennen Tempo <span class="tag">Read-only</span></h3>
       <div id=detailsId>
         <p class="source">…</p>
-        <p class="ownership">app-deck-status-chip · <span>34 of 66 copies available</span></p>
+        <p class="ownership">app-deck-status-chip · <span>34 of 66 available</span></p>
         <p class="legality">icon + legalityLabel</p>
         <p class="bans">icon + 1 banned card</p>
         <p class="updated">Updated Nov 22, 2026</p>
@@ -122,8 +122,9 @@ them from there; brief §14.10.)
   | active | `translateY(1px) scale(.99)`, 90ms |
   | focus-visible | 2px `--color-focus` ring drawn **inside** the link (`outline-offset: -2px`, over the 1px border, following `--radius-lg`), because the grid `li`'s `content-visibility: auto` (OWN-084) clips anything outside it (H-460). Outer edge on the page, inner edge on the surface: 5.05 / 5.47 light, 8.90 / 7.78 dark |
 - **Screen reader:** "Kennen Tempo, link" then the description: "1st, Regional Championship: Europe
-  · Nov 6, 2026 – Nov 8, 2026. Partly available, 34 of 66 copies available. Not legal in Standard
-  today. 1 banned card. Updated Nov 22, 2026." Icons are `aria-hidden`.
+  · Nov 6, 2026 – Nov 8, 2026. Partly available, 34 of 66 available. Not legal in Standard. 1 banned card. Updated Nov 22, 2026." (H-1422: the
+  tile source line is left out for a deck built in the editor; the tile name is a level-2 heading
+  on /decks, `div role="heading" aria-level="2"` so it keeps the h3 look.) Icons are `aria-hidden`.
 
 ## 3. Deck status chip, `app-deck-status-chip`
 **Inputs:** `filter: OwnershipFilter` (incl. `'unavailable'` after H-155), `lockBadge: string |
@@ -174,7 +175,7 @@ border). Controls are 40px tall on desktop and 44px on phones; control edges use
 - **Lock:** `mat-select` labeled `Lock`, options `All decks` · `Locked` · `Not locked`. Disabled
   when locks are unreadable.
 - **Filters** (`filter_list`, label `Filters`, a badge with the active count): a `mat-menu` with two
-  radio groups, **Legality** (`Any`, `Legal in Standard`, `Not legal in Standard today`, `Not fully
+  radio groups, **Legality** (`Any`, `Legal in Standard`, `Not legal in Standard`, `Not fully
   checked`) and **Source** (`Any`, `Imported`, `From Tournaments`). Format name from
   `FormatDef.name`. Each set is a `role="group"` named by its visible heading (`aria-labelledby`;
   the heading is `aria-hidden` so it is heard once, H-465).
@@ -192,8 +193,8 @@ border). Controls are 40px tall on desktop and 44px on phones; control edges use
   desktop and 44px on phones (`max-width: 40rem`) and touch (H-461).
 - **URL:** `q`, `own`, `lock`, `legality`, `source`, `sort`; defaults omitted; `replaceUrl` while
   typing. Unknown values → notice line `1 filter value not found and was ignored` (dismissible).
-- **Locked hint** (brief choice 7): under the count line when `own=ready` hides locked complete
-  decks: `Locked decks are under Locked.` + text button `Show locked decks`.
+- ~~**Locked hint** (brief choice 7)~~ removed by H-1422 (D3). With no match, the empty card holds `Clear filters`
+  and `Show locked decks` once each; the chip row's `Clear filters` hides meanwhile (DECK-C1).
 
 ## 5. Deck header, `app-deck-header`
 **Inputs:** `deck: UserDeck`, `summary: DeckTileSummary`, `view: DeckOwnershipView`, `lockCheck:
@@ -203,11 +204,11 @@ LockCheck`, `readOnly: boolean`. **Outputs:** `lockIn`, `unlock`, `copyMissing(m
 > **v0.17 (H-668 to H-671, RJ 2026-11-26, in chat; SPEC-005 0.17), supersedes items 2, 5 and 6, the Phone paragraph and the Placement paragraph below:**
 > - **Title row (item 2 + 5):** `<h1>` name · lock toggle (§7) · `More actions` ⋮ on **one row at every width**, never wrapping. The toggle and ⋮ are 44 × 44 and keep their place at the right (builder default); the name takes the remaining width. **Name clamp:** `-webkit-line-clamp: 2` / `line-clamp: 2`, `overflow-wrap: anywhere`, full name in the `<h1>` text and `title`. When a ResizeObserver measure says the clamp cuts it, an inner span gets `role="button"`, `tabindex="0"` and `aria-expanded`; tap, Enter or Space expands it, blur or Escape collapses it; a name that fits is not interactive (builder defaults for the mechanics; RJ's words: "wrap the long names. If the name exceeds two lines, use ellipses"; "tapping it will reveal the full name. Losing its focus will revert it back to two lines with ellipses"). Checked at 320, 375 and 1280.
 > - **No actions row** (the "Actions row" item 5 and the "Placement from 40rem" paragraph are history). **Copy missing list** is in `app-deck-missing` (§11) at every width: `copyPlacement="heading"` on the Missing panel's heading row, right-aligned, from 64rem; under the list below 64rem. At 1280 the panel (about 290 px) is too narrow for heading and button on one line, so the flex row wraps and the button drops under the heading, right-aligned.
-> - **No reason line (item 6 removed):** the text from `lockCheckMessage(lockCheck)` is a visually hidden element that is the toggle's `aria-describedby`. `incomplete` is not `aria-disabled`: pressing the toggle shows the info notice "Can't lock. Missing {x} cards." / "Missing 1 card." (x = missing copies of the deck's Missing list). Other reasons keep `aria-disabled`.
+> - **No reason line (item 6 removed):** the text from `lockCheckMessage(lockCheck)` is a visually hidden element that is the toggle's `aria-describedby`. `incomplete` is not `aria-disabled`: pressing the toggle shows the info notice "Can't lock. Missing {x} copies." / "Missing 1 copy." (H-1422, DECK-C5) (x = missing copies of the deck's Missing list). Other reasons keep `aria-disabled`.
 > - **Notices open at the top**, centred, under the sticky header: `NOTICE_POSITION = { verticalPosition: 'top', horizontalPosition: 'center' }` in `shared/sync/notice.ts` via `noticeOptions()`; top margin = `--header-height` + `env(safe-area-inset-top)` + `--space-2`; the pane is click-through; the H-101 phone tab-bar lift and the floating-button clearance are removed (SPEC-010 SYNC-161).
 
 Extends `app-deck-heading` (keep it for the name + source):
-1. Back link `← Decks` (`arrow_back` icon + text, `routerLink="/decks"`, 44px tall on phones).
+1. Back link `← Decks` (`arrow_back` icon + text, `routerLink="/decks"`, 44px tall on phones). Signed out it shows at phone width only; from 40rem the breadcrumb links to Decks (H-1422 SHELL-C7).
 2. `<h1>` deck name, `--font-display`, `--font-size-xl` (`-lg` on phones), wraps, no clamp.
 3. Source line (OWN-003; tournament decks: `· <pilot>` and, when `sourceUrl`, a link `Source` +
    `open_in_new` 12px, `target="_blank" rel="noopener noreferrer nofollow"`; user decks with a URL:
@@ -273,7 +274,7 @@ nothing when not locked.
   - Actions: `Cancel` (text) · `Lock in` (filled, `autoFocus`). Escape = Cancel. Focus returns to
     the Lock in / Unlock button (whichever now exists).
 - **Results:** snack bars (success kind, 6s, polite): `Kennen Tempo is locked in.` / `Kennen Tempo
-  is unlocked. Its cards count toward your other decks again.` Failure (error kind, stays until
+  unlocked.` (H-1422 D16; the confirm body is `Cards and copies stay put until you unlock.`) Failure (error kind, stays until
   OK): `Couldn't save the lock. Try again.`
 
 ## 8. Section nav, `app-deck-section-nav`
@@ -298,7 +299,7 @@ short for its heading to reach the bar, until the user scrolls. A jump ends on a
   the label (`Legend`, `Chosen Champion`, `Main Deck`, `Battlefields`, `Runes`, `Sideboard`) then
   muted `· 39 cards · 12 available` (`locked in` when locked; only `· 39 cards` when ownership is
   unavailable; `1 card` singular). Bottom border `--color-border`, margin `--space-6` above.
-- Empty: `<p>` `No cards in this zone`, `--font-size-sm` muted.
+- Empty: `<p>` `Empty` (H-1422 E8b), `--font-size-sm` muted.
 - Grid: `<ul role="list" [attr.aria-label]="label">`, `repeat(auto-fill, minmax(var(--tile-min),
   1fr))`, gap `--space-4` (phones `--space-3`); roving tabindex as Collection §5 (one Tab stop per
   section). Items get `content-visibility: auto` with an intrinsic size of one tile.
@@ -339,7 +340,7 @@ short for its heading to reach the bar, until the user scrolls. A jump ends on a
   | chip | `app-ownership-chip`, now allowed to wrap (`white-space: normal`) | `chipLabel` = `card.label.split(' · ')[0]`; hidden when `card.label === ''` |
   | split | `--font-size-xs` muted | the part after ` · ` when present |
   | ~~shared~~ | **removed (H-663, RJ 2026-11-26):** no other-deck line on the tile; `card.sharedLabel` is not rendered | ~~`card.sharedLabel`~~ |
-  | ban | `app-status-label` | `banned` → `Banned since <date>`; `upcoming` → `Banned from <date>`; `unknown` → nothing on the face (brief choice 11; the page notice covers it) |
+  | ban | `app-status-label` | `banned` → `Banned`; `upcoming` → `Banned from <month day>` (H-1422 C33: no date, no year); `unknown` → nothing on the face (brief choice 11; the page notice covers it) |
   | lock icon (v0.6, H-664) | `lock` Material icon, 16 px, `--color-text-muted`, at the end of the count-label line (Card view tile and List view row), decorative with the accessible name part below; **no text**, no button, no other-deck info | `card.nameLocked` (SPEC-008 `CardAvailability.nameLocked`); absent when the name is not locked in this deck |
   | flag | 1px `--color-border-strong` `--radius-sm` xs tag `Preview` | `flags.includes('preview')` |
 - **Accessible name** (joined with ", "): name · `zoneLabel` · `card.label` (the whole label) ·
@@ -365,7 +366,7 @@ copies, `deckUnlocks`). **Rendered only when `losses` is not empty** (free copie
 removal that touches no lock shows nothing and adds no dialog).
 - Box: 1px `--color-warning`, `--radius-md`, padding `--space-3`, `--color-surface`; `lock_open` icon
   16px; inside the dialog content so it is read with the dialog; no `role="alert"`.
-- Sentence (RJ-approved as built, 2026-11-26): **"Some of the cards you are removing are locked in your decks. Going on unlocks them:"**
+- Sentence (H-1422 D17, RJ 2026-12-13): **"Removing these unlocks your decks:"**
 - One `<p>` per deck, `--font-size-sm`: **"'Kennen Tempo': 3 Hextech Ray, 2 Gust"** (card names in
   lock order; copies first, `<n> <card name>`). A deck that stops being locked gets a second line
   **"'Kennen Tempo' will no longer be locked."**
@@ -381,11 +382,12 @@ removal that touches no lock shows nothing and adds no dialog).
   under the header.
 - **Summary** `<h2 class="visually-hidden">Summary</h2>` (visible heading `Summary`, `--font-size-sm`
   600 muted on phones only):
-  - `34 of 66 copies available` (`locked in` when locked) – `--font-size-md` 600, tabular-nums.
+  - `34 of 66 copies available` (`locked in` when locked) – `--font-size-md` 600, tabular-nums. In the header only;
+    since H-1422 (E5) the Missing panel starts at its list, and the header has no % chip (DECK-C3).
   - `18 of 32 cards fully available` – `--font-size-sm`.
   - `1 copy excluded from decks` (only when `copiesExcludedRelevant > 0`; `copies` plural) – xs muted.
   - R = 0: `No cards to count` only.
-  - Ownership unavailable: only `Ownership unavailable: your collection could not be read.`
+  - Ownership unavailable: only `Collection unreadable.` (H-1422 E7)
 - **Missing list** `<h2>` `Missing` + muted `· 32 copies` (Σ `missing`):
   - Grouped by zone in section order, an `<h3>` per group (xs 600 muted: `Main Deck`), a `<ul>`
     of `2 Lightning Rush` lines (`--font-size-sm`, qty in tabular-nums, right-aligned 2ch column).
@@ -427,29 +429,30 @@ order, for `[` / `]`).
   case including `Ban status unknown`, and `Preview` when flagged.
 - **Sections** (`<h3>` xs 600 muted, `--space-5` apart):
   1. **This deck** – `<dl>`-style lines, word for word:
-     `Owned for decks: 2` (+ ` (1 more excluded from decks)`), `Locked by other decks: 1`,
-     `Available to this deck: 1` (+ ` (1 extra)` when `extra > 0`), `This deck needs: 3`, and when this
-     name is locked in this deck `Locked in by this deck: 3` (v0.6: per name, not only in a locked deck).
+     `Owned 2` (+ ` (1 excluded)`), `Locked elsewhere 1`, `Available 1` (+ ` (1 extra)` when `extra > 0`),
+     `Needs 3`, and when this name is locked in this deck `Locked in 3` (H-1422 K3; "Locked in 3" is the builder's
+     default, proposed).
      **Lock control: withdrawn (H-740, 2026-11-30).** The per-name "Lock these copies" / "Unlock these copies" button of v0.6
      (H-664, SPEC-008 SHARE-080…097, RJ 2026-11-26) is gone: SPEC-005 0.23 withdrew OWN-121 and SPEC-015 made locks per deck only (RJ
      2026-11-28, ADR-0010 §3). The card dialog has **no lock control**; the deck's lock is the icon toggle after the deck name (SPEC-005
      OWN-116, OWN-144), and a tile or row shows no per-name lock icon (SPEC-005 AC 63). The lines above (Owned for decks, Locked by
      other decks, Available to this deck, Locked in by this deck) are the SPEC-008 wording; **SPEC-005 OWN-142 replaces them** ("In this
      deck: 1 of 2", the printings held, "1 more in Showcase (not used for decks)", "2 more are in Jinx Aggro", with Move here;
-     AC 60). This section's other lines stay as written until the builder's deck-side copies item restates them.
-  2. **Your printings** – group `Counts toward this deck` (`printingsOwned`) and group `Owned ·
+     AC 60). **H-1422 (K4, DECK-C6, DECK-C9):** no "In this deck" line; shortfall lines read `1 free copy`,
+     `1 in Showcase (not for decks)`, `1 tagged Collector`, and another deck only as `2 in Jinx Aggro` when Move here
+     can take from it (other decks are otherwise listed once, under "owned but not available").
+  2. **Your printings** – the held printing rows with no group heading (H-1422 DECK-C7) and group `Owned ·
      excluded from decks` (`excludedPrintings`, each row + ` · Collector`). Row: `OGN-012 ×1`,
      `OGN-012a Foil ×1`, `Printing not specified ×2`, `Printing no longer found (OGN-005) ×1`. Each
      row is a link to `/collection?q=<card name>` (`aria-label` "Show in Collection: OGN-012, 1 copy").
      No rows at all: `You don't own this card` (OWN-043), with any excluded rows below it.
   3. **Other decks using this card** – rows: `Jinx Aggro · needs 2 · Locked, holds 2` /
      `Draven Midrange · needs 3 · Not locked`, each a link to `/decks/<id>` (`lock` icon on locked
-     rows). Empty: `No other deck uses this card.`
+     rows). Empty: the section is left out (H-1422 K5).
   4. **Card** – `Spell · Spell` (type · category; `Unknown` category), `Domains: Fury, Calm` /
      `Domains: Unknown` / `No domain`, stats `Energy 2 · Might 3` (non-null only), then `text` in a
      `<p>` with `white-space: pre-line`. Unknown card: only `Card no longer in the card data`.
-  - Ownership unavailable: sections 1–3 are replaced by `Ownership unavailable: your collection
-    could not be read.`
+  - Ownership unavailable: sections 1–3 are replaced by `Collection unreadable.` (H-1422 E7)
   - Links and rows are ≥ 44px tall on phones.
 - **Keyboard:** as Collection; `[` / `]` step through `cards` across sections; on close, focus goes
   back to the tile of the card shown last (scroll it into view).
@@ -468,16 +471,16 @@ All banners reuse Collection's banner pattern (§8 there); notice lines reuse it
 |---|---|---|---|---|
 | Loading list | 6 skeleton deck tiles (art box + 3 bars, `--color-surface-raised`) after 200ms | list `aria-busy`, hidden `Loading your decks…` | — | — |
 | Loading deck | header placeholder + 2 × 5 skeleton card tiles | `aria-busy`, hidden `Loading this deck…` | — | — |
-| Empty list | existing (OWN-008) | region | `No decks yet` · `Import a deck list to see which of its cards you own.` | `Import deck` (the `Tournaments` button removed, H-1192, RJ 2026-12-10) |
+| Empty list | existing (OWN-008) | region | `No decks yet` (no sentence, H-1422 D2) | `Import deck` (the `Tournaments` button removed, H-1192, RJ 2026-12-10) |
 | No match | `app-empty-state` | region | `No decks match these filters` | `Clear filters` |
-| Deck not found | `app-empty-state` | region | `This deck isn't in your decks` · `It may have been deleted on another device.` | `Back to Decks` (link button) |
-| Ownership unavailable | banner, warning | `alert` | `Ownership unavailable: your collection could not be read.` | — |
+| Deck not found | `app-empty-state` | region | `Deck not found` (H-1422 E8) | none; the back link above |
+| Ownership unavailable | banner, warning | `alert` | `Collection couldn't be read.` (list) / `Collection unreadable.` (detail) | — |
 | Card data not loaded | banner, warning | `alert` | `Card data not loaded` | `Try again` (reloads the catalog) |
-| Locks unreadable | banner, warning | `alert` | `Locked decks could not be read; counts ignore locks.` | — |
-| Ban data not loaded | notice line, `help` | `status` | `The ban list couldn't load, so ban status is unknown.` | dismiss |
-| Read-only deck | banner, info (`--color-border-strong` edge, `help` icon) | `status` | `This deck was saved by a newer version of Rift Builder. You can view it, but not change it.` | — |
-| Card gone while its dialog is open | dialog closes, snack | polite | `This card is no longer in this deck.` | — |
-| Deck saved (import) | snack, success | polite | `Deck saved.` | `View deck` |
+| Locks unreadable | banner, warning | `alert` | `Locks unreadable.` | — |
+| Ban data not loaded | notice line, `help` | `status` | `Ban list unavailable.` | dismiss |
+| Read-only deck | banner, info (`--color-border-strong` edge, `help` icon) | `status` | `Saved by a newer version. View only.` | — |
+| Card gone while its dialog is open | dialog closes, snack | polite | `Card removed.` | — |
+| Deck saved (import and editor) | snack, success | polite | `Deck saved.` | Undo only when copies moved (H-1422 EDIT-C12) |
 | Deleted | snack, 10 s | polite | `Deck deleted.` | `Undo` |
 | Duplicated | snack | polite | `Deck duplicated.` | `Open` |
 
@@ -526,7 +529,7 @@ summary on phones; outlined **Edited** chip after the source line on the tile an
 4. **Results render 60 at a time** with a "Show more cards" button (the whole catalog is about 1,200 cards; the
    brief does not say how to page). The count line still counts every match.
 5. **Tablet tabs** are plain ARIA tabs (buttons, Left / Right / Home / End), not `mat-tab-group`.
-6. **Verdict line:** only the label ("Not legal in Standard today") is the polite live region; the " · n problems"
+6. **Verdict line:** only the label ("Not legal in Standard") is the polite live region; the " · n problems"
    count sits next to it outside the region, so a recount is not announced (B4, DECK-117).
 7. **Save notice** is "Deck saved." only: the COPY-035 copy sentences wait on H-722 (SPEC-015 not built).
 8. **Locked deck** = the SPEC-008 derived deck lock (every counted name locked) until SPEC-015 per-deck locks (H-721,
@@ -539,11 +542,13 @@ As built: `app-deck-history` at **`/decks/:id/history`** (the brief's proposed r
 (one version's cards by zone, read-only, full colour, Riot order, empty zones left out) and `app-version-dialog`
 (below 64rem; H-698 sheet on phones, a dialog on tablets). Entry: Deck detail ⋮ → **Version history** (a menu link,
 `history` icon, after Rename; enabled on locked and read-only decks). Each version is a row card: "Version n" with an
-outlined **Current** chip (or a muted **Oldest kept version** chip), the date and local time, the version label
-("Imported", "Restored version 3", …), up to 3 change lines then "and n more" (a disclosure, "Show less" to close),
-and **View** / **New deck from this version** (`call_split` icon, accessible name "New deck from version n").
-Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore this version**
-(outlined) and New deck from this version; the opened row gets the accent border.
+outlined **Current** chip (or a muted **Oldest** chip), the date and local time, the version label
+("Imported", "Restored version 3", …; none for a deck saved before version history, H-1422 DECK-C16), up to 3 change
+lines then "and n more" (a disclosure, "Show less" to close), and **View** (accessible name "View version n", H-1422
+finding 7) / **New deck from this** (`call_split` icon, accessible name "New deck from version n").
+Desktop: the opened version (the current one by default) in a sticky 24rem panel with **Restore**
+(outlined) and New deck from this; the opened row gets the accent border. No lede under the title (H-1422 E18).
+Notices: `Restored.` / `Deck created.` (H-1422 E20); the Restore confirmation has no body line (E19b).
 **Departures from the brief (builder; approved by RJ 2026-12-01 (H-745: "i revewed the ui and i liked all the changes")):**
 1. **New icons** `history` (menu item) and `call_split` added to `app-icon`; the brief listed only `call_split`.
 2. **Restore confirm** is the editor's two-action dialog with a body line (Cancel first and focused, Restore filled),

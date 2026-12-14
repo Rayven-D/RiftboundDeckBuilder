@@ -85,23 +85,22 @@ import { canAnimate, startScopedTransition } from '../../shared/scoped-transitio
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { afterPaint } from '../../shared/skeleton';
 
-/** SPEC-005 OWN-008 (v0.7) empty state. */
+/** SPEC-005 OWN-008 empty state: the heading and the buttons only (H-1422, Copy Review D2). */
 export const DECKS_EMPTY = {
   heading: 'No decks yet',
-  message: 'Import a deck list to see which of its cards you own.',
 } as const;
 
-/** OWN-105 and OWN-062/063/015 texts, word for word. */
+/**
+ * OWN-105 and OWN-062/063/015 texts, word for word. H-1422 (RJ 2026-12-13, Copy Review D1, D3, D4, D6, D7): no lede, no
+ * locked hint row, no "not available" toolbar hint; shorter banners.
+ */
 export const DECKS_TEXT = {
-  lede: 'Decks you want to build. Cards you own are shown in full color.',
   noMatch: 'No decks match these filters',
   clearFilters: 'Clear filters',
-  lockedHint: 'Locked decks are under Locked.',
   showLocked: 'Show locked decks',
-  ownershipUnavailable: 'Ownership unavailable: your collection could not be read.',
+  ownershipUnavailable: "Collection couldn't be read.",
   cardDataMissing: 'Card data not loaded',
-  banUnknown: "The ban list couldn't load, so ban status is unknown.",
-  ownershipDisabled: 'Not available while ownership is unavailable',
+  banUnknown: 'Ban list unavailable.',
   loading: 'Loading your decks…',
 } as const;
 
@@ -246,6 +245,8 @@ export class DecksPage {
     const m = this.model();
     return m ? ownershipCounts(m.entries, this.query()) : { all: 0, ready: 0, partial: 0, none: 0 };
   });
+  /** L5: the page is ready, has decks, and none match the filters (the no-match card shows). */
+  protected readonly noMatch = computed(() => this.phase() === 'ready' && this.results().length === 0);
   protected readonly hiddenLocked = computed(() => {
     const m = this.model();
     return m ? hiddenLockedCount(m.entries, this.query()) : 0;
@@ -615,8 +616,8 @@ export class DecksPage {
   }
 
   /**
-   * OWN-105 (d) "Show locked decks" (under the count line, and in the no-match state, H-468 (9)): `lock=locked`, `own`
-   * cleared. The button goes away with the hint, so focus moves to the search field, as after Clear filters.
+   * OWN-105 (d) "Show locked decks" (in the no-match state only, H-1422 D3 / DECK-C1): `lock=locked`, `own` cleared.
+   * The button goes away with the no-match card, so focus moves to the search field, as after Clear filters.
    */
   protected showLocked(): void {
     this.afterQuery(this.patchQuery({ lock: 'locked', own: null }), () => this.searchInput()?.nativeElement.focus());

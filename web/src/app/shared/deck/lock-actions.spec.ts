@@ -137,7 +137,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
     await settle(fixture);
     expect(text(dialog()!.querySelector('h2'))).toBe("Lock in 'Kennen Tempo'?");
     // SPEC-015 COPY-053 (H-722): the RJ-approved body; the SHARE-021 other-decks line is gone with the shared pool.
-    expect(text(dialog())).toContain('Its cards and copies stay as they are until you unlock it.');
+    expect(text(dialog())).toContain('Cards and copies stay put until you unlock.'); // H-1422 D16
     expect(text(dialog())).not.toContain('other deck uses');
     expect(document.activeElement?.classList).toContain('confirm');
     let release!: () => void;
@@ -180,7 +180,7 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       expect(el.querySelector('button.lock-in')).not.toBeNull();
     });
     expect(dialog()).toBeNull();
-    expect(snack()).toContain('Kennen Tempo is unlocked. You can change its cards and copies again.');
+    expect(snack()).toContain('Kennen Tempo unlocked.'); // H-1422 D16
     expect(snack()).not.toContain('Undo');
     expect((JSON.parse(backend.get(STORAGE_KEYS.locks)!) as StoredDeckLocks).locks).toEqual([]);
   });
@@ -271,10 +271,24 @@ describe('SPEC-008 app-lock-actions (SHARE-020…023, SHARE-029; SPEC-005 OWN-11
       expect(backend.get(STORAGE_KEYS.locks)).toBeNull();
     });
 
-    it('H-675 AC 40 missing cards keeps H-670: "Cannot lock. Missing 3 cards."', async () => {
+    it('H-675 AC 40 missing cards keeps H-670, H-1422 DECK-C5: "Can\'t lock. Missing 3 copies."', async () => {
       const { el, fixture } = await setup({ owned: 0, variant: 'icon' });
       await press(fixture, el);
-      expect(snack()).toBe("Can't lock. Missing 3 cards.");
+      expect(snack()).toBe("Can't lock. Missing 3 copies.");
+    });
+
+    it('H-1422 DECK-C4 / Decks finding 1: with cards missing the toggle has no hidden "cards short" description (accessible description empty)', async () => {
+      const { el } = await setup({ owned: 0, variant: 'icon' });
+      expect(toggle(el).hasAttribute('aria-describedby')).toBe(false);
+      expect(el.querySelector('.visually-hidden[id]')).toBeNull();
+      expect(text(el)).not.toContain('short');
+    });
+
+    it('H-1422 DECK-C4: other blocked reasons keep their description (locks unreadable)', async () => {
+      const { el } = await setup({ owned: 3, variant: 'icon', locks: 'newer' });
+      const id = toggle(el).getAttribute('aria-describedby')!;
+      expect(id).toBeTruthy();
+      expect(text(el.querySelector(`[id="${id}"]`))).toBe('Locked decks could not be read');
     });
 
     it('H-675 AC 41 saving: aria-disabled and a press shows no notice and does nothing', async () => {

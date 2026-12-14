@@ -49,12 +49,13 @@ const EXPORT_LABEL: Readonly<Record<DeckZone, string>> = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * SPEC-004 CAT-045 / OWN-004 / DECK-051 verdict labels: `legal` → "Legal in Standard as of Nov 23, 2026", `illegal` →
- * "Not legal in Standard today", `incomplete` or no result → "Not fully checked" (DECK-052, never shown as legal).
+ * SPEC-004 CAT-045 / OWN-004 / DECK-051 verdict labels: `legal` → "Legal in Standard", `illegal` → "Not legal in
+ * Standard", `incomplete` or no result → "Not fully checked" (DECK-052, never shown as legal). No date (H-1422, RJ
+ * 2026-12-13, Copy Review D9 / D10).
  */
 export function verdictLabel(legality: LegalityVerdict | null, formatName: string): string {
-  if (legality?.verdict === 'illegal') return `Not legal in ${formatName} today`;
-  if (legality?.verdict === 'legal') return `Legal in ${formatName} as of ${formatIsoDate(legality.asOf)}`;
+  if (legality?.verdict === 'illegal') return `Not legal in ${formatName}`;
+  if (legality?.verdict === 'legal') return `Legal in ${formatName}`;
   return 'Not fully checked';
 }
 
@@ -391,8 +392,8 @@ export function summarizeDeck(
   let ownershipLine: string;
   if (!view.ownershipAvailable) ownershipLine = 'Ownership unavailable';
   else if (r === 0) ownershipLine = 'No cards to count';
-  // H-521: singular when the required total is 1 ("1 of 1 copy available").
-  else ownershipLine = `${a} of ${r} ${r === 1 ? 'copy' : 'copies'} ${locked ? 'locked in' : 'available'}`;
+  // H-1422 (RJ 2026-12-13, Copy Review D13): "55 of 66 available" / "66 of 66 locked in", no unit.
+  else ownershipLine = `${a} of ${r} ${locked ? 'locked in' : 'available'}`;
 
   // SHARE-051: first matching rule wins; rule 0 (SHARE-053 (d), OWN-065 (d)) whatever the lock.
   let ownershipFilter: OwnershipFilter;
@@ -480,6 +481,9 @@ export function sourceLineParts(deck: UserDeck): { title: string; dates: string 
     const end = formatIsoDate(s.eventEndDate);
     return { title: `${s.placingLabel}, ${s.eventName}`, dates: start === end ? start : `${start} – ${end}` };
   }
+  // H-1422 (Editor finding 9, *default, proposed*): a deck built in the editor (`manual`) with no source has none;
+  // an imported deck with no source text or link still reads "Imported".
+  if (!s.text && !s.url && deck.sourceFormat === 'manual') return { title: '', dates: null };
   return { title: s.text || s.url || 'Imported', dates: null };
 }
 

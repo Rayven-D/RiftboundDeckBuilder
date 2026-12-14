@@ -186,16 +186,22 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
     });
 
     it.each(GATED_HEADERS)(
-      'SYNC-009 / AC 46 signed out, %s keeps its page header "%s" (title and description) above the sign-in panel',
+      'SYNC-009 / AC 46 signed out, %s keeps its page header "%s" above the sign-in panel',
       async (url, title) => {
         setup();
         const { el } = await open(url);
         const header = el.querySelector('header.page-header');
         const panel = el.querySelector('app-sign-in-panel');
         expect(text(header?.querySelector('h1'))).toBe(title);
-        // H-1421 C1: the Collection header has no lede ("Every card you own." was removed).
-        if (url === '/collection') expect(header?.querySelector('.page-lede')).toBeNull();
-        else expect(text(header?.querySelector('.page-lede'))).not.toBe('');
+        if (url.startsWith('/decks')) {
+          // H-1422 D1 / E1: the Decks pages have no lede; Deck detail's back link is the signed-in one (finding 11),
+          // phone width only (SHELL-C7: the breadcrumb links to Decks from 40rem; the e2e checks the widths).
+          expect(header?.querySelector('.page-lede')).toBeNull();
+          if (url !== '/decks') expect(header?.querySelector('app-back-link.phone-only a[href="/decks"]')).not.toBeNull();
+        } else if (url === '/collection') {
+          // H-1421 C1: the Collection header has no lede ("Every card you own." was removed).
+          expect(header?.querySelector('.page-lede')).toBeNull();
+        } else expect(text(header?.querySelector('.page-lede'))).not.toBe('');
         expect(panel).not.toBeNull();
         expect(header!.compareDocumentPosition(panel!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(header!.contains(panel)).toBe(false);

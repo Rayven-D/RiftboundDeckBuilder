@@ -128,7 +128,7 @@ describe('ImportDialog upload state', () => {
     type(f, '2 Void Gate');
     await pick(f, new File(['x'], 'old.xls'));
     expect(textarea(f).value).toBe('2 Void Gate');
-    expect(alert(f)).toContain("Older .xls files aren't supported.");
+    expect(alert(f)).toContain('Use .xlsx or .csv.'); // H-1422 I10b (deck dialog)
     expect(hint(f)).not.toContain('Loaded');
     type(f, '2 Void Gate\n1 Gust');
     expect(alert(f)).toBeUndefined();
@@ -792,7 +792,7 @@ describe('ImportDialog Deck Import Back keeps answers (H-480, DECK-100…102)', 
     button(f, 'Continue').click();
     await settle(f);
     expect(el(f).querySelector('ul.attention')).toBeNull();
-    expect(el(f).querySelector('.removed-note')!.textContent).toContain('line 8 (2 Not A Card)');
+    expect(el(f).querySelector('.removed-note')!.textContent).toContain('line 8 (Not A Card)');
     expect(document.getElementById('deck-review-status')!.textContent!.trim()).toBe('Ready to save.');
   });
 
@@ -814,6 +814,9 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
   const line = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
   const change = (f: Fixture) => el(f).querySelector<HTMLButtonElement>('.format-change');
   const items = () => [...document.querySelectorAll<HTMLElement>('.format-menu [role="menuitemradio"]')];
+  /** H-1422 EDIT-C5: the deck dialog drops the reason ("Read as Section list."); Collection keeps the parser's line. */
+  const expected = (kind: 'collection' | 'deck', full: string) => (kind === 'deck' ? `${full.split(':')[0]}.` : full);
+  const missingNumber = (kind: 'collection' | 'deck') => (kind === 'deck' ? 'needs a number.' : 'Start the line with a number');
 
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
 
@@ -822,7 +825,7 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
       const f = setup(kind);
       expect(el(f).querySelector('.format-line')).toBeNull();
       type(f, README, 'insertFromPaste', true);
-      expect(line(f)).toBe('Read as Deck code: the input is a deck code (version 2).');
+      expect(line(f)).toBe(expected(kind, 'Read as Deck code: the input is a deck code (version 2).'));
       const btn = change(f)!;
       expect(btn.textContent!.trim()).toBe('Change');
       expect(btn.getAttribute('aria-label')).toBe('Change format');
@@ -841,23 +844,24 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
       items()[0].click();
       f.detectChanges();
       await settle(f);
-      expect(line(f)).toBe('Read as Plain text: you chose Plain text.');
-      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+      expect(line(f)).toBe(expected(kind, 'Read as Plain text: you chose Plain text.'));
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain(missingNumber(kind));
       expect(document.activeElement).toBe(change(f));
     });
 
     it(`AC 22 (${kind}): "3 Gust / Main Deck:" reads "Read as Section list: found section label Main Deck on line 2."; "3 Gust" reads "Read as Plain text: no section labels found."; OGN-265-1 is plain text`, () => {
       const f = setup(kind);
       type(f, '3 Gust\nMain Deck:');
-      expect(line(f)).toBe('Read as Section list: found section label Main Deck on line 2.');
+      expect(line(f)).toBe(expected(kind, 'Read as Section list: found section label Main Deck on line 2.'));
       type(f, '3 Gust', 'insertFromPaste', true);
-      // COLL-C2 (v0.32): the collection dialog hides the line for plain text; the deck dialog keeps it.
+      // COLL-C2 (v0.32): the collection dialog hides the line for plain text; the deck dialog keeps it, without the
+      // reason (H-1422 EDIT-C5).
       if (kind === 'collection') expect(el(f).querySelector('.format-line')).toBeNull();
-      else expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      else expect(line(f)).toBe(expected(kind, 'Read as Plain text: no section labels found.'));
       type(f, 'OGN-265-1', 'insertFromPaste', true);
       if (kind === 'collection') expect(el(f).querySelector('.format-line')).toBeNull();
-      else expect(line(f)).toBe('Read as Plain text: no section labels found.');
-      expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
+      else expect(line(f)).toBe(expected(kind, 'Read as Plain text: no section labels found.'));
+      expect(el(f).querySelector('.summary .issues')?.textContent).toContain(missingNumber(kind));
     });
   }
 
@@ -870,13 +874,14 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
     items()[1].click(); // Section list
     f.detectChanges();
     await settle(f);
-    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    expect(line(f)).toBe('Read as Section list.'); // H-1422 EDIT-C5
     type(f, '3 Gust\n2 Hextech Ray');
-    expect(line(f)).toBe('Read as Section list: you chose Section list.');
+    expect(line(f)).toBe('Read as Section list.');
+    expect(el(f).querySelector<HTMLElement>('.format-menu-trigger, .format-change')).not.toBeNull();
     type(f, '', 'deleteContentBackward', true);
     expect(el(f).querySelector('.format-line')).toBeNull();
     type(f, '3 Gust');
-    expect(line(f)).toBe('Read as Plain text: no section labels found.');
+    expect(line(f)).toBe('Read as Plain text.');
   });
 
   it('IMP-012: an uploaded CSV reads "Read as CSV or Excel rows: uploaded file <name>."; a new file clears a chosen format', async () => {
@@ -888,35 +893,41 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
     items()[2].click(); // Deck code
     f.detectChanges();
     await settle(f);
-    expect(line(f)).toBe('Read as Deck code: you chose Deck code.');
+    expect(line(f)).toBe('Read as Deck code.');
     await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
-    expect(line(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+    expect(line(f)).toBe('Read as CSV or Excel rows.');
   });
 });
 
 describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP-062; H-1163, H-1164)', () => {
   const formatText = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
-  const HINT = 'One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional: "3 Lightning Rush VEN 156/166".';
   /** C23 (v0.32): the Add to your collection dialog's hint. */
   const COLLECTION_HINT = 'e.g. 3x Lightning Rush';
   /** Invented shape-A rows (AC 66 form), not a real export. */
   const SHAPE_A = 'Variant Number,Card Name,Foil,Quantity\nOGN-169,Gust,false,3\n';
 
-  for (const kind of ['collection', 'deck'] as const) {
-    it(`AC 72 (${kind}): the hint under the text box names the live printing "3 Lightning Rush VEN 156/166"`, () => {
-      const f = setup(kind);
-      const hintEl = el(f).querySelector('#import-format-hint')!;
-      expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(kind === 'collection' ? COLLECTION_HINT : HINT);
-      expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
-    });
+  it('AC 72 (collection): the hint under the text box reads "e.g. 3x Lightning Rush" (H-1421 COLL-C2); the deck dialog has none (H-1422 EDIT-C3)', () => {
+    const f = setup('collection');
+    const hintEl = el(f).querySelector('#import-format-hint')!;
+    expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(COLLECTION_HINT);
+    expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
+  });
 
-    it(`H-1166 / AC 72 (${kind}): the text box's aria-describedby lists each id once: exactly "import-format-hint"`, () => {
-      const f = setup(kind);
-      const ids = textarea(f).getAttribute('aria-describedby')!.trim().split(/\s+/);
-      expect(ids).toEqual(['import-format-hint']);
-      expect(new Set(ids).size).toBe(ids.length);
-    });
-  }
+  it('H-1166 / AC 72 (collection): the text box\'s aria-describedby lists each id once: exactly "import-format-hint"', () => {
+    const f = setup('collection');
+    const ids = textarea(f).getAttribute('aria-describedby')!.trim().split(/\s+/);
+    expect(ids).toEqual(['import-format-hint']);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('H-1422 EDIT-C3 / I6 / EDIT-C4 (deck): no format hint under the list and no description on it; the short lede and upload hint', () => {
+    const f = setup('deck');
+    expect(el(f).querySelector('#import-format-hint')).toBeNull();
+    expect(el(f).textContent).not.toContain('One card per line with its number');
+    expect(textarea(f).getAttribute('aria-describedby') ?? '').not.toContain('import-format-hint');
+    expect(el(f).querySelector('.lede')!.textContent!.trim()).toBe('Paste a deck list or upload a file.');
+    expect(el(f).textContent).toContain('CSV, .xlsx or text.');
+  });
 
   it('AC 66 (collection, Add menu Import): a shape-A file fills the text box and the format line reads "…uploaded file <name>, read by its column names."', async () => {
     TestBed.configureTestingModule({
@@ -937,9 +948,10 @@ describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP
     const f = setup('deck');
     await pick(f, new File([SHAPE_A], 'exportA.csv'));
     expect(textarea(f).value).toBe('3 Gust OGN-169');
-    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file exportA.csv, read by its column names.');
+    // H-1422 EDIT-C5: the deck dialog says only how it read the file.
+    expect(formatText(f)).toBe('Read as CSV or Excel rows.');
     await pick(f, new File(['Qty,Name\n2,Gust\n'], 'deck.csv'));
-    expect(formatText(f)).toBe('Read as CSV or Excel rows: uploaded file deck.csv.');
+    expect(formatText(f)).toBe('Read as CSV or Excel rows.');
   });
 });
 

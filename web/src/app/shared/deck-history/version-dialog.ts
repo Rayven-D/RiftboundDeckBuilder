@@ -69,6 +69,14 @@ export interface VersionDialogData {
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
+    /* H-1422 (Decks finding 4): in the phone sheet the head has no padding of its own; the meta row takes the title
+       row's 16 px inset (and its bottom space), so it lines up with the title. */
+    @media (max-width: 40rem) {
+      .sub {
+        margin: 0;
+        padding: 0 var(--space-4) var(--space-3);
+      }
+    }
     .tray {
       flex-wrap: wrap;
       justify-content: flex-end;

@@ -10,6 +10,7 @@ import type { DeckCard } from '../storage/records';
 import { deckFromDoc, deckToDoc } from '../sync/merge';
 import { validDeck } from '../sync/validate';
 import {
+  HISTORY_TEXT,
   HISTORY_WINDOW,
   addedCopiesOf,
   changeLines,
@@ -158,6 +159,19 @@ describe('deck history (SPEC-006 section Q, H-712)', () => {
     expect(restoredRecord(r, 1, { now: T(5) })).toBe('same');
   });
 
+  it('H-1422 E19 / E19b / E20 / Decks finding 7: the short history strings', () => {
+    expect([HISTORY_TEXT.oldestKept, HISTORY_TEXT.restore, HISTORY_TEXT.fork, HISTORY_TEXT.restored, HISTORY_TEXT.forked]).toEqual([
+      'Oldest',
+      'Restore',
+      'New deck from this',
+      'Restored.',
+      'Deck created.',
+    ]);
+    expect(HISTORY_TEXT.viewLabel(3)).toBe('View version 3');
+    expect('restoreBody' in HISTORY_TEXT).toBe(false);
+    expect('noLines' in HISTORY_TEXT).toBe(false);
+  });
+
   it('DECK-137 AC 55 window of 15: saving version 16 drops version 1 and marks version 2 "Oldest kept version"; 14 deltas, no full copy', () => {
     let d = imported();
     for (let i = 1; i <= 14; i++) d = save(d, setMain('Lightning Rush', i % 2 === 0 ? 3 : 2), i);
@@ -225,7 +239,7 @@ describe('deck history (SPEC-006 section Q, H-712)', () => {
     );
     expect(versionLabel({ n: 1, savedAt: T(0), kind: 'created' }, d)).toBe('Created');
     expect(versionLabel({ n: 1, savedAt: T(0), kind: 'duplicated', fromName: 'Storm test' }, d)).toBe('Duplicated from Storm test');
-    expect(versionLabel({ n: 1, savedAt: T(0), kind: 'baseline' }, d)).toBe('Before version history');
+    expect(versionLabel({ n: 1, savedAt: T(0), kind: 'baseline' }, d)).toBeNull(); // H-1422 DECK-C16: no label
     expect(versionLabel({ n: 1, savedAt: T(0), kind: 'forked', fromName: 'Storm test' }, { ...d, forkedFrom: { deckId: ID, version: 2 } })).toBe(
       'Forked from Storm test, version 2',
     );
@@ -234,12 +248,12 @@ describe('deck history (SPEC-006 section Q, H-712)', () => {
 
   it('DECK-136 a deck saved before version history: its first card Save records version 1 "Before version history" and version 2', () => {
     const old = makeDeck(ID, 'Old deck', { main: [['Gust', 2]] });
-    expect(listVersions(old).map((r) => [r.n, r.label, r.current])).toEqual([[1, 'Before version history', true]]);
+    expect(listVersions(old).map((r) => [r.n, r.label, r.current])).toEqual([[1, null, true]]); // H-1422 DECK-C16
     expect(effectiveHistory(old).current.savedAt).toBe(old.updatedAt);
     const saved = save(old, setMain('Gust', 3), 1);
     expect(listVersions(saved).map((r) => [r.n, r.label])).toEqual([
       [2, null],
-      [1, 'Before version history'],
+      [1, null],
     ]);
     expect(listVersions(saved)[0].lines).toEqual(['Gust: 2 → 3 in Main Deck']);
   });

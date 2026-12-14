@@ -154,7 +154,7 @@
           @if (tableOpen() && table(); as t) {
             <div class="table-wrap" [id]="uid + '-table'" role="region" aria-label="Energy distribution table" tabindex="0">
               <table>
-                <caption>Energy distribution by domain</caption>
+                <caption>By domain</caption>
                 <thead>
                   <tr>
                     <th scope="col">Energy</th>
@@ -208,6 +208,9 @@
               }
             </div>
           }
+        } @else if (noData()) {
+          <!-- H-1422 (Copy Review E15): no chart could show anything; one line instead of empty charts and notes. -->
+          <p class="note">{{ text.noCatalog }}</p>
         } @else {
           <p class="note">{{ text.empty }}</p>
           @if (s.notInCatalog > 0) {

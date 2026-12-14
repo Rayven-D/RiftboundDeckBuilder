@@ -20,7 +20,7 @@ import {
   MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
-import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
@@ -44,10 +44,12 @@ import {
   carryReviewAnswers,
 } from './deck-import';
 import { DECK_REVIEW_STATUS_ID, DeckReview } from './deck-review';
+import { DECK_IMPORT_DIALOG_TEXT, deckFileError, deckFormatLine, deckIssueMessage } from './deck-import-text';
 import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from './fill-step';
 import {
   FORMAT_LABELS,
   OVERRIDE_FORMATS,
+  type ParseIssue,
   ParseResult,
   SECTION_LABELS,
   type SourceFormat,
@@ -143,7 +145,7 @@ const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: s
   },
   deck: {
     title: 'Import deck',
-    lede: 'Paste a deck list, or upload a file. Section labels like "Main Deck:" are kept.',
+    lede: DECK_IMPORT_DIALOG_TEXT.lede,
     action: 'Continue',
   },
 };
@@ -185,7 +187,6 @@ export function hasFiles(event: DragEvent): boolean {
     MatButton,
     MatFormField,
     MatLabel,
-    MatHint,
     MatInput,
     MatRadioGroup,
     MatRadioButton,
@@ -455,11 +456,7 @@ export function hasFiles(event: DragEvent): boolean {
             (drop)="onDrop($event)"
             [placeholder]="placeholder"
           ></textarea>
-          <!-- H-1166: matInput adds the mat-hint's id to aria-describedby itself; a static one listed it twice. -->
-          <mat-hint id="import-format-hint"
-            >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
-            is optional: "3 Lightning Rush VEN 156/166".</mat-hint
-          >
+          <!-- H-1422 (Copy Review EDIT-C3): no format hint under the deck list; the placeholder shows the format. -->
         </mat-form-field>
         <ng-container [ngTemplateOutlet]="formatLine" />
 
@@ -479,7 +476,7 @@ export function hasFiles(event: DragEvent): boolean {
             @if (upload(); as u) {
               Loaded <strong>{{ u.fileName }}</strong>
             } @else {
-              CSV, Excel (.xlsx) or text. Rows use the same rule.
+              {{ deckText.uploadHint }}
             }
           </span>
         </div>
@@ -521,7 +518,7 @@ export function hasFiles(event: DragEvent): boolean {
                     @if (issue.line) {
                       <strong>Line {{ issue.line }}:</strong>
                     }
-                    {{ issue.message }}
+                    {{ issueText(issue) }}
                     @if (issue.raw) {
                       <code>{{ issue.raw }}</code>
                     }
@@ -672,7 +669,14 @@ export class ImportDialog {
     parseCardText(this.text(), { upload: this.upload(), deck: this.data.kind === 'deck', format: this.chosenFormat() }),
   );
   /** IMP-012: "Read as <label>: <reason>." */
-  protected readonly formatLineText = computed(() => FORMAT_LINE_TEXT.line(this.result()));
+  protected readonly formatLineText = computed(() =>
+    this.data.kind === 'deck' ? deckFormatLine(FORMAT_LABELS[this.result().format]) : FORMAT_LINE_TEXT.line(this.result()),
+  );
+  /** H-1422: the deck dialog's short texts (deck-import-text.ts); Collection keeps the parser's. */
+  protected readonly deckText = DECK_IMPORT_DIALOG_TEXT;
+  protected issueText(issue: ParseIssue): string {
+    return this.data.kind === 'deck' ? deckIssueMessage(issue) : issue.message;
+  }
   protected readonly errorCount = computed(() => this.result().summary.errors);
   protected readonly shownIssues = computed(() => this.result().issues.slice(0, MAX_ISSUES_SHOWN));
   protected readonly sections = computed(() => {
@@ -800,7 +804,8 @@ export class ImportDialog {
     } catch (err) {
       if (request !== this.uploadRequest) return;
       // IMP-061: a rejected file leaves the text box (and where it came from) unchanged.
-      this.fileError.set(err instanceof Error ? err.message : `Couldn't read ${file.name}.`);
+      const message = err instanceof Error ? err.message : `Couldn't read ${file.name}.`;
+      this.fileError.set(this.data.kind === 'deck' ? deckFileError(file.name, message) : message);
     }
   }
 
@@ -813,7 +818,9 @@ export class ImportDialog {
   protected async submit(): Promise<void> {
     if (this.busy()) return;
     if (this.result().entries.length === 0) {
-      this.submitError.set('Add at least one line with a number and a card name first.');
+      this.submitError.set(
+        this.data.kind === 'deck' ? DECK_IMPORT_DIALOG_TEXT.noLines : 'Add at least one line with a number and a card name first.',
+      );
       return;
     }
     const deckCommitter = this.data.deckCommitter;
