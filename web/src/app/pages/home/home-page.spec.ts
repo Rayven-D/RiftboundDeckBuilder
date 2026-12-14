@@ -34,7 +34,13 @@ function visibleText(el: HTMLElement): string {
 }
 
 describe('HomePage (SPEC-017)', () => {
-  beforeEach(() => resetHeroEntranceForTests());
+  beforeEach(() => {
+    // H-1313: `ng test` runs files without isolation (one shared jsdom per worker). A sync log with `sessionExpected`
+    // left in localStorage by an earlier file made the gate read as not signed out, so the "first visit" got no
+    // entrance (as H-486 in app.spec.ts). Home's signed-out tests start from empty storage.
+    localStorage.clear();
+    resetHeroEntranceForTests();
+  });
 
   async function render(gate: GateState = 'signed-out') {
     TestBed.configureTestingModule({
