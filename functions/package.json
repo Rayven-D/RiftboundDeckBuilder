@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "test:indexes": "vitest run test/firestore-indexes.test.ts",
     "test:functions": "npm run build && firebase --config ../firebase.json emulators:exec --only functions,firestore,auth --project demo-rift-builder \"npx vitest run\"",
     "migrate:usernames": "npm run build && node lib/functions/src/tools/migrate-usernames.js"
   },
