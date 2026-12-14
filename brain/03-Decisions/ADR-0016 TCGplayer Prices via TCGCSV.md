@@ -22,6 +22,7 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 11. "Yes every copy counts as its own for every total amount. x3 a card will *3 the market price for it in calculations. Every folder in collections, even card inbox, master, and in decks, will show the totals"
 12. "In collections there is a default folder called "in decks" that is what I was referring to"
 13. Answers to the four open questions (signed-out visitors see prices; affiliate links; email TCGplayer; foil-marked copies): "1 yes", "2no", "3no", "4 if the card was specifically marked as foiled, use the foiled price. Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only"
+14. "Foil will be the printing tag, similar to overnumber/alt art and others"
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
@@ -136,12 +137,12 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
      - With the user switch off (decision 7), no chip shows anywhere.
      - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
 8a. **FOIL tag and foil tiles in Collection** (RJ, words 13). "Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only".
-   - Copies with the foil mark show a **FOIL** tag, like the printing chips SIG / ULT / SP / AA / ON ([[My Collection]] COLL-135).
+   - Copies with the foil mark show a **FOIL** tag. RJ, words 14: "Foil will be the printing tag, similar to overnumber/alt art and others". So FOIL joins the one printing chip of [[My Collection]] COLL-135 (SIG / ULT / SP / AA / ON) as one more value.
    - In Collection, foil copies of a printing form **their own tile**, apart from that printing's non-foil copies, each with its own count and price.
    - **Collection only:** Decks, Deck detail, the deck editor, Wishlist and Trades keep one entry per printing, and decks still ignore marks (SPEC-006).
    - This reverses [[Collection Import]] IMP-083 (j) "marks are not displayed" for the foil mark only. The promo mark stays hidden.
    - *Default, proposed:*
-     - FOIL shows next to the printing chip, not instead of it.
+     - FOIL comes **last** in COLL-135's order, first match wins: SIG > ULT > SP > AA > ON > FOIL. Signature, Ultimate, special, alt-art and overnumbered printings are foil-only anyway, so FOIL shows on foil-marked copies of base printings.
      - Its colour and position are for the ui-engineer brief.
      - The foil tile's card info dialog shows the Foil price.
      - Move, Remove and select mode act on the tile's own copies.
