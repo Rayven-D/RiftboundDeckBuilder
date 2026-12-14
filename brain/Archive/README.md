@@ -11,7 +11,7 @@ archived: true
 | Folder / note | Holds | Dates | Size |
 |---|---|---|---|
 | `Board/` [[Completed Items Handoff Board]] (index) | Finished Handoff Board items, split into 12 pieces `Completed Items 01..12 <dates>`, each 36 to ~100 KB (01 and 02 are the old early tables). Search by H-ID | 2026-11-23 to 2026-12-11 | ~800 KB |
-| `Sessions/` | Older Session Log entries, 7 notes named `Session Log <first> to <last>` (entries are not strictly in date order; 11-23/11-24 has parts A and B) | 2026-11-23 to 2026-12-10 | ~210 KB |
+| `Sessions/` | Older Session Log entries, 6 notes named `Session Log <first> to <last>` (entries are not strictly in date order) | 2026-11-23 to 2026-12-10 | ~210 KB |
 | `Spec-Changelogs/` | `<Spec> changelog` per spec (moved out of the live spec) | 2026-11 to 2026-12 | ~480 KB |
 | `Spec-Changelogs/` [[Spec Index history]] (index) | Original Spec Index rows from 2026-12-10, 3 parts by SPEC id | 2026-12-10 | 150 KB |
 | `Validation/` | Old Validation Runs rounds (3 notes) | 2026-11-23 to 2026-11-30 | ~90 KB |
