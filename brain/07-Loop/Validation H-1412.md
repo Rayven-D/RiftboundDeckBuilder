@@ -26,3 +26,24 @@ tags: [loop, validation]
 - L-025: [[API Contracts]] header 1.80 matches changelog v1.80, which no earlier change uses. Note: the entry says the CARD-032 collision check also fails on a Legend's `nameKey(friendlyName)`, while the H-1412 row says "CARD-032 is unchanged". This is a stricter check that fails nothing today (the snapshot ingests), so it is a note, not a failure.
 - V-009: wikilinks in the changed brain notes resolve. V-010/011/012: nothing in the diff (`tier: 1` in `keywords.ts` is a reminder tier).
 - UI: no markup or CSS changed (only the name source), so no design skills were loaded.
+
+## Retry 2
+
+2026-12-14 · H-1412 (retry 2), H-1413, H-1414, H-1415, H-1416 on `loop/legend-champion-names` at bb47f7e (fix commits 873ae42, cf4a48d, bb47f7e) · **H-1412 FAIL · H-1413 PASS · H-1414 PASS · H-1415 PASS · H-1416 FAIL** · checks: V-003, V-008 (web + services, clean copy), V-009, V-010, V-011, V-012, lessons L-001, L-002, L-003, L-007, L-011, L-025, L-029
+
+**Failures**
+- test gap (H-1480, builder): bb47f7e rewrote the only Deck Import test with Legend `OGN-299/298` to use Agony's Embrace, so no unit test covers the H-1412 Accept clause "an imported deck whose Legend is `OGN-299/298` is named `Kai'Sa, Daughter of the Void`" (DECK-070), and the Agony's Embrace round trip does not assert "no question" (`r.questions`). Behaviour holds: a throwaway spec (deleted after) on the live snapshot gave `r.name` `Kai'Sa, Daughter of the Void` and `questions: []` on the export round trip.
+- docs (H-1481, spec-writer): H-1416's Accept says "versions bumped with pins moved". cf4a48d changed Collection Import AC 7 (expected suggestions), AC 35, AC 71, Deck Legality AC 29, Camera Card Scan AC 25 and the MUST text of CARD-032, but the versions stay 0.31, 0.8.10, 0.2.12 and 0.7.0, the three consumer specs have no changelog line, and Card Data Model says "Text note, no version bump". Collection Import AC 35 also credits the CSV display name to "SPEC-001 CARD-018/039, RJ's words" while IMP-055 labels that rule *default, proposed* and the display name is CARD-019 (L-011).
+
+**Runs**
+- L-029: `git ls-files --others --exclude-standard` lists only `.claude-h788.txt`, `brain/Build Matching.md`, `docs/jwk/...`, `web/public/import/riot.txt` (none imported by code). `git ls-tree HEAD services/src/domain/legend-names.ts` lists the file. Clean copy from `git archive HEAD` (services, data, web, shared, root firebase*.json, decklists): services `npm ci`, lint + tsc clean, build OK, vitest 11 files **148 of 148**, `check:decklists` 8 decklists, 0 unresolved (V-003). Web `tsc -p tsconfig.app.json` and `tsconfig.spec.json` clean.
+- `web/` (working tree = HEAD for tracked files): lint clean; build OK. Unit run 1: 3604 of 3605; the one failure is `dialog-history.spec.ts` AC 12 (H-699 closeOnBack, "expected 6 to be 7"), a file this diff does not touch, the known flaky row H-1313. Rerun (L-002): **3605 of 3605**, 223 files. No `NG0` codes or unhandled errors in either run.
+
+**Read and checked**
+- H-1413: Accept met (file tracked; clean-copy lint, build, test pass).
+- H-1414: `collection-commit.ts` uses `canonicalNames` (`c.name`) for `sharedPrefixCards`; display names stay on suggestion labels. Test "IMP-029 H-1414: a bare Kennen is AMBIGUOUS_NAME with only the two Kennen units" asserts exactly `kennen keeper of balance`, `kennen storm of shuriken` on the live snapshot, and passes.
+- H-1415: `format-legality.spec.ts` asserts `Master Yi, Wuju Bladesman, banned` on the live snapshot; `legality.spec.ts` "LEGAL-T02 H-1415" asserts "Both decks use Kennen, Heart of the Tempest as the Legend. ..." on the live snapshot. Both pass.
+- Scope of the extra files in bb47f7e: `evaluate.ts`/`types.ts` add `friendlyName` to the legality card view; `deck-editor.ts` shows `displayName` on zone rows and in the "now Legend" announcement (the copied entry's `name` is display-only; every action uses `cardKey`); deck-history `nameOf` feeds `version-cards` and `version-dialog` (optional input, falls back to the stored name). All are CARD-019 "wherever a card name is shown", within H-1412 (2); no stored data changes. They have no new tests; no Accept asks for them.
+- H-1416: AC 7 agrees with IMP-029; AC 29, 35, 71 and Camera Card Scan AC 25 quote the display names; see the failure above for versions and AC 35.
+- L-001: no version was bumped, so no pin moved (the missing bump is the failure). L-025: API Contracts header unchanged at 1.80; the edit adds a pointer inside the 1.80 notes, no new version used. V-009: no new wikilinks. V-010/011/012: nothing in the diff (`RGAPI-` only in three brain notes that describe the check, as before).
+- UI: only the name source changed (no layout or CSS), so no design skills were loaded.
