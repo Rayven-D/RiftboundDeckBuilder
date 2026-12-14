@@ -35,3 +35,12 @@ Branch `loop/card-facts-revert` (base origin/dev 5b8f657b + PR #244), commits 27
 
 ## Rows filed
 H-1490 (P1 spec-writer, L-011 labels), H-1491 (P1 spec-writer, Wishlist prose pin), H-1492 (P3 builder, nits, L-024), H-1493 (P3 builder, flaky e2e).
+
+## Retry 2
+Diff checked: `git diff 765014f9..79e951c1` (7 files), branch loop/card-facts-revert.
+2026-12-14 · RJ fixes (card facts revert, Home hero, own deck Keywords) · PASS (try 2) · docs, pins, L-001, L-011, L-024, CRLF · failures: none
+- H-1490 fixed: SPEC-005 OWN-112 (h) and AC 96 now say "*default, proposed*, Open question 43"; Open question 43 (Open questions section, line 962) is the only 43 in that section (the other "43." at line 800 is an acceptance criterion in another list) and matches the text (index read only when details are shown; on desktop Deck detail the Card tab always shows a card, so it is read on every deck open; alternative named). SPEC-011 KW-057 source column and the RJ-words list quote RJ exactly: "On decks card details, still having the keywords descriptions will help too. Revert that back" (identical in SPEC-005 changelog, OWN-112 (h), AC 96).
+- H-1491 fixed: Wishlist line 38 now "SPEC-005 pinned at 0.47.2 above". The diff adds no other stale pin: every SPEC-005, SPEC-011, SPEC-001, SPEC-007, SPEC-016 version it adds is current; remaining "0.47" strings are history or this note's own description of the old text.
+- Line endings: SPEC-005 and Wishlist 978/978 and 320/320 lines CRLF; Keyword Explanations 0/228 CRLF (LF in the repo, git normalises, as agreed); the board, this note and the ledger CRLF throughout.
+- H-1490 and H-1491 are `done` on the board.
+- Nit only (L-024, H-1492): Keyword Explanations is LF in the worktree, while the try 1 line says every changed brain .md is CRLF.
