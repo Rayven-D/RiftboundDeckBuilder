@@ -39,14 +39,14 @@ const owned = (n: number) => ({
 });
 
 describe('SPEC-008 lock texts (SHARE-021, SHARE-029, SHARE-061, SHARE-063)', () => {
-  it('SHARE-021 / SHARE-029 confirmation and snack bar texts, word for word', () => {
+  it('SHARE-021 / SHARE-029 confirmation and snack bar texts, word for word (H-1422 D16)', () => {
     expect(lockInTitle('Kennen Tempo')).toBe("Lock in 'Kennen Tempo'?");
-    expect(LOCK_TEXT.confirmBody).toBe('Its cards and copies stay as they are until you unlock it.'); // COPY-053 (H-722)
+    expect(LOCK_TEXT.confirmBody).toBe('Cards and copies stay put until you unlock.'); // COPY-053 (H-722), H-1422 D16
     expect(lockedInNotice('Kennen Tempo')).toBe('Kennen Tempo is locked in.');
-    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo is unlocked. You can change its cards and copies again.'); // COPY-053
+    expect(unlockedNotice('Kennen Tempo')).toBe('Kennen Tempo unlocked.'); // COPY-053, H-1422 D16
     expect(LOCK_TEXT.lockingIn).toBe('Locking in…');
     expect(LOCK_TEXT.saveFailed).toBe("Couldn't save the lock. Try again.");
-    expect(LOCK_TEXT.locksUnreadable).toBe('Locked decks could not be read; counts ignore locks.');
+    expect(LOCK_TEXT.locksUnreadable).toBe('Locks unreadable.'); // H-1422 E7
   });
 
   it('SHARE-094 / SHARE-029 v0.6 / SHARE-088 proposal wording, word for word (SPEC-008 Open questions 8, 9)', () => {
@@ -55,7 +55,7 @@ describe('SPEC-008 lock texts (SHARE-021, SHARE-029, SHARE-061, SHARE-063)', () 
     expect(noLongerFullyLockedNotice('Kennen Tempo')).toBe('Kennen Tempo is no longer fully locked.');
     expect(LOCK_REMOVAL_TEXT).toEqual({
       title: 'Unlock cards in your decks?',
-      intro: 'Some of the cards you are removing are locked in your decks. Going on unlocks them:',
+      intro: 'Removing these unlocks your decks:', // H-1422 D17
       confirm: 'Unlock and continue',
     });
   });

@@ -31,3 +31,9 @@
     margin: 0;
   }
 }
+
+/* H-1420 Shell finding 3 (Dialog Conventions): room between the last line of the content and the action bar's divider,
+   in every dialog built on the shell. */
+.mat-mdc-dialog-container .mat-mdc-dialog-content.app-dialog-content {
+  padding-bottom: var(--space-4);
+}

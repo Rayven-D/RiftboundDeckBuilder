@@ -43,20 +43,22 @@ test('H-712 desktop: Save makes version 2; Version history, Restore version 1, N
   await expect(versions).toHaveCount(2);
   await expect(versions.first()).toContainText('Current');
   await expect(versions.first().locator('.lines li')).toHaveCount(1);
-  await expect(versions.nth(1)).toContainText('Before version history');
+  await expect(versions.nth(1)).not.toContainText('Before version history'); // H-1422 DECK-C16
   await shot(page, 'history-1440');
-  await versions.nth(1).getByRole('button', { name: 'View Version 1' }).click();
+  // H-1422 Decks finding 7: the View buttons are told apart by name, exactly "View version N".
+  await expect(versions.nth(0).getByRole('button', { name: 'View version 2', exact: true })).toHaveCount(1);
+  await versions.nth(1).getByRole('button', { name: 'View version 1', exact: true }).click();
   await expect(page.locator('aside.panel h2')).toHaveText('Version 1');
-  await page.locator('aside.panel').getByRole('button', { name: 'Restore this version' }).click();
+  await page.locator('aside.panel').getByRole('button', { name: 'Restore', exact: true }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText('Restore version 1?');
   await shot(page, 'history-1440-restore');
   await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(page.getByText('Restored version 1.')).toBeVisible();
+  await expect(page.getByText(/^Restored\./)).toBeVisible(); // H-1422 E20
   await expect(versions).toHaveCount(3);
   await expect(versions.first()).toContainText('Restored version 1');
   await versions.nth(2).getByRole('button', { name: 'New deck from version 1' }).click();
-  await expect(page.getByText('New deck created from version 1.')).toBeVisible();
+  await expect(page.getByText(/^Deck created\./)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/history$`));
   await shot(page, 'history-1440-forked');
   await page.getByRole('button', { name: 'Open' }).click();
@@ -79,13 +81,13 @@ test('H-712 phone: View opens the sheet; New deck from it forks and the page sta
     const box = (await b.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
-  await page.locator('li.version').nth(1).getByRole('button', { name: 'View Version 1' }).click();
+  await page.locator('li.version').nth(1).getByRole('button', { name: 'View version 1', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Version 1' })).toBeVisible();
   await page.waitForTimeout(600);
   await shot(page, 'history-390-sheet');
   await sheet.getByRole('button', { name: 'New deck from version 1' }).click();
-  await expect(page.getByText('New deck created from version 1.')).toBeVisible();
+  await expect(page.getByText(/^Deck created\./)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/history$`));
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });

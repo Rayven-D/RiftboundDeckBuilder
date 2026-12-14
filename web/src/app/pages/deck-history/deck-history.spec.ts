@@ -155,16 +155,23 @@ describe('Version history page (H-712)', () => {
     expect(root(h).querySelectorAll('ol.versions > li').length).toBeGreaterThan(0);
   });
 
-  it('R-05 (H-788): the page header: back link with the deck name ("Back to <deck>"), the h1 in the title row, the deck name as lede', async () => {
+  it('R-05 (H-788): the page header: back link with the deck name ("Back to <deck>"), the h1 in the title row; H-1422 E18 no lede', async () => {
     const h = await setup(URL_);
     const header = root(h).querySelector('header.history-header')!;
     const back = header.querySelector<HTMLAnchorElement>(':scope > app-back-link > a.back-link')!;
-    expect(back.getAttribute('aria-label')).toBe(`Back to ${text(header.querySelector('.lede'))}`);
-    expect(text(back)).toBe(text(header.querySelector('.lede')));
+    expect(back.getAttribute('aria-label')).toBe('Back to Storm test');
+    expect(text(back)).toBe('Storm test');
+    expect(header.querySelector('.lede')).toBeNull();
     expect(header.querySelector(':scope > .page-title-row > h1')).not.toBeNull();
   });
 
-  it('SPEC-005 AC 53 / DECK-131: versions 4 to 1 newest first, 4 marked Current, each with New deck from this version; ≤ 3 lines then "and n more"', async () => {
+  it('H-1422 Decks finding 7: each row\'s View button is named "View version N" (visible text View)', async () => {
+    const h = await setup(URL_);
+    const views = rows(h).map((r) => button(r, 'View')!);
+    expect(views.map((b) => b.getAttribute('aria-label'))).toEqual(['View version 4', 'View version 3', 'View version 2', 'View version 1']);
+  });
+
+  it('SPEC-005 AC 53 / DECK-131 / OWN-128: versions 4 to 1 newest first, 4 marked Current, each with New deck from this; ≤ 3 lines then "and n more"', async () => {
     const h = await setup(URL_);
     expect(text(q(h, 'h1'))).toBe('Version history');
     expect(rows(h).map((r) => text(r.querySelector('h2')))).toEqual(['Version 4', 'Version 3', 'Version 2', 'Version 1']);
@@ -186,7 +193,7 @@ describe('Version history page (H-712)', () => {
     expect(text(rowOf(h, 2).querySelector('.lines'))).toBe('Added 1 Gust to Main Deck');
     // desktop: the current version is open in the panel, with no Restore
     expect(text(panel(h).querySelector('h2'))).toBe('Version 4, Current');
-    expect(button(panel(h), 'Restore this version')).toBeUndefined();
+    expect(button(panel(h), 'Restore')).toBeUndefined();
     expect(byLabel(panel(h), 'New deck from version 4')).toBeTruthy();
     expect(document.title).toBe('Version history: Storm test | Rift Builder');
   });
@@ -201,18 +208,18 @@ describe('Version history page (H-712)', () => {
     expect(Array.from(p.querySelectorAll('.row .name')).map(text)).toEqual(['Lightning Rush', 'Gust']);
     expect(Array.from(p.querySelectorAll('.row .qty')).map(text)).toEqual(['3', '1']);
     expect(p.querySelector('app-card-art')).toBeNull();
-    expect(button(p, 'Restore this version')).toBeTruthy();
+    expect(button(p, 'Restore')).toBeTruthy();
   });
 
-  it('SPEC-006 AC 53 / DECK-132 DECK-133: restoring version 1 asks, sets the cards, says "Restored version 1." and adds version 5 on top', async () => {
+  it('SPEC-006 AC 53 / DECK-132 DECK-133: restoring version 1 asks (no body, H-1422 E19b), sets the cards, says "Restored." and adds version 5 on top', async () => {
     const before = stormTest();
     const h = await setup(URL_);
     button(rowOf(h, 1), 'View')!.click();
     await settle(h);
-    button(panel(h), 'Restore this version')!.click();
+    button(panel(h), 'Restore')!.click();
     await settle(h);
     expect(text(dialog()!.querySelector('h2'))).toBe('Restore version 1?');
-    expect(text(dialog())).toContain("Your deck's cards will match it.");
+    expect(text(dialog())).not.toContain("Your deck's cards will match it.");
     expect(Array.from(dialog()!.querySelectorAll('button')).map(text)).toEqual(['Cancel', 'Restore']); // the safe one first
     dialogButton('Restore')!.click();
     await settle(h, 12);
@@ -222,7 +229,7 @@ describe('Version history page (H-712)', () => {
     expect(stored.name).toBe('Storm test');
     expect(stored.notes).toBe(before.notes);
     expect(keptVersions(stored)).toEqual([5, 4, 3, 2, 1]);
-    expect(snack()).toBe('Restored version 1.');
+    expect(snack()).toBe('Restored.'); // H-1422 E20
     expect(text(rowOf(h, 5).querySelector('.label'))).toBe('Restored version 1');
     expect(text(rowOf(h, 5).querySelector('.chip'))).toBe('Current');
     expect(button(rowOf(h, 4), 'View')).toBeTruthy(); // version 4 is still there to view and restore
@@ -233,7 +240,7 @@ describe('Version history page (H-712)', () => {
     const h = await setup(URL_);
     button(rowOf(h, 2), 'View')!.click();
     await settle(h);
-    button(panel(h), 'Restore this version')!.click();
+    button(panel(h), 'Restore')!.click();
     await settle(h);
     dialogButton('Cancel')!.click();
     await settle(h);
@@ -246,7 +253,7 @@ describe('Version history page (H-712)', () => {
     expect(rows(h).length).toBe(4);
     button(rowOf(h, 2), 'View')!.click();
     await settle(h);
-    const restore = button(panel(h), 'Restore this version')!;
+    const restore = button(panel(h), 'Restore')!;
     expect(restore.getAttribute('aria-disabled')).toBeNull(); // stays focusable (Brief Part C)
     restore.click();
     await settle(h);
@@ -260,7 +267,7 @@ describe('Version history page (H-712)', () => {
     const h = await setup(URL_, { decks: [deck], locks: lock(deck) });
     button(rowOf(h, 2), 'View')!.click();
     await settle(h);
-    button(panel(h), 'Restore this version')!.click();
+    button(panel(h), 'Restore')!.click();
     await settle(h);
     expect(snack()).toBe("Can't restore. This deck is locked.");
     await h.navigateByUrl(`${URL_}?x=1`);
@@ -278,7 +285,7 @@ describe('Version history page (H-712)', () => {
     await settle(h, 10);
     expect(dialog()).toBeNull();
     expect(url()).toBe(URL_);
-    expect(snack()).toBe('New deck created from version 2.');
+    expect(snack()).toBe('Deck created.'); // H-1422 E20
     expect(text(snackAction())).toBe('Open');
     const fork = (await stores.decks.get(NEW_ID))!;
     expect(fork.name).toBe('Storm test (from version 2)');
@@ -315,7 +322,7 @@ describe('Version history page (H-712)', () => {
     expect(fork.disabled).toBe(false);
     fork.click();
     await settle(h, 10);
-    expect(snack()).toBe('New deck created from version 3.');
+    expect(snack()).toBe('Deck created.'); // H-1422 E20
     expect((await stores.locks.load())!.locks).toEqual(locksBefore);
     expect(locksBefore.some((l) => l.deckId === NEW_ID)).toBe(false);
     expect(await stores.decks.get(ID)).toEqual(deck);
@@ -329,15 +336,15 @@ describe('Version history page (H-712)', () => {
     expect(rows(h).length).toBe(4);
     button(rowOf(h, 1), 'View')!.click();
     await settle(h);
-    const restore = button(panel(h), 'Restore this version')!;
+    const restore = button(panel(h), 'Restore')!;
     expect(restore.getAttribute('aria-disabled')).toBe('true');
-    expect(text(q(h, '#restore-reason'))).toContain('saved by a newer version');
+    expect(text(q(h, '#restore-reason'))).toContain('Saved by a newer version');
     restore.click();
     await settle(h);
     expect(dialog()).toBeNull();
     byLabel(panel(h), 'New deck from version 1')!.click();
     await settle(h, 10);
-    expect(snack()).toBe('New deck created from version 1.');
+    expect(snack()).toBe('Deck created.'); // H-1422 E20
     expect((await stores.decks.get(NEW_ID))!.main.map((e) => [e.name, e.qty])).toEqual([['Lightning Rush', 3]]);
     expect(JSON.parse(backend.get(`${STORAGE_KEYS.deckPrefix}${ID}`)!).schemaVersion).toBe(2); // never overwritten
   });
@@ -349,11 +356,11 @@ describe('Version history page (H-712)', () => {
     await settle(h);
     const d = dialog()!;
     expect(text(d.querySelector('h2'))).toBe('Version 2');
-    expect(dialogButton('Restore this version')).toBeTruthy();
+    expect(dialogButton('Restore')).toBeTruthy();
     expect(Array.from(d.querySelectorAll('.row .name')).map(text)).toEqual(['Lightning Rush', 'Gust']);
     byLabel(d, 'New deck from version 2')!.click();
     await settle(h, 12);
-    expect(snack()).toBe('New deck created from version 2.');
+    expect(snack()).toBe('Deck created.'); // H-1422 E20
     expect(url()).toBe(URL_);
     expect((await stores.decks.get(NEW_ID))!.forkedFrom).toEqual({ deckId: ID, version: 2 });
   });
@@ -362,7 +369,7 @@ describe('Version history page (H-712)', () => {
     const h = await setup(URL_, { width: 'tablet' });
     button(rowOf(h, 1), 'View')!.click();
     await settle(h);
-    const restoreButton = dialogButton('Restore this version')!;
+    const restoreButton = dialogButton('Restore')!;
     expect(restoreButton.disabled).toBe(false);
     restoreButton.click();
     await settle(h);
@@ -371,19 +378,23 @@ describe('Version history page (H-712)', () => {
     expect(text(document.querySelector('mat-dialog-container[role="alertdialog"] h2'))).toBe('Restore version 1?');
     dialogButton('Restore')!.click();
     await settle(h, 12);
-    expect(snack()).toBe('Restored version 1.');
+    expect(snack()).toBe('Restored.'); // H-1422 E20
     expect(keptVersions((await stores.decks.get(ID))!)).toEqual([5, 4, 3, 2, 1]);
   });
 
-  it('DECK-136 a deck saved before version history lists one version, "Before version history", Current', async () => {
+  it('DECK-136 a deck saved before version history lists one version, Current; H-1422 DECK-C16 no "Before version history" label', async () => {
     const h = await setup(URL_, { decks: [makeDeck(ID, 'Old deck', { main: [['Gust', 2]] })] });
     expect(rows(h).map((r) => text(r.querySelector('h2')))).toEqual(['Version 1']);
-    expect(text(rowOf(h, 1).querySelector('.label'))).toBe('Before version history');
+    expect(rowOf(h, 1).querySelector('.label')).toBeNull();
+    expect(text(rowOf(h, 1))).not.toContain('Before version history');
   });
 
-  it('OWN-119 (b): an unknown deck id shows the not-found page', async () => {
+  it('OWN-119 (b), H-1422 E8: an unknown deck id shows "Deck not found" with the back link only', async () => {
     const h = await setup(`/decks/0b7c0000-0000-4000-8000-0000000000ee/history`);
-    expect(text(q(h, 'h1'))).toBe("This deck isn't in your decks");
+    expect(text(q(h, 'h1'))).toBe('Deck not found');
+    expect(q(h, 'app-empty-state p')).toBeNull();
+    expect(q(h, 'app-empty-state a, app-empty-state button')).toBeNull();
+    expect(q(h, 'app-back-link a')!.getAttribute('href')).toBe('/decks');
   });
   it('FRND-045 (d) (H-833): a fork (New deck from version) of a hidden deck starts hidden; a fork of a visible deck stays visible', async () => {
     const h = await setup(URL_);

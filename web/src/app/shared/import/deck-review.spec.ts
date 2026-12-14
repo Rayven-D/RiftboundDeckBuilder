@@ -279,11 +279,11 @@ describe('DeckReview status and screen-reader structure (H-451, critique H-341 f
     link.dispatchEvent(new Event('input'));
     await settle(f);
     expect(el(f).querySelector('.field-warn')).toBeNull();
-    expect(el(f).textContent).not.toContain("This link isn't an http or https address");
+    expect(el(f).textContent).not.toContain('Link kept as text.');
     link.dispatchEvent(new Event('blur'));
     await settle(f);
     const warn = el(f).querySelector<HTMLElement>('.field-warn')!;
-    expect(warn.textContent).toContain("This link isn't an http or https address, so it is kept as text.");
+    expect(warn.textContent).toContain('Link kept as text.'); // H-1422 I8
     expect(link.getAttribute('aria-describedby')).toContain(warn.id);
     // Not repeated in the warnings list above.
     expect(el(f).querySelector('ul.checks')).toBeNull();
@@ -341,10 +341,10 @@ describe('DeckReview champion and placement wording (H-452, critique H-341 §4)'
     '3 Gust',
   ].join('\n');
 
-  it('H-452 / DECK-034 (b): the Champion: prompt says the other cards go in the Main Deck', async () => {
+  it('H-452 / DECK-034 (b), H-1422 I7: the Champion: prompt is "Pick the Chosen Champion."', async () => {
     const f = await setup(VARIANT_B);
     const prompt = el(f).querySelector('mat-select.pick-champion')!.closest('.question')!.querySelector('p')!;
-    expect(prompt.textContent!.trim()).toBe("Pick the deck's Chosen Champion. The other Champion cards go in the Main Deck.");
+    expect(prompt.textContent!.trim()).toBe('Pick the Chosen Champion.');
     expect(el(f).querySelector('.moved')).toBeNull();
   });
 
@@ -381,22 +381,22 @@ describe('DeckReview champion and placement wording (H-452, critique H-341 §4)'
     expect(status()).toBe('1 card needs attention');
     expect(el(f).querySelector('.question')).toBeNull();
     expect(el(f).querySelector('mat-select.pick-legend')).toBeNull();
-    expect(el(f).textContent).not.toContain('This list has no Legend.');
+    expect(el(f).textContent).not.toContain('No Legend. Pick one.');
     expect(el(f).textContent).not.toMatch(/to answer|Legend on line/);
     expect(el(f).querySelector<HTMLInputElement>('input.deck-name')!.value).toBe('Imported deck Nov 23, 2026');
 
     clickButton(f, 'ul.attention button.remove');
     await settle(f);
     const prompt = el(f).querySelector('mat-select.pick-legend')!.closest('.question')!.querySelector('p')!;
-    expect(prompt.textContent!.trim()).toBe('This list has no Legend. Pick one, or leave it empty.');
+    expect(prompt.textContent!.trim()).toBe('No Legend. Pick one.'); // H-1422 I7
     expect(status()).toBe('1 question to answer');
-    expect(el(f).querySelector('.removed-note')!.textContent).toContain('line 2 (1 Varrow, Ember Wardn)');
+    expect(el(f).querySelector('.removed-note')!.textContent).toContain('line 2 (Varrow, Ember Wardn)');
   });
 
-  it('H-452 / DECK-036: with no Legend line at all the prompt stays "This list has no Legend."', async () => {
+  it('H-452 / DECK-036: with no Legend line at all the prompt stays "No Legend. Pick one."', async () => {
     const f = await setup('Main Deck:\n3 Gust\n1 Not A Card');
     const prompt = el(f).querySelector('mat-select.pick-legend')!.closest('.question')!.querySelector('p')!;
-    expect(prompt.textContent!.trim()).toBe('This list has no Legend. Pick one, or leave it empty.');
+    expect(prompt.textContent!.trim()).toBe('No Legend. Pick one.');
   });
 
   it('H-452 / DECK-030: "Lines without a section" with the new note; user-placed lines say "You picked this section"', async () => {
@@ -405,9 +405,7 @@ describe('DeckReview champion and placement wording (H-452, critique H-341 §4)'
     const headings = Array.from(el(f).querySelectorAll('h3')).map((h) => h.textContent!.trim());
     expect(headings).toContain('Lines without a section');
     expect(headings).not.toContain('Placed by card type');
-    expect(el(f).textContent).toContain(
-      'These lines had no section label, so they were placed by card type or by your answers. Change any that are wrong.',
-    );
+    expect(el(f).textContent).toContain('Placed by card type. Change if wrong.'); // H-1422 I7
     const reasons = Array.from(el(f).querySelectorAll('ul.inferred li')).map((li) => li.querySelector('.reason')!.textContent!.trim());
     expect(reasons).toEqual(['Card type is Battlefield', 'You picked this section']);
   });
@@ -418,11 +416,11 @@ describe('DeckReview champion and placement wording (H-452, critique H-341 §4)'
     clickButton(f, 'ul.attention button.remove', 0);
     await settle(f);
     expect(el(f).querySelector('.removed-note')!.textContent!.trim()).toBe(
-      "2 lines are left out of the deck: line 6 (2 Nothing Like It), line 2 (Sorrel, Tide Reader). They will be listed on the deck's page.",
+      '2 lines left out: line 2 (Sorrel, Tide Reader), line 6 (Nothing Like It).', // H-1422 I7, line order
     );
     clickButton(f, 'ul.attention button.remove', 0);
     await settle(f);
-    expect(el(f).querySelector('.removed-note')!.textContent).toContain('3 lines are left out of the deck: line 6');
+    expect(el(f).querySelector('.removed-note')!.textContent).toContain('3 lines left out: line 2');
   });
 
   it('H-452 / DECK-015: a code-used warning has a Remove line that leaves the line out', async () => {
@@ -439,7 +437,7 @@ describe('DeckReview champion and placement wording (H-452, critique H-341 §4)'
     f.componentRef.setInput('prepared', prepareDeckImport(parseCardText(text), sourceLines(text), catalogWithCode));
     await settle(f);
     const remove = el(f).querySelector<HTMLButtonElement>('button.remove-used')!;
-    expect(remove.closest('li')!.textContent).toContain('so that card was used.');
+    expect(remove.closest('li')!.textContent).toContain('Used Gust.'); // H-1422 I8
     expect(remove.getAttribute('aria-label')).toBe('Remove line 3');
     remove.click();
     await settle(f);

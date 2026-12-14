@@ -33,10 +33,11 @@ describe('H-722 card details and Missing area render the copies (SPEC-005 OWN-14
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const thisDeck = text(el.querySelector('[data-test="this-deck"]'));
-    expect(thisDeck).toContain('In this deck: 1 of 2');
+    // H-1422 DECK-C6 / K4: no "In this deck" line; the printing line and short shortfall lines.
+    expect(thisDeck).not.toContain('In this deck:');
     expect(thisDeck).toContain('1 × OGN-012');
-    expect(thisDeck).toContain('1 more in Showcase (not used for decks)');
-    expect(thisDeck).toContain('2 more are in Jinx Aggro');
+    expect(thisDeck).toContain('1 in Showcase (not for decks)');
+    expect(thisDeck).toContain('2 in Jinx Aggro');
     const moveButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-test="shortfall"] button'));
     expect(moveButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['Move here from Showcase', 'Move here from Jinx Aggro']);
     moveButtons[0].click();
@@ -51,6 +52,9 @@ describe('H-722 card details and Missing area render the copies (SPEC-005 OWN-14
     expect(text(el.querySelector('[data-test="not-available"]'))).toContain('Showcase, 1 copy, Not used for decks');
     expect(el.querySelector(`a[href="/decks/${JINX}"]`)).not.toBeNull();
     expect(text(el)).not.toContain('Other decks using this card');
+    // H-1422 DECK-C7 / K5: no "Counts toward this deck" group and no empty "No other deck uses this card." line.
+    expect(text(el)).not.toContain('Counts toward this deck');
+    expect(text(el)).not.toContain('No other deck uses this card.');
   });
 
   it('SPEC-005 AC 62 / OWN-143: the Missing area shows Fill with free copies only when copies can move', () => {

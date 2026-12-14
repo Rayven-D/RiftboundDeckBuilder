@@ -11,7 +11,9 @@ const CHIP_LEAD = 'Needed for ';
  * `app-needed-for-chip` (WISH-060; Brief H-708 §3.3): text plus a deck icon, outlined, not interactive. The full deck
  * name is in the tooltip (the tile's accessible name carries it for screen readers, and the details' Needed for rows
  * show it in full on every size). H-1052: on a tile narrower than 12rem (6 columns at 1440, phones) the lead-in
- * "Needed for" is hidden, so the icon and the deck name show and only the name is cut with an ellipsis.
+ * "Needed for" is hidden, so the icon and the deck name show. Wishlist finding 2 (H-1423): there the name wraps to a
+ * second line (cut with an ellipsis only past two lines), so a 14-character name like "Generated Open" is never cut on
+ * the 112 px tiles at 1440.
  */
 @Component({
   selector: 'app-needed-for-chip',
@@ -62,6 +64,16 @@ const CHIP_LEAD = 'Needed for ';
         clip-path: inset(50%);
         white-space: nowrap;
       }
+      .chip {
+        padding-block: 2px;
+      }
+      .text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
     }
     @media (forced-colors: active) {
       .chip {
@@ -98,7 +110,8 @@ export class NeededForChip {
     >
       <span class="art">
         @if (v.cardName === null) {
-          <span class="gone"><span>{{ name() }}</span><span class="key">{{ v.entry.cardKey }}</span></span>
+          <!-- FRND-C5 (H-1423): the placeholder name shows once, under the art; the box keeps only the card key. -->
+          <span class="gone"><span class="key">{{ v.entry.cardKey }}</span></span>
         } @else {
           <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" decorative />
         }

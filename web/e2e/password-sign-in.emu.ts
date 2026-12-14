@@ -60,7 +60,7 @@ async function signInWithLink(page: Page, email: string) {
   await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(dialog.getByLabel('Password', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
-  await expect(dialog).toContainText(`We sent a sign-in link to ${email}.`);
+  await expect(dialog).toContainText(`We sent a link to ${email}.`);
   let link: string | undefined;
   await expect
     .poll(async () => {
@@ -182,14 +182,14 @@ test('AC 119 a wrong password keeps the dialog open with the mismatch line and f
     "That email and password don't match. Try again, use Forgot password?, or email yourself a sign-in link.",
   );
   await expect(dialog.getByLabel('Password', { exact: true })).toBeFocused();
-  await expect(page.getByText("Sign-in didn't complete.")).toHaveCount(0); // no SYNC-005 notice
+  await expect(page.getByText("Sign-in didn't finish.")).toHaveCount(0); // no SYNC-005 notice
   await dialog.getByLabel('Password', { exact: true }).fill(PW_USER.password);
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("You're signed in.")).toBeVisible();
   await expect(page.locator('.account-trigger').first()).toContainText(PW_USER.name);
   await page.locator('.account-trigger').first().click();
-  await expect(page.getByRole('menu')).toContainText(`Signed in as ${PW_USER.email}`);
+  await expect(page.getByRole('menu')).toContainText(PW_USER.email); // H-1420: the email alone, no "Signed in as "
 });
 
 test('AC 121 Forgot password?: the same status for a known and an unknown address; only the known one gets a code', async ({ browser }) => {
@@ -352,7 +352,7 @@ test('SYNC-177 (d) (H-1323): on the email link way, Enter in Email address sends
   const emailBox = dialog.getByRole('textbox', { name: 'Email address' });
   await emailBox.fill(email);
   await emailBox.press('Enter');
-  await expect(dialog).toContainText(`We sent a sign-in link to ${email}.`);
+  await expect(dialog).toContainText(`We sent a link to ${email}.`);
   await expect.poll(async () => (await codesFor(email, 'EMAIL_SIGNIN')).length).toBe(1);
 });
 

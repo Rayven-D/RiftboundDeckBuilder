@@ -53,7 +53,7 @@ export function friendDeckList(
     @if (view().decks.length === 0) {
       <app-empty-state [message]="text.noDecks(name())" />
     } @else if (!model()) {
-      <p class="muted" role="status">Loading card data…</p>
+      <p class="muted" role="status">Loading…</p>
     } @else {
       <div class="toolbar">
         <label class="search">

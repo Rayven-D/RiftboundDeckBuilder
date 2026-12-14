@@ -12,7 +12,7 @@ import { buildRealSeed } from './real-cards';
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 const DAUGHTER = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
-const SAME = 'Already added. Show the next card.';
+const SAME = 'Added. Next card.';
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 
 let seed: Seed;

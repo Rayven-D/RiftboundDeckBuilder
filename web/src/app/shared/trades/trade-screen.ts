@@ -28,8 +28,6 @@ const copies = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'copy' :
 export const TRADE_TEXT = {
   newTitle: (f: string) => `Trade with ${f}`,
   counterTitle: (f: string) => `Counter ${f}'s trade`,
-  newLede: (f: string) => `You hand the cards over in person. Nothing changes until ${f} accepts.`,
-  counterLede: (f: string) => `Change what you send or what you get, then send it back to ${f}.`,
   sending: 'Sending',
   receiving: 'Receiving',
   /** TRADE-016 v0.1.19 (H-1212): "Sending" with the chip "3 cards". */
@@ -37,16 +35,13 @@ export const TRADE_TEXT = {
   iSendNothing: 'I send nothing',
   /** TRADE-014 (RJ-approved wording, brief §11.10). */
   theySendNothing: (f: string) => `${f} sends nothing (a gift)`,
-  youSendNothing: 'You send nothing.',
-  theySendNothingLine: (f: string) => `${f} sends nothing. This is a gift.`,
-  oneBoxOnly: 'A trade needs cards on at least one side.',
   addMine: 'Add your cards',
   addTheirs: (f: string) => `Add ${f}'s cards`,
-  noLinesMine: 'No cards yet. Add the cards you send.',
-  noLinesTheirs: (f: string) => `No cards yet. Add the cards ${f} sends you.`,
+  /** T4 (H-1423): one short line under either column's Add button. */
+  noLines: 'No cards yet.',
   reviewTrade: 'Review trade',
   cancel: 'Cancel',
-  /** TRADE-013: stepper help text at the maximum. */
+  /** TRADE-013: the picker's reason at the maximum (T6, H-1423: the editor line no longer shows it; + is disabled). */
   maxMine: "That's all you can send.",
   maxTheirs: (f: string) => `That's all ${f} can send.`,
   fewer: (card: string) => `Fewer ${card}`,
@@ -59,11 +54,9 @@ export const TRADE_TEXT = {
   reviewCounterTitle: (f: string) => `Send this counter-offer to ${f}?`,
   youGive: (n: number) => `You give (${n})`,
   youGet: (n: number) => `You get (${n})`,
-  youGiveNothing: 'You give nothing.',
-  youGetNothingGift: 'You get nothing. This is a gift.',
   reviewDeckNote: (deck: string) => `comes from ${deck}; that deck will be missing it`,
-  reviewFooter: (f: string) =>
-    `Nothing changes until ${f} accepts. When they do, both collections update and your new cards go to your Card Inbox.`,
+  /** T3 (H-1423): no Card Inbox clause (it was wrong on a gift, sweep finding 8). */
+  reviewFooter: (f: string) => `Nothing changes until ${f} accepts.`,
   back: 'Back',
   sendTrade: 'Send trade',
   sendCounter: 'Send counter-offer',
@@ -102,15 +95,20 @@ export const TRADE_TEXT = {
   cancelTitle: 'Cancel this trade?',
   cancelBody: (f: string) => `${f} won't be able to accept it.`,
   declineTitle: (f: string) => `Decline ${f}'s trade?`,
-  declineBody: (f: string) => `The trade ends. ${f} can send a new one, or you can counter instead.`,
+  declineBody: 'The trade ends.', // T11 (H-1423)
   declineConfirm: 'Decline trade',
-  youHaveAvailable: (a: number) => `You have ${a} available`,
+  /** T13 (H-1423): one form for availability everywhere. */
+  available: (a: number) => `${a} available`,
+  /** FRND-C10 (H-1423): the friend picker's tile. */
+  canSend: (a: number) => `Can send ${a}`,
+  /** FRND-C10: a tile whose copies are all in locked decks (the chip says how many). */
+  locked: 'Locked',
   historyHeading: 'History',
   offerNotKept: 'Offer details not kept',
-  takenFrom: (list: string) => `Taken from: ${list}`,
+  /** FRND-C16 (H-1423): "From Card Inbox (3)". */
+  takenFrom: (list: string) => `From ${list}`,
   addedToInbox: 'Added to Card Inbox',
   notFoundHeading: 'Trade not found',
-  notFoundLine: 'It may have been cancelled.',
   backToTrades: 'Back to Trades',
   trades: 'Trades',
   showIt: 'Show it',
@@ -120,7 +118,6 @@ export const TRADE_TEXT = {
   groupWaitingForFriends: 'Waiting for friends',
   groupHistory: 'History',
   noTrades: 'No trades yet',
-  noTradesLine: 'Start one from a friend in your list, or from a card on their wishlist.',
   review: 'Review',
   showOlder: 'Show older trades',
   // Filter by friend (TRADE-111 v0.1.13, H-1125)
@@ -139,7 +136,6 @@ export const TRADE_TEXT = {
   add: 'Add',
   added: (card: string) => `Added ${card}.`,
   removed: (card: string) => `Removed one ${card}.`,
-  onTrade: (n: number) => `On trade: ${n}`,
   close: 'Close',
   changedTag: 'changed',
   newTag: 'new',
@@ -414,23 +410,32 @@ export interface CountParts {
   readonly chip: string | null;
 }
 
-/** TRADE-011: "`<a>` of `<o>` can be sent", plus the chip "`<l>` in locked decks". */
+const lockedChip = (c: PickCounts) => (c.locked >= 1 ? `${c.locked} in locked decks` : null);
+
+/**
+ * TRADE-011 / TRADE-012, T13 (H-1423): one form everywhere for a line or an own picker tile, "`<a>` available", plus
+ * the chip "`<l>` in locked decks" only when some are locked. All locked (nothing available): the chip alone (the
+ * tile's reason says "Locked", FRND-C10).
+ */
 export function myCountText(c: PickCounts): CountParts {
-  return { text: `${c.available} of ${c.owned} can be sent`, chip: c.locked >= 1 ? `${c.locked} in locked decks` : null };
+  return { text: c.available < 1 && c.locked >= 1 ? '' : TRADE_TEXT.available(c.available), chip: lockedChip(c) };
 }
 
-/** TRADE-012: "`<friend>` can send `<v>`", plus the chip "`<l>` in locked decks". */
-export function friendCountText(c: PickCounts, friend: string): CountParts {
-  return { text: `${friend} can send ${c.available}`, chip: c.locked >= 1 ? `${c.locked} in locked decks` : null };
+/**
+ * FRND-C10 (H-1423): a friend picker tile, "Can send `<v>`", plus the chip; all locked: the chip alone. `picker` false
+ * (the editor's Receiving lines) gives T13's "`<v>` available".
+ */
+export function friendCountText(c: PickCounts, picker = true): CountParts {
+  if (c.available < 1 && c.locked >= 1) return { text: '', chip: lockedChip(c) };
+  return { text: picker ? TRADE_TEXT.canSend(c.available) : TRADE_TEXT.available(c.available), chip: lockedChip(c) };
 }
 
-/** A picker count as plain text (B6): "4 of 5 can be sent, 1 in locked decks". */
-export const countPartsText = (c: CountParts): string => (c.chip ? `${c.text}, ${c.chip}` : c.text);
+/** A picker count as plain text (B6): "4 available, 1 in locked decks". */
+export const countPartsText = (c: CountParts): string => [c.text, c.chip].filter(Boolean).join(', ');
 
-/** TRADE-011 / TRADE-012: why Add is `aria-disabled` (null when it works). */
-export function pickBlocked(c: PickCounts, side: Side, friend: string): string | null {
-  if (c.available >= 1) return null;
-  return side === 'give' ? `All ${c.owned} are in locked decks.` : `All in ${friend}'s locked decks.`;
+/** TRADE-011 / TRADE-012: why Add is `aria-disabled` (null when it works). FRND-C10 (H-1423): "Locked". */
+export function pickBlocked(c: PickCounts): string | null {
+  return c.available >= 1 ? null : TRADE_TEXT.locked;
 }
 
 /**
@@ -582,26 +587,26 @@ export type OneSidedPlace = 'review' | 'header' | 'confirm';
  */
 export function oneSidedSentence(place: OneSidedPlace, proposerEmpty: EmptySide, viewerIsProposer: boolean, p: string, f: string, n: number): string | null {
   if (proposerEmpty === 'sending') {
-    if (place === 'review') return `You're asking ${f} for these cards and sending nothing back.`;
+    if (place === 'review') return 'Sending nothing back.'; // T10 (H-1423)
     if (place === 'header') return viewerIsProposer ? 'You asked for these cards and send nothing back.' : `${p} is asking for these cards and sends nothing back.`;
     return viewerIsProposer ? null : `${p} sends nothing back. ${cards(n)} ${n === 1 ? 'leaves' : 'leave'} your collection.`;
   }
   if (proposerEmpty === 'receiving') {
-    if (place === 'review') return `You're giving these cards to ${f}. You get nothing back.`;
+    if (place === 'review') return 'A gift: nothing back.'; // T10 (H-1423)
     if (place === 'header') return viewerIsProposer ? `You're giving these cards. ${f} sends nothing back.` : `A gift from ${p}: you send nothing back.`;
-    return viewerIsProposer ? null : `A gift: ${cards(n)} ${n === 1 ? 'arrives' : 'arrive'} in your Card Inbox and nothing leaves your collection.`;
+    return viewerIsProposer ? null : `Gift: ${cards(n)} ${n === 1 ? 'goes' : 'go'} to your Card Inbox.`; // T10 (H-1423)
   }
   return null;
 }
 
-/** TRADE-111 / TRADE-014a v0.1.19: a Trades row's summary from the viewer's side, as items plus a kind chip. */
+/**
+ * TRADE-111 / TRADE-014a v0.1.19: a Trades row's summary from the viewer's side, as items plus a kind chip. Friends
+ * finding 9 (H-1423, *default, proposed*): one order everywhere, "You give a" then "You get b", as the editor's Sending /
+ * Receiving columns and the trade page's bar.
+ */
 export function rowSummary(trade: Pick<TradeRow, 'proposer' | 'sending' | 'receiving' | 'emptySide'>, me: string): TradeSummary {
   const v = viewerSides(trade, me);
-  const a = copiesOf(v.give);
-  const b = copiesOf(v.get);
-  const kind = kindOf(trade.emptySide);
-  if (kind) return tradeSummary(a > 0 ? [`You give ${a}`, 'You get 0'] : [`You get ${b}`, 'You give 0'], kind);
-  return tradeSummary([`You get ${b}`, `You give ${a}`], null);
+  return tradeSummary([`You give ${copiesOf(v.give)}`, `You get ${copiesOf(v.get)}`], kindOf(trade.emptySide));
 }
 
 /** TRADE-018: "New trade" (round 1) or "Counter-offer, round n" (plain text); the Trades row says just "Counter-offer"
@@ -618,17 +623,18 @@ export const tradeTitle = (trade: Pick<TradeRow, 'proposer'>, me: string, f: str
   trade.proposer === me ? TRADE_TEXT.tradeWith(f) : TRADE_TEXT.tradeFrom(f);
 
 /** TRADE-111: a closed trade's status line and icon (never colour alone). */
-export function closedStatus(trade: Pick<TradeRow, 'status' | 'cancelReason' | 'history' | 'proposer'>, me: string, f: string): { text: string; icon: 'check_circle' | 'block' | 'close' } | null {
+export function closedStatus(trade: Pick<TradeRow, 'status' | 'cancelReason' | 'history' | 'proposer'>, me: string): { text: string; icon: 'check_circle' | 'block' | 'close' } | null {
   const last = trade.history[trade.history.length - 1];
   switch (trade.status) {
     case 'accepted':
       return { text: 'Accepted', icon: 'check_circle' };
     case 'declined':
-      return { text: last?.by === me ? 'You declined' : `Declined by ${f}`, icon: 'block' };
+      // FRND-C15 (H-1423): the bold name sits beside the chip, so it says just "Declined" / "Cancelled".
+      return { text: last?.by === me ? 'You declined' : 'Declined', icon: 'block' };
     case 'cancelled':
       if (trade.cancelReason === 'unfriended') return { text: "Cancelled: you're no longer friends", icon: 'close' };
       if (trade.cancelReason === 'accountDeleted') return { text: 'Cancelled: account deleted', icon: 'close' };
-      return { text: (last?.by ?? trade.proposer) === me ? 'You cancelled' : `Cancelled by ${f}`, icon: 'close' };
+      return { text: (last?.by ?? trade.proposer) === me ? 'You cancelled' : 'Cancelled', icon: 'close' };
     default:
       return null;
   }
@@ -637,7 +643,7 @@ export function closedStatus(trade: Pick<TradeRow, 'status' | 'cancelReason' | '
 /** TRADE-018: "Waiting for you", "Waiting for `<friend>`", or the closed text. */
 export function statusText(trade: Pick<TradeRow, 'status' | 'awaiting' | 'cancelReason' | 'history' | 'proposer'>, me: string, f: string): string {
   if (trade.status === 'pending') return trade.awaiting === me ? TRADE_TEXT.waitingForYou : TRADE_TEXT.waitingFor(f);
-  return closedStatus(trade, me, f)?.text ?? '';
+  return closedStatus(trade, me)?.text ?? '';
 }
 
 /** TRADE-018: the accept confirm's body ("`<a>` cards leave your collection and `<b>` arrive in your Card Inbox."), the one-sided line instead when one side is empty. */
@@ -707,7 +713,7 @@ export function signInNoticeText(waiting: readonly Pick<TradeRow, 'revision' | '
 /** TRADE-113: the acting user's accept notice, from their receipt. */
 export function acceptDoneText(receipt: { received: readonly TradeLine[]; wishlistRemoved: number; decksShort: readonly { deckName: string; missing: number }[] }): string {
   const b = copiesOf(receipt.received);
-  let text = `Trade done. ${cards(b)} ${b === 1 ? 'is' : 'are'} in your Card Inbox.`;
+  let text = `Done. ${cards(b)} in your Card Inbox.`; // T10 (H-1423)
   text += deckShortText(receipt.decksShort);
   return text + wishlistSentence(receipt.wishlistRemoved);
 }
@@ -774,12 +780,12 @@ export function relativeTime(at: number, now: number, locale = 'en-US'): string 
   return new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-/** TRADE-114: "Card Inbox 1, Trade binder 1, Jinx Aggro 1" from my receipt's places (my own places only). */
+/** TRADE-114: "Card Inbox (1), Trade binder (1), Jinx Aggro (1)" from my receipt's places (my own places only; FRND-C16). */
 export function takenText(taken: readonly { place: PlaceRef; count: number }[], info: TakeOrderInfo): string {
   const per = new Map<string, number>();
   for (const t of taken) {
     const name = placeLabel(t.place, info);
     per.set(name, (per.get(name) ?? 0) + t.count);
   }
-  return [...per].map(([name, n]) => `${name} ${n}`).join(', ');
+  return [...per].map(([name, n]) => `${name} (${n})`).join(', ');
 }

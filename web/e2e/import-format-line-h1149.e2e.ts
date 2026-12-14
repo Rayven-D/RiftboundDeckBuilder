@@ -46,7 +46,8 @@ for (const kind of ['collection', 'deck'] as const) {
       await expect(dialog.locator('.format-line')).toHaveCount(0);
       await dialog.locator('textarea').fill(README);
       const line = dialog.locator('.format-text');
-      await expect(line).toHaveText('Read as Deck code: the input is a deck code (version 2).');
+      // H-1422 EDIT-C5: the deck dialog drops the reason.
+      await expect(line).toHaveText(kind === 'collection' ? 'Read as Deck code: the input is a deck code (version 2).' : 'Read as Deck code.');
       const change = dialog.getByRole('button', { name: 'Change format' });
       await expect(change).toBeVisible();
 
@@ -67,8 +68,8 @@ for (const kind of ['collection', 'deck'] as const) {
       await expect(items.nth(2)).toHaveAttribute('aria-checked', 'true');
       if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1149-${kind}-${label}-menu.png`) });
       await items.nth(0).click();
-      await expect(line).toHaveText('Read as Plain text: you chose Plain text.');
-      await expect(dialog.locator('.summary .issues')).toContainText('Start the line with a number');
+      await expect(line).toHaveText(kind === 'collection' ? 'Read as Plain text: you chose Plain text.' : 'Read as Plain text.');
+      await expect(dialog.locator('.summary .issues')).toContainText(kind === 'collection' ? 'Start the line with a number' : 'needs a number.');
       await expect(change).toBeFocused();
     });
   }

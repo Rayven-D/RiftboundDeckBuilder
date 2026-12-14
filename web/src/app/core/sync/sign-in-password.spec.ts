@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -271,7 +272,7 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     await click('Email me a sign-in link');
     await click('Email me a sign-in link');
     expect(links).toEqual(['pw@example.com']);
-    expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
+    expect(text(el)).toContain('We sent a link to pw@example.com.');
     expect(el.querySelector('input[name="password"]')).toBeNull();
     await click('Use a different email');
     expect(email().value).toBe('pw@example.com');
@@ -296,7 +297,31 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     await new Promise((r) => setTimeout(r));
     await fixture.whenStable();
     expect(links).toEqual(['pw@example.com']);
-    expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
+    expect(text(el)).toContain('We sent a link to pw@example.com.');
+  });
+
+  it('SYNC-006 / SPEC-010 AC 128 / H-1420 Shell finding 5: on the email link way, an address that is not valid shows "Enter a valid email address." on the field, announced; nothing is sent; the first edit clears it', async () => {
+    const links: string[] = [];
+    const { el, email, type, click } = await dialog({
+      sendEmailLink: async (e) => {
+        links.push(e);
+      },
+    });
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await click('Email me a sign-in link'); // the email link way
+    await type(email(), 'rj@');
+    email().focus();
+    await click('Email me a sign-in link'); // aria-disabled (disabledInteractive) but still takes the press
+    expect(links).toEqual([]);
+    const err = el.querySelector('.error')!;
+    expect(text(err)).toBe('Enter a valid email address.');
+    expect(email().getAttribute('aria-invalid')).toBe('true');
+    expect(email().getAttribute('aria-describedby')).toBe(err.id);
+    expect(announce).toHaveBeenCalledWith('Enter a valid email address.', 'polite');
+    await type(email(), 'rj@example.com');
+    expect(el.querySelector('.error')).toBeNull();
+    await click('Email me a sign-in link');
+    expect(links).toEqual(['rj@example.com']);
   });
 
   it('SYNC-177 (b) on the password way, Enter in Email address still submits Sign in', async () => {

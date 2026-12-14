@@ -1,7 +1,7 @@
 import { Component, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
+import { BackLink } from '../../shared/back-link';
 import { GuestLoad } from '../collection/guest-load';
 import { DeckDetail } from './deck-detail';
 
@@ -12,18 +12,26 @@ import { DeckDetail } from './deck-detail';
  */
 @Component({
   selector: 'app-deck-detail-page',
-  imports: [DeckDetail, GuestLoad, RouterLink, SignInPanel],
+  imports: [BackLink, DeckDetail, GuestLoad, SignInPanel],
   template: `
     @if (gate.content()) {
       <app-deck-detail [deckId]="id()" />
     } @else {
+      <!-- H-1422: the same back link as signed in (Decks finding 11), no subheader (Copy Review E1); phone width only,
+           since the breadcrumb links to Decks from 40rem (SHELL-C7, Shell finding 8). -->
       <header class="page-header">
-        <p class="page-eyebrow"><a routerLink="/decks">&larr; Decks</a></p>
+        <app-back-link class="phone-only" to="/decks" label="Decks" />
         <h1>Deck detail</h1>
-        <p class="page-lede">Which cards you own and which you're missing.</p>
       </header>
       <!-- SPEC-013 v0.2 TEST-060: a signed-out deck URL with no guest data shows the panel with Load test data. -->
       <app-sign-in-panel><app-guest-load /></app-sign-in-panel>
+    }
+  `,
+  styles: `
+    @media (min-width: 40rem) {
+      .phone-only {
+        display: none !important; /* over BackLink's inline host display */
+      }
     }
   `,
 })

@@ -49,11 +49,12 @@ const defaultNewId: NewEntryId = (taken) => newWishlistEntryId(taken);
 
 /** User-facing strings (SPEC-016; *Direction* proposals RJ approved 2026-11-30, H-725). */
 export const WISH_TEXT = {
-  atMax: 'You can want up to 99 copies.',
-  full: 'Your wishlist is full (2,000 cards).',
+  // W5 / W7 (H-1423, RJ 2026-12-13 "all copy as proposed").
+  atMax: 'Max 99.',
+  full: 'Wishlist full (2,000).',
   unreadable: "Your wishlist couldn't be read.",
-  addMissingUnreadable: "Your wishlist couldn't be read, so cards can't be added right now.",
-  undidPart: 'Undid part of it: some cards had changed since.',
+  addMissingUnreadable: 'Wishlist unreadable.',
+  undidPart: 'Partly undone.',
   left: 'That card left your wishlist.',
   noNeed: 'None of your decks need this card right now.',
 } as const;
@@ -279,8 +280,8 @@ export function removeEntry(
   return { wishlist: next, removed, undo: undoRecord(wishlist, next) };
 }
 
-/** WISH-042: "Removed <card name> from your wishlist." */
-export const removedNotice = (cardName: string): string => `Removed ${cardName} from your wishlist.`;
+/** WISH-042 / W7 (H-1423): "Removed <card name>." (the wishlist screen says where). */
+export const removedNotice = (cardName: string): string => `Removed ${cardName}.`;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Undo (WISH-042, WISH-054 (a), WISH-076)
@@ -416,15 +417,15 @@ export function addMissing(
 }
 
 /**
- * WISH-054: the Add missing notice. (a) something added: success, "Added <n> copies of <m> cards to your wishlist."
- * with Undo; (b) nothing added: info, "Your wishlist already has every missing card from <deck name>."; (c) then the
+ * WISH-054: the Add missing notice (deck page). (a) something added: success, "Added <m> cards." with Undo (W7,
+ * H-1423: the deck-page variant drops the copies); (b) nothing added: info, "Already on your wishlist."; (c) then the
  * free-copies, unknown-cards and didn't-fit sentences, in that order, when they apply.
  */
-export function addMissingNotice(result: AddMissingResult, deckName: string): { kind: 'success' | 'info'; text: string } {
+export function addMissingNotice(result: AddMissingResult): { kind: 'success' | 'info'; text: string } {
   let text =
     result.addedCopies > 0
-      ? `Added ${plural(result.addedCopies, 'copy', 'copies')} of ${plural(result.addedCards, 'card', 'cards')} to your wishlist.`
-      : `Your wishlist already has every missing card from ${deckName}.`;
+      ? `Added ${plural(result.addedCards, 'card', 'cards')}.`
+      : 'Already on your wishlist.';
   const f = result.coveredByFree;
   if (f > 0) {
     text += ` ${plural(f, 'missing copy', 'missing copies')} ${f === 1 ? "wasn't" : "weren't"} added because you already have ${f === 1 ? 'it' : 'them'} free.`;

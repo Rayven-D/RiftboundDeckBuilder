@@ -1,5 +1,5 @@
 import { type NamedCard, displayName } from '../../core/cards/display-names';
-import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks/types';
 import { banStatus } from '../../core/decks';
@@ -34,7 +34,9 @@ export interface WishlistAddDialogData {
 
 /** WISH-027: the polite status after a tap. */
 export const wishAddStatus = (name: string, n: number): string =>
-  n > 0 ? `${name}: ${n.toLocaleString('en-US')} on your wishlist.` : `${name} removed from your wishlist.`;
+  n > 0 ? `${name}: ${n.toLocaleString('en-US')}.` : `${name} removed from your wishlist.`;
+
+const NO_MATCHES = 'No matches.';
 
 /** Note H-977 §4: rapid taps speak only the latest count. */
 const STATUS_COALESCE_MS = 300;
@@ -104,6 +106,12 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
     </app-add-cards-shell>
   `,
   styles: `
+    /* Wishlist finding 3 (H-1423): while a split tile's half has the keyboard ring, the overlay rises above the ×N badge,
+       so the 3 px ring is never covered (the badge stays visible under the scrim). Scoped to this dialog; the shared
+       tile (shared/add-cards) is not this item's file. */
+    :host ::ng-deep .add-cards-tile--split .face:has(.half:focus-visible) .overlay {
+      z-index: 3;
+    }
     /* Note H-977 §6: the notice's words; its place is the shared body's notice slot (SEARCH-068 (b)). */
     .unreadable {
       margin: 0;
@@ -179,8 +187,11 @@ export class WishlistAddDialog implements OnDestroy {
       };
     });
   });
+  /** WISH-C2 (H-1423): no count line at 0 ("Showing 0 of …" repeated the no-match message). */
   protected readonly countText = computed(() =>
-    cardCountLine(this.results().length, this.input.items.length, this.filtering() || this.text().trim() !== ''),
+    this.results().length === 0
+      ? null
+      : cardCountLine(this.results().length, this.input.items.length, this.filtering() || this.text().trim() !== ''),
   );
   protected readonly countMatches = computed(() => {
     const t = this.text();
@@ -188,6 +199,10 @@ export class WishlistAddDialog implements OnDestroy {
   });
 
   constructor() {
+    // WISH-C2: with the count line gone at 0, the polite status says "No matches." so a screen reader still hears it.
+    effect(() => {
+      if (this.results().length === 0) this.announce(NO_MATCHES);
+    });
     this.ref.disableClose = true;
     this.ref.backdropClick().subscribe(() => this.sheet.dismiss());
     this.ref.keydownEvents().subscribe((e) => {

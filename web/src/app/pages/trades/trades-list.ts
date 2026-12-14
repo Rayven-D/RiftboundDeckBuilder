@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -34,7 +34,6 @@ interface TradeListRow {
   readonly initial: string;
   readonly round: string;
   readonly summary: TradeSummary;
-  readonly oneSided: boolean;
   readonly time: string;
   readonly iso: string;
   readonly full: string;
@@ -64,6 +63,10 @@ export class TradesList {
   protected readonly sync = inject(SyncService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** Friends finding 2 (H-1423): a trade cancelled here; once its row has left "Waiting for friends", focus moves on. */
+  private readonly cancelledId = signal<string | null>(null);
 
   protected readonly text = TRADE_TEXT;
   private readonly now = signal(Date.now());
@@ -126,6 +129,25 @@ export class TradesList {
         if (me) void this.loadHistory(true);
       });
     });
+    // Friends finding 2 (H-1423, WCAG 2.4.3): the Cancel trade button leaves with its row; focus goes to a stable
+    // group heading ("Waiting for friends" while it has rows, else "History"), as /friends does after Accept.
+    effect(() => {
+      const id = this.cancelledId();
+      if (!id || this.waitingForFriends().some((r) => r.id === id)) return;
+      untracked(() => this.cancelledId.set(null));
+      afterNextRender(() => this.focusAfterCancel(), { injector: this.injector });
+    });
+  }
+
+  private focusAfterCancel(): void {
+    const root = this.host.nativeElement;
+    const target =
+      root.querySelector<HTMLElement>('#trades-friends-heading') ??
+      root.querySelector<HTMLElement>('#trades-history-heading') ??
+      root.querySelector<HTMLElement>('#trades-you-heading') ??
+      document.querySelector<HTMLElement>('main h1, h1');
+    if (target && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target?.focus();
   }
 
   private row(t: TradeRow): TradeListRow {
@@ -139,11 +161,10 @@ export class TradesList {
       initial: usernameInitial(name) || '?',
       round: roundText(t.revision, true),
       summary: rowSummary(t, me),
-      oneSided: t.emptySide !== 'none',
       time: relativeTime(at, this.now()),
       iso: new Date(at).toISOString(),
       full: new Date(at).toLocaleString(),
-      status: t.status === 'pending' ? null : closedStatus(t, me, name),
+      status: t.status === 'pending' ? null : closedStatus(t, me),
       trade: t,
     };
   }
@@ -181,6 +202,7 @@ export class TradesList {
     const res = await this.trades.cancel({ tradeId: r.id, expectedRevision: r.trade.revision });
     this.busy.set(null);
     if (res.ok) {
+      this.cancelledId.set(r.id);
       this.snackBar.open(TRADE_TEXT.cancelled, 'OK', noticeOptions('success'));
       void this.loadHistory(true);
     } else {

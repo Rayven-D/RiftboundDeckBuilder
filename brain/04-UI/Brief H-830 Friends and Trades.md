@@ -9,6 +9,8 @@ tags: [ui, brief, rj-requested, friends, trades]
 
 # Brief H-830: Friends, friend visibility and trades
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the account menu identity line is the address alone; offline the menu shows only the status "Offline. Changes are saved on this device."; the sidebar has no "Workspace" eyebrow.
+
 > **Summary.**
 > - **Where it lives:** a **Friends** item in the desktop sidebar, with a count badge for what is waiting for you. On phones it is a **Friends** item in the account menu, and the badge sits on the account tab's avatar (RJ: "a Friends tab with Trades inside it. On phones it goes in the account menu. A badge shows pending requests and trades.").
 > - **The Friends page** (`/friends`) has two tabs, **Friends** and **Trades**. Friends holds the requests (accept, decline, cancel), the list (View, Trade, Remove) and **Add friend** by username. Trades holds "Waiting for you", "Waiting for Ana" and History.
@@ -366,13 +368,13 @@ RJ: "users will toggle "Select Mode"  and a checkmark will appear at the top lef
 Desktop >= 64rem
 ← Friends
 Trade with Ana
-You hand the cards over in person. Nothing changes until Ana accepts.
+(no lede; updated H-1423, 2026-12-13: "You hand the cards over in person. Nothing changes until Ana accepts." is removed, the Review dialog says it)
 ┌ Sending · 3 cards ──────────────────────┐ ┌ Receiving · 2 cards ────────────────────┐
 │ [☐] I send nothing                       │ │ [☐] Ana sends nothing (a gift)           │
 │ [+ Add your cards]                       │ │ [+ Add Ana's cards]                      │
 │ ┌──┐ Ion Arc               [−] 2 [+] [✕] │ │                                          │
-│ └──┘ OGN-012a Showcase · 2 can be sent    │ │ ┌──┐ Storm Caller          [−] 1 [+] [✕] │
-│ ┌──┐ Kiln Brawler          [−] 1 [+] [✕] │ │ └──┘ SGP-007 · Ana can send 3            │
+│ └──┘ OGN-012a Showcase · 2 available      │ │ ┌──┐ Storm Caller          [−] 1 [+] [✕] │
+│ ┌──┐ Kiln Brawler          [−] 1 [+] [✕] │ │ └──┘ SGP-007 · 3 available              │
 │ └──┘ GNA-020 · 1 comes from Jinx Aggro   │ │                                          │
 └──────────────────────────────────────────┘ └──────────────────────────────────────────┘
                                                             [Cancel]  [Review trade]
@@ -385,16 +387,16 @@ Below 64rem: the columns stack (Sending, then Receiving), and a sticky action ba
 - It's a **full page**, not a dialog: two lists, two pickers and a review step need the room, and the URL keeps a draft reachable with Back (*default, proposed*). The draft is kept in memory per route. Leaving with changes asks "Discard this trade?" (ConfirmDialog, **Keep editing** · **Discard**, danger), the editor's pattern (DECK-120).
 - Columns: two `section`s, each an `h2` "Sending" / "Receiving" with the count in a muted suffix ("· 3 cards"). They're 14 px panels, side by side from 64rem, `grid-template-columns: 1fr 1fr`, gap `--space-5`. Below 64rem they stack.
 - **The columns are always from your side.** Sending is what you give and Receiving is what you get, on a new trade, an incoming one and a counter (RJ's words for the columns).
-- **Line** (`app-trade-line`): art thumbnail 40 px wide (`--card-aspect-ratio`, lazy, alt = card name), name (`--font-size-sm` 600, 2 lines max), printing label muted, and a source note (below). Then a stepper (`[−] n [+]`, 44 px buttons on touch, 36 on a mouse, accessible names "Fewer Ion Arc" / "More Ion Arc", the count in an `output`), and ✕ ("Remove Ion Arc"). The maximum is the sendable count for that printing; + is `aria-disabled` at the max with the help text "That's all Ana can send."
+- **Line** (`app-trade-line`): art thumbnail 40 px wide (`--card-aspect-ratio`, lazy, alt = card name), name (`--font-size-sm` 600, 2 lines max), printing label muted, and a source note (below). Then a stepper (`[−] n [+]`, 44 px buttons on touch, 36 on a mouse, accessible names "Fewer Ion Arc" / "More Ion Arc", the count in an `output`), and ✕ ("Remove Ion Arc"). The maximum is the sendable count for that printing; + is `aria-disabled` at the max with no help text (updated H-1423, 2026-12-13; it read "That's all Ana can send."; each line shows "3 available").
 - **Source note under the line** (Sending only, *default, proposed*): from the RJ-approved order, which places the copies would come from. "From Card Inbox" is the quiet case. If any copy comes from a deck, the note reads "1 comes from Jinx Aggro", with the `warning` icon and `--color-warning` text, because that deck will show the card missing afterwards (RJ-approved rule).
 - **Per printing:** one line per printing. Copies with no known printing read "Printing not specified".
 
 ### 7.2 Pickers ("Add your cards", "Add Ana's cards")
 - They reuse `app-card-search` in **add mode** ([[Brief H-706 Search and Deck Editor]] A6): a dialog on desktop and tablet, the full-height sheet on phones. Title "Add your cards" / "Add Ana's cards". Results are **per printing**, full colour, from your collection or from Ana's visible collection.
-- Each result shows the name, printing, and "2 of 3 can be sent" (yours) or "Ana can send 3" (hers), plus **Add** (adds 1, keeps the picker open, polite status "Added Ion Arc."). A result already on the trade shows "On trade: 2".
+- Each result shows the name, printing, and "2 available" (yours) or "Can send 3" (hers) (updated H-1423, 2026-12-13; was "2 of 3 can be sent" / "Ana can send 3"), plus **Add** (adds 1, keeps the picker open, polite status "Added Ion Arc."). A result already on the trade shows "On trade: 2".
 - **Copies in a locked deck can't be sent** (RJ). Results show it, never hide it:
-  - some locked: "1 of 3 can be sent · 2 in locked decks";
-  - all locked: **Add** is `aria-disabled` and the reason is under the result, "All 3 are in locked decks." (yours) or "All in Ana's locked decks." (hers), linked by `aria-describedby`. The result art stays full colour with the `lock` icon in the reason.
+  - some locked: "1 available" with the chip "2 in locked decks" (updated H-1423, 2026-12-13; was "1 of 3 can be sent · 2 in locked decks");
+  - all locked: **Add** is `aria-disabled`, the overlay reads "Locked" and the chip is the only other text, linked by `aria-describedby` (updated H-1423, 2026-12-13; the reasons "All 3 are in locked decks." / "All in Ana's locked decks." are removed). The result art stays full colour.
 - The Owned filter group is off (everything listed is owned). Name search, Domain, Type and Set are on.
 - Closing returns focus to the Add button that opened it.
 
@@ -403,17 +405,17 @@ RJ (chat, 2026-12-04): "a trade can always be completely one sided. it just has 
 - **Two checkboxes**, one at the top of each column (`mat-checkbox`):
   - Sending: **I send nothing** (you ask Ana for cards and give nothing back).
   - Receiving: **Ana sends nothing (a gift)** (you give Ana cards for nothing).
-- **Checked:** that column's list and its Add button give way to one muted line with the `redeem` icon: "You send nothing." / "Ana sends nothing. This is a gift." Any cards the list had are kept in memory and come back if it's unchecked (no confirm).
-- **Only one can be ticked.** Ticking one while the other is ticked is `aria-disabled` with the help text "A trade needs cards on at least one side."
+- **Checked:** that column's list and its Add button give way to one muted line with the `redeem` icon: "You send nothing." / "Nothing" (updated H-1423, 2026-12-13; the sentence "Ana sends nothing. This is a gift." is removed). Any cards the list had are kept in memory and come back if it's unchecked (no confirm).
+- **Only one can be ticked.** Ticking one while the other is ticked is `aria-disabled` with no help text (updated H-1423, 2026-12-13; it read "A trade needs cards on at least one side.").
 - **Review trade** is enabled when each column has at least 1 card **or** its box is ticked. Pressing it otherwise shows, above the buttons, the message for the first empty column: "Add a card to send, or tick 'I send nothing'." / "Add a card from Ana, or tick 'Ana sends nothing'." (no silent disabled button).
 - **"Clear to both parties"** (RJ): a one-sided trade carries a **One-sided** tag (the `.tag` style, `redeem` icon + text) and a plain sentence, everywhere it shows, for both people:
 
 | Where | You send nothing (shown to you · to Ana) | Ana sends nothing (shown to you · to Ana) |
 |---|---|---|
-| Review dialog (§7.4), under the title | "You're asking Ana for these cards and sending nothing back." | "You're giving these cards to Ana. You get nothing back." |
+| Review dialog (§7.4), under the title | "Sending nothing back." | "A gift: nothing back." (both updated H-1423, 2026-12-13) |
 | The trade page header (§7.5), next to the status | "You asked for these cards and send nothing back." · "Rj is asking for these cards and sends nothing back." | "You're giving these cards. Ana sends nothing back." · "A gift from Rj: you send nothing back." |
-| Trades list row (§4.5) summary | "You get 2 · You give 0 (one-sided)" · "You give 2 · You get 0 (one-sided)" | "You give 2 · You get 0 (gift)" · "You get 2 · You give 0 (gift)" |
-| Accept confirm (§7.5), first line of the body | — · "Rj sends nothing back. 2 cards leave your collection." | — · "A gift: 2 cards arrive in your Card Inbox and nothing leaves your collection." |
+| Trades list row (§4.5) summary | "You give 0 · You get 2 (one-sided)" · "You give 2 · You get 0 (one-sided)" | "You give 2 · You get 0 (gift)" · "You give 0 · You get 2 (gift)" (updated H-1423, 2026-12-13: "You give" first everywhere; one chip per row) |
+| Accept confirm (§7.5), first line of the body | — · "Rj sends nothing back. 2 cards leave your collection." | — · "Gift: 2 cards go to your Card Inbox." (updated H-1423, 2026-12-13) |
 | The empty column on the trade page | "Nothing" with the `redeem` icon, never a blank panel | same |
 
   The words differ by direction on purpose: a gift to you is good news, a request with nothing back asks something of you, and both say so plainly (copy approved by RJ, chat, 2026-12-04: "yep loks good").
@@ -426,12 +428,11 @@ Send this trade to Ana?
 You give (3)
   2 × Ion Arc · OGN-012a Showcase
   1 × Kiln Brawler · GNA-020 — comes from Jinx Aggro; that deck will be missing it
-You get (2)                      (or: You get nothing. This is a gift.)
+You get (2)                      (a one-sided trade drops its empty section and sentence; updated H-1423, 2026-12-13)
                                  (a one-sided trade also shows its §7.3 sentence
                                   and the One-sided tag under the title)
   1 × Storm Caller · SGP-007
-Nothing changes until Ana accepts. When she does, both collections update and
-your new cards go to your Card Inbox.
+Nothing changes until Ana accepts.      (updated H-1423, 2026-12-13: no Card Inbox clause)
                                                      [Back] [Send trade]
 ```
 - **Send trade** shows the button progress state while it runs. On success, the page goes to `/friends/trades`, focus moves to the `h1`, and the notice reads "Trade sent to Ana."
@@ -450,8 +451,8 @@ Trade from Ana                                         Counter-offer · round 2 
   - Title "Accept Ana's trade?"
   - Body "3 cards leave your collection and 2 arrive in your Card Inbox." Plus a warning line for each deck that loses a copy: "Jinx Aggro will be missing 1 Kiln Brawler."
   - Buttons **Cancel** · **Accept trade**.
-  - **Success:** the notice "Trade done. 2 cards are in your Card Inbox." If the wishlist counted down, the notice adds "1 card left your wishlist: you have it now." (the WISH-070s sentence). Then the client runs `syncNow()` and the page shows the trade in its History state.
-- **Decline:** ConfirmDialog, danger. Title "Decline Ana's trade?" Body "The trade ends. Ana can send a new one, or you can counter instead." Buttons **Cancel** · **Decline trade**. Notice: "Trade declined."
+  - **Success:** the notice "Done. 2 cards in your Card Inbox." (updated H-1423, 2026-12-13; was "Trade done. 2 cards are in your Card Inbox."). If the wishlist counted down, the notice adds "1 card removed: you have it now." (was "left your wishlist") (the WISH-070s sentence). Then the client runs `syncNow()` and the page shows the trade in its History state.
+- **Decline:** ConfirmDialog, danger. Title "Decline Ana's trade?" Body "The trade ends." (updated H-1423, 2026-12-13; it went on "Ana can send a new one, or you can counter instead."). Buttons **Cancel** · **Decline trade**. Notice: "Trade declined."
 - **Counter:** opens `/friends/trades/:id/counter` (§7.6).
 - **Waiting for Ana** (you sent it): the same page with the status "Waiting for Ana" and one action, **Cancel trade**. Its ConfirmDialog, danger, reads: "Cancel this trade?" / "Ana won't be able to accept it." / **Keep trade** · **Cancel trade**. Notice: "Trade cancelled."
 - **Live changes** (`onSnapshot` on the trade): if Ana cancels, counters or the friendship ends while you're looking, the actions become `aria-disabled` and an alert (warning style, `role="status"`) says "Ana cancelled this trade." / "Ana sent a counter-offer." [Show it] / "You're no longer friends with Ana." Nothing changes under your pointer without that message.
@@ -459,7 +460,7 @@ Trade from Ana                                         Counter-offer · round 2 
 
 ### 7.6 Counter-offer (`/friends/trades/:id/counter`)
 - The same screen as §7.1, filled with the trade as it stands. Seen from your side, Sending is what Ana asked you for and Receiving is what Ana offered. In the stored trade the roles swap (you become the proposer); on screen nothing jumps sides, because the columns are always yours (RJ: "counter … goes back to the proposer"; the pre-fill and the viewer-relative columns are *default, proposed*).
-- `h1` "Counter Ana's trade". The lede: "Change what you send or what you get, then send it back to Ana." Lines that changed from Ana's offer get a muted "changed" / "new" tag (text, not colour), so both people can see what moved.
+- `h1` "Counter Ana's trade". No lede (updated H-1423, 2026-12-13; it read "Change what you send or what you get, then send it back to Ana."). Lines that changed from Ana's offer get a muted "changed" / "new" tag (text, not colour), so both people can see what moved.
 - The Review title is "Send this counter-offer to Ana?" and the button is **Send counter-offer**. The notice: "Counter-offer sent to Ana."
 - Each "sends nothing" box starts ticked when its column is empty in the trade as it stands. A counter may itself be one-sided either way (RJ, §7.3), with the same labels.
 
@@ -486,17 +487,19 @@ RJ-approved: "Accepting re-checks availability, and fails with a message if a ca
 - The SYNC-152/154/155 line "Only you can see it." is no longer true. Proposed: "Your friends see it, and people use it to add you." In SYNC-154 the prompt text becomes "Your friends see it, and people use it to add you. You can change it any time in Account Information." (§12, RJ re-approves the privacy text in the plan anyway).
 - **Lost a duplicate name** (migration; RJ-approved: the earliest account keeps it). At the next sign-in, the Choose username dialog opens with the title **Pick a new username**, the text "Someone else already uses “rj”. Pick a new username so friends can find you.", the field empty, and **Not now** · **Save**. Until a new name is saved, Friends shows the no-username state (§9). The old name's display in the account control is a spec question (§12).
 
+> **Update H-1423, 2026-12-13 (RJ, chat: "Bugs + all copy as proposed"; the specs are the contract):** the in-text markers above are the strings this item changed. The same rows of the UI sweep Copy Review also apply to places below that are not marked one by one: friends empty list "No friends yet."; "Your username" and Copy on the Friends tab only; Remove friend text "You'll stop seeing each other's collections, decks and wishlists."; request errors "No one has that username.", "Couldn't send the request. Try again.", "{name} already asked: you're friends.", "50 requests waiting. Cancel one first."; friend header "Read-only" chip and Refresh only (no "Friend", no "As of"); a stranger or removed friend sees "You're not friends with {name}." (no name: "You're not friends."); trade totals "You give n · You get n" in every place; one chip ("Gift" or "One-sided") on a list row; History chips "Declined" / "Cancelled"; "From Card Inbox (3)" in place of "Taken from: Card Inbox 3"; the sign-in trades banner hidden on every `/friends/*` route. See [[Friends and Visibility]] 0.3.3 and [[Trades]] 0.1.20.
+
 ## 9. Empty, loading and error states (Friends page and trades)
 | Where | State | What shows (deck-mark empty state, existing `app-empty-state`) |
 |---|---|---|
 | `/friends` | signed out | shared sign-in panel (the gate) |
 | `/friends` | no username | h2 "Choose a username first", text "Friends find and add you by your username.", button **Choose username** (opens SYNC-155) |
 | Friends tab | no friends, no requests | h2 "No friends yet", text "Add a friend by their username to see their cards and trade with them.", button **Add friend** |
-| Trades tab | nothing at all | h2 "No trades yet", text "Start one from a friend in your list, or from a card on their wishlist." |
+| Trades tab | nothing at all | h2 "No trades yet" only (updated H-1423, 2026-12-13; the line "Start one from a friend in your list, or from a card on their wishlist." is removed) |
 | either | loading (over 200 ms) | 3 skeleton rows in the panel (avatar circle + two bars), `skeleton-delayed` |
 | either | load failed | warning alert "Couldn't load your friends. Check your connection and try again." [Try again] |
 | either | offline | the last loaded list, with an alert "You're offline. Friends and trades need a connection." Every action is `aria-disabled` with "You're offline." |
-| trade page | the trade doesn't exist / no access | h2 "Trade not found", text "It may have been cancelled.", button **Back to Trades** |
+| trade page | the trade doesn't exist / no access | the page's one `h1` "Trade not found" and the button **Back to Trades** (updated H-1423, 2026-12-13; the text "It may have been cancelled." and the extra `h1` "Trades" are removed) |
 | trade screen | card data not loaded | the COLL-090 state; Add buttons `aria-disabled` with its reason |
 
 ## 10. Accessibility checklist (WCAG 2.1 AA)

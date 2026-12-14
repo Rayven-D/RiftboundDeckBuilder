@@ -170,7 +170,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     expect(tile.querySelector('.percent')!.getAttribute('aria-hidden')).toBe('true');
     expect(text(tile.querySelector('.percent'))).toBe('51%');
     expect(text(tile.querySelector('.details .percent-text'))).toBe('51 percent of copies available');
-    expect(text(tile.querySelector('.copies'))).toBe('34 of 66 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('34 of 66 available');
     expect(text(tile.querySelector('app-deck-status-chip'))).toBe('Partly available');
     // OWN-082: the Legend is the only card image on the tile (the darkened layer is the same image).
     const srcs = new Set(Array.from(tile.querySelectorAll('img')).map((i) => i.getAttribute('src')));
@@ -184,14 +184,14 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     let tile = full.tiles()[0];
     expect(tile.querySelector('app-card-art .art')!.className).toContain('art--full');
     expect(text(tile.querySelector('.percent'))).toBe('100%');
-    expect(text(tile.querySelector('.copies'))).toBe('66 of 66 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('66 of 66 available');
     expect(text(tile.querySelector('app-deck-status-chip'))).toBe('Ready to build');
     TestBed.resetTestingModule();
     const none = await setup({ owned: {} });
     tile = none.tiles()[0];
     expect(tile.querySelector('app-card-art .art')!.className).toContain('art--none');
     expect(text(tile.querySelector('.percent'))).toBe('0%');
-    expect(text(tile.querySelector('.copies'))).toBe('0 of 66 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('0 of 66 available');
     expect(text(tile.querySelector('app-deck-status-chip'))).toBe('None available');
   });
 
@@ -234,26 +234,29 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     expect(banner).toContain(DECKS_TEXT.ownershipUnavailable);
     const chips = Array.from(el.querySelectorAll('.own-chip'));
     expect(chips.every((c) => c.getAttribute('aria-disabled') === 'true')).toBe(true);
-    expect(text(el.querySelector('#own-hint'))).toBe('Not available while ownership is unavailable');
+    // H-1422 D7: no "Not available while ownership is unavailable" hint; the chips are not described by it.
+    expect(el.querySelector('#own-hint')).toBeNull();
+    expect(chips.some((c) => c.hasAttribute('aria-describedby'))).toBe(false);
+    expect(text(el)).not.toContain('Not available while ownership is unavailable');
   });
 
-  it('SPEC-005 AC 38 / OWN-050 / H-521: a deck tile whose required total is 1 reads "1 of 1 copy available", and "1 of 1 copy locked in" when locked, with no middle dot', async () => {
+  it('SPEC-005 AC 38 / OWN-050 / H-521: a deck tile whose required total is 1 reads "1 of 1 available", and "1 of 1 locked in" when locked, with no middle dot', async () => {
     const one = makeDeck(id(7), 'One copy', { main: [['Lightning Rush', 1]] });
     let tile = (await setup({ decks: [one], owned: { 'Lightning Rush': 1 } })).tiles()[0];
-    expect(text(tile.querySelector('.copies'))).toBe('1 of 1 copy available');
+    expect(text(tile.querySelector('.copies'))).toBe('1 of 1 available');
     TestBed.resetTestingModule();
     tile = (await setup({ decks: [one], owned: { 'Lightning Rush': 1 }, locks: lock(id(7)) })).tiles()[0];
-    expect(text(tile.querySelector('.copies'))).toBe('1 of 1 copy locked in');
+    expect(text(tile.querySelector('.copies'))).toBe('1 of 1 locked in');
   });
 
-  it('SPEC-005 AC 25 / SHARE-041 locked complete deck of 54: "100%", "54 of 54 copies locked in", badge Locked; v0.6 the same locks with 4 short in 2 cards: those names do not fit, so the deck is partly locked, "92%", no badge', async () => {
+  it('SPEC-005 AC 25 / SHARE-041 locked complete deck of 54: "100%", "54 of 54 locked in", badge Locked; v0.6 the same locks with 4 short in 2 cards: those names do not fit, so the deck is partly locked, "92%", no badge', async () => {
     const deck54 = { ...makeDeck(id(4), 'Locked 54', { legend: [[LEGEND, 1]], main: [['Lightning Rush', 3], ['Gust', 50]] }) };
     const ok = await setup({ decks: [deck54], owned: { [LEGEND]: 1, 'Lightning Rush': 3, Gust: 50 }, locks: lock(id(4)) });
     let tile = ok.tiles()[0];
     expect(tile.querySelector('app-card-art .art')!.className).toContain('art--full');
     expect(text(tile.querySelector('.percent'))).toBe('100%');
     expect(text(tile.querySelector('.details .percent-text'))).toBe('100 percent of copies locked in');
-    expect(text(tile.querySelector('.copies'))).toBe('54 of 54 copies locked in');
+    expect(text(tile.querySelector('.copies'))).toBe('54 of 54 locked in');
     // RJ 2026-11-25: the lock is its own badge; a locked complete deck (group `locked`) has no ownership chip.
     expect(text(tile.querySelector('app-deck-status-chip'))).toBe('');
     expect(text(tile.querySelector('.ownership app-lock-badge'))).toBe('Locked');
@@ -264,7 +267,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     tile = short.tiles()[0];
     expect(Number(artFill(tile))).toBeCloseTo(50 / 54, 10);
     expect(text(tile.querySelector('.percent'))).toBe('92%');
-    expect(text(tile.querySelector('.copies'))).toBe('50 of 54 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('50 of 54 available');
     expect(text(tile.querySelector('app-deck-status-chip'))).toBe('Partly available');
     expect(text(tile.querySelector('.ownership app-lock-badge'))).toBe('');
     expect(tile.textContent).not.toContain('cards short');
@@ -280,7 +283,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
       const two = { ...FORMAT_DECK, id: id(8), name: 'Two v two', format: '2v2' as const };
       const std = { ...FORMAT_DECK, id: id(7), name: 'Standard one' };
       const { el } = await setup({ decks: [std, two], legality: FORMAT_DATA, catalogView: FORMAT_CATALOG, url: '/decks?legality=illegal' });
-      expect(text(tileOf(el, 'Standard one').querySelector('.legality'))).toBe('Not legal in Standard today');
+      expect(text(tileOf(el, 'Standard one').querySelector('.legality'))).toBe('Not legal in Standard');
       expect(el.querySelectorAll('app-deck-tile')).toHaveLength(1); // the 2v2 deck has no shown verdict (OWN-155 (d))
     } finally {
       vi.useRealTimers();
@@ -336,7 +339,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     const links = tile.querySelectorAll('a');
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe(`/decks/${id(5)}`);
-    expect(links[0].getAttribute('aria-labelledby')).toBe(tile.querySelector('h3')!.id);
+    expect(links[0].getAttribute('aria-labelledby')).toBe(tile.querySelector('.name')!.id);
     (tile.querySelector('.copies') as HTMLElement).click();
     await vi.waitFor(async () => {
       await settle(harness);
@@ -355,7 +358,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     const { el } = await setup({ decks: [kennen(1), newer], owned: { Gust: 62 } });
     const tile = tileOf(el, 'From the future');
     expect(text(tile.querySelector('.tag'))).toBe('Read-only');
-    expect(text(tile.querySelector('.copies'))).toBe('62 of 66 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('62 of 66 available');
     expect(tileOf(el, 'Kennen Tempo').querySelector('.tag')).toBeNull();
   });
 });
@@ -378,7 +381,9 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(text(el)).not.toMatch(/\bPage\b|\bNext\b|\bPrevious\b/);
     expect(el.querySelector('ul.deck-grid')!.getAttribute('aria-label')).toBe('Your decks');
     expect(text(el.querySelector('#count-line'))).toBe('3 decks');
-    expect(text(el.querySelector('.page-lede'))).toBe('Decks you want to build. Cards you own are shown in full color.');
+    // H-1422 D1: no lede under the title.
+    expect(el.querySelector('.page-lede')).toBeNull();
+    expect(text(el)).not.toContain('Cards you own are shown in full color');
   });
 
   it('OWN-102 / OWN-105 (a) ownership chips with counts; choosing one filters, "Showing x of y decks", an active chip, URL own=', async () => {
@@ -416,7 +421,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     const described = document.getElementById(link.getAttribute('aria-describedby')!)!;
     const desc = text(described);
     expect(desc.startsWith('Imported')).toBe(true);
-    const copies = desc.indexOf('34 of 66 copies available');
+    const copies = desc.indexOf('34 of 66 available');
     expect(copies).toBeGreaterThan(0);
     expect(desc.indexOf('51 percent of copies available')).toBeGreaterThan(copies);
     // The visible % stays out of the tree (no double reading); its words are inside the description.
@@ -432,7 +437,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     const names = groups.map((g) => text(document.getElementById(g.getAttribute('aria-labelledby')!)));
     expect(names).toEqual(['Legality', 'Source']);
     const items = (g: Element) => Array.from(g.querySelectorAll('[role="menuitemradio"]')).map((b) => text(b).replace('✓', ''));
-    expect(items(groups[0])).toEqual(['Any', 'Legal in Standard', 'Not legal in Standard today', 'Not fully checked']);
+    expect(items(groups[0])).toEqual(['Any', 'Legal in Standard', 'Not legal in Standard', 'Not fully checked']);
     expect(items(groups[1])).toEqual(['Any', 'Imported', 'From Tournaments']);
     // The headings are heard once, as the group names, not again as loose text in the menu.
     expect(document.querySelectorAll('.deck-filters-menu p.menu-group[aria-hidden="true"]')).toHaveLength(2);
@@ -454,7 +459,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(one('filter-chip').getPropertyValue('font-size')).toBe('var(--font-size-sm)');
   });
 
-  it('H-468 (8) / H-478: on phones the copies line is its own line in every state, so "66 of 66 copies locked in" never clips', async () => {
+  it('H-468 (8) / H-478: on phones the copies line is its own line in every state, so "66 of 66 locked in" never clips', async () => {
     await setup({ decks: three(), locks: lock(id(2)), owned: { 'Hextech Ray': 3 } });
     const phone = cssRules((s) => targets(s, 'copies')).filter((r) => r.media?.includes('max-width: 40rem'));
     expect(phone.map((r) => r.style.getPropertyValue('flex-basis'))).toContain('100%');
@@ -480,6 +485,11 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(text(el.querySelector('app-empty-state h2'))).toBe('No decks match these filters');
     const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('app-empty-state button'));
     expect(buttons.map(text)).toEqual(['Clear filters', 'Show locked decks']);
+    // H-1422 DECK-C1: each action once on the page, in the empty card only (the chip row's Clear filters is hidden).
+    const all = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).map(text);
+    expect(all.filter((t) => t === 'Clear filters')).toHaveLength(1);
+    expect(all.filter((t) => t === 'Show locked decks')).toHaveLength(1);
+    expect(el.querySelectorAll('.filter-chip')).toHaveLength(1); // the active chip itself stays
     buttons[1].click();
     await settle(harness);
     expect(TestBed.inject(Location).path()).toBe('/decks?lock=locked');
@@ -489,6 +499,18 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     // No locked deck hidden: only Clear filters.
     const plain = await setup({ decks: three(), url: '/decks?own=ready' });
     expect(Array.from(plain.el.querySelectorAll('app-empty-state button')).map(text)).toEqual(['Clear filters']);
+  });
+
+  it('H-1422 Decks finding 6: on /decks each tile name is a level-2 heading named by the deck (no h1 to h3 skip)', async () => {
+    const { el, tiles } = await setup({ decks: three() });
+    expect(el.querySelector('h1')).not.toBeNull();
+    const names = tiles().map((t) => t.querySelector('.name')!);
+    expect(names.map((n) => [n.getAttribute('role'), n.getAttribute('aria-level'), text(n.querySelector('.name-text'))])).toEqual([
+      ['heading', '2', 'Gust Deck'],
+      ['heading', '2', 'Kennen Tempo'],
+      ['heading', '2', 'Ray Deck'],
+    ]);
+    expect(el.querySelectorAll('app-deck-tile h3')).toHaveLength(0);
   });
 
   it('H-460 (WCAG 2.4.7): the tile focus ring is drawn inside the link, so the li paint containment (OWN-084) cannot clip it', async () => {
@@ -556,24 +578,18 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     expect(text(el)).not.toMatch(/rank|score|tier|win rate|meta/i);
   });
 
-  it('SPEC-008 AC 15 / OWN-105 (d) locked complete deck under Ready to build: the hint and "Show locked decks" (lock=locked, own cleared)', async () => {
-    const { el, harness, tiles } = await setup({ decks: three(), owned: { Gust: 2, 'Hextech Ray': 3 }, locks: lock(id(2)), url: '/decks?own=ready' });
+  it('SPEC-008 AC 15 / OWN-105 (d), H-1422 D3 / Decks finding 3: a locked complete deck under Ready to build shows no locked-hint row', async () => {
+    const { el, tiles } = await setup({ decks: three(), owned: { Gust: 2, 'Hextech Ray': 3 }, locks: lock(id(2)), url: '/decks?own=ready' });
     expect(tiles().map((t) => text(t.querySelector('.name-text')))).toEqual(['Gust Deck']);
-    expect(text(el.querySelector('.locked-hint span'))).toBe('Locked decks are under Locked.');
-    (el.querySelector('.locked-hint button') as HTMLButtonElement).click();
-    await settle(harness);
-    expect(TestBed.inject(Location).path()).toBe('/decks?lock=locked');
-    expect(tiles().map((t) => text(t.querySelector('.name-text')))).toEqual(['Ray Deck']);
-    expect(text(tiles()[0].querySelector('app-lock-badge'))).toBe('Locked');
     expect(el.querySelector('.locked-hint')).toBeNull();
+    expect(text(el)).not.toContain('Locked decks are under Locked.');
+    expect(Array.from(el.querySelectorAll('button')).filter((b) => text(b) === 'Show locked decks')).toHaveLength(0);
   });
 
   it('SPEC-008 AC 13 / L8 lock store unreadable: banner, counts ignore locks, no lock badges, Lock filter disabled, record unchanged', async () => {
     const { el, tiles } = await setup({ decks: three(), owned: { 'Hextech Ray': 3 }, locks: 'newer' });
-    expect(Array.from(el.querySelectorAll('.banner[role="alert"]')).map(text)).toContain(
-      'Locked decks could not be read; counts ignore locks.',
-    );
-    expect(text(tileOf(el, 'Ray Deck').querySelector('.copies'))).toBe('3 of 3 copies available');
+    expect(Array.from(el.querySelectorAll('.banner[role="alert"]')).map(text)).toContain('Locks unreadable.'); // H-1422 E7
+    expect(text(tileOf(el, 'Ray Deck').querySelector('.copies'))).toBe('3 of 3 available');
     expect(tiles().some((t) => text(t.querySelector('app-lock-badge')) !== '')).toBe(false);
     expect(el.querySelector('.lock-select')!.getAttribute('aria-disabled')).toBe('true');
     expect(JSON.parse(backend.get(STORAGE_KEYS.locks)!).schemaVersion).toBe(4);
@@ -588,7 +604,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     (banner.querySelector('button') as HTMLButtonElement).click();
     await vi.waitFor(async () => {
       await settle(harness);
-      expect(text(tiles()[0].querySelector('.copies'))).toBe('62 of 66 copies available');
+      expect(text(tiles()[0].querySelector('.copies'))).toBe('62 of 66 available');
     });
   });
 
@@ -609,7 +625,7 @@ describe('DecksPage toolbar and states (SPEC-005 OWN-005, OWN-006, OWN-084, OWN-
     (el.querySelector('.menu-control') as HTMLButtonElement).click();
     await settle(harness);
     const items = Array.from(document.querySelectorAll('.deck-filters-menu [role="menuitemradio"]')).map(text);
-    expect(items).toEqual(['✓Any', 'Legal in Standard', 'Not legal in Standard today', 'Not fully checked', '✓Any', 'Imported', 'From Tournaments']);
+    expect(items).toEqual(['✓Any', 'Legal in Standard', 'Not legal in Standard', 'Not fully checked', '✓Any', 'Imported', 'From Tournaments']);
     (Array.from(document.querySelectorAll<HTMLElement>('.deck-filters-menu [role="menuitemradio"]')).find((b) => text(b) === 'From Tournaments'))!.click();
     await settle(harness);
     expect(tiles().map((x) => text(x.querySelector('.name-text')))).toEqual(['Tourney']);

@@ -400,9 +400,17 @@ export function countLine(copies: number, cards: number): string {
   return `${copiesText(copies)} of ${n(cards)} ${cards === 1 ? 'card' : 'cards'}`;
 }
 
-/** "Showing 12 of 538" (tiles shown of all tiles). */
-export function showingLine(shown: number, total: number): string {
-  return `Showing ${n(shown)} of ${n(total)}`;
+/**
+ * "Showing 12 of 538 cards": distinct cards shown of the place's distinct cards, the unit of the count line ("1,204
+ * copies of 538 cards"). A tile is one printing, so tiles are never counted here (UI sweep 2026-12-13 finding 3).
+ */
+export function showingLine(shownCards: number, totalCards: number): string {
+  return `Showing ${n(shownCards)} of ${n(totalCards)} ${totalCards === 1 ? 'card' : 'cards'}`;
+}
+
+/** The number of distinct cards among tiles (several printings of one card count once). */
+export function distinctCards(tiles: readonly { readonly cardKey: string }[]): number {
+  return new Set(tiles.map((t) => t.cardKey)).size;
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -419,14 +427,14 @@ export function lockBandText(copies: number, decks: readonly string[]): string {
 
 export type BanVariant = 'banned' | 'upcoming' | 'unknown';
 
-/** COLL-008/009 label for the dialog; null when not banned. */
+/** COLL-008/009 label for the dialog (v0.42, C33: "Banned" / "Banned from Jan 5"); null when not banned. */
 export function banLabel(ban: CardBan): { variant: BanVariant; text: string } | null {
   switch (ban.status) {
     case 'banned':
       // SPEC-005 OWN-150 / SPEC-002 LEGAL-F05 (b): a placeholder-dated 2v2 ban has no date to show.
-      return { variant: 'banned', text: ban.bannedSince ? `Banned since ${formatIsoDate(ban.bannedSince)}` : 'Banned' };
+      return { variant: 'banned', text: 'Banned' };
     case 'upcoming':
-      return { variant: 'upcoming', text: `Banned from ${formatIsoDate(ban.effective)}` };
+      return { variant: 'upcoming', text: `Banned from ${formatIsoDate(ban.effective).replace(/,\s*\d{4}$/u, '')}` };
     case 'unknown':
       return { variant: 'unknown', text: 'Ban status unknown' };
     default:
@@ -470,7 +478,7 @@ export function landscapeFor(category: CardCategory | undefined): boolean | null
 
 /** Page notice and dialog line when the deck store couldn't be read. */
 /** COLL-109 (c), renamed with COLL-117 (H-723, *default, proposed*). */
-export const DECKS_UNREADABLE = "Your decks couldn't be read, so Decks that need this card isn't shown.";
+export const DECKS_UNREADABLE = "Decks couldn't be read.";
 
 export interface PrintingRow {
   readonly entryId: string;

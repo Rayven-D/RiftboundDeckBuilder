@@ -137,7 +137,9 @@ test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123, COLL-115 / SPEC-007 ACs 5
     expect(g.across).toBe(3);
     for (const w of g.widths) expect(Math.abs(w - g.expected)).toBeLessThanOrEqual(2);
     // Redesign B (round 1 headline type, kept through round 6): Archivo at weight 700, was 800.
-    expect(head).toMatchObject({ name: 'Location: Master collection', font: 'Archivo Variable', size: '20px', weight: '700', height: 44, exportInRow: true });
+    expect(head).toMatchObject({ name: 'Location: Master collection', font: 'Archivo Variable', size: '20px', weight: '700', exportInRow: true });
+    // COLL-121 v0.42 (H-1421, bug 7): the name may wrap to a second line, so the switcher is 44 px or taller.
+    expect(head.height).toBeGreaterThanOrEqual(44);
     expect(head.sideScroll).toBeLessThanOrEqual(0);
     // Brief target (SHOULD): first tile top <= 240 px at 375 x 812.
     if (size === PHONE) expect(head.firstTile - head.testBanner).toBeLessThanOrEqual(240);
@@ -288,12 +290,12 @@ test('R-53 / R-03 DECK-146, DECK-147 / SPEC-006 ACs 63, 65: editor results in fu
   }
 });
 
-test('R-27 CAT-080: Tournaments shows the line and the example Top 8 panel (labelled example), signed in and out, with no tab stop inside', async ({ page }) => {
+test('R-27 CAT-080 / H-1420 H10 H11: Tournaments shows the example Top 8 panel (labelled example) with no lede or line above it, signed in and out, with no tab stop inside', async ({ page }) => {
   test.setTimeout(180_000);
   for (const signedOut of [false, true]) {
     for (const [size, scheme] of [[DESKTOP, 'dark'], [DESKTOP, 'light'], [PHONE, 'dark'], [PHONE, 'light']] as const) {
       await open(page, '/tournaments', size, scheme, { signedOut });
-      await expect(page.getByText('Winning decks will appear here.')).toBeVisible();
+      await expect(page.getByText('Winning decks will appear here.')).toHaveCount(0);
       const figure = page.locator('main figure.panel');
       await expect(figure.locator('.panel-caption')).toHaveText('Rift Builder / Tournaments, Example');
       await expect(figure.locator('.panel-body')).toHaveAttribute('inert', '');

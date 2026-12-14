@@ -148,8 +148,8 @@ describe('CollectionPage (H-086)', () => {
   it('COLL-001 S1 / COLL-094 (g) / COLL-132 (b): an empty collection shows the empty state with its own Add to your collection button (it opens the Add menu), no toolbar and no floating button', async () => {
     const h = await setup('/collection', { sample: null });
     expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
-    expect(text(h, 'app-empty-state p')).toBe("Add the cards you own and they'll show up here.");
-    expect(text(h, '.page-lede')).toBe('Every card you own.');
+    expect(el(h).querySelector('app-empty-state p')).toBeNull(); // C2: the heading only
+    expect(el(h).querySelector('.page-lede')).toBeNull(); // C1
     const add = el(h).querySelector<HTMLButtonElement>('app-empty-state button')!;
     expect(add.textContent?.trim()).toBe('Add to your collection');
     expect(add.getAttribute('aria-haspopup')).toBe('menu');
@@ -188,7 +188,7 @@ describe('CollectionPage (H-086)', () => {
     const before = new Map(backend.keys().map((k) => [k, backend.get(k)]));
     const alert = el(h).querySelector('[role="alert"]')!;
     expect(alert.querySelector('p')?.textContent?.trim()).toBe(
-      "Card data couldn't load. Your cards are safe. Names and images will show once it loads.",
+      "Card data couldn't load. Your cards are safe.",
     );
     expect(alert.querySelector('button')?.textContent?.trim()).toBe('Try again');
     // (b) no tiles, skeleton, count line, search, sort, Export CSV or Unresolved cards section
@@ -335,7 +335,7 @@ describe('CollectionPage (H-086)', () => {
     input.value = 'ashen';
     input.dispatchEvent(new Event('input'));
     await settle(h, 200);
-    expect(text(h, '#count-line')).toMatch(/^Showing \d+ of 30$/);
+    expect(text(h, '#count-line')).toMatch(/^Showing \d+ of 10 cards$/);
     expect(TestBed.inject(Location).path()).toBe('/collection?q=ashen');
     input.value = 'zhonya';
     input.dispatchEvent(new Event('input'));
@@ -349,15 +349,15 @@ describe('CollectionPage (H-086)', () => {
     expect(text(h, '#count-line')).toMatch(/copies of/);
   });
 
-  it('COLL-061 COLL-062 S15 (A8): ?sort=cost is ignored with the verbatim notice', async () => {
+  it('COLL-061 COLL-062 S15 (A8): ?sort=cost is ignored with the notice (COLL-C8)', async () => {
     const h = await setup('/collection?sort=cost');
     const notices = [...el(h).querySelectorAll('.notice')].map((n) => n.textContent ?? '');
-    expect(notices.some((n) => n.includes('1 filter value not found and was ignored'))).toBe(true);
+    expect(notices.some((n) => n.includes('Some link filters were ignored.'))).toBe(true);
   });
 
   it('COLL-063: ?q= from the URL is applied on load', async () => {
     const h = await setup('/collection?q=ashen&sort=name');
-    expect(text(h, '#count-line')).toMatch(/^Showing \d+ of 30$/);
+    expect(text(h, '#count-line')).toMatch(/^Showing \d+ of 10 cards$/);
     expect(el(h).querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('ashen');
   });
 
@@ -370,7 +370,6 @@ describe('CollectionPage (H-086)', () => {
     const dialog = document.querySelector('mat-dialog-container')!;
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe(name);
     expect(dialog.querySelector('.printing')?.textContent).toMatch(/^\S+, \d+ cop(y|ies)$/); // COLL-103 (c) v0.40: the label, then the copies chip (read ", 1 copy")
-    expect(dialog.textContent).toContain('Decks that need this card');
     expect(dialog.textContent).not.toContain('Could fit in');
     dialog
       .querySelector('app-card-dialog')!
@@ -379,14 +378,15 @@ describe('CollectionPage (H-086)', () => {
     expect(document.querySelector('mat-dialog-container')).toBeNull();
   });
 
-  it('COLL-117 / COPY-074 (replaces A6 H-095 fix 7): a card no deck needs reads "None of your decks need more of this card."', async () => {
+  it('COLL-117 / COPY-074 (replaces A6 H-095 fix 7): a card no deck needs leaves "Decks that need this card" out (C32)', async () => {
     const s = generateLargeSample(3);
     const h = await setup('/collection', { sample: { ...s, decks: [], locks: [] } });
     el(h).querySelector<HTMLButtonElement>('app-collection-tile button')!.click();
     await settle(h);
-    expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
-      'None of your decks need more of this card.',
-    );
+    const dialogText = document.querySelector('mat-dialog-container')?.textContent ?? '';
+    expect(dialogText).toContain('Where your copies are');
+    expect(dialogText).not.toContain('Decks that need this card');
+    expect(dialogText).not.toContain('None of your decks');
   });
 
   it('H-095 fix 9: rows in the first screen load their images eagerly, rows below it lazily', async () => {
@@ -514,12 +514,13 @@ describe('CollectionPage (H-086)', () => {
     const h = await setup('/collection', { decksError: true });
     const notices = [...el(h).querySelectorAll('.notice')].map((n) => n.textContent ?? '');
     expect(
-      notices.some((n) => n.includes("Your decks couldn't be read, so Decks that need this card isn't shown.")),
+      notices.some((n) => n.includes("Decks couldn't be read.")),
     ).toBe(true);
     el(h).querySelector<HTMLButtonElement>('app-collection-tile button')!.click();
     await settle(h);
     const dialog = document.querySelector('mat-dialog-container')!;
-    expect(dialog.textContent).toContain("Your decks couldn't be read, so Decks that need this card isn't shown.");
+    expect(dialog.textContent).toContain('Decks that need this card');
+    expect(dialog.textContent).toContain("Decks couldn't be read.");
     expect(dialog.textContent).not.toContain('need more of this card.');
   });
 
@@ -543,7 +544,9 @@ describe('CollectionPage (H-086)', () => {
   describe('SPEC-010 AC 31: no delete-all-local action (SPEC-007 COLL-074 withdrawn)', () => {
     it('AC 31 desktop: Export CSV in the header, no More menu, no delete action', async () => {
       const h = await setup('/collection');
-      expect(text(h, 'button.button--outlined[title]')).toContain('Export CSV');
+      const exportButton = Array.from(el(h).querySelectorAll<HTMLButtonElement>('button.button--outlined')).find((b) => b.textContent?.includes('Export CSV'))!;
+      expect(exportButton).toBeTruthy();
+      expect(exportButton.hasAttribute('title')).toBe(false); // C4: no tooltip
       expect(el(h).querySelector('button[aria-label="More"]')).toBeNull();
       expect(el(h).textContent).not.toMatch(/Delete all local|local collection data/i);
     });
@@ -947,9 +950,9 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       'Hide from friends',
       'Tags…',
       'Move to…',
-      'Remove from collection',
+      'Delete from collection…',
     ]);
-    for (const label of ['Hide from friends', 'Tags…', 'Move to…', 'Remove from collection']) {
+    for (const label of ['Hide from friends', 'Tags…', 'Move to…', 'Delete from collection…']) {
       const b = barButton(h, label)!;
       expect([label, b.getAttribute('aria-disabled'), b.getAttribute('title')]).toEqual([label, 'true', 'Select at least one card.']);
     }
@@ -959,7 +962,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
   it('RJ 2026-12-10: in Master collection Hide, Move to… and Remove from collection all work; a card only in locked decks says why not', async () => {
     const h = await setup('/collection');
     await startSelecting(h, 1); // the sample's first card sits only in the two locked decks
-    for (const label of ['Move to…', 'Remove from collection']) {
+    for (const label of ['Move to…', 'Delete from collection…']) {
       expect([label, barButton(h, label)!.getAttribute('aria-disabled'), barButton(h, label)!.getAttribute('title')]).toEqual([
         label,
         'true',
@@ -970,7 +973,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       t.click();
       await settle(h);
     }
-    for (const label of ['Hide from friends', 'Move to…', 'Remove from collection']) {
+    for (const label of ['Hide from friends', 'Move to…', 'Delete from collection…']) {
       expect([label, barButton(h, label)!.getAttribute('aria-disabled')]).toEqual([label, null]);
     }
   });
@@ -981,10 +984,10 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const before = await total();
     await startSelecting(h, 6); // some sample cards sit only in the locked decks: six tiles always include a free copy
     const copies = Number(/, (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
-    barButton(h, 'Remove from collection')!.click();
+    barButton(h, 'Delete from collection…')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toMatch(/^Delete \d+ cop(y|ies)\?$/);
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
     await settle(h, 10);
     // A locked deck keeps its copies (COPY-022), so at most the tiles' count leaves.
@@ -1018,19 +1021,20 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const before = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     await startSelecting(h, 1);
     const copies = Number(/, (\d+) cop/.exec(text(h, '.selection-count')!)![1]);
-    barButton(h, 'Remove from collection')!.click();
+    barButton(h, 'Delete from collection…')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
-    expect(dlg.textContent).toContain(`will be deleted from your collection. This can't be undone.`);
-    expect(dlg.textContent).not.toContain('Some decks contain'); // Card Inbox copies are in no deck
-    expect(dlg.textContent).not.toContain('locked decks');
+    // C19 (UI sweep 2026-12-13): "Delete 4 copies?" + "Can't be undone." (no deck or locked clause for Card Inbox).
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe(`Delete ${copies} ${copies === 1 ? 'copy' : 'copies'}?`);
+    expect(dlg.textContent).toContain("Can't be undone.");
+    expect(dlg.textContent).not.toContain('decks lose cards'); // Card Inbox copies are in no deck
+    expect(dlg.textContent).not.toContain('Locked copies');
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
     await settle(h, 10);
     const after = Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
     expect(before - after).toBe(copies);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
-    expect(snackText()).toBe(`${copies} ${copies === 1 ? 'copy' : 'copies'} removed.`);
+    expect(snackText()).toBe(`Deleted ${copies} ${copies === 1 ? 'copy' : 'copies'}.`);
   });
 
   it('SPEC-007 AC 54 / COLL-118 (a) (b): Select reads Done with aria-pressed="true"; each tile is a check box named "Select <name>, <printing code>"; Space toggles the focused tile', async () => {
@@ -1126,10 +1130,10 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const h = await setup('/collection?in=none');
     await startSelecting(h, 2);
     const saves = [vi.spyOn(stores.collection, 'save'), vi.spyOn(stores.folders, 'save')];
-    barButton(h, 'Remove from collection')!.click();
+    barButton(h, 'Delete from collection…')!.click();
     await settle(h);
     const dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toMatch(/^Delete \d+ cop(y|ies)\?$/);
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
     await settle(h, 10);
     expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
@@ -1153,16 +1157,16 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h).length).toBeGreaterThan(0);
     await startSelecting(h, tiles(h).length);
     const saves = [vi.spyOn(stores.collection, 'save'), vi.spyOn(stores.folders, 'save')];
-    barButton(h, 'Remove from collection')!.click();
+    barButton(h, 'Delete from collection…')!.click();
     await settle(h);
     let dlg = document.querySelector('mat-dialog-container')!;
-    expect(dlg.querySelector('h2')?.textContent?.trim()).toBe('Are you sure you want to delete these cards?');
-    expect(dlg.textContent).toContain('Some decks contain some cards you are about to delete.');
-    expect(dlg.textContent).toContain('Some cards are in locked decks and will be ignored.'); // the two locked sample decks
+    expect(dlg.querySelector('h2')?.textContent?.trim()).toMatch(/^Delete \d+ cop(y|ies)\?$/);
+    // C19: the locked sample decks keep their copies, the unlocked one loses cards.
+    expect(dlg.textContent).toContain("Can't be undone. Locked copies are skipped; some decks lose cards.");
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Cancel')!.click();
     await settle(h, 10);
     expect(saves.map((x) => x.mock.calls.length)).toEqual([0, 0]);
-    barButton(h, 'Remove from collection')!.click();
+    barButton(h, 'Delete from collection…')!.click();
     await settle(h);
     dlg = document.querySelector('mat-dialog-container')!;
     Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Delete '))!.click();
@@ -1313,7 +1317,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(text(h, '.selection-count')).toMatch(/^1 selected, \d+ cop/);
     expect(el(h).querySelector('.selection-bar--phone')).not.toBeNull();
     expect(barButton(h, 'Hide from friends')!.classList).toContain('bar-icon');
-    expect(barButton(h, 'Remove from collection')!.classList).toContain('bar-icon');
+    expect(barButton(h, 'Delete from collection…')!.classList).toContain('bar-icon');
     // COLL-027 (a) / AC 84 phone: Tags… is a 44 px icon button (`sell`) named "Tags…", between Hide and Move to….
     const tags = barButton(h, 'Tags…')!;
     expect(tags.classList).toContain('bar-icon');
@@ -1345,7 +1349,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
   };
   const storedTags = () => JSON.parse(backend.get(STORAGE_KEYS.tags) ?? 'null');
 
-  it('COLL-126 (c) / AC 62 desktop: a Tags text button beside Export CSV opens Your tags ("You have no tags yet."), aria-haspopup dialog', async () => {
+  it('COLL-126 (c) / AC 62 desktop: a Tags text button beside Export CSV opens Your tags ("No tags yet."), aria-haspopup dialog', async () => {
     const h = await setup('/collection');
     const button = tagsButton(h)!;
     expect(button).not.toBeNull();
@@ -1355,11 +1359,12 @@ describe('CollectionPage tag editor (H-1029)', () => {
     await settle(h);
     const d = dialogNamed('Your tags')!;
     expect(d).not.toBeNull();
-    expect(d.textContent).toContain('You have no tags yet.');
+    expect(d.textContent).toContain('No tags yet.');
+    expect(d.textContent).not.toContain('New tag'); // COLL-C5
     expect(d.querySelector('label')?.textContent?.trim()).toBe('Tag name');
     expect(d.textContent).toContain('Create tag');
     // COLL-082: the help text of the switch.
-    expect(d.textContent).toContain("Cards with this tag stay in your collection but don't count as owned in your decks.");
+    expect(d.textContent).toContain("Doesn't count as owned in decks."); // C16
   });
 
   it('COLL-126 (c) / AC 62 phone: a 44 px icon button named "Tags" beside the Export CSV icon button', async () => {
@@ -1447,7 +1452,7 @@ describe('CollectionPage tag editor (H-1029)', () => {
     d.querySelector<HTMLFormElement>('form.form')!.dispatchEvent(new Event('submit'));
     await settle(h);
     expect(open.mock.calls.map((c) => c[0])).toContain("Your tags couldn't be saved.");
-    expect(d.textContent).toContain('You have no tags yet.');
+    expect(d.textContent).toContain('No tags yet.');
     expect(d.querySelector('li.row')).toBeNull();
   });
 });
@@ -1529,7 +1534,6 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
   it('COLL-027 AC 84 desktop: Tags… opens "Tags for 2 cards"; Create “trade bait” picks without writing; Add to 2 cards writes once, notice with Undo, Select mode and focus stay; Undo removes it all', async () => {
     const { h, entries } = await selectTwo();
     const count = text(h, '.selection-count')!;
-    const copies = Number(/, (\d+) cop/.exec(count)![1]);
     const tags = barButton(h, 'Tags…')!;
     expect([tags.getAttribute('aria-disabled'), tags.getAttribute('aria-haspopup')]).toEqual([null, 'dialog']);
     const save = vi.spyOn(stores.tags, 'save');
@@ -1537,9 +1541,8 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     await openDialog(h);
     const d = dialog()!;
     expect(clean(d.querySelector('h2')?.textContent)).toBe('Tags for 2 cards');
-    expect(clean(d.querySelector('.lead')?.textContent)).toBe(
-      `2 cards, ${copies} ${copies === 1 ? 'copy' : 'copies'} selected. A tag goes on each printing you selected, not on the card's other printings.`,
-    );
+    expect(d.querySelector('.lead')).toBeNull(); // C17: the title says it
+    expect(clean(d.textContent)).not.toContain('selected. A tag goes on');
     const radios = Array.from(d.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
     expect(radios.map((r) => [clean(r.closest('label')?.textContent), r.checked])).toEqual([
       ['Add', true],
@@ -1615,7 +1618,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     expect(storedTags().assignments).toEqual({ [a]: ['t_staple', 't_trade0'], [b]: ['t_staple'] });
   });
 
-  it('COLL-027 AC 85: Add with a tag both have says "All selected cards already have this tag."; Remove with no tags says "None of the selected cards has a tag."', async () => {
+  it('COLL-027 AC 85: Add with a tag both have says "Already tagged."; Remove with no tags says "None of the selected cards has a tag."', async () => {
     const [a, b] = await firstEntries();
     let { h } = await selectTwo({ tags: recordOf([tagRec('t_staple', 'Staples')], { [a]: ['t_staple'], [b]: ['t_staple'] }) });
     await openDialog(h);
@@ -1625,7 +1628,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     d.querySelector<HTMLElement>('[role="option"]')!.click();
     await settle(h);
     expect(clean(d.querySelector('.on')?.textContent)).toBe('On 2 of 2 selected cards.');
-    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'All selected cards already have this tag.']);
+    expect([primary().getAttribute('aria-disabled'), reasonOf(primary())]).toEqual(['true', 'Already tagged.']);
     TestBed.inject(MatSnackBar).dismiss();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
     TestBed.resetTestingModule();
@@ -1677,7 +1680,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     expect(storedTags().tags).toHaveLength(21); // no tag created
   });
 
-  it('COLL-027 AC 86 mixed case: one target carries Sell and the other has 20 tags: the primary is enabled (on 1 of 2), pressing it writes nothing and shows "Every selected card already has this tag or has 20 tags."', async () => {
+  it('COLL-027 AC 86 mixed case: one target carries Sell and the other has 20 tags: the primary is enabled (on 1 of 2), pressing it writes nothing and shows "Can\'t add (20-tag limit)."', async () => {
     const [a, b] = await firstEntries();
     const fill = Array.from({ length: 20 }, (_, i) => tagRec(`t_f${String(i).padStart(5, '0')}`, `fill ${i}`));
     const sell = tagRec('t_sell00', 'Sell');
@@ -1695,7 +1698,7 @@ describe('CollectionPage bulk tagging (COLL-027, H-1144)', () => {
     await settle(h, 10);
     expect(save).not.toHaveBeenCalled();
     expect(dialog()).not.toBeNull();
-    expect(clean(d.querySelector('[role="alert"]')?.textContent)).toBe('Every selected card already has this tag or has 20 tags.');
+    expect(clean(d.querySelector('[role="alert"]')?.textContent)).toBe("Can't add (20-tag limit).");
     expect(storedTags().tags).toHaveLength(21);
   });
 
@@ -1905,63 +1908,144 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
   });
 });
 
-describe('SPEC-007 COLL-124 / AC 57: "Card data as of <date>" (H-946)', () => {
+describe('SPEC-007 COLL-124 withdrawn (v0.42, H-1421, C3): no "Card data as of" line', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
   const LIVE = '0.3+2026-12-07T17:46:38.192749+00:00';
-  const line = (h: RouterTestingHarness) => el(h).querySelector<HTMLElement>('.data-as-of');
 
-  it('AC 57 / COLL-124 (a) (b) (c) (e): the live catalogVersion (a second "+" in it) shows "Card data as of December 7, 2026" as the last element, after the last tile; muted text, no link, no tooltip', async () => {
+  it('C3: neither the list nor the empty state shows "Card data as of", with a live catalogVersion', async () => {
     const h = await setup('/collection', { catalogVersion: LIVE });
-    const p = line(h)!;
-    expect(p.textContent?.trim()).toBe('Card data as of December 7, 2026');
-    expect(p.tagName).toBe('P');
-    expect(p.closest('a, button, header, .toolbar')).toBeNull();
-    expect(p.querySelector('a')).toBeNull();
-    expect(p.hasAttribute('title') || p.hasAttribute('mattooltip') || p.hasAttribute('aria-describedby')).toBe(false);
-    const grid = el(h).querySelector('.grid-host')!;
-    expect(grid.querySelector('app-collection-tile')).not.toBeNull();
-    expect(grid.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(p.parentElement?.lastElementChild).toBe(p);
-    expect(p.textContent).not.toContain('unknown');
-  });
-
-  it('AC 57 / COLL-124 (c): catalogVersion 0.2+2026-12-07 and 0.2+2026-12-07T09:30:00Z show the same text', async () => {
-    for (const v of ['0.2+2026-12-07', '0.2+2026-12-07T09:30:00Z']) {
-      TestBed.resetTestingModule();
-      const h = await setup('/collection', { catalogVersion: v });
-      expect(line(h)?.textContent?.trim()).toBe('Card data as of December 7, 2026');
-    }
-  });
-
-  it('AC 57 / COLL-124 (a): with the empty collection the line still shows, after the empty state', async () => {
-    const h = await setup('/collection', { sample: null, catalogVersion: LIVE });
-    const empty = el(h).querySelector('app-empty-state')!;
-    await vi.waitFor(async () => {
-      await settle(h);
-      expect(line(h)?.textContent?.trim()).toBe('Card data as of December 7, 2026');
-    });
-    expect(empty.compareDocumentPosition(line(h)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('AC 57 / COLL-124 (d): no line while the catalog is loading, nor when it failed to load (no "unknown" text either)', async () => {
-    const loading = await setup('/collection', { catalogPending: true, catalogVersion: LIVE });
-    expect(line(loading)).toBeNull();
+    expect(el(h).querySelector('app-collection-tile')).not.toBeNull();
+    expect(el(h).querySelector('.data-as-of')).toBeNull();
+    expect(el(h).textContent).not.toContain('Card data as of');
     TestBed.resetTestingModule();
-    const failed = await setup('/collection', { catalogError: true, catalogVersion: LIVE });
-    expect(el(failed).querySelector('[role="alert"]')).not.toBeNull();
-    expect(line(failed)).toBeNull();
-    expect(el(failed).textContent).not.toContain('Card data as of');
-  });
-
-  it('AC 57 / COLL-124 (d): the generated test catalog, 0.2+1733600000 and 0.2+2026-02-30 show no line and nothing in its place', async () => {
-    for (const v of ['generated', 'test-data-150', '0.2+1733600000', '0.2+2026-02-30']) {
-      TestBed.resetTestingModule();
-      const h = await setup('/collection', { catalogVersion: v });
-      expect(el(h).querySelector('app-collection-tile')).not.toBeNull();
-      expect(line(h)).toBeNull();
-      expect(el(h).textContent).not.toContain('Card data as of');
-      expect(el(h).textContent).not.toMatch(/as of unknown/i);
-    }
+    const empty = await setup('/collection', { sample: null, catalogVersion: LIVE });
+    expect(el(empty).querySelector('app-empty-state')).not.toBeNull();
+    expect(el(empty).textContent).not.toContain('Card data as of');
   });
 });
 
+describe('UI sweep 2026-12-13 Collection fixes (H-1421)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    vi.restoreAllMocks();
+  });
+
+  const snackText = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const snackButton = (label: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button')).find((b) => b.textContent?.trim() === label) ?? null;
+  const folderMore = (h: RouterTestingHarness) =>
+    el(h).querySelector<HTMLButtonElement>('button[aria-label="Folder actions for Main binder"]')!;
+  const menuItem = (label: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find((b) => b.textContent?.trim() === label)!;
+  const dialogButton = (label: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).find((b) => b.textContent?.trim() === label)!;
+  const total = async () => Object.values((await stores.collection.load())!.cards).reduce((s, c) => s + c.quantity, 0);
+
+  for (const [label, cancel] of [
+    ['Rename', 'Cancel'],
+    ['Change icon', 'Cancel'],
+    ['Delete folder', 'Cancel'],
+  ] as const) {
+    it(`finding 1 (WCAG 2.4.3): folder ⋮ → ${label} → ${cancel} puts focus back on "Folder actions for Main binder", not <body>`, async () => {
+      const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+      folderMore(h).focus();
+      folderMore(h).click();
+      await settle(h);
+      menuItem(label).click();
+      await settle(h, 10);
+      expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+      dialogButton(cancel).click();
+      await settle(h, 10);
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      expect(document.activeElement).toBe(folderMore(h));
+    });
+  }
+
+  it('finding 1: Escape in the Edit folder dialog also returns focus to the folder ⋮', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true });
+    folderMore(h).click();
+    await settle(h);
+    menuItem('Rename').click();
+    await settle(h, 10);
+    document
+      .querySelector('mat-dialog-container')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await settle(h, 10);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.activeElement).toBe(folderMore(h));
+  });
+
+  it('finding 2 / COLL-C9: deleting the last copy of a printing from its card dialog says "Deleted 1 copy of <card>." with Undo (not "no longer in your collection"); Undo restores the copy', async () => {
+    const s = generateLargeSample(3);
+    const h = await setup('/collection?in=none', { sample: { ...s, decks: [], locks: [] } });
+    const before = await total();
+    const tile = Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile')).find((b) =>
+      /, 1 copy\b/.test(b.getAttribute('aria-label') ?? ''),
+    )!;
+    const name = tile.getAttribute('aria-label')!.split(', ')[0];
+    tile.click();
+    await settle(h);
+    dialogButton('Delete from collection…').click();
+    await settle(h, 10);
+    dialogButton('Delete').click();
+    await settle(h, 30);
+    expect(document.querySelector('app-card-dialog')).toBeNull(); // the printing is gone, so its dialog closed
+    expect(await total()).toBe(before - 1);
+    expect(snackText()).toBe(`Deleted 1 copy of ${name}.`);
+    expect(snackButton('Undo')).not.toBeNull();
+    expect(snackButton('OK')).toBeNull();
+    snackButton('Undo')!.click();
+    await settle(h, 30);
+    expect(await total()).toBe(before);
+  });
+
+  it('finding 3: the filtered count line counts distinct cards like the plain one ("Showing x of 10 cards" next to "… copies of 10 cards")', async () => {
+    const h = await setup('/collection');
+    expect(text(h, '#count-line')).toMatch(/ copies of 10 cards$/);
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'ashen warden 1';
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    // "Ashen Warden 1" has three printings (three tiles), one card.
+    expect(el(h).querySelectorAll('app-collection-tile').length).toBe(3);
+    expect(text(h, '#count-line')).toBe('Showing 1 of 10 cards');
+  });
+
+  describe('a copy excluded by a tag in a deck folder', () => {
+    const TAG: Tag = { id: 't1', label: 'Trade', key: 'trade', colour: null, excludeFromDecks: true, createdAt: '2026-12-01T00:00:00.000Z' };
+    async function withExcludedCopy() {
+      const first = await setup(`/collection?in=${MAIN_BINDER}`, { folders: true, binderCopy: true });
+      const entry = el(first).querySelector('[data-entry]')!.getAttribute('data-entry')!;
+      TestBed.resetTestingModule();
+      const tags: StoredTags = { schemaVersion: 3, updatedAt: '2026-12-01T00:00:00.000Z', tags: [TAG], assignments: { [entry]: ['t1'] } };
+      return setup(`/collection?in=${MAIN_BINDER}`, { folders: true, binderCopy: true, tags });
+    }
+
+    it('finding 11 / C11: the tag line reads "1 copy excluded by a tag." with "Show it"; once pressed the line goes and the "Excluded from decks" chip shows', async () => {
+      const h = await withExcludedCopy();
+      expect(text(h, '.tag-line span')).toBe('1 copy excluded by a tag.');
+      const show = el(h).querySelector<HTMLButtonElement>('.tag-line button')!;
+      expect(show.textContent?.trim()).toBe('Show it');
+      show.click();
+      await settle(h);
+      expect(el(h).querySelector('.tag-line')).toBeNull();
+      expect(el(h).querySelector('.extra-chips button')?.getAttribute('aria-label')).toBe('Remove filter: Excluded from decks');
+      el(h).querySelector<HTMLButtonElement>('.extra-chips button')!.click();
+      await settle(h);
+      expect(el(h).querySelector('.tag-line')).not.toBeNull();
+    });
+
+    it('finding 9 / COLL-C4: the card dialog has no "not counted in your decks" line; the Where row keeps "Not used for decks: tagged Trade"', async () => {
+      const h = await withExcludedCopy();
+      el(h).querySelector<HTMLButtonElement>('app-collection-tile button.tile')!.click();
+      await settle(h);
+      const dlg = document.querySelector('app-card-dialog')!;
+      expect(dlg.textContent).not.toContain('not counted in your decks');
+      expect(dlg.textContent).toContain('Not used for decks: tagged Trade');
+    });
+  });
+});

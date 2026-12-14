@@ -191,9 +191,9 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
       (d) => d.place.kind === 'deck',
     );
     expect(decks.map((d) => d.disabled)).toEqual(['Tagged Collector', 'Tagged Collector']);
-    // COPY-041 (b): the folder header's tag line.
+    // COPY-041 (b) / C11 (UI sweep 2026-12-13): the folder header's tag line and its button.
     const folder = input.folders.folders.find((f) => f.id === SHOWCASE)!;
-    expect(folderTagLine(places, folder)).toBe("1 copy here isn't used for decks because of a tag.");
+    expect(folderTagLine(places, folder)).toEqual({ text: '1 copy excluded by a tag.', show: 'Show it' });
   });
 
   it('SPEC-007 AC 50 / COLL-117 / COPY-074: "Kennen Tempo, needs 2 more"; none → "None of your decks need more of this card."', () => {
@@ -209,13 +209,13 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
     const places = computePlaces(input);
     const n = names(input);
     const inFolder = cardPlaceDetail(places, n, { kind: 'folder', folderId: MAIN_BINDER }, ION, 'OGN-012');
-    expect([inFolder.lead, inFolder.canMove, inFolder.remove, inFolder.deleteLabel]).toEqual(['In this folder: 2 copies', true, 2, 'Delete from collection']);
+    expect([inFolder.lead, inFolder.canMove, inFolder.remove, inFolder.deleteLabel]).toEqual(['In this folder: 2 copies', true, 2, 'Delete from collection…']);
     const master = cardPlaceDetail(places, n, MASTER, ION, 'OGN-012');
     expect([master.lead, master.remove, master.deleteLabel]).toEqual([null, null, 'Delete from collection…']);
     const decks = cardPlaceDetail(places, n, { kind: 'decks' }, ION, 'OGN-012');
     expect([decks.lead, decks.remove, decks.deleteLabel]).toEqual([null, null, null]);
     const inbox = cardPlaceDetail(computePlaces(AC1()), names(AC1()), { kind: 'none' }, ION, 'OGN-012');
-    expect([inbox.lead, inbox.remove, inbox.deleteLabel]).toEqual(['Card Inbox: 1 copy', null, 'Delete from collection']);
+    expect([inbox.lead, inbox.remove, inbox.deleteLabel]).toEqual(['Card Inbox: 1 copy', null, 'Delete from collection…']);
   });
 
   it('SPEC-015 AC 16 / COPY-011 / COPY-010: "trade binder" warns of "Trade binder" (any case, Create stays enabled); 40 characters max', () => {

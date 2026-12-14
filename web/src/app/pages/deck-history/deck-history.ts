@@ -6,7 +6,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -73,7 +73,7 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [RouterLink, BackLink, MatButton, Icon, MetaChip, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
+  imports: [BackLink, MatButton, Icon, MetaChip, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })
@@ -99,7 +99,7 @@ export class DeckHistory {
 
   protected readonly text = HISTORY_TEXT;
   protected readonly readOnlyReason = DETAIL_TEXT.readOnly;
-  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
+  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading };
   protected readonly phase = signal<Phase>('loading');
   /** R-06 (H-788, Brief H-786 §2.3): the skeleton's 3 version rows and its screen-reader line. */
   protected readonly skeletonRows = skeletonSlots(3);
@@ -312,11 +312,11 @@ export class DeckHistory {
     await this.load(id);
     this.picked.set(null);
     if (record === 'same') {
-      this.snackBar.open(HISTORY_TEXT.restored(n), undefined, noticeOptions('success'));
+      this.snackBar.open(HISTORY_TEXT.restored, undefined, noticeOptions('success'));
       return;
     }
     // COPY-030 (b) / DECK-132: auto-fill once after the restore; its notice has Undo when copies moved.
-    await this.fillNotices.afterWrite(id, HISTORY_TEXT.restored(n));
+    await this.fillNotices.afterWrite(id, HISTORY_TEXT.restored);
     this.app.majorAction(); // DECK-127 / SYNC-126 (a) 7: a Restore syncs at once
   }
 
@@ -340,7 +340,7 @@ export class DeckHistory {
       if (sharing !== 'unreadable' && isDeckHidden(sharing, latest.id)) await this.sharing.set('deck', [deck.id], true);
       // COPY-030 (c) / DECK-140: the new deck takes free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
       const open = { label: DETAIL_TEXT.open, run: () => void this.router.navigate(['/decks', deck.id]) };
-      await this.fillNotices.afterWrite(deck.id, HISTORY_TEXT.forked(r.n), open);
+      await this.fillNotices.afterWrite(deck.id, HISTORY_TEXT.forked, open);
       this.app.majorAction(); // DECK-140 / SYNC-126 (a) 8
     } catch (err) {
       this.snackBar.open(saveErrorText(err), undefined, noticeOptions('error'));

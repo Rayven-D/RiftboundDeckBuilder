@@ -76,10 +76,11 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     vi.restoreAllMocks();
   });
 
-  it('OWN-008 / DECK-001 no decks: "No decks yet", its line, an Import deck button only (no Tournaments link, AC 22); no floating button', async () => {
+  it('OWN-008 / DECK-001 no decks, H-1422 D1 / D2: "No decks yet" with no sentence and no page lede, an Import deck button only (no Tournaments link, AC 22); no floating button', async () => {
     const { el, harness } = await setup('/decks');
     expect(text(el.querySelector('app-empty-state h2'))).toBe('No decks yet');
-    expect(text(el.querySelector('app-empty-state p'))).toBe('Import a deck list to see which of its cards you own.');
+    expect(el.querySelector('app-empty-state p')).toBeNull();
+    expect(el.querySelector('.page-lede')).toBeNull();
     const button = Array.from(el.querySelectorAll('app-empty-state button')).find((b) => text(b) === 'Import deck') as HTMLButtonElement;
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     // OWN-008 / AC 22 (v0.41, H-1193): no link to /tournaments; Import deck is the one filled main action.
@@ -130,8 +131,9 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     expect(dialogTitle()).toBe('Add deck');
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>('app-add-deck-sheet button.option'));
     expect(rows.map((r) => text(r.querySelector('.option-label')))).toEqual(['New deck', 'Import deck']);
-    expect(text(rows[0].querySelector('.option-hint'))).toBe('Build it card by card');
-    expect(text(rows[1].querySelector('.option-hint'))).toBe('Paste or upload a deck list');
+    // H-1422 D8: the rows carry no hint lines.
+    expect(document.querySelectorAll('app-add-deck-sheet .option-hint')).toHaveLength(0);
+    expect(rows.map((r) => r.getAttribute('aria-describedby'))).toEqual([null, null]);
     rows[1].click();
     await vi.waitFor(async () => {
       await settle(harness);

@@ -191,11 +191,11 @@ describe('Wishlist page helpers (H-728)', () => {
     expect(neighbourEntry(order, 'x', 1)).toBeNull();
   });
 
-  it('WISH-033 (a): the ban label: Banned since, Banned (no date), Banned from, Ban status unknown, none', () => {
+  it('WISH-033 (a) / C33: the ban label: Banned (no date shown), Banned from <month day>, Ban status unknown, none', () => {
     const fmt = (iso: string) => `[${iso}]`;
     expect(wishBanLabel(view({}, { ban: { status: 'banned', waveId: 'w', waveName: null, bannedSince: '2026-11-23' } }), fmt)).toEqual({
       variant: 'banned',
-      text: 'Banned since [2026-11-23]',
+      text: 'Banned',
     });
     expect(wishBanLabel(view({}, { ban: { status: 'banned', waveId: 'w', waveName: null, bannedSince: null } }), fmt)?.text).toBe('Banned');
     expect(
@@ -246,9 +246,10 @@ describe('Wishlist page helpers (H-728)', () => {
 
   it('Brief H-708 §7: the page strings', () => {
     expect(WISH_PAGE_TEXT.emptyHeading).toBe('Your wishlist is empty');
-    expect(WISH_PAGE_TEXT.emptyMessage).toBe("Add cards you're looking for, or add a deck's missing cards from the deck page.");
-    expect(WISH_PAGE_TEXT.noMatch).toBe('No wishlist cards match these filters.');
-    expect(WISH_PAGE_TEXT.hint).toBe('Select a card to see its details.');
+    // W1 / W3 (H-1423); W2 removed the "Select a card to see its details." hint.
+    expect(WISH_PAGE_TEXT.emptyMessage).toBe("Add cards or a deck's missing cards.");
+    expect(WISH_PAGE_TEXT.noMatch).toBe('No matches.');
+    expect('hint' in WISH_PAGE_TEXT).toBe(false);
     expect(WISH_PAGE_TEXT.remove).toBe('Remove from wishlist');
   });
 });

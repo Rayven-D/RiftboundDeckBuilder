@@ -9,36 +9,20 @@ import type { PlayableCard } from '../../core/decks/types';
 export type CardFactsInput = Pick<PlayableCard, 'category' | 'isChampionUnit' | 'domains' | 'stats' | 'text'>;
 
 export interface CardFacts {
-  /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3`, in that order (OWN-014a). */
+  /** One line, "Unit · Fury · 6 energy · 6 might" (v0.42, H-1421, K2); empty when nothing is known (OWN-014a). */
   lines: string[];
   /** The rules text, verbatim (OWN-014). */
   text: string;
 }
 
-/** OWN-014a (2): `Domain: Fury, Calm`; null domains -> `Unknown`, `[]` -> `None` (OWN-060). */
-function domainLine(domains: readonly string[] | null): string {
-  if (domains === null) return 'Domain: Unknown';
-  if (domains.length === 0) return 'Domain: None';
-  return `Domain: ${domains.map(domainDisplayName).join(', ')}`;
-}
-
-/** OWN-014a (3): `Energy: X | Power: Y <Rune>`; a missing value drops only its part; null when both are absent. */
-function energyPowerLine(c: CardFactsInput): string | null {
-  const parts: string[] = [];
-  if (c.stats.energy !== null) parts.push(`Energy: ${c.stats.energy}`);
-  const power = c.stats.power;
-  if (power !== null && power !== 0) {
-    const runes = (c.domains ?? []).map(domainDisplayName).join(' / ');
-    parts.push(runes ? `Power: ${power} ${runes}` : `Power: ${power}`);
-  }
-  return parts.length ? parts.join(' | ') : null;
-}
-
-/** The OWN-014a lines of one catalog card. */
+/** The OWN-014a line of one catalog card: no labels; an unknown type, null or empty domains and any missing value are left out. */
 export function cardFacts(c: CardFactsInput): CardFacts {
-  const lines = [`Card Type: ${cardTypeLabel(c)}`, domainLine(c.domains)];
-  const ep = energyPowerLine(c);
-  if (ep) lines.push(ep);
-  if (c.stats.might !== null) lines.push(`Might: ${c.stats.might}`);
-  return { lines, text: c.text };
+  const parts: string[] = [];
+  const type = cardTypeLabel(c);
+  if (type !== 'Unknown') parts.push(type);
+  if (c.domains?.length) parts.push(c.domains.map(domainDisplayName).join(', '));
+  if (c.stats.energy !== null) parts.push(`${c.stats.energy} energy`);
+  if (c.stats.power !== null && c.stats.power !== 0) parts.push(`${c.stats.power} power`);
+  if (c.stats.might !== null) parts.push(`${c.stats.might} might`);
+  return { lines: parts.length ? [parts.join(' · ')] : [], text: c.text };
 }

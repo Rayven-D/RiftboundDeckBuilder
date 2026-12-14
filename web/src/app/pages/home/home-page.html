@@ -5,10 +5,7 @@
       <span class="line">Know what you own.</span>
       <span class="line accent">Own what you need.</span>
     </h1>
-    <p class="hero-lede">
-      Add the cards you own. Add the decks you want. See which ones you can build and what's
-      missing.
-    </p>
+    <p class="hero-lede">See which decks you can build and what's missing.</p>
     <div class="hero-actions">
       <!-- SYNC-159 (d): each import opens in its dialog on its own page (one-shot parameters). -->
       <a matButton="filled" routerLink="/collection" [queryParams]="{ add: 1 }">
@@ -16,7 +13,6 @@
         Add to your collection
       </a>
       <a matButton="outlined" routerLink="/decks" [queryParams]="{ import: 1 }">Import deck</a>
-      <p class="hero-note">{{ heroNote }}</p>
     </div>
   </div>
 
@@ -33,7 +29,6 @@
           <app-icon class="step-arrow" name="chevron_right" />
         </span>
         <span class="step-title">{{ step.title }}</span>
-        <span class="step-subtitle">{{ step.subtitle }}</span>
       </a>
     }
   </nav>
@@ -48,10 +43,7 @@
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="playing_cards" />Deck building</p>
     <h2 id="deck-building-title" class="feature-title">Build a deck and see how it plays out.</h2>
-    <p class="feature-text">
-      Add cards from the whole catalog, with your own copies shown in full color. Energy and domain stats update as
-      you build.
-    </p>
+    <p class="feature-text">Your own copies show in full color.</p>
     <div class="feature-actions">
       <a matButton="filled" routerLink="/decks/new">Build a deck</a>
     </div>
@@ -63,7 +55,9 @@
       >
     </figcaption>
     <div class="panel-body panel-body--deck" inert>
-      <app-deck-tile class="ex-deck-tile" [summary]="ex.deckTile" eager />
+      <!-- H-1420 HOME-C1 / HOME-C2: no source, legality or "Updated" lines on the example tile (`friend` drops the
+           source and Updated lines; the summary sets legalityShown false). HOME-C3: no ownership chip. -->
+      <app-deck-tile class="ex-deck-tile" [summary]="ex.deckTile" eager friend />
       <app-deck-stats-compact class="ex-stats" [stats]="ex.deckStats" [expandable]="false" />
     </div>
   </figure>
@@ -73,9 +67,7 @@
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="stacks" />Collection folders</p>
     <h2 id="collection-folders-title" class="feature-title">Keep your cards where they belong.</h2>
-    <p class="feature-text">
-      Sort your cards into folders, see which ones your decks hold, and keep a Card Inbox for what's new.
-    </p>
+    <p class="feature-text">Sort your cards into folders.</p>
     <div class="feature-actions">
       <a matButton="outlined" routerLink="/collection">Open Collection</a>
     </div>
@@ -100,10 +92,7 @@
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="bookmark" />Wishlist</p>
     <h2 id="wishlist-title" class="feature-title">Keep track of the cards you still need.</h2>
-    <p class="feature-text">
-      Add what a deck is missing to your wishlist in one step. It shows which decks need each card and shrinks as you
-      add cards to your collection.
-    </p>
+    <p class="feature-text">Add a deck's missing cards in one step.</p>
     <div class="feature-actions">
       <a matButton="outlined" routerLink="/wishlist">Open Wishlist</a>
     </div>
@@ -126,10 +115,7 @@
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="lock" />Locks and history</p>
     <h2 id="locks-history-title" class="feature-title">Lock a deck. Go back any time.</h2>
-    <p class="feature-text">
-      A locked deck keeps its cards and the copies it holds. Every save keeps a version: restore an older one or start
-      a new deck from it.
-    </p>
+    <p class="feature-text">Lock a deck's copies. Restore any saved version.</p>
     <div class="feature-actions">
       <a matButton="outlined" routerLink="/decks">Open Decks</a>
     </div>
@@ -156,10 +142,7 @@
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="trophy" />Winning decks</p>
     <h2 id="winning-decks-title" class="feature-title">Pick a winning deck to work towards.</h2>
-    <p class="feature-text">
-      The Top 8 decks of recent events, with their placings as published. Add one to your decks and see what you
-      still need to build it.
-    </p>
+    <p class="feature-text">Top 8 decks from recent events.</p>
   </div>
   <!-- CAT-080: the same wrapper as Tournaments (caption, text alternative, inert body). -->
   <figure app-top-eight-example></figure>

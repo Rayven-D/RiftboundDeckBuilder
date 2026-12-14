@@ -117,7 +117,7 @@ describe('SPEC-005 OWN-131 / OWN-133 energy bars and tooltip (AC 54, AC 55)', ()
     await tap(col('3'));
     expect(tip()).toBeNull();
     await tap(col('8+'));
-    expect(tipLines()).toEqual(['Energy 8+: 1 card', 'Chaos: 1 of 1 (100%)', "Outside this deck's domains"]);
+    expect(tipLines()).toEqual(['Energy 8+: 1 card', 'Chaos: 1 of 1 (100%)', 'Off-domain']); // H-1422 E16
     pointer(document.getElementById('outside')!, 'pointerdown', 'touch');
     await settle();
     expect(tip()).toBeNull();
@@ -182,7 +182,7 @@ describe('SPEC-005 OWN-134 / OWN-135 average and distribution (AC 56, AC 57)', (
   it('OWN-134 reads "2.2" with "Over 13 cards. Cards with no might count as 0." and a screen reader sentence', async () => {
     await mount();
     expect(text(el.querySelector('.might-value'))).toBe('2.2');
-    expect(text(el.querySelector('.might .note'))).toBe('Over 13 cards. Cards with no might count as 0.');
+    expect(text(el.querySelector('.might .note'))).toBe('Over 13 cards.'); // H-1422 E15
     expect(text(el.querySelector('.might .visually-hidden'))).toBe('Average might 2.2, over 13 cards');
   });
 
@@ -194,7 +194,7 @@ describe('SPEC-005 OWN-134 / OWN-135 average and distribution (AC 56, AC 57)', (
       'Calm 4 cards 31%',
       'Fury + Calm 1 card 8%',
       'No domain 2 cards 15%',
-      "Chaos Outside this deck's domains 1 card 8%",
+      'Chaos Off-domain 1 card 8%',
     ]);
     expect(el.querySelectorAll('.stack .stack-hit')).toHaveLength(5);
   });
@@ -208,7 +208,7 @@ describe('SPEC-005 OWN-134 / OWN-135 average and distribution (AC 56, AC 57)', (
     expect(tipLines()).toEqual(['Fury: 5 of 13 (38%)']);
     await key(hits[0], 'ArrowRight');
     expect(tipLines()).toEqual(['Calm: 4 of 13 (31%)']);
-    expect(hits[4].getAttribute('aria-label')).toBe("Chaos: 1 of 13 (8%), outside this deck's domains");
+    expect(hits[4].getAttribute('aria-label')).toBe('Chaos: 1 of 13 (8%), off-domain');
   });
 });
 
@@ -243,7 +243,7 @@ describe('SPEC-005 OWN-136 colour, patterns and the table (AC 58)', () => {
     expect(text(btn)).toBe('Hide table');
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('.chart')).not.toBeNull(); // the table does not replace the chart
-    expect(text(el.querySelector('caption'))).toBe('Energy distribution by domain');
+    expect(text(el.querySelector('caption'))).toBe('By domain'); // H-1422 E17
     expect(Array.from(el.querySelectorAll('thead th')).map(text)).toEqual(['Energy', 'Total', 'Fury', 'Calm', 'Fury + Calm', 'No domain', 'Chaos']);
     const rows = Array.from(el.querySelectorAll('tbody tr')).map((r) => Array.from(r.children).map(text));
     expect(rows).toEqual([
@@ -274,20 +274,28 @@ describe('SPEC-005 OWN-137 states (AC 58)', () => {
 
   it('OWN-137 (b) card data not loaded', async () => {
     await mount(null);
-    expect(text(el.querySelector('.body'))).toBe("Stats need the card data, which isn't loaded.");
+    expect(text(el.querySelector('.body'))).toBe("Stats need card data that isn't loaded yet.");
   });
 
-  it('OWN-137 (c)-(e) / OWN-139 the live payload: energy, might and domains not in the data yet', async () => {
+  it('OWN-137 (c)-(e) / OWN-139, H-1422 E15: the live payload (no energy, might or domains) shows one line and no empty charts', async () => {
     const live = Object.fromEntries(
       Object.values(statsFixtureCatalog().cards).map((c) => [c.cardKey, { ...c, domains: null, stats: { energy: null, might: null, cost: null, power: null } }]),
     );
     await mount(computeDeckStats(statsFixtureDeck(), live));
-    expect(text(el.querySelector('.energy .note'))).toBe("Energy isn't in the card data yet.");
+    expect(text(el.querySelector('.body'))).toBe("Stats need card data that isn't loaded yet.");
     expect(el.querySelector('.chart')).toBeNull();
-    expect(text(el.querySelector('.might-none'))).toBe('Not in the card data yet.');
-    expect(Array.from(el.querySelectorAll('.dist-list li')).map(row)).toEqual(['Unknown domain 13 cards 100%']);
-    expect(text(el.querySelector('.dist > .note'))).toBe("Domains aren't in the card data yet.");
-    expect(text(el.querySelector('.domains-line'))).toBe('Deck domains unknown: this deck has no known Legend.');
+    expect(el.querySelector('.energy')).toBeNull();
+    expect(el.querySelector('.might')).toBeNull();
+    expect(el.querySelector('.dist-list')).toBeNull();
+  });
+
+  it('OWN-137 (c)-(e): only energy missing keeps the other stats and says so', async () => {
+    const noEnergy = Object.fromEntries(
+      Object.values(statsFixtureCatalog().cards).map((c) => [c.cardKey, { ...c, stats: { ...c.stats, energy: null } }]),
+    );
+    await mount(computeDeckStats(statsFixtureDeck(), noEnergy));
+    expect(text(el.querySelector('.energy .note'))).toBe("Energy isn't in the card data yet.");
+    expect(el.querySelector('.might')).not.toBeNull();
   });
 
   it('OWN-137 (c), (d) the counted-set notes', async () => {
@@ -295,8 +303,8 @@ describe('SPEC-005 OWN-137 states (AC 58)', () => {
     const cat = statsFixtureCatalog();
     const cards = { ...cat.cards, 'st-e': { ...cat.cards['st-e'], stats: { ...cat.cards['st-e'].stats, energy: null } } };
     await mount(computeDeckStats({ ...d, main: [...d.main, { cardKey: 'ghost', name: 'Ghost', qty: 3 }] }, cards));
-    expect(text(el.querySelector('.might'))).toContain("3 cards aren't in the card data and aren't counted.");
-    expect(text(el.querySelector('.energy'))).toContain("2 cards have no energy value and aren't in the bars.");
+    expect(text(el.querySelector('.might'))).toContain('3 cards not counted.'); // H-1422 E15
+    expect(text(el.querySelector('.energy'))).toContain('2 cards have no energy.');
   });
 });
 

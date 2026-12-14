@@ -1,11 +1,38 @@
-import { statusText, unsyncedWarning } from './status-text';
-import { MESSAGES } from './sync-engine';
+import { OFFLINE_STATUS, statusParts, statusText, unsyncedWarning, withConnection } from './status-text';
+import { MESSAGES, clockWarning } from './sync-engine';
+import { ReadOnlyAreaError } from './tracked-stores';
 
 describe('statusText (SPEC-010 SYNC-084, SYNC-090)', () => {
-  it('SYNC-084 offline with pending changes reads as AC 19 says', () => {
+  it('SYNC-084 / H-1420 S15 offline with pending changes: one line "Offline. Changes are saved on this device." then the count', () => {
     expect(statusText({ kind: 'offline', pendingCount: 2 })).toBe(
-      'Offline, changes are saved on this device, 2 changes not synced yet', // B6: plain text, commas
+      'Offline. Changes are saved on this device. 2 changes not synced yet', // no comma after a full stop
     );
+    expect(statusParts({ kind: 'offline', pendingCount: 0 })).toEqual({ line: OFFLINE_STATUS, sub: null, chip: null });
+    expect(OFFLINE_STATUS).toBe('Offline. Changes are saved on this device.');
+  });
+
+  it('H-1420 Shell finding 1: offline, "Synced" and "Syncing…" become the Offline status (pending kept); errors and paused keep their text', () => {
+    expect(withConnection({ kind: 'synced', at: 5, pendingCount: 0 }, false)).toEqual({ kind: 'offline', pendingCount: 0 });
+    expect(withConnection({ kind: 'syncing', pendingCount: 3 }, false)).toEqual({ kind: 'offline', pendingCount: 3 });
+    expect(statusText(withConnection({ kind: 'synced', at: 5, pendingCount: 0 }, false))).not.toMatch(/Synced/);
+    const err = { kind: 'error', message: MESSAGES.deleteIncomplete, pendingCount: 0 } as const;
+    expect(withConnection(err, false)).toBe(err);
+    const paused = { kind: 'paused', pendingCount: 0 } as const;
+    expect(withConnection(paused, false)).toBe(paused);
+    const synced = { kind: 'synced', at: 5, pendingCount: 0 } as const;
+    expect(withConnection(synced, true)).toBe(synced);
+  });
+
+  it('SYNC-063 / SPEC-010 AC 128 / H-1420 S16a / S16b / S16c / S17: the short sync notices', () => {
+    expect(MESSAGES.signInFailed).toBe("Sign-in didn't finish.");
+    expect(MESSAGES.sessionLost).toBe('Signed out. Sign in to sync.');
+    expect(MESSAGES.unreadable).toBe("Some data couldn't be read.");
+    expect(MESSAGES.writeFailed).toBe("Couldn't sync. Try again.");
+    expect(MESSAGES.accountDeleted).toBe('Account deleted.');
+    expect(MESSAGES.halfDeleted).toBe(MESSAGES.accountDeleted);
+    expect(MESSAGES.reauthNeeded).toBe('To finish, sign out, sign in again, then Delete account within 5 minutes.');
+    expect(clockWarning(12)).toBe('Your clock is 12 minutes off, which can cause sync conflicts.');
+    expect(ReadOnlyAreaError.MESSAGE).toBe('Saved by a newer version. Reload.');
   });
 
   it('SYNC-084 each status has its text', () => {

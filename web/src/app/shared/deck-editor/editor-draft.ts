@@ -29,19 +29,16 @@ export const formatName = (id: string): string => DECK_FORMATS.find((f) => f.id 
 /** Editor strings (DECK-113, DECK-116, DECK-120, DECK-123, DECK-124, DECK-125; Brief H-706 B13). */
 export const EDITOR_TEXT = {
   newDeckName: 'New deck',
-  unsaved: 'Unsaved changes',
-  needOneCard: 'Add at least one card to save.',
-  noCards: 'No cards yet',
-  lockedEdit: "Can't edit cards. This deck is locked.",
+  unsaved: 'Unsaved',
+  lockedEdit: 'Deck is locked.',
   lockedSave: "Can't save card changes. This deck is locked.",
-  discardTitle: (name: string) => `Discard your changes to ${name}?`,
+  discardTitle: 'Discard changes?',
   discard: 'Discard changes',
   keep: 'Keep editing',
-  conflict: 'This deck changed in another tab. Overwrite or reload?',
+  conflict: 'Deck changed in another tab. Overwrite or reload?',
   nowLegend: (name: string) => `${name} is now the Legend.`,
   notOwned: 'Not owned',
-  startEmpty: 'Start with a Legend or any card.',
-  noCatalog: "Card search needs the card data, which isn't loaded.",
+  noCatalog: 'Card data not loaded.',
   edited: 'Edited',
   editedSpoken: 'Edited after adding from the tournament',
 } as const;
@@ -336,11 +333,11 @@ export function savedRecord(
 /**
  * DECK-125 v0.36 / COPY-077 ownership text, as parts (H-1212, idea B): ["Own N", "M in deck"], plus "F free" when the
  * copies available to this deck differ from N; ["Not owned"] when N = 0. The first part is plain text, the others
- * are chips ("Own 3" [2 in deck] [1 free]).
+ * are chips ("Own 3" [2 in deck] [1 free]). H-1422 (Copy Review EDIT-C10): no "0 in deck" chip at 0.
  */
 export function ownershipText(owned: number, inDeck: number, free: number): readonly string[] {
   if (owned <= 0) return [EDITOR_TEXT.notOwned];
-  const base = [`Own ${owned}`, `${inDeck} in deck`];
+  const base = inDeck > 0 ? [`Own ${owned}`, `${inDeck} in deck`] : [`Own ${owned}`];
   return free === owned ? base : [...base, `${free} free`];
 }
 

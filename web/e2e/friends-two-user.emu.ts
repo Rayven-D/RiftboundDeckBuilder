@@ -91,7 +91,7 @@ async function newUser(browser: Browser, who: { email: string; name: string }): 
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: 'Collection' }).first().click();
   await page.getByRole('button', { name: 'Load test data' }).click();
-  await page.getByRole('dialog').getByText('Small: 150 cards').click();
+  await page.getByRole('dialog').getByText(/^Small: 1?50 cards$/).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Load' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   return page;
@@ -239,7 +239,7 @@ test('1. FRND-005 / 010 / 013 / 014 / 020: request declined (silent), request ca
 
   // FRND-005 (d): no friends yet.
   await openFriends(a);
-  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  await expect(a.getByText('No friends yet.', { exact: true })).toBeVisible();
 
   // Send → B sees it (FRND-015, FRND-005 (c) tab count) → B declines (FRND-013: silent, request deleted).
   await sendRequest(a, B.name);
@@ -306,8 +306,8 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await a.locator('[data-list="friends"] li', { hasText: B.name }).getByRole('link', { name: 'View' }).click();
   await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
   await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
-  await expect(a.locator('.read-only')).toHaveText('Friend, Read-only');
-  await expect(a.getByText(/^As of /)).toBeVisible(); // FRND-069
+  await expect(a.locator('.read-only')).toHaveText('Read-only'); // F7 (H-1423): the chip and Refresh only
+  await expect(a.getByRole('button', { name: `Refresh ${B.name}'s cards` })).toBeVisible(); // FRND-069
   const search = a.getByRole('searchbox', { name: 'Search', exact: true });
   await search.fill(HIDE.name);
   await expect(tileOf(a, HIDE).first()).toBeVisible();
@@ -321,7 +321,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await spa(b, '/collection');
   await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
   await tileOf(b, HIDE).first().click();
-  await expect(b.getByRole('dialog')).toContainText(`Hides every printing of ${HIDE.name} from friends.`);
+  await expect(b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' })).toBeVisible(); // C30: no helper line
   await b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' }).click();
   await expect(notice(b)).toContainText('Hidden from friends.');
   await expect(b.getByRole('dialog').getByRole('button', { name: 'Show to friends' })).toBeVisible();
@@ -348,7 +348,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(0);
   // The hidden deck's address shows the gone state, not the deck (FRND-057).
   await spa(a, `/friends/${uidB}/decks/${deckId}`);
-  await expect(a.getByText("This deck isn't shared any more")).toBeVisible();
+  await expect(a.getByText('No longer shared.')).toBeVisible(); // F10 (H-1423)
 
   // B shows both again; A refreshes and sees them.
   await spa(b, `/decks/${deckId}`);
@@ -439,7 +439,7 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await expectTitle(dlg, labels[1]);
     await expectFullArt(dlg);
     await expect(dlg.locator('app-card-facts')).toBeVisible();
-    await expect(dlg.getByRole('heading', { name: `Where ${B.name}'s copies are` })).toBeVisible();
+    await expect(dlg.getByRole('heading', { name: 'Where they are' })).toBeVisible();
     for (const absent of ['Move…', 'Remove from folder', 'Delete from collection', 'Hide from friends']) {
       await expect(dlg.getByRole('button', { name: absent })).toHaveCount(0);
     }
@@ -509,7 +509,7 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     dlg = a.locator('app-friend-wish-dialog');
     await expect(dlg).toBeVisible();
     await expectFullArt(dlg);
-    await expect(dlg).toContainText('Want 1');
+    await expect(dlg).toContainText('Wants 1');
     await expect(dlg).toContainText('Any printing');
     await expect(dlg.locator('app-card-facts')).toBeVisible();
     await expect(dlg.locator('app-wishlist-stepper, select')).toHaveCount(0);
@@ -552,7 +552,7 @@ test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A can
   await openTrades(b);
   await expect(b.locator('[data-list="trades-history"] li').first()).toContainText('You declined');
   await openTrades(a);
-  await expect(a.locator('[data-list="trades-history"] li').first()).toContainText(`Declined by ${B.name}`);
+  await expect(a.locator('[data-list="trades-history"] li').first()).toContainText('Declined') // FRND-C15 (H-1423);
 
   // Cancelled: A proposes, then cancels from Waiting for friends (TRADE-018 confirm).
   const t2 = await proposeTrade(a, uidA, B.name);
@@ -570,7 +570,7 @@ test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A can
   await openTrades(a);
   await expect(a.locator('[data-list="trades-history"] li').first()).toContainText('You cancelled');
   await openTrades(b);
-  await expect(b.locator('[data-list="trades-history"] li').first()).toContainText(`Cancelled by ${A.name}`);
+  await expect(b.locator('[data-list="trades-history"] li').first()).toContainText('Cancelled') // FRND-C15 (H-1423);
   await expect(b.locator('[data-list="trades-you"]')).toHaveCount(0);
 
   // TRADE-035: nothing moved for either trade.
@@ -588,14 +588,14 @@ test('4. FRND-022 / 023 / 067 (b) / 092, TRADE-130: A removes B with a trade ope
   await a.getByRole('button', { name: `More for ${B.name}` }).click();
   await a.getByRole('menuitem', { name: 'Remove friend' }).click();
   await expect(confirmDialog(a)).toContainText(`Remove ${B.name}?`);
-  await expect(confirmDialog(a)).toContainText("You won't see each other's collections, decks or wishlists any more.");
+  await expect(confirmDialog(a)).toContainText("You'll stop seeing each other's collections, decks and wishlists.");
   await expect(confirmDialog(a)).toContainText(`Your open trades with ${B.name} will be cancelled.`);
   await confirmDialog(a).getByRole('button', { name: 'Remove' }).click();
   await expect(notice(a)).toContainText(`${B.name} was removed from your friends.`);
 
   // Both lists update (B's with no message), both edges are gone.
-  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
-  await expect(b.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  await expect(a.getByText('No friends yet.', { exact: true })).toBeVisible();
+  await expect(b.getByText('No friends yet.', { exact: true })).toBeVisible();
   await expect(b.locator('mat-snack-bar-container', { hasText: 'removed' })).toHaveCount(0);
   await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
   await expect.poll(() => exists(`users/${uidB}/friends/${uidA}`)).toBe(false);
@@ -613,12 +613,12 @@ test('4. FRND-022 / 023 / 067 (b) / 092, TRADE-130: A removes B with a trade ope
 
   // FRND-023 / FRND-067 (b): A's cached view of B is dropped; B's pages say "no longer friends" (and B's of A's).
   await spa(a, `/friends/${uidB}/collection`);
-  // FRND-067 (b): "the name from the cached edge, else 'this player'"; A's own removal deleted the edge, so either is right.
-  await expect(a.getByRole('heading', { level: 2, name: new RegExp(`^You're no longer friends with (${B.name}|this player)\\.$`) })).toBeVisible();
+  // FRND-067 (b) / F8 (H-1423): the h1 names them when the edge is still cached, else "You're not friends."; A's own removal deleted the edge, so either is right.
+  await expect(a.getByRole('heading', { level: 1, name: new RegExp(`^You're not friends( with ${B.name})?\\.$`) })).toBeVisible();
   await expect(a.getByRole('main').getByRole('link', { name: 'Back to Friends' }).last()).toBeVisible();
   await expect(a.locator('app-collection-tile')).toHaveCount(0);
   await spa(b, `/friends/${uidA}/collection`);
-  await expect(b.getByText(/You're no longer friends with /)).toBeVisible();
+  await expect(b.getByRole('heading', { level: 1, name: /^You're not friends/ })).toBeVisible();
 });
 
 test('4b. FRND-023 / 067 (b) (H-939): B removes A while A has B\'s page open; A\'s open and reopened pages say "no longer friends"', async () => {
@@ -631,7 +631,7 @@ test('4b. FRND-023 / 067 (b) (H-939): B removes A while A has B\'s page open; A\
 
   // A opens B's collection (the view is cached, FRND-068).
   await spa(a, `/friends/${uidB}/collection`);
-  await expect(a.getByText(/^As of /)).toBeVisible();
+  await expect(a.getByRole('button', { name: `Refresh ${B.name}'s cards` })).toBeVisible();
   await expect(a.locator('app-collection-tile').first()).toBeVisible();
 
   // B removes A (the other side); A's page stays open.
@@ -642,7 +642,7 @@ test('4b. FRND-023 / 067 (b) (H-939): B removes A while A has B\'s page open; A\
   await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
 
   // The open page drops the cached view and shows FRND-067 (b), not B's cards.
-  const gone = a.getByRole('heading', { level: 2, name: new RegExp(`^You're no longer friends with (${B.name}|this player)\\.$`) });
+  const gone = a.getByRole('heading', { level: 1, name: new RegExp(`^You're not friends( with ${B.name})?\\.$`) });
   await expect(gone).toBeVisible();
   await expect(a.locator('app-collection-tile')).toHaveCount(0);
   await expect(a.getByText(/^As of /)).toHaveCount(0);
@@ -693,10 +693,10 @@ test('5. FRND-090 / 091, TRADE-131, SYNC-096: B deletes the account with a trade
   // FRND-091: A's list loses B; B's pages say "no longer friends"; A's History reads "Cancelled: account deleted".
   await openFriends(a);
   await expect(a.locator('[data-list="friends"]')).toHaveCount(0);
-  await expect(a.getByText('No friends yet. Send a request with their exact username.')).toBeVisible();
+  await expect(a.getByText('No friends yet.', { exact: true })).toBeVisible();
   // FRND-023 / FRND-091 (H-939): the view A cached while building the trade is dropped; B's page shows FRND-067 (b).
   await spa(a, `/friends/${uidB}/collection`);
-  await expect(a.getByText(/You're no longer friends with /), "FRND-091: a deleted friend's page shows FRND-067 (b)").toBeVisible();
+  await expect(a.getByRole('heading', { level: 1, name: /^You're not friends/ }), "FRND-091: a deleted friend's page shows FRND-067 (b)").toBeVisible();
   await expect(a.locator('app-collection-tile')).toHaveCount(0);
   await expect(a.getByText(/^As of /)).toHaveCount(0);
   await openTrades(a);
@@ -709,6 +709,6 @@ test('5. FRND-090 / 091, TRADE-131, SYNC-096: B deletes the account with a trade
   await a.getByRole('button', { name: 'Add friend' }).click();
   await a.getByRole('dialog').getByLabel('Username').fill(B.name);
   await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
-  await expect(a.getByRole('dialog')).toContainText('No one has that username. Check the spelling.');
+  await expect(a.getByRole('dialog')).toContainText('No one has that username.');
   await a.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 });

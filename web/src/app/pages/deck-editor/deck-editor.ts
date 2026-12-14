@@ -24,7 +24,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -144,7 +144,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [RouterLink, BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
+  imports: [BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -189,7 +189,7 @@ export class DeckEditor {
   protected readonly tab = signal<TabletTab>('find');
   /** The last row added, for its one-time highlight (Brief H-706 B3). */
   protected readonly added = signal<string | null>(null);
-  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
+  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading };
 
   protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
   protected readonly isDesktop = toSignal(this.breakpoints.observe(DESKTOP).pipe(map((s) => s.matches)), { initialValue: true });
@@ -356,7 +356,9 @@ export class DeckEditor {
   protected readonly tray = computed((): EditorTray => {
     const main = this.zoneRows().find((z) => z.zone === 'main');
     const n = main?.count ?? 0;
-    return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${this.total()} cards` };
+    // H-1422 (Editor finding 1): "1 card", singular.
+    const t = this.total();
+    return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${t} ${t === 1 ? 'card' : 'cards'}` };
   });
 
   constructor() {
@@ -679,7 +681,7 @@ export class DeckEditor {
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
-    const ok = await confirmDiscard(this.dialog, this.name());
+    const ok = await confirmDiscard(this.dialog);
     if (ok) this.leaving = true;
     return ok;
   }
@@ -771,7 +773,7 @@ export class DeckEditor {
     this.leave(['/decks', id]);
     // COPY-030 (a) / DECK-119: auto-fill once for the saved deck, its notice (with Undo when copies moved), then the
     // DECK-127 sync carries the deck and its copies together (COPY-105).
-    await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved);
+    await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved, undefined, { brief: true });
     this.app.majorAction();
   }
 }

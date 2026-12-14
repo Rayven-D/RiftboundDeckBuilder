@@ -15,13 +15,13 @@ const deck = (rush: number) =>
   makeDeck('0b7c0000-0000-4000-8000-0000000000e2', 'K', { legend: [['Kennen, Heart of the Tempest', 1]], main: [['Lightning Rush', rush]] });
 
 describe('Deck editor legality (SPEC-006 DECK-117, DECK-118)', () => {
-  it('DECK-117 AC 44 a 4th Lightning Rush: "Not legal in Standard today" with a problem naming Lightning Rush', () => {
+  it('DECK-117 AC 44 a 4th Lightning Rush: "Not legal in Standard" with a problem naming Lightning Rush', () => {
     const l = editorLegality(DATA, CATALOG, deck(4), 'standard', '2026-11-29');
     expect(l.verdict).toBe('illegal');
-    expect(l.label).toBe('Not legal in Standard today');
+    expect(l.label).toBe('Not legal in Standard');
     const named = l.problems.filter((p) => p.cardKey === 'lightning rush' || p.text.includes('Lightning Rush'));
     expect(named.length).toBeGreaterThan(0);
-    expect(verdictLine(l)).toMatch(/^Not legal in Standard today, \d+ problems?$/);
+    expect(verdictLine(l)).toMatch(/^Not legal in Standard, \d+ problems?$/);
   });
 
   it('DECK-117 the copy problem goes away at 3 (re-run on every draft change)', () => {
@@ -40,18 +40,18 @@ describe('Deck editor legality (SPEC-006 DECK-117, DECK-118)', () => {
 
   it('SPEC-006 AC 51 (DECK-118, H-720): Standard deck with Fight or Flight: "2v2: legal" (plain text); under 2v2 legal, chip "Standard: not legal" (a button)', () => {
     const std = editorLegality(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, 'standard', FORMAT_TODAY);
-    expect(std.label).toBe('Not legal in Standard today');
+    expect(std.label).toBe('Not legal in Standard');
     expect(otherFormatChips(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, 'standard', FORMAT_TODAY)).toMatchObject([{ text: '2v2: legal', buttonLabel: null, ruleCheck: null }]);
     const two = editorLegality(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, '2v2', FORMAT_TODAY);
     expect(two.verdict).toBe('legal');
-    expect(two.label).toBe('Legal in 2v2 as of Nov 28, 2026');
+    expect(two.label).toBe('Legal in 2v2');
     const chip = otherFormatChips(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, '2v2', FORMAT_TODAY)[0];
     expect(chip.text).toBe('Standard: not legal');
     expect(chip.ruleCheck?.banned.map((b) => b.text)).toEqual(['Fight or Flight, banned since Mar 31, 2026']);
   });
 
   it('DECK-118 AC 51 the verdict re-runs under 2v2 (H-720); without a usable 2v2 format definition it is "Not fully checked", never legal', () => {
-    expect(editorLegality(DATA, CATALOG, deck(3), '2v2', '2026-11-29').label).toBe('Not legal in 2v2 today');
+    expect(editorLegality(DATA, CATALOG, deck(3), '2v2', '2026-11-29').label).toBe('Not legal in 2v2');
     const no2v2 = { ...DATA, formats: { ...DATA.formats, formats: DATA.formats.formats.filter((f) => f.id !== '2v2') } };
     const l = editorLegality(no2v2, CATALOG, deck(3), '2v2', '2026-11-29');
     expect(l.verdict).toBe('incomplete');

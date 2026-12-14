@@ -12,7 +12,6 @@ import { buildRealSeed } from './real-cards';
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SHOTS = process.env['E2E_SHOTS'];
-const HINT = 'One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional: "3 Lightning Rush VEN 156/166".';
 /** Invented rows in shape A's columns (AC 66 form). */
 const SHAPE_A = [
   'Variant Number,Card Name,Set,Foil,Quantity,Language,Condition',
@@ -66,10 +65,14 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
       const dialog = page.locator('mat-dialog-container');
       await expect(dialog.locator('h2')).toHaveText(kind === 'collection' ? 'Add to your collection' : 'Import deck', { timeout: 20_000 });
       const hint = dialog.locator('#import-format-hint');
-      await expect(hint).toBeVisible();
-      expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      if (kind === 'collection') {
+        await expect(hint).toBeVisible();
+        expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe('e.g. 3x Lightning Rush');
+      } else await expect(hint).toHaveCount(0); // H-1422 EDIT-C3: the deck dialog has no format hint
       await dialog.locator('textarea').fill('3 Lightning Rush VEN 156/166');
-      await expect(dialog.locator('.format-text')).toHaveText('Read as Plain text: no section labels found.');
+      // COLL-C2: the Add to your collection dialog hides the line for plain text; H-1422 EDIT-C5: the deck dialog drops the reason.
+      if (kind === 'collection') await expect(dialog.locator('.format-text')).toHaveCount(0);
+      else await expect(dialog.locator('.format-text')).toHaveText('Read as Plain text.');
       await expect(dialog.locator('.summary .issues')).toHaveCount(0);
       if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1164-hint-${kind}-${label}.png`) });
     });

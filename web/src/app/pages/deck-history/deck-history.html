@@ -25,9 +25,8 @@
     <header class="history-header">
       <app-back-link to="/decks" label="Decks" />
     </header>
-    <app-empty-state [heading]="notFound.heading" [headingLevel]="1" [message]="notFound.message">
-      <a class="button" routerLink="/decks">Back to Decks</a>
-    </app-empty-state>
+    <!-- H-1422 (Copy Review E8): the heading only; the back link above is the one way back. -->
+    <app-empty-state [heading]="notFound.heading" [headingLevel]="1" />
   }
 
   @case ('ready') {
@@ -36,12 +35,12 @@
       <app-guest-banner />
     }
     <header class="history-header">
-      <!-- H-788 (R-05): the page-header pattern: back link (the deck's name), title row, lede. -->
+      <!-- H-788 (R-05): the page-header pattern: back link (the deck's name) and title row; no lede (the back link
+           names the deck, H-1422 Copy Review E18). -->
       <app-back-link [to]="['/decks', d.deck.id]" [label]="d.deck.name" />
       <div class="page-title-row">
         <h1 class="title">{{ text.title }}</h1>
       </div>
-      <p class="page-lede lede">{{ d.deck.name }}</p>
     </header>
 
     <div class="layout" [class.layout--desktop]="isDesktop()">
@@ -69,7 +68,7 @@
                 <button
                   matButton
                   type="button"
-                  [attr.aria-label]="text.view + ' ' + text.version(r.n)"
+                  [attr.aria-label]="text.viewLabel(r.n)"
                   [attr.aria-pressed]="isDesktop() ? openRow()?.n === r.n : null"
                   (click)="view(r)"
                 >

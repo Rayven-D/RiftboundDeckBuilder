@@ -5,10 +5,11 @@ import { SignInGate } from './sign-in-gate';
 
 /** SPEC-010 v0.10 SYNC-009 / SYNC-086 panel lines. No panel heading in any state (RJ decision 15). */
 export const GATE_TEXT = {
-  signedOut: 'Sign in or create an account to start keeping track of your collections and decks',
-  sessionLost: "You've been signed out. Sign in again to continue.",
-  firstSync: 'Getting your collection and decks from your account…',
-  firstSyncFailed: "Couldn't get your collection and decks. Check your connection and try again.",
+  // H-1420 S4 / S5 (RJ 2026-12-13): one line for every gated page; short state lines.
+  signedOut: 'Sign in to track your collection and decks.',
+  sessionLost: 'Signed out. Sign in again.',
+  firstSync: 'Loading your account…',
+  firstSyncFailed: "Couldn't load your account. Try again.",
 } as const;
 
 /**

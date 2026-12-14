@@ -30,11 +30,11 @@ export const LOCK_TEXT = {
   lockDeck: 'Lock deck',
   unlockDeck: 'Unlock deck',
   cancel: 'Cancel',
-  /** SPEC-015 COPY-053 (RJ approved, H-725): the Lock in confirmation's body. */
-  confirmBody: 'Its cards and copies stay as they are until you unlock it.',
+  /** SPEC-015 COPY-053: the Lock in confirmation's body (H-1422, Copy Review D16). */
+  confirmBody: 'Cards and copies stay put until you unlock.',
   saveFailed: "Couldn't save the lock. Try again.",
-  /** SHARE-061 banner. */
-  locksUnreadable: 'Locked decks could not be read; counts ignore locks.',
+  /** SHARE-061 banner (H-1422, Copy Review E7). */
+  locksUnreadable: 'Locks unreadable.',
   /** SHARE-094 (a), proposal wording (SPEC-008 Open question 9): the card dialog's per-name control. */
   lockName: 'Lock these copies',
   unlockName: 'Unlock these copies',
@@ -44,15 +44,14 @@ export const LOCK_TEXT = {
 export const lockInTitle = (deckName: string): string => `Lock in '${deckName}'?`;
 /** SHARE-029 (a): "Kennen Tempo is locked in." (no quotes, no Undo); also after the automatic deck lock (SHARE-083). */
 export const lockedInNotice = (deckName: string): string => `${deckName} is locked in.`;
-/** SPEC-015 COPY-053 (RJ approved, H-725): "Kennen Tempo is unlocked. You can change its cards and copies again." */
-export const unlockedNotice = (deckName: string): string =>
-  `${deckName} is unlocked. You can change its cards and copies again.`;
+/** SPEC-015 COPY-053 (H-1422, Copy Review D16): "Kennen Tempo unlocked." */
+export const unlockedNotice = (deckName: string): string => `${deckName} unlocked.`;
 /**
- * H-670 (RJ 2026-11-26, his words with the apostrophe and the house period): the notice when the deck toggle is pressed
- * on a deck that is missing cards: "Can't lock. Missing 3 cards." / "Can't lock. Missing 1 card." (n = the deck's
- * missing copies, the copies its missing list counts).
+ * H-670 / H-1422 (Copy Review DECK-C5, Decks finding 1): the notice when the deck toggle is pressed on a deck that is
+ * missing cards: "Can't lock. Missing 11 copies." / "Can't lock. Missing 1 copy." (n = the deck's missing copies, the
+ * same number as the Missing panel's "11 copies").
  */
-export const cantLockDeckNotice = (n: number): string => `Can't lock. Missing ${n} ${n === 1 ? 'card' : 'cards'}.`;
+export const cantLockDeckNotice = (n: number): string => `Can't lock. Missing ${n} ${n === 1 ? 'copy' : 'copies'}.`;
 /** SHARE-097 (H-675, RJ 2026-11-26): every other blocked reason: "Can't lock. " + that reason's existing sentence + ".". */
 export const cantLockReasonNotice = (reason: string): string => `Can't lock. ${reason}.`;
 /** H-670: the card dialog's "Lock these copies" on a name not fully available: "Can't lock. Missing 1 copy." */
@@ -167,7 +166,7 @@ export async function saveLocks(
  */
 export const LOCK_REMOVAL_TEXT = {
   title: 'Unlock cards in your decks?',
-  intro: 'Some of the cards you are removing are locked in your decks. Going on unlocks them:',
+  intro: 'Removing these unlocks your decks:',
   confirm: 'Unlock and continue',
 } as const;
 

@@ -17,19 +17,20 @@ import type { AutoFillResult, CopyMove, PlaceRef, PlacesInput } from './types';
 import type { RepairInput, RepairOutput } from '../../shared/sync/sync-engine';
 
 /** COPY-094 (*Direction* §8 wording, proposal). */
-export const MIGRATION_NOTICE = 'Your decks now hold their own copies. Cards that didn’t fit stay missing.';
+export const MIGRATION_NOTICE = 'Decks now hold their own copies.';
 export const migrationUnlockedLine = (deckName: string): string =>
   `'${deckName}' is no longer locked: it didn't have all its copies.`;
 /** COPY-065 (RJ approved, H-725). */
-export const REPAIR_NOTICE = 'Some copies were no longer in your collection, so they were taken out of folders and decks.';
+export const REPAIR_NOTICE = 'Some copies were gone and were removed.';
 export const repairUnlockedLine = (deckName: string): string => `'${deckName}' is no longer locked.`;
 /** COPY-023 / COPY-035 (e). */
-export const PARTIAL_UNDO_NOTICE = 'Undid part of the move: some copies had moved again.';
+export const PARTIAL_UNDO_NOTICE = 'Partly undone.';
 /** COPY-026 (RJ approved, H-725): moves and auto-fill while the data can't be read. */
 export const COPIES_UNREADABLE = 'Your folders couldn’t be read, so copies can’t be moved right now.';
-/** COPY-080 notice: "Moved 1 copy into Kennen Tempo from Card Inbox." */
-export const fillMovedNotice = (n: number, deckName: string, places: string): string =>
-  `Moved ${copiesWord(n)} into ${deckName} from ${places}.`;
+/** COPY-080 notice (v0.8, C21): "Moved 1 copy into Kennen Tempo." The places are no longer named. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const fillMovedNotice = (n: number, deckName: string, _places?: string): string =>
+  `Moved ${copiesWord(n)} into ${deckName}.`;
 /** The system folder's name in every notice (COPY-009, RJ H-725). */
 export const CARD_INBOX = 'Card Inbox';
 
@@ -720,7 +721,9 @@ export class Copies {
       await s.folders.save(folders ? { ...folders, updatedAt: now, copiesMigratedAt: now } : m.folders);
       this.app.majorAction(); // SYNC-126 (a) 10
       const names = new Map(decks.map((d) => [d.id, d.name] as const));
-      this.notify([MIGRATION_NOTICE, ...m.unlockedDeckIds.map((id) => migrationUnlockedLine(names.get(id) ?? ''))]);
+      // COPY-094 (v0.8): no notice at all when the account has no decks.
+      if (decks.length > 0)
+        this.notify([MIGRATION_NOTICE, ...m.unlockedDeckIds.map((id) => migrationUnlockedLine(names.get(id) ?? ''))]);
       this.changed.next();
       return;
     }

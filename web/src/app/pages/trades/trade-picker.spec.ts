@@ -72,29 +72,30 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     await close(t);
   });
 
-  it('TRADE-011 / SEARCH-020 / SEARCH-050 / SEARCH-051 Sending filtered to Domain Calm: only Lone Card, still shown with "All 1 are in locked decks." and Add aria-disabled; a "Calm" chip and "Showing 1 of 2 cards"', async () => {
+  it('TRADE-011 / FRND-C10 / SEARCH-020 / SEARCH-050 / SEARCH-051 Sending filtered to Domain Calm: only Lone Card, still shown with "Locked" + the chip only, and Add aria-disabled; a "Calm" chip and "Showing 1 of 2 cards"', async () => {
     const t = await openTrade('/friends/trades/new?with=uB', { catalog: tradeCatalog() });
     await openPicker(t, 0);
     await tick(t, 'domain', 'Calm');
     expect(resultNames()).toEqual(['Lone Card']);
     const lone = results()[0];
-    expect(Array.from(lone.querySelectorAll('.line')).map(txt)).toEqual(['LON-001', '0 of 1 can be sent, 1 in locked decks']);
+    expect(Array.from(lone.querySelectorAll('.line')).map(txt)).toEqual(['LON-001', ', 1 in locked decks']); // the chip alone (its hidden lead ", ")
+    expect(txt(lone.querySelector('.line.counts app-meta-chip'))).toBe(', 1 in locked decks'); // the chip with its hidden lead
     const add = lone.querySelector('.half--add')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
     const why = picker().querySelector(`#${add.getAttribute('aria-describedby')}`)!;
-    expect(txt(why)).toBe('All 1 are in locked decks.');
+    expect(txt(why)).toBe('Locked');
     expect(why.querySelector('app-icon')).not.toBeNull();
     expect(Array.from(picker().querySelectorAll('.chip')).map((c) => txt(c))).toEqual([expect.stringContaining('Calm')]);
     expect(countLine()).toBe('Showing 1 of 2 cards');
     await close(t);
   });
 
-  it('TRADE-012 / SEARCH-027 Receiving filtered to Set "Sample Grounds (SGP)": only Storm Caller, "SGP-007", "Bea can send 1" and the "2 in locked decks" chip', async () => {
+  it('TRADE-012 / FRND-C10 / SEARCH-027 Receiving filtered to Set "Sample Grounds (SGP)": only Storm Caller, "SGP-007", "Can send 1" and the "2 in locked decks" chip', async () => {
     const t = await openTrade('/friends/trades/new?with=uB', { catalog: tradeCatalog() });
     await openPicker(t, 1);
     await tick(t, 'set', 'Sample Grounds (SGP)');
     expect(resultNames()).toEqual(['Storm Caller']);
-    expect(Array.from(results()[0].querySelectorAll('.line')).map(txt)).toEqual(['SGP-007', 'Bea can send 1, 2 in locked decks']);
+    expect(Array.from(results()[0].querySelectorAll('.line')).map(txt)).toEqual(['SGP-007', 'Can send 1, 2 in locked decks']);
     expect(results()[0].querySelector('.half--add')!.getAttribute('aria-disabled')).toBeNull();
     await close(t);
   });
@@ -125,7 +126,7 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     expect(txt(picker().querySelector('.pick-status'))).toBe('Added Ion Arc.');
     expect(picker().querySelector('.pick-status')!.getAttribute('aria-live')).toBe('polite');
     expect(picker().querySelector('.pick-status')!.getAttribute('role')).toBe('status');
-    expect(txt(results()[0].querySelector('.on-trade'))).toBe('On trade: 1');
+    expect(results()[0].querySelector('.on-trade')).toBeNull(); // FRND-C11 (H-1423): the ×1 badge says it
     expect(picker().querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('ion');
     expect(columns(t)[0].querySelectorAll('.line')).toHaveLength(1);
     await close(t);

@@ -38,7 +38,6 @@
         <button
           type="button"
           class="button button--outlined"
-          title="Exports your whole collection."
           (click)="exportCsv()"
         >
           <app-icon name="download" />Export CSV
@@ -51,9 +50,6 @@
     }
   </div>
   @switch (phase()) {
-    @case ('empty') {
-      <p class="page-lede">Every card you own.</p>
-    }
     @case ('ready') {
       @if (place().kind === 'master') {
         <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
@@ -127,7 +123,7 @@
     <ng-container [ngTemplateOutlet]="selectButton" />
   }
   @if (currentFolder(); as f) {
-    <button matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
+    <button #folderMore matIconButton type="button" class="more" [matMenuTriggerFor]="folderMenu" [attr.aria-label]="'Folder actions for ' + f.name">
       <app-icon name="more_vert" />
     </button>
     <mat-menu #folderMenu="matMenu">
@@ -160,11 +156,14 @@
       }
     }
   </p>
+  <!-- UI sweep 2026-12-13 finding 11 (C11): gone while its view is on (the "Excluded from decks" chip takes over). -->
   @if (tagLine(); as line) {
-    <p class="tag-line">
-      <app-icon name="info" /><span>{{ line }}</span>
-      <button matButton type="button" (click)="setExcluded(true)">Show</button>
-    </p>
+    @if (!excludedOnly()) {
+      <p class="tag-line">
+        <app-icon name="info" /><span>{{ line.text }}</span>
+        <button matButton type="button" (click)="setExcluded(true)">{{ line.show }}</button>
+      </p>
+    }
   }
 </ng-template>
 
@@ -185,10 +184,7 @@
 @if (phase() === 'unreadable') {
   <div class="banner banner--danger" role="alert">
     <app-icon name="error" />
-    <p>
-      Your collection couldn't be read. It may have been saved by a newer version of Rift Builder.
-      Nothing was changed or deleted.
-    </p>
+    <p>Your collection couldn't be read. Nothing was changed.</p>
     <button type="button" class="button button--outlined" (click)="reload()">Reload</button>
   </div>
 }
@@ -198,7 +194,7 @@
        empty state instead (load() checks the collection before the catalog). -->
   <div class="banner banner--warning" role="alert">
     <app-icon name="warning" />
-    <p>Card data couldn't load. Your cards are safe. Names and images will show once it loads.</p>
+    <p>Card data couldn't load. Your cards are safe.</p>
     <button type="button" class="button button--outlined" (click)="retryCatalog()">
       Try again
     </button>
@@ -207,7 +203,7 @@
 
 @if (phase() === 'empty') {
   <!-- COLL-094 (g): the empty state's own button replaces the floating button. -->
-  <app-empty-state [heading]="emptyText.heading" [message]="emptyText.message">
+  <app-empty-state [heading]="emptyText.heading">
     @if (!guest()) {
       <!-- COLL-132 (b): the same Add menu, its pills right-aligned above this button. -->
       <button
@@ -231,16 +227,7 @@
       </div>
     }
   </app-empty-state>
-  <ng-container [ngTemplateOutlet]="dataAsOfLine" />
 }
-
-<!-- COLL-124: one muted line at the end of the page (after the last tile, or after the empty state); not a link, no
-     tooltip; left out while loading, after a failed load, for the test catalog, or with no real date. -->
-<ng-template #dataAsOfLine>
-  @if (dataAsOf(); as line) {
-    <p class="data-as-of">{{ line }}</p>
-  }
-</ng-template>
 
 @if (guest()) {
   <!-- SPEC-013 v0.2 TEST-063: guest test data (memory only) has its own banner, with Change set and Remove. -->
@@ -405,7 +392,7 @@
     @if (place().kind !== 'master' && placeTilesAll().length === 0) {
       <!-- COPY-017 / Brief H-707 §11: an empty place. -->
       @if (currentFolder(); as f) {
-        <app-empty-state [heading]="'Nothing in ' + f.name + ' yet'" message="Move copies here from a card's details." />
+        <app-empty-state [heading]="'Nothing in ' + f.name + ' yet'" />
       } @else {
         <app-empty-state [heading]="noCopiesHere" />
       }
@@ -597,7 +584,7 @@
     @if (unresolved().length > 0 && place().kind === 'master') {
       <section class="unresolved" aria-labelledby="unresolved-heading">
         <h2 id="unresolved-heading">Unresolved cards</h2>
-        <p>These cards aren't in the current card data. Import them again to match them.</p>
+        <p>Not in the card data.</p>
         <ul>
           @for (u of unresolved(); track u.cardKey) {
             <li>
@@ -609,7 +596,6 @@
         </ul>
       </section>
     }
-    <ng-container [ngTemplateOutlet]="dataAsOfLine" />
   }
   </div>
   </div>

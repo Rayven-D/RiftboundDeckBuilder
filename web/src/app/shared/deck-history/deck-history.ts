@@ -17,25 +17,29 @@ export { HISTORY_WINDOW, initialHistory } from './history-shape';
 
 export type HistoryZones = Pick<UserDeck, 'legend' | 'champion' | 'main' | 'sideboard' | 'runes' | 'battlefields'>;
 
-/** Strings of DECK-131…135, DECK-137, DECK-144 and OWN-127 / OWN-128. */
+/**
+ * Strings of DECK-131…135, DECK-137, DECK-144 and OWN-127 / OWN-128. H-1422 (RJ 2026-12-13, Copy Review E19, E19b, E20,
+ * Decks finding 7): short actions and notices; the restore confirmation has no body.
+ */
 export const HISTORY_TEXT = {
   title: 'Version history',
   current: 'Current',
-  oldestKept: 'Oldest kept version',
-  restore: 'Restore this version',
-  fork: 'New deck from this version',
+  oldestKept: 'Oldest',
+  restore: 'Restore',
+  fork: 'New deck from this',
   forkLabel: (n: number) => `New deck from version ${n}`,
   view: 'View',
+  /** Finding 7: the View button's name, "View version 3" (as "New deck from version 3"). */
+  viewLabel: (n: number) => `View version ${n}`,
   restoreTitle: (n: number) => `Restore version ${n}?`,
-  restoreBody: "Your deck's cards will match it.",
-  restored: (n: number) => `Restored version ${n}.`,
+  /** E20: the notice after a restore (the version number is in the list right above). */
+  restored: 'Restored.',
   lockedRestore: "Can't restore. This deck is locked.",
-  forked: (n: number) => `New deck created from version ${n}.`,
+  forked: 'Deck created.',
   forkFailed: "Can't create a deck from this version.",
   restoreFailed: "Can't restore this version.",
   changedElsewhere: 'This deck changed in another tab. Try again.',
   more: (n: number) => `and ${n} more`,
-  noLines: 'No card changes recorded.',
   version: (n: number) => `Version ${n}`,
 } as const;
 
@@ -233,7 +237,7 @@ export function versionLabel(meta: DeckVersionMeta, deck: Pick<UserDeck, 'source
           ? `Forked from ${meta.fromName}`
           : 'Forked';
     case 'baseline':
-      return 'Before version history';
+      return null; // H-1422 (Copy Review DECK-C16): version 1 of a deck saved before history has no label
     case 'restore':
       return meta.restoredFrom !== undefined ? `Restored version ${meta.restoredFrom}` : 'Restored';
     default:

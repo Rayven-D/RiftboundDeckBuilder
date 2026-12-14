@@ -59,17 +59,17 @@ const prep = (text: string, data: LegalityData | null = DATA, catalog = COMPLETE
 const review = (p: PreparedDeck, today = NOV_23, s: Partial<DeckReviewState> = {}) => reviewDeck(p, { ...EMPTY_REVIEW_STATE, ...s }, today);
 
 describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)', () => {
-  it('DECK-050 / DECK-051 / AC 1: KENNEN_1 on Nov 23, 2026 is "Not legal in Standard today", with LEGAL-016 messages and each ban "banned since"', () => {
+  it('DECK-050 / DECK-051 / AC 1: KENNEN_1 on Nov 23, 2026 is "Not legal in Standard", with LEGAL-016 messages and each ban "banned since"', () => {
     const r = review(prep(riotText(KENNEN_1)));
     const lg = r.legality!;
     expect(lg.result?.format).toBe('standard');
     expect(lg.result?.region).toBe('global');
     expect(lg.result?.asOf).toBe('2026-11-23');
     expect(lg.verdict).toBe('illegal');
-    expect(lg.label).toBe('Not legal in Standard today');
+    expect(lg.label).toBe('Not legal in Standard');
     expect(lg.failed).toEqual([
-      'Nocturne, Horrifying is banned in Standard as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).',
-      'Rhasa the Sunderer is banned in Standard as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).',
+      'Nocturne, Horrifying is banned.',
+      'Rhasa the Sunderer is banned.',
     ]);
     expect(lg.banned).toEqual([
       { text: 'Nocturne, Horrifying, banned since Nov 23, 2026', zone: 'Main Deck', waveName: 'Radiance ban list update', upcoming: false },
@@ -81,10 +81,10 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
     expect(r.canSave).toBe(true);
   });
 
-  it('DECK-051: a deck legal as of today reads "Legal in Standard as of Nov 8, 2026"', () => {
+  it('DECK-051: a deck legal as of today reads "Legal in Standard"', () => {
     const lg = review(prep(riotText(KENNEN_1)), new Date(2026, 10, 8)).legality!;
     expect(lg.verdict).toBe('legal');
-    expect(lg.label).toBe('Legal in Standard as of Nov 8, 2026');
+    expect(lg.label).toBe('Legal in Standard');
     expect(lg.failed).toEqual([]);
     expect(lg.banned).toEqual([]);
   });
@@ -152,9 +152,15 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
   });
 
   describe('DECK-051 review step display', () => {
+    let fixture: ComponentFixture<DeckReview>;
+    const settleReview = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
     async function render(today: Date): Promise<HTMLElement> {
       TestBed.configureTestingModule({ imports: [DeckReview] });
       const f: ComponentFixture<DeckReview> = TestBed.createComponent(DeckReview);
+      fixture = f;
       f.componentRef.setInput('prepared', prep(riotText(KENNEN_1)));
       f.componentRef.setInput('today', () => today);
       f.detectChanges();
@@ -168,7 +174,18 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
       const block = root.querySelector<HTMLElement>('section.legality-check')!;
       expect(block.getAttribute('aria-labelledby')).toBe('deck-review-legality');
       expect(block.querySelector('h3')?.textContent?.trim()).toBe('Rule check');
-      expect(block.querySelector('.verdict')?.textContent?.trim()).toBe('Not legal in Standard today');
+      expect(block.querySelector('.verdict')?.textContent?.trim()).toBe('Not legal in Standard');
+      // H-1422 EDIT-C7: the details sit behind one closed "Problems" toggle, as in the deck editor.
+      const toggle = block.querySelector<HTMLButtonElement>('button.legality-toggle')!;
+      expect(toggle.textContent?.trim()).toBe('Problems');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('aria-controls')).toBe('deck-review-problems');
+      expect(block.querySelectorAll('h4')).toHaveLength(0);
+      expect(block.querySelector('#deck-review-problems')).toBeNull();
+      toggle.click();
+      await settleReview();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(block.querySelector('#deck-review-problems')).not.toBeNull();
       const subs = [...block.querySelectorAll('h4')].map((h) => h.textContent?.trim());
       expect(subs).toContain('Rules not met');
       expect(subs).toContain('Banned cards');
@@ -189,6 +206,8 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
       await f.whenStable();
       f.detectChanges();
       const root = f.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('button.legality-toggle')!.click();
+      f.detectChanges();
       const line = root.querySelector<HTMLElement>('section.legality-check ul.not-checked li')!;
       expect(line.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/^Missing domain data for \d+ cards? Show cards$/);
       expect(line.textContent).not.toContain(':');
@@ -202,7 +221,9 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
 
     it('DECK-053: an upcoming ban is listed with "will be banned from"', async () => {
       const root = await render(new Date(2026, 10, 15));
-      expect(root.querySelector('.verdict')?.textContent?.trim()).toBe('Legal in Standard as of Nov 15, 2026');
+      expect(root.querySelector('.verdict')?.textContent?.trim()).toBe('Legal in Standard');
+      root.querySelector<HTMLButtonElement>('button.legality-toggle')!.click();
+      await settleReview();
       expect(root.querySelector('ul.banned li.upcoming')?.textContent).toContain('Nocturne, Horrifying, will be banned from Nov 23, 2026');
     });
   });

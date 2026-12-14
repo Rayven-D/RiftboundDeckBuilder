@@ -286,7 +286,7 @@ for (const width of [1440, 390]) {
       }
     }
     await go(page, `/decks/${open.id}/history`);
-    const view = page.getByRole('button', { name: /^View Version/ });
+    const view = page.getByRole('button', { name: /^View version/ }); // H-1422: "View version N"
     if (await visible(view, 10_000)) {
       await view.first().click();
       await page.waitForTimeout(500);
