@@ -14,12 +14,14 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 3. "Alt arts, overneumber and SIG are all only foiled anyway. Any cards with no matches just won't show the price and have (0.00) as the default price. The user can click the price and go directly to tcgplayer. That will be the only way to link to tcgplayer. Cards with no matches won't have a link, but have "No Price Info" in replacement"
 4. "Each copy, if there is a normal price, use that normal price. Always use the current market price, not low or high or med."
 5. "Have the price on)off switch in the account settings for the user. Default is on"
+6. "This will be displayed in card info dialog across the app as a tag/chip style.  Deck detail will also have this in its own tag/chip. That deck cost is the total cost of all the cards needed for it. When a user is scanning, it also shows the price in the pop-up at the bottom when a scan is successful and in the full list of all the scans. Show it as the same tag/chip. The cost will be displayed only as a tag/chip style throughout the whole app. Clicking that tag/chip for single cards will take you to the TCGPlayer page. The deck total doesn't link anywhere"
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
 - Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
 - Each user can turn prices off in account settings; they are **on by default**.
+- Prices appear **only as a chip**: in every card info dialog, as a deck total on Deck detail, and in the scan pop-up and scan list. A single card's chip links to TCGplayer; the deck total links nowhere.
 - Riot stays the only source of card data.
 
 Anything not in RJ's words above is marked *default, proposed*.
@@ -51,7 +53,7 @@ Research: [[TCGplayer Card Prices 2026-12-14]].
 - **D. Cardmarket price guide.** Official EUR prices, for approved apps only.
 
 ## Decision (proposed)
-RJ's words decide the source, the weekly sync, the price chosen, the link, the no-match display and the user switch. Each point below says which parts are RJ's and which are *default, proposed*.
+RJ's words decide the source, the weekly sync, the price chosen, the link, the no-match display, the user switch and where prices appear. Each point below says which parts are RJ's and which are *default, proposed*.
 
 1. **Scope** (*default, proposed*). TCGCSV gives only, per printing: the TCGplayer `productId`, the product link, and the Normal and Foil market prices. Card names, text, rarity and images still come from Riot only, and TCGplayer images are not used.
 2. **Sync.** RJ: "Only sync once a week for now."
@@ -77,8 +79,8 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
      - A matched product with no market price on either sub-type is treated the same way: "No Price Info", 0.00, but the link stays.
      - A total that includes any 0.00 card says how many cards had no price info.
      - None of the 1,399 matched printings lacked a market price on 2026-12-14.
-6. **The link** (RJ). "The user can click the price and go directly to tcgplayer. That will be the only way to link to tcgplayer."
-   - So the price itself is the link, and there is no separate "Buy" or "View on TCGplayer" link anywhere.
+6. **The link** (RJ). "The user can click the price and go directly to tcgplayer. That will be the only way to link to tcgplayer." and "Clicking that tag/chip for single cards will take you to the TCGPlayer page. The deck total doesn't link anywhere".
+   - So a single card's price chip is the link, the deck total chip is not a link, and there is no separate "Buy" or "View on TCGplayer" link anywhere.
    - *Default, proposed:*
      - The link is `https://www.tcgplayer.com/product/<productId>`, opening in a new tab. Checked 2026-12-14 to open the right product.
      - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $1.80 on TCGplayer".
@@ -88,18 +90,30 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
      - The setting is saved in the user's account and synced like other settings.
      - With it off, the app shows no prices, no "No Price Info" and no TCGplayer links.
      - Signed-out visitors have no settings, so they see prices (the default, on).
-8. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
+8. **Where prices appear** (RJ, words 6). "The cost will be displayed only as a tag/chip style throughout the whole app."
+   - **Card info dialog**, everywhere it opens: "This will be displayed in card info dialog across the app as a tag/chip style."
+   - **Deck detail**, as a deck total chip: "Deck detail will also have this in its own tag/chip. That deck cost is the total cost of all the cards needed for it."
+     - *Reading, to confirm:* the deck's whole card list, each card counted as many times as the deck holds it. Owned copies are not subtracted.
+     - No-match cards add 0.00 (decision 5).
+   - **Scanning**, "in the pop-up at the bottom when a scan is successful and in the full list of all the scans. Show it as the same tag/chip."
+   - *Default, proposed:*
+     - The chip shows the printing's price ("$1.80") or "No Price Info" (decision 5).
+     - On a single card it is a link chip (decision 6); the deck total chip is plain.
+     - Nothing else (tiles, lists, Wishlist, Trades, Collection totals) shows prices until RJ adds it.
+     - With the user switch off (decision 7), no chip shows anywhere.
+     - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
+9. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
    - Pages that show prices carry the line "Prices from TCGplayer, updated <date>" and the notice "This product uses TCGplayer data but is not endorsed or certified by TCGplayer." The notice also appears on the About or footer page.
    - No other price source is mixed into these numbers.
-9. **Store and read** (*default, proposed*).
+10. **Store and read** (*default, proposed*).
    - One Firestore document, `prices/tcgplayer`: about 1,400 entries of roughly 30 bytes, far under the 1 MiB limit.
    - Anyone can read it; only the function writes it.
    - The app reads it at most once a day and caches it like the card snapshot. TCGCSV is never called from the browser.
-10. **Site-wide off switch** (*default, proposed*; RJ's switch in 7 is per user). An `enabled` flag in the price document hides prices and links for everyone if TCGplayer objects. The app must work fully with no price document.
-11. **Freshness** (*default, proposed*). Prices are up to 8 days old: weekly sync plus TCGCSV's daily lag, and each price line shows its date. Moving to daily later is a one-line schedule change (TCGCSV allows daily).
+11. **Site-wide off switch** (*default, proposed*; RJ's switch in 7 is per user). An `enabled` flag in the price document hides prices and links for everyone if TCGplayer objects. The app must work fully with no price document.
+12. **Freshness** (*default, proposed*). Prices are up to 8 days old: weekly sync plus TCGCSV's daily lag, and each price line shows its date. Moving to daily later is a one-line schedule change (TCGCSV allows daily).
 
 ## Consequences
-- **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 10.
+- **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 11.
   - Since the price is the only TCGplayer link (decision 6), the site-wide switch also removes the links. Keeping links when prices are off would be a later choice.
   - Optional mitigation: email developers@tcgplayer.com for written approval (RJ's call).
 - **Riot-only rule.** It gains one exception: third-party **prices and product IDs**, never card data. After acceptance, update [[Current State]] Constraints and [[Card Data Model]] CARD-050.
@@ -107,15 +121,10 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
 - **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. The privacy notice needs a line only if affiliate links come.
-- **Follow-up after acceptance.** A spec (prices: data shape, sync, linking, which price, display, no-match, user switch, attribution, site-wide switch), then builder items. Nothing is built before RJ accepts.
+- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] and the card info dialog, [[Your Decks Ownership View]] (Deck detail chip), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
-1. Which feature gets prices first?
-   - Cost of a deck's missing cards (*proposed first*).
-   - Collection value.
-   - Wishlist total.
-   - Trade value.
-   - Each card's details.
+1. Deck total (decision 8): the whole decklist (*reading*), or only the cards the user is still missing?
 2. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
 3. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
 4. Email TCGplayer for written approval, or go ahead without it?
