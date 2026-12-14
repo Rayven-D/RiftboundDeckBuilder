@@ -5,7 +5,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { SEND_LINK_FAILED, SPAM_HINT, SignInDialog } from './sync-dialogs';
+import { SEND_LINK_FAILED, SIGN_IN_INTRO, SPAM_HINT, SignInDialog } from './sync-dialogs';
 import { enabledProviders } from '../../shared/sync/sync-types';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -14,8 +14,9 @@ const button = (root: ParentNode, label: string) => buttons(root).find((b) => te
 const flush = () => new Promise((r) => setTimeout(r));
 /** The adapter's key (firebase-adapters.ts EMAIL_KEY): written only after a send succeeded. */
 const STORED = 'rift.emailForSignIn';
-const SENT = (address: string) => `We sent a sign-in link to ${address}. Open it on this device to finish signing in.`;
-const SENT_NEW = (address: string) => `We sent a new sign-in link to ${address}. Open it on this device to finish signing in.`;
+/** H-1420 S7 / S7b. */
+const SENT = (address: string) => `We sent a link to ${address}. Open it on this device.`;
+const SENT_NEW = (address: string) => `We sent a new link to ${address}.`;
 
 /**
  * Sends the test settles by hand. A success stores the address the way the Firebase adapter does (after the
@@ -91,12 +92,15 @@ describe('Sign-in dialog sent state (SPEC-010 v0.10 SYNC-006, H-140)', () => {
     expect(el.querySelector('input')).toBeNull();
     expect(text(line())).toBe(SENT('rj@example.com'));
     expect(text(line()!.querySelector('strong'))).toBe('rj@example.com');
+    // H-1420 SHELL-C1: the intro is gone once the link is sent; the sent line is the first paragraph.
+    expect(text(el)).not.toContain(SIGN_IN_INTRO);
+    expect(el.querySelector('mat-dialog-content p')).toBe(line());
     expect(line()!.getAttribute('role')).toBe('status');
     expect(line()!.getAttribute('tabindex')).toBe('-1');
     const note = line()!.nextElementSibling!;
     expect(note.classList).toContain('note');
-    expect(text(note)).toBe("Didn't get it? Check your spam folder.");
-    expect(SPAM_HINT).toBe("Didn't get it? Check your spam folder.");
+    expect(text(note)).toBe("Not there? Check spam.");
+    expect(SPAM_HINT).toBe("Not there? Check spam.");
     const actions = el.querySelector('.sent-actions')!;
     expect(note.nextElementSibling).toBe(actions);
     expect(buttons(actions).map(text)).toEqual(['Send again', 'Use a different email']);

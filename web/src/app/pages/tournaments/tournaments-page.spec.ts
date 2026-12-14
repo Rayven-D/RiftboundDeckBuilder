@@ -1,11 +1,11 @@
 /**
- * Tournaments before real data (SPEC-004 CAT-080; H-789, Brief H-786 §3.6): one line and Home's example Top 8 panel in
+ * Tournaments before real data (SPEC-004 CAT-080; H-789, Brief H-786 §3.6; H-1420 H10 / H11 no lede, no line): Home's example Top 8 panel in
  * the shared wrapper, labelled "example", inert, no deck controls, signed in or out.
  */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SignInGate } from '../../core/sync/sign-in-gate';
-import { TOURNAMENTS_EXAMPLE_LINE, TournamentsPage } from './tournaments-page';
+import { TournamentsPage } from './tournaments-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -20,14 +20,15 @@ function render(deckControls: boolean): HTMLElement {
 
 describe('TournamentsPage (CAT-080)', () => {
   for (const signedIn of [false, true]) {
-    it(`CAT-080 ${signedIn ? 'signed in' : 'signed out'}: the line "Winning decks will appear here." then the example Top 8 panel, captioned with the "Example" chip, with its body inert and no tab stop or deck control; no empty-state box`, () => {
+    it(`CAT-080 / H-1420 H10 H11 ${signedIn ? 'signed in' : 'signed out'}: the h1 then the example Top 8 panel (no lede, no "Winning decks will appear here." line), captioned with the "Example" chip, with its body inert and no tab stop or deck control; no empty-state box`, () => {
       const el = render(signedIn);
       expect(text(el.querySelector('h1'))).toBe('Tournaments');
-      expect(TOURNAMENTS_EXAMPLE_LINE).toBe('Winning decks will appear here.');
-      const line = el.querySelector('p.example-line')!;
-      expect(text(line)).toBe(TOURNAMENTS_EXAMPLE_LINE);
+      expect(el.querySelector('.page-lede')).toBeNull();
+      expect(el.querySelector('p.example-line')).toBeNull();
+      expect(text(el)).not.toContain('Winning decks will appear here.');
+      expect(text(el)).not.toContain('Recent events and their Top 8 decks.');
       const figure = el.querySelector('figure.panel')!;
-      expect(line.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(el.querySelector('h1')!.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // CAT-080: the caption's own text is exactly the place and the Example chip (the chip's hidden ", " included).
       expect(text(figure.querySelector('.panel-caption'))).toBe('Rift Builder / Tournaments, Example');
       expect(figure.querySelector('.panel-caption .sr-zero')).toBeNull();
@@ -44,4 +45,14 @@ describe('TournamentsPage (CAT-080)', () => {
       expect(el.querySelector('app-empty-state')).toBeNull();
     });
   }
+
+  it('H-1420 HOME-C4: Top 8 rows name the event without "Example " and carry no per-row "Top 8" chip', () => {
+    const el = render(false);
+    const rows = Array.from(el.querySelectorAll('details.event .event-summary'));
+    expect(rows.map((r) => text(r.querySelector('.event-name')))).toEqual(['Regional Championship', 'Regional Qualifier', 'Store Championship']);
+    for (const r of rows) {
+      expect(r.querySelector('app-meta-chip')).toBeNull();
+      expect(text(r)).not.toContain('Top 8');
+    }
+  });
 });

@@ -43,8 +43,15 @@ export interface SignInDialogData {
  * SYNC-003 (v0.8): no warning about legacy local data; the first sign-in clears it silently (SYNC-048). v0.14
  * (H-176, RJ H-178 decision 7): the last sentence tells a new user that this one Sign in also creates the account.
  */
-export const SIGN_IN_INTRO =
-  "Sign in to import your cards and decks. They're saved to your account, so you'll see them on any device you sign in on. New here? Signing in with your email creates your account.";
+export const SIGN_IN_INTRO = "We'll email you a sign-in link. New here? That creates your account."; // H-1420 S6
+
+/** H-1420 Shell finding 5: Send link with an address that can't be one shows this under the field. */
+export const INVALID_EMAIL = 'Enter a valid email address.';
+
+/** H-1420 Shell finding 5: something@something.something, no spaces. Firebase does the real check. */
+export function looksLikeEmail(address: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+}
 
 /** Per-instance id for the send-failure line (aria-describedby target). */
 let signInDialogSeq = 0;
@@ -55,9 +62,9 @@ let signInDialogSeq = 0;
  */
 export const SEND_LINK_FAILED = "Couldn't send the link. Check the address and your connection, then try again.";
 
-/** SYNC-006 sent state (v0.10, H-140): the sentence after the address, and the spam hint. */
-export const SENT_TAIL = 'Open it on this device to finish signing in.';
-export const SPAM_HINT = "Didn't get it? Check your spam folder.";
+/** SYNC-006 sent state (v0.10, H-140; H-1420 S7): the sentence after the address, and the spam hint. */
+export const SENT_TAIL = 'Open it on this device.';
+export const SPAM_HINT = 'Not there? Check spam.';
 
 /** SYNC-104 (f): the sign-in dialog's age line (no age check, no date-of-birth field). */
 export const AGE_LINE = 'For ages 16 and over.';
@@ -82,7 +89,10 @@ export const AGE_LINE = 'For ages 16 and over.';
   ],
   template: `
     <app-dialog-shell title="Sign in">
-      <p>{{ intro }}</p>
+      @if (!sent()) {
+        <!-- H-1420 SHELL-C1: the intro hides once the link is sent (the sent line is the focus). -->
+        <p>{{ intro }}</p>
+      }
       @if (!data.online) {
         <p class="note" role="status">{{ offline }}</p>
       }
@@ -108,7 +118,8 @@ export const AGE_LINE = 'For ages 16 and over.';
                "new" line after Send again, which keeps focus. -->
           <div class="sent">
             <p #sentLine class="sent-line" role="status" tabindex="-1">
-              We sent a {{ resent() ? 'new ' : '' }}sign-in link to <strong>{{ email() }}</strong>. {{ sentTail }}
+              <!-- H-1420 S7 / S7b: "We sent a link to {email}. Open it on this device." / "We sent a new link to {email}." -->
+              We sent a {{ resent() ? 'new ' : '' }}link to <strong>{{ email() }}</strong>.{{ resent() ? '' : ' ' + sentTail }}
             </p>
             <p class="note">{{ spamHint }}</p>
             <div class="sent-actions">
@@ -136,7 +147,8 @@ export const AGE_LINE = 'For ages 16 and over.';
           </div>
         } @else {
           <!-- novalidate: Send link uses disabledInteractive, so the browser's own validation bubble must not
-               pop on a click or Enter; canSend() and the dialog's own text are the only feedback. -->
+               pop on a click or Enter; the dialog's own text is the only feedback (H-1420 Shell finding 5: an
+               address that can't be one shows "Enter a valid email address." under the field). -->
           <form class="email" novalidate (submit)="send($event)">
             <mat-form-field
               appearance="outline"
@@ -252,7 +264,7 @@ export class SignInDialog {
   protected readonly sentTail = SENT_TAIL;
   protected readonly spamHint = SPAM_HINT;
   protected readonly error = signal<string | null>(null);
-  protected readonly canSend = computed(() => this.data.online && this.email().includes('@') && !this.sending());
+  protected readonly canSend = computed(() => this.data.online && looksLikeEmail(this.email()) && !this.sending());
   private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
   private readonly matInput = viewChild(MatInput);
   private readonly sentLine = viewChild<ElementRef<HTMLElement>>('sentLine');
@@ -274,7 +286,11 @@ export class SignInDialog {
 
   protected async send(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.canSend()) return; // disabledInteractive keeps the button focusable, so guard here too
+    if (!this.data.online || this.sending()) return; // disabledInteractive keeps the button focusable, so guard here too
+    if (!looksLikeEmail(this.email())) {
+      this.showFieldError(INVALID_EMAIL); // H-1420 Shell finding 5
+      return;
+    }
     this.sending.set(true);
     this.setError(null);
     try {
@@ -289,10 +305,7 @@ export class SignInDialog {
       // SYNC-005 v0.10: a failed send is not a failed sign-in. Focus goes to the field, which reads as invalid
       // with the message as its description, so a screen reader announces it once (no role="alert"). After Enter
       // focus is already in the field, so focusing it reads nothing: then it is announced once, politely (H-189).
-      this.setError(SEND_LINK_FAILED);
-      const input = this.emailInput()?.nativeElement;
-      if (input && input.ownerDocument.activeElement === input) void this.announcer.announce(SEND_LINK_FAILED, 'polite');
-      else this.focusEmail();
+      this.showFieldError(SEND_LINK_FAILED);
     } finally {
       if (!this.destroyed) this.sending.set(false);
     }
@@ -335,6 +348,17 @@ export class SignInDialog {
     afterNextRender(() => this.sentLine()?.nativeElement.focus(), { injector: this.injector });
   }
 
+  /**
+   * The field reads as invalid with the message as its description; focus goes to it, so a screen reader announces it
+   * once. When focus is already in the field (Enter), focusing reads nothing, so it is announced politely (H-189).
+   */
+  private showFieldError(message: string): void {
+    this.setError(message);
+    const input = this.emailInput()?.nativeElement;
+    if (input && input.ownerDocument.activeElement === input) void this.announcer.announce(message, 'polite');
+    else this.focusEmail();
+  }
+
   private setError(message: string | null): void {
     this.error.set(message);
     this.matInput()?.updateErrorState(); // no NgControl, so MatInput only re-reads the matcher when asked
@@ -347,7 +371,7 @@ export class SignInDialog {
 }
 
 /** SYNC-006: asked when an email sign-in link is opened on a device with no stored address. */
-export const CONFIRM_EMAIL_TEXT = 'Confirm your email address to finish signing in.';
+export const CONFIRM_EMAIL_TEXT = 'Confirm your email.'; // H-1420 S9
 
 let confirmEmailSeq = 0;
 
@@ -408,8 +432,18 @@ export interface SignOutDialogData {
   syncNow: () => Promise<void>;
 }
 
-export const SIGN_OUT_TEXT =
-  'Your collection and decks stay in your account and are removed from this device. Sign in again to get them back.';
+export const SIGN_OUT_TEXT = 'Your data stays in your account. Sign in to get it back.'; // H-1420 S10
+
+/** H-1420 S12: the Delete dialog's consequence line (type-to-confirm state only). */
+export const DELETE_ACCOUNT_TEXT = "Deletes your account and all its data on every device. This can't be undone.";
+
+/** H-1420 SHELL-C5: the Delete dialog's only line in the sign-in-first state. */
+export const DELETE_SIGN_IN_FIRST_TEXT = 'For your safety, sign out and sign in again, then delete within 5 minutes.';
+
+/** H-1420 Shell finding 2: the typed word is accepted in any case, after trim ("Delete", "DELETE", " delete "). */
+export function isDeleteConfirmed(typed: string): boolean {
+  return typed.trim().toLowerCase() === 'delete';
+}
 
 /**
  * SYNC-090 (v0.8): one choice, Sign out, which clears this device (SYNC-091); no Keep a copy. With unsynced
@@ -527,7 +561,7 @@ export type DeleteAccountDialogResult = true | 'sign-out';
 let deleteDialogSeq = 0;
 
 /**
- * SYNC-095: type `delete` to enable Delete account; no keep-a-copy option (RJ decision 7). Sign-in-first state
+ * SYNC-095: type `delete` (any case, H-1420) to enable Delete account; no keep-a-copy option (RJ decision 7). Sign-in-first state
  * (v0.10, H-143, brain/04-UI/Brief H-143 H-122.md decisions 1-6): the SYNC-096 step 1 sentence as plain body
  * text, no field, no Delete account, and Cancel + Sign out (filled, not danger). Without data it is the
  * type-to-confirm state.
@@ -537,17 +571,24 @@ let deleteDialogSeq = 0;
   imports: [DialogShell, MatDialogClose, MatButton, MatFormField, MatLabel, MatInput],
   template: `
     <app-dialog-shell title="Delete your Rift Builder account?">
-      <p>
-        This deletes your account and the collection, folders, tags, decks, locks, wishlist and friends saved in it,
-        including the copy on this device and on every other device that syncs it. This can't be undone.
-      </p>
       @if (signInFirst) {
-        <!-- Plain body text, no role or live region: it is there from the start (Brief decisions 3-4). -->
-        <p [id]="stepId">{{ reauthNeeded }}</p>
+        <!-- Plain body text, no role or live region: it is there from the start (Brief decisions 3-4). H-1420
+             SHELL-C5: the only line in this state (no Delete button, so no consequence line). -->
+        <p [id]="stepId">{{ signInFirstText }}</p>
       } @else {
+        <p>{{ deleteText }}</p>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Type delete to confirm</mat-label>
-          <input matInput autocomplete="off" [value]="typed()" (input)="onType($event)" />
+          <!-- H-1420 Shell finding 2: no phone capital or autocorrect; the word is accepted in any case. -->
+          <input
+            matInput
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            [value]="typed()"
+            (input)="onType($event)"
+          />
         </mat-form-field>
       }
       <ng-container dialogActions>
@@ -557,7 +598,7 @@ let deleteDialogSeq = 0;
             Sign out
           </button>
         } @else {
-          <button matButton="filled" type="button" class="danger" [disabled]="typed() !== 'delete'" (click)="confirm()">
+          <button matButton="filled" type="button" class="danger" [disabled]="!confirmed()" (click)="confirm()">
             Delete account
           </button>
         }
@@ -569,16 +610,17 @@ export class DeleteAccountDialog {
   private readonly ref = inject(MatDialogRef<DeleteAccountDialog, DeleteAccountDialogResult>);
   private readonly data = inject<DeleteAccountDialogData | null>(MAT_DIALOG_DATA, { optional: true });
   protected readonly signInFirst = this.data?.signInFirst === true;
-  /** SYNC-095 reuses the SYNC-096 step 1 text, so there is one string. */
-  protected readonly reauthNeeded = MESSAGES.reauthNeeded;
+  protected readonly signInFirstText = DELETE_SIGN_IN_FIRST_TEXT;
+  protected readonly deleteText = DELETE_ACCOUNT_TEXT;
   protected readonly stepId = `delete-step1-${++deleteDialogSeq}`;
   protected readonly typed = signal('');
+  protected readonly confirmed = computed(() => isDeleteConfirmed(this.typed()));
 
   protected onType(e: Event): void {
-    this.typed.set((e.target as HTMLInputElement).value.trim());
+    this.typed.set((e.target as HTMLInputElement).value);
   }
 
   protected confirm(): void {
-    if (this.typed() === 'delete') this.ref.close(true);
+    if (this.confirmed()) this.ref.close(true);
   }
 }

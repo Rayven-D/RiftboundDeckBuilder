@@ -21,8 +21,8 @@ export {
 export const USERNAME_TEXT = {
   empty: 'Enter a username.',
   tooLong: 'Use 20 characters or fewer.',
-  notAllowed: "Use letters, numbers, spaces and . _ - ' only. No emoji.",
-  saveFailed: "Couldn't save your username. Check your connection and try again.",
+  notAllowed: "Letters, numbers, spaces and . _ - ' only.", // H-1420 S14
+  saveFailed: "Couldn't save. Try again.", // H-1420 S14
   /** SYNC-168 (f): the inline error when `claimUsername` answers `name-taken`. */
   taken: 'That username is taken. Try another.',
   saved: 'Username saved.',

@@ -5,6 +5,8 @@ date: 2026-11-24
 ---
 # Design Direction
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the sidebar has no "Workspace" eyebrow; Tournaments shows no "Winning decks will appear here." line; Home's How it works tiles have no subtitles.
+
 Owner: **builder** with RJ; `ui-engineer` advises (briefs, critiques, proposals). **Since 2026-12-04: the workspace redesign (Redesign B, next section) on top of Direction A.** Status before that: **decided 2026-11-23: direction A (Table Tool)**; accent is **teal `#14B8A6`** since 2026-11-24 (was blue `#378ADD`, see "Fluid pass and teal accent"), with the changes listed under "Decision" below.
 
 Hard limits for every direction ([[Riot Developer Rules]], [[Product Vision]]): our own visual
@@ -97,7 +99,7 @@ H-085 (filed as H-065 at first; that ID is a different item on `dev`), branch `l
 - **In deck badge (DECK-146):** an accent pill (`--color-accent`, label `--color-accent-contrast`) with a 14 px check and "In deck", bottom-left of the art, a badge and not a ribbon, apart from `×n` (which counts the copies in the draft, DECK-125). Result art is always full colour.
 - **Add deck (OWN-157):** above 40rem one filled **Add deck** button (add icon, 18 px chevron) in the title row opens a menu: New deck (edit icon), Import deck (upload icon). On phones the page FAB **Add deck** opens the "Add deck" sheet: two 56 px rows, icon, label and a muted hint ("Build it card by card", "Paste or upload a deck list").
 - **Collection phone header (COLL-121):** the location switcher is the heading row (place icon, name in Archivo 800 *(700 since the Workspace redesign, 2026-12-04)* at 20 px, chevron; "Location: <place>"), Export CSV at the right; the count line 2 px under it; the search row is pinned under the site header with an always-on 1 px edge. The `h1` stays, visually hidden.
-- **Example panels:** Home's band 7 and Tournaments (CAT-080, with "Winning decks will appear here.") use one wrapper, `figure[app-top-eight-example]`: caption "Rift Builder / Tournaments · example", a visually hidden sentence, an inert body.
+- **Example panels:** Home's band 7 and Tournaments (CAT-080; no line above it since H-1420) use one wrapper, `figure[app-top-eight-example]`: caption "Rift Builder / Tournaments · example", a visually hidden sentence, an inert body.
 - **Phone account tab (SYNC-150 v0.25):** a 28 px avatar in the icon slot and the username as the tab label (same label style as the other tabs, ellipsis in its column); "Account" with the person icon when there is no username.
 
 **Home:**

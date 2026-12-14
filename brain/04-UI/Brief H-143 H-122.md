@@ -8,6 +8,8 @@ date: 2026-11-24
 
 # Brief H-143 / H-122: say "sign in again first" before the user types `delete`, and keep the sign-out dialog explaining itself while it syncs
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the sign-out line is "Your data stays in your account. Sign in to get it back."; the Delete dialog line is "Deletes your account and all its data on every device. This can't be undone." (type-to-confirm state only); the sign-in-first state shows only "For your safety, sign out and sign in again, then delete within 5 minutes."; the typed word is accepted in any case after trim, and the field has autocapitalize, autocorrect and spellcheck off.
+
 **Problem.** The delete dialog (`DeleteAccountDialog`, `web/src/app/core/sync/sync-dialogs.ts`) always asks for
 `delete`, and only after confirming says a fresh sign-in is needed, in an 8 s snack bar (#10). The sign-out dialog
 (`SignOutDialog`) swaps the explanation out for the warning, and Sync now gives no sign it's running (#19).

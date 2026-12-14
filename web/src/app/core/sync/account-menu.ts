@@ -65,7 +65,7 @@ let accountMenuSeq = 0;
  *
  * Signed out (or a lost session): the outlined Sign in button. Signed in: one ghost button with the initial, the
  * username (or "Account" with a person icon) and a chevron, named "Account: {username}". The menu, top to bottom:
- * the username, "Signed in as {email}" (H-141), the status (SYNC-084) / divider / Sync now, or during an unfinished
+ * the username, the email address (H-141; H-1420 SHELL-C2 no "Signed in as"), the status (SYNC-084) / divider / Sync now, or during an unfinished
  * deletion Try deleting again and Cancel deletion (SYNC-096) / divider / Account Information, Privacy notice
  * (SYNC-104 d, H-180), What's new (SPEC-012 LOG-011) / divider / Sign out. No Theme group (v0.17.0: the theme is
  * the header toggle, SYNC-158). Exactly 3 dividers (H-110). Delete account and data lives in the Account
@@ -185,7 +185,8 @@ let accountMenuSeq = 0;
           <p class="menu-text username" [id]="usernameId">{{ name }}</p>
         }
         @if (sync.currentEmail(); as email) {
-          <p class="menu-text identity" [id]="identityId">Signed in as <span class="address">{{ email }}</span></p>
+          <!-- H-1420 SHELL-C2: just the address (the username line above already reads as the account). -->
+          <p class="menu-text identity" [id]="identityId"><span class="address">{{ email }}</span></p>
         }
         <p class="menu-text" [class.error]="sync.status().kind === 'error'" [id]="statusId" role="status" aria-live="polite">
           @if (sync.status().kind === 'error') {
@@ -198,9 +199,8 @@ let accountMenuSeq = 0;
             >@if (sp.sub) {@if (lowerFirst(sp.sub) === sp.sub) {<span class="status-sub">{{ sp.sub }}</span>} @else {<span class="status-sub" aria-hidden="true">{{ sp.sub }}</span><span class="visually-hidden">{{ lowerFirst(sp.sub) }}</span>}}</span
           >
         </p>
-        @if (!sync.online()) {
-          <p class="menu-text">{{ offline }}</p>
-        }
+        <!-- H-1420 S15 / SHELL-C3: offline, the status itself is the one line "Offline. Changes are saved on this
+             device." (no separate "You're offline."). -->
         <mat-divider />
         <!-- H-832 (SPEC-018 FRND-002 (b), SYNC-151 v0.27): phones only, Friends in a group of its own (4 dividers);
              rendered only while the shell's 40rem query matches (and display: none from 40.0625rem as a backstop), so
@@ -222,7 +222,7 @@ let accountMenuSeq = 0;
             <button mat-menu-item type="button" [disabled]="busy()" (click)="cancelDeletion()">Cancel deletion</button>
           }
         } @else {
-          <button mat-menu-item type="button" [disabled]="!sync.online()" (click)="sync.syncNow()">Sync now</button>
+          <button mat-menu-item type="button" [disabled]="!sync.online()" (click)="sync.syncNowFromMenu()">Sync now</button>
         }
         <mat-divider />
         <!-- SYNC-151 (5): enabled offline (it needs no network). -->
@@ -410,7 +410,6 @@ export class AccountMenu {
   /** The SYNC-096 "Some data couldn't be deleted." notice while it may be on screen (H-133). */
   private deleteFailedNotice: MatSnackBarRef<unknown> | null = null;
   private readonly injector = inject(Injector);
-  protected readonly offline = MESSAGES.offline;
   /** A deletion or Cancel deletion is running (SYNC-096): its menu actions are disabled meanwhile. */
   protected readonly busy = signal(false);
   private readonly seq = ++accountMenuSeq;

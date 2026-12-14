@@ -60,11 +60,11 @@ export const USERNAME_DIALOG_TEXT = {
   releasedTitle: 'Choose a new username',
   changeTitle: 'Change username',
   addTitle: 'Add username',
-  chooseLine: 'Friends find you by this name, and it must be unique. You can change it any time in Account Information.',
-  changeLine: 'Your friends see this name.',
+  // H-1420 S13: shorter lines; Change and Add have no line (Account Information under it already says "Your friends
+  // see this name.").
+  chooseLine: 'Friends find you by this name. It must be unique.',
   /** SYNC-170 (g). */
-  releasedLine: (old: string) =>
-    `Your username “${old}” is no longer available. Usernames are now unique. Choose a new one so friends can find you.`,
+  releasedLine: (old: string) => `Your username “${old}” is no longer available. Choose a new one.`,
 } as const;
 
 let usernameDialogSeq = 0;
@@ -88,7 +88,9 @@ let usernameDialogSeq = 0;
   ],
   template: `
     <app-dialog-shell [title]="title" [form]="true" (submitted)="submit()">
-        <p>{{ line }}</p>
+        @if (line) {
+          <p>{{ line }}</p>
+        }
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
           <mat-label>Username</mat-label>
           <input
@@ -183,12 +185,12 @@ export class UsernameDialog {
         : this.data.mode === 'add'
           ? USERNAME_DIALOG_TEXT.addTitle
           : USERNAME_DIALOG_TEXT.changeTitle;
-  protected readonly line =
+  protected readonly line: string | null =
     this.data.mode === 'choose'
       ? USERNAME_DIALOG_TEXT.chooseLine
       : this.data.mode === 'released'
         ? USERNAME_DIALOG_TEXT.releasedLine(this.data.released ?? '')
-        : USERNAME_DIALOG_TEXT.changeLine;
+        : null;
 
   protected readonly value = signal(this.data.mode === 'change' ? (this.data.current ?? '') : '');
   protected readonly error = signal<string | null>(null);
@@ -283,7 +285,6 @@ export const ACCOUNT_INFO_TEXT = {
   noUsername: 'No username yet.',
   /** v0.27 (SYNC-152, SYNC-169 (c)): replaces "Shown at the top right. Only you can see it." */
   usernameHint: 'Your friends see this name.',
-  deleteLine: "Deletes your account and everything saved in it, on every device. This can't be undone.",
 } as const;
 
 let accountInfoSeq = 0;
@@ -331,12 +332,12 @@ let accountInfoSeq = 0;
           aria-haspopup="dialog"
           [disabled]="!data.online()"
           disabledInteractive
-          [attr.aria-describedby]="data.online() ? deleteLineId : deleteLineId + ' ' + offlineId"
+          [attr.aria-describedby]="data.online() ? null : offlineId"
           (click)="remove($event)"
         >
           Delete account and data
         </button>
-        <p class="hint" [id]="deleteLineId">{{ text.deleteLine }}</p>
+        <!-- H-1420 S11: no delete line here (the Delete dialog on top says it). -->
         @if (!data.online()) {
           <p class="hint" role="status" [id]="offlineId">{{ offline }}</p>
         }
@@ -371,7 +372,6 @@ export class AccountInfoDialog {
   protected readonly offline = MESSAGES.offline;
   private readonly seq = ++accountInfoSeq;
   protected readonly usernameHeadingId = `account-info-username-${this.seq}`;
-  protected readonly deleteLineId = `account-info-delete-${this.seq}`;
   protected readonly offlineId = `account-info-offline-${this.seq}`;
 
   protected edit(e: Event): void {

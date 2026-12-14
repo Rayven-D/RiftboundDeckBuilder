@@ -136,7 +136,7 @@ describe('H-125 focus returns to the Sign in trigger (SPEC-010 SYNC-006)', () =>
     const resend = button(pane()!, 'Send again')!;
     resend.focus();
     resend.click();
-    await vi.waitFor(() => expect(text(pane()!.querySelector('.sent-line'))).toContain('a new sign-in link'), { timeout: 2000 });
+    await vi.waitFor(() => expect(text(pane()!.querySelector('.sent-line'))).toContain('a new link'), { timeout: 2000 });
     escape();
     await closed();
     expect(document.activeElement).toBe(trigger);
@@ -216,14 +216,14 @@ describe('H-108 another device: ConfirmEmailDialog (SPEC-010 SYNC-006, SYNC-005,
 
   const confirm = () => document.querySelector<HTMLElement>('app-confirm-email-dialog');
 
-  it('AC 39 / H-108 with no stored address the dialog asks "Confirm your email address to finish signing in." with focus in the Email address field', async () => {
+  it('AC 39 / H-108 / H-1420 S9 with no stored address the dialog asks "Confirm your email." with focus in the Email address field', async () => {
     openLink();
     const input = await openField();
     const dlg = confirm()!;
     expect(dlg).not.toBeNull();
     expect(text(dlg.querySelector('h2'))).toBe('Finish signing in');
     expect(text(dlg.querySelector('mat-dialog-content p'))).toBe(CONFIRM_EMAIL_TEXT);
-    expect(CONFIRM_EMAIL_TEXT).toBe('Confirm your email address to finish signing in.');
+    expect(CONFIRM_EMAIL_TEXT).toBe('Confirm your email.');
     expect(text(dlg.querySelector('mat-label'))).toBe('Email address');
     expect(input.type).toBe('email');
     expect(input.getAttribute('autocomplete')).toBe('email');

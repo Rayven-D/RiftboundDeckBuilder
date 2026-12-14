@@ -23,19 +23,26 @@ const AC4 = [
 ];
 
 describe('SPEC-012 ChangelogPage', () => {
-  it('LOG-002 / LOG-023 one h1 "What\'s new" and the intro line', async () => {
+  it('LOG-002 / LOG-023 / H-1420 H12 one h1 "What\'s new" and no lede under it', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('h1')).map(text)).toEqual(["What's new"]);
-    expect(text(el.querySelector('.page-lede'))).toBe("What's changed in Rift Builder, newest first.");
+    expect(el.querySelector('.page-lede')).toBeNull();
+    expect(text(el)).not.toContain("What's changed in Rift Builder");
   });
 
-  it('LOG-020 / LOG-021 / LOG-070 / AC 4 entries in file order: h2 title, version, <time> date, bullets as a nested <ul>', async () => {
+  it('H-1420 H13 the meta line is the date only: no version number, no word "Version", no "·"', async () => {
+    const el = await render(AC4);
+    const metas = Array.from(el.querySelectorAll('ol.entries > li .meta'));
+    expect(metas.map(text)).toEqual(['December 4, 2026', 'November 28, 2026', 'Coming soon']);
+    expect(text(el)).not.toMatch(/Version|0\.0\.\d|·/);
+  });
+
+  it('LOG-020 / LOG-021 / LOG-070 / AC 4 entries in file order: h2 title, <time> date (H-1420 H13: no version), bullets as a nested <ul>', async () => {
     const el = await render(AC4);
     const items = Array.from(el.querySelectorAll('ol.entries > li'));
     expect(items).toHaveLength(3);
     const first = items[0];
     expect(text(first.querySelector('h2'))).toBe('Faster Collection');
-    expect(text(first.querySelector('.meta'))).toContain('Version 0.0.3');
     const time = first.querySelector('time')!;
     expect(time.getAttribute('datetime')).toBe('2026-12-04');
     expect(text(time)).toBe('December 4, 2026');
@@ -88,28 +95,23 @@ describe('SPEC-012 ChangelogPage', () => {
     const all = el.querySelectorAll('ol.entries > li');
     expect(all).toHaveLength(5);
     expect(text(all[0].querySelector('h2'))).toBe('Scan your cards');
-    expect(text(all[0].querySelector('.meta'))).toContain('Version 0.0.5');
     expect(text(all[0].querySelector('.meta'))).not.toContain('Coming soon');
     expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-13');
     expect(all[0].querySelectorAll('ul > li')).toHaveLength(5);
     expect(text(all[1].querySelector('h2'))).toBe('Friends, trades and real cards');
-    expect(text(all[1].querySelector('.meta'))).toContain('Version 0.0.4');
     expect(text(all[1].querySelector('.meta'))).not.toContain('Coming soon');
     expect(all[1].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-10');
     expect(all[1].querySelectorAll('ul > li')).toHaveLength(5);
     expect(text(all[2].querySelector('h2'))).toBe('Build and edit your decks');
-    expect(text(all[2].querySelector('.meta'))).toContain('Version 0.0.3');
     expect(text(all[2].querySelector('.meta'))).not.toContain('Coming soon');
     expect(all[2].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-01');
     const items = [all[3], all[4]];
     expect(text(items[0].querySelector('h2'))).toBe('Decks are here');
-    expect(text(items[0].querySelector('.meta'))).toContain('Version 0.0.2');
     expect(items[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-11-26');
     expect(text(items[0].querySelector('time'))).toBe('November 26, 2026');
     expect(items[0].querySelectorAll('ul > li')).toHaveLength(5);
     expect(text(items[1].querySelector('h2'))).toBe('Accounts are here');
     const meta = items[1].querySelector('.meta');
-    expect(text(meta)).toContain('Version 0.0.1');
     expect(text(meta)).not.toContain('Coming soon');
     const time = items[1].querySelector('time')!;
     expect(time.getAttribute('datetime')).toBe('2026-11-25');
@@ -122,7 +124,6 @@ describe('SPEC-012 ChangelogPage', () => {
     const items = el.querySelectorAll('ol.entries > li');
     expect(items).toHaveLength(1);
     expect(text(items[0].querySelector('h2'))).toBe('Accounts are here');
-    expect(text(items[0].querySelector('.meta'))).toContain('Version 0.0.1');
     expect(text(items[0].querySelector('.meta'))).toContain('Coming soon');
     expect(items[0].querySelector('time')).toBeNull();
   });

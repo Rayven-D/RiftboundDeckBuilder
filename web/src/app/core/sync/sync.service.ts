@@ -7,7 +7,10 @@ import { environment } from '../../../environments/environment';
 import { NoticeKind, noticeOptions } from '../../shared/sync/notice';
 import { returnTarget, safeReturnPath } from '../../shared/sync/return-path';
 import { DeleteAccountResult, SyncEngine } from '../../shared/sync/sync-engine';
-import { statusParts, statusText } from '../../shared/sync/status-text';
+import { statusParts, statusText, withConnection } from '../../shared/sync/status-text';
+
+/** H-1420 Shell finding 4: the notice after a manual Sync now that completed. */
+export const SYNCED_NOTICE = 'Synced.';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import type { FriendsRemote } from '../../shared/friends/friends';
@@ -101,17 +104,15 @@ export class SyncService {
   });
   readonly signedIn = computed(() => this.status().kind !== 'signed-out' || this.hasSession());
   /** SYNC-084; while the session restore at start-up runs, the menu reads "Syncing…". */
-  readonly statusLine = computed(() =>
-    this.status().kind === 'signed-out' && this.hasSession()
-      ? statusText({ kind: 'syncing', pendingCount: 0 })
-      : statusText(this.status()),
-  );
+  readonly statusLine = computed(() => statusText(this.shownStatus()));
   /** SYNC-084 v0.36 (H-1212): the same status as parts, for the menu (first line, muted second line, pending chip). */
-  readonly statusParts = computed(() =>
-    this.status().kind === 'signed-out' && this.hasSession()
-      ? statusParts({ kind: 'syncing', pendingCount: 0 })
-      : statusParts(this.status()),
-  );
+  readonly statusParts = computed(() => statusParts(this.shownStatus()));
+  /** H-1420 Shell finding 1: offline, the status never reads "Synced" or "Syncing…" (SYNC-084, SYNC-151 (3)). */
+  private readonly shownStatus = computed<SyncStatus>(() => {
+    const s = this.status();
+    const restoring = s.kind === 'signed-out' && this.hasSession();
+    return withConnection(restoring ? { kind: 'syncing', pendingCount: 0 } : s, this.online());
+  });
   /** SYNC-150 / SYNC-156: the username from the sync log (`null` = none). Read synchronously at the first frame. */
   readonly username = signal<string | null>(this.app.account.log.peek()?.username ?? null);
   /** SYNC-154: the first sync of this device completed, so a username can be saved. */
@@ -275,6 +276,16 @@ export class SyncService {
 
   syncNow(): Promise<void> {
     return this.engine.syncNow();
+  }
+
+  /**
+   * H-1420 Shell finding 4: the account menu's Sync now. When the sync ends with everything synced, a short success
+   * notice "Synced." confirms it; a failure keeps the engine's own error notice (no second notice).
+   */
+  async syncNowFromMenu(): Promise<void> {
+    await this.engine.syncNow();
+    const s = this.status();
+    if (s.kind === 'synced' && s.pendingCount === 0 && this.online()) this.notify(SYNCED_NOTICE, 'success');
   }
 
   /** SYNC-090 / SYNC-091: signs out and clears this device; refused offline (SYNC-081). */

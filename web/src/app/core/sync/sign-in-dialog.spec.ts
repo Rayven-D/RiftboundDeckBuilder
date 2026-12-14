@@ -8,7 +8,7 @@ import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AccountMenu } from './account-menu';
-import { SEND_LINK_FAILED, SIGN_IN_INTRO, SignInDialog } from './sync-dialogs';
+import { INVALID_EMAIL, SEND_LINK_FAILED, SIGN_IN_INTRO, SignInDialog, looksLikeEmail } from './sync-dialogs';
 import { SYNC_ADAPTERS, SyncService } from './sync.service';
 import { environment } from '../../../environments/environment';
 import { MESSAGES } from '../../shared/sync/sync-engine';
@@ -154,7 +154,37 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
       form.requestSubmit();
       await fixture.whenStable();
       expect(sends).toBe(0);
+      // H-1420 Shell finding 5: no native bubble, but the dialog's own inline error says what's wrong.
+      expect(text(el.querySelector('.error')!)).toBe(INVALID_EMAIL);
+    });
+
+    it('H-1420 Shell finding 5: Send link with "notanemail" shows "Enter a valid email address." under the field, marks it invalid, describes it and announces it; nothing is sent; the first edit clears it', async () => {
+      let sends = 0;
+      const { fixture, el, input, type, submit } = await dialog(['email-link'], async () => {
+        sends++;
+      });
+      expect(INVALID_EMAIL).toBe('Enter a valid email address.');
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      await type('notanemail');
+      input()!.focus(); // Enter in the field: focus is already there, so the message is announced politely
+      await submit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(sends).toBe(0);
+      const err = el.querySelector('.error')!;
+      expect(text(err)).toBe('Enter a valid email address.');
+      expect(input()!.getAttribute('aria-invalid')).toBe('true');
+      expect(input()!.getAttribute('aria-describedby')).toBe(err.id);
+      expect(announce).toHaveBeenCalledWith('Enter a valid email address.', 'polite');
+      for (const bad of ['a@b', 'a b@c.d', '@c.d', '']) {
+        expect(looksLikeEmail(bad), bad).toBe(false);
+      }
+      expect(looksLikeEmail('rj@example.com')).toBe(true);
+      await type('rj@example.com');
       expect(el.querySelector('.error')).toBeNull();
+      await submit();
+      await flush();
+      expect(sends).toBe(1);
     });
 
     it('H-106 each dialog gets its own send-failure id', async () => {
@@ -323,9 +353,7 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
       await flush();
       await fixture.whenStable();
       expect(text(el)).not.toContain(SEND_LINK_FAILED);
-      expect(text(el.querySelector('.sent-line')!)).toBe(
-        'We sent a sign-in link to rj@example.com. Open it on this device to finish signing in.',
-      ); // the AC 51 sent state
+      expect(text(el.querySelector('.sent-line')!)).toBe('We sent a link to rj@example.com. Open it on this device.'); // the AC 51 sent state (H-1420 S7)
     });
   });
 });

@@ -27,9 +27,12 @@ export const EXAMPLE_DECK_TILE: DeckTileSummary = {
   sourceDates: null,
   legalityVerdict: 'legal',
   legalityLabel: 'Legal in Standard as of Dec 1, 2026',
-  legalityShown: true,
+  // H-1420 HOME-C2: the example tile shows no legality line.
+  legalityShown: false,
   ownershipLine: '55 of 66 copies available',
-  ownershipFilter: 'partial',
+  // H-1420 HOME-C3: no "Partly available" chip (the copies line and 83% say it); 'unavailable' renders no chip
+  // (OWN-102) and changes nothing else on the tile.
+  ownershipFilter: 'unavailable',
   lockBadge: null,
   updatedAt: '2026-11-30T18:40:00',
   legend: { name: 'Storm Caller', imageUrl: sampleCardArt('#2f8f6b', 1) },
