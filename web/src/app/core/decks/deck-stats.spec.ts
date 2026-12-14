@@ -1,4 +1,4 @@
-import { barHeading, computeDeckStats, deckDomainsLine, roundHalfUp1, segmentLine, statsSummary, STATS_TEXT, type DeckStats } from './deck-stats';
+import { barHeading, computeDeckStats, deckDomainsLine, roundHalfUp1, segmentLine, statsHaveNoData, statsShowable, statsSummary, STATS_TEXT, type DeckStats } from './deck-stats';
 import { statsCard, statsFixtureCatalog, statsFixtureDeck } from './deck-stats-fixtures';
 import type { DeckCard } from './types';
 
@@ -74,14 +74,15 @@ describe('SPEC-005 OWN-133 tooltip text (AC 55)', () => {
     const s = stats();
     expect(barHeading(bar(s, '5'))).toBe('Energy 5: 0 cards');
     expect(barHeading(bar(s, '8+'))).toBe('Energy 8+: 1 card');
-    expect(segmentLine(bar(s, '8+').segments[0], 1)).toBe("Chaos: 1 of 1 (100%), outside this deck's domains");
+    expect(segmentLine(bar(s, '8+').segments[0], 1)).toBe('Chaos: 1 of 1 (100%), off-domain'); // H-1422 E16
   });
 });
 
 describe('SPEC-005 OWN-134 average might (AC 56)', () => {
   it('OWN-134 AC 54 deck: 28 / 13 = 2.15… → 2.2 (no might counts as 0, still in N)', () => {
     expect(stats().averageMight).toBe(2.2);
-    expect(STATS_TEXT.mightNote(13)).toBe('Over 13 cards. Cards with no might count as 0.');
+    expect(STATS_TEXT.mightNote(13)).toBe('Over 13 cards.'); // H-1422 E15
+    expect(STATS_TEXT.mightNote(1)).toBe('Over 1 card.');
   });
 
   const mk = (mights: (number | null)[]) => {
@@ -143,8 +144,10 @@ describe('SPEC-005 OWN-137 states and OWN-138 one computation (AC 58)', () => {
     const s = computeDeckStats({ ...deck, main: [...deck.main, missing] }, cat.cards);
     expect(s.notInCatalog).toBe(3);
     expect(s.counted).toBe(13);
-    expect(STATS_TEXT.notInCatalog(3)).toBe("3 cards aren't in the card data and aren't counted.");
-    expect(STATS_TEXT.notInCatalog(1)).toBe("1 card isn't in the card data and isn't counted.");
+    expect(STATS_TEXT.notInCatalog(3)).toBe('3 cards not counted.'); // H-1422 E15
+    expect(STATS_TEXT.notInCatalog(1)).toBe('1 card not counted.');
+    expect(STATS_TEXT.noEnergy(2)).toBe('2 cards have no energy.');
+    expect(STATS_TEXT.noEnergy(1)).toBe('1 card has no energy.');
   });
 
   it('OWN-139 the live payload (no energy, might or domains): all no energy, no might, one Unknown domain row', () => {
@@ -154,12 +157,19 @@ describe('SPEC-005 OWN-137 states and OWN-138 one computation (AC 58)', () => {
     expect(s.averageMight).toBeNull();
     expect(s.deckDomains).toBeNull();
     expect(s.distribution.map((x) => x.label)).toEqual(['Unknown domain']);
+    // H-1422 E15 / DECK-C13: no stat can show, so the section is one line and the compact card hides.
+    expect(statsHaveNoData(s)).toBe(true);
+    expect(statsShowable(s)).toBe(false);
+    expect(statsSummary(s)).toEqual({ text: "Stats need card data that isn't loaded yet.", chip: null });
+    expect(statsHaveNoData(stats())).toBe(false);
+    expect(statsShowable(stats())).toBe(true);
+    expect(statsShowable(null)).toBe(false);
   });
 
   it('OWN-138 (a) reads only the zones and the catalog; the summary line', () => {
     expect(computeDeckStats({ legend: deck.legend, champion: deck.champion, main: deck.main }, cat.cards)).toEqual(stats());
     expect(statsSummary(stats())).toEqual({ text: '13 cards', chip: 'Average might 2.2' }); // OWN-170: the average is a chip
-    expect(statsSummary(null)).toEqual({ text: "Stats need the card data, which isn't loaded.", chip: null });
+    expect(statsSummary(null)).toEqual({ text: "Stats need card data that isn't loaded yet.", chip: null });
   });
 
   it('DECK-145 / SPEC-006 AC 60 adding one Gust: Energy 1 = 4 (Fury 4 of 4), Fury 6 cards, average 28 / 14 = 2.0', () => {

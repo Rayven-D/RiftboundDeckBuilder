@@ -6,7 +6,7 @@ import type { DeckOwnershipView } from '../../core/decks';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { playHeight } from '../motion';
-import { DETAIL_TEXT, cardsLine, copiesLine, excludedLine, missingCopies, missingGroups } from './detail-view';
+import { DETAIL_TEXT, excludedLine, missingCopies, missingGroups } from './detail-view';
 
 /** OWN-052 / OWN-053: the two copy actions. */
 export type CopyMode = 'sections' | 'merged';
@@ -14,11 +14,12 @@ export type CopyMode = 'sections' | 'merged';
 let nextId = 0;
 
 /**
- * The deck summary and missing list (SPEC-005 OWN-050…053; Decks Components §11 `app-deck-summary`): in the Missing tab
- * of the desktop panel (OWN-111 (c), counts shown, **no percentage**) and under the header below 64rem, behind the
+ * The missing list (SPEC-005 OWN-051…053; Decks Components §11 `app-deck-summary`): in the Missing tab of the desktop
+ * panel (OWN-111 (c)) and under the header below 64rem, behind the
  * Show / Hide row of OWN-161 (`disclosure`, H-800). The missing list is grouped by section. "Copy missing list" is a split button with "Copy as one list" (OWN-053); hidden when nothing is
  * missing or ownership is unavailable (OWN-116). OWN-152 (H-729): "Add to wishlist" sits right after it and shares its
- * place and visibility; the two wrap together.
+ * place and visibility; the two wrap together. H-1422 (Copy Review E5, Decks finding 5): the copies and cards counts are
+ * in the header only, so the block starts at its list (only the "excluded from decks" note stays, under the heading).
  */
 @Component({
   selector: 'app-deck-missing',
@@ -28,9 +29,6 @@ let nextId = 0;
     @if (!v.ownershipAvailable) {
       <p class="muted">{{ text.ownershipUnavailable }}</p>
     } @else {
-      @if (showCounts()) {
-        <ng-container [ngTemplateOutlet]="counts" />
-      }
       @if (v.summary.copiesRequired > 0) {
         @if (v.missing.length === 0) {
           <!-- H-466: nothing missing → a plain "Missing" heading, no "· 0 copies". -->
@@ -54,7 +52,7 @@ let nextId = 0;
               </button>
             </div>
             <div class="block" [id]="listId" [hidden]="!open()">
-              <ng-container [ngTemplateOutlet]="counts" />
+              <ng-container [ngTemplateOutlet]="excludedNote" />
               <ng-container [ngTemplateOutlet]="list" />
               @if (showCopy()) {
                 <ng-container [ngTemplateOutlet]="actions" />
@@ -70,6 +68,7 @@ let nextId = 0;
             } @else {
               <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
             }
+            <ng-container [ngTemplateOutlet]="excludedNote" />
             <ng-container [ngTemplateOutlet]="list" />
             @if (showCopy() && copyPlacement() === 'end') {
               <ng-container [ngTemplateOutlet]="actions" />
@@ -78,19 +77,11 @@ let nextId = 0;
         }
       }
     }
-    <!-- OWN-050: the summary lines. -->
-    <ng-template #counts>
-      <div class="counts">
-        @if (view().summary.copiesRequired === 0) {
-          <p class="copies">{{ text.noCards }}</p>
-        } @else {
-          <p class="copies">{{ copies() }}</p>
-          <p class="cards">{{ cards() }}</p>
-          @if (excluded(); as x) {
-            <p class="muted small">{{ x }}</p>
-          }
-        }
-      </div>
+    <!-- OWN-050: "n copies excluded from decks" (the copies and cards lines are in the header only, H-1422 E5). -->
+    <ng-template #excludedNote>
+      @if (showCounts() && excluded(); as x) {
+        <p class="muted small excluded">{{ x }}</p>
+      }
     </ng-template>
     <ng-template #list>
       <div>
@@ -151,15 +142,8 @@ let nextId = 0;
       margin: 0;
       font-size: var(--font-size-sm);
     }
-    .counts {
-      display: grid;
-      gap: 2px;
-      margin-bottom: var(--space-4);
-    }
-    .copies {
-      font-size: var(--font-size-md);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
+    .excluded {
+      margin-bottom: var(--space-2);
     }
     .muted {
       color: var(--color-text-muted);
@@ -317,10 +301,16 @@ let nextId = 0;
     .missing-head .missing-title {
       margin: 0;
     }
+    /* H-1422 (Decks finding 10): in the 320 px panel the two actions sit in one column under the heading, same width. */
     .actions--head {
-      justify-content: flex-end;
+      flex-basis: 100%;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
       margin-top: 0;
-      margin-inline-start: auto;
+    }
+    .actions--head .copy-main {
+      flex: 1;
     }
     .copy-main {
       --mat-button-outlined-container-height: 44px;
@@ -345,7 +335,7 @@ let nextId = 0;
 })
 export class DeckMissing {
   readonly view = input.required<DeckOwnershipView>();
-  /** Show the copies and cards lines above the Missing heading (the Missing tab). */
+  /** Show the "excluded from decks" note under the Missing heading (the counts themselves are in the header, E5). */
   readonly showCounts = input(true);
   readonly showCopy = input(true);
   /** Where the copy control goes: after the list (phone and tablet) or on the heading row, right-aligned (desktop, H-669). */
@@ -366,8 +356,6 @@ export class DeckMissing {
 
   protected readonly text = DETAIL_TEXT;
   protected readonly listId = `missing-list-${++nextId}`;
-  protected readonly copies = computed(() => copiesLine(this.view()));
-  protected readonly cards = computed(() => cardsLine(this.view()));
   protected readonly excluded = computed(() => excludedLine(this.view()));
   protected readonly totalText = computed(() => {
     const n = missingCopies(this.view());

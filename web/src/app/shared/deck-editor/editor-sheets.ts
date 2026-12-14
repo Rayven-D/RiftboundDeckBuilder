@@ -151,9 +151,8 @@ export interface EditorCardData {
                   </span>
                 }
               </div>
-            } @empty {
-              <p class="muted">Not in this deck yet.</p>
             }
+            <!-- H-1422 (Copy Review I11): no "Not in this deck yet." line; the Add to buttons say it. -->
             @for (z of data.addable(); track z) {
               <button type="button" class="button button--outlined add-to" (click)="data.addTo(z)">Add to {{ label[z] }}</button>
             }

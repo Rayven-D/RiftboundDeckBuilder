@@ -29,9 +29,8 @@
     <header class="deck-header">
       <app-back-link to="/decks" label="Decks" />
     </header>
-    <app-empty-state [heading]="text.notFoundHeading" [headingLevel]="1" [message]="text.notFoundMessage">
-      <a class="button" routerLink="/decks">Back to Decks</a>
-    </app-empty-state>
+    <!-- H-1422 (Copy Review E8): the heading only; the back link above is the one way back. -->
+    <app-empty-state [heading]="text.notFoundHeading" [headingLevel]="1" />
   }
 
   @case ('ready') {
@@ -47,7 +46,7 @@
            40rem (under the deck info on phones). -->
       <header class="deck-header">
         <app-back-link to="/decks" label="Decks" />
-        <div class="header-body">
+        <div class="header-body" [class.header-body--solo]="!statsShowable(deckStats())">
           <div class="header-info">
             <!-- H-662 / H-668 (RJ 2026-11-26): name, lock toggle and More on one row at every width; the toggle and More
                  keep their place and 44 px size, the name takes the rest, wraps and is clamped to two lines. OWN-156:
@@ -106,10 +105,11 @@
                 <!-- H-833 FRND-041: the owner's mark; hide is separate from the lock (FRND-044). -->
                 <app-hidden-badge />
               }
-              <!-- OWN-003 / OWN-170 v0.42 (H-1212, idea B): separate items, no "·"; a tournament deck's dates sit on a
-                   muted second line under its title. -->
-              <span class="source">{{ d.tile.sourceTitle
-              }}@if (d.tile.sourceDates; as dates) {<span class="visually-hidden sr-zero">, </span><span class="source-dates">{{ dates }}</span>}</span>
+              <!-- OWN-003 / OWN-170: separate items, no "·". H-1422 (Copy Review E2): a tournament deck shows its title
+                   only, no dates line; Editor finding 9: a deck built in the editor with no source shows none. -->
+              @if (d.tile.sourceTitle; as title) {
+                <span class="source">{{ title }}</span>
+              }
               @if (source().pilot; as pilot) {
                 <span class="pilot">{{ pilot }}</span>
               }
@@ -159,11 +159,8 @@
                 <span class="meter" aria-hidden="true"></span>
               }
               <p class="summary">
-                <!-- OWN-010 (f) / OWN-170 (c): the percentage is a chip, aria-hidden; the hidden ", 51 percent" speaks it. -->
-                <span class="copies chip-row">{{ h.copies
-                }}@if (h.percent !== null) {
-                  <app-meta-chip [text]="h.percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, {{ h.percent }} percent</span>
-                }</span>
+                <!-- OWN-010 (f): H-1422 (Copy Review DECK-C3): no percentage chip; the meter shows the share. -->
+                <span class="copies">{{ h.copies }}</span>
                 @if (h.cards) {
                   <span class="cards">{{ h.cards }}</span>
                 }
@@ -181,10 +178,14 @@
               </button>
             </div>
             @if (d.readOnly) {
-              <p id="edit-cards-reason" [class.visually-hidden]="!isPhone()" class="edit-reason">{{ text.readOnly }}</p>
+              <!-- H-1422 (Copy Review E6): shown once, in the banner; here it only describes the button. -->
+              <p id="edit-cards-reason" class="visually-hidden">{{ text.readOnly }}</p>
             }
           </div>
-          <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
+          @if (statsShowable(deckStats())) {
+            <!-- H-1422 (Copy Review DECK-C13): no compact card when no stats can show. -->
+            <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
+          }
         </div>
       </header>
 
@@ -234,7 +235,7 @@
       @if (!isDesktop() && v.ownershipAvailable && v.summary.copiesRequired > 0) {
         <!-- OWN-051 / OWN-111 (d): below 64rem the missing block sits under the header, behind the OWN-161 disclosure (H-800). -->
         <section class="missing-flow" [class.missing-flow--row]="v.missing.length > 0" aria-label="Missing cards">
-          <app-deck-missing [view]="v" [showCounts]="false" [disclosure]="true" [(open)]="missingOpen" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
+          <app-deck-missing [view]="v" [disclosure]="true" [(open)]="missingOpen" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
         </section>
       }
 
@@ -353,8 +354,6 @@
                     (fill)="fillFree(c)"
                     (moveHere)="moveHere(c, $event)"
                   />
-                } @else {
-                  <p class="muted">{{ text.noDeckCards }}</p>
                 }
               } @else {
                 <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />

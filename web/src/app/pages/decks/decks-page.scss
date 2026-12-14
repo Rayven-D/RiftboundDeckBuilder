@@ -35,16 +35,6 @@
   vertical-align: middle;
 }
 
-.locked-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-  margin: var(--space-1) 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
 .text-button {
   min-height: 44px;
   padding: 0 var(--space-2);
@@ -439,12 +429,6 @@
 .check {
   display: inline-block;
   width: 1.5em;
-}
-
-.toolbar-hint {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }
 
 // ---- active filter chips (OWN-105 (c))

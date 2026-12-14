@@ -157,6 +157,8 @@ export class WishlistPage {
   private dialogOpen = false;
   /** Entries removed here: their leaving is announced by the Remove notice, not "That card left". */
   private readonly removedHere = new Set<string>();
+  /** Wishlist finding 1 (H-1423): an entry removed from the dialog or sheet → the tile next to it in the shown order. */
+  private readonly removedNeighbour = new Map<string, string | null>();
 
   private readonly sidebarHeading = viewChild<ElementRef<HTMLElement>>('sidebarHeading');
   private readonly sidebarBody = viewChild<ElementRef<HTMLElement>>('sidebarBody');
@@ -206,7 +208,7 @@ export class WishlistPage {
    * and a mode with no value are not filters, SEARCH-052 (c)), the text message + Clear search.
    */
   protected readonly noMatchText = computed(() =>
-    !hasNoMatchFilters(this.filters()) && this.query().trim() ? wishNoMatchText(this.query()) : null,
+    !hasNoMatchFilters(this.filters()) && this.query().trim() ? wishNoMatchText() : null,
   );
 
   /** The entries shown, in the current order (WISH-006, WISH-020). */
@@ -486,11 +488,16 @@ export class WishlistPage {
     ref.afterClosed().subscribe((r) => {
       this.dialogOpen = false;
       if (!r || r.navigated) return;
+      let target = r.entryId;
       if (r.gone) {
         if (this.removedHere.has(r.entryId)) this.removedHere.delete(r.entryId);
         else this.snackBar.open(WISH_TEXT.left, undefined, noticeOptions('success'));
+        // Wishlist finding 1 (H-1423): removed from the sheet → focus the next tile in the shown order (as the sidebar
+        // does, H-1050 (a)), not the first tile, so the page doesn't jump to the top under the notice.
+        target = this.removedNeighbour.get(r.entryId) ?? r.entryId;
       }
-      this.focusTile(r.entryId);
+      this.removedNeighbour.delete(r.entryId);
+      this.focusTile(target);
     });
   }
 
@@ -576,7 +583,7 @@ export class WishlistPage {
     return target;
   }
 
-  /** WISH-042: no confirmation; "Removed <card> from your wishlist." with Undo for 10 s. */
+  /** WISH-042: no confirmation; "Removed <card>." (W7, H-1423) with Undo for 10 s. */
   protected async remove(id: string): Promise<void> {
     const v = this.byId().get(id);
     if (!v) return;
@@ -587,6 +594,7 @@ export class WishlistPage {
     const next = at < 0 ? null : (order[at + 1] ?? order[at - 1] ?? null);
     const wasSelected = this.selectedId() === id;
     this.removedHere.add(id);
+    if (this.dialogOpen) this.removedNeighbour.set(id, next);
     const undo = await this.wishlist.remove(id);
     if (undo === 'unavailable') {
       this.removedHere.delete(id);

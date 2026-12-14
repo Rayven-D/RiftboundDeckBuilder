@@ -9,6 +9,8 @@ owner: ui-engineer
 ---
 # Brief H-786: Home and Redesign
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: Home: no "Free account" note; lede "See which decks you can build and what's missing."; How it works tiles have no subtitles (link names are the titles); band texts "Your own copies show in full color." / "Sort your cards into folders." / "Add a deck's missing cards in one step." / "Lock a deck's copies. Restore any saved version." / "Top 8 decks from recent events."; the example deck tile has no source, legality, Updated line or ownership chip; Top 8 rows drop "Example " and the "Top 8" chip and wrap the eight placings into two rows of four on narrow panels; Tournaments has no lede and no "Winning decks will appear here." line.
+
 Build brief for three `builder` items from [[UI Redesign Review 2026-12-01]] (RJ's picks block) and the specs written from it: [[Home Page]] SPEC-017 0.1, [[Your Decks Ownership View]] SPEC-005 0.30.1 (OWN-156…159), [[Deck Import]] SPEC-006 0.26.1 (DECK-001, DECK-146, DECK-147), [[My Collection]] SPEC-007 0.23.1 (COLL-121…123), [[Tournament Deck Catalog]] SPEC-004 0.9 (CAT-080; 0.9, H-1211: the caption's chip), [[Accounts and Sync]] SPEC-010 0.25 (SYNC-150). Law: [[Design Direction]], [[Dialog Conventions]].
 
 > **Specs win over this brief.** Where a spec says it, this brief only adds sizes, tokens and layout.

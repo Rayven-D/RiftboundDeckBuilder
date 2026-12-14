@@ -229,7 +229,7 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       const lr = findCard(v, 'main:lightning rush')!;
       // H-663: no other-deck part, even though Jinx Aggro (locked) uses the card.
       expect(lr.sharedLabel).toMatch(/^Also in 1 other deck/);
-      expect(cardAccessibleName(lr)).toMatch(/^Lightning Rush, Main Deck, \d of 3 available, banned since Nov 23, 2026$/);
+      expect(cardAccessibleName(lr)).toMatch(/^Lightning Rush, Main Deck, \d of 3 available, banned$/); // H-1422 C33
     });
 
     it('OWN-061: an unknown card says "card no longer in the card data" after the zone', () => {
@@ -238,18 +238,19 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(cardAccessibleName(findCard(v, 'main:gone card')!)).toBe('Gone Card, Main Deck, card no longer in the card data, 0 of 2 available, ban status unknown');
     });
 
-    it('OWN-015: ban texts; unknown reads "Ban status unknown"', () => {
-      expect(banText({ status: 'banned', waveId: 'w', waveName: 'W', bannedSince: '2026-11-23' })).toBe('Banned since Nov 23, 2026');
-      expect(banText({ status: 'upcoming', waveId: 'w', waveName: 'W', announced: '2026-11-20', effective: '2026-12-15' })).toBe('Banned from Dec 15, 2026');
+    it('OWN-015 / H-1422 C33: ban texts are "Banned" (no date) and "Banned from Dec 15" (no year); unknown reads "Ban status unknown"', () => {
+      expect(banText({ status: 'banned', waveId: 'w', waveName: 'W', bannedSince: '2026-11-23' })).toBe('Banned');
+      expect(banText({ status: 'upcoming', waveId: 'w', waveName: 'W', announced: '2026-11-20', effective: '2026-12-15' })).toBe('Banned from Dec 15');
+      expect(banText({ status: 'upcoming', waveId: 'w', waveName: 'W', announced: '2026-12-20', effective: '2027-01-05' })).toBe('Banned from Jan 5');
       expect(banText({ status: 'unknown' })).toBe('Ban status unknown');
       expect(banText({ status: 'not-banned' })).toBeNull();
     });
 
-    it('OWN-112 (g) / OWN-014a / OWN-060: card facts; null domains read "Domain: Unknown", domains [] "Domain: None"', () => {
+    it('OWN-112 (g) / OWN-014a / OWN-060: card facts (K2, one line); null domains and domains [] are left out', () => {
       const c = card('main', 'lightning rush');
-      expect(cardFacts(c.card!).lines).toEqual(['Card Type: Spell', 'Domain: Unknown']);
+      expect(cardFacts(c.card!).lines).toEqual(['Spell']);
       const facts = cardFacts({ ...c.card!, domains: [], stats: { energy: 2, might: null, cost: null, power: 1 } });
-      expect(facts.lines).toEqual(['Card Type: Spell', 'Domain: None', 'Energy: 2 | Power: 1']);
+      expect(facts.lines).toEqual(['Spell · 2 energy · 1 power']);
     });
   });
 
@@ -270,23 +271,19 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(lr.excludedPrintings.map(printingRowText)).toEqual(['OGN-002 Foil ×1']);
       expect(lr.excludedPrintings.map(printingRowTags)).toEqual([['Collector']]); // OWN-170: tags are chips
       expect(printingRowLabel(lr.printingsOwned[0])).toBe('Show in Collection: OGN-001, 2 copies');
-      expect(breakdownLines(lr)).toEqual([
-        'Owned for decks: 2 (1 more excluded from decks)',
-        'Locked by other decks: 0',
-        'Available to this deck: 2',
-        'This deck needs: 3',
-      ]);
+      // H-1422 K3: the short ledger.
+      expect(breakdownLines(lr)).toEqual(['Owned 2 (1 excluded)', 'Locked elsewhere 0', 'Available 2', 'Needs 3']);
       expect(excludedLine(v)).toBe('1 copy excluded from decks');
     });
 
     it('AC 6 (OWN-024): extra copies show "(1 extra)" after the available line; a locked name adds "Locked in by this deck" (SHARE-043 v0.6)', () => {
       const v = detailView(deck, { owned: { ...DETAIL_ALL_OWNED, 'Kennen, Storm of Shuriken': 2 } }, { locks: lock(deck.id) });
       expect(breakdownLines(findCard(v, 'champion:kennen storm of shuriken')!)).toEqual([
-        'Owned for decks: 2',
-        'Locked by other decks: 0',
-        'Available to this deck: 2 (1 extra)',
-        'This deck needs: 1',
-        'Locked in by this deck: 1',
+        'Owned 2',
+        'Locked elsewhere 0',
+        'Available 2 (1 extra)',
+        'Needs 1',
+        'Locked in 1',
       ]);
     });
 

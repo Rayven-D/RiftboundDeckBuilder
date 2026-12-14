@@ -1,4 +1,7 @@
-import { Component, ElementRef, Injectable, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injectable, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { Icon } from '../../shared/icon';
 import { TRADE_TEXT } from '../../shared/trades/trade-screen';
 
@@ -34,7 +37,7 @@ export class TradeBanner {
   selector: 'app-trade-banner',
   imports: [Icon],
   template: `
-    @if (banner.current(); as b) {
+    @if (shown(); as b) {
       <div class="trade-banner" role="status" (focusin)="entered($event)">
         <div class="inner">
           <app-icon name="swap_horiz" class="lead" />
@@ -101,6 +104,23 @@ export class TradeBanner {
 })
 export class TradeBannerView {
   protected readonly banner = inject(TradeBanner);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /**
+   * FRND-C3 / Friends finding 10 (H-1423): hidden (not dismissed) on every `/friends/*` route, the trades and the
+   * trade itself included: the Trades tab count, the row chip and the trade page already say it. It shows again on
+   * any other page until it is dismissed or acted on.
+   */
+  protected readonly shown = computed(() => {
+    const path = (this.url() ?? '').split(/[?#]/)[0];
+    return path === '/friends' || path.startsWith('/friends/') ? null : this.banner.current();
+  });
   protected readonly text = TRADE_TEXT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private from: HTMLElement | null = null;

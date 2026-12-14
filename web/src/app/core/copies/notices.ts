@@ -24,18 +24,19 @@ export function fillSources(moves: readonly CopyMove[], placeName: (p: PlaceRef)
 
 /**
  * COPY-035 auto-fill notice text: `<first sentence>` (e.g. "Deck saved.", "Restored version 3.") then, when copies
- * moved in, " <n> cop(y/ies) moved in from <places>." and, when copies were released, " <r> cop(y/ies) went back to
- * Card Inbox." `placeName` names a source place (Card Inbox, a folder's name); `folderOrder` is the folder ids in
- * folder order, so the places read in take order (Card Inbox first, COPY-033 (a)).
+ * moved in, " <n> moved in." and, when copies were released, " <r> back to Card Inbox." (H-1421, Copy Review S23:
+ * the places are no longer named; the place arguments are kept for callers.)
  */
 export function autoFillNotice(
   first: string,
   result: Pick<AutoFillResult, 'moves' | 'taken' | 'released'>,
-  placeName: (p: PlaceRef) => string,
-  folderOrder: readonly string[],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _placeName?: (p: PlaceRef) => string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _folderOrder?: readonly string[],
 ): string {
   let text = first;
-  if (result.taken > 0) text += ` ${copiesWord(result.taken)} moved in from ${fillSources(result.moves, placeName, folderOrder)}.`;
-  if (result.released > 0) text += ` ${copiesWord(result.released)} went back to Card Inbox.`;
+  if (result.taken > 0) text += ` ${result.taken} moved in.`;
+  if (result.released > 0) text += ` ${result.released} back to Card Inbox.`;
   return text;
 }

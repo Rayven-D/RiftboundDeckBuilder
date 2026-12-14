@@ -195,6 +195,25 @@ describe('SPEC-019 TRADE-110a the banner view (H-932)', () => {
     expect(el.contains(document.activeElement)).toBe(false);
   });
 
+  it('FRND-C3 / H-1423 Friends finding 10: the banner is hidden on /friends and every /friends/* page (the Trades tab and the rows say it), and shows again elsewhere', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Page }])] });
+    const router = TestBed.inject(Router);
+    const banner = TestBed.inject(TradeBanner);
+    const f = TestBed.createComponent(TradeBannerView);
+    banner.show({ text: 'You have 2 trades waiting for you.', view: () => undefined });
+    for (const url of ['/friends', '/friends/trades', '/friends/uB/collection', '/friends/trades/t1']) {
+      await router.navigateByUrl(url);
+      await f.whenStable();
+      f.detectChanges();
+      expect((f.nativeElement as HTMLElement).querySelector('.trade-banner')).toBeNull();
+    }
+    await router.navigateByUrl('/collection');
+    await f.whenStable();
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.trade-banner')).not.toBeNull();
+    f.destroy();
+  });
+
   it('TRADE-110a is in normal flow (not fixed or absolute), so it pushes the page down', async () => {
     const { el } = await view();
     const pos = getComputedStyle(el.querySelector('.trade-banner')!).position;

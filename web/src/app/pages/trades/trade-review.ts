@@ -21,9 +21,6 @@ export interface TradeReviewData {
   readonly get: readonly ReviewLine[];
   readonly giveCount: number;
   readonly getCount: number;
-  /** "You give nothing." / "You get nothing. This is a gift." when that side is empty. */
-  readonly giveEmpty: string;
-  readonly getEmpty: string;
   readonly footer: string;
   readonly confirm: string;
   /** Sends the trade; resolves to null on success, else the message to show (the dialog stays, brief §7.4). */
@@ -44,25 +41,22 @@ export interface TradeReviewData {
       @if (data.oneSided) {
         <p class="one-sided"><span class="tag"><app-icon name="redeem" />{{ text.oneSided }}</span> {{ data.oneSided }}</p>
       }
-      <h3>{{ text.youGive(data.giveCount) }}</h3>
+      <!-- FRND-C12 (H-1423): a one-sided trade shows only its non-empty side (the One-sided line says the rest). -->
       @if (data.give.length) {
+        <h3>{{ text.youGive(data.giveCount) }}</h3>
         <ul>
           @for (l of data.give; track $index) {
             <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}@if (l.deckNote) {<span class="deck-note"> — <app-icon name="warning" />{{ l.deckNote }}</span>}</li>
           }
         </ul>
-      } @else {
-        <p class="empty"><app-icon name="redeem" />{{ data.giveEmpty }}</p>
       }
-      <h3>{{ text.youGet(data.getCount) }}</h3>
       @if (data.get.length) {
+        <h3>{{ text.youGet(data.getCount) }}</h3>
         <ul>
           @for (l of data.get; track $index) {
             <li>{{ l.text }}@if (l.code) {<span class="visually-hidden sr-zero">, </span><span class="code">{{ l.code }}</span>}</li>
           }
         </ul>
-      } @else {
-        <p class="empty"><app-icon name="redeem" />{{ data.getEmpty }}</p>
       }
       <p class="footer">{{ data.footer }}</p>
       @if (error()) {

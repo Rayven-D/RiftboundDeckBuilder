@@ -4,18 +4,40 @@
 @use '../card-sheet/card-sheet' as sheet;
 
 :host {
+  --card-dialog-pad: var(--space-6);
+
   display: block;
-  padding: var(--space-6);
+  padding: var(--card-dialog-pad);
   background: var(--color-surface);
   color: var(--color-text);
 
   @media (max-width: 64rem) {
-    padding: var(--space-5);
+    --card-dialog-pad: var(--space-5);
   }
 }
 
 .head {
   margin-bottom: var(--space-4);
+}
+
+// Dialog Conventions §8 (UI sweep 2026-12-13 finding 4): above phone width the dialog surface scrolls, so the head
+// (title, Previous, Next, Close) sticks to its top and only the body scrolls under it. It reaches over the host's
+// padding so nothing shows above it; the hairline shows only while the surface is scrolled (as on the phone sheet).
+@media not all and (max-width: 40rem) {
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: calc(-1 * var(--card-dialog-pad)) calc(-1 * var(--card-dialog-pad)) var(--space-4);
+    padding: var(--card-dialog-pad) var(--card-dialog-pad) var(--space-3);
+    background: var(--color-surface);
+    border-bottom: 1px solid transparent;
+    transition: border-color var(--dur-fast) var(--ease-out);
+
+    &.head--scrolled {
+      border-bottom-color: var(--color-border);
+    }
+  }
 }
 
 .head-row {

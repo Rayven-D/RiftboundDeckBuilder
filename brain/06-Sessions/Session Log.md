@@ -7,9 +7,29 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: Merge origin/dev e64c0a5b (PR #242, Legend champion names) into `loop/ui-sweep-fixes-2026-12-13`
+- Spec versions dev took first, ours renumbered after them: SPEC-001 0.6.13 → 0.7.1, SPEC-003 0.32 → 0.33, SPEC-002 0.8.11 → 0.8.12, SPEC-020 0.2.13 → 0.2.14; changelog lines relabelled "built as X on the H-14xx branch, renumbered at the merge onto Y"; in-text refs, pins, Depends-on, Spec Index cells, Current State rows and the H-640 "Current pins" block moved. No requirement, AC or Open-question ID clashed.
+- Repaired on our side: Deck Import DECK-085 and AC 13 and Collection Import IMP-010 / CSV file rule had literal `\n` / `\r\n` turned into real line breaks by an earlier merge; restored. Spec Index SPEC-001 duplicate 0.6.13 clause removed (H-1484 (1)); dev's unescaped `string | null` in that cell escaped.
+- Code: sweep copy kept, card names through `displayName` (deck import notes, removed lines, trade card names with the H-1423 title-case fallback, wishlist dialog keeps `effect`); LEGAL-016 tests expect "Master Yi, Wuju Bladesman is banned."; collection import keeps "Used code VEN-155.".
+- Tests: tsc app + spec clean, ng lint clean, ng test 3682/3682 (227 files), no NG0 lines. Scripted pin scan: 279 pin references, 0 stale current pins (the 53 old-version mentions are history text, same set as HEAD); Depends-on brackets balanced.
+
+## 2026-12-14: Merge H-1422 (Decks, deck detail, history, editor, deck import) into `loop/ui-sweep-fixes-2026-12-13`
+- Specs renumbered onto HEAD: SPEC-005 0.44 → 0.47 (its Open question 40 → 42), SPEC-015 0.7.2 → 0.8.1; SPEC-006 0.37 and SPEC-002 0.8.11 kept. Pins, Spec Index and Current State moved; scripted pin scan clean.
+- Reconciled: editor/import save notice "Deck saved." + Undo (EDIT-C12); Restore, Fork, Duplicate keep H-1421's short copy sentences (S23); Deck detail Add to wishlist keeps H-1423's "Added N cards." (H-1422's override removed); DECK-C8 removes nothing since K2's one-line facts (H-1452); OWN-171 full-colour art kept.
+- Tests: tsc app + spec clean, ng lint clean, ng test 3671/3671 (227 files) first run; playwright --list 507 tests in 54 files.
+
 ## 2026-12-14: Card details everywhere (H-1471), `loop/H-1470-card-details-everywhere`
 - Builder: COLL-136 Previous / Next in the Collection card dialog on every size (phone step bar, `[` / `]` skip text fields, focus to the tile last shown or the nearest one, disabled when the card leaves the tiles shown); FRND-071 card details on a friend's collection (step bar), deck (tiles are buttons; `app-deck-card-dialog` friend mode) and wishlist (`app-friend-wish-dialog` rebuilt as the card-details frame with Card facts, Keywords, Previous / Next); OWN-171 deck details art always full colour.
 - Tests: lint clean; ng test 3611/3611 (225 files); e2e full run 476 passed, 1 skipped, 2 failed (both new H-1471 tests, timing; fixed, then 4/4 clean runs of the file); emulator e2e 20/20 incl. new 2b (ACs 26 to 28). H-1471 to `verify`.
+## 2026-12-13: H-1422 Decks, deck detail, history, editor and deck import sweep fixes (builder, uncommitted)
+- RJ "Bugs + all copy as proposed": Decks findings 1 to 11 and 13, Editor findings 1 to 9, and the Decks list, Deck detail, history and editor/import copy rows. Shorter strings throughout, one missing-copies number (lock notice = Missing panel), one not-checked line per rule, Show cards and View buttons named per line/version, tile names as level-2 headings, no "Imported" on editor-built decks, the import review behind a closed Problems toggle and naming every left-out line.
+- Also from sibling sessions: no back link above 40rem on the signed-out deck page (SHELL-C7), the shorter promo note (C27), and the ban labels "Banned" and "Banned from Jan 5" (C33).
+- Left for other sessions: Delete confirm spacing (shared dialog), the "Edit" breadcrumb (app shell), the Card Type line (card facts), the sign-in panel line, the shared parser strings. [[Decks]] and [[Decks Components]] quote the new strings.
+
+## 2026-12-13: UI sweep of dev, copy focus (`loop/ui-sweep-2026-12-13` @ 97fa560)
+- All 7 areas at 1440 and 390, both themes, ui-tester on Opus, on the emulators; inventories built for 6 areas. P1 0, P2 24, P3 46. [[Sweep 2026-12-13]]
+- RJ's focus was too much text: [[Copy Review]] lists 204 rows (42 Remove, 162 shorten) for RJ to mark keep or cut. No board rows filed yet, RJ decides first.
+- Setup: sign-in is email link only now ("Send link"), `.claude/skills/ui-sweep/setup.md` updated; the Functions emulator needed a restart after a cold-start timeout.
 
 ## 2026-12-13: Release 2026-12-13, password sign-in (PR #239, merge 1d37a3c)
 - Shipped email + password sign-in and the required Set a password (PR #236, SPEC-010 0.38, with the sign-in UI sweep fixes), What's new 0.0.6 "Sign in with a password" and privacy notice 0.10 (prep PR #238; RJ: console "Done", privacy "Approve", entry "Add as proposed"). No rules change.

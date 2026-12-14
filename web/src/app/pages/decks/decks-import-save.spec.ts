@@ -108,7 +108,7 @@ describe('DecksPage Import deck save (H-253)', { timeout: 20_000 }, () => { // H
     expect(await stores.decks.list()).toEqual([]);
   });
 
-  it('DECK-098 / AC 24 / AC 29: Save closes the dialog, stays on /decks, the deck counts, and "Deck saved." offers View deck', async () => {
+  it('DECK-098 / AC 24 / AC 29, H-1422 EDIT-C12: Save closes the dialog, stays on /decks, the deck counts, and "Deck saved." has no View deck', async () => {
     const { harness, el } = await setup('/decks', 1);
     await openAndContinue(harness, el, KENNEN);
     button('Save deck').click();
@@ -125,11 +125,8 @@ describe('DecksPage Import deck save (H-253)', { timeout: 20_000 }, () => { // H
     const saved = decks.find((d) => d.name === 'Kennen, Heart of the Tempest')!;
     // DECK-098: first under the default order (newest updatedAt, OWN-005).
     expect([...decks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].id).toBe(saved.id);
-    const view = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button')).find(
-      (b) => text(b) === 'View deck',
-    )!;
-    view.click();
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(`/decks/${saved.id}`));
+    const actions = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button')).map(text);
+    expect(actions).not.toContain('View deck');
   });
 
   it('DECK-001 / DECK-098: the first deck replaces the empty state with the count line', async () => {

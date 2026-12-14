@@ -82,7 +82,7 @@ describe('Owned Cards Import commit logic (SPEC-003, H-158)', () => {
     // (c) the name matches nothing exactly: the code's card, with a note
     const c = resolve('1 Kenen RAD 002');
     expect(c.cards['gust']).toEqual({ quantity: 1, byPrinting: { 'rad-002': 1 } });
-    expect(c.notes[0].message).toBe(`RAD 002 is Gust; "Kenen" isn't a card name, so the code was used.`);
+    expect(c.notes[0].message).toBe(`Used code RAD 002.`);
   });
 
   it('IMP-069: a code not in the card data uses the name (a), or leaves a code-only line out (b)', () => {

@@ -267,8 +267,10 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(box).toBeFocused();
     await box.fill('3 Gust');
     await dialog.getByRole('button', { name: 'Continue' }).click();
-    await expect(dialog.getByText('Ready: 3 copies of 1 card.')).toBeVisible();
+    await expect(dialog.getByText('3 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    // Sweep finding 14: a typed list asks "Discard your list?" first.
+    await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
   });
@@ -287,8 +289,9 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(dialog.locator('textarea')).toHaveValue("3 Gust\n1 Kai'Sa, Survivor");
     await expect(dialog.getByText('binder.txt')).toBeVisible();
     await dialog.getByRole('button', { name: 'Continue' }).click();
-    await expect(dialog.getByText('Ready: 4 copies of 2 cards.')).toBeVisible();
+    await expect(dialog.getByText('4 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
 
     await fab(page).click();

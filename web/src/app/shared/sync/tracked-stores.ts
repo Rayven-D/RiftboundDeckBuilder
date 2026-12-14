@@ -73,8 +73,8 @@ export interface RawDeckLockStore extends DeckLockStore {
 
 /** SYNC-046: an area whose cloud document is newer than this app cannot be changed on this device. */
 export class ReadOnlyAreaError extends Error {
-  static readonly MESSAGE =
-    'Update Rift Builder to change this: your account data was saved by a newer version. Reload the page.';
+  /** H-1420 S17. */
+  static readonly MESSAGE = 'Saved by a newer version. Reload.';
   constructor(readonly area: string) {
     super(ReadOnlyAreaError.MESSAGE);
     this.name = 'ReadOnlyAreaError';

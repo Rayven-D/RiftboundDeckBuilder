@@ -9,6 +9,8 @@ updated: 2026-12-04 (Redesign B: tokens and radii in §0, dialog corners in §6;
 ---
 # Collection components: handoff spec for `builder`
 
+> **Superseded strings (H-1421, 2026-12-13; RJ chat 2026-12-13 "Bugs + all copy as proposed"; [[My Collection]] 0.44):** the spec wins over every string quoted below. Changed: no lede "Every card you own." and the empty state is its heading only; no "Card data as of" line; no Export CSV tooltip; the filtered count is "Showing 8 of 412 cards" (distinct cards, not tiles); ban labels "Banned" and "Banned from Nov 23" (no year); no "1 not counted in your decks" line; "Decks that need this card" is hidden when empty and reads "Decks couldn't be read." on error; Keywords have no source line; Card facts are one line "Unit · Fury · 6 energy · 6 might"; "Delete from collection…" everywhere; on desktop the card dialog's title row stays fixed and only the body scrolls.
+
 > This is the component-level spec for H-086. It's built from the approved brief [[Collection]]
 > (rev 3 plus RJ's decisions) and adds nothing to the behavior. Where this note and the brief
 > disagree on behavior, the brief wins; on a pixel or token value, this note wins. Show every
@@ -49,7 +51,7 @@ New icons for `app-icon` (Material Symbols, outlined 400, same pipeline as today
 - **Type:** `--font-size-sm`, `--color-text-muted`, `tabular-nums`, margin-top `--space-1`.
 - **Copy, word for word:**
   - Default: `1,204 copies of 412 cards` (singular: `1 copy of 1 card`, `2 copies of 1 card`). Numbers use `toLocaleString('en-US')`.
-  - While a search is active: `Showing 12 of 538` (tiles shown of all tiles).
+  - While a search or filter is active: `Showing 8 of 412 cards` (distinct cards shown of all cards; v0.44, H-1421; was `Showing 12 of 538`, tiles).
 - It updates after the 150ms search debounce, never on every keystroke.
 
 ## 2. Toolbar (search + sort)
@@ -188,7 +190,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 
 1. **Printing line** (no heading): `<p class="printing">` at `--font-size-lg`, weight 600, `--color-text`.
    - Copy: `OGN-007a Showcase · 3 copies` · `OGN-007 · 1 copy` · `Printing not specified · 3 copies` · `Printing no longer found: OGN-005 · 1 copy`.
-   - Excluded copies (old or synced data only): a second line `1 not counted in your decks`, `--font-size-sm` muted.
+   - Excluded copies: no line (removed in v0.44, H-1421; the tag chip and the Where row say it).
 2. **All printings** (only when the card has ≥ 2 entries): heading `You own 6 across all printings`, then `<ul>` of rows in set order.
    - Each row reads `2 × OGN-007` / `3 × OGN-007a Showcase` / `1 × Printing not specified`.
    - The clicked one shows ` (this one)` and is plain text with `aria-current="true"`.
@@ -200,7 +202,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 4. **Could fit in** (always shown, for every card, runes included, COLL-089): heading `Could fit in`.
    - Rows: deck name (plain text, as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
    - Order: fully available first, then by deck name.
-   - Empty: `None of your decks use this card.`, or `None of your other decks use this card.` when the Locked in section shows (`--font-size-sm` muted; H-086 review).
+   - Empty: the section is hidden (v0.44, H-1421; was `None of your decks use this card.` / `None of your other decks use this card.`).
    - Runes get sections 3 and 4 like any card (COLL-089, H-098); the dialog has no rune-specific line.
 5. **Keywords:** **hidden** until H-089 / H-090 land. Reserve the component (`app-keyword-list`, rows of an outlined chip + definition + `Source: <source>, as of <date>`) but don't render it.
 
@@ -220,8 +222,8 @@ default. Under reduced motion it just appears (the global block covers this).
 Extract the `.ban` style from `app-card-tile` into this component, and switch `app-card-tile` to it.
 | Variant | Icon | Color | Copy, word for word |
 |---|---|---|---|
-| `banned` | `block` | `--color-danger` (6.51 dark surface / 7.07 light white) | `Banned since Nov 23, 2026` |
-| `upcoming` | `schedule` | `--color-warning` (6.66 / 6.73) | `Banned from Nov 23, 2026` |
+| `banned` | `block` | `--color-danger` (6.51 dark surface / 7.07 light white) | `Banned` (v0.44, H-1421; was `Banned since Nov 23, 2026`) |
+| `upcoming` | `schedule` | `--color-warning` (6.66 / 6.73) | `Banned from Nov 23` (v0.44, H-1421; no year) |
 | `unknown` | `help` | `--color-text-muted` (5.66 / 6.40) | `Ban status unknown` |
 Inline-flex with gap 2px, `--font-size-xs` 600, icon 14px, dates from `formatIsoDate()`. It's text,
 so it needs no role. Not-banned shows nothing.
@@ -234,7 +236,7 @@ background.
 
 | State | Component | Role | Copy, word for word | Actions |
 |---|---|---|---|---|
-| Empty collection | `app-empty-state`, no toolbar | region (existing) | lede above: `Every card you own.` · heading `Your collection is empty` · message `Import the cards you own and they will appear here.` | link button `Import collection` → `/import?type=collection` |
+| Empty collection | `app-empty-state`, no toolbar | region (existing) | heading `Your collection is empty` only (v0.44, H-1421: no lede `Every card you own.`, no message line) | link button `Import collection` → `/import?type=collection` |
 | Loading (> 200ms) | count line placeholder (1em tall, 10rem wide, `--color-surface-raised`, `--radius-sm`), toolbar disabled, **12 skeleton tiles**: 63:88 boxes in `--color-surface-raised`, `--radius-md`, no shimmer | the grid gets `aria-busy="true"`, plus a visually hidden `Loading your collection…` | — | — |
 | Search finds nothing | `app-empty-state` in place of the grid | region | heading `No cards match “zhonya”.` (curly quotes, the user's text) · no message | `.button` `Clear search` (focus goes to the search field) |
 | Unreadable collection | banner, `--color-danger` | `role="alert"` | `Your collection couldn't be read. It may have been saved by a newer version of Rift Builder. Nothing was changed or deleted.` | `Reload` |

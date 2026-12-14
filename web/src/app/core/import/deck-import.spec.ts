@@ -154,19 +154,17 @@ describe('SPEC-006 Deck Import save (DeckImport, H-253)', () => {
     ]);
   });
 
-  it('DECK-098 / AC 29: after Save the snack bar reads "Deck saved." with View deck, polite, and View deck opens /decks/<id>', async () => {
+  it('DECK-098 / AC 29, H-1422 EDIT-C12: after Save the snack bar reads "Deck saved." with no View deck, polite', async () => {
     const importer = setup();
     const saved: UserDeck[] = [];
     importer.saved.subscribe((d) => saved.push(d));
     await save(importer);
     await flush();
     expect(snackText()).toBe('Deck saved.');
-    expect(snackAction()?.textContent?.trim()).toBe('View deck');
+    expect(snackAction()?.textContent?.trim()).not.toBe('View deck');
     expect(snack()?.getAttribute('aria-live') ?? snack()?.querySelector('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
     expect(saved.map((d) => d.id)).toEqual(['00000000-0000-4000-8000-000000000001']);
-    snackAction()!.click();
-    await flush();
-    expect(navigate).toHaveBeenCalledWith(['/decks', '00000000-0000-4000-8000-000000000001']);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('DECK-098: "Deck saved." clears itself (success notice timing)', async () => {
@@ -174,7 +172,7 @@ describe('SPEC-006 Deck Import save (DeckImport, H-253)', () => {
     // H-722: the notice comes from FillNotices after auto-fill (COPY-035); no copy moved → the plain success notice.
     const open = vi.spyOn((TestBed.inject(FillNotices) as unknown as { snackBar: { open: (...a: unknown[]) => unknown } }).snackBar, 'open');
     await save(importer);
-    expect(open).toHaveBeenCalledWith('Deck saved.', 'View deck', { duration: SUCCESS_NOTICE_MS, politeness: 'polite', verticalPosition: 'top', horizontalPosition: 'center' });
+    expect(open).toHaveBeenCalledWith('Deck saved.', undefined, { duration: SUCCESS_NOTICE_MS, politeness: 'polite', verticalPosition: 'top', horizontalPosition: 'center' });
   });
 
   it('DECK-092 / AC 15 / AC 29: with 200 decks stored, Save gives DECK_LIMIT, writes nothing and shows no "Deck saved."', async () => {

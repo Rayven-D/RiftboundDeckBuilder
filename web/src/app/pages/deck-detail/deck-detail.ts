@@ -125,7 +125,7 @@ import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/shari
 import { HiddenBadge } from '../../shared/deck/hidden-badge';
 import { isDeckHidden } from '@shared/sharing';
 import type { StoredSharing } from '../../shared/storage/records';
-import { computeDeckStats } from '../../core/decks/deck-stats';
+import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
 
@@ -298,6 +298,7 @@ export class DeckDetail {
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
+  protected readonly statsShowable = statsShowable;
   protected readonly phase = signal<Phase>('loading');
   protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
@@ -1100,6 +1101,7 @@ export class DeckDetail {
         this.pageNotices.info(this.snackBar, r.notice.text, from);
         return;
       }
+      // WISH-054 (a) / OWN-152 (c): "Added <m> cards." (H-1423's W7 form; the H-1422 merge keeps it, Copy Review DECK-C14).
       const ref = this.snackBar.open(r.notice.text, 'Undo', { duration: WISH_UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
       // H-681: a sign-in, sign-out or guest switch inside the window ends the Undo.
       const ended = pin.ended.subscribe(() => ref.dismiss());

@@ -181,7 +181,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-151 menu (AC 72)', () => {
-    it('AC 72 the username line comes first, then "Signed in as", then the status; the panel is described by all three', async () => {
+    it('AC 72 / H-1420 SHELL-C2 the username line comes first, then the email address alone (no "Signed in as"), then the status; the panel is described by all three', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -191,7 +191,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
       const menu = await openMenu(fixture);
       const lines = Array.from(menu.children).slice(0, 3);
-      expect(lines.map(text)).toEqual(['RJ Smith', 'Signed in as rj@example.com', expect.stringMatching(/^Synced, /)]);
+      expect(lines.map(text)).toEqual(['RJ Smith', 'rj@example.com', expect.stringMatching(/^Synced, /)]);
       const ids = lines.map((l) => l.id).join(' ');
       expect(document.querySelector('.mat-mdc-menu-panel')!.getAttribute('aria-describedby')).toBe(ids);
     });
@@ -513,14 +513,14 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(d.querySelector('hr')).not.toBeNull();
       const del = buttonIn(d, 'Delete account and data')!;
       expect(del.classList).toContain('danger');
-      expect(text(d.querySelector(`#${del.getAttribute('aria-describedby')}`))).toBe(
-        "Deletes your account and everything saved in it, on every device. This can't be undone.",
-      );
+      // H-1420 S11: no delete line under the button (the Delete dialog says it); online the button has no description.
+      expect(del.getAttribute('aria-describedby')).toBeNull();
+      expect(text(d)).not.toContain('Deletes your account');
       expect(buttonIn(d, 'Close')).toBeDefined();
       expect(buttonIn(d, 'Sign out')).toBeUndefined(); // Sign out is in the menu
     });
 
-    it('AC 73 / AC 110 / SYNC-169 / SYNC-155 Change opens Change username on top (hint "Your friends see this name."); after Cancel focus is back on Change', async () => {
+    it('AC 73 / SYNC-155 / H-1420 S13 Change opens Change username on top with no line (Account Information under it keeps "Your friends see this name."); after Cancel focus is back on Change', async () => {
       const db = new FakeFirestore();
       db.docs.set('users/uA', accountDoc({ username: 'RJ Smith' }));
       const auth = new FakeAuth();
@@ -535,7 +535,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         await render(fixture);
         expect(text(top()!.querySelector('h2'))).toBe('Change username');
       });
-      expect(text(top())).toContain('Your friends see this name.'); // AC 110 / SYNC-155 v0.27
+      expect(text(top())).not.toContain('Your friends see this name.'); // H-1420 S13 / SHELL-C4: shown once, in Account Information
+      expect(text(panes()[0])).toContain('Your friends see this name.');
       expect(text(top())).not.toContain('Only you can see it.');
       const input = top()!.querySelector('input')!;
       await vi.waitFor(() => expect(document.activeElement).toBe(input));
@@ -569,12 +570,9 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       const del = buttonIn(top()!, 'Delete account and data')!;
       expect(del.getAttribute('aria-disabled')).toBe('true');
       expect(text(top())).toContain("You're offline.");
-      // H-189 finding 4: the reason is tied to the button (its line, then "You're offline.").
+      // H-189 finding 4: the reason is tied to the button (H-1420 S11: the delete line is gone, so only "You're offline.").
       const ids = del.getAttribute('aria-describedby')!.split(' ');
-      expect(ids.map((id) => text(top()!.querySelector(`#${id}`)))).toEqual([
-        "Deletes your account and everything saved in it, on every device. This can't be undone.",
-        "You're offline.",
-      ]);
+      expect(ids.map((id) => text(top()!.querySelector(`#${id}`)))).toEqual(["You're offline."]);
       del.click();
       await flush();
       expect(panes()).toHaveLength(1);
@@ -627,9 +625,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a username'));
       const d = top()!;
       // AC 110 / SYNC-154 v0.27
-      expect(text(d)).toContain(
-        'Friends find you by this name, and it must be unique. You can change it any time in Account Information.',
-      );
+      expect(text(d)).toContain('Friends find you by this name. It must be unique.'); // H-1420 S13
       expect(text(d)).not.toContain('Only you can see it');
       const input = d.querySelector('input')!;
       expect(input.value).toBe('');
@@ -658,9 +654,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       await sync.signInWithGoogle();
       await vi.waitFor(() => expect(text(top()?.querySelector('h2'))).toBe('Choose a new username'));
       const d = top()!;
-      expect(text(d)).toContain(
-        'Your username “rj smith” is no longer available. Usernames are now unique. Choose a new one so friends can find you.',
-      );
+      expect(text(d)).toContain('Your username “rj smith” is no longer available. Choose a new one.'); // H-1420 S13
       expect(d.querySelector('input')!.value).toBe('');
       expect(buttonIn(d, 'Save')).toBeDefined();
       await vi.waitFor(() => expect(sync.accountReady()).toBe(true));
@@ -838,12 +832,12 @@ describe('UsernameDialog (SPEC-010 SYNC-153…155, AC 74, AC 75, AC 76)', () => 
     expect(t.saved).toEqual([]);
   });
 
-  it(`AC 74 an emoji (Squad 😀): "Use letters, numbers, spaces and . _ - ' only. No emoji." and nothing is saved`, async () => {
+  it(`AC 74 an emoji (Squad 😀): "Letters, numbers, spaces and . _ - ' only." and nothing is saved`, async () => {
     const t = open();
     await t.fixture.whenStable();
     await t.type('Squad \u{1F600}');
     await t.save();
-    expect(text(t.el.querySelector('.error'))).toBe("Use letters, numbers, spaces and . _ - ' only. No emoji.");
+    expect(text(t.el.querySelector('.error'))).toBe("Letters, numbers, spaces and . _ - ' only.");
     expect(t.saved).toEqual([]);
   });
 
@@ -868,16 +862,16 @@ describe('UsernameDialog (SPEC-010 SYNC-153…155, AC 74, AC 75, AC 76)', () => 
     await u.fixture.whenStable();
     await u.type('Squad \u{1F601}');
     await u.save();
-    expect(text(u.el.querySelector('.error'))).toBe("Use letters, numbers, spaces and . _ - ' only. No emoji.");
+    expect(text(u.el.querySelector('.error'))).toBe("Letters, numbers, spaces and . _ - ' only.");
     expect(u.saved).toEqual([]);
   });
 
-  it(`AC 74 a right-to-left override (U+202E): "Use letters, numbers, spaces and . _ - ' only. No emoji." (a pasted line feed is covered by username.spec.ts: a single-line input strips it)`, async () => {
+  it(`AC 74 a right-to-left override (U+202E): "Letters, numbers, spaces and . _ - ' only." (a pasted line feed is covered by username.spec.ts: a single-line input strips it)`, async () => {
     const t = open();
     await t.fixture.whenStable();
     await t.type(`Line one${String.fromCodePoint(0x202e)}Line two`);
     await t.save();
-    expect(text(t.el.querySelector('.error'))).toBe("Use letters, numbers, spaces and . _ - ' only. No emoji.");
+    expect(text(t.el.querySelector('.error'))).toBe("Letters, numbers, spaces and . _ - ' only.");
   });
 
   it('AC 74 / AC 76 a valid name is saved normalized and the dialog closes with it; the unchanged value just closes', async () => {
@@ -895,14 +889,14 @@ describe('UsernameDialog (SPEC-010 SYNC-153…155, AC 74, AC 75, AC 76)', () => 
     expect(u.closed).toEqual([undefined]);
   });
 
-  it('AC 76 a failed save keeps the dialog and the value, with "Couldn\'t save your username. Check your connection and try again."', async () => {
+  it('AC 76 a failed save keeps the dialog and the value, with "Couldn\'t save. Try again."', async () => {
     const t = open({ save: async () => 'failed' });
     await t.fixture.whenStable();
     await t.type('Kai');
     await t.save();
     expect(t.closed).toEqual([]);
     expect(t.input().value).toBe('Kai');
-    expect(text(t.el.querySelector('.error'))).toBe("Couldn't save your username. Check your connection and try again.");
+    expect(text(t.el.querySelector('.error'))).toBe("Couldn't save. Try again.");
   });
 
   it('AC 103 / SYNC-168 (f) name-taken: the dialog stays open with the value, "That username is taken. Try another." under the field, aria-invalid, focus in the field', async () => {

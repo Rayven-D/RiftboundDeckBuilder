@@ -18,8 +18,8 @@ const P = 'OGN-007a/298';
 const AC73 = ['2 Fury Rune OGN-007a', '1 Fury Rune OGN-007a-Foil', '1 OGN-169-p', '1 Gust OGN-169-p-Foil', '1 Gust', '1 Gust OGN-169-Foil-p'].join('\n');
 /** IMP-083 (j) (v0.28.1, H-1169): the existing messages that quote the typed code or name, which may say promo or foil. */
 const ALLOWED = [
-  "OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing.",
-  "OGN-169-p-Foil is a promo the card data doesn't have, so it was added as Gust with no printing.",
+  'OGN-169-p added as Gust, no printing.',
+  'OGN-169-p-Foil added as Gust, no printing.',
   'No card named "Gust OGN-169-Foil-p" in the card data.',
 ];
 
@@ -57,7 +57,7 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
     await dialog.getByRole('button', { name: 'Continue' }).click();
 
     // AC 73: the review.
-    await expect(dialog.locator('.totals')).toHaveText('Ready: 6 copies of 2 cards.');
+    await expect(dialog.locator('.totals')).toHaveText('6 cards ready.');
     for (const a of ALLOWED) await expect(dialog).toContainText(a);
     await expectNoMarkText(dialog, ALLOWED);
     if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1168-review-${label}.png`) });

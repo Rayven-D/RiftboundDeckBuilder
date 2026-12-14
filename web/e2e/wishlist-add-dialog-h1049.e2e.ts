@@ -185,7 +185,7 @@ test('H-1056 (17): the 99-limit help sits on the card and does not make its grid
   await typeInSearch(page, dlg, name99.replace(/\s+\d+$/, ''));
   const blocked = dlg.locator('li.result').filter({ has: page.locator('.name', { hasText: new RegExp(`^${name99}$`) }) });
   await expect(blocked.locator('button.half--add')).toHaveAttribute('aria-disabled', 'true');
-  await expect(blocked.locator('.help')).toHaveText('You can want up to 99 copies.');
+  await expect(blocked.locator('.help')).toHaveText('Max 99.');
   const m = await blocked.evaluate((li) => {
     const box = (s: string) => li.querySelector(s)!.getBoundingClientRect();
     const items = Array.from(li.parentElement!.children) as HTMLElement[];

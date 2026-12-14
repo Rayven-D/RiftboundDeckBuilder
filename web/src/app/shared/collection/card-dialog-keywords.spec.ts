@@ -70,21 +70,21 @@ const render = (card: PlayableCard, index: ReminderIndex = realIndex) => setup(c
 
 const headings = (el: HTMLElement) => [...el.querySelectorAll('h3')].map(text);
 const rows = (el: HTMLElement) =>
-  [...el.querySelectorAll('app-keyword-list li')].map((li) => [text(li.querySelector('.chip')), text(li.querySelector('.definition')), text(li.querySelector('.source'))]);
+  [...el.querySelectorAll('app-keyword-list li')].map((li) => [text(li.querySelector('.chip')), text(li.querySelector('.definition'))]);
 
 describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () => {
-  it('AC 1 / KW-050 / KW-051: Blazing Scorcher shows the chip, the reminder as visible text and the source line', () => {
+  it('AC 1 / KW-050 / KW-051: Blazing Scorcher shows the chip and the reminder as visible text, no source line', () => {
     const el = render(real('Blazing Scorcher'));
     expect(headings(el)).toContain('Keywords');
     expect(rows(el)).toEqual([
-      ['Accelerate', 'You may pay [1][C] as an additional cost to have me enter ready.', 'Source: reminder text on Blazing Scorcher, as of Dec 7, 2026'],
+      ['Accelerate', 'You may pay [1][C] as an additional cost to have me enter ready.'],
     ]);
   });
 
-  it('AC 20 / KW-055: chip, reminder, source in reading order; nothing in the list is focusable', () => {
+  it('AC 20 / KW-055 / K1: chip, then reminder (no source line); nothing in the list is focusable', () => {
     const el = render(real('Blazing Scorcher'));
     const li = el.querySelector('app-keyword-list li')!;
-    expect([...li.children].map((c) => c.className)).toEqual(['chip', 'definition', 'source']);
+    expect([...li.children].map((c) => c.className)).toEqual(['chip', 'definition']);
     expect(el.querySelector('app-keyword-list')!.querySelectorAll('button, a, input, [tabindex]').length).toBe(0);
   });
 
@@ -97,7 +97,7 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
   it('AC 4 / KW-050: Akshan, Mischievous shows the Weaponmaster row with another card as the source', () => {
     const entry = realIndex.entries.find((e) => e.keywordId === 'weaponmaster')!;
     expect(rows(render(real('Akshan, Mischievous')))).toEqual([
-      ['Weaponmaster', entry.template, `Source: reminder text on ${entry.sourceName}, as of Dec 7, 2026`],
+      ['Weaponmaster', entry.template],
     ]);
   });
 
@@ -131,7 +131,7 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
     await fixture.whenStable();
     fixture.detectChanges();
     expect(rows(fixture.nativeElement)).toEqual([
-      ['Assault 2', "+2 [S] while I'm an attacker.", 'Source: reminder text on Chemtech Enforcer, as of Dec 7, 2026'],
+      ['Assault 2', "+2 [S] while I'm an attacker."],
     ]);
   });
 
@@ -191,7 +191,7 @@ describe('SPEC-011 KW-057 Wishlist details (WISH-033 (g))', () => {
   it('AC 23 / KW-057: Chemtech Enforcer shows the same "Assault 2" row after the rules text line', () => {
     const el = renderWishlist(real('Chemtech Enforcer'));
     expect(rows(el)).toEqual([
-      ['Assault 2', "+2 [S] while I'm an attacker.", 'Source: reminder text on Chemtech Enforcer, as of Dec 7, 2026'],
+      ['Assault 2', "+2 [S] while I'm an attacker."],
     ]);
     const facts = el.querySelector('app-card-facts')!;
     const list = el.querySelector('app-keyword-list')!;

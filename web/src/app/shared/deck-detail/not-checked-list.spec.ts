@@ -58,7 +58,38 @@ describe('H-676 / DECK-107 count lines', () => {
   });
 });
 
+describe('H-1422 Decks finding 2 / DECK-C11: one not-checked line per rule, plain words', () => {
+  it('H-1422 finding 2: the three Signature rules merge into one line, n = the distinct cards', () => {
+    const lines = notCheckedLines([
+      item('Signature cards not checked', ['A', 'B']),
+      item('Set legality not checked', ['A', 'B', 'C']),
+      item('Signature cards not checked', ['B', 'C']),
+      item('Signature cards not checked', ['A']),
+    ]);
+    expect(lines).toEqual([
+      { text: 'Signature cards not checked: 3', names: ['A', 'B', 'C'] },
+      { text: 'Set legality not checked: 3', names: ['A', 'B', 'C'] },
+    ]);
+  });
+
+  it('H-1422 DECK-C11: the reason with no list, and a same text twice, is one line', () => {
+    const noIdentity = 'Domains not checked (no Legend data).';
+    expect(notCheckedLines([{ text: noIdentity }, { text: noIdentity }])).toEqual([{ text: noIdentity, names: null }]);
+  });
+});
+
 describe('H-676 / DECK-107 disclosure', () => {
+  it('H-1422 Decks finding 8: each Show cards button is named for its line, so the names differ (exact names)', async () => {
+    const { toggles, click } = await render([item('Signature cards not checked', ['A', 'B']), item('Set legality not checked', ['C'])]);
+    expect(toggles().map((b) => text(b))).toEqual(['Show cards', 'Show cards']);
+    expect(toggles().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Show cards, Signature cards not checked: 2',
+      'Show cards, Set legality not checked: 1',
+    ]);
+    await click(1);
+    expect(toggles()[1].getAttribute('aria-label')).toBe('Hide cards, Set legality not checked: 1');
+  });
+
   it('H-676 AC 42 / AC 47 hidden by default: count line and "Show cards" (aria-expanded false), no names', async () => {
     const { el, toggles } = await render([item('Missing champion data for', names31)]);
     expect(text(el.querySelector('li'))).toContain('Missing champion data for 31 cards');

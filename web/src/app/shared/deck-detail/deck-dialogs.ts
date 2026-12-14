@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -19,6 +19,9 @@ import { dialogConfig } from '../dialog/dialog-sizes';
 
 // ---------------------------------------------------------------- Rename (OWN-118, DECK-081)
 
+/** DECK-C15 (H-1422, *default, proposed*): the share of the Description limit from which its counter shows. */
+export const DESC_COUNT_FROM = 0.9;
+
 export interface RenameDialogData {
   readonly deck: UserDeck;
   /** Writes the renamed deck; resolves to an error message to show in the dialog, or null when saved. */
@@ -34,7 +37,8 @@ export interface RenameDialogData {
   selector: 'app-rename-deck-dialog',
   imports: [DialogShell, MatDialogClose, MatButton],
   template: `
-    <app-dialog-shell title="Rename deck" [form]="true" [nativeValidation]="true" (submitted)="submit()">
+    <!-- H-1422 (Decks finding 13, *default, proposed*): it edits name, description and source, so "Deck details". -->
+    <app-dialog-shell title="Deck details" [form]="true" [nativeValidation]="true" (submitted)="submit()">
       <div class="fields">
         <label class="field">
           <span class="label">Name</span>
@@ -58,12 +62,15 @@ export interface RenameDialogData {
             rows="4"
             [value]="form.description"
             [attr.aria-invalid]="errors().description ? 'true' : null"
-            aria-describedby="rename-desc-hint"
+            [attr.aria-describedby]="showDescCount() ? 'rename-desc-hint' : null"
             (input)="form.description = desc.value; descLength.set(desc.value.trim().length)"
           ></textarea>
-          <span id="rename-desc-hint" class="hint" [class.error]="errors().description">
-            {{ errors().description ?? descLength().toLocaleString('en-US') + ' of ' + maxNotes + ' characters' }}
-          </span>
+          @if (showDescCount()) {
+            <!-- H-1422 (Copy Review DECK-C15): the counter shows only near the limit (or with its error). -->
+            <span id="rename-desc-hint" class="hint" [class.error]="errors().description">
+              {{ errors().description ?? descLength().toLocaleString('en-US') + ' of ' + maxNotes + ' characters' }}
+            </span>
+          }
         </label>
         @if (data.deck.source.kind === 'user') {
           <label class="field">
@@ -90,7 +97,6 @@ export interface RenameDialogData {
           <div class="field">
             <span class="label">Source</span>
             <p class="readonly">{{ tournamentSource }}</p>
-            <p class="hint">Decks from Tournaments keep their source.</p>
           </div>
         }
         @if (saveError(); as e) {
@@ -170,6 +176,10 @@ export class RenameDeckDialog {
   };
   protected readonly tournamentSource = this.data.deck.source.kind === 'tournament' ? sourceLine(this.data.deck) : '';
   protected readonly descLength = signal(this.data.deck.notes.length);
+  /** DECK-C15 (*default, proposed*): the Description counter from 90% of the limit (3,600 of 4,000), or with an error. */
+  protected readonly showDescCount = computed(
+    () => !!this.errors().description || this.descLength() >= DESC_COUNT_FROM * LIMITS.maxDeckNotes,
+  );
   protected readonly errors = signal<Partial<Record<'name' | 'description' | 'source', string>>>({});
   protected readonly saveError = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -255,7 +265,10 @@ export async function confirmDelete(dialog: MatDialog, data: DeleteDialogData): 
         </ul>
       }
       @if (data.notCheckedItems.length) {
-        <h3>{{ words.notChecked }}</h3>
+        <!-- H-1422 (Copy Review DECK-C10): under "Not fully checked" the list needs no heading of its own. -->
+        @if (data.verdict !== 'incomplete') {
+          <h3>{{ words.notChecked }}</h3>
+        }
         <app-not-checked-list [items]="data.notCheckedItems" />
       }
       @if (data.banned.length) {

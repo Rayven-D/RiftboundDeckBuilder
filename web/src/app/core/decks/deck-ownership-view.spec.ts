@@ -234,7 +234,7 @@ describe('SPEC-005 computeDeckOwnership', () => {
     expect(va.sections[2].cards[0].label).toBe('3 of 3 locked in');
     expect(summarizeDeck(a, va, null, null)).toMatchObject({
       lockBadge: 'Locked',
-      ownershipLine: '3 of 3 copies locked in',
+      ownershipLine: '3 of 3 locked in',
       ownershipFilter: 'locked',
     });
   });
@@ -284,8 +284,8 @@ describe('SPEC-005 summarizeDeck', () => {
     const std: FormatName = { id: 'standard', name: 'Standard' };
     const label = (verdict: 'legal' | 'illegal' | 'incomplete') =>
       summarizeDeck(deck, v, { verdict, asOf: TODAY }, std).legalityLabel;
-    expect(label('legal')).toBe('Legal in Standard as of Nov 23, 2026');
-    expect(label('illegal')).toBe('Not legal in Standard today');
+    expect(label('legal')).toBe('Legal in Standard');
+    expect(label('illegal')).toBe('Not legal in Standard');
     expect(label('incomplete')).toBe('Not fully checked');
     expect(summarizeDeck(deck, v, { verdict: 'legal', asOf: TODAY }, null)).toMatchObject({
       legalityLabel: 'Not fully checked',
@@ -335,6 +335,9 @@ describe('SPEC-005 summarizeDeck', () => {
       sourceLine({ ...deck, source: { kind: 'user', text: null, url: 'https://x.test' } }),
     ).toBe('https://x.test');
     expect(sourceLine(deck)).toBe('Imported');
+    // H-1422 Editor finding 9: a deck built in the editor (manual, no source text or link) has no source line.
+    expect(sourceLine({ ...deck, sourceFormat: 'manual', source: { kind: 'user', text: null, url: null } })).toBe('');
+    expect(sourceLine({ ...deck, sourceFormat: 'manual', source: { kind: 'user', text: 'Friday league', url: null } })).toBe('Friday league');
     expect(formatIsoDate('2026-01-05')).toBe('Jan 5, 2026');
   });
 
@@ -435,26 +438,26 @@ describe('H-521 summarizeDeck copies line: singular "copy" when the required tot
   }
   const one = makeDeck('h521', 'One', { main: [['Lightning Rush', 1]] });
 
-  it('H-521: R = 1 reads "1 of 1 copy available", and "0 of 1 copy available" when not owned', () => {
+  it('H-521: R = 1 reads "1 of 1 available", and "0 of 1 available" when not owned', () => {
     expect(summarizeDeck(one, withLocks(one, { 'Lightning Rush': 1 }, false), null, null).ownershipLine).toBe(
-      '1 of 1 copy available',
+      '1 of 1 available',
     );
-    expect(summarizeDeck(one, withLocks(one, {}, false), null, null).ownershipLine).toBe('0 of 1 copy available');
+    expect(summarizeDeck(one, withLocks(one, {}, false), null, null).ownershipLine).toBe('0 of 1 available');
   });
 
-  it('H-521: a locked deck with R = 1 reads "1 of 1 copy locked in"', () => {
+  it('H-521: a locked deck with R = 1 reads "1 of 1 locked in"', () => {
     expect(summarizeDeck(one, withLocks(one, { 'Lightning Rush': 1 }, true), null, null).ownershipLine).toBe(
-      '1 of 1 copy locked in',
+      '1 of 1 locked in',
     );
   });
 
-  it('H-521: other totals stay plural ("1 of 3 copies available", "3 of 3 copies locked in")', () => {
+  it('H-521: other totals stay plural ("1 of 3 available", "3 of 3 locked in")', () => {
     const three = makeDeck('h521b', 'Three', { main: [['Lightning Rush', 3]] });
     expect(summarizeDeck(three, withLocks(three, { 'Lightning Rush': 1 }, false), null, null).ownershipLine).toBe(
-      '1 of 3 copies available',
+      '1 of 3 available',
     );
     expect(summarizeDeck(three, withLocks(three, { 'Lightning Rush': 3 }, true), null, null).ownershipLine).toBe(
-      '3 of 3 copies locked in',
+      '3 of 3 locked in',
     );
   });
 });

@@ -87,7 +87,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(t.trades.calls).toHaveLength(0);
   });
 
-  it('TRADE-036 / TRADE-063 / TRADE-101 / TRADE-102 / TRADE-113 / AC 7 accepting: flush, acceptTrade at revision 2, syncNow, then "Trade done. 1 card is in your Card Inbox. Jinx Aggro is now 2 copies short." and the friend\'s view is dropped', async () => {
+  it('TRADE-036 / TRADE-063 / TRADE-101 / TRADE-102 / TRADE-113 / AC 7 accepting: flush, acceptTrade at revision 2, syncNow, then "Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short." and the friend\'s view is dropped', async () => {
     const t = await open(ac5(), 'uA');
     const drop = vi.spyOn(TestBed.inject(FriendViews), 'drop');
     t.trades.reply = () => ({
@@ -103,7 +103,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     await click(t, 'app-confirm-dialog .confirm', true);
     expect(t.log).toEqual(['flush', 'syncNow']);
     expect(t.trades.calls).toEqual([{ name: 'accept', input: { tradeId: 'tradeAC2', expectedRevision: 2 } }]);
-    expect(t.notices).toEqual([{ text: 'Trade done. 1 card is in your Card Inbox. Jinx Aggro is now 2 copies short.', action: 'OK' }]); // TRADE-036: no Undo
+    expect(t.notices).toEqual([{ text: 'Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short.', action: 'OK' }]); // TRADE-036: no Undo
     expect(drop).toHaveBeenCalledWith('uB');
   });
 
@@ -184,15 +184,15 @@ describe('SPEC-019 the trade page (H-834)', () => {
     t.trades.reply = () => ({ ok: false, code: 'aborted', details: { reason: 'STALE_REVISION' } });
     await click(t, '.accept');
     await click(t, 'app-confirm-dialog .confirm', true);
-    expect(txt(root(t.h).querySelector('.alert p'))).toBe("This trade changed while you had it open. Here's the latest version.");
+    expect(txt(root(t.h).querySelector('.alert p'))).toBe("Trade updated.");
   });
 
-  it('TRADE-033 / TRADE-064 / AC 15 Decline asks "Decline Ari\'s trade?" / "The trade ends. Ari can send a new one, or you can counter instead." (Cancel · Decline trade, danger); Decline trade sends declineTrade and "Trade declined."', async () => {
+  it('TRADE-033 / TRADE-064 / AC 15 Decline asks "Decline Ari\'s trade?" / "The trade ends." (Cancel · Decline trade, danger); Decline trade sends declineTrade and "Trade declined."', async () => {
     const t = await open(ac2(), 'uB');
     await click(t, '.decline');
     const d = confirmDlg()!;
     expect(txt(d.querySelector('h2'))).toBe("Decline Ari's trade?");
-    expect(txt(d.querySelector('.confirm-body'))).toBe('The trade ends. Ari can send a new one, or you can counter instead.');
+    expect(txt(d.querySelector('.confirm-body'))).toBe('The trade ends.');
     expect([txt(d.querySelector('.cancel')), txt(d.querySelector('.confirm'))]).toEqual(['Cancel', 'Decline trade']);
     expect(d.querySelector('.confirm')!.classList).toContain('danger');
     await click(t, 'app-confirm-dialog .confirm', true);
@@ -219,6 +219,22 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(t.notices.map((n) => n.text)).toEqual(['Trade declined.']);
   });
 
+  it('TRADE-033 / H-1423 Trades finding 3: after Decline trade the action bar goes and focus moves to the h1 (never the page body)', async () => {
+    const t = await open(ac2(), 'uB');
+    await click(t, '.decline');
+    await click(t, 'app-confirm-dialog .confirm', true);
+    // The server's answer: the trade is declined (the watch pushes it).
+    t.trades.emitTrade({ ...ac2(), status: 'declined', awaiting: null, closedAt: 3_000, history: [...ac2().history, { revision: 1, by: 'uB', action: 'declined', at: 3_000 }] });
+    await settle(t.h);
+    const h1 = () => root(t.h).querySelector('h1');
+    for (let i = 0; i < 30 && document.activeElement !== h1(); i++) {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      await settle(t.h);
+    }
+    expect(root(t.h).querySelector('.bar-actions .decline')).toBeNull();
+    expect(document.activeElement).toBe(h1());
+  });
+
   it('TRADE-033 Decline\'s Cancel sends nothing', async () => {
     const t = await open(ac2(), 'uB');
     await click(t, '.decline');
@@ -239,12 +255,12 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(t.notices.map((n) => n.text)).toEqual(['Trade cancelled.']);
   });
 
-  it('TRADE-065 / TRADE-150 a refused cancel shows the TRADE-150 message in the alert ("Only Bea can cancel this trade. You can decline it instead.")', async () => {
+  it('TRADE-065 / TRADE-150 a refused cancel shows the TRADE-150 message in the alert ("Only Bea can cancel. Decline instead.")', async () => {
     const t = await open(ac2(), 'uA');
     t.trades.reply = () => ({ ok: false, code: 'failed-precondition', details: { reason: 'NOT_PROPOSER' } });
     await click(t, '.cancel-trade');
     await click(t, 'app-confirm-dialog .confirm', true);
-    expect(txt(root(t.h).querySelector('.alert p'))).toBe('Only Bea can cancel this trade. You can decline it instead.');
+    expect(txt(root(t.h).querySelector('.alert p'))).toBe('Only Bea can cancel. Decline instead.');
     expect(t.notices).toEqual([]);
   });
 
@@ -264,14 +280,14 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(TestBed.inject(Router).url).toBe('/friends/trades/tradeAC2/counter');
   });
 
-  it('TRADE-014a / AC 4 a gift seen by Bea: the One-sided tag with "A gift from Ari: you send nothing back.", her Sending reads "Nothing", and Accept starts "A gift: 1 card arrives in your Card Inbox and nothing leaves your collection."', async () => {
+  it('TRADE-014a / AC 4 a gift seen by Bea: the One-sided tag with "A gift from Ari: you send nothing back.", her Sending reads "Nothing", and Accept starts "Gift: 1 card goes to your Card Inbox."', async () => {
     const t = await open(gift(), 'uB');
     expect(txt(root(t.h).querySelector('.one-sided-line'))).toBe('One-sided A gift from Ari: you send nothing back.');
     expect(root(t.h).querySelector('.one-sided-line .one-sided-tag app-icon')).not.toBeNull();
     expect(txt(columns(t)[0].querySelector('.nothing-line'))).toBe('Nothing');
     expect(columns(t)[0].querySelector('.lines')).toBeNull();
     await click(t, '.accept');
-    expect(txt(confirmDlg()!.querySelector('.confirm-body'))).toBe('A gift: 1 card arrives in your Card Inbox and nothing leaves your collection.');
+    expect(txt(confirmDlg()!.querySelector('.confirm-body'))).toBe('Gift: 1 card goes to your Card Inbox.');
     await click(t, 'app-confirm-dialog .cancel', true);
   });
 
@@ -305,7 +321,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     mine.places.byCard[ION].rows = mine.places.byCard[ION].rows.slice(1); // 4 left, 1 locked → 3 available
     const t = await open(ac5(), 'uA', { mine });
     const l = columns(t)[0].querySelector('.line')!;
-    expect(txt(l.querySelector('.meta'))).toBe('OGN-012, You have 3 available');
+    expect(txt(l.querySelector('.meta'))).toBe('OGN-012, 3 available');
     expect(l.classList).toContain('short');
     const ok = await (async () => {
       TestBed.resetTestingModule();
@@ -385,7 +401,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(txt(items[1].querySelector('.muted'))).toBe('Offer details not kept');
   });
 
-  it('TRADE-036 / TRADE-114 / TRADE-111 an accepted trade: "Accepted", no actions (no Undo), "Taken from: Card Inbox 1, Trade binder 1, Main binder 1, Jinx Aggro 1" and "Added to Card Inbox" from my receipt', async () => {
+  it('TRADE-036 / TRADE-114 / TRADE-111 an accepted trade: "Accepted", no actions (no Undo), "From Card Inbox (1), Trade binder (1), Main binder (1), Jinx Aggro (1)" and "Added to Card Inbox" from my receipt', async () => {
     const accepted = { ...ac5(), status: 'accepted' as const, awaiting: null, closedAt: 5_000, history: [...ac5().history, { revision: 2, by: 'uA', action: 'accepted' as const, at: 5_000 }] };
     const t = await open(accepted, 'uA', {
       prepare: ({ trades }) =>
@@ -408,7 +424,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Accepted');
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
     expect(Array.from(root(t.h).querySelectorAll('.taken, .receipt')).map(txt)).toEqual([
-      'Taken from: Card Inbox 1, Trade binder 1, Main binder 1, Jinx Aggro 1',
+      'From Card Inbox (1), Trade binder (1), Main binder (1), Jinx Aggro (1)',
       'Added to Card Inbox',
     ]);
   });
@@ -432,7 +448,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     // Under the Receiving lines: the last thing in the panel, after the line list.
     expect(receiving.lastElementChild).toBe(inbox.parentElement);
     expect(receiving.querySelector('.lines')!.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(txt(sending.querySelector('.taken'))).toBe('Taken from: Card Inbox 1');
+    expect(txt(sending.querySelector('.taken'))).toBe('From Card Inbox (1)');
     expect(root(t.h).querySelectorAll('.receipt').length).toBe(1); // the e2e's `.receipt` check finds just this one
     // Nothing floats between the panels and History any more.
     expect(root(t.h).querySelector(':scope > .receipt, .columns + .receipt')).toBeNull();
@@ -448,14 +464,16 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect((txt(root(t.h)).match(/Waiting for you/g) ?? []).length).toBe(1);
   });
 
-  it('H-912 the proposer\'s bar shows the totals from his side ("You give 2", "You get 1"), and a gift adds the "Gift" chip', async () => {
+  it('H-912 / FRND-C13 the proposer\'s bar shows the totals from his side ("You give 2", "You get 1"); a gift adds no chip to the bar (the header\'s One-sided tag says it)', async () => {
     const t = await open(ac2(), 'uA');
     expect(txt(root(t.h).querySelector('.trade-bar .totals'))).toBe('You give 2, You get 1');
     expect(txt(root(t.h).querySelector('.trade-bar'))).not.toContain('Waiting for Bea');
     TestBed.resetTestingModule();
     clearOverlay();
     const g = await open(gift(), 'uB');
-    expect(txt(root(g.h).querySelector('.trade-bar .totals'))).toBe('You give 0, You get 1, Gift');
+    expect(txt(root(g.h).querySelector('.trade-bar .totals'))).toBe('You give 0, You get 1');
+    expect(root(g.h).querySelector('.trade-bar app-meta-chip')).toBeNull();
+    expect(txt(root(g.h).querySelector('.one-sided-line .one-sided-tag'))).toBe('One-sided');
   });
 
   it('H-905 Decline, the alert\'s Decline and Cancel trade carry the danger-text class (the outlined label colour token is set on it)', async () => {
@@ -464,9 +482,12 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(root(t.h).querySelector('.bar-actions .counter')!.classList).not.toContain('danger-text');
   });
 
-  it('TRADE-005 / TRADE-060 (4) /friends/trades/<id> for a trade I can\'t read: "Trade not found" with Back to Trades', async () => {
+  it('TRADE-005 / TRADE-060 (4) / T15 /friends/trades/<id> for a trade I can\'t read: the h1 "Trade not found" with Back to Trades only (no "Trades" h1, no message, no back link)', async () => {
     const t = await openTrade('/friends/trades/missing', { me: 'uA' });
-    expect(txt(root(t.h).querySelector('app-empty-state'))).toContain('Trade not found');
-    expect(txt(root(t.h).querySelector('app-empty-state a'))).toBe('Back to Trades');
+    const h1s = Array.from(root(t.h).querySelectorAll('h1'));
+    expect(h1s.map(txt)).toEqual(['Trade not found']);
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Back to Trades']);
+    expect(txt(root(t.h))).not.toContain('It may have been cancelled.');
+    expect(root(t.h).querySelector('app-back-link')).toBeNull();
   });
 });

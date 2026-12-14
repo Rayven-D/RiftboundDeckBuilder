@@ -1,5 +1,5 @@
 /**
- * SYNC-087 / AC 114 / H-1081 (RJ 2026-12-09, Accept): the "Your wishlist already has every missing card ..." notice stays on
+ * SYNC-087 / AC 114 / H-1081 (RJ 2026-12-09, Accept): the "Already on your wishlist." notice (H-1423 copy) stays on
  * Deck detail until OK, and closes when the user goes to Wishlist, so it never covers Wishlist's H1 and Add cards.
  * Run at 390 and 1440. Local seed, Firebase blocked.
  */
@@ -21,7 +21,7 @@ for (const width of [390, 1440]) {
     await add.click();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await add.click(); // everything is on the wishlist now: the info notice replaces the Undo one
-    const notice = page.locator('mat-snack-bar-container', { hasText: 'already has every missing card' });
+    const notice = page.locator('mat-snack-bar-container', { hasText: 'Already on your wishlist.' });
     await expect(notice).toBeVisible();
     // Staying on the page keeps it until OK (a query change too: see the unit tests).
     // The app's own router (a full load would drop it anyway): the nav link, or the phone's nav.

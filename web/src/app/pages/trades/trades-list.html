@@ -26,7 +26,8 @@
 } @else if (allEmpty() && filter(); as f) {
   <p class="empty-line no-trades-with">{{ text.noTradesWith(f.name) }}</p>
 } @else if (allEmpty()) {
-  <app-empty-state [heading]="text.noTrades" [message]="text.noTradesLine" />
+  <!-- T9 (H-1423): the heading only. -->
+  <app-empty-state [heading]="text.noTrades" />
 } @else {
   @if (waitingForYou().length) {
     <section class="friends-section" aria-labelledby="trades-you-heading">
@@ -112,10 +113,8 @@
       ><span class="row-time"><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time><span class="visually-hidden sr-zero">, </span></span></span
     >
     <span class="line summary"
-      >@for (it of r.summary.items; track $index; let last = $last) {<span>{{ it }}@if (!last || r.summary.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" [lead]="false" />}
-      @if (r.oneSided) {
-        <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
-      }
-    </span>
+      >@for (it of r.summary.items; track $index; let last = $last) {<span>{{ it }}@if (!last || r.summary.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" [lead]="false" />}</span
+    >
+    <!-- Friends finding 7 / FRND-C14 (H-1423): one chip per row, "Gift" or "One-sided"; no second One-sided tag. -->
   </span>
 </ng-template>

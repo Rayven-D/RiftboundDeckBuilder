@@ -73,15 +73,15 @@ function listed(label: string, names: string[]): string {
 
 export const NOT_EVALUATED_TEXT = {
   domains: (names: string[]) => listed('Missing domain data for', names),
-  noIdentity: "There is no Legend with domain data, so the deck's domains can't be checked.",
+  noIdentity: 'Domains not checked (no Legend data).',
   category: (names: string[]) => listed('Missing card type for', names),
   champion: (names: string[]) => listed('Missing champion data for', names),
-  signature: (names: string[]) => listed('Missing Signature data for', names),
-  sets: (names: string[]) => listed('Set status unknown for', names),
+  signature: (names: string[]) => listed('Signature cards not checked', names),
+  sets: (names: string[]) => listed('Set legality not checked', names),
   variant: (names: string[]) => listed('Printing type unknown for', names),
   unknownCards: (names: string[]) => listed('Unknown cards not checked', names),
-  /** LEGAL-F05 (a): "The 2v2 ban list before Nov 23, 2026 isn't known." */
-  banCoverage: (format: string, coveredFrom: IsoDate) => `The ${format} ban list before ${formatIsoDate(coveredFrom)} isn't known.`,
+  /** LEGAL-F05 (a): "Ban list before Nov 23 unknown." (H-1422, Copy Review E14; the format is the dialog's title). */
+  banCoverage: (coveredFrom: IsoDate) => `Ban list before ${formatIsoDate(coveredFrom).replace(/, \d{4}$/, '')} unknown.`,
 } as const;
 
 function unique(names: string[]): string[] {
@@ -225,7 +225,7 @@ export const legal001: Rule = (ctx) => {
   const violations: Violation[] = [];
   const notChecked: string[] = [];
   const l = ctx.legend;
-  if (!l) violations.push(error('A deck needs exactly 1 Legend; this deck has 0.', { zone: 'legend', expected: 1, actual: 0 }));
+  if (!l) violations.push(error('Legend: 0 of 1', { zone: 'legend', expected: 1, actual: 0 }));
   else if (!l.card) notChecked.push(NOT_EVALUATED_TEXT.unknownCards([l.raw]));
   else if (l.card.category === 'unknown') notChecked.push(NOT_EVALUATED_TEXT.category([l.card.name]));
   else if (l.card.category !== 'legend') violations.push(error(`${l.card.name} is not a Legend.`, onCard(l, l.card)));
@@ -245,15 +245,9 @@ export const legal003: Rule = (ctx) => {
   const r = ctx.deckRules;
   const n = total(inZones(ctx, MAIN_DECK));
   const ok = r.mainDeckSizeMode === 'exact' ? n === r.mainDeckSize : n >= r.mainDeckSize;
-  const diff = n - r.mainDeckSize;
-  const violations = ok
-    ? []
-    : [
-        error(
-          `The main deck must have exactly ${r.mainDeckSize} cards including the Chosen Champion; it has ${n} (${diff > 0 ? '+' : ''}${diff}).`,
-          { zone: 'main', expected: r.mainDeckSize, actual: n },
-        ),
-      ];
+  // H-1422 (Copy Review EDIT-C8): "Main Deck: 1 of 40" (the Chosen Champion is counted in, LEGAL-003).
+  const target = `${r.mainDeckSize}${r.mainDeckSizeMode === 'exact' ? '' : '+'}`;
+  const violations = ok ? [] : [error(`Main Deck: ${n} of ${target}`, { zone: 'main', expected: r.mainDeckSize, actual: n })];
   return result('LEGAL-003', `Main deck of exactly ${r.mainDeckSize} cards`, DCR, `The main deck has ${n} cards.`, violations, []);
 };
 
@@ -262,7 +256,7 @@ export const legal004: Rule = (ctx) => {
   const notChecked: string[] = [];
   const ch = ctx.champion;
   if (!ch) {
-    violations.push(error('A deck needs exactly 1 Chosen Champion; this deck has 0.', { zone: 'champion', expected: 1, actual: 0 }));
+    violations.push(error('Chosen Champion: 0 of 1', { zone: 'champion', expected: 1, actual: 0 }));
   } else if (!ch.card) {
     notChecked.push(NOT_EVALUATED_TEXT.unknownCards([ch.raw]));
   } else {
@@ -407,7 +401,7 @@ export const legal008: Rule = (ctx) => {
   const n = total(entries);
   const violations: Violation[] = [];
   const notChecked: string[] = [];
-  if (n !== size) violations.push(error(`The rune deck must have exactly ${size} runes; it has ${n}.`, { zone: 'runes', expected: size, actual: n }));
+  if (n !== size) violations.push(error(`Runes: ${n} of ${size}`, { zone: 'runes', expected: size, actual: n }));
   const unknown = unknownNames(entries);
   if (unknown.length) notChecked.push(NOT_EVALUATED_TEXT.unknownCards(unknown));
   const missing: string[] = [];
@@ -436,7 +430,7 @@ export const legal010: Rule = (ctx) => {
   const violations: Violation[] = [];
   const notChecked: string[] = [];
   if (n !== count) {
-    violations.push(error(`A deck needs exactly ${count} battlefields; this deck has ${n}.`, { zone: 'battlefields', expected: count, actual: n }));
+    violations.push(error(`Battlefields: ${n} of ${count}`, { zone: 'battlefields', expected: count, actual: n }));
   }
   const unknown = unknownNames(entries);
   if (unknown.length) notChecked.push(NOT_EVALUATED_TEXT.unknownCards(unknown));
@@ -517,20 +511,17 @@ export const legal016: Rule = (ctx) => {
   for (const { entry, card } of distinctCards(ctx)) {
     const hit = ctx.banned.get(card.cardKey);
     if (!hit) continue;
-    const head = `${card.name} is banned in ${ctx.format.name} as of ${date(ctx.asOf)}`;
+    // H-1422 (Copy Review E14): "{card} is banned." (no format, date or wave; the dialog's title names the format).
+    const message = `${card.name} is banned.`;
     violations.push(
       hit.wave.datesArePlaceholder
-        ? error(`${head}.`, { ...onCard(entry, card), banWaveId: hit.wave.id })
-        : error(`${head} (${hit.wave.name}, effective ${date(hit.wave.effective)}).`, {
-            ...onCard(entry, card),
-            banWaveId: hit.wave.id,
-            effectiveDate: hit.wave.effective,
-          }),
+        ? error(message, { ...onCard(entry, card), banWaveId: hit.wave.id })
+        : error(message, { ...onCard(entry, card), banWaveId: hit.wave.id, effectiveDate: hit.wave.effective }),
     );
   }
   const unknown = unknownNames(ctx.entries);
   const notChecked = [
-    ...(ctx.banCoveredFrom ? [NOT_EVALUATED_TEXT.banCoverage(ctx.format.name, ctx.banCoveredFrom)] : []),
+    ...(ctx.banCoveredFrom ? [NOT_EVALUATED_TEXT.banCoverage(ctx.banCoveredFrom)] : []),
     ...(unknown.length ? [NOT_EVALUATED_TEXT.unknownCards(unknown)] : []),
   ];
   return result('LEGAL-016', 'No banned cards', 'Ban List', 'No card in the deck is banned.', violations, notChecked);
@@ -561,7 +552,8 @@ export const legal017: Rule = (ctx) => {
       .sort()[0];
     if (notYet) violations.push(error(`${head} its sets (${sets}) are not legal until ${date(notYet)}.`, { ...extra, effectiveDate: notYet }));
     else if (counted.some((p) => p.set.status === 'preview')) violations.push(error(`${head} its sets (${sets}) are not released yet.`, extra));
-    else if (counted.some((p) => p.set.status === 'rotated')) violations.push(error(`${head} its sets (${sets}) are no longer legal.`, extra));
+    // H-1422 (Copy Review E14): "{card}: sets no longer legal."
+    else if (counted.some((p) => p.set.status === 'rotated')) violations.push(error(`${card.name}: sets no longer legal.`, extra));
     else violations.push(error(`${head} it has no printing in a legal set.`, extra));
   }
   const unknown = unknownNames(ctx.entries);

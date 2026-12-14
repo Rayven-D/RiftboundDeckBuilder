@@ -34,7 +34,8 @@ import {
 } from './wishlist';
 
 /** SPEC-007 COLL-090: the reason shown while the card data is not loaded (WISH-022, WISH-055). */
-export const CARD_DATA_REASON = "Card data couldn't load, so cards can't be added right now.";
+/** W9 (H-1423): the disabled Add cards reason when the card data didn't load. */
+export const CARD_DATA_REASON = "Card data didn't load.";
 
 /** What an import commit did to the wishlist (WISH-070, WISH-074, WISH-076); kept with the import's Undo. */
 export interface ImportWishlistChange {
@@ -161,7 +162,6 @@ export class Wishlist {
     const places = computePlaces(
       extra ? { ...input, decks, readOnlyDeckIds: new Set([...(input.readOnlyDeckIds ?? []), extra.id]) } : input,
     );
-    const deck = decks.find((d) => d.id === deckId);
     const keptDeckIds = await this.app.stores.decks.unreadableIds();
     const r = addMissing(
       { wishlist: w, decks, keptDeckIds, places, catalog: input.catalog, banStatus: () => 'unknown' },
@@ -172,7 +172,7 @@ export class Wishlist {
     return {
       status: 'done',
       result: r.result,
-      notice: addMissingNotice(r.result, deck?.name ?? ''),
+      notice: addMissingNotice(r.result),
       undo: undoRecord(w, r.wishlist),
     };
   }

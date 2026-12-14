@@ -14,12 +14,12 @@ const decks = (v: number) => `${n(v)} ${v === 1 ? 'deck' : 'decks'}`;
  */
 export const FILL_TEXT = {
   title: 'Fill your decks?',
-  lede: "These decks are short of cards you're adding. They take free copies, oldest deck first.",
+  lede: 'Short decks take free copies, oldest first.',
   back: 'Back',
   cancel: 'Cancel',
   fill: { add: 'Add and fill decks', replace: 'Replace and fill decks' } satisfies Record<CommitMode, string>,
   skip: { add: 'Add without filling', replace: 'Replace without filling' } satisfies Record<CommitMode, string>,
-  changed: 'Your decks changed. Check the plan and try again.',
+  changed: 'Decks changed. Try again.',
   /** IMP-081 (b): "`<n>` cop(y/ies) into `<m>` deck(s)." */
   total: (copiesN: number, decksN: number) => `${copies(copiesN)} into ${decks(decksN)}.`,
 } as const;

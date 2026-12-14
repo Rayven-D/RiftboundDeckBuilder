@@ -247,13 +247,7 @@
     linear-gradient(to top, var(--color-border), transparent) bottom / 100% 0.5rem scroll no-repeat;
 }
 
-.hint {
-  display: grid;
-  place-items: center;
+// W2 (H-1423): the blank panel keeps the size the old hint had, so nothing jumps.
+.blank {
   min-height: 12rem;
-  margin: 0;
-  padding: var(--space-4);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  text-align: center;
 }

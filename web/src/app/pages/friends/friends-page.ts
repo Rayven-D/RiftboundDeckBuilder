@@ -172,17 +172,31 @@ export class FriendsPage {
     void this.run('outgoing', row.uid, index, 'cancel', () => this.friendsSvc.cancel(row), FRIENDS_TEXT.cancelFailed);
   }
 
-  /** FRND-022: the confirmation, then `removeFriend`. */
+  /**
+   * FRND-022: the confirmation, then `removeFriend`. Friends finding 1 (H-1423, WCAG 2.4.3): the menu item that opened
+   * the confirm is gone when it closes, so Cancel and Escape return focus to the row's More button, not `<body>`.
+   */
   protected async remove(friend: FriendRow, index: number): Promise<void> {
     const trades = this.friendsSvc.openTrades().get(friend.uid) ?? 0;
-    const ref = openConfirmDialog(this.dialog, {
-      title: FRIENDS_TEXT.removeTitle(friend.username),
-      body: FRIENDS_TEXT.removeBody,
-      note: trades > 0 ? FRIENDS_TEXT.removeTrades(friend.username) : undefined,
-      confirm: FRIENDS_TEXT.removeConfirm,
-      danger: true,
-    });
-    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    const more = () =>
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-list="friends"] > li[data-uid="${CSS.escape(friend.uid)}"] [data-action="more"]`);
+    const opener = more();
+    const ref = openConfirmDialog(
+      this.dialog,
+      {
+        title: FRIENDS_TEXT.removeTitle(friend.username),
+        body: FRIENDS_TEXT.removeBody,
+        note: trades > 0 ? FRIENDS_TEXT.removeTrades(friend.username) : undefined,
+        confirm: FRIENDS_TEXT.removeConfirm,
+        danger: true,
+      },
+      opener ? { restoreFocus: opener } : {},
+    );
+    if ((await firstValueFrom(ref.afterClosed())) !== true) {
+      const back = more();
+      if (back && (document.activeElement === document.body || !document.activeElement?.isConnected)) back.focus();
+      return;
+    }
     await this.run('friends', friend.uid, index, 'more', () => this.friendsSvc.remove(friend), FRIENDS_TEXT.removeFailed);
   }
 
@@ -221,7 +235,9 @@ export class FriendsPage {
       row?.querySelector<HTMLElement>('button') ??
       (p.list === 'friends' || !this.hasRequests()
         ? root.querySelector<HTMLElement>('#friends-heading')
-        : root.querySelector<HTMLElement>('#requests-heading'));
+        : root.querySelector<HTMLElement>('#requests-heading')) ??
+      // FRND-C2: without Requests there is no Friends h2; the page h1 ("Friends") takes focus.
+      root.querySelector<HTMLElement>('h1');
     target?.focus();
   }
 

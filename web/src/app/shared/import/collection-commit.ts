@@ -246,8 +246,7 @@ export const PICK_TEXT = {
   mismatch: (code: string, codeCard: string, nameCard: string) =>
     `${code} is ${codeCard}, but the line says ${nameCard}. Pick one.`,
   /** IMP-068 (c) (spec wording, AC 31). */
-  codeUsed: (code: string, codeCard: string, input: string) =>
-    `${code} is ${codeCard}; ${quoted(input)} isn't a card name, so the code was used.`,
+  codeUsed: (code: string) => `Used code ${code}.`,
   /** IMP-067 `AMBIGUOUS_PRINTING` (spec wording). */
   ambiguousCode: (code: string) => `${code} matches more than one card. Pick one.`,
   /** IMP-067 `VARIANT_UNMAPPED` (SPEC-003 0.26 wording, H-1148). */
@@ -257,7 +256,7 @@ export const PICK_TEXT = {
   /** IMP-069 (b) (spec wording). */
   unknownCode: (code: string) => `${code} isn't in the card data. Add the card name or fix the code.`,
   /** IMP-067 (1) promo suffix word (SPEC-003 0.27 wording, default, proposed). */
-  promo: (code: string, card: string) => `${code} is a promo the card data doesn't have, so it was added as ${card} with no printing.`,
+  promo: (code: string, card: string) => `${code} added as ${card}, no printing.`,
 } as const;
 
 /** IMP-025 (exact and article, CARD-034), IMP-026…030, IMP-067…069 and IMP-047 / IMP-048 merge. */
@@ -396,7 +395,7 @@ export function resolveCollectionImport(
       }
       // IMP-068 (c): the code's card, with a warning (a promo lists both warnings).
       if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(found.cardKey)));
-      note(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.codeUsed(code, nameOf(found.cardKey), e.name));
+      note(e, 'PRINTING_NAME_MISMATCH', PICK_TEXT.codeUsed(code));
       return add(found.cardKey, e.quantity, printingId, 'printing');
     }
     if (found.status === 'ambiguous') {
@@ -573,7 +572,7 @@ export const UNDO_TEXT = {
   failed: "Couldn't undo the import. Nothing was changed.",
   confirmTitle: 'Undo the import?',
   /** COLL-058: quantities changed after the import (manual edit, another tab or device). */
-  changedSince: 'Your collection changed after this import. Undoing it also loses those changes.',
+  changedSince: 'Undo also reverts later changes.',
   confirm: 'Undo import',
 } as const;
 

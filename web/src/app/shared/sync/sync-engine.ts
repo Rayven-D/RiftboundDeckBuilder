@@ -59,23 +59,23 @@ import { RawCollectionStore, RawDeckLockStore, RawDeckStore, SerialQueue } from 
 export type DeleteAccountResult = 'ok' | 'cancelled' | 'needs-sign-in' | 'failed' | 'offline' | 'signed-out';
 
 export const MESSAGES = {
-  signInFailed: "Sign-in didn't complete. Your data on this device is unchanged.",
+  // H-1420 S16a / S16b (RJ 2026-12-13 "all copy as proposed"): short notices.
+  signInFailed: "Sign-in didn't finish.",
   offline: "You're offline.",
-  sessionLost: "You've been signed out. Sign in again to sync.",
-  accountDeleted: 'This account was deleted. Its data has been removed from this device.',
-  halfDeleted:
-    "This account is being deleted, so you've been signed out and its data was removed from this device.",
+  sessionLost: 'Signed out. Sign in to sync.',
+  accountDeleted: 'Account deleted.',
+  /** H-1420 S16b: the same one string as `accountDeleted` (the two were merged). */
+  halfDeleted: 'Account deleted.',
   deletedOwn: 'Your account and its data were deleted.',
   deleteIncomplete: "Some data couldn't be deleted. Try again.",
   deleteNotDone: "Your account wasn't deleted.",
-  reauthNeeded:
-    'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
+  reauthNeeded: 'To finish, sign out, sign in again, then Delete account within 5 minutes.',
   /** SYNC-096 step 3 (b), H-682 / H-684: every document is gone, the email-link Auth delete needs a fresh sign-in. */
   reauthNeededAfterData:
     'Your data was deleted. To finish deleting your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
-  unreadable: "Some data on this device could not be read, so it isn't being synced.",
+  unreadable: "Some data couldn't be read.",
   invalid: "Some account data couldn't be read.",
-  writeFailed: "Couldn't sync. Your changes are saved on this device. Try again.",
+  writeFailed: "Couldn't sync. Try again.",
   tooLarge: 'This data is too large to sync.',
   paused: 'Sync paused. Your changes are saved on this device.',
   /** SYNC-006 (H-145): once, when a sign-in the user started completes; never on a restore. */
@@ -92,6 +92,10 @@ export function isSpentLinkError(e: unknown): boolean {
   const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
   return typeof code === 'string' && SPENT_LINK_CODES.includes(code);
 }
+
+/** SYNC-063 / H-1420 S16c: the clock warning notice. */
+export const clockWarning = (minutes: number): string =>
+  `Your clock is ${minutes} minutes off, which can cause sync conflicts.`;
 
 /** SYNC-123: the developer warning (sizes only, nothing about the account). */
 export const collectionSizeWarning = (bytes: number): string =>
@@ -1260,7 +1264,7 @@ export class SyncEngine {
           l.clockOffsetMs = offset;
         });
         this.deps.notify(
-          `Your device clock is off by about ${Math.round(Math.abs(offset) / 60_000)} minutes. If you edit on several devices, the wrong change may win.`,
+          clockWarning(Math.round(Math.abs(offset) / 60_000)),
           'info',
         );
       }

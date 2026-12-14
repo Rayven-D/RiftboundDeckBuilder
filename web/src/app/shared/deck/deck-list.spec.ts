@@ -115,7 +115,7 @@ describe('SPEC-005 Decks list order and filters (OWN-005, OWN-006)', () => {
     expect(queryDecks(m.entries, q({ legality: 'incomplete' }))).toHaveLength(2);
     expect(queryDecks(m.entries, q({ legality: 'legal' }))).toHaveLength(0);
     const legal = build([decks[0]], [], { Gust: 1 }, { legality: () => ({ verdict: 'legal', asOf: '2026-11-25' }) });
-    expect(legal.entries[0].summary.legalityLabel).toBe('Legal in Standard as of Nov 25, 2026');
+    expect(legal.entries[0].summary.legalityLabel).toBe('Legal in Standard');
     expect(queryDecks(legal.entries, q({ legality: 'legal' }))).toHaveLength(1);
   });
 
@@ -136,12 +136,12 @@ describe('SPEC-008 ownership groups on the list (SHARE-050, SHARE-051; AC 15)', 
   });
   const byName = (n: string) => model.entries.find((e) => e.deck.name === n)!;
 
-  it('SHARE-050 tile lines: "0 of 12 copies available", "No cards to count", Ray Only "0 of 3 copies available" with no badge (v0.6)', () => {
-    expect(byName('Rune Test').summary.ownershipLine).toBe('0 of 12 copies available');
+  it('SHARE-050 tile lines: "0 of 12 available", "No cards to count", Ray Only "0 of 3 available" with no badge (v0.6)', () => {
+    expect(byName('Rune Test').summary.ownershipLine).toBe('0 of 12 available');
     expect(byName('Empty Draft').summary.ownershipLine).toBe('No cards to count');
-    expect(byName('Ray Only').summary.ownershipLine).toBe('0 of 3 copies available');
+    expect(byName('Ray Only').summary.ownershipLine).toBe('0 of 3 available');
     expect(byName('Ray Only').summary.lockBadge).toBeNull();
-    expect(byName('Kennen Tempo').summary.ownershipLine).toBe('3 of 3 copies locked in');
+    expect(byName('Kennen Tempo').summary.ownershipLine).toBe('3 of 3 locked in');
   });
 
   it('SPEC-008 AC 15 / SHARE-051 own=none lists all three; partial and ready none; none+locked none; Deck 1 only with lock=locked', () => {
@@ -199,14 +199,14 @@ describe('SPEC-005 list states (OWN-062, OWN-063, OWN-065; SPEC-008 SHARE-053, S
   it('SPEC-008 AC 13 / SHARE-061 lock store unreadable: counts ignore locks (Deck 2 3 of 3 available), no badge', () => {
     const m = build([tempo, control], null, { 'Hextech Ray': 3 });
     expect(m.locksUnreadable).toBe(true);
-    expect(m.entries.map((e) => e.summary.ownershipLine)).toEqual(['3 of 3 copies available', '3 of 3 copies available']);
+    expect(m.entries.map((e) => e.summary.ownershipLine)).toEqual(['3 of 3 available', '3 of 3 available']);
     expect(m.entries.every((e) => e.summary.lockBadge === null)).toBe(true);
   });
 
-  it('SPEC-005 AC 16 (OWN-020) copies locked by another deck: this deck reads 0 of 3 copies available', () => {
+  it('SPEC-005 AC 16 (OWN-020) copies locked by another deck: this deck reads 0 of 3 available', () => {
     const m = build([tempo, control], lock('d1'), { 'Hextech Ray': 3 });
-    expect(m.entries.find((e) => e.deck.id === 'd2')!.summary.ownershipLine).toBe('0 of 3 copies available');
-    expect(m.entries.find((e) => e.deck.id === 'd1')!.summary.ownershipLine).toBe('3 of 3 copies locked in');
+    expect(m.entries.find((e) => e.deck.id === 'd2')!.summary.ownershipLine).toBe('0 of 3 available');
+    expect(m.entries.find((e) => e.deck.id === 'd1')!.summary.ownershipLine).toBe('3 of 3 locked in');
   });
 
   it('OWN-015 ban data not loaded: banUnknown, no ban flags on any tile', () => {
@@ -220,7 +220,7 @@ describe('SPEC-005 list states (OWN-062, OWN-063, OWN-065; SPEC-008 SHARE-053, S
     const m = build([tempo, newer], [], { 'Hextech Ray': 6 });
     const e = m.entries.find((x) => x.deck.id === 'd2')!;
     expect(e.summary.readOnly).toBe(true);
-    expect(e.summary.ownershipLine).toBe('3 of 3 copies available');
+    expect(e.summary.ownershipLine).toBe('3 of 3 available');
   });
 });
 
@@ -257,7 +257,7 @@ describe('SPEC-005 OWN-105 URL, count line and chips', () => {
     expect(activeFilters(q({ own: 'ready', lock: 'unlocked', legality: 'illegal', source: 'tournament' }), 'Standard')).toEqual([
       { key: 'own', label: 'Ready to build' },
       { key: 'lock', label: 'Not locked' },
-      { key: 'legality', label: 'Not legal in Standard today' },
+      { key: 'legality', label: 'Not legal in Standard' },
       { key: 'source', label: 'From Tournaments' },
     ]);
   });

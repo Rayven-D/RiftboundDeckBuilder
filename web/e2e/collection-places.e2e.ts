@@ -65,7 +65,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   const card = page.getByRole('dialog');
   await expect(card).toContainText(/Card Inbox: \d+ cop(y|ies)/);
   await expect(card.getByRole('heading', { name: 'Where your copies are' })).toBeVisible();
-  await expect(card.getByRole('heading', { name: 'Decks that need this card' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Decks that need this card' })).toHaveCount(0); // C32: hidden when no deck needs the card
   await expect(card).not.toContainText('Could fit in');
   await card.getByRole('button', { name: 'Move…' }).click();
   const move = page.getByRole('dialog').last();
@@ -73,7 +73,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(move.getByRole('radio', { name: /Card Inbox/ })).toHaveAttribute('aria-disabled', 'true');
   await move.getByRole('radio', { name: /Main binder/ }).check();
   await move.getByRole('button', { name: 'Move 1 copy' }).click();
-  await expect(snack(page)).toContainText(/Moved 1 copy of .+ to Main binder\./);
+  await expect(snack(page)).toContainText(/Moved 1 .+ to Main binder\./);
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(card.getByText('Main binder', { exact: true })).toBeVisible(); // a new "Where your copies are" row
   await page.keyboard.press('Escape');
@@ -84,9 +84,9 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(page.locator('app-collection-tile')).toHaveCount(1);
   await page.locator('app-collection-tile button').first().click();
   await expect(page.getByRole('dialog')).toContainText('In this folder: 1 copy');
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete from collection' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete from collection…', exact: true })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove from folder' }).click();
-  await expect(snack(page)).toContainText(/Moved 1 copy of .+ to Card Inbox\./);
+  await expect(snack(page)).toContainText(/Moved 1 .+ to Card Inbox\./);
   await expect(page.getByRole('dialog')).toContainText('In this folder: 0 copies'); // the dialog stays on the card
   await page.keyboard.press('Escape');
   await expect(page.getByText('Nothing in Main binder yet')).toBeVisible();
@@ -106,7 +106,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
 
   // COLL-112: an unknown id shows Master with the COLL-062 notice.
   await page.goto('/collection?in=nope');
-  await expect(page.getByText('1 filter value not found and was ignored')).toBeVisible();
+  await expect(page.getByText('Some link filters were ignored.')).toBeVisible();
   await expect(page).toHaveURL(/\/collection$/);
   await expect(rail(page).getByRole('link').first()).toHaveAttribute('aria-current', 'page');
 

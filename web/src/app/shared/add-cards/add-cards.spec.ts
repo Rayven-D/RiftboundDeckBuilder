@@ -360,7 +360,7 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     const remove = () => ionLi().querySelector<HTMLButtonElement>('.half--remove');
     expect(text(remove())).toBe('Remove 1');
     expect(remove()!.getAttribute('aria-label')).toBe('Remove 1 Ion Arc (OGN-012) from the trade');
-    expect(text(ionLi().querySelector('.on-trade'))).toBe('On trade: 2');
+    expect(ionLi().querySelector('.on-trade')).toBeNull(); // FRND-C11 (H-1423): no "On trade: n" line, the ×N badge carries the count
     remove()!.click();
     await settle();
     expect(data.added).toEqual([ION.card.cardKey]);

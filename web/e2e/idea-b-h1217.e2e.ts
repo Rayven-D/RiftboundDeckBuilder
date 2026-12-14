@@ -122,10 +122,10 @@ for (const width of [1440, 390]) {
     expect(gap).toBeLessThan(10);
   });
 
-  test(`SPEC-005 OWN-010 (f) (H-1219, ${width}): the header copies line reads "x of y copies available, n percent" in Chrome (no space before the comma)`, async ({ page }) => {
+  test(`SPEC-005 OWN-010 (f) (H-1219, H-1422 DECK-C3, ${width}): the header copies line reads exactly "x of y copies available" in Chrome (no percentage)`, async ({ page }) => {
     await open(page, `/decks/${OPEN_DECK_ID}`, width);
-    await expect(page.locator('.copies.chip-row').first()).toBeVisible();
-    const text = await accessibleNameAsButton(page, '.summary .copies.chip-row');
-    expect(text).toMatch(/^\d+ of \d+ copies (available|locked in), \d+ percent$/);
+    await expect(page.locator('.summary .copies').first()).toBeVisible();
+    const text = await accessibleNameAsButton(page, '.summary .copies');
+    expect(text).toMatch(/^\d+ of \d+ copies (available|locked in)$/);
   });
 }

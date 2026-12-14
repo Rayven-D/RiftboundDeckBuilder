@@ -62,18 +62,21 @@ const NOUN = [
   'Charge',
   'Market',
 ];
-/** Placeholder art already in web/public (invented fixture images, not Riot data). */
-const ART = [
-  'OGN-001',
-  'OGN-002',
+/**
+ * Placeholder unit art already in web/public (invented fixture images, not Riot data). Only images whose printed type
+ * is Unit, so a generated unit never shows Legend or Spell art (H-1421, UI sweep 2026-12-13 finding 13).
+ */
+const UNIT_ART = [
   'OGN-003',
   'OGN-004',
-  'OGN-005',
-  'OGS-001',
-  'SFD-001',
-  'UNL-001',
+  'OGN-006',
+  'OGN-007',
+  'OGN-010',
+  'RAD-003',
+  'SFD-004',
+  'UNL-005',
   'VEN-001',
-  'RAD-001',
+  'VEN-002',
 ];
 
 export function sampleDeckId(i: number): string {
@@ -120,7 +123,7 @@ interface CardRole {
   art: readonly string[];
 }
 
-const UNIT: CardRole = { category: 'unit', type: 'Unit', isChampionUnit: null, art: ART };
+const UNIT: CardRole = { category: 'unit', type: 'Unit', isChampionUnit: null, art: UNIT_ART };
 const LEGEND: CardRole = {
   category: 'legend',
   type: 'Legend',

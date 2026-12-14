@@ -53,40 +53,48 @@ export const FRIEND_TEXT = {
   /** H-1212 (idea B): a chip after "As of …". */
   offlineChip: "You're offline",
   partial: (name: string) => `Some of ${name}'s data couldn't be shown.`,
-  notFriendsHeading: (name: string) => `You're no longer friends with ${name}.`,
-  notFriendsLine: (name: string) => `You can't see ${name}'s cards anymore.`,
+  /**
+   * F8 / Friends finding 5 (H-1423): a stranger or a removed friend gets the heading only, "You're not friends with
+   * {name}." (never "no longer" to someone who never was), or "You're not friends." when no name is known.
+   */
+  notFriendsHeading: (name: string | null) => (name ? `You're not friends with ${name}.` : "You're not friends."),
+  /** F8: the breadcrumb (document title) of that state. */
+  notAFriend: 'Not a friend',
   backToFriends: 'Back to Friends',
-  loadFailed: (name: string) => `Couldn't load ${name}'s collection. Check your connection and try again.`,
+  // F8b (H-1423)
+  loadFailed: (name: string | null) => (name ? `Couldn't load ${name}.` : "Couldn't load."),
   tryAgain: 'Try again',
-  sharingUnreadable: (name: string) => `${name}'s collection can't be shown right now.`,
+  sharingUnreadable: (name: string | null) => (name ? `${name}'s collection can't be shown right now.` : "This collection can't be shown right now."),
   offline: "You're offline.",
-  offlineNothing: (name: string) => `You're offline. ${name}'s cards will load when you're back online.`,
+  offlineNothing: 'Offline.',
   unknownName: 'this player',
-  // Collection (brief §5.2)
-  countLine: (name: string, copies: number, cards: number) =>
-    `${name} has ${copies.toLocaleString('en-US')} ${copies === 1 ? 'copy' : 'copies'} of ${cards.toLocaleString('en-US')} ${cards === 1 ? 'card' : 'cards'}`,
-  emptyCollection: (name: string) => `${name} hasn't shared any cards yet.`,
+  // Collection (brief §5.2). F9 (H-1423): the name is in the title, so the count line is just the numbers.
+  countLine: (copies: number, cards: number) =>
+    `${copies.toLocaleString('en-US')} ${copies === 1 ? 'copy' : 'copies'} of ${cards.toLocaleString('en-US')} ${cards === 1 ? 'card' : 'cards'}`,
+  emptyCollection: 'Nothing shared yet.', // F8b
   search: 'Search',
   noMatch: 'No cards match your search.',
-  whereHeading: (name: string) => `Where ${name}'s copies are`,
-  ownsAll: (name: string, n: number) => `${name} owns ${n} across all printings`,
+  // F10 (H-1423): the friend's name once per dialog (its title), not three times.
+  whereHeading: 'Where they are',
+  ownsAll: (n: number) => `${n} across all printings`,
   youOwn: (n: number) => `You own ${n} of this card`,
   youDontOwn: "You don't own this card",
-  ask: (name: string) => `Ask ${name} for this card`,
-  askName: (name: string, card: string, printing: string) => `Ask ${name} for this card, ${card} (${printing})`,
-  allLocked: (name: string) => `${name}'s copies are all in locked decks.`,
+  ask: 'Ask for this card',
+  /** The Ask button's accessible name starts with its visible label (WCAG 2.5.3). */
+  askName: (card: string, printing: string) => `Ask for this card, ${card} (${printing})`,
+  allLocked: 'All in locked decks.',
   // Decks (brief §5.3, §5.4)
   noDecks: (name: string) => `${name} hasn't shared any decks yet.`,
   decksBack: (name: string) => `${name}'s decks`,
-  deckGone: "This deck isn't shared any more",
-  deckGoneLine: (name: string) => `${name} may have deleted or hidden it.`,
+  deckGone: 'No longer shared.', // F8b (H-1423): the heading alone
   copyDeckList: 'Copy deck list',
   addToMyDecks: 'Add to my decks',
   moreActions: 'More actions',
   // Wishlist (brief §5.5)
-  emptyWishlist: (name: string) => `${name}'s wishlist is empty.`,
-  wants: (name: string, n: number) => `${name} wants ${n}`,
-  offer: (card: string, name: string) => `Trade: offer ${card} to ${name}`,
+  // F12 (H-1423). The Trade link's name keeps its visible word "Trade" first (WCAG 2.5.3 label in name).
+  emptyWishlist: 'Empty.',
+  wants: (n: number) => `Wants ${n}`,
+  offer: (card: string) => `Trade: offer ${card}`,
   allInLockedDecks: 'All in locked decks',
 } as const;
 

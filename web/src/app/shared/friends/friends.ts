@@ -74,7 +74,7 @@ export const FRIENDS_TEXT = {
   decline: 'Decline',
   cancelRequest: 'Cancel request',
   friends: 'Friends',
-  empty: 'No friends yet. Send a request with their exact username.',
+  empty: 'No friends yet.', // F3 (H-1423)
   view: 'View',
   trade: 'Trade',
   removeFriend: 'Remove friend',
@@ -88,26 +88,25 @@ export const FRIENDS_TEXT = {
   sendRequest: 'Send request',
   cancel: 'Cancel',
   sent: (name: string) => `Request sent to ${name}.`,
-  crossed: (name: string) => `${name} had already sent you a request. You're now friends.`,
+  crossed: (name: string) => `${name} already asked: you're friends.`, // F6 (H-1423)
   accepted: (name: string) => `You're now friends with ${name}.`,
   gone: 'This request is no longer there.',
   // Remove friend (FRND-022)
   removeTitle: (name: string) => `Remove ${name}?`,
-  removeBody: "You won't see each other's collections, decks or wishlists any more.",
+  removeBody: "You'll stop seeing each other's collections, decks and wishlists.", // F5 (H-1423)
   removeTrades: (name: string) => `Your open trades with ${name} will be cancelled.`,
   removeConfirm: 'Remove',
   removed: (name: string) => `${name} was removed from your friends.`,
-  // Failures of row actions (brief §4.2; the spec gives no text)
-  acceptFailed: "Couldn't accept the request. Check your connection and try again.",
-  declineFailed: "Couldn't decline the request. Check your connection and try again.",
-  cancelFailed: "Couldn't cancel the request. Check your connection and try again.",
-  removeFailed: "Couldn't remove your friend. Check your connection and try again.",
+  // Failures of row actions (brief §4.2; the spec gives no text). F6 (H-1423): "Couldn't X. Try again."
+  acceptFailed: "Couldn't accept the request. Try again.",
+  declineFailed: "Couldn't decline the request. Try again.",
+  cancelFailed: "Couldn't cancel the request. Try again.",
+  removeFailed: "Couldn't remove your friend. Try again.",
   loadFailed: "Couldn't load your friends. Check your connection and try again.",
   tryAgain: 'Try again',
   // Trades tab (SPEC-019, H-834; brief §9 empty state until then)
   trades: 'Trades',
   noTrades: 'No trades yet',
-  noTradesLine: 'Start one from a friend in your list, or from a card on their wishlist.',
 } as const;
 
 /** FRND-011: the message under the Add friend field for a refused or failed `sendFriendRequest`. */
@@ -119,7 +118,7 @@ export function sendErrorText(r: FriendCallFailure, typed: string): string {
     case 'not-allowed':
       return usernameErrorText(r.reason);
     case 'no-such-user':
-      return 'No one has that username. Check the spelling.';
+      return 'No one has that username.';
     case 'self':
       return "That's your username.";
     case 'already-friends':
@@ -131,13 +130,13 @@ export function sendErrorText(r: FriendCallFailure, typed: string): string {
     case 'their-friend-limit':
       return `${name} can't add more friends.`;
     case 'request-limit':
-      return `You have ${OUTGOING_REQUEST_LIMIT} requests waiting. Cancel one to send another.`;
+      return `${OUTGOING_REQUEST_LIMIT} requests waiting. Cancel one first.`;
     case 'rate-limited':
       return 'Too many requests. Try again later.';
     case 'no-username':
       return FRIENDS_TEXT.noUsername;
     default:
-      return "Couldn't send the request. Check your connection and try again.";
+      return "Couldn't send the request. Try again.";
   }
 }
 

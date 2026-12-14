@@ -24,8 +24,9 @@ import {
 } from './wishlist-page-view';
 
 /**
- * `app-wishlist-stepper` (WISH-040; Brief H-708 §4.1): − / "Want n" / +, 44 px targets. At 1 the − is Remove; at 99 the
- * + is `aria-disabled` with "You can want up to 99 copies." under it. The value is announced only when it changes.
+ * `app-wishlist-stepper` (WISH-040; Brief H-708 §4.1): − / n / +, 44 px targets. The section heading says Want, so the
+ * value shows just the number (WISH-C3, H-1423); its text for screen readers stays "Want n". At 1 the − is Remove; at
+ * 99 the + is `aria-disabled` with "Max 99." under it. The value is announced only when it changes.
  */
 @Component({
   selector: 'app-wishlist-stepper',
@@ -41,7 +42,7 @@ import {
           <app-icon name="remove" />
         </button>
       }
-      <span class="value" [attr.aria-live]="announce() ? 'polite' : null">Want {{ want() }}</span>
+      <span class="value" [attr.aria-live]="announce() ? 'polite' : null"><span class="visually-hidden">Want </span>{{ want() }}</span>
       <button
         type="button"
         class="step"
@@ -88,7 +89,7 @@ import {
       opacity: 0.6;
     }
     .value {
-      min-width: 5.5em;
+      min-width: 3em;
       font-size: var(--font-size-md);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
@@ -147,23 +148,22 @@ export class WishlistStepper {
           class="select"
           [id]="ids + '-printing'"
           [value]="v.entry.anyPrinting ? 'any' : v.entry.printingId"
-          [attr.aria-describedby]="v.entry.anyPrinting ? ids + '-any-help' : null"
           (change)="printing.emit($any($event.target).value)"
         >
           @for (o of options(); track o.value) {
             <option [value]="o.value" [selected]="o.value === (v.entry.anyPrinting ? 'any' : v.entry.printingId)">{{ o.label }}</option>
           }
         </select>
-        @if (v.entry.anyPrinting) {
-          <p class="help" [id]="ids + '-any-help'">{{ anyHelp }}</p>
-        } @else if (printingMissing()) {
+        <!-- W4 (H-1423): no "Any printing counts." hint; the select already says "Any printing". -->
+        @if (!v.entry.anyPrinting && printingMissing()) {
           <p class="help">{{ v.printingLabel }}</p>
         }
       </section>
 
-      <section class="section">
-        <h3>Needed for</h3>
-        @if (v.neededFor.length > 0) {
+      <!-- W6 (H-1423): the Needed for section is hidden when no deck needs the card. -->
+      @if (v.neededFor.length > 0) {
+        <section class="section">
+          <h3>Needed for</h3>
           <ul class="rows">
             @for (d of v.neededFor; track d.deckId) {
               <li>
@@ -175,10 +175,8 @@ export class WishlistStepper {
               </li>
             }
           </ul>
-        } @else {
-          <p class="muted">{{ noNeed }}</p>
-        }
-      </section>
+        </section>
+      }
 
       <section class="section">
         <!-- WISH-033 (f); H-1056 (12): the lead ("You own 6") is the section heading, so "You own" is not said twice. -->
@@ -360,8 +358,6 @@ export class WishlistDetails {
   readonly navigated = output<void>();
 
   protected readonly gone = WISH_PAGE_TEXT.gone;
-  protected readonly anyHelp = WISH_PAGE_TEXT.anyHelp;
-  protected readonly noNeed = WISH_TEXT.noNeed;
   protected readonly removeText = WISH_PAGE_TEXT.remove;
 
   protected readonly name = computed(() => entryName(this.view()));
@@ -370,7 +366,7 @@ export class WishlistDetails {
   /** SPEC-011 KW-057: keyword rows of the card (tier 1 or tier 2 reminder text). */
   protected readonly keywordIndex = inject(KEYWORD_INDEX);
   protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
-  protected readonly ban = computed(() => wishBanLabel(this.view(), formatIsoDate));
+  protected readonly ban = computed(() => wishBanLabel(this.view(), (iso) => formatIsoDate(iso).replace(/, \d{4}$/, '')));
   protected readonly lead = computed(() => ownLead(this.view()));
   protected readonly neededText = neededRowText;
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));

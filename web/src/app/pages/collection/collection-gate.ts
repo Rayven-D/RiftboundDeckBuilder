@@ -18,7 +18,6 @@ import { GuestLoad } from './guest-load';
     } @else {
       <header class="page-header">
         <h1>Collection</h1>
-        <p class="page-lede">Every card you own.</p>
       </header>
       <app-sign-in-panel><app-guest-load /></app-sign-in-panel>
     }
