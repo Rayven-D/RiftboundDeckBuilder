@@ -333,8 +333,10 @@ describe('SPEC-018 friend pages, browser helpers (H-860)', () => {
   });
 
   it('H-903 / H-904 labels start with the visible text (WCAG 2.5.3)', () => {
-    expect(FRIEND_TEXT.ask('Zoë')).toBe('Ask Zoë for this card');
-    expect(FRIEND_TEXT.askName('Zoë', 'Ion Arc', 'OGN-012').startsWith(FRIEND_TEXT.ask('Zoë'))).toBe(true);
-    expect(FRIEND_TEXT.offer('Gust', 'Zoë').startsWith('Trade')).toBe(true);
+    // F10 / F12 (H-1423): the friend's name is no longer repeated; the labels still start with the visible text.
+    expect(FRIEND_TEXT.ask).toBe('Ask for this card');
+    expect(FRIEND_TEXT.askName('Ion Arc', 'OGN-012')).toBe('Ask for this card, Ion Arc (OGN-012)');
+    expect(FRIEND_TEXT.askName('Ion Arc', 'OGN-012').startsWith(FRIEND_TEXT.ask)).toBe(true);
+    expect(FRIEND_TEXT.offer('Gust')).toBe('Trade: offer Gust');
   });
 });

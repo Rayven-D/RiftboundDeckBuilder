@@ -142,7 +142,8 @@ export class TradeDetailPage {
   protected readonly proposerMe = computed(() => this.pending() && this.shown()?.proposer === this.me());
   protected readonly heading = computed(() => {
     const t = this.shown();
-    return t ? tradeTitle(t, this.me(), this.name()) : TRADE_TEXT.trades;
+    // T15 (H-1423): not found → "Trade not found" is the page's one h1.
+    return t ? tradeTitle(t, this.me(), this.name()) : t === null ? TRADE_TEXT.notFoundHeading : TRADE_TEXT.trades;
   });
   protected readonly round = computed(() => roundParts(this.shown()?.revision ?? 1));
   protected readonly when = computed(() => {
@@ -162,7 +163,7 @@ export class TradeDetailPage {
   });
   protected readonly statusIcon = computed(() => {
     const t = this.shown();
-    return t ? (closedStatus(t, this.me(), this.name())?.icon ?? null) : null;
+    return t ? (closedStatus(t, this.me())?.icon ?? null) : null;
   });
   /** TRADE-014a: the trade page header's One-sided sentence. */
   protected readonly oneSided = computed(() => {
@@ -179,7 +180,7 @@ export class TradeDetailPage {
     const t = this.shown();
     return t ? historyRounds(t, this.me(), this.name()) : [];
   });
-  /** TRADE-114: "Taken from: …" from my own receipt. */
+  /** TRADE-114: "From Card Inbox (3)" from my own receipt (FRND-C16). */
   protected readonly taken = computed(() => {
     const r = this.receipt();
     return r && r.taken.length ? TRADE_TEXT.takenFrom(takenText(r.taken, this.cards.info())) : null;
@@ -240,12 +241,9 @@ export class TradeDetailPage {
       let isShort = short.has(`${side}|${line.cardKey}|${line.copyKey}`);
       if (side === 'give' && this.pending() && places) {
         const a = myCounts(places, line.cardKey, line.copyKey).available;
-        if (a < line.count) {
-          available = TRADE_TEXT.youHaveAvailable(a);
-          isShort = true;
-        } else {
-          available = `${a} available`;
-        }
+        // T13 (H-1423): "3 available" in every case (the warning icon marks a short line).
+        available = TRADE_TEXT.available(a);
+        if (a < line.count) isShort = true;
       }
       return {
         line,
@@ -309,12 +307,31 @@ export class TradeDetailPage {
     const f = this.name();
     const ref = openConfirmDialog(this.dialog, {
       title: TRADE_TEXT.declineTitle(f),
-      body: TRADE_TEXT.declineBody(f),
+      body: TRADE_TEXT.declineBody,
       confirm: TRADE_TEXT.declineConfirm,
       danger: true,
     });
     if ((await firstValueFrom(ref.afterClosed())) !== true) return;
     await this.run('decline', () => this.trades.decline({ tradeId: t.id, expectedRevision: t.revision }), TRADE_TEXT.declined);
+  }
+
+  /**
+   * Friends finding 3 (H-1423, WCAG 2.4.3): after Decline or Cancel trade the bar (and the focused button) leaves; focus
+   * moves to the page's h1, a stable heading, once the closed trade shows (or after about 2 s at the most).
+   */
+  private focusHeadingWhenClosed(): void {
+    let left = 120;
+    const step = () => {
+      if (left-- <= 0) return;
+      const barGone = !this.awaitingMe() && !this.proposerMe();
+      const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+      if (barGone || lost) {
+        this.host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
+        if (barGone) return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   protected async cancelTrade(): Promise<void> {
@@ -351,8 +368,10 @@ export class TradeDetailPage {
     this.alert.set(null);
     const r = await call();
     this.busy.set(null);
-    if (r.ok) this.snackBar.open(done, 'OK', noticeOptions('success'));
-    else this.failed(r, kind);
+    if (r.ok) {
+      this.snackBar.open(done, 'OK', noticeOptions('success'));
+      this.focusHeadingWhenClosed();
+    } else this.failed(r, kind);
   }
 
   /** TRADE-099 / TRADE-150: the inline alert (focus moves to it), with the short lines marked. */

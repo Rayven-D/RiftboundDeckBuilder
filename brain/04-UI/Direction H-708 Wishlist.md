@@ -99,7 +99,7 @@ Want 2 · Showcase       xs; variant only when not the default printing
   |---|---|---|---|
   | < 40rem | H-698 bottom sheet | tap a tile | Close, swipe down, Back |
   | 40–64rem | centred dialog (today's) | tap a tile | Close, Escape |
-  | ≥ 64rem | sticky sidebar | select a tile (it shows a 2 px accent ring + `aria-pressed`/`aria-current`) | ✕ in the sidebar clears the selection; the sidebar then shows a quiet hint "Select a card to see its details." |
+  | ≥ 64rem | sticky sidebar | select a tile (it shows a 2 px accent ring + `aria-pressed`/`aria-current`) | ✕ in the sidebar clears the selection; the sidebar then stays blank (updated H-1423, 2026-12-13; it showed a quiet hint "Select a card to see its details.") |
 - The sidebar is **not a dialog**: no focus trap, no backdrop. Selecting a tile updates it and moves focus only when opened by keyboard (Enter), to the sidebar's heading (`tabindex="-1"`); a mouse click leaves focus on the tile. `[` / `]` step through tiles as in the dialogs.
 - **Relation to H-698 and existing dialogs:** H-698 is cleaning up the phone presentation of the Collection and Deck detail dialogs now. This item must not fork it: build the wishlist sheet from the same shared sheet chrome H-698 introduces, and extract the dialog **content** so it can render in a panel. Deck detail already has a desktop panel (Card / Missing tabs); the Wishlist sidebar uses the same panel shell, so the app has one desktop pattern. Whether Collection also moves to a desktop sidebar is a separate RJ call (Q6).
 - **Wishlist sections, in order:** art (+ ban label) · name · **Want** stepper (min 1; at 1 the minus becomes "Remove") · **Printing** select (default printing first, each option names its variant) · **Needed for** (deck rows: deck name, "needs 2", chevron, link to `/decks/:id`) · **You own** (count and places, shared rows from [[Direction H-707 Collection Folders]] §5; "You don't own any yet") · keywords · **Remove from wishlist** (text button, danger colour text, Undo notice instead of a confirm).
@@ -107,7 +107,7 @@ Want 2 · Showcase       xs; variant only when not the default printing
 ## 5. Deck detail: "Add missing to wishlist"
 - In the Missing panel's heading row (desktop) and under the missing list (tablet, phone), next to **Copy missing list**: an outlined button **Add to wishlist** (`bookmark_add`). Accessible name: "Add missing cards to wishlist".
 - One click adds every missing copy of this deck (ADR §4.4). Success notice: "Added 11 copies of 7 cards to your wishlist." with **Undo** and **View** (to `/wishlist`).
-- Already all there: the button stays enabled; the notice reads "Your wishlist already has every missing card from Kennen Tempo." (info).
+- Already all there: the button stays enabled; the notice reads "Already on your wishlist." (info; updated H-1423, 2026-12-13; was "Your wishlist already has every missing card from Kennen Tempo.").
 - Nothing missing: the button is not shown (the Missing panel already says the deck is complete).
 - **Sums across decks** (ADR §4.4): if Jinx Aggro and Kennen Tempo each miss 2 Ion Arc, the entry reads "Want 4" and the chip "Needed for 2 decks"; the details list "Jinx Aggro needs 2", "Kennen Tempo needs 2".
 - On Deck detail tiles, a wanted missing card could show a small `bookmark` glyph; recommend not now (the tile already carries fill, chip and ban label).
@@ -123,13 +123,13 @@ Want 2 · Showcase       xs; variant only when not the default printing
 |---|---|
 | Signed out | the shared sign-in panel (same as Collection) |
 | Empty | deck mark, "Your wishlist is empty", "Add cards you're looking for, or add a deck's missing cards from the deck page.", **Add cards** |
-| Filters match nothing | "No wishlist cards match these filters." + **Clear all** |
+| Filters match nothing | "No matches." (updated H-1423, 2026-12-13; was "No wishlist cards match these filters.") + **Clear all** |
 | Card data not loaded | names and counts still show; art placeholders with the name (COLL-006 pattern) |
 | A deck in "Needed for" was deleted | its chip drops; the entry stays with its count (user's own list) |
 - Targets ≥ 44 px (stepper, printing select, rows, chip rows in details). Tile and sidebar order in the DOM: grid, then sidebar, with a "Skip to card details" link when a card is selected.
 - Contrast: existing tokens only; the "Needed for" chip uses `--color-text` on `--color-surface` with `--color-border-strong`.
 - Motion: tiles leaving after auto-update fade out over `--dur-fast`; rest under reduced motion. The sidebar content swap uses the existing art `animateChange` only.
-- New strings (proposals for RJ): "Wishlist", "Events" (phone tab, if Q1 = A), "23 cards · 41 copies wanted", "Want 2", "Want 2 more", "Needed for <deck>", "Needed for 2 decks", "<deck> needs 2", "Add to wishlist", "Added 11 copies of 7 cards to your wishlist.", "Your wishlist already has every missing card from <deck>.", "3 cards left your wishlist: you have them now.", "Remove from wishlist", "Select a card to see its details.", "Your wishlist is empty", "You don't own any yet".
+- New strings (proposals for RJ): "Wishlist", "Events" (phone tab, if Q1 = A), "23 cards · 41 copies wanted", "Want 2", "Want 2 more", "Needed for <deck>", "Needed for 2 decks", "<deck> needs 2", "Add to wishlist", "Added 11 copies of 7 cards.", "Already on your wishlist.", "3 cards removed: you have them now.", "Remove from wishlist", "Your wishlist is empty" (updated H-1423, 2026-12-13: the three notices are shorter and "Select a card to see its details." is removed), "You don't own any yet".
 
 ## 8. Open questions (for RJ or the spec-writer)
 1. **Q1 Five phone tabs:** recommend option A ("Events" as the phone label for Tournaments). Alternatives B–D in §2.1.

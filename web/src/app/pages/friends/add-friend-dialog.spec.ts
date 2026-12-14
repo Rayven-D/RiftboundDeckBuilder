@@ -79,7 +79,7 @@ describe('Add friend dialog (SPEC-018 FRND-005 (a), FRND-010, FRND-011, H-832)',
     );
     await type('Zoe');
     await submit();
-    expect(text(el.querySelector('.error'))).toBe('No one has that username. Check the spelling.');
+    expect(text(el.querySelector('.error'))).toBe('No one has that username.');
     expect(el.querySelector('input')!.value).toBe('Zoe');
     await type('zoë');
     await submit();

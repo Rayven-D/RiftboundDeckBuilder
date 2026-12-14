@@ -1,7 +1,7 @@
 <!-- SPEC-018 FRND-004, FRND-005 (H-832). Layout: Brief H-830 §4.1; strings: the spec (Open question 15). -->
 <header class="page-header">
   <div class="page-title-row">
-    <h1>{{ text.title }}</h1>
+    <h1 tabindex="-1">{{ text.title }}</h1>
     @if (hasUsername()) {
       <div class="page-actions">
         <!-- FRND-005 (a): filled, person_add; icon-only on phones (the label stays as its accessible name). -->
@@ -11,8 +11,8 @@
       </div>
     }
   </div>
-  @if (username(); as name) {
-    <!-- FRND-005 (b): your username with Copy. -->
+  @if (tab() === 'friends' && username(); as name) {
+    <!-- FRND-005 (b): your username with Copy; FRND-C1 (H-1423): on the Friends tab only. -->
     <p class="page-lede your-name">
       <span>{{ text.yourUsername }} <strong class="own-name">{{ name }}</strong></span>
       <button matButton type="button" class="copy" [attr.aria-label]="text.copyName" (click)="copy()">
@@ -129,9 +129,16 @@
       </section>
     }
 
-    <!-- FRND-005 (d) Friends: sorted by name; View, Trade (when built) and ⋮ with Remove friend. -->
-    <section class="friends-section" aria-labelledby="friends-heading">
-      <h2 id="friends-heading" tabindex="-1">{{ text.friends }}</h2>
+    <!-- FRND-005 (d) Friends: sorted by name; View, Trade (when built) and ⋮ with Remove friend. FRND-C2 (H-1423): the
+         "Friends" h2 shows only beside Requests (otherwise the h1 and the tab already say it); the section keeps its name. -->
+    <section
+      class="friends-section"
+      [attr.aria-labelledby]="hasRequests() ? 'friends-heading' : null"
+      [attr.aria-label]="hasRequests() ? null : text.friends"
+    >
+      @if (hasRequests()) {
+        <h2 id="friends-heading" tabindex="-1">{{ text.friends }}</h2>
+      }
       @if (loading()) {
         <div class="panel skeleton-delayed" aria-hidden="true">
           @for (n of [1, 2, 3]; track n) {
@@ -147,7 +154,7 @@
         <div class="panel">
           <ul class="rows" data-list="friends">
             @for (f of friends(); track f.uid; let i = $index) {
-              <li class="row">
+              <li class="row" [attr.data-uid]="f.uid">
                 <span class="avatar" aria-hidden="true">{{ initial(f.username) }}</span>
                 <span class="who friend-who">
                   <span class="name">{{ f.username }}</span>

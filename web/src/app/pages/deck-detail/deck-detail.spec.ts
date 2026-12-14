@@ -1595,11 +1595,11 @@ describe('Deck detail (H-254)', () => {
       expect(button.previousElementSibling?.querySelector('.copy-main')).not.toBeNull();
       await press(h);
       expect(dialogEl()).toBeNull(); // WISH-050: no dialog
-      expect(snack()).toBe('Added 2 copies of 1 card to your wishlist.');
+      expect(snack()).toBe('Added 1 card.');
       expect(text(snackAction())).toBe('Undo');
       expect(await wishes()).toEqual([['lightning rush', 2, true]]);
       await press(h);
-      expect(snack()).toBe('Your wishlist already has every missing card from Jinx Aggro.');
+      expect(snack()).toBe('Already on your wishlist.');
       expect(await wishes()).toEqual([['lightning rush', 2, true]]);
       expect(backend.get(`${STORAGE_KEYS.deckPrefix}${JINX_ID}`)).toBe(deckBefore);
       expect(backend.get(STORAGE_KEYS.folders)).toBe(foldersBefore);
@@ -1615,7 +1615,7 @@ describe('Deck detail (H-254)', () => {
       await openMissing(h);
       await press(h);
       expect(snack()).toBe(
-        "Added 1 copy of 1 card to your wishlist. 1 missing copy wasn't added because you already have it free.",
+        "Added 1 card. 1 missing copy wasn't added because you already have it free.",
       );
       expect(await wishes()).toEqual([['lightning rush', 1, true]]);
       snackAction()!.click();
@@ -1650,7 +1650,7 @@ describe('Deck detail (H-254)', () => {
       expect(q(h, '#edit-cards-reason')).not.toBeNull(); // read-only
       await openMissing(h);
       await press(h);
-      expect(snack()).toBe('Added 1 copy of 1 card to your wishlist.');
+      expect(snack()).toBe('Added 1 card.');
       expect(await wishes()).toEqual([['lightning rush', 1, true]]);
       expect(backend.get(key)).toBe(record);
     });
@@ -1674,7 +1674,7 @@ describe('Deck detail (H-254)', () => {
       await visit(URL_);
       expect(await wishes()).toEqual([['lightning rush', 3, true]]);
       await visit(`/decks/${RO_ID}`);
-      expect(snack()).toBe('Your wishlist already has every missing card from Newer Deck.');
+      expect(snack()).toBe('Already on your wishlist.');
       expect(await wishes()).toEqual([['lightning rush', 3, true]]);
 
       const wishlist = TestBed.inject(Wishlist);
@@ -1700,7 +1700,7 @@ describe('Deck detail (H-254)', () => {
       expect(addButton(h)!.getAttribute('aria-disabled')).toBe('true');
       expect(addButton(h)!.hasAttribute('disabled')).toBe(false);
       await press(h);
-      expect(snack()).toBe("Your wishlist couldn't be read, so cards can't be added right now.");
+      expect(snack()).toBe('Wishlist unreadable.');
       expect(backend.get(STORAGE_KEYS.wishlist)).toBe(record);
     });
 

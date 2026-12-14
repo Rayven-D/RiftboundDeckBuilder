@@ -110,7 +110,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await expect(dlg.getByRole('button', { name: `Add ${card.name} to wishlist` })).toHaveCount(0);
   const result = dlg.locator('li.result').filter({ has: page.locator('.name', { hasText: new RegExp(`^${card.name}$`) }) });
   await result.getByRole('button', { name: `Add 1 ${card.name} to wishlist` }).click();
-  await expect(dlg.locator('.tap-status')).toHaveText(`${card.name}: 1 on your wishlist.`);
+  await expect(dlg.locator('.tap-status')).toHaveText(`${card.name}: 1.`);
   await expect(result.locator('app-count-badge .badge')).toHaveText('×1');
   await expect(result.getByRole('button', { name: `Remove 1 ${card.name} from wishlist` })).toHaveCount(1);
   // Saved at once (RJ "Save on every tap"): the page behind already lists it.
@@ -150,7 +150,7 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   const side = page.getByRole('complementary', { name: 'Card details' });
   await expect(side.getByRole('heading', { level: 2 })).toHaveText(cards[0].name);
   // AC 15: the sections in the WISH-033 order.
-  await expect(side.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', /^You (own \d|don't own)/, 'Card']); // H-1056 (12)
+  await expect(side.locator('h3')).toHaveText(['Want', 'Printing', /^You (own \d|don't own)/, 'Card']); // H-1056 (12); W6 (H-1423): no "Needed for" when no deck needs it
   await expect(side.getByRole('combobox', { name: 'Printing' })).toHaveValue('any');
   await expect(side.getByRole('button', { name: 'Remove from wishlist' })).toBeVisible();
   // WISH-005 / AC 20 (H-797, H-802): 6 columns beside the sidebar.
@@ -160,7 +160,10 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   // H-1050 (c): ✕ by keyboard moves focus to the tile that was selected.
   await side.getByRole('button', { name: 'Clear selection' }).focus();
   await page.keyboard.press('Enter');
-  await expect(side).toContainText('Select a card to see its details.');
+  // W2 (H-1423): a blank panel, no hint; aria-hidden, so it is no longer a named complementary landmark.
+  await expect(page.locator('aside[aria-label="Card details"] .blank')).toBeAttached();
+  await expect(side).toHaveCount(0);
+  await expect(page.locator('aside[aria-label="Card details"]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('app-wishlist-tile button[aria-current]')).toHaveCount(0);
   await expect(tiles(page).first()).toBeFocused();
 
@@ -184,7 +187,7 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
   // AC 12: Remove, no confirmation; the notice with Undo puts it back.
   await side.getByRole('button', { name: 'Remove from wishlist' }).click();
   await expect(tiles(page)).toHaveCount(2);
-  await expect(snack(page)).toContainText(`Removed ${name} from your wishlist.`);
+  await expect(snack(page)).toContainText(`Removed ${name}.`);
   // H-1050 (a): focus goes to the next tile, never <body>.
   await expect(tiles(page).nth(1)).toBeFocused();
   await snack(page).getByRole('button', { name: 'Undo' }).focus();
@@ -207,7 +210,7 @@ test('AC 14 tablet 768: a tile opens the centred dialog with Previous / Next; Es
   const dlg = page.getByRole('dialog');
   await expect(dlg).toHaveAccessibleName(cards[0].name);
   await expect(dlg.getByRole('button', { name: 'Next card' }).first()).toBeVisible();
-  await expect(dlg.locator('h3')).toHaveText(['Want', 'Printing', 'Needed for', /^You (own \d|don't own)/, 'Card']); // H-1056 (12)
+  await expect(dlg.locator('h3')).toHaveText(['Want', 'Printing', /^You (own \d|don't own)/, 'Card']); // H-1056 (12); W6 (H-1423): no "Needed for" when no deck needs it
   // The blocked sync's "Couldn't sync" notice sits over the dialog head here, so step with `]` (WISH-034).
   await page.keyboard.press(']');
   await expect(dlg.getByRole('heading', { level: 2 })).toHaveText(cards[1].name);
@@ -279,16 +282,17 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await page.getByRole('tab', { name: 'Missing' }).click();
   await button.click();
-  await expect(snack(page)).toContainText(/Added \d+ cop(y|ies) of \d+ cards? to your wishlist\./);
+  await expect(snack(page)).toContainText(/^Added \d+ cards?\./) // W7 (H-1423);
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(button).toBeFocused();
   await button.click();
-  await expect(snack(page)).toContainText('Your wishlist already has every missing card from Generated Open.');
+  await expect(snack(page)).toContainText('Already on your wishlist.');
   await page.goto('/wishlist');
   await expect(tiles(page).first()).toBeVisible();
   await expect(page.locator('app-wishlist-tile').first()).toContainText('Needed for');
   // H-1052 (WISH-060): at 1440 (112 px tiles) and 390 the chip shows at least "Genera" of the deck name, cut with an
-  // ellipsis, and stays one 24 px line.
+  // ellipsis as a last resort. Wishlist finding 2 (H-1423): on the narrow tiles it may wrap to two lines so the whole
+  // name shows (it is never taller than two lines).
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const chip = page.locator('app-wishlist-tile app-needed-for-chip').first();
@@ -304,11 +308,13 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
         textEnd: text.getBoundingClientRect().right,
         ellipsis: getComputedStyle(text).textOverflow,
         height: (c.querySelector('.chip') as HTMLElement).getBoundingClientRect().height,
+        clipped: text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1,
       };
     });
     expect(m.sixEnd, `first 6 chars visible at ${width}`).toBeLessThanOrEqual(m.textEnd + 0.5);
     expect(m.ellipsis).toBe('ellipsis');
-    expect(m.height).toBeLessThanOrEqual(26);
+    expect(m.height).toBeLessThanOrEqual(40); // at most two lines
+    expect(m.clipped, `"Generated Open" shows in full at ${width}`).toBe(false);
     await page.screenshot({ path: `test-results/h1052-${width}.png` });
   }
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);

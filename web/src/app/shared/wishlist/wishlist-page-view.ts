@@ -21,20 +21,19 @@ export const WISH_PAGE_TEXT = {
   title: 'Wishlist',
   addCards: 'Add cards',
   emptyHeading: 'Your wishlist is empty',
-  emptyMessage: "Add cards you're looking for, or add a deck's missing cards from the deck page.",
-  noMatch: 'No wishlist cards match these filters.',
+  // W1, W3 (H-1423, RJ 2026-12-13 "all copy as proposed"). W2 / W4 removed the sidebar hint and the Any printing hint.
+  emptyMessage: "Add cards or a deck's missing cards.",
+  noMatch: 'No matches.',
   clearSearch: 'Clear search',
-  hint: 'Select a card to see its details.',
   skip: 'Skip to card details',
-  anyHelp: 'Any printing counts.',
   ownNone: "You don't own any yet",
   remove: 'Remove from wishlist',
   gone: 'Card no longer in the card data',
 } as const;
 
-/** WISH-081 (b): the text-only no-match line, "No wishlist cards match “<text>”." (text trimmed). */
-export function wishNoMatchText(text: string): string {
-  return `No wishlist cards match “${text.trim()}”.`;
+/** WISH-081 (b): the text-only no-match line. W3 (H-1423): "No matches." (Clear search says the rest). */
+export function wishNoMatchText(): string {
+  return WISH_PAGE_TEXT.noMatch;
 }
 
 // ---------------------------------------------------------------- count line (WISH-004 (b))
@@ -160,11 +159,14 @@ export function neighbourEntry(order: readonly string[], id: string, step: -1 | 
 
 // ---------------------------------------------------------------- details (WISH-033)
 
-/** WISH-033 (a): the ban label, or null for not banned. */
+/**
+ * WISH-033 (a): the ban label, or null for not banned. C33 (H-1423): "Banned" (no date); an upcoming ban as
+ * "Banned from <month day>" (`formatDate` gives the month and day only).
+ */
 export function wishBanLabel(v: WishlistEntryView, formatDate: (iso: string) => string): { variant: 'banned' | 'upcoming' | 'unknown'; text: string } | null {
   const b = v.ban;
   if (b === 'unknown' || b.status === 'unknown') return { variant: 'unknown', text: 'Ban status unknown' };
-  if (b.status === 'banned') return { variant: 'banned', text: b.bannedSince ? `Banned since ${formatDate(b.bannedSince)}` : 'Banned' };
+  if (b.status === 'banned') return { variant: 'banned', text: 'Banned' };
   if (b.status === 'upcoming') return { variant: 'upcoming', text: `Banned from ${formatDate(b.effective)}` };
   return null;
 }
