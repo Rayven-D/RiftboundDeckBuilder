@@ -5,7 +5,11 @@ tags: [sessions]
 
 Newest first. One short entry per working session.
 
-Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
+Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
+
+## 2026-12-13: Hotfix 2026-12-13, scanner polish (PR #232, merge 47d399a)
+- Shipped H-1274 and H-1284 (PR #231) to production straight from `dev`, on RJ's call ("just do a hotfix"), with no What's new entry.
+- After: Actions deploy run 49161467347 success; build `web-prod-47d399a`; site 200; the live scanner chunk has "Skipped. Show the next card.", "Put back" and "Turn your phone upright to scan."; `origin/dev` still there (86237f6). Not checked on a real phone; `sync-test` preview not updated.
 
 ## 2026-12-13: Email + password sign-in (H-1310, H-1311, H-1314), `loop/H-1310-password-sign-in`
 - Research note, ADR-0015 accepted (RJ: "A: email + password"), SPEC-010 0.37/0.38: password sign-in by default with the email link as an option (one row, active link way, RJ's layout), Create account, Forgot password?, Account Information password row, and a required Set a password dialog for email-link accounts (RJ: "require a password").
