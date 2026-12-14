@@ -386,6 +386,31 @@ test('H-1325 / SYNC-179 at 1440: open, fill and press Enter at once with a wrong
   }
 });
 
+test('H-1322 at 390: 5 email-link sign-ins of new accounts in one browser, no page crash; Set a password opens only after the route view transition', async ({ browser }) => {
+  // Opening it inside the link clean-up's `vt-instant` transition crashed Chromium's renderer (0x80000003) at this width.
+  for (let i = 0; i < 5; i++) {
+    const page = await newPage(browser, 390, 844);
+    let crashed = false;
+    page.on('crash', () => (crashed = true));
+    await page.addInitScript(() => {
+      const seen: boolean[] = ((window as unknown as { h1322: boolean[] }).h1322 = []);
+      new MutationObserver((ms) => {
+        for (const m of ms)
+          for (const n of Array.from(m.addedNodes))
+            if (n instanceof Element && n.matches('mat-dialog-container')) seen.push(document.documentElement.classList.contains('vt-instant'));
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const email = `crash-${RUN}-${i}@example.test`;
+    await signInWithLink(page, email);
+    await expect(setPasswordDialog(page)).toBeVisible();
+    await expect(setPasswordDialog(page)).toContainText(`Choose one for ${email}.`);
+    await page.waitForTimeout(1000);
+    expect(crashed).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { h1322: boolean[] }).h1322)).toEqual([false]);
+    await page.context().close();
+  }
+});
+
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
