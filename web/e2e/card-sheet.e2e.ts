@@ -95,7 +95,8 @@ test('AC 1 / AC 2 / AC 3 / AC 7 / AC 16: Collection on a phone opens a bottom sh
       bottom: Math.round(pane.bottom),
       radius: surface.borderRadius,
       handle: [Math.round(h.top - pane.top), h.width, h.height, handle.getAttribute('aria-hidden')],
-      headButtons: Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label')),
+      // COLL-136 (d) (H-1471): Previous / Next are in the head's DOM but hidden on phones (the step bar has them).
+      headButtons: Array.from(head.querySelectorAll('button')).filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label')),
       headHeight: head.getBoundingClientRect().height,
       lead: [lead.fontSize, lead.fontWeight],
       h3: h3 ? [getComputedStyle(h3).fontSize, getComputedStyle(h3).fontWeight] : null,

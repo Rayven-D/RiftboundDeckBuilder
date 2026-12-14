@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, Injector, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import type { PlaceRef } from '../../core/copies/types';
@@ -24,6 +24,9 @@ import {
   printingRowText,
 } from './detail-view';
 import { MetaChip } from '../meta-chip';
+import { KEYWORD_INDEX, KeywordList } from '../collection/keyword-list';
+import { cardKeywords } from '../../core/cards/keywords';
+import { tileOwnership } from '../deck/ownership';
 
 /**
  * The card content of SPEC-005 OWN-112, shown in the Card tab of the desktop panel (OWN-111) and in the card dialog
@@ -35,7 +38,7 @@ import { MetaChip } from '../meta-chip';
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, MetaChip, RouterLink, MatButton, CardFactsSection],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, RouterLink, MatButton, CardFactsSection, KeywordList],
   template: `
     @let c = card();
     @if (headingLevel() === 2) {
@@ -43,8 +46,9 @@ import { MetaChip } from '../meta-chip';
     }
     <div class="body" [class.body--wide]="wide()">
       <div class="art-col">
-        <div class="art-frame" [class.art-frame--dim]="c.state !== 'full'">
-          <app-card-art [name]="c.name" [state]="c.state" [fill]="c.fill" [imageUrl]="artUrl()" [landscape]="landscape()" animateChange />
+        <!-- OWN-171 / OWN-112 (a) (v0.45): the details art is always full colour; the tile behind keeps its fill. -->
+        <div class="art-frame">
+          <app-card-art [name]="c.name" state="full" [fill]="1" [imageUrl]="artUrl()" [landscape]="landscape()" animateChange />
         </div>
         @if (ban(); as b) {
           <app-status-label class="ban" [variant]="b.variant" [text]="b.text" />
@@ -57,7 +61,16 @@ import { MetaChip } from '../meta-chip';
         @if (unknown()) {
           <p class="lead">{{ text.unknownCard }}</p>
         } @else {
-          @if (!ownershipAvailable()) {
+          @if (friend()) {
+            <!-- FRND-071 (c): a friend's deck shows the zone and the friend's held copies as the tile does, nothing of the
+                 viewer's own data and no data-changing control. -->
+            <div class="section">
+              <p class="lead chip-row">{{ zoneLabel() }}<app-meta-chip [text]="friendCount()" /></p>
+              @for (line of splitLines(); track $index) {
+                <p class="muted">{{ line }}</p>
+              }
+            </div>
+          } @else if (!ownershipAvailable()) {
             <p class="lead lead--plain">{{ zoneLabel() }}</p>
             <p class="muted">{{ text.ownershipUnavailable }}</p>
           } @else {
@@ -220,6 +233,13 @@ import { MetaChip } from '../meta-chip';
             <!-- OWN-112 (g) / OWN-014a: the one Card facts block every card dialog shows. -->
             <app-card-facts class="section" [card]="c" />
           }
+          @if (keywordRows().length > 0) {
+            <!-- FRND-071 (c): the Keywords section on a friend's deck (SPEC-011; catalog data, no friend data). -->
+            <section class="section">
+              <h3>Keywords</h3>
+              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordAsOf()" />
+            </section>
+          }
         }
       </div>
     </div>
@@ -255,9 +275,6 @@ import { MetaChip } from '../meta-chip';
     .art-frame {
       width: min(100%, 14rem);
       border-radius: var(--radius-md);
-    }
-    .art-frame--dim {
-      outline: 1px solid var(--color-border-strong);
     }
     .flag {
       padding: 0 var(--space-1);
@@ -452,8 +469,24 @@ export class DeckCardContent {
   readonly fill = output<void>();
   /** COPY-079: Move here from a place. */
   readonly moveHere = output<PlaceRef>();
+  /**
+   * FRND-071 (c): the read-only details of a card in a friend's deck: the zone with the friend's held copies as the
+   * tile shows them, the per-zone lines, Card facts and Keywords; no This deck, Your printings, other-deck rows or
+   * actions.
+   */
+  readonly friend = input(false);
 
   protected readonly text = DETAIL_TEXT;
+  private readonly injector = inject(Injector);
+  /** FRND-071 (c): the friend tile's count ("2 of 3 available"). */
+  protected readonly friendCount = computed(() => tileOwnership(this.card().allocated, Math.max(1, this.card().required)).label);
+  /** FRND-071 (c): Keywords on a friend's deck only (OWN-112 has none); the index is read only in friend mode. */
+  private readonly keywordIndex = computed(() => (this.friend() ? this.injector.get(KEYWORD_INDEX)() : null));
+  protected readonly keywordRows = computed(() => {
+    const index = this.keywordIndex();
+    return index ? cardKeywords(this.card().card, index) : [];
+  });
+  protected readonly keywordAsOf = computed(() => this.keywordIndex()?.asOf ?? '');
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
   protected readonly zoneLabel = computed(() => ZONE_LABEL[this.card().zone]);
   protected readonly parts = computed(() => labelParts(this.card()));
@@ -468,7 +501,8 @@ export class DeckCardContent {
   protected readonly ban = computed((): { variant: StatusVariant; text: string } | null => {
     const b = this.card().banStatus;
     const t = banText(b);
-    if (!t) return null;
+    // FRND-071 (c): a friend's deck shows the ban label its tiles show (none for "unknown").
+    if (!t || (this.friend() && b.status === 'unknown')) return null;
     return { variant: b.status === 'banned' ? 'banned' : b.status === 'upcoming' ? 'upcoming' : 'unknown', text: t };
   });
   protected readonly rowText = printingRowText;

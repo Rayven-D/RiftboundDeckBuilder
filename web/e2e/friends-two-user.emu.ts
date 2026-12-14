@@ -6,6 +6,7 @@
  * 1. Requests: send, decline (silent), send, cancel, send, accept (FRND-005, FRND-010, FRND-013, FRND-014, FRND-020).
  * 2. Friend pages and hiding: a card (collection and wishlist) and a deck, hide and show again (FRND-041, 043, 050,
  *    052, 055, 057, 069).
+ * 2b. Card details on the friend pages (FRND-071, ACs 26 to 28; H-1471) at 1440 and 390.
  * 3. Trades: one declined, one cancelled by the sender; collections unchanged (TRADE-031, 033, 035, 111, 113, 018).
  * 4. Remove friend with an open trade (FRND-022, FRND-023, FRND-067 (b), FRND-092, TRADE-130).
  * 4b. Removal by the other side while the viewer's friend page is open (FRND-023, FRND-067 (b); H-939).
@@ -13,7 +14,7 @@
  *
  * Run with `npm run e2e:emulators` (playwright.emulators.config.ts); see brain/05-Services/Browser Tests.md.
  */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
 
 const PROJECT = environment.firebase.projectId;
@@ -371,6 +372,165 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await expect(deckLink(a)).toHaveCount(1);
   await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
   await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(1);
+});
+
+/** OWN-171 (b): the art at full strength: the full state, the dimmed copy not shown, `filter: none`, opacity 1. */
+async function expectFullArt(scope: Locator): Promise<void> {
+  const r = await scope.locator('app-card-art').first().evaluate((host) => {
+    const art = host.querySelector('.art')!;
+    const img = host.querySelector<HTMLElement>('.card-image:not(.dimmed)');
+    const dim = host.querySelector<HTMLElement>('.dimmed');
+    return {
+      cls: [...art.classList].filter((c) => /^art--(full|partial|none)$/.test(c)),
+      dimShown: dim ? getComputedStyle(dim).display !== 'none' : false,
+      filter: img ? getComputedStyle(img).filter : 'none',
+      opacity: img ? getComputedStyle(img).opacity : '1',
+      frameDim: !!host.closest('.art-frame--dim'),
+    };
+  });
+  expect(r).toEqual({ cls: ['art--full'], dimShown: false, filter: 'none', opacity: '1', frameDim: false });
+}
+
+/** The card details' Previous / Next: the head's from 40rem, the step bar's on phones (FRND-071 (f), COLL-136 (d)). */
+function stepButton(dlg: Locator, phone: boolean, name: 'Previous card' | 'Next card'): Locator {
+  return dlg.locator(phone ? '.step-bar' : '.head-actions').getByRole('button', { name, exact: true });
+}
+
+/** The open details' title starts the pressed tile's accessible name ("<card name>, ..."). */
+async function expectTitle(dlg: Locator, label: string): Promise<void> {
+  await expect.poll(async () => {
+    const t = ((await dlg.locator('h2').first().textContent()) ?? '').trim();
+    return t !== '' && (label === t || label.startsWith(`${t},`));
+  }).toBe(true);
+}
+
+test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck and wishlist, read-only, Previous / Next, full colour, at 1440 and 390', async () => {
+  test.setTimeout(300_000);
+  // B wishes for GET too (a second wishlist entry to step to); A refreshes the view once.
+  await spa(b, '/wishlist');
+  await b.getByRole('button', { name: /Add cards/ }).first().click();
+  await b.getByRole('dialog').getByRole('button', { name: new RegExp(`Add.*${GET.name}`) }).first().click();
+  await b.keyboard.press('Escape');
+  await expect.poll(async () => JSON.stringify(await doc(`users/${uidB}/state/wishlist`)).includes(GET.key)).toBe(true);
+  await spa(a, `/friends/${uidB}/collection`);
+  await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
+  await expect(a.locator('app-collection-tile').first()).toBeVisible();
+  const bState = async () => JSON.stringify([await doc(`users/${uidB}/state/collection`), await doc(`users/${uidB}/state/wishlist`), await doc(`users/${uidB}/state/decks`)]);
+  const before = await bState();
+  // FRND-071 (d): no getFriendView call is made by opening, stepping or closing the details.
+  const calls: string[] = [];
+  a.on('request', (r) => {
+    if (/getFriendView/.test(r.url())) calls.push(r.url());
+  });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const phone = size.width <= 640;
+    await a.setViewportSize(size);
+
+    // AC 26: a friend's collection.
+    await spa(a, `/friends/${uidB}/collection`);
+    const tiles = a.locator('app-collection-tile button[data-entry]');
+    await expect(tiles.first()).toBeVisible();
+    let n0 = calls.length;
+    const labels = await tiles.evaluateAll((bs) => bs.slice(0, 3).map((x) => x.getAttribute('aria-label') ?? ''));
+    const ids = await tiles.evaluateAll((bs) => bs.slice(0, 3).map((x) => x.getAttribute('data-entry')));
+    await tiles.nth(1).click();
+    let dlg = a.locator('app-card-dialog');
+    await expectTitle(dlg, labels[1]);
+    await expectFullArt(dlg);
+    await expect(dlg.locator('app-card-facts')).toBeVisible();
+    await expect(dlg.getByRole('heading', { name: `Where ${B.name}'s copies are` })).toBeVisible();
+    for (const absent of ['Move…', 'Remove from folder', 'Delete from collection', 'Hide from friends']) {
+      await expect(dlg.getByRole('button', { name: absent })).toHaveCount(0);
+    }
+    await expect(dlg.getByText('Decks that need this card')).toHaveCount(0);
+    await expect(dlg.getByRole('combobox')).toHaveCount(0); // no Tags field
+    if (phone) {
+      await expect(dlg.locator('.head-actions').getByRole('button', { name: 'Next card' })).toBeHidden();
+      await expect(stepButton(dlg, phone, 'Next card')).toHaveText(/Next/);
+    }
+    await stepButton(dlg, phone, 'Previous card').click();
+    await expectTitle(dlg, labels[0]);
+    await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
+    await a.keyboard.press(']');
+    await expectTitle(dlg, labels[1]);
+    await stepButton(dlg, phone, 'Next card').click();
+    await expectTitle(dlg, labels[2]);
+    await expectFullArt(dlg);
+    await dlg.locator('.close-button').click();
+    await expect(dlg).toHaveCount(0);
+    await expect(a.locator(`app-collection-tile button[data-entry="${ids[2]}"]`)).toBeFocused();
+    expect(calls.length).toBe(n0);
+
+    // AC 27: the friend's deck list still opens the deck; a card of the deck opens its read-only details.
+    await spa(a, `/friends/${uidB}/decks`);
+    await a.locator('app-deck-tile a').first().click();
+    await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/decks/[^/]+$`));
+    const deckUrl = a.url();
+    const cards = a.locator('button.card-press');
+    await expect(cards.first()).toBeVisible();
+    n0 = calls.length;
+    const cardLabels = await cards.evaluateAll((bs) => bs.slice(0, 2).map((x) => x.getAttribute('aria-label') ?? ''));
+    const tileState = await cards.first().locator('app-card-art .art').evaluate((x) => [...x.classList].find((c) => /^art--/.test(c) && c !== 'art--landscape'));
+    await cards.first().click();
+    dlg = a.locator('app-deck-card-dialog');
+    await expectTitle(dlg, cardLabels[0]);
+    await expectFullArt(dlg);
+    await expect(dlg.locator('.lead').first()).toContainText(/\d+ of \d+ available/);
+    await expect(dlg.locator('app-card-facts')).toBeVisible();
+    for (const absent of ['Your printings', 'Other decks using this card', 'This deck', 'Fill with free copies', 'Move here', 'Add to wishlist']) {
+      await expect(dlg.getByText(absent, { exact: true })).toHaveCount(0);
+    }
+    await expect(dlg.locator('a[href^="/collection"]')).toHaveCount(0);
+    // The tile behind keeps its own state.
+    expect(await cards.first().locator('app-card-art .art').evaluate((x) => [...x.classList].find((c) => /^art--/.test(c) && c !== 'art--landscape'))).toBe(tileState);
+    await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
+    await stepButton(dlg, phone, 'Next card').click();
+    await expectTitle(dlg, cardLabels[1]);
+    await expectFullArt(dlg);
+    if (phone) {
+      // Back closes the sheet and stays on the deck page.
+      await a.goBack();
+      await expect(dlg).toHaveCount(0);
+      expect(a.url()).toBe(deckUrl);
+    } else {
+      await a.keyboard.press('Escape');
+      await expect(dlg).toHaveCount(0);
+      await expect(cards.nth(1)).toBeFocused();
+    }
+    expect(calls.length).toBe(n0);
+
+    // AC 28: the friend's wishlist.
+    await spa(a, `/friends/${uidB}/wishlist`);
+    const wishes = a.locator('.wish-cell app-wishlist-tile button');
+    await expect(wishes).toHaveCount(2);
+    n0 = calls.length;
+    await wishes.first().click();
+    dlg = a.locator('app-friend-wish-dialog');
+    await expect(dlg).toBeVisible();
+    await expectFullArt(dlg);
+    await expect(dlg).toContainText('Want 1');
+    await expect(dlg).toContainText('Any printing');
+    await expect(dlg.locator('app-card-facts')).toBeVisible();
+    await expect(dlg.locator('app-wishlist-stepper, select')).toHaveCount(0);
+    await expect(dlg.getByText('Needed for')).toHaveCount(0);
+    await expect(dlg.getByRole('button', { name: /Remove/ })).toHaveCount(0);
+    const first = ((await dlg.locator('h2').textContent()) ?? '').trim();
+    await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
+    await stepButton(dlg, phone, 'Next card').click();
+    await expect(dlg.locator('h2')).not.toHaveText(first);
+    await expect(stepButton(dlg, phone, 'Next card')).toBeDisabled();
+    await a.keyboard.press('[');
+    await expect(dlg.locator('h2')).toHaveText(first);
+    await dlg.locator('.close-button').click();
+    await expect(dlg).toHaveCount(0);
+    await expect(wishes.first()).toBeFocused();
+    expect(calls.length).toBe(n0);
+    await a.screenshot({ path: test.info().outputPath(`frnd-071-${size.width}.png`) });
+  }
+  // Nothing was written to B's data.
+  expect(await bState()).toBe(before);
+  await a.setViewportSize({ width: 1440, height: 900 });
 });
 
 test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A cancels; nothing moves', async () => {

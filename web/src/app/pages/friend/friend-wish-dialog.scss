@@ -1,0 +1,145 @@
+// FRND-071: the read-only details of a friend's wishlist entry. The frame is the Wishlist card details' (the centred
+// `.card-dialog-panel`; on phones the H-698 bottom sheet with the step bar, S5): wishlist-dialog.scss.
+@use '../../shared/card-sheet/card-sheet' as sheet;
+
+:host {
+  display: block;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.head {
+  margin-bottom: var(--space-4);
+}
+
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: 1.15;
+}
+
+.head-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.head-actions button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  font-size: 24px;
+}
+
+.wish-details {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.wish-art {
+  width: 100%;
+}
+
+p {
+  margin: 0 0 var(--space-2);
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.inline-icon {
+  font-size: 16px;
+  margin-inline-end: var(--space-1);
+  vertical-align: -3px;
+}
+
+.trade {
+  margin-top: var(--space-2);
+
+  app-icon {
+    margin-inline-end: var(--space-2);
+    font-size: 18px;
+  }
+}
+
+.wish-info > .section + .section {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.step-bar {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .wish-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .wish-art {
+    justify-self: center;
+    width: min(60vw, 15rem);
+  }
+
+  // S2: no Previous / Next in the head on phones; S5: they are in the step bar.
+  .head-step {
+    display: none;
+  }
+
+  .step-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 var(--space-2) env(safe-area-inset-bottom);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+
+    button {
+      min-width: 96px;
+      min-height: 44px;
+      font-size: var(--font-size-md);
+
+      .step-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      app-icon {
+        font-size: 20px;
+      }
+    }
+  }
+
+  .step-next {
+    justify-content: flex-end;
+  }
+}
+
+@include sheet.chrome($footer: true);

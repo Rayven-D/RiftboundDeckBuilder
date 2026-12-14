@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -125,6 +125,7 @@ export class FriendCollection {
   readonly name = input.required<string>();
 
   private readonly dialog = inject(MatDialog);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly appStores = inject(AppStores);
   protected readonly text = FRIEND_TEXT;
@@ -227,7 +228,8 @@ export class FriendCollection {
     const uid = this.uid();
     const data: CardDialogData = {
       entryId,
-      stepping: this.wide(),
+      // FRND-071 (f) / COLL-136: Previous / Next on every screen size (the step bar on the phone sheet).
+      stepping: true,
       detail: (id) => {
         const m = this.model();
         const d = m ? cardDetail(m.view, id) : null;
@@ -266,13 +268,25 @@ export class FriendCollection {
         },
       },
     };
-    this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
+    const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
       ariaLabelledBy: CARD_DIALOG_TITLE_ID,
+      restoreFocus: false,
       ...cardDialogConfig(this.breakpoints.isMatched(SHEET_PHONE), {
         width: this.wide() ? 'min(56rem, calc(100vw - 2 * var(--content-gutter)))' : 'min(40rem, calc(100vw - 2 * var(--content-gutter)))',
         maxHeight: 'min(90svh, 52rem)',
       }),
+    });
+    // FRND-071 (b) / COLL-136 (g): focus returns to the tile of the card last shown (the pressed one if it is gone).
+    ref.afterClosed().subscribe((r) => {
+      if (r?.navigated) return;
+      const ts = this.tiles();
+      const shown = r?.entryId ?? ref.componentInstance?.entryId() ?? entryId;
+      const target = ts.find((t) => t.entryId === shown) ?? ts.find((t) => t.entryId === entryId) ?? ts[0];
+      if (!target) return;
+      const el = this.host.querySelector<HTMLElement>(`[data-entry="${CSS.escape(target.entryId)}"]`);
+      el?.scrollIntoView?.({ block: 'nearest' });
+      el?.focus();
     });
   }
 }
