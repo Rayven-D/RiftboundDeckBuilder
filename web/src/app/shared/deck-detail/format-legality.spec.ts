@@ -119,7 +119,7 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
     const deck = { ...FORMAT_DECK, format: '2v2' as const, legend: { cardKey: 'wuju bladesman', name: 'Wuju Bladesman', qty: 1 }, main: [], sideboard: [], runes: [], battlefields: [] };
     const f = deckFormats(FORMAT_DATA, live, deck, '2v2', FORMAT_TODAY);
-    expect(f.main.ruleCheck.banned).toEqual([{ text: 'Wuju Bladesman, banned', zone: 'Legend', upcoming: false }]);
+    expect(f.main.ruleCheck.banned).toEqual([{ text: 'Master Yi, Wuju Bladesman, banned', zone: 'Legend', upcoming: false }]);
     expect(f.main.ruleCheck.failed).toContain('Master Yi, Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.');
   });
 });

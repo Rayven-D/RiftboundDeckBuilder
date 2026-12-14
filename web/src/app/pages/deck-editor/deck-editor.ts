@@ -265,7 +265,8 @@ export class DeckEditor {
       rows: zoneEntries(d, zone).map((entry) => {
         const card = cat?.cards[entry.cardKey] ?? null;
         return {
-          entry,
+          // H-1415: the row shows the card's display name (a Legend's friendlyName); the stored entry is unchanged.
+          entry: card ? { ...entry, name: displayName(card) } : entry,
           imageUrl: card ? (cat?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null) : null,
           moves: allowedZones(cat ? card : null).filter((z) => z !== zone),
         };
@@ -559,7 +560,7 @@ export class DeckEditor {
     this.draft.set(r.deck);
     if (r.replacedLegend) {
       const e = entryOf(r.deck, 'legend', cardKey);
-      if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
+      if (e) this.announce(EDITOR_TEXT.nowLegend(displayName(this.cardOf(cardKey) ?? e)));
     }
   }
 

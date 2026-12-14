@@ -292,11 +292,10 @@ describe('H-1412 AC11: Legend friendlyName in the Owned Cards Import (live snaps
     expect(r.cards).toEqual({ 'agonys embrace': { quantity: 3, byPrinting: {} } });
   });
 
-  it('IMP-029 H-1412: a bare Kennen also matches the Legend by its friendlyName, so three cards are offered', () => {
+  it('IMP-029 H-1414: a bare Kennen is AMBIGUOUS_NAME with only the two Kennen units (prefix check on name, not friendlyName)', () => {
     const r = resolve('1 Kennen', live);
     expect(r.toPick[0]).toEqual(expect.objectContaining({ code: 'AMBIGUOUS_NAME', more: 0 }));
     expect(r.toPick[0].suggestions.map((s) => [s.cardKey, s.displayName])).toEqual([
-      ['heart of the tempest', 'Kennen, Heart of the Tempest'],
       ['kennen keeper of balance', 'Kennen, Keeper of Balance'],
       ['kennen storm of shuriken', 'Kennen, Storm of Shuriken'],
     ]);

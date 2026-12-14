@@ -174,6 +174,7 @@ export function legalityCatalog(view: CollectionCatalogView): LegalityCatalog {
         cardKey: c.cardKey,
         // H-1412: rule-check messages show the display name; CARD-039 still reads Riot's name.
         name: displayName(c),
+        friendlyName: c.friendlyName ?? null,
         riotName: c.riotName ?? c.name,
         type: c.type,
         category: c.category,

@@ -269,8 +269,10 @@ export function resolveCollectionImport(
   const aliases = legendAliases(Object.values(catalog.cards));
   const byName = nameLookup(Object.keys(catalog.cards), aliases);
   const byAlias = nameLookup([], aliases);
-  // H-1412: suggestions and the IMP-029 prefix check use the shown name (a Legend's "<champion>, <name>").
+  // H-1412: fuzzy suggestions are labelled with the shown name (a Legend's "<champion>, <name>").
   const names: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: displayName(c) }));
+  // IMP-029 (SPEC-003 0.31): the prefix check uses the canonical `name` only, never `friendlyName` (H-1414).
+  const canonicalNames: CatalogName[] = Object.values(catalog.cards).map((c) => ({ cardKey: c.cardKey, name: c.name }));
   const cards: Record<CardKey, CollectionCard> = {};
   const leftOut: ReviewLine[] = [];
   const notes: ReviewLine[] = [];
@@ -350,7 +352,7 @@ export function resolveCollectionImport(
       const all = [...found.cardKeys].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => exactChoice(k));
       return void ask(e, 'AMBIGUOUS_NAME', lead(PICK_TEXT.ambiguousName(e.name)), all);
     }
-    const shared = sharedPrefixCards(e.name, names);
+    const shared = sharedPrefixCards(e.name, canonicalNames);
     if (shared.length > 1) {
       return void ask(e, 'AMBIGUOUS_NAME', lead(PICK_TEXT.ambiguousName(e.name)), shared.map((c) => exactChoice(c.cardKey)));
     }

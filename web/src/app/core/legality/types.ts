@@ -56,7 +56,10 @@ export interface LegalityPrinting {
 
 export interface LegalityCardView {
   cardKey: string;
+  /** The name messages show: `legalityCatalog` puts the display name here (H-1412). */
   name: string;
+  /** H-1412: a Legend's "<champion>, <name>"; shown through `displayName` (= `friendlyName || name`). */
+  friendlyName?: string | null;
   /** Riot `name` (SPEC-001 CARD-019); CARD-039 builds `"<champion>, <Legend>"` from it (LEGAL-019a). */
   riotName?: string;
   type: string;

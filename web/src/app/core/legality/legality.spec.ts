@@ -673,6 +673,13 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
         expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
       });
 
+      it("LEGAL-T02 H-1415: on the live snapshot two decks with the Legend Heart of the Tempest are named Kennen, Heart of the Tempest", () => {
+        const r = evaluateTeam({ deckA: legendOnly('Heart of the Tempest'), deckB: legendOnly('Kennen, Heart of the Tempest'), asOf: '2026-11-28' }, live, BANS, FORMATS);
+        expect(r.teamRules[0].violations.map((v) => [v.ruleId, v.message, v.cardKey])).toEqual([
+          ['LEGAL-T02', "Both decks use Kennen, Heart of the Tempest as the Legend. Teammates can't share a Champion Legend.", 'heart of the tempest'],
+        ]);
+      });
+
       it('LEGAL-016 / LEGAL-019a (H-1119): banStatus with the full lookup agrees with the rule check; Standard unchanged', () => {
         const resolve = resolverFor(live);
         const keyOf = (n: string) => resolve(n) ?? nameKey(n);
