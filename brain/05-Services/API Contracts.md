@@ -195,7 +195,7 @@ Notes for the UI:
   `web/src/app/core/cards/name-key.ts`): `"<N>, <name>"` (`Evelynn, Agony's Embrace`, `Master Yi, Wuju Bladesman`). `null`
   for every other card and for a Legend with no N. `name`, `riotName`, `subtitle` and `cardKey` are unchanged for every card.
   New `IngestionReport.legendNoChampion: string[]`: `cardKey`s of Legends left without a `friendlyName`, sorted. The CARD-032
-  collision check also fails when a Legend's `nameKey(friendlyName)` equals another card's key. Screens, messages and
+  collision check also fails when a Legend's `nameKey(friendlyName)` equals another card's key (CARD-032 now says so, *default, proposed*, H-1416). Screens, messages and
   exports (collection CSV, deck text) show `displayName(card) = friendlyName || name` (`web/src/app/core/cards/display-names.ts`);
   name lookups (`GET /api/cards/:cardKey`, imports) and name search (CARD-038) accept either form. Snapshot `schemaVersion`
   `'0.3'` unchanged; `data/cards.json` re-derived (only `friendlyName` added; 58 non-null, all Legends).
