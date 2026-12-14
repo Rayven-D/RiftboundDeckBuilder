@@ -173,6 +173,11 @@ export interface EngineDeps {
    */
   onAccountCreated?: () => void;
   /**
+   * SYNC-184 (v0.38): a session opened, by a sign-in (`how` the provider) or a restore at start-up ('restored'). Called
+   * before the session's first sync; the service checks for a password then.
+   */
+  onSessionOpened?: (how: string) => void;
+  /**
    * SYNC-170 (g) (v0.27): the account check read `usernameReleased` and no `username`: the migration released this
    * account's name, so the "Choose a new username" prompt opens with the old name. At most once per uid per page load
    * (Not now closes it for this session; the next start-up or sign-in asks again).
@@ -337,6 +342,7 @@ export class SyncEngine {
     await this.ensureAdapters();
     const uid = await this.auth!.restore();
     if (!uid) return this.sessionProblem();
+    this.deps.onSessionOpened?.('restored'); // SYNC-184 (a)
     await this.openSession(uid);
   }
 
@@ -371,6 +377,44 @@ export class SyncEngine {
       return 'failed';
     }
     if (providerId === 'email-link') await this.leaveSignInLink();
+    await this.finishSignIn(uid, providerId);
+    return 'ok';
+  }
+
+  /**
+   * SYNC-177 / SYNC-178 (v0.37): the Firebase step of an email + password sign-in (or account creation). Rejects with
+   * the Firebase error, which the dialog shows (SYNC-179), so no notice is shown here. The caller then runs
+   * `finishSignIn` with the uid once the dialog has closed.
+   */
+  async passwordAuth(email: string, password: string, create: boolean): Promise<string> {
+    await this.ensureAdapters();
+    const r = await this.auth!.signInWithPassword(email, password, create);
+    this.releasePrompted.delete(r.uid); // SYNC-170 (g): every sign-in asks again
+    return r.uid;
+  }
+
+  /** SYNC-184 (v0.38): null while there is no session or the answer is unknown. */
+  async hasPassword(): Promise<boolean | null> {
+    // Called from onSessionOpened, before openSession sets `uid`: Auth's own current user decides.
+    if (!this.auth) return null;
+    return this.auth.hasPassword();
+  }
+
+  /** SYNC-185 (v0.38). */
+  async setPassword(password: string): Promise<'ok' | 'needs-recent-sign-in'> {
+    await this.ensureAdapters();
+    return this.auth!.setPassword(password);
+  }
+
+  /** SYNC-180 / SYNC-181 (v0.37): Firebase's password reset email. Rejects with the Firebase error. */
+  async sendPasswordReset(email: string): Promise<void> {
+    await this.ensureAdapters();
+    await this.auth!.sendPasswordReset(email);
+  }
+
+  /** SYNC-005 / SYNC-048: what every successful sign-in does next, whatever the provider. */
+  async finishSignIn(uid: string, how = 'password'): Promise<void> {
+    this.deps.onSessionOpened?.(how); // SYNC-184 (a), (b): before the first-sign-in flow and its username prompt
     // SYNC-006: before the first-sign-in flow, so a message from it (SYNC-048, SYNC-097) replaces this one.
     this.deps.notify(MESSAGES.signedIn, 'success');
     await this.updateLog((log) => {
@@ -386,7 +430,6 @@ export class SyncEngine {
     });
     this.stopped = false;
     await this.openSession(uid);
-    return 'ok';
   }
 
   /** SYNC-006: sends the email sign-in link; `returnTo` is the page to come back to (H-145). */

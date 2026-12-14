@@ -1,11 +1,11 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.9
-status: approved   # 0.9 (H-1102, the chosen camera sentence) approved by RJ 2026-12-11 ("yep that works"); 0.8 (H-1102, camera) approved by RJ 2026-12-11 ("Approve (Recommended)"); 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
+version: 0.10
+status: approved   # 0.10 (H-1310, password lines) approved by RJ 2026-12-13 (release questions: "Approve"); 0.9 (H-1102, the chosen camera sentence) approved by RJ 2026-12-11 ("yep that works"); 0.8 (H-1102, camera) approved by RJ 2026-12-11 ("Approve (Recommended)"); 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.32.1)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
-board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177, H-1214, H-1102, H-1229
+board: H-152, H-181, H-182, H-200, H-208, H-249, H-829, H-887, H-1180, H-1176, H-1177, H-1214, H-1102, H-1229, H-1310
 as_of: 2026-12-04
 ---
 # Privacy Notice Draft (for RJ to approve)
@@ -16,6 +16,7 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.10 (2026-12-13, H-1310; approved by RJ 2026-12-13 ("Approve"), [[Accounts and Sync]] SYNC-183 (e)):** email + password sign-in (RJ, 2026-12-13: "A: email + password"). Two changes in the page text: (1) "What we store" gains, after "your email address and a user ID;": "- your password, which Google keeps for us only in a scrambled (hashed) form that no one, including us, can read;" (v0.38 wording: every account has a password, SYNC-184) (2) "Sign-in emails are sent from" becomes "Sign-in and password reset emails are sent from". Nothing else changes.
 - **0.9 (2026-12-11, H-1102; approved by RJ 2026-12-11, chat, verbatim: "yep that works", asked "Do you approve adding that sentence to the privacy notice?" with the exact text shown and its place right after the chime sentence):** one sentence is added to the "What your browser keeps" block of "Proposed 0.8 changes" (heading kept), word for word: "If you choose a camera for Scan cards, that choice (the browser's ID for the camera, nothing else) is kept in your browser's local storage on this device and stays when you sign out." It follows the chime sentence ([[Camera Card Scan]] 0.2.9 SCAN-107; [[Accounts and Sync]] 0.36.2 SYNC-141 (d)). RJ's "yep that works" covers this sentence only: the chime sentence before it is still marked *default, proposed* (added after 0.8's approval). "Last updated" stays the release placeholder until `/release prep`. The builder adds the sentence to the built notice (H-1229 follow-up). The chime sentence (in the text since 0.8, added after that approval) was approved the same day: "yes that 's good".
 - **0.8 (2026-12-11, H-1102; approved by RJ 2026-12-11, chat, answering "Approve the proposed privacy notice 0.8 text: a new 'Your camera' section...": "Approve (Recommended)"; the wordings are the spec-writer's text, approved as written):** the camera. RJ asked for card scanning in the Add button on 2026-12-11 ([[Camera Card Scan]], H-1102; "Let's implement it in the add your collections button"), which reads cards with the phone's camera on the device. New blocks are in **"Proposed 0.8 changes"** below: a bullet in "What we do not collect" (no pictures, no recordings, nothing uploaded), a new "Your camera" section, one sentence in "What your browser keeps", and one in "Who receives it". The blocks stay in **"Proposed 0.8 changes"** (heading kept so links work, as for 0.6 and 0.7); the builder swaps them into the page text in H-1229 ([[Accounts and Sync]] SYNC-103; [[ADR-0014 On-Device Card Scanning]] is accepted). **Added after RJ's approval of 0.8, and approved by RJ separately on 2026-12-11 ("yes that 's good"):** the last sentence of the "What your browser keeps" block, because RJ then chose a chime mute (SCAN-044) whose choice is kept in local storage. The pin of [[Accounts and Sync]] (SPEC-010) moves to 0.8 (pin-only). Facts stated: the camera is used only while the scan screen is open; pictures are read on the device; none is sent or stored; the text reader is served from our own hosting (SCAN-080, SCAN-081). The sentence that Riot has not answered the App Note question is **not** in the notice (it is not a privacy fact).
 - **0.7.1 (2026-12-11, H-1214; layout only, no wording change; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"):** the page text's date line "Effective `[…]` · Last updated `[…]`" had a `·` separator, which RJ removed everywhere in UI text. It is now two paragraphs, "Effective `[set on release: …]`" and "Last updated `[set on release: …]`", one placeholder each, no glyph between them ([[Brief No Middle Dot]] §4, B5 stacked). The notice wording is RJ-approved and unchanged (every word of 0.7 stands, so the 0.7 approval stands); only the separator and the layout change, and that **form is *default, proposed*** (the stacked form is the ui-engineer's, [[Brief No Middle Dot]] H-1213). The release step still finds and fills each `[set on release` placeholder ([[Accounts and Sync]] SYNC-101, SYNC-174 (c)). Builder: H-1215. This note's version is separate from [[Accounts and Sync]] (SPEC-010), which keeps 0.36.
@@ -114,6 +115,7 @@ not endorse or sponsor this project.*
 You can use Home and Tournaments without an account; Rift Builder stores nothing in the cloud for that. To import
 cards or decks you create an account with your email address. We store:
 - your email address and a user ID;
+- your password, which Google keeps for us only in a scrambled (hashed) form that no one, including us, can read;
 - your username, the display name you choose (it is shown only to you, at the top of the page; you can leave it out);
 - your collection: card identifiers, counts and printing identifiers;
 - your tags: labels, colours and settings;
@@ -125,7 +127,7 @@ information in them.
 
 ### What Google collects for us
 Our hosting and database provider is Google (Firebase). When you sign in, Google also keeps the IP address and user
-agent of the sign-in requests, for a few weeks, to keep accounts secure and stop abuse. Sign-in emails are sent from `noreply@riftbound-deckbuilder.firebaseapp.com`; if you reply to one,
+agent of the sign-in requests, for a few weeks, to keep accounts secure and stop abuse. Sign-in and password reset emails are sent from `noreply@riftbound-deckbuilder.firebaseapp.com`; if you reply to one,
 the reply goes to `riftbuilder.support@gmail.com`.
 
 ### What we do not collect

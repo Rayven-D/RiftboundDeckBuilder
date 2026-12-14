@@ -12,9 +12,18 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-0
 - RJ's focus was too much text: [[Copy Review]] lists 204 rows (42 Remove, 162 shorten) for RJ to mark keep or cut. No board rows filed yet, RJ decides first.
 - Setup: sign-in is email link only now ("Send link"), `.claude/skills/ui-sweep/setup.md` updated; the Functions emulator needed a restart after a cold-start timeout.
 
+## 2026-12-13: Release 2026-12-13, password sign-in (PR #239, merge 1d37a3c)
+- Shipped email + password sign-in and the required Set a password (PR #236, SPEC-010 0.38, with the sign-in UI sweep fixes), What's new 0.0.6 "Sign in with a password" and privacy notice 0.10 (prep PR #238; RJ: console "Done", privacy "Approve", entry "Add as proposed"). No rules change.
+- Check on `dev` 03f8032: lint clean, ng test 3595/3595, build OK. After: `origin/dev` still there (de527e7); Actions deploy run 49210537106 success; live `/changelog` shows 0.0.6 December 13, 2026, `/privacy` "Last updated 2026-12-13" with the password line, and the live Sign in dialog has Password, Email me a sign-in link and Create account.
+
 ## 2026-12-13: Hotfix 2026-12-13, scanner polish (PR #232, merge 47d399a)
 - Shipped H-1274 and H-1284 (PR #231) to production straight from `dev`, on RJ's call ("just do a hotfix"), with no What's new entry.
 - After: Actions deploy run 49161467347 success; build `web-prod-47d399a`; site 200; the live scanner chunk has "Skipped. Show the next card.", "Put back" and "Turn your phone upright to scan."; `origin/dev` still there (86237f6). Not checked on a real phone; `sync-test` preview not updated.
+
+## 2026-12-13: Email + password sign-in (H-1310, H-1311, H-1314), `loop/H-1310-password-sign-in`
+- Research note, ADR-0015 accepted (RJ: "A: email + password"), SPEC-010 0.37/0.38: password sign-in by default with the email link as an option (one row, active link way, RJ's layout), Create account, Forgot password?, Account Information password row, and a required Set a password dialog for email-link accounts (RJ: "require a password").
+- Built and tested: unit 3592, emulator e2e 17 + Enter test; validation took 5 passes (Back/swipe closing the required dialog, a gate race that skipped it, Enter on the link way, spec labels and pins). Rows H-1315 to H-1324 done; H-1312 (RJ console steps, privacy notice 0.10 approval) and H-1313, H-1322 (flaky/pre-existing) open. New lesson L-028.
+- UI sweep of the sign-in area ([[Sweep 2026-12-13 Sign-in]]): 2 P1, 7 P2, 8 P3. Offline Sign out in Set a password, phone tab order, the link-way hint and the Account Information spacing fixed on the branch; H-1325 to H-1327 filed, H-1322 raised to P2.
 
 ## 2026-12-13: Scanner polish (H-1274) and the flaky double tap (H-1284), `loop/H-1274-scan-polish`
 - Builder: SPEC-020 0.2.12: "Skipped. Show the next card." after Skip, Undo announced, focus on an error at once, 320 px rows and pill, Back arrow centred, "Turn your phone upright to scan." sideways. H-1284 cause: the pill got shorter on the first tap ("Added, now ×2") and the centred button moved 63 px, so a second tap could miss; the pill now keeps its width. Screenshots in `brain/04-UI/screenshots/H-1274/`; rows left `todo` for the validator.

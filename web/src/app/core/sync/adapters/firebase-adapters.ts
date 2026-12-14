@@ -15,12 +15,16 @@ import {
   browserPopupRedirectResolver,
   connectAuthEmulator,
   deleteUser,
+  updatePassword,
   indexedDBLocalPersistence,
   initializeAuth,
   isSignInWithEmailLink,
   reauthenticateWithPopup,
   reload,
   sendSignInLinkToEmail,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signInWithEmailLink,
   signInWithPopup,
   signOut,
@@ -277,6 +281,63 @@ export class FirebaseAuthService implements AuthService {
     const url = `${location.origin}${safeReturnPath(returnTo, location.origin)}`;
     await sendSignInLinkToEmail(this.auth, email, { url, handleCodeInApp: true });
     localStorage.setItem(EMAIL_KEY, email);
+  }
+
+  /**
+   * SYNC-177 / SYNC-178 (v0.37): email + password. A provider that is not enabled never calls Firebase (SYNC-006).
+   * Errors are rethrown as they are; the dialog maps their codes (SYNC-179).
+   */
+  async signInWithPassword(email: string, password: string, create: boolean): Promise<{ uid: string }> {
+    if (!this.isEnabled('password')) throw new Error('Sign-in provider password is not enabled');
+    const r = create
+      ? await createUserWithEmailAndPassword(this.auth, email, password)
+      : await signInWithEmailAndPassword(this.auth, email, password);
+    return { uid: r.user.uid };
+  }
+
+  /** SYNC-180 / SYNC-181 (v0.37): Firebase sends its reset email; its link opens Firebase's own password page. */
+  async sendPasswordReset(email: string): Promise<void> {
+    if (!this.isEnabled('password')) throw new Error('Sign-in provider password is not enabled');
+    await sendPasswordResetEmail(this.auth, email);
+  }
+
+  /**
+   * SYNC-184 (v0.38): one Identity Toolkit `accounts:lookup` with the user's ID token, the call the SDK itself makes on
+   * `reload()`, read here because the SDK does not expose `passwordUpdatedAt`. Over HTTPS to Google in production; on
+   * the Auth emulator when it is connected. The reply is read and dropped, never stored (SYNC-184 (f)).
+   */
+  async hasPassword(): Promise<boolean | null> {
+    const user = this.auth.currentUser;
+    if (!user) return null;
+    try {
+      const idToken = await user.getIdToken();
+      const emu = this.auth.emulatorConfig;
+      const base = emu ? `${emu.protocol}://${emu.host}${emu.port ? `:${emu.port}` : ''}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
+      const res = await fetch(`${base}/v1/accounts:lookup?key=${encodeURIComponent(this.auth.app.options.apiKey ?? '')}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { users?: { passwordUpdatedAt?: unknown }[] };
+      const info = body.users?.[0];
+      return info ? info.passwordUpdatedAt !== undefined : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** SYNC-185 (v0.38): `updatePassword` sends the password to Firebase Auth only (SYNC-186). */
+  async setPassword(password: string): Promise<'ok' | 'needs-recent-sign-in'> {
+    const user = this.auth.currentUser;
+    if (!user) throw new Error('Not signed in');
+    try {
+      await updatePassword(user, password);
+      return 'ok';
+    } catch (e) {
+      if (code(e) === 'auth/requires-recent-login') return 'needs-recent-sign-in';
+      throw e;
+    }
   }
 
   isEmailLinkReturn(): boolean {

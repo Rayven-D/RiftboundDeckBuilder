@@ -28,8 +28,20 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / AC 11 the file ships the 0.0.5 release (2026-12-13) on top, word for word, then the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.6 release (2026-12-13) on top, word for word, then the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
+      {
+        version: '0.0.6',
+        date: '2026-12-13',
+        title: 'Sign in with a password',
+        bullets: [
+          'Sign in with your email and a password. You can still email yourself a sign-in link instead.',
+          'New accounts choose a password when they sign up.',
+          "Signed in with email links before? You'll set a password the next time you sign in.",
+          'Forgot your password? Use Forgot password? on the sign-in screen, or Set a new password in Account Information.',
+          'The privacy notice now covers passwords.',
+        ],
+      },
       {
         version: '0.0.5',
         date: '2026-12-13',

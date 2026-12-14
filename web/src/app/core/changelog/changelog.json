@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.0.6",
+    "date": "2026-12-13",
+    "title": "Sign in with a password",
+    "bullets": [
+      "Sign in with your email and a password. You can still email yourself a sign-in link instead.",
+      "New accounts choose a password when they sign up.",
+      "Signed in with email links before? You'll set a password the next time you sign in.",
+      "Forgot your password? Use Forgot password? on the sign-in screen, or Set a new password in Account Information.",
+      "The privacy notice now covers passwords."
+    ]
+  },
+  {
     "version": "0.0.5",
     "date": "2026-12-13",
     "title": "Scan your cards",

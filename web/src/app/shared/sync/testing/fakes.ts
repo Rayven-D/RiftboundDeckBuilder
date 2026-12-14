@@ -409,6 +409,35 @@ export class FakeAuth implements AuthService {
   isEmailLinkReturn(): boolean {
     return false;
   }
+  /** SYNC-177 / SYNC-178 (v0.37): each call as [email, create]; `passwordError` is thrown when set. */
+  passwordCalls: [string, boolean][] = [];
+  passwordError: unknown = undefined;
+  async signInWithPassword(email: string, _password: string, create: boolean): Promise<{ uid: string }> {
+    this.passwordCalls.push([email, create]);
+    if (this.passwordError !== undefined) throw this.passwordError;
+    this.uid = typeof this.nextSignIn === 'string' && this.nextSignIn !== 'cancelled' && this.nextSignIn !== 'error' ? this.nextSignIn : 'uA';
+    this.email = email;
+    return { uid: this.uid };
+  }
+  /** SYNC-184 / SYNC-185 (v0.38): what `hasPassword()` answers, and each `setPassword` result in turn. */
+  passwordSet: boolean | null = true;
+  setPasswordResults: ('ok' | 'needs-recent-sign-in' | Error)[] = [];
+  async hasPassword(): Promise<boolean | null> {
+    return this.uid ? this.passwordSet : null;
+  }
+  async setPassword(): Promise<'ok' | 'needs-recent-sign-in'> {
+    const r = this.setPasswordResults.shift() ?? 'ok';
+    if (r instanceof Error) throw r;
+    if (r === 'ok') this.passwordSet = true;
+    return r;
+  }
+  /** SYNC-180 / SYNC-181 (v0.37): the addresses of each reset email; `resetError` is thrown when set. */
+  resetsSent: string[] = [];
+  resetError: unknown = undefined;
+  async sendPasswordReset(email: string): Promise<void> {
+    if (this.resetError !== undefined) throw this.resetError;
+    this.resetsSent.push(email);
+  }
   currentEmail(): string | null {
     return this.uid ? this.email : null;
   }

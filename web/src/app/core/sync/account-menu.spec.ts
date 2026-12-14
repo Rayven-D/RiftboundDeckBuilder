@@ -64,7 +64,7 @@ describe('Sign-in UI (SPEC-010)', () => {
     localStorage.clear();
   });
 
-  const openSignInDialog = async (providers: readonly ('email-link' | 'google')[]) => {
+  const openSignInDialog = async (providers: readonly ('password' | 'email-link' | 'google')[]) => {
     TestBed.configureTestingModule({
       imports: [SignInDialog],
       providers: [
@@ -80,9 +80,12 @@ describe('Sign-in UI (SPEC-010)', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  it('SYNC-003 / SYNC-006 (a) with the default config the sign-in dialog offers only the email form, with no provider button', async () => {
-    const el = await openSignInDialog(environment.authProviders);
-    expect(environment.authProviders).toEqual(['email-link']);
+  it('SYNC-176 (a) (v0.37) the default config enables email + password and the email link, in that order', () => {
+    expect(environment.authProviders).toEqual(['password', 'email-link']);
+  });
+
+  it("SYNC-003 / SYNC-006 (a) with authProviders ['email-link'] the sign-in dialog offers only the email form, with no provider button", async () => {
+    const el = await openSignInDialog(['email-link']);
     expect(text(el)).toContain(
       "Sign in to import your cards and decks. They're saved to your account, so you'll see them on any device you sign in on.",
     );

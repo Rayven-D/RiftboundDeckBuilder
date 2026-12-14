@@ -81,12 +81,20 @@ export class AppDialog extends MatDialog {
     if (!back || hasDialogBack(ref as MatDialogRef<unknown, unknown>)) return ref;
     const pane = paneOf(ref);
     const asSheet = sheet && pane !== null && !NOT_A_SHEET.some((c) => pane.classList.contains(c));
-    const motion = asSheet ? new DialogSheet(ref as MatDialogRef<unknown, unknown>, pane!) : null;
-    trackDialogBack(ref as MatDialogRef<unknown, unknown>, this.router, (leaving) => {
+    // A dialog that must not close without a choice (`disableClose`, e.g. SPEC-010 SYNC-185 Set a password): no drag
+    // to close on phones, and Back on the page puts its history entry back instead of closing it (H-1315).
+    const required = cfg.disableClose === true;
+    const motion = asSheet ? new DialogSheet(ref as MatDialogRef<unknown, unknown>, pane!, required) : null;
+    const onBack = (leaving: boolean): void => {
+      if (required && !leaving) {
+        trackDialogBack(ref as MatDialogRef<unknown, unknown>, this.router, onBack);
+        return;
+      }
       // A history move to another page closes at once (the route's view transition must not meet a sliding sheet).
       if (leaving) motion?.skipAnimation();
-      ref.close();
-    });
+      if (!required) ref.close();
+    };
+    trackDialogBack(ref as MatDialogRef<unknown, unknown>, this.router, onBack);
     return ref;
   }
 }
@@ -123,19 +131,22 @@ export class DialogSheet {
   constructor(
     private readonly ref: MatDialogRef<unknown, unknown>,
     private readonly pane: HTMLElement,
+    /** A dialog that must not close without a choice (`disableClose`): the sheet look and slide, no handle, no drags. */
+    locked = false,
   ) {
     pane.classList.add(DIALOG_SHEET_PANEL);
-    // The card sheet's handle, at the top of the surface (outside the dialog's own view, so no template changes).
-    const handle = pane.ownerDocument.createElement('div');
-    handle.className = 'dialog-sheet-handle';
-    handle.setAttribute('aria-hidden', 'true');
-    pane.querySelector('.mat-mdc-dialog-surface')?.prepend(handle);
     const close = ref.close.bind(ref);
     ref.close = (result?: unknown) => {
       if (this.closing) return;
       this.closing = true;
       this.slideOut(() => close(result));
     };
+    if (locked) return;
+    // The card sheet's handle, at the top of the surface (outside the dialog's own view, so no template changes).
+    const handle = pane.ownerDocument.createElement('div');
+    handle.className = 'dialog-sheet-handle';
+    handle.setAttribute('aria-hidden', 'true');
+    pane.querySelector('.mat-mdc-dialog-surface')?.prepend(handle);
     const down = (e: PointerEvent) => this.onPointerDown(e);
     const click = (e: MouseEvent) => {
       if (!this.suppressClick) return;
