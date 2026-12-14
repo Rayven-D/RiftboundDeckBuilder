@@ -1,12 +1,12 @@
 ---
 tags: [adr, cards, prices]
-status: proposed
+status: accepted
 date: 2026-12-14
 ---
 # ADR-0016: TCGplayer Prices via TCGCSV
 
 ## Summary
-**Proposed 2026-12-14, waiting on RJ to accept.**
+**Accepted 2026-12-14 (RJ, chat: "I accept").**
 
 RJ's words (chat, 2026-12-14, verbatim, typos kept):
 1. "Let's plan to use the tcgcsv."
@@ -63,7 +63,7 @@ Research: [[TCGplayer Card Prices 2026-12-14]].
 - **C. JustTCG.** A licensed API with per-condition prices. Free tier is non-commercial and limited; paid from $19 a month.
 - **D. Cardmarket price guide.** Official EUR prices, for approved apps only.
 
-## Decision (proposed)
+## Decision
 RJ's words decide the source, the weekly sync, the price chosen, the link, the no-match display, the user switch and where prices appear. Each point below says which parts are RJ's and which are *default, proposed*.
 
 1. **Scope** (*default, proposed*). TCGCSV gives only, per printing: the TCGplayer `productId`, the product link, and the Normal and Foil market prices. Card names, text, rarity and images still come from Riot only, and TCGplayer images are not used.
@@ -169,7 +169,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
 - **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. No affiliate links (RJ), so the privacy notice needs no change for prices.
-- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j), both marks shown), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
+- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j), both marks shown), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Accepted 2026-12-14; next is the spec.
 
 ## Open questions for RJ
-None left: RJ answered all four (words 13). Waiting on RJ to accept the ADR.
+None left: RJ answered all four (words 13) and accepted the ADR on 2026-12-14 ("I accept").

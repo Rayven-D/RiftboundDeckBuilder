@@ -15,7 +15,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
   Runes are cards like any other (SPEC-009 withdrawn). Available cards are full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
 - **Tournaments:** recent events, Top 8 with published placings. Its job is a source of winning constructed decks to add as a goal (RJ, 2026-11-23), not a feature of its own. No meta statistics, ever (ADR-0003).
 - **Accounts:** importing needs an account; Tournaments and Home need none, and signed out, Tournaments shows no "Add to your decks". Sign-out clears the device; first sign-in clears old browser data, then downloads. All data lives in the account (Firestore) and the browser only caches it; deleting the account deletes everything. Email link only, no Google OAuth for now; local-only mode dropped.
-- **Constraints:** free; Riot API is the only card data source, no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
+- **Constraints:** free; Riot API is the only card data source (exception: TCGplayer prices and product IDs from TCGCSV, weekly, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, spec not written yet), no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
 
 ## Built
 | Area | State |

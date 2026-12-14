@@ -55,7 +55,7 @@ RJ, chat, 2026-12-14: "research integration with TCGPlayer on getting specific c
 
 Any of these needs an ADR, because today's rule is "Riot API is the only card data source" and ADR-0009 left prices out.
 
-**RJ chose TCGCSV, synced weekly** (chat, 2026-12-14, verbatim: "Let's plan to use the tcgcsv." and "Only sync once a week for now."). That is [[ADR-0016 TCGplayer Prices via TCGCSV]], `proposed`. A full pull and link on 2026-12-14 linked **1,399 of 1,415** printings one-to-one. The other 16 are two-sided tokens; facts 7.x. Facts 6.x cover what other Riftbound sites use: TCG Stacked and NerdSnack name TCGCSV.
+**RJ chose TCGCSV, synced weekly** (chat, 2026-12-14, verbatim: "Let's plan to use the tcgcsv." and "Only sync once a week for now."). That is [[ADR-0016 TCGplayer Prices via TCGCSV]], accepted 2026-12-14. A full pull and link on 2026-12-14 linked **1,399 of 1,415** printings one-to-one. The other 16 are two-sided tokens; facts 7.x. Facts 6.x cover what other Riftbound sites use: TCG Stacked and NerdSnack name TCGCSV.
 
 ## Facts
 
@@ -121,7 +121,7 @@ TCGCSV last updated at `2026-12-13T20:06:24+0000`. Files were fetched once for t
 | 6.6 | **Scanner apps** (store listings): Rift TCG Scanner ("live prices"), RIFT.TCG (prices in PLUS, shop buttons to TCGplayer, Cardmarket and eBay) and Riftbound Companion (TCGplayer and Cardmarket prices for Champion subscribers). None names its feed. No app called "Rift Scan" was found. | https://apps.apple.com/app/id6754607981 ; https://apps.apple.com/us/app/id6753890668 ; https://apps.apple.com/dm/app/id6740396103 | 2026-12-14 |
 | 6.7 | **Piltover Archive has no public API.** It has no docs. Its own `/api/external/v1/...` endpoints answer 403 outside its pages. Its terms (updated 2026-12-02) license "personal, non-commercial use" and forbid automated scraping. | https://piltoverarchive.com/terms-of-service | 2026-12-14 |
 | 6.8 | **TCGCSV's reach:** running since 2023-08 (GitHub repo created 2023-08-06, about 100 stars, 10 forks, last push 2026-10-17); Patreon and Discord; 95 TCGplayer categories. Community wrappers exist (Apify, Pokémon price tools). No sign of TCGplayer acting against it was found. | https://github.com/CptSpaceToaster/tcgcsv (GitHub API) ; https://apify.com/jungle_synthesizer/tcgcsv-tcgplayer-pricing-wrapper | 2026-12-14 |
-| 6.9 | **RJ's decision (verbatim, chat, 2026-12-14):** "Let's plan to use the tcgcsv." and "Only sync once a week for now." Written up as [[ADR-0016 TCGplayer Prices via TCGCSV]] (`proposed`). | chat | 2026-12-14 |
+| 6.9 | **RJ's decision (verbatim, chat, 2026-12-14):** "Let's plan to use the tcgcsv." and "Only sync once a week for now." Written up as [[ADR-0016 TCGplayer Prices via TCGCSV]] (`accepted` 2026-12-14). | chat | 2026-12-14 |
 
 ### 7. TCGCSV API and the full link (2026-12-14)
 | # | Fact | Source | As of |
@@ -171,5 +171,5 @@ Questions 1, 2, 5 and 6 are answered by RJ's choice of TCGCSV (6.9). The remaini
 6. **Exception to the Riot-only data rule:** an ADR would need to allow a third-party source for prices and IDs only, never card data.
 
 ## Impacts
-_Decision:_ [[ADR-0016 TCGplayer Prices via TCGCSV]] (`proposed`).
+_Decision:_ [[ADR-0016 TCGplayer Prices via TCGCSV]] (`accepted` 2026-12-14).
 _Which specs this affects:_ [[Card Data Model]] (CARD-050 external IDs: TCGplayer productId per printing is now shown to be mappable by set and number), [[Your Decks Ownership View]] (missing-card cost), [[My Collection]] (collection value), [[Wishlist]], [[Trades]], [[Riot Developer Rules]]. An ADR is needed before any build.
