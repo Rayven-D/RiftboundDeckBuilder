@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-13: Release 2026-12-13, password sign-in (PR #239, merge 1d37a3c)
+- Shipped email + password sign-in and the required Set a password (PR #236, SPEC-010 0.38, with the sign-in UI sweep fixes), What's new 0.0.6 "Sign in with a password" and privacy notice 0.10 (prep PR #238; RJ: console "Done", privacy "Approve", entry "Add as proposed"). No rules change.
+- Check on `dev` 03f8032: lint clean, ng test 3595/3595, build OK. After: `origin/dev` still there (de527e7); Actions deploy run 49210537106 success; live `/changelog` shows 0.0.6 December 13, 2026, `/privacy` "Last updated 2026-12-13" with the password line, and the live Sign in dialog has Password, Email me a sign-in link and Create account.
+
 ## 2026-12-13: Hotfix 2026-12-13, scanner polish (PR #232, merge 47d399a)
 - Shipped H-1274 and H-1284 (PR #231) to production straight from `dev`, on RJ's call ("just do a hotfix"), with no What's new entry.
 - After: Actions deploy run 49161467347 success; build `web-prod-47d399a`; site 200; the live scanner chunk has "Skipped. Show the next card.", "Put back" and "Turn your phone upright to scan."; `origin/dev` still there (86237f6). Not checked on a real phone; `sync-test` preview not updated.
