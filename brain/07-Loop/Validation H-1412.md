@@ -1,0 +1,28 @@
+---
+tags: [loop, validation]
+---
+# Validation H-1412
+
+2026-12-14 · H-1412 ([[Card Data Model]] SPEC-001 0.7.0, CARD-018/019/031/033/038/039, AC 11; [[Deck Import]] DECK-070/085/086, AC 13) on `loop/legend-champion-names` at 8b292fc (spec commits 9da67af, e9e7249, ac2cf2c) · **FAIL** · checks: V-003, V-008 (web + services), V-009, V-010, V-011, V-012 (diff grep), lessons L-001, L-002, L-003, L-007, L-014, L-019, L-020, L-025
+
+**Failures**
+- build (H-1413, P0): `services/src/domain/legend-names.ts` is untracked, so it is not in 8b292fc, but `lookup.ts`, `normalize.ts` and `cli/check-collection.ts` import it. `tsc --noEmit` on a clean `git archive HEAD services data` copy gives 3 × TS2307 plus TS2345 at `normalize.ts:544`. The services suite passes only in the working tree.
+- spec-drift (H-1414): IMP-029 says the prefix check uses "`name`, never `friendlyName`" and the H-1412 row (3) says "`name` only". The code (`collection-commit.ts`, `displayName(c)` into `sharedPrefixCards`) matches on the display name. Input `1 Kennen` on the live snapshot: expected the 2 Kennen units, actual 3 (`heart of the tempest` first). `collection-picks.spec.ts` asserts the drifted result. The spec text is the side that holds.
+- code (H-1415): display name missing in (1) the Rule check ban lines (`format-legality.ts:98-99`, stored `c.name`): `Wuju Bladesman, banned` sits next to `Master Yi, Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.`, and (2) LEGAL-T02 `team.ts:48` (`name`), which gives "Both decks use Heart of the Tempest ..." on live data. Deck Legality Open question 19 (0.7.0) says "Kennen, Heart of the Tempest".
+- spec-drift (H-1416): the builder's new test strings follow IMP-055 0.7.0 and Open question 19, but the AC literals were not updated: SPEC-003 AC 35 (`1,Heart of the Tempest VEN 197/166`, now `1,"Kennen, Heart of the Tempest VEN 197/166"` under the rule 1 quoting), AC 71 (2 messages "VEN-155 is Heart of the Tempest ..."), AC 7 (suggests `Kennen, Heart of the Tempest`, against IMP-029), SPEC-002 AC 29 ("Wuju Bladesman is banned ..."), SPEC-020 AC 25 ("Herald of the Arcane, OGN-265/298").
+
+**Runs**
+- `services/` (working tree, with the untracked file): lint + tsc clean, build OK, vitest 11 files 148 of 148. V-003 `npm run check:decklists`: 8 decklists, 0 unresolved.
+- `web/`: lint clean. Build OK (initial 598.64 kB). Unit run 1: 223 files, 3604 of 3604, no `NG0` or unhandled errors (L-002). Unit run 2 (L-020, because the builder reported 6 timeouts): 3603 of 3604. The one failure is `dialog-history.spec.ts` AC 12 (H-699 closeOnBack, "expected 2 to be 3"), a file this diff does not touch, already the flaky-test row H-1313. No timeouts in either run.
+- e2e `camera-scan-left.e2e.ts` in full: **32 of 32** passed (12.6 min); the builder's run had stopped at test 29. `card-tag-search.e2e.ts`: 3 of 3.
+- Accept example, checked with a throwaway spec (deleted after the run) on the live snapshot: a deck with Legend `agonys embrace` + `Evelynn, Consuming` exports text starting `Legend:\n1 Evelynn, Agony's Embrace\n`; re-import gives every line `zoneMethod: 'section'`, `questions: []`, and the same Legend and Champion. `Legend:\n1 Kai'Sa, Daughter of the Void (OGN-299/298)` gets the default name `Kai'Sa, Daughter of the Void`. (A deck with no Champion asks PICK_CHAMPION on re-import, which is the existing DECK behaviour and not this change.)
+- Snapshot (script, `origin/dev` vs HEAD `data/cards.json`): 1108 = 1108 cards; 58 `friendlyName`s, all Legends, every Legend has one, each is `<N>, <name>`; the `cardKey` set is equal; with `friendlyName` stripped the files are identical. OGN-299/298 `Daughter of the Void` / `Kai'Sa, Daughter of the Void` / `daughter of the void`; `Wuju Bladesman`, `Wuju Master` → `Master Yi, ...`; `Agony's Embrace` → `Evelynn, Agony's Embrace`, key `agonys embrace`.
+
+**Read and checked**
+- AC 11 traceability (L-003): services `normalize.test.ts` (Master Yi ×2, Evelynn, no-champion → null + reported, disagreeing units → null), `snapshot.test.ts` (58 friendlyNames, keys unchanged), `lookup.test.ts`; web `display-names.spec.ts`, `card-search.spec.ts` (evelynn agony, agony, master yi), `deck-import.spec.ts` (DECK-085/070, tested with Kai'Sa; the Accept's Agony's Embrace export was checked by my run above).
+- L-007, SPEC-001 MUST IDs (scripted, 63): every changed ID is named in a test title (CARD-018 ×2, 019 ×1, 031 ×2, 033 ×5, 038 ×3, 039 ×11). Not named anywhere (unchanged from before this diff): CARD-001, 003, 007, 023a, 027, 040, 046, 047, 051, 057, 071.
+- Pins (L-001): Spec Index SPEC-001 cell 0.7.0. Every live Depends-on and `pins:` that cites SPEC-001 is at 0.7.0 (Camera Card Scan, Collection Import, Deck Import, Deck Legality, My Collection, Your Decks Ownership View; Card Search, Physical Copies, Trades, Wishlist pin-only). Shared Cards and Lock-in (superseded) keeps v0.4.2. Older 0.5/0.6.x mentions are history. L-019: parentheses on every Depends-on line balanced, the same as `dev`.
+- L-014: CARD-038's consumers COLL-040 (updated) and SEARCH-010 / DECK-040 (they point to CARD-038 / SPEC-003) agree.
+- L-025: [[API Contracts]] header 1.80 matches changelog v1.80, which no earlier change uses. Note: the entry says the CARD-032 collision check also fails on a Legend's `nameKey(friendlyName)`, while the H-1412 row says "CARD-032 is unchanged". This is a stricter check that fails nothing today (the snapshot ingests), so it is a note, not a failure.
+- V-009: wikilinks in the changed brain notes resolve. V-010/011/012: nothing in the diff (`tier: 1` in `keywords.ts` is a reminder tier).
+- UI: no markup or CSS changed (only the name source), so no design skills were loaded.

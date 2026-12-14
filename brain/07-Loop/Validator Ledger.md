@@ -590,3 +590,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-13 | H-1329 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
 | 2026-12-13 | H-1328 | builder | opus | PASS | try 2 | — | L-007 |
 | 2026-12-13 | H-1329 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-14 | H-1412 | builder | opus | FAIL | try 1 | build, spec-drift, code | L-003, L-020 |
