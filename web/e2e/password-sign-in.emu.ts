@@ -340,9 +340,15 @@ test('SYNC-177 at 1440 (RJ 2026-12-13): Email me a sign-in link and Sign in shar
   await expect(submitBtn).toHaveClass(/mat-mdc-outlined-button/);
   await submitBtn.click();
   await expect(dialog.getByLabel('Password', { exact: true })).toBeFocused();
-  // H-1323: on the email link way, Enter in Email address sends the link.
+});
+
+test('SYNC-177 (d) (H-1323): on the email link way, Enter in Email address sends the link', async ({ browser }) => {
+  const page = await newPage(browser);
+  const dialog = await openSignIn(page);
+  const linkBtn = dialog.getByRole('button', { name: 'Email me a sign-in link' });
   const email = `enter-${RUN}@example.test`;
   await linkBtn.click();
+  await expect(dialog.getByLabel('Password', { exact: true })).toHaveCount(0);
   const emailBox = dialog.getByRole('textbox', { name: 'Email address' });
   await emailBox.fill(email);
   await emailBox.press('Enter');

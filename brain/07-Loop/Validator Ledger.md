@@ -571,3 +571,10 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-13 | H-1319 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-13 | H-1320 | riftbound-researcher | opus | FAIL | try 1 | docs | — |
 | 2026-12-13 | H-1321 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1310 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-13 | H-1311 | builder | opus | FAIL | try 3 | traceability | L-007 |
+| 2026-12-13 | H-1317 | spec-writer | opus | FAIL | try 2 | docs | L-011 |
+| 2026-12-13 | H-1318 | spec-writer | opus | PASS | try 2 | — | L-001 |
+| 2026-12-13 | H-1320 | riftbound-researcher | opus | PASS | try 2 | — | — |
+| 2026-12-13 | H-1323 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-13 | H-1324 | spec-writer | opus | FAIL | try 1 | docs | L-011 |

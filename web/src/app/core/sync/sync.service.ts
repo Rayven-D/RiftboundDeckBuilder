@@ -297,7 +297,11 @@ export class SyncService {
    * SYNC-184 / SYNC-185 (v0.38): after an email-link sign-in or a restored session, an account without a password gets
    * the required Set a password dialog. Unknown (offline, a failed call) opens nothing; it is asked again next time.
    */
+  /** Each session's check gets its own number: a check still waiting when a newer session opens stops (no second dialog). */
+  private passwordCheck = 0;
+
   private async ensurePassword(): Promise<void> {
+    const check = ++this.passwordCheck;
     if (!this.providers.includes('password')) return;
     const has = await this.engine.hasPassword().catch(() => null);
     if (has !== false || this.destroyed) return;
@@ -310,11 +314,12 @@ export class SyncService {
       toObservable(this.gate.state, { injector: this.injector }).pipe(
         filter((s) => {
           if (s !== 'signed-out') left = true;
+          if (check !== this.passwordCheck) return true; // a newer session's check took over
           return s === 'open' || s === 'session-lost' || (s === 'signed-out' && left);
         }),
       ),
     );
-    if (gate !== 'open' || this.destroyed) return;
+    if (gate !== 'open' || this.destroyed || check !== this.passwordCheck) return;
     const email = this.engine.currentEmail();
     if (!email) return;
     const data: SetPasswordDialogData = {

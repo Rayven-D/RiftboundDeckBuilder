@@ -54,3 +54,24 @@ tags: [loop, validation]
 - The active link way is shown only by the filled style; nothing tells a screen reader that the Password field was removed (no `aria-pressed` or live text). No spec asks for it.
 - Research note `status: verified` while facts 3 and 11 are `unverified` for production (as in try 1).
 - `screenshots-tmp/` is still untracked in the worktree root.
+
+## Retry 3
+
+2026-12-13 · H-1310, H-1311 (retry 3), H-1317, H-1318, H-1320 (retry 2), H-1323, H-1324 on `loop/H-1310-password-sign-in` at 155d14f, against `origin/dev` · **FAIL** · checks: the seven Accept columns; V-008 (`ng test` 3590/3590, no `NG0`; `ng lint` clean; `npm run build` OK), V-009 (wikilinks in every changed brain note resolve), V-011, V-012; lessons L-001, L-002, L-003, L-007, L-011, L-019, L-026, L-028; my own emulator run on alternate ports (JDK 21, one Playwright run: `password-sign-in.emu.ts` 8/8 plus a scratch Enter matrix 3/3; scratch spec, port swaps and config copy removed, emulators stopped).
+
+**Failures**
+- docs (H-1317 reopened): SYNC-006 still opens "Two providers are specified: **email link** and **Google**. At launch only **email link** is on …", and its (a) still calls `['email-link']` "the launch config". Expected: no text that contradicts SYNC-176 (a) (`['password', 'email-link']` in every build).
+- docs (H-1324 reopened): Open question 33 has two items labelled (j) (Forgot password? and the layout); the Summary still cites "Open question 33 (i)" for the layout, which now points at "no Firestore rules change"; the Spec Index cites the ambiguous (j). SYNC-177 Source defaults "copy" and "the order of the lower items" are still not named in Open question 33. (RJ's layout words in the Spec Index cell: exact match, scripted.)
+- traceability (H-1323 reopened): the e2e that covers Enter is titled "SYNC-177 at 1440 (RJ 2026-12-13): …", not SYNC-177 (d) as the Accept asks. Behaviour passes.
+
+**Passed**
+- H-1323 behaviour, Chromium on the emulators at 1440 and 390 (L-028, Enter in each field in each mode): password way, Enter in Email address and in Password → Sign in runs (mismatch line, focus in Password, 0 `EMAIL_SIGNIN` codes); link way, Enter without '@' → nothing (no Password back, no sent state); with '@' → sent state; Use a different email → still the link way, address kept, no Password field, Enter sends again (2 codes); Create account, Enter in Password with 5 characters → stays, Enter in Email address with a valid one → account made, Choose a username. Set a password: Enter in New password with "short" → stays open; with a valid one → "Password saved.", then Choose a username.
+- H-1311 (155d14f): Set a password opened after a fresh email-link sign-in in every run (AC 125, AC 126 and my scratch test F).
+- H-1318: scripted scan of every live spec's Depends-on / `pins:` (joined continuation lines) and every Spec Index Depends-on cell: no SPEC-010 pin below 0.38 and no Privacy Notice Draft pin below 0.10; the hits left are history prose and superseded SPEC-008. SPEC-020's cell now pins Privacy Notice Draft 0.10.
+- H-1320: `https://firebase.google.com/docs/auth/admin/manage-users` (official) in `sources`; fact 9 cites it; `as_of: 2026-12-13` (L-026).
+- H-1317 other points: SYNC-006's default sentence, AC 1 and AC 49 now name `['password', 'email-link']` as the v0.37 default.
+
+**Notes**
+- The 155d14f race fix (SYNC-184 (d): only a signed-out after the gate has left it ends the wait) has no unit test; only the emulator e2e covers it, and it failed there only sometimes.
+- If a user signs out before the gate has left signed-out, `ensurePassword` keeps waiting; a later sign-in could then open Set a password twice (not reproduced; edge case).
+- `screenshots-tmp/` is still untracked in the worktree root.
