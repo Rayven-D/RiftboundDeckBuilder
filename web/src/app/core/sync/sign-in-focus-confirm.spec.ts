@@ -12,6 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AccountMenu } from './account-menu';
 import { SignInPanel } from './sign-in-panel';
 import { CONFIRM_EMAIL_TEXT } from './sync-dialogs';
+import { AUTH_PROVIDERS } from './auth-providers';
 import { SYNC_ADAPTERS, SyncService, focusDocumentStart, refocusAfterDialog } from './sync.service';
 import type { SyncEngine } from '../../shared/sync/sync-engine';
 
@@ -41,6 +42,8 @@ function configure(): void {
       },
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
+      // These H-125 cases drive the email-link-only layout (SYNC-006 (a)); v0.37's password layout is in sign-in-password.spec.ts.
+      { provide: AUTH_PROVIDERS, useValue: ['email-link'] },
     ],
   });
 }

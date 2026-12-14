@@ -3,8 +3,8 @@
 export const environment = {
   production: false,
   appVersion: 'web-dev',
-  /** SYNC-006: as environment.ts (email link only until Google is enabled in the console). */
-  authProviders: ['email-link'] as ('email-link' | 'google')[],
+  /** SYNC-006: as environment.ts (v0.37, SYNC-176: email + password and the email link). */
+  authProviders: ['password', 'email-link'] as ('password' | 'email-link' | 'google')[],
   /** SPEC-013 TEST-001: as environment.ts. */
   testDataEnabled: true,
   firebase: {

@@ -354,7 +354,8 @@ export interface SyncLogStore {
 // ---- Adapters (SYNC-130) ----
 export type AccountCheck = 'ok' | 'deleted' | 'signed-out' | 'offline';
 
-export type AuthProviderId = 'email-link' | 'google';
+/** SPEC-010 SYNC-006; v0.37 (SYNC-176): `password` is email + password sign-in (Firebase's Email/Password provider). */
+export type AuthProviderId = 'password' | 'email-link' | 'google';
 
 export interface AuthProviderInfo {
   id: AuthProviderId;
@@ -363,6 +364,7 @@ export interface AuthProviderInfo {
 
 /** SYNC-006 button labels. */
 export const PROVIDER_LABELS: Readonly<Record<AuthProviderId, string>> = {
+  password: 'Sign in with email and password',
   'email-link': 'Sign in with an email link',
   google: 'Continue with Google',
 };
@@ -397,6 +399,24 @@ export interface AuthService {
    */
   currentEmail(): string | null;
   signOut(): Promise<void>;
+  /**
+   * SYNC-177 / SYNC-178 (v0.37): signs in (or, with `create`, creates the account) with email and password. Rejects
+   * with the Firebase error (its `code` picks the SYNC-179 text). The password is passed straight to Firebase Auth and
+   * never kept (SYNC-176 (e)).
+   */
+  signInWithPassword(email: string, password: string, create: boolean): Promise<{ uid: string }>;
+  /** SYNC-180 / SYNC-181 (v0.37): Firebase's password reset email for `email`. Rejects with the Firebase error. */
+  sendPasswordReset(email: string): Promise<void>;
+  /**
+   * SYNC-184 (v0.38): whether the signed-in account has a password (Auth `accounts:lookup` reports `passwordUpdatedAt`).
+   * null when unknown: signed out, offline, or the call failed.
+   */
+  hasPassword(): Promise<boolean | null>;
+  /**
+   * SYNC-185 (v0.38): sets the signed-in user's password (`updatePassword`). 'needs-recent-sign-in' on
+   * `auth/requires-recent-login`; other Firebase errors reject as they are.
+   */
+  setPassword(password: string): Promise<'ok' | 'needs-recent-sign-in'>;
   /** SYNC-096 step 1. */
   needsRecentSignIn(): boolean;
   /**

@@ -16,7 +16,7 @@ import { SignInGate } from '../core/sync/sign-in-gate';
 import { GuestTestData } from '../core/test-data/guest-test-data';
 import { GATE_TEXT } from '../core/sync/sign-in-panel';
 import { SYNC_ADAPTERS, SyncService } from '../core/sync/sync.service';
-import { SIGN_IN_INTRO } from '../core/sync/sync-dialogs';
+import { PASSWORD_TEXT, SIGN_IN_INTRO } from '../core/sync/sync-dialogs';
 import { emptySyncLog } from '../shared/sync/sync-log';
 import type { StoredSyncLog } from '../shared/sync/sync-types';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../shared/sync/testing/fakes';
@@ -324,7 +324,9 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       el.querySelector('button')!.click();
       await harness.fixture.whenStable();
       const dialog = document.querySelector('mat-dialog-container')!;
-      expect(text(dialog)).toContain(SIGN_IN_INTRO);
+      // v0.37 (SYNC-177 (a)): with `password` enabled (the default) the intro drops the email-link "New here?" sentence.
+      expect(text(dialog)).toContain(PASSWORD_TEXT.intro);
+      expect(text(dialog)).not.toContain(SIGN_IN_INTRO);
       // SYNC-003 v0.14 (H-178 decision 7): the last sentence tells a new user this also creates the account.
       expect(SIGN_IN_INTRO).toBe(
         "Sign in to import your cards and decks. They're saved to your account, so you'll see them on any device you sign in on. New here? Signing in with your email creates your account.",
