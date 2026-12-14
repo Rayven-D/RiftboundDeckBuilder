@@ -80,7 +80,7 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   const bar = page.locator('.selection-bar');
   // AC 84: the order, and the four actions aria-disabled with the reason at n = 0.
-  await expect(bar.getByRole('button')).toHaveText(['Cancel', /Hide from friends|Show to friends/, 'Tags…', 'Move to…', 'Remove from collection']);
+  await expect(bar.getByRole('button')).toHaveText(['Cancel', /Hide from friends|Show to friends/, 'Tags…', 'Move to…', 'Delete from collection…']);
   const tagsAction = bar.getByRole('button', { name: 'Tags…' });
   await expect(tagsAction).toHaveAttribute('aria-disabled', 'true');
   await expect(tagsAction).toHaveAccessibleDescription('Select at least one card.');
@@ -90,7 +90,6 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   const entries = await selectTwo(page);
   await expect(page.locator('.selection-count')).toHaveText(/^2 cards selected, \d+ copies$/);
   const count = (await page.locator('.selection-count').textContent())!.trim();
-  const copies = /, (\d+) copies/.exec(count)![1];
   await expect(tagsAction).not.toHaveAttribute('aria-disabled', 'true');
   await tagsAction.click();
 
@@ -98,7 +97,7 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await expect(dialog).toBeVisible();
   // COLL-130 (b): focus on the first field (the checked radio) once the dialog has opened.
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeFocused();
-  await expect(dialog).toContainText(`2 cards, ${copies} copies selected. A tag goes on each printing you selected, not on the card's other printings.`);
+  await expect(dialog).not.toContainText('A tag goes on each printing'); // C17: the title says it
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeChecked();
   await expect(dialog.getByRole('radio', { name: 'Remove' })).not.toBeChecked();
   const combo = dialog.getByRole('combobox', { name: 'Tag' });

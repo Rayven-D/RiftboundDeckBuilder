@@ -58,8 +58,6 @@ let seq = 0;
             </li>
           }
         </ul>
-      } @else {
-        <p class="muted none">{{ text.noTags }}</p>
       }
       <div class="combo">
         <label class="label" [for]="ids.input">{{ text.addLabel }}</label>
@@ -127,9 +125,6 @@ let seq = 0;
     }
     .muted {
       color: var(--color-text-muted);
-    }
-    .none {
-      margin: 0 0 var(--space-3);
     }
     .chips {
       display: flex;

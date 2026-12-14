@@ -156,8 +156,11 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
       ['small', false],
       ['large', false],
     ]);
-    expect(clean(d.textContent)).toContain('Small: 150 cards, 3 decks');
-    expect(clean(d.textContent)).toContain('Large: 5,000 cards, 3 decks (a long list, to test scrolling)');
+    // COLL-C1 (UI sweep 2026-12-13): distinct cards each set loads, no deck count, no scrolling note.
+    expect(clean(d.textContent)).toContain('Small: 50 cards');
+    expect(clean(d.textContent)).toContain('Large: 1,667 cards');
+    expect(clean(d.textContent)).not.toContain('3 decks');
+    expect(clean(d.textContent)).not.toContain('to test scrolling');
     expect(buttonsIn(d)).toEqual(['Cancel', 'Load']);
     expect(findButton(d, 'Load')!.getAttribute('aria-disabled')).toBe('true');
     await pick(h, 'large');

@@ -598,3 +598,6 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1420 | builder | opus | PASS | try 6 | none | L-001, L-011, L-014, L-019 |
 | 2026-12-14 | H-1470 | spec-writer | sonnet | PASS | try 1 | pins | L-001 |
 | 2026-12-14 | H-1471 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-14 | H-1421 | builder | opus | FAIL | try 1 | test-fail, pins | L-024, L-001 |
+| 2026-12-14 | H-1421 | builder | opus | FAIL | try 2 | pins | L-001, L-024 |
+| 2026-12-14 | H-1421 | builder | sonnet | PASS | try 3 | — | — |

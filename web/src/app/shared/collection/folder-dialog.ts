@@ -95,10 +95,9 @@ let seq = 0;
         </div>
 
         <div class="field">
-          <mat-slide-toggle [checked]="useForDecks()" (change)="useForDecks.set($event.checked)" [attr.aria-describedby]="ids.switchHelp">
+          <mat-slide-toggle [checked]="useForDecks()" (change)="useForDecks.set($event.checked)">
             {{ text.switchLabel }}
           </mat-slide-toggle>
-          <p class="help" [id]="ids.switchHelp">{{ useForDecks() ? text.helpOn : text.helpOff }}</p>
         </div>
       </form>
       <ng-container dialogActions>
@@ -118,10 +117,12 @@ let seq = 0;
     </app-dialog-shell>
   `,
   styles: `
+    /* UI sweep 2026-12-13 finding 10: room above the footer rule, so the last line never touches it. */
     .form {
       display: grid;
       gap: var(--space-4);
       padding-top: var(--space-1);
+      padding-bottom: var(--space-4);
     }
     .field {
       display: grid;
@@ -204,11 +205,6 @@ let seq = 0;
       font-size: 16px;
       color: var(--color-accent);
     }
-    .help {
-      margin: 0;
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
-    }
   `,
 })
 export class FolderDialog {
@@ -226,7 +222,6 @@ export class FolderDialog {
     name: `folder-name-${this.n}`,
     help: `folder-name-help-${this.n}`,
     icon: `folder-icon-${this.n}`,
-    switchHelp: `folder-switch-help-${this.n}`,
   };
 
   protected readonly name = signal(this.data.folder?.name ?? '');

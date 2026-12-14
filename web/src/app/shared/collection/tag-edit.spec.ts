@@ -151,7 +151,7 @@ describe('COLL-127 the Your tags dialog edits (H-1029)', () => {
     const q = deleteConfirm(stored.tags[0], tagUsage(stored, owned, 't_bind01'), flagEffect(stored, owned, 't_bind01'));
     expect(q).toEqual({
       title: 'Delete the tag “Binder A”?',
-      body: 'It will be removed from 1 card (2 copies). Your cards stay in your collection.',
+      body: 'Removed from 1 card.',
       note: '2 copies will count in your decks again.',
     });
     const r = deleteTag(stored, 't_bind01', NOW);
@@ -162,7 +162,7 @@ describe('COLL-127 the Your tags dialog edits (H-1029)', () => {
     const stored = withTags([tag('t_none01', 'Unused'), tag('t_kai001', 'Kai')], { [P07]: ['t_kai001'] });
     expect(deleteConfirm(stored.tags[0], tagUsage(stored, owned, 't_none01'), flagEffect(stored, owned, 't_none01')).body).toBe("It isn't on any card.");
     expect(deleteConfirm(stored.tags[1], tagUsage(stored, owned, 't_kai001'), flagEffect(stored, owned, 't_kai001')).body).toBe(
-      'It will be removed from 1 card (1 copy). Your cards stay in your collection.',
+      'Removed from 1 card.',
     );
   });
 

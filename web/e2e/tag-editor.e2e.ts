@@ -79,11 +79,11 @@ async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
 }
 
-/** H-1037 (WCAG 2.4.6): one "Your tags" heading (the h2 title); the list's heading is "Tags", the form's "New tag". */
+/** H-1037 (WCAG 2.4.6): one "Your tags" heading (the h2 title); the list's heading is "Tags" (no "New tag" eyebrow, COLL-C5). */
 async function oneYourTagsHeading(dialog: Locator): Promise<void> {
   await expect(dialog.getByRole('heading', { name: 'Your tags', exact: true })).toHaveCount(1);
   await expect(dialog.getByRole('heading', { name: 'Your tags', exact: true, level: 2 })).toBeVisible();
-  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['New tag', 'Tags']);
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Tags']);
   await expect(dialog.getByRole('region', { name: 'Tags', exact: true }).locator('li.row').first()).toBeVisible();
 }
 
@@ -115,7 +115,7 @@ test('COLL-126 COLL-127 COLL-130 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   await tags.click();
   const dialog = page.getByRole('dialog', { name: 'Your tags' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('You have no tags yet.')).toBeVisible();
+  await expect(dialog.getByText('No tags yet.')).toBeVisible();
   const name = dialog.getByLabel('Tag name');
   // COLL-130 (b): focus on the first field.
   await expect(name).toBeFocused();
@@ -126,7 +126,7 @@ test('COLL-126 COLL-127 COLL-130 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   const row = dialog.locator('li.row', { hasText: 'Trade Binder' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('No copies');
-  await expect(dialog.getByText('You have no tags yet.')).toHaveCount(0);
+  await expect(dialog.getByText('No tags yet.')).toHaveCount(0);
   let stored = await storedTags(page);
   expect(stored.schemaVersion).toBe(3);
   expect(stored.tags).toHaveLength(1);
@@ -156,14 +156,14 @@ test('COLL-126 COLL-127 COLL-130 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   await name.fill('Collector');
   // COLL-082: the New tag toggle "Exclude from decks" carries the help text as its description.
   const newSwitch = dialog.getByRole('switch', { name: 'Exclude from decks' }).first();
-  const help = "Cards with this tag stay in your collection but don't count as owned in your decks.";
+  const help = "Doesn't count as owned in decks.";
   await expect(dialog.getByText(help)).toBeVisible();
   await expect(newSwitch).toHaveAccessibleDescription(help);
   await expect(newSwitch).toHaveAttribute('aria-checked', 'false');
   await newSwitch.click();
   await dialog.getByRole('button', { name: 'Create tag' }).click();
   const collector = dialog.locator('li.row', { hasText: 'Collector' });
-  await expect(collector.getByText('Excluded from decks')).toBeVisible();
+  await expect(collector.getByText('Excluded from decks')).toHaveCount(0); // COLL-C6: no marker, the switch shows it
   // COLL-082: the tag manager row has its own switch (on for Collector, off for Trade Binder); the marker is text and an
   // icon, not colour alone, and only on the excluded tag.
   await expect(collector.getByRole('switch', { name: 'Exclude from decks' })).toHaveAttribute('aria-checked', 'true');
@@ -219,7 +219,7 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
   const section = dialog.locator('app-card-tags');
   await expect(section.getByRole('heading', { name: 'Tags' })).toBeVisible();
-  await expect(section.getByText('No tags yet.')).toBeVisible();
+  await expect(section.getByText('No tags yet.')).toHaveCount(0); // COLL-C3
 
   // AC 64: type "tra" and pick Trade Binder.
   const combo = section.getByRole('combobox', { name: 'Add a tag' });
@@ -249,7 +249,7 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
 
   // AC 64: the next entry has its own tags ("No tags yet."); a tag on one target never shows on another.
   await dialog.getByRole('button', { name: 'Next card' }).click();
-  await expect(section.getByText('No tags yet.')).toBeVisible();
+  await expect(section.getByText('No tags yet.')).toHaveCount(0);
   // AC 65: typed text equal to an existing key reuses it with Enter (no error, no second tag).
   await combo.fill('wishlist KEEPS');
   await combo.press('Enter');
@@ -285,7 +285,7 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   await tile.click();
   const bar = page.locator('.selection-bar');
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole('button')).toHaveText(['Cancel', /Hide from friends|Show to friends/, 'Tags…', 'Move to…', 'Remove from collection']);
+  await expect(bar.getByRole('button')).toHaveText(['Cancel', /Hide from friends|Show to friends/, 'Tags…', 'Move to…', 'Delete from collection…']);
   expect(realErrors(errors)).toEqual([]);
 });
 
@@ -361,13 +361,15 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   await sw.click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on' }).click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await expect(row.getByText('Excluded from decks')).toBeVisible();
-  // AC 67: the card dialog line follows with no re-import (COLL-103 (e)).
+  await expect(row.getByText('Excluded from decks')).toHaveCount(0); // COLL-C6
+  // AC 67: the card dialog follows with no re-import (COLL-103 (e)). COLL-C4 (UI sweep 2026-12-13): the "n not counted
+  // in your decks" line is gone; the Where row's "Not used for decks: tagged <tag>" says it.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.locator(`[data-entry="${target}"]`).click();
   const card = page.getByRole('dialog').first();
-  await expect(card.getByText(/\d+ not counted in your decks/)).toBeVisible();
+  await expect(card.getByText(/Not used for decks: tagged /).first()).toBeVisible();
+  await expect(card.getByText(/not counted in your decks/)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await page.getByRole('button', { name: 'Tags', exact: true }).click();
@@ -380,7 +382,7 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   // AC 68: delete asks (danger, focus on Cancel), names the cards and copies and the Decks effect; no Undo.
   await dialog.getByRole('button', { name: 'Delete tag Binder A' }).click();
   const del = page.getByRole('alertdialog', { name: 'Delete the tag “Binder A”?' });
-  await expect(del).toContainText(/It will be removed from 1 card \(\d+ cop(y|ies)\)\. Your cards stay in your collection\./);
+  await expect(del).toContainText('Removed from 1 card.'); // C17
   await expect(del).toContainText(/cop(y|ies) will count in your decks again\./);
   await expect(del.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await del.getByRole('button', { name: 'Delete tag' }).click();
@@ -395,7 +397,7 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   // The Collection filter and URL lose the id with the COLL-062 notice.
-  await expect(page.getByText('1 filter value not found and was ignored')).toBeVisible();
+  await expect(page.getByText('Some link filters were ignored.')).toBeVisible();
   await expect(page).not.toHaveURL(/tag=/);
   await expect(search.getByRole('button', { name: /^Remove filter: Tag:/ })).toHaveCount(0);
 
@@ -493,7 +495,7 @@ test('COLL-129 AC 72 (H-1029): a second tab follows without a reload; a failed s
   await expect(other.locator('app-collection-tile').first()).toBeVisible();
   await other.getByRole('button', { name: 'Tags', exact: true }).click();
   const otherDialog = other.getByRole('dialog', { name: 'Your tags' });
-  await expect(otherDialog.getByText('You have no tags yet.')).toBeVisible();
+  await expect(otherDialog.getByText('No tags yet.')).toBeVisible();
 
   await page.bringToFront();
   await page.getByRole('button', { name: 'Tags', exact: true }).click();

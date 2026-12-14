@@ -70,6 +70,13 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-inline-end: calc(-1 * var(--space-2));
+  // UI sweep 2026-12-13 finding 8: Change set / Remove test data are >= 44 px tall on phones (Material's text
+  // button is 40).
+  @media (pointer: coarse), (max-width: 40rem) {
+    button {
+      min-height: 44px;
+    }
+  }
 }
 
 // SPEC-013 TEST-002: Load test data on its own line under "Add to your collection".
@@ -518,11 +525,19 @@ cdk-virtual-scroll-viewport {
   color: var(--color-text-muted);
 }
 
+// UI sweep 2026-12-13 finding 7: the place name wraps to a second line instead of cutting to 6 to 12 characters
+// beside the phone tools ("Master collection", "Generated Binder"); a longer name ends in an ellipsis on line two.
 .place-switcher-name {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  // Two lines of 20 px at 1.1 keep the switcher at its 44 px (COLL-121 (a)) and the first tile top within 240 px.
+  line-height: 1.1;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .head--switcher {
@@ -559,9 +574,3 @@ cdk-virtual-scroll-viewport {
   visibility: hidden;
 }
 
-// COLL-124: "Card data as of <date>", the last element of the page.
-.data-as-of {
-  margin: var(--space-6) 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}

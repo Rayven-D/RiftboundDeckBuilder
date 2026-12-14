@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { EMPTY, Subject, of } from 'rxjs';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { ImportCommitter, resolveCollectionImport } from './collection-commit';
 import { type DeckImportCommitter, prepareDeckImport } from './deck-import';
-import { ImportDialog } from './import-dialog';
+import { IMPORT_DISCARD_KEEP, ImportDialog, REVIEW_TEXT } from './import-dialog';
 import { preparedFromList } from './add-list';
 import { sourceLines } from './parse-card-list';
 
@@ -15,7 +16,7 @@ function setup(kind: 'collection' | 'deck' = 'collection'): Fixture {
     imports: [ImportDialog],
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: { kind } },
-      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
+      { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY, updateSize: vi.fn() } },
     ],
   });
   const fixture = TestBed.createComponent(ImportDialog);
@@ -24,7 +25,7 @@ function setup(kind: 'collection' | 'deck' = 'collection'): Fixture {
 }
 
 /** The Import deck dialog sets its panel class and width on open (H-453). */
-const deckRef = () => ({ close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() });
+const deckRef = () => ({ close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY, updateSize: vi.fn() });
 
 const el = (f: Fixture): HTMLElement => f.nativeElement;
 const textarea = (f: Fixture) => el(f).querySelector('textarea')!;
@@ -102,7 +103,7 @@ describe('ImportDialog dropped files', () => {
           provide: MAT_DIALOG_DATA,
           useValue: { kind: 'collection', file: new File(['3 Gust'], 'list.txt') },
         },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -188,7 +189,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -206,7 +207,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     type(f, '3 Lightning Rush\n2 Gust\n1 Nothing Like It');
     click(f, 'Continue');
     await settle(f);
-    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('Ready: 5 copies of 2 cards.');
+    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('5 cards ready.');
     expect(el(f).querySelector('.left-out')!.textContent).toContain('Line 3: No card named "Nothing Like It" in the card data.');
     const radios = el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(radios[0].checked).toBe(true);
@@ -261,7 +262,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     await settle(f);
   });
 
-  it('H-763 / IMP-049: each radio is named by its short label only and described by its hint; the group name is unchanged', async () => {
+  it('H-763 / IMP-049: each radio is named by its short label only, with no mode hints (C24); the group name is unchanged', async () => {
     const { f } = withCommitter(vi.fn());
     type(f, '1 Gust');
     click(f, 'Continue');
@@ -269,9 +270,10 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
     const radios = el(f).querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(radios[0].getAttribute('aria-label')).toBe('Add to your collection');
     expect(radios[1].getAttribute('aria-label')).toBe('Replace your collection');
-    const hintOf = (r: HTMLInputElement) => el(f).querySelector(`#${r.getAttribute('aria-describedby')}`)!.textContent!.trim();
-    expect(hintOf(radios[0])).toBe('Adds these copies to the cards you already have.');
-    expect(hintOf(radios[1])).toBe('Your collection becomes exactly this list.');
+    expect([radios[0].getAttribute('aria-describedby'), radios[1].getAttribute('aria-describedby')]).toEqual([null, null]);
+    expect(el(f).querySelector('.mode-hint')).toBeNull();
+    expect(el(f).textContent).not.toContain('Adds these copies');
+    expect(el(f).textContent).not.toContain('becomes exactly this list');
     expect(el(f).querySelector('mat-radio-group')!.getAttribute('aria-label')).toBe('How to add them');
   });
 
@@ -330,7 +332,7 @@ describe('ImportDialog review step (Owned Cards Import commit, H-158)', () => {
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare, commit: vi.fn() } } },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -386,7 +388,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -425,7 +427,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
     expect(ready(f)).toBe('Nothing to add yet. Pick a card for a line below.');
     expect(buttonNamed(f, 'Add cards')).toBeUndefined();
     await choose(f, 0, 'Lightning Rush');
-    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    expect(ready(f)).toBe('3 cards ready.');
     buttonNamed(f, 'Add cards')!.click();
     await settle(f);
     expect(commit).toHaveBeenCalledTimes(1);
@@ -438,12 +440,12 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
   it('IMP-027: "Leave it out" takes a pick back (removal); choosing the same card twice counts once', async () => {
     const { f, commit } = open();
     await continueWith(f, '1 Gust\n3 Lightnig Rush');
-    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    expect(ready(f)).toBe('1 card ready.');
     await choose(f, 0, 'Lightning Rush');
     await choose(f, 0, 'Lightning Rush'); // double press
-    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    expect(ready(f)).toBe('4 cards ready.');
     await choose(f, 0, 'Leave it out');
-    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    expect(ready(f)).toBe('1 card ready.');
     buttonNamed(f, 'Add cards')!.click();
     await settle(f);
     expect(vi.mocked(commit).mock.calls[0][0].resolved.cards).toEqual({ gust: { quantity: 1, byPrinting: {} } });
@@ -458,7 +460,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
     expect(choices(f, 0)[0].input.checked).toBe(true);
     expect(choices(f, 1)[1].input.checked).toBe(true); // the low one is not picked
     expect(choices(f, 2)[0].input.checked).toBe(true);
-    expect(ready(f)).toBe('Ready: 4 copies of 2 cards.');
+    expect(ready(f)).toBe('4 cards ready.');
     expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
     expect(document.activeElement?.classList.contains('pick-heading')).toBe(true);
   });
@@ -476,7 +478,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
     expect(label).toContain('Line 1: "Kennen" matches more than one card. Pick one.');
     expect(buttonNamed(f, 'Use all best matches')).toBeUndefined();
     await choose(f, 0, 'Kennen, Storm of Shuriken');
-    expect(ready(f)).toBe('Ready: 1 copy of 1 card.');
+    expect(ready(f)).toBe('1 card ready.');
   });
 
   it('IMP-068 (b) in the dialog (hypothetical ids; AC 31 on F1: collection-import-f1.spec.ts): code and name disagree; picking the code\'s card commits its printing', async () => {
@@ -522,7 +524,7 @@ describe('ImportDialog near-miss picks (H-272, SPEC-003 IMP-026…030, IMP-067, 
     buttonNamed(f, 'Add cards')!.click();
     await settle(f);
     await choose(f, 0, 'Leave it out');
-    expect(ready(f)).toBe('Ready: 3 copies of 1 card.');
+    expect(ready(f)).toBe('3 cards ready.');
     release();
     await settle(f);
   });
@@ -658,11 +660,11 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(el(f).classList).not.toContain('deck-dialog');
   });
 
-  it('RJ 2026-12-10: Add to your collection has no Upload file, says "Paste the cards you own.", and labels its box above it', () => {
+  it('RJ 2026-12-10: Add to your collection has no Upload file, no lede (C23), and labels its box above it', () => {
     const f = setup();
     expect(el(f).querySelector('input[type="file"]')).toBeNull();
     expect([...el(f).querySelectorAll('button')].some((b) => b.textContent?.includes('Upload file'))).toBe(false);
-    expect(el(f).querySelector('.lede')!.textContent!.trim()).toBe('Paste the cards you own.');
+    expect(el(f).querySelector('.lede')).toBeNull();
     const label = el(f).querySelector<HTMLLabelElement>('label.field-label')!;
     expect([label.textContent!.trim(), label.htmlFor]).toEqual(['Card list', textarea(f).id]);
     expect(textarea(f).getAttribute('aria-describedby')).toBe('import-format-hint');
@@ -685,7 +687,7 @@ describe('ImportDialog Owned Cards review focus (H-469, Validation H-450)', () =
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -849,9 +851,12 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
       type(f, '3 Gust\nMain Deck:');
       expect(line(f)).toBe('Read as Section list: found section label Main Deck on line 2.');
       type(f, '3 Gust', 'insertFromPaste', true);
-      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      // COLL-C2 (v0.32): the collection dialog hides the line for plain text; the deck dialog keeps it.
+      if (kind === 'collection') expect(el(f).querySelector('.format-line')).toBeNull();
+      else expect(line(f)).toBe('Read as Plain text: no section labels found.');
       type(f, 'OGN-265-1', 'insertFromPaste', true);
-      expect(line(f)).toBe('Read as Plain text: no section labels found.');
+      if (kind === 'collection') expect(el(f).querySelector('.format-line')).toBeNull();
+      else expect(line(f)).toBe('Read as Plain text: no section labels found.');
       expect(el(f).querySelector('.summary .issues')?.textContent).toContain('Start the line with a number');
     });
   }
@@ -892,6 +897,8 @@ describe('SPEC-003 AC 22 format line and override in both dialogs (IMP-012, IMP-
 describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP-062; H-1163, H-1164)', () => {
   const formatText = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
   const HINT = 'One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional: "3 Lightning Rush VEN 156/166".';
+  /** C23 (v0.32): the Add to your collection dialog's hint. */
+  const COLLECTION_HINT = 'e.g. 3x Lightning Rush';
   /** Invented shape-A rows (AC 66 form), not a real export. */
   const SHAPE_A = 'Variant Number,Card Name,Foil,Quantity\nOGN-169,Gust,false,3\n';
 
@@ -899,7 +906,7 @@ describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP
     it(`AC 72 (${kind}): the hint under the text box names the live printing "3 Lightning Rush VEN 156/166"`, () => {
       const f = setup(kind);
       const hintEl = el(f).querySelector('#import-format-hint')!;
-      expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      expect(hintEl.textContent!.replace(/\s+/g, ' ').trim()).toBe(kind === 'collection' ? COLLECTION_HINT : HINT);
       expect(textarea(f).getAttribute('aria-describedby')!.split(' ')).toContain('import-format-hint');
     });
 
@@ -916,7 +923,7 @@ describe('SPEC-003 0.27 ACs 66 and 72 in both dialogs (IMP-012, IMP-046 (f), IMP
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', file: new File([SHAPE_A], 'exportA.csv') } },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY, updateSize: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -955,7 +962,7 @@ describe('ImportDialog scan review (SPEC-003 IMP-084, H-1229)', () => {
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer, scan: { prepared: preparedFromList(list, catalog), rows } } },
-        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -969,7 +976,7 @@ describe('ImportDialog scan review (SPEC-003 IMP-084, H-1229)', () => {
     const { f, committer } = open(vi.fn());
     await settle(f);
     expect(el(f).querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
-    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('Ready: 3 copies of 2 cards.');
+    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('3 cards ready.');
     expect(el(f).querySelector('.scanned-heading')!.textContent!.trim()).toBe('Scanned cards');
     const items = Array.from(el(f).querySelectorAll('.scanned-row'));
     expect(items.map((r) => r.getAttribute('aria-label'))).toEqual(['Lightning Rush, TST-001, 2 copies', 'Gust, TST-002, 1 copy']);
@@ -1009,5 +1016,96 @@ describe('ImportDialog scan review (SPEC-003 IMP-084, H-1229)', () => {
     const [prepared, mode] = commit.mock.calls[1];
     expect(mode).toBe('add');
     expect(prepared.status === 'ok' && prepared.resolved.cards['lightning rush']).toEqual({ quantity: 2, byPrinting: { [rush.printingId]: 2 } });
+  });
+});
+
+describe('UI sweep 2026-12-13 Paste dialog (H-1421 findings 14 and 15)', () => {
+  const catalog = makeCatalog(['Lightning Rush', 'Gust']);
+  function open(answer: boolean | undefined = undefined) {
+    const close = vi.fn();
+    const keys = new Subject<KeyboardEvent>();
+    const backdrop = new Subject<MouseEvent>();
+    const ref = { close, addPanelClass: vi.fn(), keydownEvents: () => keys, backdropClick: () => backdrop, disableClose: false };
+    const confirm = { open: vi.fn(() => ({ afterClosed: () => of(answer) })) };
+    const committer: ImportCommitter = {
+      prepare: async (r) => ({ status: 'ok', resolved: resolveCollectionImport(r, catalog), catalog }),
+      commit: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: MatDialog, useValue: confirm },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close, keys, backdrop, ref, confirm };
+  }
+  const button = (f: Fixture, label: string) =>
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label)!;
+  const asked = (confirm: { open: ReturnType<typeof vi.fn> }) =>
+    (confirm.open.mock.calls as unknown as [unknown, { data: { title: string; cancel: string; confirm: string } }][]).map(([, c]) => [
+      c.data.title,
+      c.data.cancel,
+      c.data.confirm,
+    ]);
+
+  it('finding 14: Cancel with an empty box closes at once, nothing asked', async () => {
+    const { f, close, confirm } = open();
+    button(f, 'Cancel').click();
+    await settle(f);
+    expect(confirm.open).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('finding 14: Cancel with a typed list asks "Discard your list?" (Keep editing / Discard); Keep editing keeps the dialog and the text', async () => {
+    const { f, close, confirm, ref } = open(false);
+    expect(ref.disableClose).toBe(true); // Escape and the backdrop come through the same question
+    type(f, '3 Lightning Rush');
+    button(f, 'Cancel').click();
+    await settle(f);
+    expect(asked(confirm)).toEqual([['Discard your list?', IMPORT_DISCARD_KEEP, 'Discard']]);
+    expect(IMPORT_DISCARD_KEEP).toBe('Keep editing');
+    expect(close).not.toHaveBeenCalled();
+    expect(textarea(f).value).toBe('3 Lightning Rush');
+  });
+
+  it('finding 14: Discard closes with nothing; Escape and the backdrop ask the same question', async () => {
+    const { f, close, confirm, keys, backdrop } = open(true);
+    type(f, '3 Lightning Rush');
+    keys.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    await settle(f);
+    expect(confirm.open).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith();
+    backdrop.next(new MouseEvent('click'));
+    await settle(f);
+    expect(confirm.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('finding 14: Cancel on the review step asks too (the typed list is still there)', async () => {
+    const { f, close, confirm } = open(false);
+    type(f, '3 Lightning Rush');
+    button(f, 'Continue').click();
+    await settle(f);
+    button(f, 'Cancel').click();
+    await settle(f);
+    expect(confirm.open).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('finding 15 / C24: the review lists every left-out line under "Left out:", unreadable lines ("foo bar baz") and unmatched names, in line order', async () => {
+    const { f } = open();
+    type(f, '3 Lightning Rush\nfoo bar baz\n1 Nothing Like It');
+    button(f, 'Continue').click();
+    await settle(f);
+    expect(REVIEW_TEXT.leftOut).toBe('Left out:');
+    expect(el(f).textContent).toContain('Left out:');
+    const items = Array.from(el(f).querySelectorAll('.left-out li')).map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatch(/^Line 2: .*foo bar baz$/);
+    expect(items[1]).toBe('Line 3: No card named "Nothing Like It" in the card data.');
   });
 });

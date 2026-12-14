@@ -12,11 +12,11 @@ fixes H-095, runes-as-cards H-098, moved to the bundled snapshot H-946 (2026-12-
 
 > **Real-browser tests (H-431, H-440):** `cd web; npm run e2e` builds the Large set in Node and injects it, with no sign-in and Firebase blocked. How and why: [[Browser Tests]].
 
-> **On live (H-204, [[Test Data]] SPEC-013, build H-205):** signed-in testers get Small (150) and Large (5,000) generated sets from the Collection page, synced to their account and removable; the fixture sample stays dev-only. The section below is the **dev-only** `/styleguide` tool.
+> **On live (H-204, [[Test Data]] SPEC-013, build H-205):** signed-in testers get Small (150 printings, shown as "Small: 50 cards") and Large (5,000 printings, "Large: 1,667 cards") generated sets from the Collection page, synced to their account and removable; the fixture sample stays dev-only. The section below is the **dev-only** `/styleguide` tool.
 
 ## On live: Load test data (H-205)
-Signed in, on an empty **Collection**: **Load test data** under "Add to your collection" → Small (150) or Large
-(5,000). While test data is present a banner sits above the list with **Change set** and **Remove test data**.
+Signed in, on an empty **Collection**: **Load test data** under "Add to your collection" → "Small: 50 cards" or "Large: 1,667 cards"
+(150 and 5,000 printings; labels count distinct cards since H-1421, COLL-C1). While test data is present a banner sits above the list with **Change set** and **Remove test data**.
 It writes through the tracked stores, so it syncs to the account like an import. Marker: the collection's
 `catalogVersion` is `test-data-<n>`; test decks use the reserved ids `…000000000001…003`. Flag:
 `environment.testDataEnabled`. Code: `web/src/app/shared/collection/test-data.ts`,

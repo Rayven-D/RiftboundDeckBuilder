@@ -64,18 +64,18 @@ function render(withControl: boolean) {
 }
 
 describe('SPEC-018 card dialog Friends section (FRND-043, H-833)', () => {
-  it('FRND-043: a visible card offers "Hide from friends" with the every-printing line; pressing it hides the cardKey', () => {
+  it('FRND-043: a visible card offers "Hide from friends" without a helper line (C30); pressing it hides the cardKey', () => {
     const { fixture, el, calls } = render(true);
     const section = el.querySelector('section.friends')!;
     expect(text(section.querySelector('h3'))).toBe('Friends');
-    expect(text(section.querySelector('#card-hide-line'))).toBe('Hides every printing of Ion Arc from friends.');
+    expect(section.querySelector('p')).toBeNull();
     const button = section.querySelector('button')!;
-    expect([text(button), button.getAttribute('aria-describedby')]).toEqual(['Hide from friends', 'card-hide-line']);
+    expect([text(button), button.getAttribute('aria-describedby')]).toEqual(['Hide from friends', null]);
     expect(el.querySelector('app-hidden-badge')).toBeNull();
     button.click();
     fixture.detectChanges();
     expect(calls).toEqual([['ion arc', true]]);
-    expect(text(el.querySelector('section.friends p'))).toBe("Friends don't see any printing of Ion Arc.");
+    expect(text(el.querySelector('section.friends p'))).toBe('Hidden from friends.');
     expect(text(el.querySelector('section.friends button'))).toBe('Show to friends');
     expect(text(el.querySelector('app-hidden-badge'))).toBe('Hidden from friends');
   });

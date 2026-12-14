@@ -91,7 +91,7 @@ async function newUser(browser: Browser, who: { email: string; name: string }): 
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: 'Collection' }).first().click();
   await page.getByRole('button', { name: 'Load test data' }).click();
-  await page.getByRole('dialog').getByText('Small: 150 cards').click();
+  await page.getByRole('dialog').getByText(/^Small: 1?50 cards$/).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Load' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   return page;
@@ -321,7 +321,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await spa(b, '/collection');
   await b.getByRole('searchbox', { name: 'Search', exact: true }).fill(HIDE.name);
   await tileOf(b, HIDE).first().click();
-  await expect(b.getByRole('dialog')).toContainText(`Hides every printing of ${HIDE.name} from friends.`);
+  await expect(b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' })).toBeVisible(); // C30: no helper line
   await b.getByRole('dialog').getByRole('button', { name: 'Hide from friends' }).click();
   await expect(notice(b)).toContainText('Hidden from friends.');
   await expect(b.getByRole('dialog').getByRole('button', { name: 'Show to friends' })).toBeVisible();

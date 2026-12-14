@@ -8,7 +8,8 @@ export const COLLECTION_SELECT_TEXT = {
   done: 'Done',
   cancel: 'Cancel',
   moveTo: 'Move to…',
-  remove: 'Remove from collection',
+  /** UI sweep 2026-12-13 finding 12: one verb (Delete) for copies leaving the collection; "…" as it asks first. */
+  remove: 'Delete from collection…',
   /** COLL-118 (e): n = 0 (*default, proposed*). */
   none: 'Select at least one card.',
   /** Every selected copy is in a locked deck, which keeps its copies (COPY-022) (*default, proposed*, 2026-12-10). */
@@ -23,20 +24,21 @@ export const COLLECTION_SELECT_TEXT = {
 const copies = (n: number) => (n === 1 ? '1 copy' : `${n} copies`);
 
 /**
- * RJ 2026-12-10: the Remove confirmation, always asked, in every place. The question is RJ's; when some of the copies
- * are in decks his second sentence follows, and when some are in locked decks (which keep them) his locked sentence.
+ * The Delete confirmation, always asked, in every place (RJ 2026-12-10). C19 (UI sweep 2026-12-13, RJ "all copy as
+ * proposed"): "Delete 4 copies?" + "Can't be undone. Locked copies are skipped; some decks lose cards.", each clause
+ * only when it applies (`locked`: some copies are in locked decks, which keep them; `inDecks`: some are in decks).
  * `c` = the copies that will leave the collection.
  */
 export function removeManyText(c: number, inDecks: boolean, locked = false) {
+  const lockedPart = locked ? 'Locked copies are skipped' : '';
+  const decksPart = inDecks ? (locked ? 'some decks lose cards' : 'Some decks lose cards') : '';
+  const extra = [lockedPart, decksPart].filter(Boolean).join('; ');
   return {
-    title: 'Are you sure you want to delete these cards?',
-    body: `${copies(c)} will be deleted from your collection. This can't be undone.`,
-    note:
-      [inDecks ? 'Some decks contain some cards you are about to delete.' : '', locked ? COLLECTION_SELECT_TEXT.lockedIgnored : '']
-        .filter(Boolean)
-        .join(' ') || undefined,
+    title: `Delete ${copies(c)}?`,
+    body: extra ? `Can't be undone. ${extra}.` : "Can't be undone.",
+    note: undefined as string | undefined,
     confirm: `Delete ${copies(c)}`,
-    done: (removed: number) => `${copies(removed)} removed.`,
+    done: (removed: number) => `Deleted ${copies(removed)}.`,
   };
 }
 

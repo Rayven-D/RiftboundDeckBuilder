@@ -287,12 +287,6 @@
   font-weight: 600;
 }
 
-.mode-hint {
-  display: block;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
 .back {
   margin-right: auto;
 }
@@ -571,14 +565,9 @@
   }
 }
 
-.best-match,
-.more-cards {
+.best-match {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-}
-
-.more-cards {
-  display: block;
 }
 
 /* SPEC-003 IMP-081 "Fill your decks?" (H-959 brief §2, §3): one group per deck, plain text rows, no new tokens. */

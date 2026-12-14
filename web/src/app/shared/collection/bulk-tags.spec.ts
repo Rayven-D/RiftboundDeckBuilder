@@ -6,7 +6,6 @@ import {
   bulkConfirm,
   bulkCount,
   bulkFlagEffect,
-  bulkLine,
   bulkNotice,
   bulkOnLine,
   bulkOnOption,
@@ -63,18 +62,16 @@ const ok = (r: ReturnType<typeof bulkTag>): BulkDone => {
 const full = (prefix: string) => Array.from({ length: LIMITS.maxTagsPerTarget }, (_, i) => tag(`t_${prefix}${String(i).padStart(4, '0')}`, `${prefix}${i}`));
 
 describe('SPEC-007 COLL-027 bulk tagging: wording (d), (g)', () => {
-  it('COLL-027 (d) AC 84: the title, the line, the primary and the pick lines, with "1 card" / "1 copy" singulars', () => {
+  it('COLL-027 (d) AC 84: the title, the primary and the pick lines, with "1 card" / "1 copy" singulars', () => {
     expect(bulkTitle(2)).toBe('Tags for 2 cards');
     expect(bulkTitle(1)).toBe('Tags for 1 card');
-    expect(bulkLine(2, 5)).toBe("2 cards, 5 copies selected. A tag goes on each printing you selected, not on the card's other printings.");
-    expect(bulkLine(1, 1)).toBe("1 card, 1 copy selected. A tag goes on each printing you selected, not on the card's other printings.");
     expect([bulkPrimary('add', 2), bulkPrimary('add', 1), bulkPrimary('remove', 2)]).toEqual(['Add to 2 cards', 'Add to 1 card', 'Remove from 2 cards']);
     expect(bulkOnLine(0, 2)).toBe('On 0 of 2 selected cards.');
     expect(bulkOnOption(1, 2)).toBe('on 1 of 2 cards');
     expect(BULK_TAG_TEXT).toMatchObject({
       action: 'Tags…',
       pickTag: 'Pick a tag.',
-      allHave: 'All selected cards already have this tag.',
+      allHave: 'Already tagged.',
       noneHas: 'None of the selected cards has a tag.',
       allFull: 'Every selected card already has 20 tags.',
       gone: 'That tag no longer exists.',
@@ -123,7 +120,7 @@ describe('SPEC-007 COLL-027 (e), (l) bulkTag', () => {
     expect(all.tags.assignments).toEqual({});
   });
 
-  it('COLL-027 AC 85: Add with a tag every target has: k = n and nothing to write ("All selected cards already have this tag.")', () => {
+  it('COLL-027 AC 85: Add with a tag every target has: k = n and nothing to write ("Already tagged.")', () => {
     const s = record([tag('t_staple', 'Staples')], { [P12]: ['t_staple'], [GUST]: ['t_staple'] });
     expect(bulkCount(s, BOTH, 't_staple')).toBe(2);
     expect(bulkTag(s, BOTH, 'add', { id: 't_staple' }, NOW)).toEqual({ ok: false, error: BULK_TAG_TEXT.allHave });
@@ -156,10 +153,10 @@ describe('SPEC-007 COLL-027 (e), (l) bulkTag', () => {
     expect(bulkTag(s, BOTH, 'add', { text: 'brand new' }, NOW, fixed)).toEqual({ ok: false, error: BULK_TAG_TEXT.allFull });
   });
 
-  it('COLL-027 (e) / AC 86 mixed case: one target has Sell, the other is at 20 tags: nothing written, "Every selected card already has this tag or has 20 tags."', () => {
+  it('COLL-027 (e) / AC 86 mixed case: one target has Sell, the other is at 20 tags: nothing written, "Can\'t add (20-tag limit)."', () => {
     const fill = full('f');
     const s = record([...fill, tag('t_sell00', 'Sell')], { [GUST]: fill.map((t) => t.id), [P12]: ['t_sell00'] });
-    expect(BULK_TAG_TEXT.hasOrFull).toBe('Every selected card already has this tag or has 20 tags.');
+    expect(BULK_TAG_TEXT.hasOrFull).toBe("Can't add (20-tag limit).");
     expect(bulkTag(s, BOTH, 'add', { id: 't_sell00' }, NOW)).toEqual({ ok: false, error: BULK_TAG_TEXT.hasOrFull });
     expect(bulkTag(s, BOTH, 'add', { text: 'sell' }, NOW, fixed)).toEqual({ ok: false, error: BULK_TAG_TEXT.hasOrFull });
   });

@@ -14,13 +14,12 @@ export const TAG_TEXT = {
   /** H-1037: the list's own heading, not a second "Your tags" (WCAG 2.4.6; wording *default, proposed*). */
   listHeading: 'Tags',
   button: 'Tags',
-  empty: 'You have no tags yet.',
-  newTag: 'New tag',
+  empty: 'No tags yet.',
   nameLabel: 'Tag name',
   create: 'Create tag',
   excludeLabel: 'Exclude from decks',
   /** COLL-082 help text. */
-  excludeHelp: "Cards with this tag stay in your collection but don't count as owned in your decks.",
+  excludeHelp: "Doesn't count as owned in decks.",
   excludedMarker: 'Excluded from decks',
   needName: 'Enter a tag name.',
   tooLong: 'A tag name can be at most 40 characters.',
@@ -31,7 +30,6 @@ export const TAG_TEXT = {
   perTarget: 'A printing can have at most 20 tags.',
   /** COLL-128 (c) / AC 65 (0.28.2): the same limit on the unassigned target (`u:<cardKey>`). */
   perTargetUnassigned: 'Copies with no printing chosen can have at most 20 tags.',
-  noTags: 'No tags yet.',
   addLabel: 'Add a tag',
   saveFailed: "Your tags couldn't be saved.",
   done: 'Done',
@@ -289,7 +287,7 @@ export function deleteConfirm(tag: Tag, usage: TagUsage, effect: TagUsage): { ti
   const body =
     usage.copies === 0
       ? "It isn't on any card."
-      : `It will be removed from ${plural(usage.cards, 'card', 'cards')} (${plural(usage.copies, 'copy', 'copies')}). Your cards stay in your collection.`;
+      : `Removed from ${plural(usage.cards, 'card', 'cards')}.`;
   const x = tag.excludeFromDecks ? effect.copies : 0;
   return {
     title: `Delete the tag “${tag.label}”?`,
@@ -309,11 +307,11 @@ export const BULK_TAG_TEXT = {
   tagLabel: 'Tag',
   clear: 'Clear tag',
   pickTag: 'Pick a tag.',
-  allHave: 'All selected cards already have this tag.',
+  allHave: 'Already tagged.',
   noneHas: 'None of the selected cards has a tag.',
   allFull: 'Every selected card already has 20 tags.',
   /** COLL-027 (e) mixed case (SPEC-007 0.37, H-1150): some carry the tag, the rest are at 20 tags. */
-  hasOrFull: 'Every selected card already has this tag or has 20 tags.',
+  hasOrFull: "Can't add (20-tag limit).",
   gone: 'That tag no longer exists.',
   addTag: 'Add tag',
   removeTag: 'Remove tag',
@@ -345,9 +343,6 @@ const cards = (n: number) => plural(n, 'card', 'cards');
 
 /** COLL-027 (d): "Tags for `<n>` cards" ("Tags for 1 card"). */
 export const bulkTitle = (n: number): string => `Tags for ${cards(n)}`;
-/** COLL-027 (d): the line under the title (count words as COLL-118 (e)). */
-export const bulkLine = (n: number, c: number): string =>
-  `${cards(n)}, ${plural(c, 'copy', 'copies')} selected. A tag goes on each printing you selected, not on the card's other printings.`;
 /** COLL-027 (d): "Add to `<n>` cards" / "Remove from `<n>` cards". */
 export const bulkPrimary = (mode: BulkMode, n: number): string => (mode === 'add' ? `Add to ${cards(n)}` : `Remove from ${cards(n)}`);
 /** COLL-027 (d): the pick's line in Add. */

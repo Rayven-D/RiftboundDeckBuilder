@@ -137,7 +137,9 @@ test('R-03 / R-20 / R-21 COLL-121, COLL-122, COLL-123, COLL-115 / SPEC-007 ACs 5
     expect(g.across).toBe(3);
     for (const w of g.widths) expect(Math.abs(w - g.expected)).toBeLessThanOrEqual(2);
     // Redesign B (round 1 headline type, kept through round 6): Archivo at weight 700, was 800.
-    expect(head).toMatchObject({ name: 'Location: Master collection', font: 'Archivo Variable', size: '20px', weight: '700', height: 44, exportInRow: true });
+    expect(head).toMatchObject({ name: 'Location: Master collection', font: 'Archivo Variable', size: '20px', weight: '700', exportInRow: true });
+    // COLL-121 v0.42 (H-1421, bug 7): the name may wrap to a second line, so the switcher is 44 px or taller.
+    expect(head.height).toBeGreaterThanOrEqual(44);
     expect(head.sideScroll).toBeLessThanOrEqual(0);
     // Brief target (SHOULD): first tile top <= 240 px at 375 x 812.
     if (size === PHONE) expect(head.firstTile - head.testBanner).toBeLessThanOrEqual(240);

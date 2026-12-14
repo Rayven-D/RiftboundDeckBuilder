@@ -67,9 +67,11 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
       await expect(dialog.locator('h2')).toHaveText(kind === 'collection' ? 'Add to your collection' : 'Import deck', { timeout: 20_000 });
       const hint = dialog.locator('#import-format-hint');
       await expect(hint).toBeVisible();
-      expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe(kind === 'collection' ? 'e.g. 3x Lightning Rush' : HINT);
       await dialog.locator('textarea').fill('3 Lightning Rush VEN 156/166');
-      await expect(dialog.locator('.format-text')).toHaveText('Read as Plain text: no section labels found.');
+      // COLL-C2: the Add to your collection dialog hides the line for plain text; Import deck keeps it.
+      if (kind === 'collection') await expect(dialog.locator('.format-text')).toHaveCount(0);
+      else await expect(dialog.locator('.format-text')).toHaveText('Read as Plain text: no section labels found.');
       await expect(dialog.locator('.summary .issues')).toHaveCount(0);
       if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1164-hint-${kind}-${label}.png`) });
     });

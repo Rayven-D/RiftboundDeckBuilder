@@ -966,7 +966,7 @@ describe('Deck detail (H-254)', () => {
       await settle(h, 10);
       expect(TestBed.inject(Router).url).toBe(URL_);
       // H-722 (COPY-038, OWN-146): the copy takes its own free copies; the notice keeps Open and adds Undo (COPY-035 (a)).
-      expect(snack()).toMatch(/^Deck duplicated\. \d+ copies moved in from Card Inbox\.$/);
+      expect(snack()).toMatch(/^Deck duplicated\. \d+ moved in\.$/);
       const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-snack-bar-container button'));
       expect(buttons.map((b) => text(b))).toEqual(['Open', 'Undo']);
       const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;

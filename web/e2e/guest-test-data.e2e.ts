@@ -25,7 +25,7 @@ test('H-679 guest test data: load signed out, see cards and decks, nothing store
 
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
   await expect(page.locator('#count-line')).toContainText('of 50 cards');
-  await expect(page.locator('.banner--test')).toContainText("You're trying Rift Builder with test data.");
+  await expect(page.locator('.banner--test')).toContainText('Test data. Nothing is saved.');
   await expect(page.getByRole('button', { name: 'Add to your collection' })).toHaveCount(0);
   // TEST-026 (f): the two test folders, in memory only like the rest.
   for (const name of ['Generated Binder', 'Generated Box']) {

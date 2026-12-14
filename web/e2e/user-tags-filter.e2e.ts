@@ -103,7 +103,7 @@ test('SEARCH-036 AC 22a, 22j, 22k (H-1027) Collection 1440: Your tags under More
 
   // AC 22j (delete) / SEARCH-043: an id that is not in the account's tags is dropped with the notice.
   await page.goto(`/collection?tag=t_zzzzzz`);
-  await expect(page.getByText('1 filter value not found and was ignored')).toBeVisible();
+  await expect(page.getByText('Some link filters were ignored.')).toBeVisible();
   await expect(page).toHaveURL(/\/collection$/);
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });

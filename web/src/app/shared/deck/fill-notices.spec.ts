@@ -53,11 +53,11 @@ const AC3_PLACES = { [SHOWCASE]: { [ION]: { 'OGN-012a': 1 } } };
 describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-006 DECK-119 / 132 / 140)', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((e) => (e.innerHTML = '')));
 
-  it('SPEC-015 AC 2 / AC 21 / SPEC-006 AC 62 / DECK-119: "Deck saved. 2 copies moved in from Card Inbox and Main binder." with Undo; Undo puts both back', async () => {
+  it('SPEC-015 AC 2 / AC 21 / SPEC-006 AC 62 / DECK-119: "Deck saved. 2 moved in." with Undo; Undo puts both back', async () => {
     const fills = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 2), ionDeck(KENNEN, 'Kennen Tempo', 2)] });
     await fills.afterWrite(JINX, 'Deck saved.');
     await flush();
-    expect(snackText()).toBe('Deck saved. 2 copies moved in from Card Inbox and Main binder.');
+    expect(snackText()).toBe('Deck saved. 2 moved in.');
     expect(labels()).toEqual(['Undo']);
     expect(await held(JINX)).toEqual({ 'OGN-012': 2 });
     expect(await binder(MAIN_BINDER)).toEqual({ 'OGN-012': 1 });
@@ -69,7 +69,7 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     expect((await stores.decks.get(JINX))!.main).toEqual([{ cardKey: ION, name: 'Ion Arc', qty: 2 }]); // cards kept
   });
 
-  it('SPEC-015 AC 21 / COPY-035 (e): a copy moved again before Undo → the rest goes back, "Undid part of the move: some copies had moved again."', async () => {
+  it('SPEC-015 AC 21 / COPY-035 (e): a copy moved again before Undo → the rest goes back, "Partly undone."', async () => {
     const fills = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 2)] });
     await fills.afterWrite(JINX, 'Deck saved.');
     await flush();
@@ -77,7 +77,7 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     await stores.decks.update({ ...jinx, copies: { [ION]: { 'OGN-012': 1 } } }, jinx.updatedAt); // one moved out
     buttons()[0].click();
     await flush();
-    expect(snackText()).toBe('Undid part of the move: some copies had moved again.');
+    expect(snackText()).toBe('Partly undone.');
     expect(await held(JINX)).toEqual({});
   });
 
@@ -89,11 +89,11 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     expect(labels()).not.toContain('Undo');
   });
 
-  it('SPEC-015 AC 6 / COPY-032: fewer needed → "Deck saved. 1 copy went back to Card Inbox."; Undo puts it back into Jinx Aggro', async () => {
+  it('SPEC-015 AC 6 / COPY-032: fewer needed → "Deck saved. 1 back to Card Inbox."; Undo puts it back into Jinx Aggro', async () => {
     const fills = await setup({ placements: {}, decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 2 } })] });
     await fills.afterWrite(JINX, 'Deck saved.');
     await flush();
-    expect(snackText()).toBe('Deck saved. 1 copy went back to Card Inbox.');
+    expect(snackText()).toBe('Deck saved. 1 back to Card Inbox.');
     expect(await held(JINX)).toEqual({ 'OGN-012': 1 });
     buttons().find((b) => b.textContent?.trim() === 'Undo')!.click();
     await flush();
@@ -106,7 +106,7 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     const open = vi.fn();
     await fills.afterWrite(KENNEN, 'New deck created from version 3.', { label: 'Open', run: open });
     await flush();
-    expect(snackText()).toBe('New deck created from version 3. 2 copies moved in from Card Inbox and Main binder.');
+    expect(snackText()).toBe('New deck created from version 3. 2 moved in.');
     expect(labels()).toEqual(['Open', 'Undo']);
     buttons()[0].click();
     await flush();
@@ -118,11 +118,11 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     expect(FILL_UNDO_MS).toBe(10_000);
   });
 
-  it('SPEC-005 AC 62 / SPEC-015 AC 17 / COPY-080: Fill with free copies → "Moved 1 copy into Kennen Tempo from Card Inbox."; Undo puts it back in Card Inbox', async () => {
+  it('SPEC-005 AC 62 / SPEC-015 AC 17 / COPY-080: Fill with free copies → "Moved 1 copy into Kennen Tempo."; Undo puts it back in Card Inbox', async () => {
     const fills = await setup({ owned: 5, placements: AC3_PLACES, decks: AC3_DECKS() });
     await fills.fillFree(KENNEN, 'Kennen Tempo');
     await flush();
-    expect(snackText()).toBe('Moved 1 copy into Kennen Tempo from Card Inbox.');
+    expect(snackText()).toBe('Moved 1 copy into Kennen Tempo.');
     expect(labels()).toEqual(['Undo']);
     expect(await held(KENNEN)).toEqual({ 'OGN-012': 2 });
     buttons()[0].click();
@@ -161,6 +161,6 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
     await fills.fillFree(KENNEN, 'Kennen Tempo');
     await flush();
     expect(await held(KENNEN)).toEqual({ 'OGN-012': 2 });
-    expect(snackText()).toBe('Moved 1 copy into Kennen Tempo from Card Inbox.');
+    expect(snackText()).toBe('Moved 1 copy into Kennen Tempo.');
   });
 });
