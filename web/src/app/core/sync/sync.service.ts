@@ -409,17 +409,17 @@ export class SyncService {
     return r;
   }
 
+  /** H-1328: false once the user signed out (e.g. from the required Set a password dialog). */
+  private stillSignedIn(): boolean {
+    return this.gate.state() !== 'signed-out';
+  }
+
   /**
    * SYNC-154: the one-time "Choose a username" prompt after a sign-in that created the account, over the page the
    * sign-in returned to, also while the first sync runs (Save waits for it). Not now or Escape: no name. Focus
    * then goes to the header account control. With `released` (SYNC-170 (g)): the "Choose a new username" prompt
    * for a name the migration released; Not now closes it for this session.
    */
-  /** H-1328: false once the user signed out (e.g. from the required Set a password dialog). */
-  private stillSignedIn(): boolean {
-    return this.gate.state() !== 'signed-out';
-  }
-
   async promptUsername(released?: string): Promise<void> {
     if (this.destroyed) return;
     const data: UsernameDialogData = {

@@ -123,3 +123,22 @@ tags: [loop, validation]
 
 **Notes**
 - The 2026-12-13 ledger lines and lessons are left to `/validate`. `screenshots-tmp/` is still untracked in the worktree root.
+
+## Sweep fixes retry 1
+
+2026-12-13 · H-1328, H-1329 (3be2116 on `loop/H-1310-password-sign-in`) · **FAIL** · checks: `set-password-prompt.spec.ts` 3/3 on HEAD; the new H-1328 test on f390ec2's `sync.service.ts` (swapped in, restored) fails (`expected true to be false`, a username heading opened); full `ng test` 3589/3595 then 223/223 files on the L-002 rerun (no `NG0`, no unhandled errors); `password-sign-in.emu.ts` 9/9 plus a throwaway validator e2e 5/5 (deleted after) on the emulators (JDK 21); SPEC-010 labels and Open questions (L-011); pins (L-001); CRLF. Failures: H-1328 (no emulator e2e named SYNC-185 (e) in the suite), H-1329 (no Changelog line; the Summary **Open:** line does not name 34 (j)).
+
+**Passed**
+- H-1328 unit: "H-1328 a new account that signs out from Set a password gets no Choose a username" passes on HEAD and fails on f390ec2's service, so it guards the fix.
+- H-1328 emulators, throwaway e2e: a new account by email link, Set a password, **Sign out** online → Set a password closes, 4 s later no dialog, no username heading, no "Getting your account ready…", the Sign in button shows, at 390 and at 1440. An existing account with a released name and no username (SYNC-170 (g)) → Set a password → Save password → "Password saved." and **Choose a new username** opens (390); the same account pressing Sign out instead → no dialog. A new account by email link → Save password → **Choose a username** opens (390). The suite's AC 120 (Create account → Choose a username, the path where the password step is already resolved) passes, so the `stillSignedIn()` gate does not drop the prompt on a password sign-up.
+- H-1329 version: SPEC-010 stays 0.38; `origin/dev` has 0.36.3, so 0.38 is unreleased and adding to it without a bump is the spec-writer's call the Accept allows. The four additions (phone tab order, link-way status line, Set a password offline, no username prompt after its Sign out) are in the "What v0.38 changes" paragraph and Open question 34 (j), each *default, proposed*, with no RJ words; SYNC-185 (e)'s new sentence says *default, proposed*. Naming the SYNC-177 additions in 34 (j) rather than 33 (k) is accepted: they were added in 0.38, and L-011 needs each default in an Open question, which holds.
+- L-001: no version bump, so no pins move. CRLF: Accounts and Sync, Handoff Board, Validator Ledger and this note have no LF-only lines.
+
+**Failed**
+- H-1328 (`traceability`): Accept, second half: "the emulator e2e named SYNC-185 (e) covers Sign out on a new account (no username) and sees the signed-out app with no dialog at 1440". Expected: such a test in `web/e2e/password-sign-in.emu.ts`. Actual: 3be2116 changes no e2e file; `grep "SYNC-185 (e)" web/e2e` finds nothing (AC 126 uses an account that already has a username). The behaviour itself passed in the validator's throwaway run above.
+- H-1329 (`docs`): Accept: "a changelog line for the three sentences". Expected: the `## Changelog` 0.38 entry names them (as it does for H-1317's same-version fixes). Actual: the 0.38 Changelog line is unchanged; only the Summary paragraph names them. L-011: the Summary **Open for RJ (v0.37, v0.38)** line lists the *default, proposed* parts of 34 but not the sweep additions of 34 (j).
+
+**Notes**
+- `sync.service.ts`: the new `stillSignedIn()` with its JSDoc sits between `promptUsername`'s JSDoc block and `promptUsername`, so that doc comment now sits above `stillSignedIn` (cosmetic; folded into H-1328).
+- At 390, after Sign out from Set a password, the "You're signed in." notice from the sign-in is still on screen 4 s later over the signed-out page (pre-existing; not in either Accept).
+- Unit flakes (L-002): the first full run had 6 failures in untouched files (`dialog-history.spec.ts` AC 12, already H-1313 / H-1258; five 5 s timeouts in `collection-page.spec.ts`, `collection-search.spec.ts`, `guest-test-data.spec.ts`, `decks-page.spec.ts`, `wishlist-page.spec.ts`); the rerun passed 223/223. Added to H-1313.

@@ -355,3 +355,16 @@ test('SYNC-177 (d) (H-1323): on the email link way, Enter in Email address sends
   await expect(dialog).toContainText(`We sent a sign-in link to ${email}.`);
   await expect.poll(async () => (await codesFor(email, 'EMAIL_SIGNIN')).length).toBe(1);
 });
+
+test('SYNC-185 (e) (H-1328) at 1440: a new account that signs out from Set a password ends signed out with no Choose a username', async ({ browser }) => {
+  const page = await newPage(browser);
+  await signInWithLink(page, `newout-${RUN}@example.test`); // a new account: no username yet
+  const setPw = setPasswordDialog(page);
+  await expect(setPw).toBeVisible();
+  await setPw.getByRole('button', { name: 'Sign out' }).click();
+  await expect(setPw).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Sign in' }).first()).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /username/i })).toHaveCount(0);
+});
