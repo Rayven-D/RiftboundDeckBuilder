@@ -87,3 +87,17 @@ Merge commits checked: `3ae22e9` (H-1420), `8dbfea4` (dev, PR #241), `cc29ba24` 
 
 ### Nits (added to H-1484)
 - (4) Deck Import DECK-010 "pinned at 0.28 since v0.33" while the pin is v0.33. (5) Current State "SPEC-001 0.6 `review`" bullet lists Open question 20 as waiting; SPEC-001 is 0.7.1 and RJ answered it on 2026-12-14.
+
+## Retry 4
+
+2026-12-14 · retry 4, narrow (`git diff 1792829e..1f57ce44`) · `loop/ui-sweep-fixes-2026-12-13` at `1f57ce44` · **PASS** · 0 failures.
+
+### Checks run
+- **H-1487 fixed:** H-1179 cites [[Accounts and Sync]] 0.38.2 SYNC-104 (e); H-1482 (1) now says the pin is 0.47 (0.45.1 only as history). Front matter: SPEC-010 0.38.2, SPEC-007 0.44.
+- **H-1488 fixed:** AC 119 reads "pw@example.com" alone (SYNC-003 v0.38.1); Open question 4 has "History: since v0.38.1 (H-1420) the line is `{email}` alone". Accurate against SYNC-003 and the 0.38.1 changelog.
+- **H-1489 fixed:** COLL-136 (b) says the tiles behind "Showing X of Y", which counts distinct cards since v0.44, so X can be lower than the tile count. Matches COLL-010 (v0.44, H-1421).
+- **No new stale pin or old string:** the diff (6 files) adds no old pin or string; grep of live notes for "0.37 SYNC-104" and "Signed in as pw" finds only the failure rows' own quotes. L-031 is a lesson line only.
+- **Line endings:** the 6 changed brain files are CRLF throughout. Rows H-1487 to H-1489 are done; `next_id` is 1490.
+
+### Failures
+None. Invisible nits stay with H-1484 (L-024).
