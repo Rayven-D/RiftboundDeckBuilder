@@ -3,6 +3,7 @@
  * brain/04-UI/Brief H-140 H-125 H-108.md decisions 1-10. The phone layout is guarded from the source in
  * src/tooling/sign-in-dialog-layout.spec.ts.
  */
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { SEND_LINK_FAILED, SIGN_IN_INTRO, SPAM_HINT, SignInDialog } from './sync-dialogs';
@@ -46,7 +47,7 @@ describe('Sign-in dialog sent state (SPEC-010 v0.10 SYNC-006, H-140)', () => {
     TestBed.configureTestingModule({
       imports: [SignInDialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { online: true, providers: enabledProviders(['email-link']), sendEmailLink } },
+        { provide: MAT_DIALOG_DATA, useValue: { online: signal(true), providers: enabledProviders(['email-link']), sendEmailLink } },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
       ],
     });

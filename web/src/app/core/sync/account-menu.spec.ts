@@ -71,7 +71,7 @@ describe('Sign-in UI (SPEC-010)', () => {
       providers: [
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { online: true, providers: enabledProviders(providers), sendEmailLink: async () => undefined },
+          useValue: { online: signal(true), providers: enabledProviders(providers), sendEmailLink: async () => undefined },
         },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
       ],

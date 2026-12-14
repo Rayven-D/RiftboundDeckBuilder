@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -21,7 +21,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | Area | State |
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app (last release 2026-12-13, PR #239, `web-prod-1d37a3c`: email + password sign-in, What's new 0.0.6, privacy notice 0.10; before it PR #229 camera card scan and hotfix PR #232). |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, last release 2026-12-13 (PR #239). |
 | Staging | "Staging" means the `sync-test` preview channel: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (RJ 2026-12-14). It is the only preview channel kept; the others were deleted. Deploy `dev` there from an up-to-date `origin/dev` checkout: `npm run deploy:preview -- sync-test 30d` (from `web/`, 30 days is the maximum, each deploy resets it). It uses the production project's Auth and Firestore, so accounts made there are real. Last deploy: `dev` 5b8f657b on 2026-12-14, expires 2027-01-13. |
 | Friends and trades | Built on `dev`; functions, rules and indexes are live on the `sync-test` preview, not on production yet: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
@@ -32,29 +32,30 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.7.2 `review` | Card facts are labelled rows again (RJ 2026-12-14); Live Riot payload shape; Legend `friendlyName` "<champion>, <title>" is the display name (RJ 2026-12-14); set order and identity wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.7.3 `review` | Card facts are labelled rows again (RJ 2026-12-14); Live Riot payload shape; Legend `friendlyName` "<champion>, <title>" is the display name (RJ 2026-12-14); set order and identity wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
-| SPEC-003 [[Collection Import]] | 0.33 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
-| SPEC-004 [[Tournament Deck Catalog]] | 0.9.1 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.47.2 `review` | Own deck card details show Keywords (OWN-112 (h), RJ 2026-12-14); card facts back to labelled rows, `Energy: 1 \| Power: 2 Body` (RJ 2026-12-14, K2 reverted); Decks and Deck detail copy pass (RJ 2026-12-13, "Bugs + all copy as proposed", H-1422); card details art always full colour, the desktop Card tab included (OWN-171, RJ 2026-12-14, H-1470 and "Yes to all of those"); tiles keep the fill (*default, proposed*); `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
+| SPEC-003 [[Collection Import]] | 0.33 `review` | Add menu paths; owned-cards and export imports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (not displayed); builds' choices in Open question (15) |
+| SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.47.3 `review` | Own deck card details show Keywords (OWN-112 (h), RJ 2026-12-14); card facts back to labelled rows, `Energy: 1 \| Power: 2 Body` (RJ 2026-12-14, K2 reverted); Decks and Deck detail copy pass (RJ 2026-12-13); card details art always full colour (OWN-171, RJ 2026-12-14); tiles keep the fill (*default, proposed*); `×N` badge at the bottom right (RJ 2026-12-09); Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.37 `review` | Editor and import review copy pass (H-1422); community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.44.1 `review` | Card facts labelled rows again (RJ 2026-12-14, K2 reverted); UI sweep 2026-12-13 copy and bugs: no "Card data as of" line, fixed dialog header on desktop (H-1421); Previous / Next in the Collection card dialog and phone sheet over the tiles shown (COLL-136, RJ 2026-12-14, H-1470; `[` / `]` keys and no-wrap ends RJ-approved, "Yes to all of those"; place and phone bar *default, proposed*); Add menu's fourth action Scan cards (H-1102); select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor; SAMPLE drop removes marks too (COLL-120 (h)) |
+| SPEC-007 [[My Collection]] | 0.44.1 `review` | Card facts labelled rows again (RJ 2026-12-14, K2 reverted); dialog header copy (H-1421); Previous / Next over the tiles shown, `[` / `]` keys (COLL-136, *place and phone bar default, proposed*); Add menu with Scan cards (H-1102) on the FAB; select mode Move and Remove in every place (COLL-118); SAMPLE drop removes marks too (COLL-120 (h)) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.38.2 `review` | Email-link sign-in, Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
+| SPEC-010 [[Accounts and Sync]] | 0.38.3 `review` | Email-link and password sign-in (sign-in dialog polish, Open question 36 *default, proposed*), Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
 | SPEC-011 [[Keyword Explanations]] | 0.4.1 `review` | Keywords also on own deck card details (KW-057, RJ 2026-12-14); Definitions from Riot reminder text, option A2 (ADR-0008); object keywords borrow by object phrase (KW-012a, *default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.2.1 draft | public What's new page |
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.8.2 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.8.1 draft | Save notice "Deck saved." + Undo, short lock notices (H-1422); decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067); marks per collection card, not per place (COPY-108) |
 | SPEC-016 [[Wishlist]] | 0.2.18 draft | Details card facts labelled rows again (RJ 2026-12-14); Add cards overlay "Add 1" / "Remove 1", saved on every tap; ×N count at the middle right (RJ, H-1043) |
-| SPEC-017 [[Home Page]] | 0.2.0 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.3.3 draft | Card details on a friend's Collection, deck and Wishlist, read-only, Previous / Next in page order (FRND-071, RJ 2026-12-14, H-1470; deck shows the friend's held count, `[` / `]` keys and no-wrap ends RJ-approved, "Yes to all of those"; other limits *default, proposed*); "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
-| SPEC-019 [[Trades]] | 0.1.20 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.2.14 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
+| SPEC-017 [[Home Page]] | 0.2.1 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
+| SPEC-018 [[Friends and Visibility]] | 0.3.3 draft | Card details on a friend's Collection, deck and Wishlist, read-only, Previous / Next (FRND-071, RJ 2026-12-14); "Trade waiting for you" chip on the friend row (*default, proposed*); friends list, hiding and friend view |
+| SPEC-019 [[Trades]] | 0.1.21 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+| SPEC-020 [[Camera Card Scan]] | 0.2.14 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker, list to the import review (IMP-084); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
 
 ## Waiting on RJ
-- **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** ADR-0014 and privacy 0.8 are approved (2026-12-11); still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
+- **Board run 2026-12-14-1040:** deploy the new trades index (`firebase deploy --only firestore:indexes`, H-1230) before Trades reaches production; H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
+- **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
 - **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
@@ -76,7 +77,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-11-1142 (one PR, code):** the flaky e2e trio fixed (H-1218, H-1185, H-1220), H-1222 Trades row. Next: cherry-pick `loop/H-1221-sr-nits`, then H-1227, H-1228, H-1223, H-1225, H-1226 (spec text only).
+**Board run 2026-12-14-1040 (one PR, code):** H-1230, spec text pass, flaky tests, sign-in polish, H-1322 done. Next: H-1221 (spec nits, redo from scratch), H-1503, H-1504, H-1505.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

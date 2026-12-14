@@ -57,6 +57,11 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
 
   it('AC 12: open pushes one same-URL entry; Back calls onBack once and leaves the URL alone', async () => {
     await historyQuiet(); // H-957: no stray traversal may land between open and this test's own Back
+    // H-1258: `ng test` runs files without isolation (one shared jsdom window per worker), so an earlier file's Back can
+    // leave the current entry short of the end. pushState then drops the forward entries and history.length does not
+    // grow, which read as "expected 3, got 2". Start this test at the end of the history (synchronously, so nothing can
+    // land between this and the dialog's own push).
+    history.pushState(null, '', location.href);
     const start = history.length;
     const url = location.href;
     const { ref, closed } = fakeRef();
