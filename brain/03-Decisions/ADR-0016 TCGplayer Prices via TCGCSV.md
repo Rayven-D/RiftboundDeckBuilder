@@ -23,6 +23,7 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 12. "In collections there is a default folder called "in decks" that is what I was referring to"
 13. Answers to the four open questions (signed-out visitors see prices; affiliate links; email TCGplayer; foil-marked copies): "1 yes", "2no", "3no", "4 if the card was specifically marked as foiled, use the foiled price. Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only"
 14. "Foil will be the printing tag, similar to overnumber/alt art and others"
+15. "And we're reversing it now. Foil and promo marks will be shown with FOIL and PROMO" (answering that IMP-083 (j) hides both marks)
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
@@ -30,7 +31,7 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
 - Each user can turn prices off in account settings; they are **on by default**. Signed-out visitors see prices.
 - Plain links, no affiliate program, and no request to TCGplayer for approval.
-- A copy marked foil uses the Foil price. In Collection only, foil copies get a **FOIL** tag and their own tile, apart from the non-foil copies.
+- A copy marked foil uses the Foil price. Both marks are now shown, as **FOIL** and **PROMO** printing chips. In Collection only, foil copies get their own tile, apart from the non-foil copies.
 - Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh. Every place in the Collection location rail gets a total chip: Master collection, Card Inbox, In decks and each folder (on the rail on desktop, on the selected place on phones). Every copy counts: ×3 is 3 × the price, and the Wishlist gets a grand total chip.
 - Riot stays the only source of card data.
 
@@ -136,13 +137,16 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
      - Nothing else (tiles, lists, Trades) shows prices until RJ adds it.
      - With the user switch off (decision 7), no chip shows anywhere.
      - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
-8a. **FOIL tag and foil tiles in Collection** (RJ, words 13). "Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only".
+8a. **FOIL and PROMO chips, foil tiles in Collection** (RJ, words 13 to 15). "Also include a FOIL tag like SIG/ON/AA tags are for cards that are FOIL. Treat them as separate cards in the collection only".
    - Copies with the foil mark show a **FOIL** tag. RJ, words 14: "Foil will be the printing tag, similar to overnumber/alt art and others". So FOIL joins the one printing chip of [[My Collection]] COLL-135 (SIG / ULT / SP / AA / ON) as one more value.
    - In Collection, foil copies of a printing form **their own tile**, apart from that printing's non-foil copies, each with its own count and price.
    - **Collection only:** Decks, Deck detail, the deck editor, Wishlist and Trades keep one entry per printing, and decks still ignore marks (SPEC-006).
-   - This reverses [[Collection Import]] IMP-083 (j) "marks are not displayed" for the foil mark only. The promo mark stays hidden.
+   - **Both marks are shown (RJ, words 15):** "Foil and promo marks will be shown with FOIL and PROMO". This reverses [[Collection Import]] IMP-083 (j) "marks are not displayed" for both marks.
    - *Default, proposed:*
-     - FOIL comes **last** in COLL-135's order, first match wins: SIG > ULT > SP > AA > ON > FOIL. Signature, Ultimate, special, alt-art and overnumbered printings are foil-only anyway, so FOIL shows on foil-marked copies of base printings.
+     - PROMO and FOIL come **last** in COLL-135's order, first match wins: SIG > ULT > SP > AA > ON > PROMO > FOIL. Signature, Ultimate, special, alt-art and overnumbered printings are foil-only anyway, so FOIL shows on foil-marked copies of base printings. A copy marked both shows PROMO.
+     - Promo-marked copies also get their own tile in Collection, like foil ones. A copy marked both is one tile.
+     - The promo mark does not change the price: TCGplayer's promo products sit in promo groups we don't link.
+     - Collection only: the marks show nowhere else.
      - Its colour and position are for the ui-engineer brief.
      - The foil tile's card info dialog shows the Foil price.
      - Move, Remove and select mode act on the tile's own copies.
@@ -165,7 +169,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
 - **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. No affiliate links (RJ), so the privacy notice needs no change for prices.
-- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j)), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
+- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j), both marks shown), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
 None left: RJ answered all four (words 13). Waiting on RJ to accept the ADR.
