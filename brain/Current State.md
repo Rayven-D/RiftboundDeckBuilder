@@ -31,9 +31,9 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.13 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
-| SPEC-002 [[Deck Legality]] | 0.8.11 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
-| SPEC-003 [[Collection Import]] | 0.32 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
+| SPEC-001 [[Card Data Model]] | 0.7.1 `review` | Live Riot payload shape; Legend `friendlyName` "<champion>, <title>" is the display name (RJ 2026-12-14); set order and identity wait on RJ |
+| SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
+| SPEC-003 [[Collection Import]] | 0.33 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.1 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.47 `review` | Decks and Deck detail copy pass (RJ 2026-12-13, "Bugs + all copy as proposed", H-1422); card details art always full colour, the desktop Card tab included (OWN-171, RJ 2026-12-14, H-1470 and "Yes to all of those"); tiles keep the fill (*default, proposed*); `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.37 `review` | Editor and import review copy pass (H-1422); community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
@@ -50,7 +50,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-017 [[Home Page]] | 0.2.0 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
 | SPEC-018 [[Friends and Visibility]] | 0.3.3 draft | Card details on a friend's Collection, deck and Wishlist, read-only, Previous / Next in page order (FRND-071, RJ 2026-12-14, H-1470; deck shows the friend's held count, `[` / `]` keys and no-wrap ends RJ-approved, "Yes to all of those"; other limits *default, proposed*); "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
 | SPEC-019 [[Trades]] | 0.1.20 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.2.13 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
+| SPEC-020 [[Camera Card Scan]] | 0.2.14 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
 
 ## Waiting on RJ
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** ADR-0014 and privacy 0.8 are approved (2026-12-11); still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).

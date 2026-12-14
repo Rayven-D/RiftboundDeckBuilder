@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -111,7 +112,7 @@ export class StyleguideSearch {
 
   private readonly ids = (text: string, f: CardFilters): string[] => matchItems(this.input, this.groups, { ...f, text });
   protected readonly results = computed(() => {
-    const names = new Map(this.items.map((i) => [i.id, i.card.name]));
+    const names = new Map(this.items.map((i) => [i.id, displayName(i.card)]));
     const rows = this.ids(this.text(), this.filters()).map((id) => names.get(id) ?? id);
     return this.sort() === 'name' ? rows.sort() : rows;
   });

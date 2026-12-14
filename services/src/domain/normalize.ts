@@ -4,6 +4,7 @@ import { categoryOf, isKnownType } from './category.ts';
 import { collectorKey } from './collector.ts';
 import { compareCodePoint, compareNumber } from './compare.ts';
 import { IngestionError } from './errors.ts';
+import { legendChampionNames, legendLongName } from './legend-names.ts';
 import { nameKey } from './name-key.ts';
 import { makePrintingComparator } from './printing-sort.ts';
 import {
@@ -466,6 +467,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
       card: {
         cardKey,
         name,
+        friendlyName: null, // H-1412: set below for Legends, once every champion tag is known
         riotName: first.riotName,
         subtitle,
         type: typeIds[0] ?? '',
@@ -524,6 +526,30 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
       if (own !== tag || wrongName) championTagMismatches.push(s.printing.printingId);
     }
   }
+
+  // --- Legend friendlyName (H-1412): "<N>, <name>", N from the one function CARD-039's lookup also uses. name and
+  // cardKey are unchanged. No N → friendlyName null, reported (legend-no-champion).
+  const legendNoChampion: string[] = [];
+  const champions = legendChampionNames(built.map((b) => b.card));
+  const takenNameKeys = new Map(built.map((b) => [b.card.cardKey, b.card.name]));
+  for (const { card } of built) {
+    if (card.category !== 'legend') continue;
+    const champion = champions.get(card.cardKey);
+    if (champion === undefined) {
+      legendNoChampion.push(card.cardKey);
+      continue;
+    }
+    card.friendlyName = legendLongName(champion, card.name);
+    // CARD-032: a Legend's friendly name must not give another card's name key.
+    const longKey = nameKey(card.friendlyName);
+    const other = takenNameKeys.get(longKey);
+    if (other !== undefined) {
+      problems.push(`name key collision (CARD-032): ${JSON.stringify(other)} and ${JSON.stringify(card.friendlyName)} both give "${longKey}"`);
+      continue;
+    }
+    takenNameKeys.set(longKey, card.friendlyName);
+  }
+  if (problems.length > 0) throw new IngestionError(sortedUnique(problems));
 
   const cards = built.map((b) => b.card).sort((a, b) => compareCodePoint(a.cardKey, b.cardKey));
   const printings = staged.map((s) => s.printing).sort((a, b) => compareCodePoint(a.printingId, b.printingId));
@@ -610,6 +636,7 @@ export function normalizeContents(raw: unknown, opts: NormalizeOptions): Normali
     setIdMismatches: setIdMismatches.sort(compareCodePoint),
     championTagUnresolved: sortedUnique(championTagUnresolved),
     championTagMismatches: sortedUnique(championTagMismatches),
+    legendNoChampion: legendNoChampion.sort(compareCodePoint),
     variantCounts,
     nullCounts: {
       domains: cards.filter((c) => c.domains === null).length,

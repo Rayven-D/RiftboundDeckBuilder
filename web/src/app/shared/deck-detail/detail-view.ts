@@ -4,6 +4,7 @@
  * Every number here comes from the view as it is; nothing is recomputed (the completion percentage in particular is
  * `view.summary.completionPercent`, OWN-010 (f), OWN-101 (d)).
  */
+import { displayName } from '../../core/cards/display-names';
 import { ZONE_ORDER, formatIsoDate } from '../../core/decks';
 import type { NotEvaluatedItem } from '../../core/legality/types';
 import type {
@@ -416,7 +417,10 @@ export function mergedMissingText(missing: readonly MissingLine[]): string {
 
 /** DECK-085: Riot-style text, sections in order, `<qty> <canonical name>` in stored order, empty zones omitted. */
 export function exportDeckText(deck: UserDeck, catalog: CollectionCatalogView | null): string {
-  const name = (k: string, stored: string) => catalog?.cards[k]?.name ?? stored;
+  const name = (k: string, stored: string) => {
+    const c = catalog?.cards[k];
+    return c ? displayName(c) : stored;
+  };
   return ZONE_ORDER.map((zone) => {
     const entries = zone === 'legend' || zone === 'champion' ? (deck[zone] ? [deck[zone]!] : []) : deck[zone];
     if (entries.length === 0) return null;

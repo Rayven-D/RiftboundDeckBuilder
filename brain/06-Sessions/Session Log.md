@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: Merge origin/dev e64c0a5b (PR #242, Legend champion names) into `loop/ui-sweep-fixes-2026-12-13`
+- Spec versions dev took first, ours renumbered after them: SPEC-001 0.6.13 → 0.7.1, SPEC-003 0.32 → 0.33, SPEC-002 0.8.11 → 0.8.12, SPEC-020 0.2.13 → 0.2.14; changelog lines relabelled "built as X on the H-14xx branch, renumbered at the merge onto Y"; in-text refs, pins, Depends-on, Spec Index cells, Current State rows and the H-640 "Current pins" block moved. No requirement, AC or Open-question ID clashed.
+- Repaired on our side: Deck Import DECK-085 and AC 13 and Collection Import IMP-010 / CSV file rule had literal `\n` / `\r\n` turned into real line breaks by an earlier merge; restored. Spec Index SPEC-001 duplicate 0.6.13 clause removed (H-1484 (1)); dev's unescaped `string | null` in that cell escaped.
+- Code: sweep copy kept, card names through `displayName` (deck import notes, removed lines, trade card names with the H-1423 title-case fallback, wishlist dialog keeps `effect`); LEGAL-016 tests expect "Master Yi, Wuju Bladesman is banned."; collection import keeps "Used code VEN-155.".
+- Tests: tsc app + spec clean, ng lint clean, ng test 3682/3682 (227 files), no NG0 lines. Scripted pin scan: 279 pin references, 0 stale current pins (the 53 old-version mentions are history text, same set as HEAD); Depends-on brackets balanced.
+
 ## 2026-12-14: Merge H-1422 (Decks, deck detail, history, editor, deck import) into `loop/ui-sweep-fixes-2026-12-13`
 - Specs renumbered onto HEAD: SPEC-005 0.44 → 0.47 (its Open question 40 → 42), SPEC-015 0.7.2 → 0.8.1; SPEC-006 0.37 and SPEC-002 0.8.11 kept. Pins, Spec Index and Current State moved; scripted pin scan clean.
 - Reconciled: editor/import save notice "Deck saved." + Undo (EDIT-C12); Restore, Fork, Duplicate keep H-1421's short copy sentences (S23); Deck detail Add to wishlist keeps H-1423's "Added N cards." (H-1422's override removed); DECK-C8 removes nothing since K2's one-line facts (H-1452); OWN-171 full-colour art kept.

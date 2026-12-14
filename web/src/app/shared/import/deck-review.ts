@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import {
   Component,
   ElementRef,
@@ -615,7 +616,7 @@ export class DeckReview {
 
   protected lineName(id: number): string {
     const l = this.prepared().lines[id];
-    return l?.card?.name ?? l?.raw ?? '';
+    return l?.card ? displayName(l.card) : (l?.raw ?? '');
   }
 
   /** Unsectioned candidates also offer the catalog (DECK-034); a `Champion:` section picks among its lines only. */

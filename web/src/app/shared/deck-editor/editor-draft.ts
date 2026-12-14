@@ -7,6 +7,7 @@
  * - The draft is a `UserDeck` copy; a new deck's draft has `id`, `createdAt` and `updatedAt` = '' until Save (DECK-124).
  * - Order is never changed: an added card goes to the end of its zone (DECK-112), a merged one keeps its place.
  */
+import { displayName } from '../../core/cards/display-names';
 import { ZONE_ORDER, zoneEntries } from '../../core/decks';
 import type { CardKey, DeckCard, DeckZone, PlayableCard, SharedPool, UserDeck } from '../../core/decks';
 import { availability } from '../../core/decks';
@@ -358,5 +359,6 @@ export function freeCopies(pool: SharedPool | null, deckId: string, cardKey: Car
 /** "Add Ion Arc to Main Deck" (DECK-125). */
 export function addLabel(card: PlayableCard): string {
   const zone = defaultZone(card);
-  return zone ? `Add ${card.name} to ${ZONE_LABEL[zone]}` : `Add ${card.name}`;
+  const name = displayName(card);
+  return zone ? `Add ${name} to ${ZONE_LABEL[zone]}` : `Add ${name}`;
 }

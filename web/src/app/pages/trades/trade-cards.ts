@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { CardData } from '../../core/cards/card-data';
 import { computePlaces } from '../../core/copies/copies';
@@ -94,7 +95,8 @@ export class TradeCards {
    * in title case ("ashen charge 1081" → "Ashen Charge 1081"), not the lower-case key.
    */
   name(cardKey: string): string {
-    return this.catalog()?.cards[cardKey]?.name ?? readableKey(cardKey);
+    const card = this.catalog()?.cards[cardKey];
+    return card ? displayName(card) : readableKey(cardKey);
   }
 
   /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */

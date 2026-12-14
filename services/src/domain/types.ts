@@ -56,6 +56,8 @@ export interface CardStats {
 export interface PlayableCard {
   cardKey: string;
   name: string; // canonical (CARD-018)
+  /** A Legend's "<champion>, <name>" (`Evelynn, Agony's Embrace`) when its champion is known (H-1412); else null. Show `friendlyName || name`. */
+  friendlyName: string | null;
   riotName: string; // Riot name verbatim (CARD-019)
   subtitle: string | null; // Riot subtitle verbatim; '' -> null
   type: string; // typeIds[0] or ''
@@ -166,6 +168,7 @@ export interface IngestionReport {
   setIdMismatches: string[];
   championTagUnresolved: string[]; // printingIds
   championTagMismatches: string[]; // printingIds
+  legendNoChampion: string[]; // cardKeys of Legends with no friendlyName (no champion name found, H-1412)
   variantCounts: Record<VariantKind, number>;
   nullCounts: Record<NullCountedAttribute, number>;
 }

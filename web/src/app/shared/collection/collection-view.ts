@@ -34,7 +34,7 @@ import type {
   UserDeck,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
-import { slugDisplayName } from '../../core/cards/display-names';
+import { displayName, slugDisplayName } from '../../core/cards/display-names';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
@@ -214,7 +214,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           entryId: e.entryId,
           kind: e.kind,
           cardKey,
-          name: card.name,
+          name: displayName(card),
           printingId: e.printingId,
           printingLabel: label,
           details,
@@ -240,7 +240,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
     }
     summaries.set(cardKey, {
       cardKey,
-      name: card.name,
+      name: displayName(card),
       card,
       owned: o.owned,
       tiles: [],
@@ -289,7 +289,7 @@ export const SORTS: readonly { value: CollectionSort; label: string }[] = [
 
 /**
  * COLL-040 / SPEC-001 CARD-038: every token of `nameKey(query)` (or of `looseKey(query)`, a leading "a" / "the"
- * dropped) is a substring of the cardKey. The one matcher of SPEC-014 SEARCH-010.
+ * dropped) is a substring of the cardKey (H-1412: or of a Legend's shown name). The one matcher of SPEC-014 SEARCH-010.
  */
 export const nameMatcher = searchNameMatcher;
 
@@ -306,7 +306,7 @@ export function queryTiles(
   sort: CollectionSort,
 ): CollectionTile[] {
   const match = nameMatcher(query);
-  return sortTiles(match ? tiles.filter((t) => match(t.cardKey)) : tiles, sort);
+  return sortTiles(match ? tiles.filter((t) => match(t.cardKey, t.name)) : tiles, sort);
 }
 
 /** One of the three sorts (COLL-108 (b)) over already filtered tiles; ties keep the default order. */

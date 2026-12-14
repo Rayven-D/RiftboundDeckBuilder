@@ -1,3 +1,4 @@
+import { type NamedCard, displayName } from '../../core/cards/display-names';
 import { Component, ElementRef, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks/types';
@@ -153,7 +154,7 @@ export class WishlistAddDialog implements OnDestroy {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
     const items = this.input.items.filter((it) => ids.has(it.id));
     const cat = this.data.catalog;
-    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => nameCollator.compare(a.card.name, b.card.name);
+    const byName = (a: { card: NamedCard }, b: { card: NamedCard }) => nameCollator.compare(displayName(a.card), displayName(b.card));
     if (this.sort() !== 'set') return items.sort(byName);
     const cmp = makePrintingComparator(cat.sets);
     return items.sort((a, b) => {
@@ -178,7 +179,7 @@ export class WishlistAddDialog implements OnDestroy {
       return {
         cardKey: card.cardKey,
         defaultPrintingId: card.defaultPrintingId,
-        name: card.name,
+        name: displayName(card),
         imageUrl: cat.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null,
         landscape: card.category === 'battlefield',
         wanted: this.data.wanted(card.cardKey),

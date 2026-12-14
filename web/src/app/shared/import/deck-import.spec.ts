@@ -3,7 +3,11 @@
  * Card data is a small hand-made catalog with the SPEC-001 attributes the ACs assume (Deck Import, "Acceptance
  * criteria" preamble): categories, `isChampionUnit`, `championTag`, `isSignature`.
  */
+import committedSnapshot from '../../../../../data/cards.json';
+import { type CardSnapshotFile, catalogFromSnapshot } from '../../core/cards/card-snapshot';
 import { makeCard, makeCatalog } from '../../core/decks/engine-fixtures';
+import type { UserDeck } from '../../core/decks/types';
+import { exportDeckText } from '../deck-detail/detail-view';
 import type { CardCategory, CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
 import {
   DECK_REVIEW_TEXT,
@@ -1089,5 +1093,52 @@ describe('SPEC-006 N. Legend line that did not resolve; single-slot picks (DECK-
     expect(r.slots.champion?.method).toBe('user');
     expect(r.draft.importRemovedLines).toBeUndefined();
     expect(r.draft.champion!.qty + qtyOf(r.draft.main, 'mystery card')!).toBe(2);
+  });
+});
+
+describe('H-1412 AC11: a Legend with a friendlyName in Deck Import (live snapshot)', () => {
+  const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
+
+  it("DECK-085 / DECK-070 H-1412: a deck with Legend Agony's Embrace exports Legend:\\n1 Evelynn, Agony's Embrace, and Deck Import reads the text back to the same cards", () => {
+    const deck = {
+      legend: { cardKey: 'agonys embrace', name: "Agony's Embrace", qty: 1 },
+      champion: { cardKey: 'evelynn consuming', name: 'Evelynn, Consuming', qty: 1 },
+      main: [{ cardKey: 'last caress', name: 'Last Caress', qty: 3 }],
+      sideboard: [],
+      runes: [],
+      battlefields: [],
+    } as unknown as UserDeck;
+    const text = exportDeckText(deck, live);
+    expect(text.startsWith("Legend:\n1 Evelynn, Agony's Embrace\n\n")).toBe(true);
+    const r = review(prep(text, live));
+    expect(r.lines.every((l) => l.zoneMethod === 'section')).toBe(true);
+    expect(r.questions).toEqual([]);
+    expect(r.draft.legend?.cardKey).toBe('agonys embrace');
+    expect(r.draft.champion?.cardKey).toBe('evelynn consuming');
+    expect(r.draft.main).toEqual([{ cardKey: 'last caress', name: 'Last Caress', qty: 3 }]);
+    // DECK-070: no name in the text, so the deck is named after the Legend's displayName.
+    expect(r.name).toBe("Evelynn, Agony's Embrace");
+  });
+
+  it("H-1412 / DECK-070 (Legend-only text, so PICK_CHAMPION is expected): Legend lines in either form resolve to agonys embrace; review and default deck name show Evelynn, Agony's Embrace", () => {
+    for (const legendLine of ["1 Evelynn, Agony's Embrace", "1 Agony's Embrace"]) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('agonys embrace');
+      expect(r.lines.every((l) => l.zoneMethod === 'section'), legendLine).toBe(true);
+      // The stored entry keeps the card's name; screens look the card up and show displayName.
+      expect(r.draft.legend?.name).toBe("Agony's Embrace");
+      expect(r.lines[0].name).toBe("Evelynn, Agony's Embrace");
+      expect(r.name).toBe("Evelynn, Agony's Embrace");
+    }
+  });
+
+  it("DECK-070 / H-1412: a deck whose Legend is OGN-299/298 with no name is named Kai'Sa, Daughter of the Void", () => {
+    const card = live.cards['daughter of the void'];
+    expect(card.printingIds).toContain('OGN-299/298');
+    for (const legendLine of ["1 Kai'Sa, Daughter of the Void", '1 Daughter of the Void']) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('daughter of the void');
+      expect(r.name, legendLine).toBe("Kai'Sa, Daughter of the Void");
+    }
   });
 });

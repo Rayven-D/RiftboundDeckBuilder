@@ -28,6 +28,18 @@ export function sameSlug(a: string, b: string): boolean {
 /** CARD-058 (a): domains compare case-insensitively; the same function as `sameSlug` (d4). */
 export const sameDomain = sameSlug;
 
+/** The fields `displayName` reads. */
+export type NamedCard = Pick<PlayableCard, 'name' | 'friendlyName'>;
+
+/**
+ * H-1412 (RJ 2026-12-14): the one name a screen, message or export shows for a card: a Legend's `friendlyName`
+ * (`Evelynn, Agony's Embrace`) when set, else its `name`. `name` and `cardKey` never change; lookups and search
+ * accept either form.
+ */
+export function displayName(card: NamedCard): string {
+  return card.friendlyName || card.name;
+}
+
 const TYPE_LABEL: Readonly<Record<CardCategory, string>> = {
   legend: 'Legend',
   champion: 'Champion Unit',

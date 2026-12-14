@@ -122,16 +122,25 @@ describe('SPEC-001 0.5 normalize (live-shape fixture)', () => {
     expect(report.fieldConflicts).toContainEqual({ cardKey: 'calm rune', field: 'text', printingIds: ['OGN-042/298', 'OGN-042a/298', 'RAD-R02', 'RAD-R02a', 'VEN-R02'] });
   });
 
-  it('AC11 CARD-024/025/026: Legend Daughter of the Void; Starter Legend is no champion unit', () => {
+  it("AC11 CARD-024/025/026 H-1412: Legend Daughter of the Void, friendlyName Kai'Sa, Daughter of the Void; Starter Legend is no champion unit", () => {
     expect(card('daughter of the void')).toMatchObject({
       category: 'legend',
       domains: ['fury', 'mind'],
       championTag: 'kaisa',
       isChampionUnit: false,
+      riotName: 'Daughter of the Void',
+      subtitle: null,
       name: 'Daughter of the Void',
+      friendlyName: "Kai'Sa, Daughter of the Void",
       defaultPrintingId: 'OGN-247/298',
     });
-    expect(card('dark child')).toMatchObject({ category: 'legend', isChampionUnit: false, subtitle: 'Starter', name: 'Dark Child' });
+    expect(printing('OGN-299/298').cardKey).toBe('daughter of the void');
+    expect(card('the exile')).toMatchObject({ name: 'The Exile', friendlyName: 'Riven, The Exile' });
+    // friendlyName is for Legends only.
+    expect(snapshot.cards.filter((c) => c.friendlyName !== null).map((c) => c.cardKey)).toEqual(['daughter of the void', 'the exile']);
+    // No Annie unit in the fixture, so the Starter Legend has no friendlyName and is reported (legend-no-champion).
+    expect(card('dark child')).toMatchObject({ category: 'legend', isChampionUnit: false, subtitle: 'Starter', name: 'Dark Child', friendlyName: null });
+    expect(report.legendNoChampion).toEqual(['butcher of the sands', 'dark child', 'ninetailed fox', 'the boss']);
   });
 
   it('AC12 CARD-024/025/028: battlefield Hallowed Tomb', () => {
@@ -565,5 +574,55 @@ describe('SPEC-001 0.5 normalize (edge cases)', () => {
     const r = normalize(fixture(), { variantRules: rules });
     expect(r.snapshot.printings.find((p) => p.printingId === 'OGN-205a/298')?.variant).toEqual({ kind: 'showcase', label: 'Alt Art', evidence: 'X' });
     expect(r.snapshot.variantRulesVersion).toBe('9');
+  });
+});
+
+describe('H-1412 AC11 Legend friendlyName "<champion>, <name>"', () => {
+  const legend = (id: string, name: string, tagIds: string[]) => rawCard({ id, name, cardTypeIds: ['legend'], tagIds });
+  const unit = (id: string, name: string, subtitle: string, tag: string) =>
+    rawCard({ id, name, subtitle, cardTypeIds: ['unit'], superTypeIds: ['champion'], tagIds: [tag] });
+  const { snapshot, report } = normalize(
+    rawResponse([
+      { id: 'OGS', cards: [legend('019/024', 'Wuju Bladesman', ['masteryi']), unit('001/024', 'Master Yi', 'Honed', 'masteryi')] },
+      { id: 'RAD', cards: [legend('153/167', "Agony's Embrace", ['evelynn']), unit('010/167', 'Evelynn', 'Siren', 'evelynn')] },
+      { id: 'UNL', cards: [legend('191/219', 'Wuju Master', ['masteryi']), unit('020/219', 'Master Yi', 'Meditative', 'masteryi')] },
+    ]),
+  );
+  const card = (k: string): PlayableCard | undefined => snapshot.cards.find((c) => c.cardKey === k);
+
+  it('AC11 H-1412: the two Master Yi Legends are two cards with friendlyName "Master Yi, <name>", keyed by the name', () => {
+    expect(card('wuju bladesman')).toMatchObject({ name: 'Wuju Bladesman', friendlyName: 'Master Yi, Wuju Bladesman', riotName: 'Wuju Bladesman', subtitle: null, category: 'legend' });
+    expect(card('wuju master')).toMatchObject({ name: 'Wuju Master', friendlyName: 'Master Yi, Wuju Master', riotName: 'Wuju Master', subtitle: null, category: 'legend' });
+    // Champion units get no friendlyName.
+    expect(snapshot.cards.filter((c) => c.category !== 'legend').every((c) => c.friendlyName === null)).toBe(true);
+    expect(snapshot.printings.find((p) => p.printingId === 'OGS-019/024')?.cardKey).toBe('wuju bladesman');
+  });
+
+  it("AC11 H-1412: Agony's Embrace has friendlyName Evelynn, Agony's Embrace and cardKey agonys embrace", () => {
+    expect(card('agonys embrace')).toMatchObject({ name: "Agony's Embrace", friendlyName: "Evelynn, Agony's Embrace", riotName: "Agony's Embrace", championTag: 'evelynn' });
+    expect(report.legendNoChampion).toEqual([]);
+  });
+
+  it('AC11 H-1412: a Legend with no championTag has friendlyName null and is reported (legend-no-champion)', () => {
+    const r = normalize(rawResponse([{ id: 'OGN', cards: [legend('L1', 'Lone Title', []), unit('U1', 'Ahri', 'Fox', 'ahri')] }]));
+    expect(r.snapshot.cards.find((c) => c.cardKey === 'lone title')).toMatchObject({ name: 'Lone Title', friendlyName: null });
+    expect(r.report.legendNoChampion).toEqual(['lone title']);
+  });
+
+  it('AC11 H-1412: a Legend whose champion units show two different names has friendlyName null and is reported', () => {
+    // Karma tagged vi (OGN-235/298 in the live payload): the vi units disagree, so there is no champion name.
+    const r = normalize(
+      rawResponse([{ id: 'OGN', cards: [unit('U1', 'Vi', 'Destructive', 'vi'), unit('U2', 'Karma', 'Channeler', 'vi'), legend('L1', 'Piltover Enforcer', ['vi'])] }]),
+    );
+    expect(r.snapshot.cards.find((c) => c.cardKey === 'piltover enforcer')).toMatchObject({ name: 'Piltover Enforcer', friendlyName: null });
+    expect(r.report.legendNoChampion).toEqual(['piltover enforcer']);
+  });
+
+  it("CARD-032 H-1412: a Legend's friendlyName that gives another card's name key fails ingestion, naming both", () => {
+    const raw = rawResponse([
+      { id: 'OGN', cards: [unit('U1', 'Ahri', 'Fox', 'ahri'), legend('L1', 'Nine-Tailed Fox', ['ahri']), rawCard({ id: 'S1', name: 'Ahri Ninetailed Fox' })] },
+    ]);
+    expect(() => normalize(raw)).toThrow(IngestionError);
+    expect(() => normalize(raw)).toThrow(/CARD-032.*Ahri Ninetailed Fox.*Ahri, Nine-Tailed Fox.*ahri ninetailed fox/u);
   });
 });

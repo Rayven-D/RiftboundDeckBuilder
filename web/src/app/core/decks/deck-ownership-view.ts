@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import { banStatus } from './ban-status';
 import { cachedDeckOwnership } from './deck-ownership';
 import {
@@ -164,7 +165,7 @@ export function computeDeckOwnership(
       const flags: OwnershipCard['flags'] = [];
       if (catalog && !card) flags.push('unknown-card');
       if (card?.isPreview === true) flags.push('preview');
-      const name = card?.name ?? entry.name;
+      const name = card ? displayName(card) : entry.name;
       const banStatus = cardBan(banData, entry.cardKey, deck.format, today);
       const imageUrl = card
         ? (catalog?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null)

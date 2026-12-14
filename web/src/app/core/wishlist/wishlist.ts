@@ -2,6 +2,7 @@
  * SPEC-016 Wishlist engine: pure, framework-free (WISH-095). No Angular, no storage, no network, no clock: every
  * function that writes takes `now`, and new entry ids come from the `newId` argument.
  */
+import { displayName } from '../cards/display-names';
 import { deckCards } from '../../shared/storage/records';
 import type {
   CardKey,
@@ -117,7 +118,7 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
       : (cp?.rows ?? []).filter((r) => r.copyKey === entry.printingId).reduce((s, r) => s + r.count, 0);
     return {
       entry,
-      cardName: card ? card.name : null,
+      cardName: card ? displayName(card) : null,
       printingLabel: label ?? `Printing no longer found: ${entry.printingId}`,
       imageUrl: printing?.art.thumbnailUrl ?? null,
       variantKind: printing?.variant.kind ?? null,

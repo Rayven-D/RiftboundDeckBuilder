@@ -197,8 +197,8 @@ describe('SPEC-020 names (SCAN-024 to SCAN-027)', () => {
     const p = d.checkName(l, nameRead('Herald of the Arcane'))!;
     expect(p.mode).toBe('confirm');
     expect(p.best.code).toBe('OGN-030a/298');
-    expect(p.reason).toBe(PICKER_REASONS.confirmOther('Herald of the Arcane'));
-    expect(p.reason).toBe("The name didn't match (name looks like Herald of the Arcane)");
+    expect(p.reason).toBe(PICKER_REASONS.confirmOther('Viktor, Herald of the Arcane'));
+    expect(p.reason).toBe("The name didn't match (name looks like Viktor, Herald of the Arcane)");
     expect(p.options.length).toBeLessThanOrEqual(9);
     expect(p.options.map((o) => o.code)).toContain('OGN-265/298');
     // The scan waits while the picker is open (SCAN-050): no reads, no countdown.
@@ -646,7 +646,7 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
       expect(pickerOf(d.handle(tick(null, JINX), 8400))?.best.name).toBe('Jinx, Demolitionist');
       const e = skipped();
       for (const t of [6000, 6400, 6700]) expect(e.handle(tick(null, 'Herald of the Arcane'), t).kind).toBe('idle');
-      expect(pickerOf(e.handle(tick(null, 'Herald of the Arcane'), 6800))?.best.name).toBe('Herald of the Arcane');
+      expect(pickerOf(e.handle(tick(null, 'Herald of the Arcane'), 6800))?.best.name).toBe('Viktor, Herald of the Arcane');
     });
 
     it('three reads over 0.8 s of another card let it be asked about again; missing codes alone do not', () => {

@@ -200,13 +200,13 @@ for (const size of [PHONE, DESKTOP]) {
       await ready(page);
       await showCard(page, DAUGHTER);
       await expect(strip(page)).toBeVisible({ timeout: 30_000 });
-      await expect(strip(page).locator('.strip-name')).toHaveText('Daughter of the Void');
+      await expect(strip(page).locator('.strip-name')).toHaveText("Kai'Sa, Daughter of the Void");
       await expect(strip(page).locator('.strip-code')).toHaveText('OGN-247/298');
       await expect(strip(page).locator('.added-chip')).toHaveText('Added');
       await expect(strip(page).locator('app-card-art img').first()).toHaveAttribute('src', /map\.rgpub\.io/);
       await expect(pill(page)).toHaveText(/^Next card in \d\.\d s$/);
       await expect(screen(page).locator('.guide--locked')).toHaveCount(1);
-      await expect(live(page)).toHaveText('Added Daughter of the Void, OGN-247/298. Now 1.');
+      await expect(live(page)).toHaveText("Added Kai'Sa, Daughter of the Void, OGN-247/298. Now 1.");
       let cam: FakeCamState = await camState(page);
       expect(cam.vibrate).toEqual([80]);
       // SCAN-042 (RJ 2026-12-11): a confident lock plays the bright triad.
@@ -1939,7 +1939,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     await scanned(page);
     const t = Date.now();
     await showCard(page, DAUGHTER);
-    await expect(strip(page).locator('.strip-name')).toHaveText('Daughter of the Void', { timeout: 30_000 });
+    await expect(strip(page).locator('.strip-name')).toHaveText("Kai'Sa, Daughter of the Void", { timeout: 30_000 });
     console.log(`another card locked after ${Date.now() - t} ms`);
     await expect(again(page)).toHaveCount(0);
     await expect(pill(page)).toHaveText(/^Next card in/);
