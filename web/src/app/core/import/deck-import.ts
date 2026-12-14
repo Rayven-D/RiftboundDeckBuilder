@@ -1,6 +1,5 @@
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import type { CommitOutcome } from '../../shared/import/collection-commit';
 import {
@@ -24,20 +23,19 @@ export const NEW_DECK_ID = new InjectionToken<() => string>('NEW_DECK_ID', {
   factory: () => () => crypto.randomUUID().toLowerCase(),
 });
 
-/** DECK-098 / DECK-092 / DECK-093 strings. The spec words "Deck saved." and "View deck" only. */
+/** DECK-098 / DECK-092 / DECK-093 strings (H-1422, RJ 2026-12-13, Copy Review I9 and EDIT-C12: short forms). */
 export const DECK_SAVE_TEXT = {
   saved: 'Deck saved.',
-  view: 'View deck',
-  catalogError: "Card data couldn't load, so the cards can't be matched yet. Try again in a moment.",
+  catalogError: "Card data didn't load. Try again.",
   /** DECK_LIMIT */
-  limit: `You already have ${LIMITS.maxDecks} decks, the most you can keep. Delete a deck to save this one.`,
+  limit: `${LIMITS.maxDecks}-deck limit reached. Delete one to save.`,
   /** DECK_TOO_LARGE */
   tooLarge: `This deck is too large to save: at most ${LIMITS.maxDeckEntries} different entries and ${LIMITS.maxDeckCopies} cards.`,
   /** STORAGE_FULL */
-  storageFull: "Couldn't save: this device's storage is full. Nothing was saved.",
+  storageFull: 'Storage full. Nothing saved.',
   failed: "Couldn't save the deck. Nothing was saved. Try again.",
   /** DECK-097: the gate closed while the dialog was open (session lost, signed out in another tab). */
-  signedOut: 'Sign in again to save this deck. Nothing was saved.',
+  signedOut: 'Sign in again. Nothing saved.',
 } as const;
 
 /**
@@ -54,7 +52,6 @@ export class DeckImport implements DeckImportCommitter {
   private readonly cardData = inject(CardData);
   private readonly gate = inject(SignInGate);
   private readonly fillNotices = inject(FillNotices);
-  private readonly router = inject(Router);
   private readonly newId = inject(NEW_DECK_ID);
 
   /** Emits the saved record (as stored, `updatedAt` stamped) after every save this tab wrote. */
@@ -92,9 +89,9 @@ export class DeckImport implements DeckImportCommitter {
       // written; the stamped copy is read again by whoever lists the decks
     }
     this.saved.next(stored);
-    // COPY-030 (d): the new deck takes its free copies; the notice keeps View deck and adds Undo (COPY-035 (a)).
-    const view = { label: DECK_SAVE_TEXT.view, run: () => void this.router.navigate(['/decks', stored.id]) };
-    await this.fillNotices.afterWrite(stored.id, DECK_SAVE_TEXT.saved, view);
+    // COPY-030 (d): the new deck takes its free copies; H-1422 (Copy Review EDIT-C12): the notice is "Deck saved." with
+    // Undo when copies moved, no View deck and no copies sentence.
+    await this.fillNotices.afterWrite(stored.id, DECK_SAVE_TEXT.saved, undefined, { brief: true });
     this.app.majorAction(); // SYNC-126 (a) 1: an imported deck saved
     return { status: 'written' };
   }

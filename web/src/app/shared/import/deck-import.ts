@@ -65,6 +65,8 @@ export interface DeckImportLine {
   readonly line: number;
   /** The line as written (trimmed), for `importRemovedLines` (DECK-042). */
   readonly raw: string;
+  /** H-1422: the card name as typed (no quantity or code), for the review's left-out note; absent = use `raw`. */
+  readonly name?: string;
   readonly qty: number;
   /** The section label in effect, or null (unsectioned, DECK-030). */
   readonly section: DeckSection | null;
@@ -102,6 +104,11 @@ export interface PreparedDeck {
   readonly catalog: CollectionCatalogView;
   /** SPEC-002 ban and format data for the review's legality (DECK-050); null when it could not load. */
   readonly legalityData: LegalityData | null;
+  /**
+   * H-1422 (Editor finding 7): lines the parser could not read (an error on the line, e.g. no number), left out before
+   * the review; the review's left-out note names them with the others.
+   */
+  readonly skippedLines?: readonly { readonly line: number; readonly raw: string }[];
 }
 
 /** What the review's Save passes to the committer: the record as the review built it (`DeckReview.draft`). */
@@ -222,7 +229,10 @@ export interface DeckReview {
   readonly issues: readonly ReviewIssue[];
   /** Resolution notes on resolved lines (DECK-015 warnings), by line. */
   readonly notes: readonly ReviewNote[];
-  /** H-452: lines left out of the deck (DECK-042), in `importRemovedLines` order: line number and card name or text. */
+  /**
+   * H-452: lines left out of the deck (DECK-042) and, H-1422 (Editor finding 7), the lines the parser could not read, by
+   * line number: line number and card name or text.
+   */
   readonly removedLines: readonly { readonly line: number; readonly name: string }[];
   /** Copies per zone (DECK-001 summary). */
   readonly byZone: Readonly<Record<DeckZone, number>>;
@@ -267,12 +277,13 @@ export const DECK_REVIEW_TEXT = {
   unknownCode: (code: string) => `${code} isn't in the card data. Add the card name or fix the code.`,
   codeMismatch: (code: string, codeCard: string, named: string) => `${code} is ${codeCard}, but the line says ${named}.`,
   ambiguousCode: (code: string) => `${code} matches more than one card in the card data.`,
-  codeUsed: (code: string, card: string) => `${code} is ${card}, so that card was used.`,
+  /** H-1422 (Copy Review I8): "Used {card}." (the line shows the code). */
+  codeUsed: (card: string) => `Used ${card}.`,
   nameUsed: (code: string) => `${code} isn't in the card data, so the card name was used.`,
   /** IMP-067 `VARIANT_UNMAPPED` (SPEC-003 0.26 wording, H-1148). */
-  variantUnmapped: (code: string) => `${code} isn't in the card data, so the closest printing was used.`,
+  variantUnmapped: 'Used closest printing.',
   /** IMP-067 (1) promo suffix word, `UNKNOWN_PRINTING` (SPEC-003 0.27 wording; DECK-015 v0.32: does not block Save). */
-  promo: (code: string, card: string) => `${code} is a promo the card data doesn't have, so it was added as ${card} with no printing.`,
+  promo: (code: string, card: string) => `${code} added as ${card}, no printing.`, // H-1422 (Copy Review C27)
   /** DECK-026 */
   token: (name: string) => `${name} is a token and can't be put in a deck`,
   /** DECK-022 */
@@ -283,10 +294,9 @@ export const DECK_REVIEW_TEXT = {
   championExtraToMain: (n: number) =>
     `1 copy is the Chosen Champion; ${n === 1 ? 'the other copy moves' : `the other ${n} move`} to the Main Deck`,
   /** DECK-037 */
-  noSideboard:
-    'This list has no Sideboard section, so all cards are in the Main Deck. Move sideboard cards if needed.',
+  noSideboard: 'No Sideboard section; all cards in Main Deck.',
   /** DECK-071 */
-  sourceUrlInvalid: 'This link isn\'t an http or https address, so it is kept as text.',
+  sourceUrlInvalid: 'Link kept as text.',
   sourceTooLong: `The source can be at most ${MAX_SOURCE_TEXT} characters.`,
   nameRequired: 'Give the deck a name.',
   /** DECK-041 (AC 8): "1 card needs attention". */
@@ -353,7 +363,7 @@ export function prepareDeckImport(
     if (e.section) sections.add(e.section);
     if (e.quantity <= 0) continue; // ZERO_QUANTITY adds nothing (IMP-008)
     const raw = (sourceLines[e.line - 1] ?? '').trim() || rawOf(e);
-    const base = { id: lines.length, line: e.line, raw, qty: e.quantity, section: e.section, code: e.printing?.text ?? null };
+    const base = { id: lines.length, line: e.line, raw, ...(e.name ? { name: e.name } : {}), qty: e.quantity, section: e.section, code: e.printing?.text ?? null };
     lines.push({ ...base, ...resolveEntry(e, exact, findName, findAlias, lookup, catalog) });
   }
   // DECK-041 (H-047): a deck-code card group from a set the table lacks (IMP-032) blocks Save until it is removed.
@@ -362,10 +372,18 @@ export function prepareDeckImport(
     const attention = { code: 'UNKNOWN_SET_INDEX' as const, message: i.message };
     lines.push({ id: lines.length, line: i.line, raw: i.raw, qty: 0, section: null, code: null, card: null, attention, choices: [], note: null, noteKind: null });
   }
+  // H-1422 (Editor finding 7): parse errors on a line (not the deck-code groups above) are left out; keep them to name.
+  const skippedLines: { line: number; raw: string }[] = [];
+  for (const i of parse.issues) {
+    if (i.severity !== 'error' || i.line <= 0 || i.code === 'UNKNOWN_SET_INDEX') continue;
+    if (skippedLines.some((x) => x.line === i.line)) continue;
+    skippedLines.push({ line: i.line, raw: (sourceLines[i.line - 1] ?? '').trim() || i.raw });
+  }
   const cards = Object.values(catalog.cards);
   return {
     status: 'ok',
     lines,
+    skippedLines,
     sourceFormat: parse.format,
     catalogVersion: catalog.catalogVersion,
     sections,
@@ -428,7 +446,7 @@ function resolveEntry(
   if (found.status === 'found') {
     const codeCard = catalog.cards[found.cardKey];
     // DECK-015: VARIANT_UNMAPPED is a note that does not block Save (IMP-067).
-    const first = promo ? T.promo(code, codeCard.name) : found.variantUnmapped ? T.variantUnmapped(code) : null;
+    const first = promo ? T.promo(code, codeCard.name) : found.variantUnmapped ? T.variantUnmapped : null;
     const firstKind = promo ? 'promo' : 'variantUnmapped';
     // IMP-068 (a), DECK-015 v0.32: the name is the code's card, or finds it through the CARD-039 Legend alias.
     const alias = e.name ? findAlias(e.name) : null;
@@ -437,7 +455,7 @@ function resolveEntry(
     const named = exact(e.name) ?? (aliasCards.length === 1 ? catalog.cards[aliasCards[0]] ?? null : null);
     // DECK-015: PRINTING_NAME_MISMATCH blocks Save until the user picks (IMP-068 b).
     if (named) return needs('PRINTING_NAME_MISMATCH', T.codeMismatch(code, codeCard.name, named.name), [codeCard, named]);
-    const used = T.codeUsed(code, codeCard.name);
+    const used = T.codeUsed(codeCard.name);
     return ok(codeCard, first ? `${first} ${used}` : used, 'codeUsed'); // IMP-068 (c)
   }
   if (found.status === 'ambiguous') {
@@ -516,7 +534,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
   const removedLines: { line: number; name: string }[] = [];
   const leaveOut = (line: DeckImportLine, card: PlayableCard | null) => {
     removedRaw.push(line.raw);
-    removedLines.push({ line: line.line, name: card?.name ?? line.raw });
+    removedLines.push({ line: line.line, name: card?.name ?? line.name ?? line.raw });
   };
   const attention: DeckImportLine[] = [];
   const placed: Placed[] = [];
@@ -538,7 +556,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
       card = picked;
       // H-452: the user kept the code's card over the typed name (DECK-015, IMP-068 b): same warning as IMP-068 (c).
       if (line.attention?.code === 'PRINTING_NAME_MISMATCH' && line.code && picked === line.choices[0])
-        notes.push({ id: line.id, line: line.line, message: T.codeUsed(line.code, picked.name), removable: true });
+        notes.push({ id: line.id, line: line.line, message: T.codeUsed(picked.name), removable: true });
     } else if (line.note)
       notes.push({ id: line.id, line: line.line, message: line.note, removable: line.noteKind === 'codeUsed' });
     // DECK-026: tokens are rejected in any section, with a warning; their text goes to importRemovedLines.
@@ -823,7 +841,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
     questions,
     issues,
     notes,
-    removedLines,
+    removedLines: [...removedLines, ...(p.skippedLines ?? []).map((x) => ({ line: x.line, name: x.raw }))].sort((a, b) => a.line - b.line),
     byZone,
     defaultName,
     name,

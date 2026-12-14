@@ -279,7 +279,7 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await page.getByRole('tab', { name: 'Missing' }).click();
   await button.click();
-  await expect(snack(page)).toContainText(/Added \d+ cop(y|ies) of \d+ cards? to your wishlist\./);
+  await expect(snack(page)).toContainText(/^Added \d+ cards? to your wishlist\./); // H-1422: deck detail's shorter notice
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(button).toBeFocused();
   await button.click();

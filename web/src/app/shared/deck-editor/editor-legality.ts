@@ -10,6 +10,10 @@ import { evaluateLegality, legalityCatalog, supportedFormat, toDeckInput } from 
 import type { LegalityData, LegalityFormatId, LegalityResult } from '../../core/legality/types';
 import { formatName, type DraftZones } from './editor-draft';
 import { deckFormats, type DeckFormatChip } from '../deck-detail/format-legality';
+import { notCheckedLines } from '../deck-detail/not-checked-list';
+
+/** I4 (H-1422, RJ 2026-12-13): the line when the card data or the rules data is not loaded. */
+export const EDITOR_LEGALITY_TEXT = { notLoaded: "Rules couldn't be checked." } as const;
 
 export type EditorVerdict = LegalityResult['verdict'];
 
@@ -22,10 +26,10 @@ export interface EditorProblem {
 
 export interface EditorLegality {
   readonly verdict: EditorVerdict;
-  /** OWN-004 / DECK-051 label: "Legal in Standard as of …", "Not legal in Standard today", "Not fully checked". */
+  /** OWN-004 / DECK-051 label: "Legal in Standard", "Not legal in Standard", "Not fully checked". */
   readonly label: string;
   readonly problems: readonly EditorProblem[];
-  /** DECK-052: reasons a rule could not be checked. */
+  /** DECK-052: what was not checked, one line per rule as the Rule check shows it (H-1422 DECK-C11). */
   readonly notChecked: readonly string[];
 }
 
@@ -41,7 +45,7 @@ export function editorLegality(
   asOf: string,
 ): EditorLegality {
   const notChecked = (reason: string): EditorLegality => ({ verdict: 'incomplete', label: verdictLabel(null, ''), problems: [], notChecked: [reason] });
-  if (!data || !catalog) return notChecked('The rules could not be checked: the card data or the rules data is not loaded.');
+  if (!data || !catalog) return notChecked(EDITOR_LEGALITY_TEXT.notLoaded);
   const def = supportedFormat(data.formats, format);
   if (!def) return notChecked(`The ${formatName(format)} rules are not available yet.`);
   const result = evaluateLegality(
@@ -55,7 +59,8 @@ export function editorLegality(
       .filter((v) => v.severity === 'error')
       .map((v) => ({ text: v.message, cardKey: v.cardKey ?? null, zone: (v.zone as DeckZone | undefined) ?? null })),
   );
-  const reasons = [...new Set(result.rules.flatMap((r) => (r.status === 'not_evaluated' && r.notEvaluatedReason ? [r.notEvaluatedReason] : [])))];
+  const items = result.rules.flatMap((r) => (r.status === 'not_evaluated' ? (r.notEvaluatedItems ?? []) : []));
+  const reasons = notCheckedLines(items).map((l) => l.text);
   return { verdict: result.verdict, label: verdictLabel(result, formatName(format)), problems, notChecked: reasons };
 }
 

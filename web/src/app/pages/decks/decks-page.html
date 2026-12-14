@@ -17,20 +17,11 @@
       </mat-menu>
     }
   </div>
-  <!-- OWN-105 (g) -->
-  <p class="page-lede">{{ text.lede }}</p>
   @if (gate.content()) {
     @switch (phase()) {
       @case ('ready') {
         <!-- OWN-105 (b): polite status. -->
         <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
-        @if (hiddenLocked() > 0) {
-          <!-- OWN-105 (d), brief choice 7 -->
-          <p class="locked-hint">
-            <span>{{ text.lockedHint }}</span>
-            <button type="button" class="text-button" (click)="showLocked()">{{ text.showLocked }}</button>
-          </p>
-        }
       }
       @case ('loading') {
         <p class="count-line">
@@ -55,7 +46,8 @@
   }
 
   @if (phase() === 'empty') {
-    <app-empty-state [heading]="empty.heading" [message]="empty.message">
+    <!-- H-1422 (Copy Review D2): the heading and the buttons only. -->
+    <app-empty-state [heading]="empty.heading">
       @if (!guest()) {
         <button #emptyImport type="button" class="button" aria-haspopup="dialog" (click)="openImport()">Import deck</button>
       }
@@ -178,7 +170,6 @@
           role="radiogroup"
           aria-label="Ownership"
           [attr.aria-disabled]="ownershipDisabled() || null"
-          [attr.aria-describedby]="ownershipDisabled() ? 'own-hint' : null"
         >
           <button
             type="button"
@@ -310,10 +301,6 @@
         </div>
       }
     </div>
-    @if (ownershipDisabled() && !isPhone()) {
-      <!-- OWN-105 (f) -->
-      <p id="own-hint" class="toolbar-hint">{{ text.ownershipDisabled }}</p>
-    }
 
     <!-- OWN-105 (c). Brief H-733 S5 (2): the row grows and shrinks (grid rows 0fr / 1fr) instead of popping; while it
          closes it keeps the last chips, inert. -->
@@ -330,7 +317,10 @@
               {{ c.label }}<app-icon name="close" />
             </button>
           }
-          <button type="button" class="text-button" (click)="clearAll()">{{ text.clearFilters }}</button>
+          @if (!noMatch()) {
+            <!-- H-1422 DECK-C1: while the no-match card shows, Clear filters is there only. -->
+            <button type="button" class="text-button" (click)="clearAll()">{{ text.clearFilters }}</button>
+          }
         </div>
       </div>
     </div>
@@ -346,7 +336,7 @@
           </div>
         }
       </div>
-    } @else if (results().length === 0) {
+    } @else if (noMatch()) {
       <!-- L5 -->
       <app-empty-state [heading]="text.noMatch">
         <button type="button" class="button" (click)="clearAll()">{{ text.clearFilters }}</button>
@@ -359,7 +349,7 @@
       <!-- OWN-002 / OWN-084: every tile at once, off-screen ones skipped with a reserved height. -->
       <ul #grid class="deck-grid skeleton-replaced" role="list" aria-label="Your decks" aria-describedby="count-line">
         @for (e of results(); track e.deck.id; let i = $index) {
-          <li [attr.data-deck]="e.deck.id"><app-deck-tile [summary]="e.summary" [freeHint]="e.freeHint" [eager]="i < 3" [hiddenFromFriends]="hiddenDecks().has(e.deck.id)" /></li>
+          <li [attr.data-deck]="e.deck.id"><app-deck-tile [summary]="e.summary" [freeHint]="e.freeHint" [headingLevel]="2" [eager]="i < 3" [hiddenFromFriends]="hiddenDecks().has(e.deck.id)" /></li>
         }
       </ul>
     }

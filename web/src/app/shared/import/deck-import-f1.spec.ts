@@ -75,7 +75,7 @@ describe('SPEC-006 printing codes on F1 (H-057; DECK-015, DECK-041, DECK-096)', 
 
   it('DECK-015 / IMP-067: VARIANT_UNMAPPED (OGN-007z) uses the base card with a note and does not block Save', () => {
     const r = review(prep('Legend: 1 Kennen, Heart of the Tempest\nChampion: 1 Kennen, Storm of Shuriken\nMain Deck:\n2 OGN-007z'));
-    expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([[4, "OGN-007z isn't in the card data, so the closest printing was used.", false]]);
+    expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([[4, 'Used closest printing.', false]]);
     expect(r.blockers.unresolvedLines).toBe(0);
     expect(r.canSave).toBe(true);
   });
@@ -169,11 +169,11 @@ describe('SPEC-006 0.32 DECK-015 with SPEC-003 0.27 (H-1163, H-1164)', () => {
     expect(c.lines[0].card?.cardKey).toBe('heart of the tempest');
   });
 
-  it('DECK-015 v0.32 / IMP-067 (1): a promo code (OGN-169-p) gives Gust with the promo note, which does not block Save', () => {
+  it('DECK-015 v0.32 / IMP-067 (1) / H-1422 C27: a promo code (OGN-169-p) gives Gust with the note "OGN-169-p added as Gust, no printing.", which does not block Save', () => {
     const r = review(prep('Main Deck:\n3 Gust OGN-169-p'), { legend: 'empty', champion: 'empty' });
     expect(qtyOf(r.draft.main, 'gust')).toBe(3);
     expect(r.attention).toEqual([]);
-    expect(r.notes.map((n) => n.message)).toEqual(["OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing."]);
+    expect(r.notes.map((n) => n.message)).toEqual(['OGN-169-p added as Gust, no printing.']);
     expect(r.blockers.unresolvedLines).toBe(0);
   });
 

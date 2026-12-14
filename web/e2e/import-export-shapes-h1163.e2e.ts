@@ -66,10 +66,15 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
       const dialog = page.locator('mat-dialog-container');
       await expect(dialog.locator('h2')).toHaveText(kind === 'collection' ? 'Add to your collection' : 'Import deck', { timeout: 20_000 });
       const hint = dialog.locator('#import-format-hint');
-      await expect(hint).toBeVisible();
-      expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      if (kind === 'collection') {
+        await expect(hint).toBeVisible();
+        expect((await hint.textContent())!.replace(/\s+/g, ' ').trim()).toBe(HINT);
+      } else await expect(hint).toHaveCount(0); // H-1422 EDIT-C3: the deck dialog has no format hint
       await dialog.locator('textarea').fill('3 Lightning Rush VEN 156/166');
-      await expect(dialog.locator('.format-text')).toHaveText('Read as Plain text: no section labels found.');
+      // H-1422 EDIT-C5: the deck dialog drops the reason.
+      await expect(dialog.locator('.format-text')).toHaveText(
+        kind === 'collection' ? 'Read as Plain text: no section labels found.' : 'Read as Plain text.',
+      );
       await expect(dialog.locator('.summary .issues')).toHaveCount(0);
       if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1164-hint-${kind}-${label}.png`) });
     });

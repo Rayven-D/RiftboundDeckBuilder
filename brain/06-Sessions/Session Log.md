@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-13: H-1422 Decks, deck detail, history, editor and deck import sweep fixes (builder, uncommitted)
+- RJ "Bugs + all copy as proposed": Decks findings 1 to 11 and 13, Editor findings 1 to 9, and the Decks list, Deck detail, history and editor/import copy rows. Shorter strings throughout, one missing-copies number (lock notice = Missing panel), one not-checked line per rule, Show cards and View buttons named per line/version, tile names as level-2 headings, no "Imported" on editor-built decks, the import review behind a closed Problems toggle and naming every left-out line.
+- Also from sibling sessions: no back link above 40rem on the signed-out deck page (SHELL-C7), the shorter promo note (C27), and the ban labels "Banned" and "Banned from Jan 5" (C33).
+- Left for other sessions: Delete confirm spacing (shared dialog), the "Edit" breadcrumb (app shell), the Card Type line (card facts), the sign-in panel line, the shared parser strings. [[Decks]] and [[Decks Components]] quote the new strings.
+
 ## 2026-12-13: UI sweep of dev, copy focus (`loop/ui-sweep-2026-12-13` @ 97fa560)
 - All 7 areas at 1440 and 390, both themes, ui-tester on Opus, on the emulators; inventories built for 6 areas. P1 0, P2 24, P3 46. [[Sweep 2026-12-13]]
 - RJ's focus was too much text: [[Copy Review]] lists 204 rows (42 Remove, 162 shorten) for RJ to mark keep or cut. No board rows filed yet, RJ decides first.

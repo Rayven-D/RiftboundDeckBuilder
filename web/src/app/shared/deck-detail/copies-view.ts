@@ -1,5 +1,4 @@
 import type { PlaceRef, PlacesView } from '../../core/copies/types';
-import { copiesWord } from '../../core/copies/notices';
 import type { OwnershipCard } from '../../core/decks';
 import type { Folder, StoredTags } from '../storage/records';
 
@@ -20,12 +19,15 @@ export interface ShortfallLine {
 import type { NotAvailableRow } from './detail-view';
 export type { NotAvailableRow };
 
+/**
+ * H-1422 (RJ 2026-12-13, Copy Review K4, DECK-C6, DECK-C9): no "In this deck: x of y" line (the count is right above);
+ * short shortfall lines ("1 free copy", "3 in Binder (not for decks)", "1 in Jinx Aggro"); a deck that holds copies is
+ * listed under "owned but not available" only, unless Move here can take from it (then its line keeps the button).
+ */
 export interface DeckCardCopiesView {
-  /** "In this deck: 1 of 2". */
-  heldLine: string;
   /** "1 × OGN-012", "1 × Printing not specified". */
   keyLines: string[];
-  /** COPY-043: "1 copy here is tagged Collector and isn't counted." */
+  /** COPY-043: "1 tagged Collector, not counted". */
   excludedHeldLine: string | null;
   shortfall: ShortfallLine[];
   /** OWN-126 / COPY-078: null when hidden (u = 0 and e = 0). */
@@ -43,8 +45,6 @@ export interface CopiesViewArgs {
   /** OWN-147: the folders record could not be read; free counts and lines that need folders are hidden. */
   foldersUnreadable: boolean;
 }
-
-const isAre = (n: number) => (n === 1 ? 'is' : 'are');
 
 /** The SPEC-007 label of a copy key: the printing code where known, "Printing not specified" for `u`. */
 function keyLabel(card: OwnershipCard, copyKey: string): string {
@@ -69,14 +69,14 @@ export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {
   if (h.heldExcluded > 0) {
     const row = cp?.rows.find((r) => me(r.place) && r.excluded);
     const n = h.heldExcluded;
-    excludedHeldLine = `${copiesWord(n)} here ${isAre(n)} tagged ${tagLabel(row?.excludedByTagIds ?? [])} and ${n === 1 ? "isn't" : "aren't"} counted.`;
+    excludedHeldLine = `${n} tagged ${tagLabel(row?.excludedByTagIds ?? [])}, not counted`;
   }
 
   // COPY-079 (b): shortfall lines.
   const shortfall: ShortfallLine[] = [];
   if (h.missing > 0 && cp) {
     const f = a.foldersUnreadable ? 0 : Math.min(cp.free, h.missing);
-    if (f > 0) shortfall.push({ text: `${f} free ${f === 1 ? 'copy' : 'copies'} can go in`, fill: a.canMove });
+    if (f > 0) shortfall.push({ text: `${f} free ${f === 1 ? 'copy' : 'copies'}`, fill: a.canMove });
     if (!a.foldersUnreadable) {
       // Folders not used for decks, in folder order.
       const perFolder = new Map<string, { n: number; movable: number }>();
@@ -92,7 +92,7 @@ export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {
       for (const [id, x] of perFolder) {
         const name = folderById.get(id)!.name;
         shortfall.push({
-          text: `${x.n} more in ${name} (not used for decks)`,
+          text: `${x.n} in ${name} (not for decks)`,
           ...(a.canMove && x.movable > 0 ? { move: { kind: 'folder' as const, folderId: id }, placeName: name } : {}),
         });
       }
@@ -104,15 +104,13 @@ export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {
         const label = tagLabel(r.excludedByTagIds);
         tagged.set(label, (tagged.get(label) ?? 0) + r.count);
       }
-      for (const [label, n] of tagged) shortfall.push({ text: `${n} more ${isAre(n)} tagged ${label}` });
+      for (const [label, n] of tagged) shortfall.push({ text: `${n} tagged ${label}` });
     }
-    // Other decks holding copies (Decks list order).
+    // Other decks holding copies (Decks list order): only those Move here can take from (DECK-C9: the rest are in the
+    // "owned but not available" list already).
     for (const o of h.otherDecks) {
-      if (o.holds < 1) continue;
-      shortfall.push({
-        text: `${o.holds} more ${isAre(o.holds)} in ${o.deckName}`,
-        ...(a.canMove && !o.locked && !a.places.byDeck[o.deckId]?.locked ? { move: { kind: 'deck' as const, deckId: o.deckId }, placeName: o.deckName } : {}),
-      });
+      if (o.holds < 1 || !a.canMove || o.locked || a.places.byDeck[o.deckId]?.locked) continue;
+      shortfall.push({ text: `${o.holds} in ${o.deckName}`, move: { kind: 'deck' as const, deckId: o.deckId }, placeName: o.deckName });
     }
   }
 
@@ -136,7 +134,7 @@ export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {
     }
   }
 
-  return { heldLine: `In this deck: ${h.held} of ${h.need}`, keyLines, excludedHeldLine, shortfall, notAvailable };
+  return { keyLines, excludedHeldLine, shortfall, notAvailable };
 }
 
 /**

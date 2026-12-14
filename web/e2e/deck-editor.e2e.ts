@@ -33,11 +33,11 @@ test('H-711 desktop: Edit cards, Add, the leave warning, Save', async ({ page, c
   await shot(page, 'editor-1440');
   const first = page.locator('app-editor-result').first();
   await first.locator('button.add').click();
-  await expect(page.locator('.unsaved')).toHaveText('Unsaved changes');
+  await expect(page.locator('.unsaved')).toHaveText('Unsaved'); // H-1422 I2
   await shot(page, 'editor-1440-changed');
   await page.getByRole('link', { name: 'Collection' }).first().click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('Discard your changes to');
+  await expect(dialog.getByRole('heading')).toHaveText('Discard changes?'); // H-1422 I3
   await dialog.getByRole('button', { name: 'Keep editing' }).click();
   await expect(page).toHaveURL(new RegExp('/edit$'));
   await page.locator('button.save').click();
@@ -76,5 +76,42 @@ test('H-711 phone: the deck is the page; Add cards opens the sheet and adding ke
   await page.goto('/decks');
   await shot(page, 'decks-390');
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
+  expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('H-1422 phone (390): Save is at least 44 px tall, the deck name is one ellipsized line, an empty new deck has no verdict, the tray says "1 card"', async ({ page, context }) => {
+  await blockFirebase(context);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seed = await buildSeed();
+  await seedStorage(page, seed);
+  await page.goto(`/decks/${OPEN_DECK_ID}/edit`);
+  const save = page.locator('button.save');
+  await expect(save).toBeVisible();
+  // Editor finding 2: the header Save is a full touch target.
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Editor finding 6: the name never wraps; a long one ends in an ellipsis.
+  const name = page.locator('.deck-name').first();
+  const css = await name.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.whiteSpace, s.overflow, s.textOverflow];
+  });
+  expect(css).toEqual(['nowrap', 'hidden', 'ellipsis']);
+  expect((await name.boundingBox())!.height).toBeLessThanOrEqual(48);
+
+  await page.goto('/decks/new');
+  await expect(page.getByRole('button', { name: 'Add cards' })).toBeVisible();
+  // Editor finding 3: no "Not legal" verdict or Problems toggle until a card is added; EDIT-C2: no start card.
+  await expect(page.locator('.verdict')).toHaveCount(0);
+  await expect(page.locator('button[aria-controls="editor-problems"]')).toHaveCount(0);
+  await expect(page.getByText('Start with a Legend or any card.')).toHaveCount(0);
+  await expect(page.getByText('No cards yet')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add cards' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.locator('app-editor-result button.add').first().click();
+  // Editor finding 1: one card reads "1 card".
+  await expect(sheet.locator('.tray-total')).toHaveText('1 card');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('.verdict')).toHaveCount(1);
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });

@@ -479,7 +479,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new DeckStoreError('DECK_LIMIT'));
     await pressAdd(h);
     expect(notices).toEqual([DECK_SAVE_TEXT.limit]);
-    expect(notices[0]).toBe('You already have 200 decks, the most you can keep. Delete a deck to save this one.');
+    expect(notices[0]).toBe('200-deck limit reached. Delete one to save.'); // H-1422 I9 (DECK_SAVE_TEXT)
     expect(await stores.decks.list()).toHaveLength(0);
     // Pressable again: not aria-disabled or busy, and a second press writes.
     const again = await openAdd(h);

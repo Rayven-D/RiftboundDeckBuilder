@@ -5,7 +5,7 @@ import { LOCK_REMOVAL_TEXT, lockRemovalLines } from './deck-locks';
 
 /**
  * SPEC-008 SHARE-088 (v0.6, H-665): the block a removal confirmation shows when it would take copies a card-name lock
- * holds (SHARE-087): the intro "Some of the cards you are removing are locked in your decks. Going on unlocks them:"
+ * holds (SHARE-087): the intro "Removing these unlocks your decks:"
  * and one line per affected deck with each name and how many copies it has locked, plus "'<deck>' will no longer be
  * locked." for a locked deck (`lockLosses`, proposal wording, SPEC-008 Open question 8). It goes inside the change's
  * own confirmation (the IMP-050 Replace, the COLL-058 Undo; IMP-050a), so one dialog only. It sits in the dialog

@@ -65,8 +65,8 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(r.verdict).toBe('illegal');
       const v = rule(r, 'LEGAL-016').violations;
       expect(v.map((x) => x.message)).toEqual([
-        'Nocturne, Horrifying is banned in Standard as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).',
-        'Rhasa the Sunderer is banned in Standard as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).',
+        'Nocturne, Horrifying is banned.',
+        'Rhasa the Sunderer is banned.',
       ]);
       expect(v.every((x) => x.banWaveId === 'std-2026-11-23' && x.zone === 'main' && x.effectiveDate === '2026-11-23')).toBe(true);
       for (const id of ['LEGAL-003', 'LEGAL-005', 'LEGAL-008', 'LEGAL-010', 'LEGAL-011', 'LEGAL-013']) expect(rule(r, id).status).toBe('pass');
@@ -151,7 +151,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       const main = KENNEN_1.main.map((x) => (x.name === 'Trifarian Captain' ? { ...x, qty: 2 } : x));
       const r = run(withZone(KENNEN_1, 'main', main), '2026-11-08');
       expect(rule(r, 'LEGAL-003').violations[0].message).toBe(
-        'The main deck must have exactly 40 cards including the Chosen Champion; it has 39 (-1).',
+        'Main Deck: 39 of 40',
       );
       const none = run({ ...KENNEN_1, chosenChampion: null }, '2026-11-08');
       expect(rule(none, 'LEGAL-004').status).toBe('fail');
@@ -169,7 +169,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
 
     it('AC 10 LEGAL-008: 11 runes fail', () => {
       const r = run(withZone(KENNEN_1, 'runes', [{ name: 'Chaos Rune', qty: 8 }, { name: 'Order Rune', qty: 3 }]), '2026-11-08');
-      expect(rule(r, 'LEGAL-008').violations[0].message).toBe('The rune deck must have exactly 12 runes; it has 11.');
+      expect(rule(r, 'LEGAL-008').violations[0].message).toBe('Runes: 11 of 12'); // H-1422 EDIT-C8
     });
 
     it('AC 13 LEGAL-019: an unknown name fails, is not counted as any card, and the verdict is illegal', () => {
@@ -302,7 +302,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(rule(run(soloDeck('Origins Card'), '2027-12-31', catalogWith(ogn), rotating), 'LEGAL-017').violations).toEqual([]);
       const rotated = rule(run(soloDeck('Origins Card'), '2028-01-01', catalogWith(ogn), rotating), 'LEGAL-017').violations;
       expect(rotated.find((v) => v.cardName === 'Origins Card')?.message).toBe(
-        "Origins Card isn't legal in Standard on Jan 1, 2028: its sets (OGN) are no longer legal.",
+        'Origins Card: sets no longer legal.', // H-1422 E14
       );
     });
 
@@ -451,7 +451,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       const deck = { ...clean(), legend: YI };
       const r = run2v2(deck, '2026-11-28', cat);
       const v = rule(r, 'LEGAL-016').violations;
-      expect(v.map((x) => [x.message, x.zone])).toEqual([[`${YI} is banned in 2v2 as of Nov 28, 2026.`, 'legend']]);
+      expect(v.map((x) => [x.message, x.zone])).toEqual([[`${YI} is banned.`, 'legend']]);
       expect(v[0].effectiveDate).toBeUndefined();
       expect(r.verdict).toBe('illegal');
       expect(rule(run(deck, '2026-11-28', cat), 'LEGAL-016').violations).toEqual([]);
@@ -459,7 +459,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
 
     it('SPEC-002 AC 30 LEGAL-F04: Fight or Flight is banned in Standard (First bans) and legal in 2v2', () => {
       const std = rule(run(withFoF, '2026-11-28', cat), 'LEGAL-016').violations;
-      expect(std.map((x) => x.message)).toEqual(['Fight or Flight is banned in Standard as of Nov 28, 2026 (First bans, effective Mar 31, 2026).']);
+      expect(std.map((x) => x.message)).toEqual(['Fight or Flight is banned.']);
       expect(std[0].banWaveId).toBe('std-2026-03-31');
       expect(rule(run2v2(withFoF, '2026-11-28', cat), 'LEGAL-016').status).toBe('pass');
       expect(banStatus(BANS, 'fight or flight', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' });
@@ -470,12 +470,12 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       const deck = clean([{ name: 'Nocturne, Horrifying', qty: 3 }]);
       const on = rule(run2v2(deck, '2026-11-23', cat), 'LEGAL-016');
       expect(on.violations.map((x) => [x.message, x.banWaveId])).toEqual([
-        ['Nocturne, Horrifying is banned in 2v2 as of Nov 23, 2026 (Radiance ban list update, effective Nov 23, 2026).', '2v2-2026-11-23'],
+        ['Nocturne, Horrifying is banned.', '2v2-2026-11-23'],
       ]);
       const before = run2v2(deck, '2026-11-22', cat);
       const r16 = rule(before, 'LEGAL-016');
       expect(r16.status).toBe('not_evaluated');
-      expect(r16.notEvaluatedReason).toBe("The 2v2 ban list before Nov 23, 2026 isn't known.");
+      expect(r16.notEvaluatedReason).toBe('Ban list before Nov 23 unknown.'); // H-1422 E14
       expect(r16.violations).toEqual([]);
       expect(before.verdict).toBe('incomplete');
       expect(before.upcomingBans).toEqual([]);
@@ -505,7 +505,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
     it('SPEC-002 AC 32 LEGAL-F02 / F03: LEGAL-003 fails in 2v2 as in AC 8; LGC fails then passes; a Standard legalUntil edit changes 2v2 too', () => {
       const main = KENNEN_1.main.map((x) => (x.name === 'Trifarian Captain' ? { ...x, qty: 2 } : x));
       expect(rule(run2v2(withZone(KENNEN_1, 'main', main), '2026-11-08'), 'LEGAL-003').violations[0].message).toBe(
-        'The main deck must have exactly 40 cards including the Chosen Champion; it has 39 (-1).',
+        'Main Deck: 39 of 40',
       );
       const lgc = catalogWith(card('Future Card', { printings: [printing('LGC')] }));
       expect(rule(run2v2(soloDeck('Future Card'), '2026-11-23', lgc), 'LEGAL-017').violations[0].message).toBe(
@@ -518,7 +518,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       sets[sets.findIndex((x) => x.code === 'OGN')] = { ...sets.find((x) => x.code === 'OGN')!, legalUntil: '2028-01-01' };
       expect(rule(run2v2(soloDeck('Origins Card'), '2027-12-31', ogn, rotating), 'LEGAL-017').violations).toEqual([]);
       expect(rule(run2v2(soloDeck('Origins Card'), '2028-01-01', ogn, rotating), 'LEGAL-017').violations.map((v) => v.message)).toContain(
-        "Origins Card isn't legal in 2v2 on Jan 1, 2028: its sets (OGN) are no longer legal.",
+        'Origins Card: sets no longer legal.',
       );
     });
 
@@ -669,7 +669,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
 
       it('LEGAL-016 / LEGAL-019a: the 2v2 ban entry Master Yi, Wuju Bladesman matches the resolved Legend; the message shows the canonical name (LEGAL-R07)', () => {
         const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
-        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned.', 'legend']]);
         expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
       });
 
@@ -677,7 +677,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
         const resolve = resolverFor(live);
         const keyOf = (n: string) => resolve(n) ?? nameKey(n);
         const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
-        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.']);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Wuju Bladesman is banned.']);
         expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28', keyOf)).toMatchObject({ status: 'banned' });
         expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' }); // exact-name default misses it
         expect(banStatus(BANS, 'wuju bladesman', 'standard', 'global', '2026-11-28', keyOf)).toEqual({ status: 'not-banned' });

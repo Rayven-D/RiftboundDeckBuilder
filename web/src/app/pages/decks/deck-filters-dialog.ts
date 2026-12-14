@@ -20,7 +20,7 @@ export interface DeckFiltersDialogData {
   readonly count: (q: DeckListQuery) => number;
   /** H-468 (7): the Ownership option counts for the draft query, as the desktop chips show them (OWN-102). */
   readonly ownCounts: (q: DeckListQuery) => Record<OwnOption | 'all', number>;
-  /** OWN-105 (f): ownership options can't be chosen while ownership is unavailable. */
+  /** OWN-105 (f): ownership options can't be chosen while ownership is unavailable (no hint line, H-1422 D7). */
   readonly ownershipDisabled: boolean;
   /** SHARE-061: the Lock filter is disabled while the lock store is unreadable. */
   readonly lockDisabled: boolean;
@@ -44,9 +44,6 @@ export interface DeckFiltersDialogData {
     <div class="body">
       <fieldset [disabled]="data.ownershipDisabled">
         <legend>Ownership</legend>
-        @if (data.ownershipDisabled) {
-          <p class="hint">Not available while ownership is unavailable</p>
-        }
         <!-- H-468 (7): each option shows its deck count, as the desktop chips do; heard as "Ready to build, 1 deck". -->
         @let n = ownCounts();
         <label
@@ -171,11 +168,6 @@ export interface DeckFiltersDialogData {
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-    .hint {
-      margin: 0 0 var(--space-1);
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
     }
     .foot {
       position: sticky;

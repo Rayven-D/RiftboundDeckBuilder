@@ -37,9 +37,11 @@ export class FillNotices {
 
   /**
    * COPY-030 (a)–(d): auto-fill for a deck just written, then its notice. When auto-fill can't run (data unreadable,
-   * COPY-026) or its write fails, the deck stays saved and the notice is the first sentence alone.
+   * COPY-026) or its write fails, the deck stays saved and the notice is the first sentence alone. `brief`: the notice
+   * is the first sentence alone even when copies moved (Undo still offered): the editor's and Deck Import's "Deck
+   * saved." (H-1422, Copy Review EDIT-C12).
    */
-  async afterWrite(deckId: string, first: string, action?: NoticeAction): Promise<void> {
+  async afterWrite(deckId: string, first: string, action?: NoticeAction, opts: { brief?: boolean } = {}): Promise<void> {
     const pin = this.app.pin();
     let moves: CopyMove[] = [];
     let text = first;
@@ -47,7 +49,7 @@ export class FillNotices {
       const o = await this.copies.fill(deckId);
       if (o !== 'unavailable') {
         moves = o.moves;
-        text = o.text(first);
+        if (!opts.brief) text = o.text(first);
       }
     } catch {
       // the deck is saved; its copies stay where they were (COPY-034: a failed write changes nothing)
@@ -113,7 +115,7 @@ export class FillNotices {
     });
   }
 
-  /** COPY-035 Undo: copies only; "Undid part of the move: some copies had moved again." when not all could go back. */
+  /** COPY-035 Undo: copies only; "Partly undone." when not all could go back. */
   private async undo(moves: readonly CopyMove[]): Promise<void> {
     let r;
     try {

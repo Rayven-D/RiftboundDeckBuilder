@@ -756,15 +756,26 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     ]);
   });
 
-  it('H-452 / DECK-042: removedLines names every line left out, in importRemovedLines order', () => {
+  it('H-452 / DECK-042, H-1422: removedLines names every line left out (card name, no count), in line order', () => {
     const p = prep('Legend:\n1 Kennen, Heart of the Tempest\n1 Riven, The Exile\nMain Deck:\n3 Gust\n2 Nothing Like It\n1 Spark Token');
     const unknown = p.lines.find((l) => l.raw === '2 Nothing Like It')!.id;
     const r = review(p, { legend: 'kennen heart of the tempest', champion: 'empty', removed: new Set([unknown]) });
     expect(r.draft.importRemovedLines).toEqual(['2 Nothing Like It', '1 Spark Token', '1 Riven, The Exile']);
     expect(r.removedLines).toEqual([
-      { line: 6, name: '2 Nothing Like It' },
-      { line: 7, name: 'Spark Token' },
       { line: 3, name: 'Riven, The Exile' },
+      { line: 6, name: 'Nothing Like It' },
+      { line: 7, name: 'Spark Token' },
+    ]);
+  });
+
+  it('H-1422 Editor finding 7: the review lists every left-out line, also a line the parser skipped (no number)', () => {
+    const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n3 Gust\nAshen Hauler 21\n2 Nothing Like It');
+    const unknown = p.lines.find((l) => l.raw === '2 Nothing Like It')!.id;
+    const r = review(p, { champion: 'empty', removed: new Set([unknown]) });
+    expect(p.skippedLines).toEqual([{ line: 4, raw: 'Ashen Hauler 21' }]);
+    expect(r.removedLines).toEqual([
+      { line: 4, name: 'Ashen Hauler 21' },
+      { line: 5, name: 'Nothing Like It' },
     ]);
   });
 
@@ -772,7 +783,7 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n3 Quiet Harbor RAD 001\n2 Gust RAD 999');
     const r = review(p, { champion: 'empty' });
     expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([
-      [3, 'RAD 001 is Lightning Rush, so that card was used.', true],
+      [3, 'Used Lightning Rush.', true], // H-1422 I8
       [4, "RAD 999 isn't in the card data, so the card name was used.", false],
     ]);
     const gone = review(p, { champion: 'empty', removed: new Set([r.notes[0].id]) });
@@ -785,7 +796,7 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n1 Hextech Ray RAD 001');
     const id = p.lines[1].id;
     const code = review(p, { champion: 'empty', picks: new Map([[id, 'lightning rush']]) });
-    expect(code.notes).toEqual([{ id, line: 3, message: 'RAD 001 is Lightning Rush, so that card was used.', removable: true }]);
+    expect(code.notes).toEqual([{ id, line: 3, message: 'Used Lightning Rush.', removable: true }]);
     const named = review(p, { champion: 'empty', picks: new Map([[id, 'hextech ray']]) });
     expect(named.notes).toEqual([]);
   });

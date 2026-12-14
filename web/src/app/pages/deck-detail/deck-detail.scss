@@ -78,6 +78,10 @@ p {
     align-items: start;
     gap: var(--space-5);
   }
+  // H-1422 (DECK-C13): no compact stats card, so the deck info takes the whole row.
+  .header-body--solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 39.99rem) {
@@ -191,11 +195,6 @@ p {
 
 .source {
   overflow-wrap: anywhere;
-}
-
-.source-dates {
-  display: block;
-  font-size: var(--font-size-xs);
 }
 
 // Rule check: a 44 px hit area around a 20 px line (Brief H-786 §2.4).
@@ -445,12 +444,6 @@ p {
   justify-content: center;
   width: 100%;
   margin-inline-start: 0;
-}
-
-.edit-reason {
-  margin: var(--space-1) 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 // OWN-124: the outlined "Edited" chip right after the source line.

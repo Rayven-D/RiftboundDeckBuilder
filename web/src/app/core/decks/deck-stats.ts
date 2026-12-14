@@ -185,9 +185,10 @@ export const barLevelLabel = (b: EnergyBar) => (b.plus ? '8+' : String(b.level))
 /** "Energy 2: 4 cards" (OWN-133 (b), OWN-136 (d)). */
 export const barHeading = (b: EnergyBar) => `Energy ${barLevelLabel(b)}: ${cardsText(b.copies)}`;
 
-export const OUTSIDE_NOTE = "Outside this deck's domains";
+/** OWN-133 (b): a category outside the deck's domains (H-1422, Copy Review E16). */
+export const OUTSIDE_NOTE = 'Off-domain';
 
-/** "Fury: 1 of 4 (25%)", outside ones with ", outside this deck's domains" as plain text (OWN-133 (b); OWN-170 B6).
+/** "Fury: 1 of 4 (25%)", outside ones with ", off-domain" as plain text (OWN-133 (b); OWN-170 B6).
  *  `withNote: false` leaves the note out, for a visible row that shows it on its own second line (B5). */
 export function segmentLine(s: StatsSegment, total: number, withNote = true): string {
   const note = withNote && s.outsideDeck ? `, ${OUTSIDE_NOTE.charAt(0).toLowerCase()}${OUTSIDE_NOTE.slice(1)}` : '';
@@ -203,21 +204,39 @@ export function deckDomainsLine(d: string[] | null): string {
   return `Deck domains: ${list}`;
 }
 
+/**
+ * OWN-130…138 texts. H-1422 (RJ 2026-12-13, Copy Review E15): one line when the card data has nothing to chart
+ * (`noCatalog`, also when the data is loaded but has no might, energy or domains for these cards), and short notes.
+ */
 export const STATS_TEXT = {
   empty: 'No Main Deck cards yet.',
-  noCatalog: "Stats need the card data, which isn't loaded.",
+  noCatalog: "Stats need card data that isn't loaded yet.",
   noEnergyAll: "Energy isn't in the card data yet.",
   noMight: 'Not in the card data yet.',
   noDomains: "Domains aren't in the card data yet.",
-  mightNote: (n: number) => `Over ${cardsText(n)}. Cards with no might count as 0.`,
-  notInCatalog: (n: number) => (n === 1 ? "1 card isn't in the card data and isn't counted." : `${n} cards aren't in the card data and aren't counted.`),
-  noEnergy: (n: number) => (n === 1 ? "1 card has no energy value and isn't in the bars." : `${n} cards have no energy value and aren't in the bars.`),
+  mightNote: (n: number) => `Over ${cardsText(n)}.`,
+  notInCatalog: (n: number) => `${cardsText(n)} not counted.`,
+  noEnergy: (n: number) => (n === 1 ? '1 card has no energy.' : `${n} cards have no energy.`),
 } as const;
+
+/**
+ * H-1422 (E15): the counted cards have no might, no energy and no domain in the card data, so no chart can show
+ * anything; the section shows `STATS_TEXT.noCatalog` alone.
+ */
+export function statsHaveNoData(s: DeckStats): boolean {
+  return s.counted > 0 && s.averageMight === null && s.noEnergy === s.counted && s.distribution.every((d) => d.kind === 'unknown');
+}
+
+/** H-1422 (DECK-C13): the compact Deck stats card shows only when it has something to draw. */
+export function statsShowable(s: DeckStats | null): boolean {
+  return s !== null && s.counted > 0 && !statsHaveNoData(s);
+}
 
 /** The editor's closed-disclosure summary (Brief H-731 §3.1, §5.2; OWN-129 (b) v0.42): "52 cards" with the chip
  *  "Average might 2.2" (`chip` null when there is no might). */
 export function statsSummary(s: DeckStats | null): { text: string; chip: string | null } {
   if (s === null) return { text: STATS_TEXT.noCatalog, chip: null };
   if (s.counted === 0) return { text: STATS_TEXT.empty, chip: null };
+  if (statsHaveNoData(s)) return { text: STATS_TEXT.noCatalog, chip: null };
   return { text: cardsText(s.counted), chip: s.averageMight === null ? null : `Average might ${s.averageMight.toFixed(1)}` };
 }
