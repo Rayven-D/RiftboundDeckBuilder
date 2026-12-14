@@ -68,3 +68,22 @@ Merge commits checked: `3ae22e9` (H-1420), `8dbfea4` (dev, PR #241), `cc29ba24` 
 ### Notes
 - Inline source cites "SPEC-001 0.7.0" in requirement text (Deck Legality `category`/`domains` rows, Deck Import DECK-070/085/086, Collection Import, My Collection COLL-040, Card Search) name the version that brought the rule, not a pin. Our parent left the matching 0.6.12 cites alone at 0.6.13 too. They are not filed.
 - H-1482 (todo, from dev) also lists CARD-032 / Open question 20 (L-011) and the empty `brain/Build Matching.md`; not rechecked here.
+
+## Retry 3
+
+2026-12-14 · H-1420..H-1423 merged, retry 3 · `loop/ui-sweep-fixes-2026-12-13` at `1792829e` · **FAIL** · 3 failures (H-1487 pins, H-1488 spec-drift, H-1489 spec-drift).
+
+### Checks run
+- **Lessons applied:** L-001 (scripted, whole live tree, wrapped Depends-on lines joined), L-011/L-014 (scripted old-string sweep of live specs), L-019 (the two edited Depends-on lines: no paren change), L-024 (invisible nits to H-1484). Unit tests not rerun (code unchanged since retry 2's 3682/3682).
+- **Retry-2 failures:** `git diff 751f6ed5..HEAD` is brain text only. H-1485 (1) fixed: Accounts and Sync Depends-on pins [[Your Decks Ownership View]] v0.47 with a pin-only note. H-1485 (2) fixed: Spec Index SPEC-007 cell reads "SPEC-008 0.8 (history: superseded)". H-1486 fixed: Deck Legality Open question 19 quotes "Master Yi, Wuju Bladesman is banned." since 0.8.12 and marks the long form as history. Not done: H-1485's Accept also asked that H-1482 (1) no longer name 0.45.1 as the target; it still does (failure 1 (2)).
+- **Pin scan** (scripted over every live note: `pins:` lines, joined Depends-on paragraphs, `[[Spec]] vX` and `SPEC-NNN X`, every Spec Index cell, open/todo/blocked board rows, Current State): every stale hit is history or superseded-marked (Shared Cards and Lock-in is itself superseded; the "Pin check, H-812/H-844" clauses in Physical Copies and Wishlist; Spec Index "before that" and "follow SPEC-010 0.33" clauses; SPEC-008 pins marked history/superseded) except todo row H-1179 (failure 1 (1)). "pinned at" prose: Deck Import DECK-010 "pinned at 0.28 since v0.33" (nit, H-1484 (4)).
+- **Old-string sweep** (scripted over every live spec, each hit read in context): "banned in 2v2" — only rule text (LEGAL-F04, YDOV AC 77 and AC 67 data setup), "was …" history and the 0.8.11 changelog line. "Where {name}'s copies are" — only the Friends merge-fix changelog line. Friend "Want {n}" — Friends FRND-071 / AC 26 read "Wants {n}" ("was" history); the other "Want n" hits are the owner's Wishlist (unchanged) or Trades data setup. "Added N cards to your wishlist" — only "was" text and the 0.47 changelog line. "Signed in as" — current in AC 119 (failure 2); Open question 4 and Decisions are history but Open question 4 has no mark (failure 2). "Showing x of y" — COLL-136 (b) calls it a count of tiles (failure 3); COLL-010, AC 6/45, SEARCH-066 and the Wishlist lines are current. Sign-in intro — only quoted as "replaces …" for the email-link dialog; SYNC-177 quotes it for the password dialog, which matches `sync-dialogs.ts:54`.
+- **Line endings:** the 7 brain files changed since `751f6ed5` (plus the board and this note after this run) are CRLF only, no lone LF or CR. `next_id` was 1487 (highest row H-1486); now 1490.
+
+### Failures
+1. **pins** (H-1487, spec-writer, P1). (1) Input: todo row H-1179. Expected: `[[Accounts and Sync]] 0.38.2 SYNC-104 (e)`. Actual: `0.37 … unchanged since 0.36` (stale since dev's 0.38; retry 2 missed it). (2) Input: H-1482 (1) and its Accept. Expected (H-1485 Accept): no 0.45.1 target. Actual: still "pins Your Decks Ownership View 0.45.1".
+2. **spec-drift** (H-1488, spec-writer, P1). Input: [[Accounts and Sync]] AC 119. Expected: the account menu shows "pw@example.com" alone (SYNC-003 since 0.38.1; `password-sign-in.emu.ts:192`). Actual: "Signed in as pw@example.com". Open question 4 also still calls "Signed in as `{email}`" the accepted first line, unmarked.
+3. **spec-drift** (H-1489, spec-writer, P1). Input: [[My Collection]] COLL-136 (b). Expected: no claim that "Showing X of Y" counts tiles (COLL-010 counts distinct cards since 0.44). Actual: "the tiles … (the ones counted by 'Showing X of Y', COLL-010)".
+
+### Nits (added to H-1484)
+- (4) Deck Import DECK-010 "pinned at 0.28 since v0.33" while the pin is v0.33. (5) Current State "SPEC-001 0.6 `review`" bullet lists Open question 20 as waiting; SPEC-001 is 0.7.1 and RJ answered it on 2026-12-14.
