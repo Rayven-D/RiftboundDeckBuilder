@@ -161,17 +161,18 @@ function renderWishlist(f: CardFactsInput, name = 'Ion Arc'): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
-const BODY_LINES = ['Spell · Body · 1 energy · 2 power', 'Deal 2 to a unit.'];
-const KAISA_LINES = ['Champion Unit · Fury · 4 energy · 1 power · 4 might'];
+const BODY_LINES = ['Card Type: Spell', 'Domain: Body', 'Energy: 1 | Power: 2 Body', 'Deal 2 to a unit.'];
+const KAISA_LINES = ['Card Type: Champion Unit', 'Domain: Fury', 'Energy: 4 | Power: 1 Fury', 'Might: 4'];
 
 function expectClean(el: HTMLElement): void {
   const block = text(el.querySelector('app-card-facts'));
+  expect(block).not.toContain('·');
   expect(block).not.toContain('Cost');
   expect(block).not.toMatch(/\bbody\b/);
 }
 
 describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
-  it('OWN-112 (g) / OWN-014a / AC 90: the Deck detail card dialog shows the Card block, one line (K2), then the rules text', () => {
+  it('OWN-112 (g) / OWN-014a / AC 90: the Deck detail card dialog shows the Card block, one Label: value line each, then the rules text', () => {
     const el = renderDeckView(BODY_SPELL);
     expect(text(el.querySelector('app-card-facts h3'))).toBe('Card');
     expect(factLines(el)).toEqual(BODY_LINES);
@@ -182,13 +183,12 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     expect(factLines(renderDeckView(KAISA))).toEqual(KAISA_LINES);
   });
 
-  it('OWN-060 / AC 10 / K2: domains null and category unknown leave "Unknown" out: no facts line at all', () => {
+  it('OWN-060 / AC 10: domains null and category unknown read "Card Type: Unknown", "Domain: Unknown", no Might line', () => {
     const el = renderDeckView(factsCard({ category: 'unknown', domains: null }));
-    expect(factLines(el)).toEqual([]);
-    expect(text(el)).not.toContain('Unknown');
+    expect(factLines(el)).toEqual(['Card Type: Unknown', 'Domain: Unknown']);
   });
 
-  it('DECK-149 / AC 67: the editor card sheet shows the OWN-014a lines; no Domains dt/dd, no bare "Power 2", no Cost', () => {
+  it('DECK-149 / AC 67: the editor card sheet shows the OWN-014a lines; no Domains dt/dd, no bare "Power 2", no Cost, no "·"', () => {
     const el = renderEditor(BODY_SPELL);
     expect(factLines(el)).toEqual(BODY_LINES);
     expect(el.querySelector('dl, dt, dd')).toBeNull();
@@ -199,14 +199,14 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     expect(factLines(renderEditor(KAISA))).toEqual(KAISA_LINES);
   });
 
-  it('WISH-033 (g) / AC 15: the Wishlist details show the OWN-014a Card lines (Ion Arc: "Spell · Fury · 2 energy · 1 power")', () => {
+  it('WISH-033 (g) / AC 15: the Wishlist details show the OWN-014a Card lines (Ion Arc: Spell, Fury, Energy 2 | Power 1 Fury)', () => {
     const ion = factsCard({ domains: ['fury'], stats: { energy: 2, power: 1 } });
     const el = renderWishlist(ion);
-    expect(factLines(el)).toEqual(['Spell · Fury · 2 energy · 1 power']);
+    expect(factLines(el)).toEqual(['Card Type: Spell', 'Domain: Fury', 'Energy: 2 | Power: 1 Fury']);
     // In order: after "You own", before Remove from wishlist (WISH-033 (f), (g), (h)).
     const all = text(el);
-    expect(all.indexOf("You don't own any yet")).toBeLessThan(all.indexOf('Spell · Fury'));
-    expect(all.indexOf('Spell · Fury')).toBeLessThan(all.indexOf('Remove from wishlist'));
+    expect(all.indexOf("You don't own any yet")).toBeLessThan(all.indexOf('Card Type: Spell'));
+    expect(all.indexOf('Card Type: Spell')).toBeLessThan(all.indexOf('Remove from wishlist'));
     TestBed.resetTestingModule();
     expect(factLines(renderWishlist(BODY_SPELL))).toEqual(BODY_LINES);
   });
@@ -216,9 +216,9 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     const el = renderCollection(body);
     const lines = factLines(el);
     expect(text(el.querySelector('app-card-facts h3'))).toBe('Card');
-    expect(lines).toEqual(['Champion Unit · Body · 3 energy · 1 power · 4 might', 'Rules.']);
+    expect(lines).toEqual(['Card Type: Champion Unit', 'Domain: Body', 'Energy: 3 | Power: 1 Body', 'Might: 4', 'Rules.']);
     const all = text(el);
-    expect(all.indexOf('Origins (OGN) 001')).toBeLessThan(all.indexOf('Champion Unit · Body'));
+    expect(all.indexOf('Origins (OGN) 001')).toBeLessThan(all.indexOf('Card Type: Champion Unit'));
     TestBed.resetTestingModule();
     expect(factLines(renderDeckView(body))).toEqual(lines);
   });

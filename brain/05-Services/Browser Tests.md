@@ -64,6 +64,14 @@ For flows that need real accounts and the server (friends, trades), there is a s
   The emulator ports are shared with other sessions: if they are busy, wait.
 - **Browser:** Chromium's full browser (`channel: 'chromium'`). The default headless shell crashed the page right after
   the first sign-in sync on this PC (5 of 6 runs, 2026-12-06); the full browser never did.
+- **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
+  was the app: the Set a password dialog opened inside the link clean-up's route view transition (`vt-instant`), and
+  Chromium's renderer died (`Target.targetCrashed` errorCode -2147483645, 0x80000003), in Playwright's Chromium and in
+  Edge stable, headless and headed; not with `--disable-gpu`, and not at 1440 (Home's patterned Deck stats bar is
+  painted differently there). Fix: dialogs the app opens on its own wait for `routeSettled()`
+  (`shared/route-transition.ts`), as card dialogs reopened by Back already did (H-699). To investigate a crash:
+  `browser.newBrowserCDPSession()` with `Target.setDiscoverTargets` gives the crash code; CSS injected with
+  `page.addInitScript` (`display: none`, `visibility: hidden`) narrows down what is painted at that moment.
 - **Accounts:** fresh ones each run (`a-<run>@example.test`). The test asks the app to send the email link, reads it
   from the Auth emulator (`/emulator/v1/projects/<id>/oobCodes`) and opens the app's continue URL with its `mode` and
   `oobCode`. Usernames, the Small test set, friend requests, the wishlist and the trade all go through the UI.

@@ -6,6 +6,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -287,6 +288,66 @@ for (const size of [
       }
     }
     await page.screenshot({ path: test.info().outputPath(`own-171-${size.width}.png`) });
+    expect(realErrors(errors)).toEqual([]);
+  });
+}
+
+/**
+ * SPEC-005 0.47.2 OWN-112 (h), AC 96 (RJ, chat, 2026-12-14: "On decks card details, still having the keywords
+ * descriptions will help too. Revert that back"): the card details of the user's own deck show the Keywords section
+ * after the Card block, with no source line, for a card with keywords, and no Keywords heading for a card without.
+ * Desktop 1440 (the Card tab of the panel) and phone 390 (the sheet, stepped with Next card). Real cards
+ * (real-cards.ts): the generated test set has no keywords.
+ */
+for (const size of [
+  { width: 1440, height: 900, where: 'the desktop Card tab' },
+  { width: 390, height: 844, where: 'the sheet' },
+]) {
+  test(`OWN-112 (h) AC 96 (${size.width}): ${size.where} of an own deck shows Keywords for a card with keywords, none for a card without`, async ({ page, context }) => {
+    await blockFirebase(context);
+    const errors = watchErrors(page);
+    const real = await buildRealSeed();
+    await page.setViewportSize(size);
+    await seedStorage(page, real);
+    await page.goto(`/decks/${real.decks[0].id}`);
+    await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' });
+    const tile = page.locator('app-deck-card-tile button.tile');
+    await expect(tile.first()).toBeVisible();
+    const phone = size.width < 1024;
+    const details = phone ? page.locator('app-deck-card-dialog app-deck-card-content') : page.locator('app-deck-card-content').first();
+    const next = page.locator('app-deck-card-dialog').getByRole('button', { name: 'Next card', exact: true }).locator('visible=true');
+    let withKw = false;
+    let withoutKw = false;
+    const count = Math.min(await tile.count(), 40);
+    if (phone) await tile.first().click();
+    for (let i = 0; i < count && !(withKw && withoutKw); i++) {
+      if (!phone) {
+        await tile.nth(i).scrollIntoViewIfNeeded();
+        await tile.nth(i).click();
+      } else if (i > 0) {
+        if (!(await next.isEnabled())) break;
+        await next.click();
+      }
+      await expect(details.locator('app-card-facts')).toBeVisible();
+      const headings = (await details.locator('h3').allTextContents()).map((t) => t.trim());
+      const section = details.locator('section', { has: page.getByRole('heading', { name: 'Keywords', exact: true }) });
+      if (headings.includes('Keywords')) {
+        withKw = true;
+        // After the Card block, the same rows as the Collection dialog, and no "Source:" line (K1).
+        expect(headings.indexOf('Keywords')).toBeGreaterThan(headings.indexOf('Card'));
+        await expect(section.locator('app-keyword-list li').first().locator('.chip')).not.toBeEmpty();
+        await expect(section.locator('app-keyword-list li').first().locator('.definition')).not.toBeEmpty();
+        await expect(section.locator('.source')).toHaveCount(0);
+        await expect(section).not.toContainText('Source:');
+        if (phone) await page.screenshot({ path: test.info().outputPath(`own-112h-${size.width}.png`) });
+      } else {
+        withoutKw = true;
+        await expect(details.locator('app-keyword-list')).toHaveCount(0);
+      }
+    }
+    expect(withKw).toBe(true);
+    expect(withoutKw).toBe(true);
+    if (!phone) await page.screenshot({ path: test.info().outputPath(`own-112h-${size.width}.png`) });
     expect(realErrors(errors)).toEqual([]);
   });
 }

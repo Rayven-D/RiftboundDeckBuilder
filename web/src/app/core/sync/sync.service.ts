@@ -26,12 +26,14 @@ import {
   SetPasswordDialog,
   SignInDialog,
   SignInDialogData,
+  signInDialogConfig,
   type SetPasswordDialogData,
   type SetPasswordResult,
 } from './sync-dialogs';
 import { PASSWORD_ROW_TEXT, UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
 import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
+import { routeSettled } from '../../shared/route-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends); H-880: `trades` is the SPEC-019 port. */
@@ -323,6 +325,9 @@ export class SyncService {
       ),
     );
     if (gate !== 'open' || this.destroyed || check !== this.passwordCheck) return;
+    // H-1322: not inside a route view transition (the email link's URL clean-up): that crashed Chromium's renderer.
+    await routeSettled(this.router);
+    if (this.destroyed || check !== this.passwordCheck || !this.stillSignedIn()) return;
     const email = this.engine.currentEmail();
     if (!email) return;
     const data: SetPasswordDialogData = {
@@ -383,7 +388,7 @@ export class SyncService {
     // SYNC-177 / SYNC-178 (v0.37): the dialog runs the Firebase step; the uid waits here until it has closed.
     let passwordUid: string | null = null;
     const data: SignInDialogData = {
-      online: this.online(),
+      online: this.online,
       providers: enabledProviders(this.providers),
       sendEmailLink: (e) => this.sendEmailLink(e),
     };
@@ -393,7 +398,7 @@ export class SyncService {
       };
       data.sendPasswordReset = (email) => this.engine.sendPasswordReset(email);
     }
-    const ref = this.dialog.open(SignInDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
+    const ref = this.dialog.open(SignInDialog, signInDialogConfig(data, trigger));
     const choice = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) refocusAfterDialog(trigger);
     const google = choice === 'google' && this.providers.includes('google');
@@ -432,6 +437,8 @@ export class SyncService {
    * for a name the migration released; Not now closes it for this session.
    */
   async promptUsername(released?: string): Promise<void> {
+    if (this.destroyed) return;
+    await routeSettled(this.router); // H-1322: never opened inside a route view transition
     if (this.destroyed) return;
     const data: UsernameDialogData = {
       mode: released === undefined ? 'choose' : 'released',
