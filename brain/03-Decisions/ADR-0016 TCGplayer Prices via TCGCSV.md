@@ -6,34 +6,39 @@ date: 2026-12-14
 # ADR-0016: TCGplayer Prices via TCGCSV
 
 ## Summary
-**Proposed 2026-12-14, waiting on RJ.** RJ chose the direction (verbatim, chat, 2026-12-14):
-- "Let's plan to use the tcgcsv."
-- "Yes draft the ADR and update the note. Only sync once a week for now."
+**Proposed 2026-12-14, waiting on RJ to accept.**
 
-**Proposal:**
-- A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week**.
-- It links them to our printings by set code and collector number.
-- It saves one small price document per printing: TCGplayer product ID, Normal and Foil market price.
-- The app shows these with TCGplayer's attribution and a link to the product page.
+RJ's words (chat, 2026-12-14, verbatim, typos kept):
+1. "Let's plan to use the tcgcsv."
+2. "Yes draft the ADR and update the note. Only sync once a week for now."
+3. "Alt arts, overneumber and SIG are all only foiled anyway. Any cards with no matches just won't show the price and have (0.00) as the default price. The user can click the price and go directly to tcgplayer. That will be the only way to link to tcgplayer. Cards with no matches won't have a link, but have "No Price Info" in replacement"
+4. "Each copy, if there is a normal price, use that normal price. Always use the current market price, not low or high or med."
+5. "Have the price on)off switch in the account settings for the user. Default is on"
 
-Riot stays the only source of card data; TCGCSV gives prices and TCGplayer product IDs only.
+**In short:**
+- A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
+- Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
+- Printings with no match show **"No Price Info"** and no link, and count as 0.00.
+- Each user can turn prices off in account settings; they are **on by default**.
+- Riot stays the only source of card data.
 
-Everything beyond RJ's two sentences is *default, proposed*.
+Anything not in RJ's words above is marked *default, proposed*.
 
 Research: [[TCGplayer Card Prices 2026-12-14]].
 
 ## Context
 - RJ, chat, 2026-12-14: "research integration with TCGPlayer on getting specific card prints prices".
-- **TCGplayer's own API is closed to new users** (docs updated 2026-12-07). Its API Terms forbid obtaining TCGplayer prices "from a third-party" that collected them through the API. TCGCSV is such a third party.
+- **TCGplayer's own API is closed to new users** (docs updated 2026-12-07). Its API Terms forbid obtaining TCGplayer prices "from a third-party" that collected them through the API, and TCGCSV is such a third party.
   - **This is a known terms risk that RJ accepts by choosing TCGCSV.** Several Riftbound sites run the same setup openly (TCG Stacked names tcgcsv.com), and no enforcement has been seen.
   - Research facts 1.4 and 6.x.
-- TCGCSV (tcgcsv.com) mirrors TCGplayer's API daily at about 20:00 UTC. It is free, needs no key and asks for no attribution.
+- **TCGCSV** (tcgcsv.com) mirrors TCGplayer's API daily at about 20:00 UTC. It is free, needs no key and asks for no attribution.
   - Its rules: check `last-updated.txt` before syncing; set a custom User-Agent; sleep about 100 ms between requests; stay under 10,000 requests a day; never call it from a user-facing app (its CORS blocks browsers anyway).
-- Riftbound is TCGplayer category 89, in 16 groups.
-  - Linking test (2026-12-14): 1,399 of our 1,415 printings link to exactly one TCGplayer product by `setCode` = group abbreviation and `collectorNumber` = `Number`, with a name check.
+- **Riftbound is TCGplayer category 89**, in 16 groups.
+  - Link test (2026-12-14): 1,399 of our 1,415 printings link to exactly one TCGplayer product by `setCode` = group abbreviation and `collectorNumber` = `Number`, with a name check.
   - The other 16 are tokens, which TCGplayer sells only as two-sided pairs.
+  - Alt-art, overnumbered and special printings have Foil prices only; base printings mostly have Normal.
   - Research section 7.
-- Today's rules this ADR touches:
+- **Rules this ADR touches:**
   - "Riot API is the only card data source" ([[Current State]]).
   - ADR-0009 left prices out.
   - [[ADR-0013 Card Data Snapshot]] ships card data as a static file.
@@ -41,56 +46,77 @@ Research: [[TCGplayer Card Prices 2026-12-14]].
 
 ## Options
 - **A. Links only.** A TCGplayer product link per printing, no prices. Lowest risk, but no prices.
-- **B. TCGCSV prices, weekly (RJ's choice).** TCGplayer market price per printing, Normal and Foil. Free. Carries the terms risk above.
+- **B. TCGCSV prices, weekly (RJ's choice).** TCGplayer market price per printing. Free. Carries the terms risk above.
 - **C. JustTCG.** A licensed API with per-condition prices. Free tier is non-commercial and limited; paid from $19 a month.
-- **D. Cardmarket price guide.** Official EUR prices for approved apps only.
+- **D. Cardmarket price guide.** Official EUR prices, for approved apps only.
 
 ## Decision (proposed)
-**RJ's words:** use TCGCSV; sync once a week for now. The rest is *default, proposed*:
+RJ's words decide the source, the weekly sync, the price chosen, the link, the no-match display and the user switch. Each point below says which parts are RJ's and which are *default, proposed*.
 
-1. **Scope.** TCGCSV gives only, per printing: the TCGplayer `productId`, the product link, and prices. Card names, text, rarity and images still come from Riot only. TCGplayer images are not used.
-2. **Sync.** A scheduled Cloud Function runs **once a week**, Mondays at 21:00 UTC, about an hour after TCGCSV's daily build.
+1. **Scope** (*default, proposed*). TCGCSV gives only, per printing: the TCGplayer `productId`, the product link, and the Normal and Foil market prices. Card names, text, rarity and images still come from Riot only, and TCGplayer images are not used.
+2. **Sync.** RJ: "Only sync once a week for now."
+   - *Default, proposed:* a scheduled Cloud Function runs Mondays at 21:00 UTC, about an hour after TCGCSV's daily build.
    - It reads `last-updated.txt` first and skips the run if the build is not newer than the last one saved.
    - It fetches category 89's `groups`, then `products` and `prices` for each group: about 33 requests, 150 ms apart.
    - User-Agent `RiftBuilder/<app version>`, as TCGCSV asks.
-   - No price archives are downloaded.
-3. **Linking**, run by the function on each sync against the deployed `cards.json` snapshot:
+   - No price archives.
+3. **Linking** (*default, proposed*), run on each sync against the deployed `cards.json` snapshot:
    - (a) Match `setCode` = group `abbreviation` and `collectorNumber` = extended-data `Number`, one product only.
    - (b) Then check the name: the TCG name without its trailing parentheses must match our `name`, `friendlyName` or `riotName`, after lower-casing and keeping letters and digits only.
    - (c) A number match whose name fails is kept and logged. Today that is 3 cases: the OGN Recruit // Buff tokens.
-   - (d) Tokens that only exist as two-sided pairs get **no price**.
-   - (e) TCGplayer products with no printing of ours are ignored: promo groups, rune promos, oversized cards, K/DA, T1, Secret Garden, and 27 Radiance signatures missing from Riot's data. They count in the run log.
-4. **Prices stored.** Per printing: `marketPrice` for `Normal` and for `Foil` when present (the other price types are dropped), plus `productId`. Also kept for the whole document: the TCGCSV build time and our sync time. No history.
-5. **Where.** One Firestore document, `prices/tcgplayer`: about 1,400 entries of roughly 40 bytes, well under the 1 MiB limit.
-   - Anyone can read it, signed in or out; only the function writes it.
-   - The app reads it at most once a day and caches it like the card snapshot.
-   - TCGCSV is never called from the browser.
-6. **Product links** use `https://www.tcgplayer.com/product/<productId>`. Checked on 2026-12-14 to open the right product (it redirects to `?Language=English`). No affiliate code: affiliate links wait on RJ (open question 3).
-7. **Attribution**, followed as if TCGplayer had approved us:
-   - Every price names TCGplayer and links to its product page, with the line "Prices from TCGplayer, updated <date>".
-   - The app shows "This product uses TCGplayer data but is not endorsed or certified by TCGplayer." on every page that shows prices, and on the About or footer page.
+   - (d) Tokens that exist only as two-sided pairs are **no match**.
+   - (e) TCGplayer products with no printing of ours are ignored and counted in the run log.
+4. **Which price** (RJ). "Always use the current market price, not low or high or med." and "Each copy, if there is a normal price, use that normal price."
+   - So a printing's price is its TCGplayer **Normal `marketPrice`** when there is one, else its **Foil `marketPrice`**.
+   - RJ: "Alt arts, overneumber and SIG are all only foiled anyway". Those always get the Foil price, and TCGCSV agrees: all 291 of them are Foil only.
+   - The copy's own foil mark (IMP-083) does not change the price (*reading of RJ's words, to confirm*).
+   - Stored per printing (*default, proposed*): `productId` and that one market price, plus for the whole document the TCGCSV build time and our sync time. No history; low, mid, high and direct-low are dropped.
+5. **No match** (RJ). "Any cards with no matches just won't show the price and have (0.00) as the default price" and "Cards with no matches won't have a link, but have "No Price Info" in replacement".
+   - So a printing with no matched product shows **"No Price Info"** in place of a price, has **no TCGplayer link**, and counts as **0.00** in any total.
+   - *Default, proposed:*
+     - A matched product with no market price on either sub-type is treated the same way: "No Price Info", 0.00, but the link stays.
+     - A total that includes any 0.00 card says how many cards had no price info.
+     - None of the 1,399 matched printings lacked a market price on 2026-12-14.
+6. **The link** (RJ). "The user can click the price and go directly to tcgplayer. That will be the only way to link to tcgplayer."
+   - So the price itself is the link, and there is no separate "Buy" or "View on TCGplayer" link anywhere.
+   - *Default, proposed:*
+     - The link is `https://www.tcgplayer.com/product/<productId>`, opening in a new tab. Checked 2026-12-14 to open the right product.
+     - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $1.80 on TCGplayer".
+     - No affiliate code until RJ decides (open question 3).
+7. **The user switch** (RJ). "Have the price on)off switch in the account settings for the user. Default is on".
+   - *Default, proposed:*
+     - The setting is saved in the user's account and synced like other settings.
+     - With it off, the app shows no prices, no "No Price Info" and no TCGplayer links.
+     - Signed-out visitors have no settings, so they see prices (the default, on).
+8. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
+   - Pages that show prices carry the line "Prices from TCGplayer, updated <date>" and the notice "This product uses TCGplayer data but is not endorsed or certified by TCGplayer." The notice also appears on the About or footer page.
    - No other price source is mixed into these numbers.
-8. **Which price a copy uses.** A copy with the foil mark (IMP-083) uses the Foil price, else Normal. When that one is missing, it uses the other, marked as approximate.
-   - Alt-art, overnumbered and special printings have Foil prices only on TCGplayer.
-9. **Off switch.** A `enabled` flag in the price document, or a config value, hides every price and keeps the plain product links. The app must work fully with no price document.
-10. **Freshness.** Prices are up to 8 days old: weekly sync plus TCGCSV's daily lag. Every price shows its date. Moving to daily later is a one-line schedule change (TCGCSV allows daily).
+9. **Store and read** (*default, proposed*).
+   - One Firestore document, `prices/tcgplayer`: about 1,400 entries of roughly 30 bytes, far under the 1 MiB limit.
+   - Anyone can read it; only the function writes it.
+   - The app reads it at most once a day and caches it like the card snapshot. TCGCSV is never called from the browser.
+10. **Site-wide off switch** (*default, proposed*; RJ's switch in 7 is per user). An `enabled` flag in the price document hides prices and links for everyone if TCGplayer objects. The app must work fully with no price document.
+11. **Freshness** (*default, proposed*). Prices are up to 8 days old: weekly sync plus TCGCSV's daily lag, and each price line shows its date. Moving to daily later is a one-line schedule change (TCGCSV allows daily).
 
 ## Consequences
-- **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 9, and links keep working.
-  - Optional mitigation: email developers@tcgplayer.com asking for written approval (RJ's call).
-- **Riot-only rule.** It gains one exception: third-party **prices and product IDs**, never card data. [[Current State]] Constraints and [[Card Data Model]] CARD-050 need updating after acceptance.
+- **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 10.
+  - Since the price is the only TCGplayer link (decision 6), the site-wide switch also removes the links. Keeping links when prices are off would be a later choice.
+  - Optional mitigation: email developers@tcgplayer.com for written approval (RJ's call).
+- **Riot-only rule.** It gains one exception: third-party **prices and product IDs**, never card data. After acceptance, update [[Current State]] Constraints and [[Card Data Model]] CARD-050.
+- **Totals understate.** No-match cards count as 0.00 (RJ). Today that affects only the 16 tokens, which are rarely bought.
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
-- **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code. That held for all 6 main sets. If one differs, the run log shows a set with no links.
-- **Privacy.** No personal data goes to TCGCSV or TCGplayer. Product links leave the site. The privacy notice needs a line only if affiliate links come.
-- **Follow-up after acceptance:** a spec (prices: data shape, sync, linking rules, display, attribution, off switch), then builder items. Nothing is built before RJ accepts.
+- **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
+- **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. The privacy notice needs a line only if affiliate links come.
+- **Follow-up after acceptance.** A spec (prices: data shape, sync, linking, which price, display, no-match, user switch, attribution, site-wide switch), then builder items. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
-1. Which feature first?
-   - Cost of the missing cards in a deck (*proposed first*).
+1. Which feature gets prices first?
+   - Cost of a deck's missing cards (*proposed first*).
    - Collection value.
    - Wishlist total.
    - Trade value.
-2. Show prices to signed-out visitors too, for example on Tournaments decks? *Proposed: yes*, since the document is public.
+   - Each card's details.
+2. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
 3. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
 4. Email TCGplayer for written approval, or go ahead without it?
-5. Market price only (*proposed*), or also show low and mid?
+5. A foil-marked copy of a base card that has both prices: Normal (*reading of "if there is a normal price, use that normal price"*) or Foil?
