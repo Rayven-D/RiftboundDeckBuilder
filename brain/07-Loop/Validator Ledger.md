@@ -561,3 +561,13 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-13 | H-1310 | spec-writer | opus | FAIL | try 1 | docs, over-claim, pins, spec-drift | L-001, L-011, L-026 |
 | 2026-12-13 | H-1314 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
 | 2026-12-13 | H-1311 | builder | opus | FAIL | try 1 | runtime, traceability, docs | L-007, L-020, L-025 |
+| 2026-12-13 | H-1310 | spec-writer | opus | FAIL | try 2 | docs, pins | L-001, L-011 |
+| 2026-12-13 | H-1311 | builder | opus | FAIL | try 2 | runtime | — |
+| 2026-12-13 | H-1314 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-13 | H-1315 | builder | opus | PASS | try 1 | — | L-028 |
+| 2026-12-13 | H-1316 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1317 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
+| 2026-12-13 | H-1318 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-13 | H-1319 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-13 | H-1320 | riftbound-researcher | opus | FAIL | try 1 | docs | — |
+| 2026-12-13 | H-1321 | builder | opus | PASS | try 1 | — | — |

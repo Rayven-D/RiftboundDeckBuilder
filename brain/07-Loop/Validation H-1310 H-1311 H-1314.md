@@ -28,3 +28,29 @@ tags: [loop, validation]
 - Research note `status: verified` while facts 3 and 11 (production) are `unverified`.
 - `screenshots-tmp/` (untracked, builder's screenshots) sits in the worktree root; do not commit it.
 - H-1312 (RJ console steps and privacy 0.10 approval) still gates production.
+
+## Retry 2
+
+2026-12-13 · H-1310, H-1311, H-1314 (retry 2) and fix rows H-1315…H-1321, plus RJ's same-day layout change (SYNC-177 (b)–(e), AC 119, Open question 33 (i)) on `loop/H-1310-password-sign-in` at f91bc5b, against `origin/dev` · **FAIL** · checks: the ten Accept columns; V-006, V-008 (`ng test` 3588/3588, no `NG0`; `npm run lint` clean), V-009, V-010, V-011, V-012; lessons L-001, L-002, L-003, L-007, L-011, L-019, L-023, L-024, L-025, L-026, L-028; my own emulator run (JDK 21, one Playwright run, scratch spec removed, servers stopped).
+
+**Failures**
+- runtime (H-1323): SYNC-177 (d) "Enter in the email field does the same" (sends the link while the email link is the active way). 1440, emulators: email filled, Email me a sign-in link pressed (Password gone), Enter in Email address → after 2.5 s Password is back, no sent state, 0 `EMAIL_SIGNIN` codes. Expected: the link is sent and the sent state shows. Cause: implicit submission clicks Sign in, whose click handler calls `preventDefault()` and `usePassword()`.
+- docs (H-1317 reopened): SYNC-006's row still says "default `['email-link']`" and "At launch only email link is on"; AC 1 and AC 49 still call `['email-link']` the default config. Only the data-contract sketch was fixed. Expected: SYNC-176 (a)'s `['password', 'email-link']`.
+- docs (H-1324): Open question 33 has two "(i)" items; its layout item omits default clauses of SYNC-177 (d) (Enter sends on the link way, Use a different email stays on the link way with the password cleared, Create account leaves it, copy, lower order); the Spec Index SPEC-010 cell lacks RJ's layout answer (L-011).
+- pins (H-1318 reopened): Spec Index SPEC-020 Depends-on cell still pins "[[Privacy Notice Draft]] 0.9" (this commit moved its SPEC-010 pin to 0.38 beside it).
+- docs (H-1320 reopened): fact 9 cites "Admin SDK reference" (`updateUser`), and no `sources` URL covers it.
+
+**Passed**
+- H-1315: Set a password stayed open at 1440 after Escape, a backdrop click and Back ×3 (URL stays `/`), then Save password worked ("Password saved."); at 390 there is no sheet handle, and a mouse drag and a CDP touch drag of the title (400 px) plus Back left it open. Only `sync.service.ts` passes `disableClose` in the open config, so no other dialog changes (L-024). Unit tests named SYNC-185 cover Back and the drag.
+- H-1316: test titles name SYNC-182, SYNC-183, SYNC-186; the AC 125 e2e signs in with the saved password in a fresh browser; the AC 126 account has a username (made via Auth REST + `claimUsername`). Scripted L-007 grep: every SYNC-176…186 and AC 119…127 is named in at least one test title.
+- H-1319: draft page text holds both 0.10 lines word for word as built; still `review`.
+- H-1321: API Contracts header `version: 1.79`, v1.78 entry whole, v1.79 separate after it, note labelled v1.79 (L-025).
+- H-1317 other points: SYNC-177 and SYNC-186 sources, Open questions 33/34 contents, Summary **Open:** line, ADR-0015 Context unquoted, SYNC-181, Given/When/Then, ".." typo.
+- H-1318 other points: a scripted Depends-on / `pins:` scan of every live spec (joined continuation lines) finds no SPEC-010 pin below 0.38; the hits left are history prose and superseded SPEC-008.
+- H-1314: RJ's words verbatim; scripted quote diff over the added brain text: all six of RJ's phrases match exactly, including the layout quote with its double spaces.
+- RJ layout as built: one row at 1440 with the link at the start and Sign in filled at the end; the active link way shows the link filled and Sign in outlined, with Password and Forgot password? gone; at 390 the two stack with Sign in on top, with no sideways scroll (−10 px). Chrome AX names (CDP full tree) of Sign in (both ways, 1440 and 390) and Set a password (1440 and 390) are as specified, with no `/\s,/` hits (L-023).
+
+**Notes**
+- The active link way is shown only by the filled style; nothing tells a screen reader that the Password field was removed (no `aria-pressed` or live text). No spec asks for it.
+- Research note `status: verified` while facts 3 and 11 are `unverified` for production (as in try 1).
+- `screenshots-tmp/` is still untracked in the worktree root.

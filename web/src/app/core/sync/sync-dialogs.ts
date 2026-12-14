@@ -163,6 +163,7 @@ export const AGE_LINE = 'For ages 16 and over.';
                 [errorStateMatcher]="emailErrorMatcher"
                 [aria-describedby]="emailError() ? pwErrorId : ''"
                 (input)="onEmail($event)"
+                (keydown.enter)="onEmailEnter($event)"
               />
             </mat-form-field>
             @if (!linkMode()) {
@@ -589,6 +590,16 @@ export class SignInDialog {
     this.linkMode.set(true);
     this.setPwError(null);
     this.resetStatus.set(null);
+  }
+
+  /**
+   * SYNC-177 (d): Enter in Email address on the email link way sends the link. Handled here, before the browser's
+   * implicit submission clicks Sign in (whose click goes back to the password, H-1323).
+   */
+  protected onEmailEnter(e: Event): void {
+    if (!this.linkMode()) return;
+    e.preventDefault();
+    void this.sendLinkFromPassword();
   }
 
   /** Sign in while the email link is active goes back to the password instead of submitting. */

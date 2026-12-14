@@ -30,6 +30,8 @@ sources:
     tier: official
   - url: https://firebase.google.com/docs/hosting
     tier: official
+  - url: https://firebase.google.com/docs/auth/admin/manage-users
+    tier: official
 ---
 # Password Sign-in with Firebase Auth
 
@@ -53,7 +55,7 @@ showing anyone's email. Options and the recommendation: [[ADR-0015 Password Sign
 | 6 | **Limits**: new account creation is capped at **100 accounts per hour per IP address**; Firebase may add abuse protections without warning; heavy failed sign-ins surface as `auth/too-many-requests`. | Firebase docs, Auth limits | 2026-12-13 |
 | 7 | **App Check** can be enforced for Firebase Authentication (listed as *Preview* in one docs version); once enforced, unverified requests are rejected, and it can take 15 minutes to apply. Rift Builder has no App Check today. | Firebase docs, App Check enforcement | 2026-12-13 |
 | 8 | **Username login is not native.** The common patterns: (a) a made-up email per username (`<name>@<app domain>`) signed in with email/password; (b) a server function that checks the username and password and returns a **custom token** for `signInWithCustomToken`. The REST API `accounts:signInWithPassword` checks a password server-side; the Admin SDK's `createCustomToken(uid)` mints the token. | firebase-talk thread (2016, forum); Firebase Auth REST reference; Admin SDK reference | 2026-12-13 |
-| 9 | `sendPasswordResetEmail` sends to the account's email. A made-up email has no inbox, so reset by email is impossible; only an admin (`updateUser` with a new password) can reset it. | Firebase docs, password-auth; Admin SDK reference | 2026-12-13 |
+| 9 | `sendPasswordResetEmail` sends to the account's email. A made-up email has no inbox, so reset by email is impossible; only an admin (`updateUser` with a new password) can reset it. | Firebase docs, password-auth; Firebase Admin SDK, manage users (`updateUser`) | 2026-12-13 |
 | 10 | A Cloud Function minting custom tokens on production needs the runtime service account to sign blobs (IAM "Service Account Token Creator" on itself, `iam.serviceAccounts.signBlob`); on the emulator tokens are unsigned and work without it. | Firebase docs, create custom tokens | 2026-12-13 |
 | 11 | The Identity Toolkit `accounts:lookup` call (with the user's ID token) returns `passwordUpdatedAt` only for an account that has a password: on the Auth emulator a password account had it, an email-link-only account did not, and the same account had it after a password was set (probe run by this session, firebase-tools emulator, 2026-12-13). Production behaviour `unverified`; the field is in the REST reference's user info. | Firebase Auth REST reference; emulator probe | 2026-12-13 |
 | 12 | `updatePassword` is a security-sensitive action: it fails with `auth/requires-recent-login` unless the user signed in recently, and the fix is to sign in again (re-authenticate). | Firebase docs, manage users (web) | 2026-12-13 |

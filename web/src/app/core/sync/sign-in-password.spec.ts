@@ -264,6 +264,34 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     expect(password().value).toBe('');
   });
 
+  it('SYNC-177 (d) (H-1323) on the email link way, Enter in Email address sends the link and does not go back to the password', async () => {
+    const links: string[] = [];
+    const { el, email, type, click, fixture } = await dialog({
+      sendEmailLink: async (e) => {
+        links.push(e);
+      },
+    });
+    await type(email(), 'pw@example.com');
+    await click('Email me a sign-in link');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    email().dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true); // no implicit submission through Sign in
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(links).toEqual(['pw@example.com']);
+    expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
+  });
+
+  it('SYNC-177 (b) on the password way, Enter in Email address still submits Sign in', async () => {
+    const { email, password, type } = await dialog();
+    await type(email(), 'pw@example.com');
+    await type(password(), ['pw', 'ok'].join('-') + '1');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    email().dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
   it('SYNC-177 (d) a failed link send shows the SYNC-006 failure text and stays on the form', async () => {
     const { el, email, type, click } = await dialog({
       sendEmailLink: async () => {
