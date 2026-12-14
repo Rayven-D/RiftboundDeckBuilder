@@ -142,3 +142,15 @@ tags: [loop, validation]
 - `sync.service.ts`: the new `stillSignedIn()` with its JSDoc sits between `promptUsername`'s JSDoc block and `promptUsername`, so that doc comment now sits above `stillSignedIn` (cosmetic; folded into H-1328).
 - At 390, after Sign out from Set a password, the "You're signed in." notice from the sign-in is still on screen 4 s later over the signed-out page (pre-existing; not in either Accept).
 - Unit flakes (L-002): the first full run had 6 failures in untouched files (`dialog-history.spec.ts` AC 12, already H-1313 / H-1258; five 5 s timeouts in `collection-page.spec.ts`, `collection-search.spec.ts`, `guest-test-data.spec.ts`, `decks-page.spec.ts`, `wishlist-page.spec.ts`); the rerun passed 223/223. Added to H-1313.
+
+## Sweep fixes retry 2
+
+2026-12-13 · H-1328, H-1329 (f3b7e04 on `loop/H-1310-password-sign-in`) · **PASS** · checks: `password-sign-in.emu.ts` 10/10 on the emulators (JDK 21.0.13; emulators stopped by `emulators:exec`), including the new "SYNC-185 (e) (H-1328) at 1440: a new account that signs out from Set a password ends signed out with no Choose a username" (`newPage` default 1440x900); SPEC-010 Changelog 0.38 and Summary **Open:** line against Open question 34 (j) (L-011); `stillSignedIn()` placement; wikilinks; CRLF. Failures: none.
+
+**Passed**
+- H-1328: the e2e named SYNC-185 (e) signs in a new address by email link (no username), presses Sign out in Set a password, and sees the dialog hidden, the Sign in button, and 3 s later no dialog and no username heading. It passed. Retry 1 showed the bug at 1440 on f390ec2 (1 of 1), so the test covers the failing path. `stillSignedIn()` with its JSDoc now sits above `promptUsername`'s JSDoc, and `promptUsername`'s doc is directly above its method again.
+- H-1329: the `## Changelog` 0.38 entry now names the sweep of 2026-12-13 ([[Sweep 2026-12-13 Sign-in]], H-1328, H-1329; *default, proposed*, Open question 34 (j)): the phone tab order, the link way's status line, Set a password offline, no Choose a username after its Sign out. The Summary **Open for RJ (v0.37, v0.38)** line names "34 (j)'s UI-sweep additions" with the same four items. Open question 34 (j) lists the same four, *default, proposed* ("Default: as written"). L-011: no new quoted RJ words, and all three places give the same source. The wikilink resolves to `07-Loop/UI Sweep/Sweep 2026-12-13 Sign-in.md`.
+- CRLF: Accounts and Sync (2019/2019), Handoff Board, Validator Ledger and this note have no LF-only lines.
+
+**Notes**
+- Not rerun: the unit suite and the other H-1328/H-1329 points that passed in retry 1 (only the retry-1 failures were checked, per the run's scope).
