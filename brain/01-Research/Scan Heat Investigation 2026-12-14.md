@@ -89,6 +89,8 @@ So: it is not the camera merely being on. It is the reader that never rests, mad
 | 6 | Reuse buffers: keep the gray and integral arrays and one `ImageData` per slot instead of allocating per read; skip `putImageData` and hand Tesseract the binarised pixels directly. | Small: less GC churn and a few ms per read on a phone. | None. | No |
 | 7 | GPU or WebGL for preprocessing. | Little: preprocessing is not the hot part, and Tesseract cannot use the GPU. | Complexity. | Not recommended |
 
+**RJ's words (2026-12-14, chat, verbatim):** "We can probably cut down on a lot of it right? Lower resolution, maybe even 15 frames or the lowest frame rate and fixing the cores issues", then "Let's do 1440. But frame rate 15  should be good, no?" Read as: camera request 2560 x 1440 (fix 4), a 15 fps frame rate, and the core fixes (1 to 3); taken as RJ's direction, with the exact values and rules *default, proposed* until spec-writer writes them into SPEC-020. 15 fps rather than the lowest: the reader needs only a few frames a second, and below about 15 the preview gets choppy and harder to aim (*default, proposed*).
+
 **Top 3 by heat saved for the risk:** 3 (no risk, no spec change), then 1, then 2 (with 4 as the follow-up test on RJ's phone).
 
 ## Conflicts / uncertainties
