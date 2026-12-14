@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.2.0
+version: 0.2.1
 status: draft
 depends_on: [SPEC-010]
 updated: 2026-12-13
@@ -73,7 +73,7 @@ Give players one short, readable list of what changed in each release. It is als
 | LOG-057 | MUST | **Entry `0.0.5`** (v0.1.8), on top of `0.0.4` in `changelog.json` with `"date": "2026-12-13"`, exactly: title `Scan your cards`; bullets (1) `Scan cards with your camera from the Add menu. Each one joins a list you can check before adding.` (2) `Scanning several copies of the same card? Tap Add another.` (3) `Choose which camera to use, and turn on its light if it has one.` (4) `Pictures are read on your device and never sent or stored. The privacy notice now covers the camera.` (5) `Radiance cards now show the right type and domains.` If the release ships on another day, the date changes with it (LOG-042). | *default, proposed* (the text is Claude's; content from [[Camera Card Scan]] 0.2.9, [[Privacy Notice Draft]] 0.9 and [[Card Data Model]] 0.6.12). RJ, 2026-12-12, chat, verbatim, after being shown the text and the date: "Let's make a what's new page" |
 | LOG-058 | MUST | **What `0.0.5` leaves out.** No claim about which phones or browsers the scanner works on (iPhone is untested), none about speed, and none about Riot approving scanning (SCAN-083). | *default, proposed* |
 | LOG-059 | MUST | **Entry `0.0.6`** (v0.1.10), on top of `0.0.5` in `changelog.json` with `"date": "2026-12-13"`, exactly: title `Sign in with a password`; bullets (1) `Sign in with your email and a password. You can still email yourself a sign-in link instead.` (2) `New accounts choose a password when they sign up.` (3) `Signed in with email links before? You'll set a password the next time you sign in.` (4) `Forgot your password? Use Forgot password? on the sign-in screen, or Set a new password in Account Information.` (5) `The privacy notice now covers passwords.` If the release ships on another day, the date changes with it (LOG-042). | RJ, 2026-12-13, release questions, verbatim: "Add as proposed" |
-| LOG-060 | MUST | **What `0.0.6` leaves out.** No claim beyond what shipped, and no mention of Google sign-in. | *default, proposed* |
+| LOG-073 | MUST | **What `0.0.6` leaves out.** No claim beyond what shipped, and no mention of Google sign-in. | *default, proposed* |
 
 ### F. Accessibility and layout
 | ID | Level | Requirement | Source |
@@ -127,7 +127,7 @@ Example first file content: `[ { "version": "0.0.1", "date": null, "title": "Acc
 12. **Entry 0.0.5** (LOG-057, LOG-058, LOG-041, LOG-053) *(v0.1.8, default, proposed; from 0.0.6 on it is the second entry, AC 13)*
     **Given** the release prep of 2026-12-13 **When** the page renders **Then** the first entry has the meta line `December 13, 2026` (v0.2.0: no version, no `·`), the `<h2>` `Scan your cards` and the 5 bullets of LOG-057 word for word, and the entry dated `December 10, 2026` (`0.0.4` in the file) is second and unchanged. **When** `npm --prefix web run check:changelog-release` runs **Then** it passes.
 
-13. **Entry 0.0.6** (LOG-059, LOG-060, LOG-041, LOG-053) *(v0.1.10, RJ 2026-12-13, "Add as proposed")*
+13. **Entry 0.0.6** (LOG-059, LOG-073, LOG-041, LOG-053) *(v0.1.10, RJ 2026-12-13, "Add as proposed")*
     **Given** the release prep of 2026-12-13 **When** the page renders **Then** the first entry has the meta line `December 13, 2026` (v0.2.0: no version, no `·`; `0.0.6` in the file), the `<h2>` `Sign in with a password` and the 5 bullets of LOG-059 word for word, and `Scan your cards` (`0.0.5` in the file, December 13, 2026) is second and unchanged. **When** `npm --prefix web run check:changelog-release` runs **Then** it passes.
 
 ## Out of scope
@@ -155,8 +155,9 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 7. **Open for RJ, the operator's default applied (v0.2.0, H-1420): the rule at 390 (LOG-072).** The sweep's Home finding 8 saw no rule between the header and the first entry at 390 and said the shared `header.page-header` may drop its border on phones on purpose, app-wide ("check before fixing"). *Default, proposed* (operator, H-1420): the rule shows at 390 **on the changelog page only**; other pages keep the shared header as it is. Alternative: show it on every page at 390, or leave the phone rule as it was. **Default: changelog page only.**
 
 ## Changelog
+- 0.2.1 (2026-12-14, ID fix only): the 0.1.10 requirement "What `0.0.6` leaves out" is now LOG-073; LOG-060 was already the sign-in release rule (RJ, chat, 2026-12-14: "Keep both"). AC 13 and the 0.1.10 line below follow.
 - 0.2.0 (H-1420, 2026-12-13; copy and layout, so a minor bump; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"): LOG-020 and LOG-070 meta line is the date only, no version and no `·` (*default, proposed*, operator's call); LOG-023 intro line removed; LOG-072 rule at 390; ACs 1, 3, 4, 6, 11, 12 follow; Open question 6 (open for RJ, the operator's default applied). The LOG-020 and LOG-023 Source cells carry the same labels (H-1434). Labels (H-1435, no new bump): LOG-072's rule at 390, changelog page only, is *default, proposed* (operator, H-1420), new Open question 7; the Summary and Open question 6 say H13 offered "`0.0.5 · December 13, 2026`, or date only" and the operator took date only. Entries of released versions are not rewritten (H-1430). Pin [[Accounts and Sync]] 0.38.1 (0.37.0 on the H-1420 branch). Merged after dev's 0.1.10: AC 13 (entry `0.0.6`) follows the date-only meta line. Builder: H-1420.
-- 0.1.10 (2026-12-13, text only): LOG-059 pins the `0.0.6` entry (RJ 2026-12-13, "Add as proposed"), LOG-060 what it leaves out; AC 13.
+- 0.1.10 (2026-12-13, text only): LOG-059 pins the `0.0.6` entry (RJ 2026-12-13, "Add as proposed"), LOG-073 (LOG-060 until 0.2.1) what it leaves out; AC 13.
 - 0.1.9 (2026-12-13, text only): the `0.0.5` release date is 2026-12-13 (held a day for scanner fixes) in LOG-057 and AC 12; nothing else changed.
 - 0.1.8 (2026-12-12, text only): LOG-057 pins the `0.0.5` entry, LOG-058 what it leaves out; AC 12; Open question 5.
 - 0.1.7 (H-1211, 2026-12-11, text only; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): LOG-002 and AC 1 tab title `What's new · Rift Builder` becomes `What's new | Rift Builder` (the `|` is *default, proposed*; [[Brief No Middle Dot]] B1). Nothing else changed. Builder row H-1212.
