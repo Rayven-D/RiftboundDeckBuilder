@@ -439,7 +439,7 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await expectTitle(dlg, labels[1]);
     await expectFullArt(dlg);
     await expect(dlg.locator('app-card-facts')).toBeVisible();
-    await expect(dlg.getByRole('heading', { name: `Where ${B.name}'s copies are` })).toBeVisible();
+    await expect(dlg.getByRole('heading', { name: 'Where they are' })).toBeVisible();
     for (const absent of ['Move…', 'Remove from folder', 'Delete from collection', 'Hide from friends']) {
       await expect(dlg.getByRole('button', { name: absent })).toHaveCount(0);
     }
@@ -509,7 +509,7 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     dlg = a.locator('app-friend-wish-dialog');
     await expect(dlg).toBeVisible();
     await expectFullArt(dlg);
-    await expect(dlg).toContainText('Want 1');
+    await expect(dlg).toContainText('Wants 1');
     await expect(dlg).toContainText('Any printing');
     await expect(dlg.locator('app-card-facts')).toBeVisible();
     await expect(dlg.locator('app-wishlist-stepper, select')).toHaveCount(0);
