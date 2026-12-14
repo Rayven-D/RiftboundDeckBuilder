@@ -150,7 +150,7 @@ for (const size of [PHONE, DESKTOP]) {
       await expect(screen(page).locator('mat-progress-spinner')).toHaveCount(0);
       // AC 3 / AC 21: the request, then the one silent switch off the ultra-wide lens.
       const cam = await camState(page);
-      expect(cam.constraints[0]).toMatchObject({ audio: false, video: { facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      expect(cam.constraints[0]).toMatchObject({ audio: false, video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 15 } } }); // SCAN-032 0.3.0 (AC 66)
       expect(cam.constraints.some((c) => JSON.stringify(c).includes('"exact":"main"'))).toBe(true);
       expect(cam.live).toBe(1);
       expect(cam.applied).toContainEqual({ advanced: [{ focusMode: 'continuous' }] });

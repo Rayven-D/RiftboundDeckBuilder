@@ -6,7 +6,9 @@
  * crop where the code was last found, else the whole band, in the binarisation that last found the code there (else
  * 'adapt' and 'otsu' in turn). Worker B takes a rotating second job: the band behind a tight read, the upright band in
  * the other binarisations, the turned Battlefield bands; and once a sharp card has been in view 1.2 s without a lock,
- * the name area on 2 ticks in 3. During the pause only worker A reads (it only watches for the card changing).
+ * the name area on 2 ticks in 3. `scanning` false gives worker A's job only. Since 0.3.0 (H-1501) the loop passes
+ * "reads count" (scanning, or a card swapped in during the pause: both workers, SCAN-112) and starts no read at all
+ * while a card is held (SCAN-110); in the rest it runs one job of the plan at a time (SCAN-113).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import { ORIENTATION_ORDER, type Binarisation, type Orientation, type Tracked } from './scan-geometry';
@@ -21,6 +23,7 @@ export const BINS: readonly Binarisation[] = ['adapt', 'otsu'];
 
 export interface PlanInput {
   readonly pref: Orientation;
+  /** Both workers' jobs (reads count: scanning, or a swap in the pause); false: worker A's only. */
   readonly scanning: boolean;
   readonly nameDue: boolean;
   readonly tracked: Partial<Record<Orientation, Tracked>>;

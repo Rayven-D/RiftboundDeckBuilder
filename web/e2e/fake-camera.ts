@@ -6,6 +6,11 @@
  *
  * A test drives it through `window.__cam` (see `FakeCamState`): which card shows, a failing or hanging camera, the
  * device list for the rear-camera switch (SCAN-102), the capabilities (SCAN-104) and the zoom setting (SCAN-103).
+ *
+ * H-1501 (SCAN-111 to SCAN-114, ACs 66 to 75): each card prints a grey **rules box** above its code, which parts of
+ * it are shaded taken from the card's code (real cards differ there: rules text, frame; two fake cards that differ only
+ * in two digits of a 5 px code are the same picture to the 64 px check), too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
+ * `installScanCounters` counts the gate's grabs and the video's frames.
  */
 import type { Page } from '@playwright/test';
 
@@ -16,6 +21,8 @@ export interface FakeCard {
   readonly name?: readonly string[];
   /** A Battlefield held portrait, turned clockwise or counter-clockwise. */
   readonly turn?: 'cw' | 'ccw';
+  /** H-1501: no rules box (by default one is drawn, its shaded parts from the code). */
+  readonly plain?: boolean;
 }
 
 export interface FakeCamState {
@@ -26,8 +33,14 @@ export interface FakeCamState {
   held: { x: number; y: number; scale: number };
   /** With `fixed`: a hand that shakes; every 120 ms the card moves to a random place up to this share of the box off. */
   shake: number;
+  /** H-1501: a plain region over the guide box (a hand passing; too flat to read). */
+  cover: boolean;
+  /** H-1501: frames a second of the canvas stream (20 by default). */
+  fps: number;
   /** getUserMedia rejects with this DOMException name. */
   fail: string | null;
+  /** H-1501: only the first getUserMedia call rejects with this name (SCAN-107's retry then opens). */
+  failFirst: string | null;
   /** getUserMedia never settles (an unanswered prompt). */
   hang: boolean;
   label: string;
@@ -66,10 +79,13 @@ export interface FakeCamState {
   vibrate: number[];
   oscillators: number;
   notes: number[];
+  /** H-1501: when (page clock) each buzz and each note was asked for. */
+  vibrateAt: number[];
+  notesAt: number[];
 }
 
 /** Installs the fake before the app loads (call before `page.goto`). */
-export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'releaseMs' | 'openMs' | 'denyAfterOpenMs' | 'labelsKnown' | 'applyMs' | 'capsLateMs' | 'torch' | 'card' | 'fixed' | 'held' | 'shake'>> = {}): Promise<void> {
+export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamState, 'fail' | 'hang' | 'label' | 'devices' | 'caps' | 'capsOf' | 'broken' | 'releaseMs' | 'openMs' | 'denyAfterOpenMs' | 'labelsKnown' | 'applyMs' | 'capsLateMs' | 'torch' | 'card' | 'fixed' | 'held' | 'shake' | 'fps' | 'failFirst'>> = {}): Promise<void> {
   await page.addInitScript((init) => {
     const W = 1920;
     const H = 1080;
@@ -78,7 +94,10 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       fixed: false,
       held: { x: 0, y: 0, scale: 1 },
       shake: 0,
+      cover: false,
+      fps: 20,
       fail: null,
+      failFirst: null,
       hang: false,
       label: 'Back Camera',
       devices: [{ deviceId: 'back', kind: 'videoinput', label: 'Back Camera', groupId: 'g' }],
@@ -103,8 +122,10 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrate: [],
       oscillators: 0,
       notes: [],
+      vibrateAt: [],
+      notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw' } | null };
+    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean } | null };
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -139,6 +160,16 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.strokeRect(0, 0, w, h);
       ctx.fillStyle = '#111';
       ctx.textBaseline = 'alphabetic';
+      // H-1501: the rules box above the code: in three parts across, two of them shaded, which two from the code (the
+      // codes the tests use each get another pair). Shaded at 170, so neither binarisation keeps it (SCAN-020).
+      if (!c.plain) {
+        let hash = 7;
+        for (const ch of c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+        const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
+        ctx.fillStyle = 'rgb(170, 170, 166)';
+        for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.04 + i * 0.2), h * 0.775, w * 0.2, h * 0.14);
+        ctx.fillStyle = '#111';
+      }
       const lines = c.name ?? [];
       // Print sizes follow the card's long edge: a Battlefield's text is the same size as a portrait card's.
       const long = Math.max(w, h);
@@ -190,8 +221,16 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.translate(-g.h / 2, -g.w / 2);
       face(g.h, g.w, c);
     };
-    setInterval(draw, 50);
-    draw();
+    const drawAll = () => {
+      draw();
+      if (!cam['cover']) return;
+      const g = guide();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#6b6b6b';
+      ctx.fillRect(g.x - g.w * 0.1, g.y - g.h * 0.1, g.w * 1.2, g.h * 1.3);
+    };
+    setInterval(drawAll, 1000 / (cam['fps'] as number));
+    drawAll();
 
     const media = navigator.mediaDevices;
     let lastStop = -Infinity;
@@ -199,13 +238,14 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       (cam.constraints as unknown[]).push(JSON.parse(JSON.stringify(constraints ?? {})));
       if (cam.hang) return new Promise<MediaStream>(() => undefined);
       if (cam.fail) throw new DOMException('fake', cam.fail as string);
+      if (cam['failFirst'] && (cam.constraints as unknown[]).length === 1) throw new DOMException('fake', cam['failFirst'] as string);
       const deviceId = (constraints?.video as { deviceId?: { exact?: string } } | undefined)?.deviceId?.exact;
       if (performance.now() - lastStop < (cam.releaseMs as number)) throw new DOMException('fake', 'NotReadableError');
       if (deviceId && (cam.broken as string[]).includes(deviceId)) throw new DOMException('fake', 'NotReadableError');
       if (deviceId && !(cam.devices as { deviceId: string }[]).some((d) => d.deviceId === deviceId)) throw new DOMException('fake', 'OverconstrainedError');
       if (cam.openMs) await new Promise((r) => setTimeout(r, cam.openMs as number));
       if (cam.denyAfterOpenMs) throw new DOMException('fake', 'NotAllowedError');
-      const stream = canvas.captureStream(20);
+      const stream = canvas.captureStream(cam['fps'] as number);
       const track = stream.getVideoTracks()[0];
       const label = deviceId ? (cam.devices as { deviceId: string; label: string }[]).find((d) => d.deviceId === deviceId)?.label ?? 'Back Camera' : (cam.label as string);
       Object.defineProperty(track, 'label', { value: label });
@@ -261,6 +301,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       (cam.labelsKnown ? cam.devices : (cam.devices as object[]).map((d) => ({ ...d, deviceId: '', label: '' }))) as unknown as MediaDeviceInfo[];
     navigator.vibrate = ((ms: number) => {
       (cam.vibrate as number[]).push(ms);
+      (cam['vibrateAt'] as number[]).push(performance.now());
       return true;
     }) as Navigator['vibrate'];
     const AC = window.AudioContext;
@@ -272,6 +313,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         const set = o.frequency.setValueAtTime.bind(o.frequency);
         o.frequency.setValueAtTime = (v: number, t: number) => {
           (cam.notes as number[]).push(v);
+          (cam['notesAt'] as number[]).push(performance.now());
           return set(v, t);
         };
         return o;
@@ -301,7 +343,8 @@ export async function removeCameraApi(page: Page): Promise<void> {
  */
 export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
   await page.addInitScript((init) => {
-    const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0 };
+    // H-1501: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
+    const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
     (window as unknown as { __reader: unknown }).__reader = reader;
     const grade = (v: unknown): void => {
       if (!v || typeof v !== 'object') return;
@@ -313,10 +356,12 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
     const Native = window.Worker;
     window.Worker = class extends Native {
       private names = false;
+      private readonly id = reader.workers++;
       override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
         if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
         if (message.action === 'recognize') {
           reader.reads++;
+          reader.log.push({ t: performance.now(), w: this.id, e: 's' });
           if (this.names) reader.names++;
         }
         super.postMessage(message, options);
@@ -324,6 +369,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
           if (e.data?.action !== 'recognize' || e.data.status !== 'resolve') return fn(e);
+          reader.log.push({ t: performance.now(), w: this.id, e: 'e', text: String((e.data.data as { text?: unknown } | undefined)?.text ?? '').trim() });
           if (init.confidence !== undefined) grade(e.data.data);
           const data = e.data;
           if (reader.hold === 'all' || (reader.hold === 'names' && this.names)) reader.held.push(() => fn({ data }));
@@ -349,4 +395,82 @@ export async function releaseReader(page: Page): Promise<void> {
     r.hold = 'none';
     for (const f of r.held.splice(0)) f();
   });
+}
+
+/**
+ * H-1501 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into a canvas whose short
+ * side is 64 px, SCAN-029) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
+ * `requestVideoFrameCallback` (the about-15-a-second path of SCAN-114). Call before `page.goto`.
+ */
+export async function installScanCounters(page: Page, opts: { noFrameCallback?: boolean } = {}): Promise<void> {
+  await page.addInitScript((opts) => {
+    const st = { grabs: [] as number[], frames: [] as number[] };
+    (window as unknown as { __scan: typeof st }).__scan = st;
+    if (opts.noFrameCallback) {
+      (window as unknown as { __rvfc: unknown }).__rvfc = HTMLVideoElement.prototype.requestVideoFrameCallback;
+      Object.defineProperty(HTMLVideoElement.prototype, 'requestVideoFrameCallback', { value: undefined, configurable: true });
+      Object.defineProperty(HTMLVideoElement.prototype, 'cancelVideoFrameCallback', { value: undefined, configurable: true });
+    }
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      if (a[0] instanceof HTMLVideoElement && Math.min(this.canvas.width, this.canvas.height) === 64) st.grabs.push(performance.now());
+      return (draw as (...x: unknown[]) => void).apply(this, a);
+    } as typeof draw;
+  }, opts);
+}
+
+/** Starts counting the frames the scan's video delivers (by `requestVideoFrameCallback`, the test's own). */
+export async function countFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const st = (window as unknown as { __scan: { frames: number[] } }).__scan;
+    const v = document.querySelector('app-scan-screen video') as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number };
+    const proto = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, 'requestVideoFrameCallback');
+    // With the callback removed for the app, the test still counts frames through the native one, kept here.
+    const rvfc = (window as unknown as { __rvfc?: typeof v.requestVideoFrameCallback }).__rvfc ?? proto?.value;
+    if (typeof rvfc !== 'function') return;
+    const each = () => {
+      st.frames.push(performance.now());
+      rvfc.call(v, each);
+    };
+    rvfc.call(v, each);
+  });
+}
+
+/** Gate grabs and video frames between two times (ms, page clock); `since` alone: up to now. */
+export function scanCounts(page: Page, since: number, until?: number): Promise<{ grabs: number; frames: number; now: number }> {
+  return page.evaluate(
+    ([since, until]) => {
+      const st = (window as unknown as { __scan: { grabs: number[]; frames: number[] } }).__scan;
+      const now = performance.now();
+      const end = until ?? now;
+      const n = (xs: number[]) => xs.filter((t) => t >= since && t < end).length;
+      return { grabs: n(st.grabs), frames: n(st.frames), now };
+    },
+    [since, until] as const,
+  );
+}
+
+/** H-1501: the reads that started between two times (page clock), the workers they ran on, and the most in flight at once. */
+export function readerCalls(page: Page, since: number, until?: number): Promise<{ starts: number[]; workers: number[]; maxInFlight: number }> {
+  return page.evaluate(
+    ([since, until]) => {
+      const r = (window as unknown as { __reader: { log: { t: number; w: number; e: 's' | 'e' }[] } }).__reader;
+      const end = until ?? performance.now();
+      const starts = r.log.filter((x) => x.e === 's' && x.t >= since && x.t < end);
+      let inFlight = 0;
+      let maxInFlight = 0;
+      for (const x of r.log) {
+        if (x.t >= end) break;
+        inFlight += x.e === 's' ? 1 : -1;
+        if (x.t >= since) maxInFlight = Math.max(maxInFlight, inFlight);
+      }
+      return { starts: starts.map((x) => x.t), workers: [...new Set(starts.map((x) => x.w))], maxInFlight };
+    },
+    [since, until] as const,
+  );
+}
+
+/** The page's clock (ms), to time windows against the counters. */
+export function pageNow(page: Page): Promise<number> {
+  return page.evaluate(() => performance.now());
 }

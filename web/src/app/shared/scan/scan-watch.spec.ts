@@ -1,0 +1,447 @@
+/**
+ * SPEC-020 0.3.0 (H-1501): heat and lag, as pure tests: the hold after a lock (SCAN-110), the picture check
+ * (SCAN-111), a swap during the countdown and its held lock or picker (SCAN-112), burst then rest (SCAN-113), the
+ * gate's pace (SCAN-114) and the states that stop all reads (SCAN-115). The fake-camera checks of ACs 66 to 75 are in
+ * `e2e/camera-scan-heat-h1501.e2e.ts`.
+ */
+import { ScanDecider, type CodeRead, type Decision, type Tick } from './scan-decider';
+import { nextVideoFrame } from './scan-loop';
+import { SCAN_TUNING } from './scan-tuning';
+import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
+import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+
+const W = 97;
+const H = 64;
+
+/**
+ * A 97 x 64 grey picture like the gate's: a light card on a dark table, a code line, and a shaded rules box whose
+ * shaded thirds are `parts` (bits); moved by `dx`, `dy` px.
+ */
+function picture(parts = 0b011, dx = 0, dy = 0, light = 241): Picture {
+  const g = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const cx = x - dx;
+      const cy = y - dy;
+      let v = cx >= 2 && cy < 44 ? light : 59; // the card, and the table below it
+      if (cy >= 2 && cy < 22 && cx >= 4) {
+        const third = Math.floor((cx - 4) / 28);
+        if (third < 3 && parts & (1 << third)) v = 170;
+      }
+      if (cy >= 30 && cy < 35 && cx >= 6 && cx < 60 && (cx * 7 + cy * 3) % 5 < 2) v = 17; // the code's strokes
+      g[y * W + x] = v;
+    }
+  }
+  return { w: W, h: H, g };
+}
+
+const decider = () => {
+  const d = new ScanDecider((k) => realScan().scan.printingsOf(k));
+  d.start();
+  return d;
+};
+const tick = (code: CodeRead | null, ...names: string[]): Tick => ({ code, names: names.map(nameRead) });
+const lockOf = (r: Decision | null) => (r?.kind === 'lock' ? r.lock : null);
+const pickerOf = (r: Decision | null) => (r?.kind === 'picker' ? r.picker : null);
+const A = () => codeRead('OGN • 247/298', 90);
+const B = () => codeRead('OGN • 265/298', 90);
+const PIC_A = picture(0b011);
+const PIC_B = picture(0b101);
+
+/** Card A locked at `at` and its picture taken by the first check after it. */
+function lockedA(at = 1000): ScanDecider {
+  const d = decider();
+  expect(lockOf(d.handle(tick(A()), at))?.printing.code).toBe('OGN-247/298');
+  d.picture(PIC_A, at + 60);
+  return d;
+}
+
+/** `n` picture checks of `pic`, 66 ms apart from `from`; the events they gave. */
+function checks(d: ScanDecider, pic: Picture, from: number, n = 3): (string | null)[] {
+  return Array.from({ length: n }, (_, i) => d.picture(pic, from + i * 66));
+}
+
+describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
+  it('SCAN-111 the measure: the same picture is 0; a card moved up to 3 px (1 % of the box is about 2 px) stays under 6; another card is over 12; pictures of different sizes differ fully', () => {
+    expect(pictureDiff(PIC_A, PIC_A)).toBe(0);
+    for (const [dx, dy] of [
+      [2, 0],
+      [0, 2],
+      [-2, 1],
+      [3, -3],
+    ]) {
+      expect(pictureDiff(PIC_A, picture(0b011, dx, dy))).toBeLessThan(SCAN_TUNING.picture.backBelow);
+    }
+    expect(pictureDiff(PIC_A, PIC_B)).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
+    expect(pictureDiff(PIC_A, picture(0b110, 1, 1))).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
+    expect(pictureDiff(PIC_A, { w: 64, h: 64, g: new Uint8Array(64 * 64) })).toBe(255);
+  });
+
+  it('SCAN-111 / SCAN-100 the starting values: over 12 for "another card", under 6 for "back", 3 checks in a row, shifts up to 3 px', () => {
+    expect(SCAN_TUNING.picture).toEqual({ otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 });
+  });
+
+  it('SCAN-111 the grey picture of the gate\'s RGBA copy', () => {
+    const rgba = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255, 100, 100, 100, 255]);
+    expect([...pictureOf(rgba, 3, 1).g]).toEqual([255, 0, 100]);
+  });
+
+  it('SCAN-111 three checks in a row: two then a break is nothing', () => {
+    const s = new PictureStreak(3);
+    expect([s.see(true), s.see(true), s.see(false), s.see(true), s.see(true), s.see(true)]).toEqual([false, false, false, false, false, true]);
+  });
+});
+
+describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () => {
+  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3.5 s pause and after it, while the same picture stays; the status is the countdown, then "Added. Next card." (same-card)', () => {
+    const d = lockedA(1000);
+    expect(d.isHeld).toBe(true);
+    expect(d.readSlots(1100, 2, 0)).toBe(0);
+    expect(d.heldStatus()).toBe('paused');
+    for (let t = 1100; t < 16_000; t += 66) {
+      if (d.endPauseIfDue(t)) expect(d.takeFired()).toBeNull();
+      expect(d.picture(picture(0b011, (t / 66) % 3 === 0 ? 1 : 0), t)).toBeNull();
+      expect(d.readSlots(t, 2, 0)).toBe(0);
+      expect(d.needsPicture()).toBe(true);
+    }
+    expect(d.phase).toBe('scanning');
+    expect(d.isHeld).toBe(true);
+    expect(d.heldStatus()).toBe('same-card');
+  });
+
+  it('SCAN-110 a read still running when the hold begins finishes and counts for nothing', () => {
+    const d = lockedA(1000);
+    d.noteCode(B(), 1300, 900);
+    d.noteCode(B(), 1300, 1200);
+    d.endPauseIfDue(4500);
+    expect(d.handle(tick(B()), 4600)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.isHeld).toBe(true);
+  });
+
+  it('AC 73 / SCAN-110 "Add another" while held needs no read: the card stays held and no read may start', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    d.addedByHand(printing('OGN-247/298'), 5000);
+    expect(d.isHeld).toBe(true);
+    for (let t = 5000; t < 10_000; t += 66) {
+      expect(d.picture(PIC_A, t)).toBeNull();
+      expect(d.readSlots(t, 2, 0)).toBe(0);
+    }
+  });
+
+  it('SCAN-110 (b) / SCAN-028 (a) the frame soft for 0.8 s ends the hold (the card has left); taken away and shown again it locks again', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    d.handle({ soft: true }, 5000);
+    expect(d.isHeld).toBe(true);
+    d.handle({ soft: true }, 5800);
+    expect(d.isHeld).toBe(false);
+    expect(d.readSlots(5900, 2, 0)).toBe(2);
+    expect(lockOf(d.handle(tick(A()), 6000))?.printing.code).toBe('OGN-247/298');
+  });
+
+  it('AC 71 / SCAN-110, SCAN-028 (a) soft stretches with sharp frames between are not one 0.8 s gap: covered 0.1 s, then 0.6 s, the card stays held', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    d.handle({ soft: true }, 5000);
+    d.handle({ soft: true }, 5100);
+    for (let t = 5166; t < 7000; t += 66) d.picture(PIC_A, t);
+    for (let t = 7000; t <= 7600; t += 66) d.handle({ soft: true }, t);
+    d.picture(PIC_A, 7666);
+    expect(d.isHeld).toBe(true);
+    expect(d.readSlots(7700, 2, 0)).toBe(0);
+  });
+
+  it('SCAN-110 a picker choice that adds a card holds it; Skip does not (SCAN-028\'s same-card rule keeps the skipped card quiet)', () => {
+    const d = decider();
+    const named = pickerOf(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000))!;
+    d.chosen(named, named.best, 2000);
+    expect(d.isHeld).toBe(true);
+    const e = decider();
+    const named2 = pickerOf(e.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000))!;
+    e.chosen(named2, null, 2000);
+    expect(e.isHeld).toBe(false);
+    e.endPauseIfDue(5500);
+    expect(e.readSlots(5600, 2, 0)).toBe(2);
+  });
+
+  it('SCAN-110 after a camera restart (warm-up) the reads run again, and reading the held card\'s code holds it again with no add', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    d.warmUp();
+    d.start();
+    expect(d.isHeld).toBe(false);
+    expect(d.handle(tick(A()), 6000)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.isHeld).toBe(true);
+  });
+});
+
+describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => {
+  it('AC 68 / SCAN-112 (a), (f) after the pause: another picture for 3 checks starts both workers at once and one sure read locks (no 2-sure-reads wait)', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    expect(checks(d, PIC_B, 6000, 2)).toEqual([null, null]);
+    expect(d.isHeld).toBe(true);
+    expect(d.picture(PIC_B, 6132)).toBe('another');
+    expect(d.isHeld).toBe(false);
+    expect(d.readSlots(6132, 2, 0)).toBe(2);
+    const l = lockOf(d.handle(tick(B()), 6300));
+    expect(l?.printing.code).toBe('OGN-265/298');
+    expect(l?.rule).toBe('exact code');
+  });
+
+  it('AC 69 / SCAN-112 (a) to (e) a swap at t0 + 1 s: both workers read in the pause, the lock is held until the countdown ends, then fires at once; the countdown is not restarted; a new one starts for B', () => {
+    const t0 = 1000;
+    const d = lockedA(t0);
+    const end = t0 + SCAN_TUNING.pauseMs;
+    expect(checks(d, PIC_B, t0 + 1000)).toEqual([null, null, 'another']);
+    expect(d.readsCount()).toBe(true);
+    expect(d.readSlots(t0 + 1140, 2, 0)).toBe(2);
+    expect(d.pauseLeft(t0 + 1140)).toBe(end - (t0 + 1140));
+    // B read surely in the pause: no lock now, the countdown goes on.
+    expect(d.handle(tick(B()), t0 + 1300)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.isPending).toBe(true);
+    expect(d.readSlots(t0 + 1400, 2, 0)).toBe(0);
+    expect(d.pauseLeft(t0 + 2000)).toBe(end - (t0 + 2000));
+    for (let t = t0 + 1400; t < end; t += 66) {
+      expect(d.picture(PIC_B, t)).toBeNull();
+      expect(d.endPauseIfDue(t)).toBe(false);
+    }
+    expect(d.endPauseIfDue(end)).toBe(true);
+    const l = lockOf(d.takeFired());
+    expect(l?.printing.code).toBe('OGN-265/298');
+    expect(l?.at).toBe(end);
+    expect(d.takeFired()).toBeNull();
+    expect(d.phase).toBe('paused');
+    expect(d.pauseLeft(end)).toBe(SCAN_TUNING.pauseMs);
+    expect(d.isHeld).toBe(true);
+  });
+
+  it('SCAN-112 (b), SCAN-028 (a) the card taken away during the pause (soft 0.8 s) and a card shown before it ends: the reads start at once and its lock fires when the pause ends', () => {
+    const d = lockedA(1000);
+    d.handle({ soft: true }, 1500);
+    d.handle({ soft: true }, 2300);
+    expect(d.isHeld).toBe(false);
+    expect(d.readSlots(2300, 2, 0)).toBe(0);
+    expect(d.picture(PIC_A, 2500)).toBe('another');
+    expect(d.readSlots(2500, 2, 0)).toBe(2);
+    expect(d.handle(tick(A()), 2600)).toEqual({ kind: 'idle', status: 'paused' });
+    d.endPauseIfDue(4500);
+    expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
+  });
+
+  it('SCAN-112 (b) reads made in the pause count towards the next lock under the usual rules: 2 of 3 unsure reads', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 2000);
+    const unsure = { ...codeRead('OGN • 265/298', 75), snap: { ...B().snap, dist: 0.6 } };
+    expect(d.handle(tick(unsure), 2300)).toEqual({ kind: 'idle', status: 'reading' });
+    expect(d.handle(tick(unsure), 2500)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.isPending).toBe(true);
+    d.endPauseIfDue(4500);
+    expect(lockOf(d.takeFired())?.rule).toBe('2 of 3');
+  });
+
+  it('AC 70 / SCAN-112 (g) a name-only card swapped in during the countdown opens the picker only when it ends', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 2000);
+    expect(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 2300)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.phase).toBe('paused');
+    expect(d.endPauseIfDue(4499)).toBe(false);
+    expect(d.endPauseIfDue(4500)).toBe(true);
+    const p = pickerOf(d.takeFired());
+    expect(p?.mode).toBe('name');
+    expect(d.phase).toBe('picker');
+  });
+
+  it('AC 71 / SCAN-112 (d) a held decision is dropped when the first card comes back ("back"): nothing is added, A is held again', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 2000);
+    d.handle(tick(B()), 2300);
+    expect(d.isPending).toBe(true);
+    d.picture(PIC_B, 2400);
+    expect(checks(d, PIC_A, 3000)).toEqual([null, null, 'back']);
+    expect(d.isPending).toBe(false);
+    expect(d.isHeld).toBe(true);
+    expect(d.endPauseIfDue(4500)).toBe(true);
+    expect(d.takeFired()).toBeNull();
+    expect(d.heldStatus()).toBe('same-card');
+  });
+
+  it('SCAN-112 (d) yet another picture drops the held decision and starts the reads again; the frame soft for 0.8 s drops it too', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 1500);
+    d.handle(tick(B()), 1700);
+    d.picture(PIC_B, 1800);
+    expect(checks(d, picture(0b110), 2000)).toEqual([null, null, 'another']);
+    expect(d.isPending).toBe(false);
+    expect(d.readSlots(2200, 2, 0)).toBe(2);
+    d.handle(tick(B()), 2400);
+    expect(d.isPending).toBe(true);
+    d.handle({ soft: true }, 2500);
+    d.handle({ soft: true }, 3300);
+    expect(d.isPending).toBe(false);
+    d.endPauseIfDue(4500);
+    expect(d.takeFired()).toBeNull();
+  });
+
+  it('AC 75 / SCAN-112 (d), SCAN-115 a held decision is dropped when reads stop (a hidden page, the camera menu): `interrupted`', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 1500);
+    d.handle(tick(B()), 1700);
+    d.interrupted(1800);
+    expect(d.isPending).toBe(false);
+    d.endPauseIfDue(4500);
+    expect(d.takeFired()).toBeNull();
+  });
+
+  it('SCAN-111 "back" before a lock: the reads stop and what they gathered is dropped', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    checks(d, PIC_B, 5000);
+    const unsure = { ...B(), confidence: 40 };
+    d.handle(tick(unsure), 5300);
+    expect(checks(d, PIC_A, 5400)).toEqual([null, null, 'back']);
+    expect(d.isHeld).toBe(true);
+    expect(d.readSlots(5600, 2, 0)).toBe(0);
+  });
+
+  it('SCAN-112 (a) guard (H-1501): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    checks(d, picture(0b011, 0, 0, 200), 5000); // the same card in other light: another picture
+    expect(d.isHeld).toBe(false);
+    expect(d.handle(tick(A()), 5300)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.isHeld).toBe(true);
+  });
+
+  it('SCAN-028 (H-1272) a guide box that moved: the references are taken again once it settles; no swap is seen', () => {
+    const d = lockedA(1000);
+    d.endPauseIfDue(4500);
+    d.guideMoved(5000);
+    for (let t = 5000; t < 6400; t += 66) expect(d.picture(PIC_B, t)).toBeNull();
+    for (let t = 6600; t < 9000; t += 66) expect(d.picture(PIC_B, t)).toBeNull();
+    expect(d.isHeld).toBe(true);
+  });
+});
+
+describe('SPEC-020 0.3.0 burst, then rest (SCAN-113)', () => {
+  it('AC 72 / SCAN-113 (a), (c) both workers for the first 10 s of sharp frames; then one read at a time, at most one a second; another picture is a burst again', () => {
+    const d = decider();
+    let t = 0;
+    d.handle(tick(null), 0); // sharp text that never locks: the name timer runs from 0
+    expect(d.nameDue(2000)).toBe(true);
+    for (; t < 9900; t += 66) {
+      d.pace.sharp(t);
+      expect(d.readSlots(t, 2, 0)).toBe(2);
+    }
+    for (; t < 10_200; t += 66) d.pace.sharp(t);
+    expect(d.pace.resting).toBe(true);
+    expect(d.readSlots(t, 2, 0)).toBe(1);
+    d.pace.started(t);
+    expect(d.readSlots(t + 500, 2, 0)).toBe(0);
+    expect(d.readSlots(t + 1000, 1, 1)).toBe(0); // never two in flight
+    expect(d.readSlots(t + 1000, 2, 0)).toBe(1);
+    expect(d.needsPicture()).toBe(true);
+    const there = picture(0b000);
+    d.picture(there, t);
+    expect(checks(d, PIC_A, t + 100)).toEqual([null, null, 'another']);
+    expect(d.pace.resting).toBe(false);
+    expect(d.readSlots(t + 400, 2, 0)).toBe(2);
+    // The new card is read as a new card: its name is not due at once (the last one's 1.2 s timer is dropped).
+    expect(d.nameDue(t + 400)).toBe(false);
+  });
+
+  it('SCAN-113 (c) time with the gate shut, the picker or a hidden page does not count towards the 10 s; a lock starts the count again', () => {
+    const p = new ReadPace();
+    for (let t = 0; t <= 5000; t += 66) p.sharp(t);
+    p.pause();
+    p.sharp(60_000);
+    expect(p.resting).toBe(false);
+    for (let t = 60_000; t <= 65_200; t += 66) p.sharp(t);
+    expect(p.resting).toBe(true);
+    p.reset();
+    expect(p.resting).toBe(false);
+    expect(p.slots(0, 2, 0)).toBe(2);
+  });
+
+  it('SCAN-113 / SCAN-100 the values: rest after 10 s, about 1 read a second', () => {
+    expect([SCAN_TUNING.restAfterMs, SCAN_TUNING.restGapMs]).toEqual([10_000, 1000]);
+  });
+
+  it('SCAN-113 (c) a lock ends the rest', () => {
+    const d = decider();
+    for (let t = 0; t <= 10_400; t += 66) d.pace.sharp(t);
+    expect(d.pace.resting).toBe(true);
+    d.handle(tick(A()), 10_500);
+    expect(d.pace.resting).toBe(false);
+  });
+});
+
+describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (SCAN-115)', () => {
+  it('SCAN-114 the gate looks on the video\'s next frame (requestVideoFrameCallback), not before', async () => {
+    let fire: (() => void) | null = null;
+    const video = { requestVideoFrameCallback: (cb: () => void) => ((fire = cb), 1), cancelVideoFrameCallback: () => undefined } as unknown as HTMLVideoElement;
+    let done = false;
+    const p = nextVideoFrame(video).then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(done).toBe(false);
+    fire!();
+    await p;
+    expect(done).toBe(true);
+  });
+
+  it('SCAN-114 without requestVideoFrameCallback the gate looks at most about 15 times a second', async () => {
+    vi.useFakeTimers();
+    try {
+      let n = 0;
+      const video = {} as HTMLVideoElement;
+      const loop = async () => {
+        for (;;) {
+          await nextVideoFrame(video);
+          n++;
+        }
+      };
+      void loop();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(n).toBeGreaterThanOrEqual(140);
+      expect(n).toBeLessThanOrEqual(165); // AC 74: about 15 a second plus 10 %
+      expect(SCAN_TUNING.gateHz).toBe(15);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SCAN-114 a stalled video does not stop the loop: after 250 ms it looks again', async () => {
+    vi.useFakeTimers();
+    try {
+      const video = { requestVideoFrameCallback: () => 1, cancelVideoFrameCallback: vi.fn() } as unknown as HTMLVideoElement;
+      let done = false;
+      void nextVideoFrame(video).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(SCAN_TUNING.frameWaitMs);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SCAN-114 the gate is needed only when a read may start or the picture check needs it: not while scanning with both workers busy and no card held', () => {
+    const d = decider();
+    expect(d.readSlots(0, 0, 2)).toBe(0);
+    expect(d.needsPicture()).toBe(false);
+    expect(d.readSlots(0, 1, 1)).toBe(1);
+    const e = lockedA(1000);
+    expect(e.needsPicture()).toBe(true);
+  });
+
+  it('AC 75 / SCAN-115 while warming and while the picker is open no read may start and no picture is needed', () => {
+    const d = new ScanDecider((k) => realScan().scan.printingsOf(k));
+    expect(d.readSlots(0, 2, 0)).toBe(0);
+    expect(d.needsPicture()).toBe(false);
+    d.start();
+    pickerOf(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000));
+    expect(d.phase).toBe('picker');
+    expect(d.readSlots(1100, 2, 0)).toBe(0);
+    expect(d.needsPicture()).toBe(false);
+    expect(d.picture(PIC_A, 1100)).toBeNull();
+  });
+});

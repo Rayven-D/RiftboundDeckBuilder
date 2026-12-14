@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: H-1501 scan heat and countdown lag built (builder, side session)
+- Did: built [[Camera Card Scan]] SPEC-020 0.3.0. The camera now asks for 2560 x 1440 at 15 frames a second (SCAN-032). A locked card is held with no reads; a picture check on the gate's 64 px copy decides "left", "another card" or "back" (SCAN-110/111, new `scan-watch.ts`). A card swapped in during the countdown is read at once, and its lock or picker fires when the countdown ends (SCAN-112). Reads burst, then rest (SCAN-113). The gate runs at most once per camera frame (SCAN-114). [[API Contracts]] v1.81.
+- Desktop proxy, fake camera, before → after: held card 28.3 → 0 reads/s (main thread 45.8 → 11.5 %); sharp text that never locks 26.5 → 13.2 reads/s in the burst, then 1.0 read/s from 12 s; gate grabs with an empty table 60 → 20 a second. No phone was measured.
+- Tuning: the picture measure is the best of the shifts up to 3 px (the thresholds 12 / 6 / 3 checks are unchanged).
+- Next: validator for H-1501; RJ to try it on his phone (heat and lag).
+
 ## 2026-12-14: Scan heat investigation (research only, side session)
 - Did: mapped the Scan cards loop and measured it on desktop Chromium with fake cameras. Answer to RJ ("constant camera or the dual processing"): mostly the processing. Two Tesseract workers read back to back with no rest (on the phone about two cores pinned), even while a card is locked and still held. Second, the 4K camera (preview 6 times the cost of 1080p in the proxy). Third, a 60 Hz main-thread frame grab for the sharpness check that also runs while both workers are busy.
 - Changed notes: [[Scan Heat Investigation 2026-12-14]] (new). No code changed.

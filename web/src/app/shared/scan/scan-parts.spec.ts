@@ -83,7 +83,7 @@ describe('SPEC-020 SCAN-100 tuned values', () => {
   it('AC 29 / SCAN-100 the tuned values exist in one named constants object and equal the table (not user settings)', () => {
     expect(SCAN_TUNING.pauseMs).toBe(3500);
     expect(SCAN_TUNING.guideHeightShare).toBe(0.55);
-    expect(SCAN_TUNING.camera).toEqual({ width: 3840, height: 2160 }); // SCAN-103: no zoom
+    expect(SCAN_TUNING.camera).toEqual({ width: 2560, height: 1440, frameRate: 15 }); // SCAN-032 0.3.0; SCAN-103: no zoom
     expect(SCAN_TUNING.codeTextPx).toBe(32);
     expect(SCAN_TUNING.nameTextPx).toBe(32);
     expect(SCAN_TUNING.minSharpness).toBe(15);
@@ -450,11 +450,25 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(cameraAvailable(null)).toBe(false);
   });
 
-  it('AC 3 / AC 21 / AC 34 / SCAN-011, SCAN-103 the camera request is the rear camera, no audio, up to 3840 x 2160, with no zoom key', () => {
+  it('AC 3 / AC 21 / AC 34 / AC 66 / SCAN-011, SCAN-103, SCAN-032 the camera request is the rear camera, no audio, ideal 2560 x 1440 at ideal 15 frames a second, with no zoom key', () => {
     const c = cameraConstraints(null);
     expect(c.audio).toBe(false);
-    expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } });
+    expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 15 } });
     expect(JSON.stringify(cameraConstraints('tri'))).not.toContain('zoom');
+  });
+
+  it('AC 66 / SCAN-032 no exact or max value, no 3840 or 2160 and no zoom, for the default and a chosen camera; the unsized retry (SCAN-107) carries no width or height', () => {
+    for (const id of [null, 'tri']) {
+      const v = cameraConstraints(id).video as Record<string, unknown>;
+      expect(v['width']).toEqual({ ideal: 2560 });
+      expect(v['height']).toEqual({ ideal: 1440 });
+      expect(v['frameRate']).toEqual({ ideal: 15 });
+      const text = JSON.stringify(cameraConstraints(id));
+      for (const no of ['"max"', '3840', '2160', 'zoom']) expect(text).not.toContain(no);
+      expect(text.match(/"exact"/g)?.length ?? 0).toBe(id ? 1 : 0); // only the chosen camera's deviceId (SCAN-107)
+      const retry = cameraConstraints(id, false).video as Record<string, unknown>;
+      expect('width' in retry || 'height' in retry).toBe(false);
+    }
   });
 
   it('AC 34 / SCAN-103 the camera opens with one request and no zoom key; a denial is final', async () => {

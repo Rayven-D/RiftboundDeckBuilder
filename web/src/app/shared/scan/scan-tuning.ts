@@ -13,8 +13,11 @@ export const SCAN_TUNING = {
   guideHeightShare: 0.55,
   /** SCAN-012: a card's proportions, width / height (5 : 7 portrait; Riot's cards are 63 x 88 mm). */
   cardAspect: 63 / 88,
-  /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
-  camera: { width: 3840, height: 2160 },
+  /**
+   * SCAN-032 (0.3.0, RJ 2026-12-14: "Let's do 1440. But frame rate 15  should be good, no?"): the camera request, rear,
+   * `ideal` 2560 x 1440 at `ideal` 15 frames a second (no `exact`, no `max`; no zoom, SCAN-103).
+   */
+  camera: { width: 2560, height: 1440, frameRate: 15 },
   /** SCAN-107 (H-1266): the waits before a camera that did not start is tried again (one retry). */
   cameraRetryMs: [300],
   /** SCAN-080: how long a stop waits for a running request, and for the torch to go off. */
@@ -95,8 +98,25 @@ export const SCAN_TUNING = {
   adaptiveC: 40,
   /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */
   tightMissLimit: 1,
-  /** SCAN-032: two reader workers in parallel. */
+  /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
+  /**
+   * SCAN-111 (0.3.0, *default, proposed*): the picture check on the gate's 64 px code-band picture. `otherAbove` /
+   * `backBelow`: the mean absolute grey difference (of 255) from the reference, at the best of the shifts up to
+   * `shiftPx` either way (H-1501: a plain difference cannot tell a card that shakes 1 % of the box from another one);
+   * `checks`: in a row.
+   */
+  picture: { otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 },
+  /**
+   * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
+   * one at a time, a new one at most every `restGapMs`.
+   */
+  restAfterMs: 10_000,
+  restGapMs: 1000,
+  /** SCAN-114 (0.3.0): without `requestVideoFrameCallback` the gate looks at most this often a second. */
+  gateHz: 15,
+  /** SCAN-114: the longest wait for a new camera frame before the loop looks again (a stalled video). */
+  frameWaitMs: 250,
   /** SCAN-018 / SCAN-072 / SCAN-073 / SCAN-074 time limits. */
   readerTimeoutMs: 20_000,
   dataTimeoutMs: 20_000,
