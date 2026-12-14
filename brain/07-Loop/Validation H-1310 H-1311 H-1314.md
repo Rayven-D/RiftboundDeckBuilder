@@ -75,3 +75,22 @@ tags: [loop, validation]
 - The 155d14f race fix (SYNC-184 (d): only a signed-out after the gate has left it ends the wait) has no unit test; only the emulator e2e covers it, and it failed there only sometimes.
 - If a user signs out before the gate has left signed-out, `ensurePassword` keeps waiting; a later sign-in could then open Set a password twice (not reproduced; edge case).
 - `screenshots-tmp/` is still untracked in the worktree root.
+
+## Retry 4
+
+2026-12-13 · H-1310, H-1311 (retry 4), H-1317 (retry 3), H-1323, H-1324 (retry 2) on `loop/H-1310-password-sign-in` at b2fe4f9, against `origin/dev` · **FAIL** · checks: the five Accept columns; V-008 (`ng test` 3592/3592, no `NG0` or unhandled errors; `ng lint` clean; `npm run build` OK), V-009 (wikilinks in the changed notes resolve), V-011, V-012; lessons L-002, L-003, L-007, L-011, L-020, L-028; my own emulator run on alternate ports (JDK 21, one Playwright run: `password-sign-in.emu.ts` with `--repeat-each=2`, 18/18; port swaps and the config copy removed, emulators stopped).
+
+**Failures**
+- docs (H-1317 reopened): SYNC-006 still says "Turning Google on later needs only `authProviders: ['email-link', 'google']` plus enabling the provider in the Firebase console". That config turns the password provider off, against SYNC-176 (a) (`'password'` in every build) and SYNC-184 (every account has a password). Expected `['password', 'email-link', 'google']`. Retries 2 and 3 missed this sentence.
+
+**Passed**
+- H-1317 other points: SYNC-006 opens with three providers (password, email link, Google); "At the first launch only email link was on" is history; since v0.37 every build enables password and email link; (a) is "the launch config before v0.37; no build uses it since". SYNC-177 says SYNC-006 (a) and (b) describe the dialog only without `'password'`.
+- H-1324: Open question 33 items (a) to (k) are each used once; the Summary and the Spec Index SPEC-010 cell cite 33 (k) for the layout; (k) now names the copy and the order of the items under the row. Scripted quote diff: all five of RJ's 2026-12-13 phrases match exactly in the spec, the Spec Index and ADR-0015.
+- H-1323: the e2e "SYNC-177 (d) (H-1323): on the email link way, Enter in Email address sends the link" passed 2 of 2 (sent state, 1 `EMAIL_SIGNIN` code); unit test "SYNC-177 (d) (H-1323) …" in `sign-in-password.spec.ts`.
+- H-1311: ACs 119 to 127 pass in the e2e (2 of 2 each). The new unit test "SYNC-185 (d) (H-1311 retry 3) …" fails with 260558f's `sync.service.ts` (1 failed) and passes on HEAD (2/2), checked by swapping the file and restoring it.
+
+**Notes**
+- H-1310 and H-1311 stay open only because H-1310 waits on H-1317; the build itself passes.
+- The new `passwordCheck` numbering (a newer session stops a waiting check) has no unit test of its own; the new test covers the gate race only.
+- In `sync.service.ts` the new `passwordCheck` field sits between `ensurePassword`'s doc comment and the method (cosmetic).
+- `screenshots-tmp/` is still untracked in the worktree root.
