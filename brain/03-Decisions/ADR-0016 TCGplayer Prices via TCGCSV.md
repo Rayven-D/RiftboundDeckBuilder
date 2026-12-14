@@ -17,13 +17,15 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 6. "This will be displayed in card info dialog across the app as a tag/chip style.  Deck detail will also have this in its own tag/chip. That deck cost is the total cost of all the cards needed for it. When a user is scanning, it also shows the price in the pop-up at the bottom when a scan is successful and in the full list of all the scans. Show it as the same tag/chip. The cost will be displayed only as a tag/chip style throughout the whole app. Clicking that tag/chip for single cards will take you to the TCGPlayer page. The deck total doesn't link anywhere"
 7. "Wishlist card details will show prices still"
 8. "For the deck, its default will say "deck today: $12.34" then the user can click to cycle between that, "Collected total: $1.20" and "Missing Total: $11.14" and it'll cycle thru that. It doesn't save the state of it and on refresh always goes back to deck total. This will only be displayed in the deck details screen"
+9. Answers to the five deck-chip points put to RJ (held printing for collected copies, deck's printing for missing cards, no-price cards add 0.00, a screen-reader label saying what a click does, "Deck total" as the label): "Yes it'll be print specific", "Yes", "He's" (*read as "Yes"*), "Yes", "And yes".
+10. "And one more thing. We'll also do totals to the users collection. On mobile, it'll show as a chip when the users selects that folder about the total price of all cards in that folder. On desktop, it'll just show as a chip on the left folder selection. Wishlist will also have a grand total cost displayed there too"
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
 - Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
 - Each user can turn prices off in account settings; they are **on by default**.
-- Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh.
+- Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh. Collection folders get a total chip (in the folder list on desktop, on the selected folder on phones), and the Wishlist gets a grand total chip.
 - Riot stays the only source of card data.
 
 Anything not in RJ's words above is marked *default, proposed*.
@@ -96,21 +98,34 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
    - **Card info dialog**, everywhere it opens: "This will be displayed in card info dialog across the app as a tag/chip style."
    - **Wishlist card details** too: "Wishlist card details will show prices still".
    - **Deck detail only**, a deck chip: "Deck detail will also have this in its own tag/chip." and "This will only be displayed in the deck details screen".
-     - It opens on "deck today: $12.34". *Reading:* the label is "Deck total", since RJ also says it "always goes back to deck total".
+     - It opens on "Deck total: $12.34". RJ wrote "deck today" and confirmed "Deck total" (words 9).
      - A click cycles "Collected total: $1.20" → "Missing Total: $11.14" → back to the deck total.
      - "It doesn't save the state of it and on refresh always goes back to deck total."
      - **Deck total** is "the total cost of all the cards needed for it": the whole decklist, every copy.
      - **Collected total:** the cards the user has for the deck. **Missing total:** the cards still missing. Deck total = Collected + Missing (RJ's example: 1.20 + 11.14 = 12.34).
-     - *Default, proposed:*
+     - **Print specific (RJ, words 9):**
        - Collected copies use the price of the printing the user holds (SPEC-015 physical copies).
        - Missing cards use the price of the printing the deck names, else the card's default printing.
        - No-match cards add 0.00 (decision 5).
-       - The chip is a button, not a link, and says what a click does, for example "Deck total: $12.34. Show collected total".
+     - **RJ, words 9:** the chip is a button, not a link, and says what a click does, for example "Deck total: $12.34. Show collected total". Exact wording is for the spec.
+   - **Collection folder totals** (RJ, words 10). "the total price of all cards in that folder".
+     - **Phones:** a chip when the user selects a folder.
+     - **Desktop:** a chip on each folder in the folder list on the left.
+     - *Default, proposed:*
+       - Every physical copy in the folder counts at its own printing's price.
+       - The total covers only that folder's own copies, not those of folders inside it.
+       - No-match cards add 0.00.
+       - The chip is plain, not a link.
+   - **Wishlist grand total** (RJ, words 10). "Wishlist will also have a grand total cost displayed there too".
+     - *Default, proposed:*
+       - Each wishlist entry counts at its printing's price times its ×N count.
+       - An entry with no printing uses the card's default printing.
+       - The chip sits in the Wishlist header and is plain, not a link.
    - **Scanning**, "in the pop-up at the bottom when a scan is successful and in the full list of all the scans. Show it as the same tag/chip."
    - *Default, proposed:*
      - The chip shows the printing's price ("$1.80") or "No Price Info" (decision 5).
      - On a single card it is a link chip (decision 6); the deck total chip is plain.
-     - Nothing else (tiles, lists, Trades, Collection or Wishlist totals) shows prices until RJ adds it.
+     - Nothing else (tiles, lists, Trades, a whole-collection total) shows prices until RJ adds it.
      - With the user switch off (decision 7), no chip shows anywhere.
      - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
 9. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
@@ -132,10 +147,9 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 - **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
 - **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. The privacy notice needs a line only if affiliate links come.
-- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] and the card info dialog, [[Your Decks Ownership View]] (Deck detail chip), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
+- **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] and the card info dialog, [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
-1. Deck chip label: "Deck total" (*reading of "deck today"*)?
 2. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
 3. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
 4. Email TCGplayer for written approval, or go ahead without it?
