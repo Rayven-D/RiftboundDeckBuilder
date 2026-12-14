@@ -112,6 +112,25 @@
   }
 }
 
+// FRND-071 (a): a friend's deck card tile is one button that opens the read-only card details.
+.card-press {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+}
+
 .wish-grid {
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: var(--space-5) var(--space-4);

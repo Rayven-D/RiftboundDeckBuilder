@@ -1219,7 +1219,8 @@ export class CollectionPage {
         const i = this.indexOf().get(id);
         return i === undefined ? null : (this.results()[i + step]?.entryId ?? null);
       },
-      stepping: this.isDesktop(),
+      // COLL-136 (a), (d): on every screen size (head buttons from 40rem, the step bar on the phone sheet).
+      stepping: true,
       places: (id) => this.cardPlaces(id),
       onMove: (id, from) => this.openMove(id, from),
       onRemove: (id, n) => void this.removeFromFolder(id, n),
@@ -1254,6 +1255,13 @@ export class CollectionPage {
         });
         const fallback = this.results()[Math.min(this.activeIndex(), this.results().length - 1)];
         if (fallback) this.focusTile(fallback.entryId);
+        return;
+      }
+      // COLL-136 (g), (h): the tile of the card last shown; if it is no longer among the tiles shown (moved out of
+      // the place), the nearest remaining tile.
+      if (!this.indexOf().has(id)) {
+        const near = this.results()[Math.min(this.activeIndex(), this.results().length - 1)];
+        if (near) this.focusTile(near.entryId);
         return;
       }
       this.focusTile(id);

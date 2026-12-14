@@ -29,6 +29,8 @@ export interface DeckCardDialogData {
   moveHere?(card: OwnershipCard, from: PlaceRef): void;
   /** Reopened from its history entry (Back from a page a link led to): that entry's token (dialog-history). */
   readonly historyToken?: string | null;
+  /** FRND-071: a card of a friend's deck, read-only (the content's friend mode; no lock, Fill or Move here). */
+  readonly friend?: boolean;
 }
 
 /** Closed result: the card to return focus to, and whether it left the deck while open. */
@@ -87,6 +89,7 @@ export const DECK_CARD_DIALOG_KIND = 'deck-card';
           [headingLevel]="0"
           [wide]="true"
           [copies]="data.copies?.(c) ?? null"
+          [friend]="!!data.friend"
           (navigated)="leave()"
           (fill)="data.fill?.(c)"
           (moveHere)="data.moveHere?.(c, $event)"

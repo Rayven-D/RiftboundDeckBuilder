@@ -1,16 +1,26 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import type { BanListFile, CollectionCatalogView } from '../../core/decks';
+import type { BanListFile, CollectionCatalogView, OwnershipCard } from '../../core/decks';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
 import { DeckStoreError } from '../../core/storage/local-stores';
 import { SyncService } from '../../core/sync/sync.service';
 import { BackLink } from '../../shared/back-link';
-import { ZONE_LABEL, banText, headerSummary } from '../../shared/deck-detail/detail-view';
+import { ZONE_LABEL, banText, cardId, findCard, fullArtUrl, headerSummary, neighbourId } from '../../shared/deck-detail/detail-view';
+import {
+  DECK_CARD_DIALOG_TITLE_ID,
+  DeckCardDialog,
+  type DeckCardDialogData,
+  type DeckCardDialogResult,
+} from '../../shared/deck-detail/deck-card-dialog';
+import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { tileOwnership } from '../../shared/deck/ownership';
 import { CardTile } from '../../shared/deck/card-tile';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { LockBadge } from '../../shared/deck/lock-badge';
@@ -105,14 +115,24 @@ function addFailedText(err: unknown): string {
             <ul class="card-grid">
               @for (c of s.cards; track c.cardKey) {
                 <li>
-                  <app-card-tile
-                    [name]="c.name"
-                    [zone]="zoneLabel[s.zone]"
-                    [owned]="c.allocated"
-                    [required]="c.required"
-                    [imageUrl]="c.imageUrl"
-                    [banLabel]="ban(c.banStatus)"
-                  />
+                  <!-- FRND-071 (a): pressing a card opens its read-only details (the tile's text is its name). -->
+                  <button
+                    type="button"
+                    class="card-press"
+                    [attr.data-card]="idOf(c)"
+                    [attr.aria-label]="pressName(c, zoneLabel[s.zone])"
+                    aria-haspopup="dialog"
+                    (click)="openCard(idOf(c))"
+                  >
+                    <app-card-tile
+                      [name]="c.name"
+                      [zone]="zoneLabel[s.zone]"
+                      [owned]="c.allocated"
+                      [required]="c.required"
+                      [imageUrl]="c.imageUrl"
+                      [banLabel]="ban(c.banStatus)"
+                    />
+                  </button>
                 </li>
               }
             </ul>
@@ -139,6 +159,9 @@ export class FriendDeck {
   private readonly fillNotices = inject(FillNotices);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly text = FRIEND_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
@@ -156,6 +179,54 @@ export class FriendDeck {
 
   protected ban(b: Parameters<typeof banText>[0]): string | null {
     return b.status === 'unknown' ? null : banText(b);
+  }
+
+  protected readonly idOf = cardId;
+
+  /** The press target's name: the tile's own accessible name ("Ion Arc, Main Deck, 2 of 3 available, ..."). */
+  protected pressName(c: OwnershipCard, zone: string): string {
+    return [c.name, zone, tileOwnership(c.allocated, Math.max(1, c.required)).label, this.ban(c.banStatus)].filter(Boolean).join(', ');
+  }
+
+  /**
+   * FRND-071: the read-only card details of a card in the friend's deck (the deck card dialog in friend mode, the
+   * bottom sheet on phones), Previous / Next through the deck in section order. Reads only the view the page holds.
+   */
+  protected openCard(id: string): void {
+    const view = () => this.entry()?.view ?? null;
+    const data: DeckCardDialogData = {
+      cardId: id,
+      friend: true,
+      card: (cid) => {
+        const v = view();
+        return v ? findCard(v, cid) : null;
+      },
+      fullUrl: (c) => fullArtUrl(c, this.catalog()),
+      neighbour: (cid, step) => {
+        const v = view();
+        return v ? neighbourId(v, cid, step) : null;
+      },
+      locked: () => false,
+      ownershipAvailable: () => true,
+    };
+    const ref = this.dialog.open<DeckCardDialog, DeckCardDialogData, DeckCardDialogResult>(DeckCardDialog, {
+      data,
+      ariaLabelledBy: DECK_CARD_DIALOG_TITLE_ID,
+      restoreFocus: false,
+      ...cardDialogConfig(this.breakpoints.isMatched(SHEET_PHONE), {
+        width: 'min(44rem, calc(100vw - 2 * var(--content-gutter)))',
+        maxHeight: 'min(90svh, 52rem)',
+      }),
+    });
+    // FRND-071 (b): focus returns to the tile of the card last shown.
+    ref.afterClosed().subscribe((r) => {
+      const target = r?.cardId ?? ref.componentInstance?.cardId() ?? id;
+      const el =
+        this.host.querySelector<HTMLElement>(`[data-card="${CSS.escape(target)}"]`) ??
+        this.host.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`);
+      el?.scrollIntoView?.({ block: 'nearest' });
+      el?.focus();
+    });
   }
 
   /** FRND-059: the DECK-085 text of the visible cards, from the cached view (no call, nothing written). */
