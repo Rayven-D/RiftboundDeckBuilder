@@ -101,7 +101,11 @@ test('COLL-136 AC 89: the sequence follows the sort and the search; with one til
   await expect(tiles(page).first()).toBeVisible();
   await expect(page.locator('#count-line')).toContainText('Showing');
   const count = await tiles(page).count();
-  expect(Number(/Showing (\d+)/.exec((await page.locator('#count-line').textContent()) ?? '')?.[1])).toBe(count);
+  // The count line counts distinct cards, not printings (UI sweep 2026-12-13 Collection finding 3, H-1421), so a code
+  // with an alt-art printing ("GNA-081" and "GNA-081a") shows "Showing 1" over two tiles.
+  const cards = Number(/Showing (\d+)/.exec((await page.locator('#count-line').textContent()) ?? '')?.[1]);
+  expect(cards).toBeGreaterThanOrEqual(1);
+  expect(cards).toBeLessThanOrEqual(count);
   const shown = await tileNames(page, count);
   await tiles(page).last().click();
   await expectTitleOf(page, shown[count - 1]);
