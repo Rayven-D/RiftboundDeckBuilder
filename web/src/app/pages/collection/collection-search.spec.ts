@@ -128,12 +128,12 @@ const ac45 = (cards: { kaisa: FixtureCard; rush: FixtureCard } = { kaisa, rush }
 describe('Collection search and filters (H-710, SPEC-014 Collection host)', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
 
-  it('SPEC-007 AC 45 / COLL-111: Domain = Fury, chip, "Showing 3 of 4", URL; Set = SFD instead; no Owned group; Clear all', async () => {
+  it('SPEC-007 AC 45 / COLL-111: Domain = Fury, chip, "Showing 1 of 2 cards" (distinct cards, UI sweep 2026-12-13 finding 3), URL; Set = SFD instead; no Owned group; Clear all', async () => {
     const h = await setup('/collection', ac45());
     expect(countLine(h)).toBe('9 copies of 2 cards');
     await pick(h, 'domain', 'Fury');
     expect(chips(h)).toEqual(['Remove filter: Fury']);
-    expect(countLine(h)).toBe('Showing 3 of 4');
+    expect(countLine(h)).toBe('Showing 1 of 2 cards');
     expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
     expect(path()).toBe('/collection?domain=Fury');
     expect(groupButton(h, 'domain')!.textContent).toContain('Domain1, 1 selected') // the count chip is aria-hidden; the hidden text speaks it;
@@ -200,7 +200,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
         'Remove filter: Energy 7+',
         'Remove filter: Hide banned',
       ]);
-      expect(countLine(h)).toBe('Showing 2 of 3');
+      expect(countLine(h)).toBe('Showing 2 of 3 cards');
       expect(path()).toBe(url);
       await TestBed.inject(Router).navigateByUrl('/privacy');
       await settle(h);
@@ -217,9 +217,9 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       expect(path()).toBe(url);
     });
 
-    it('?set=ZZZ with no entry in set ZZZ: "1 filter value not found and was ignored"', async () => {
+    it('?set=ZZZ with no entry in set ZZZ: "Some link filters were ignored."', async () => {
       const h = await setup('/collection?set=ZZZ', data());
-      expect(notices(h).some((n) => n.includes('1 filter value not found and was ignored'))).toBe(true);
+      expect(notices(h).some((n) => n.includes('Some link filters were ignored.'))).toBe(true);
       expect(el(h).querySelectorAll('app-collection-tile')).toHaveLength(3);
       expect(path()).toBe('/collection');
     });
@@ -236,7 +236,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       ]),
     });
     expect(chips(h)).toEqual(['Remove filter: Fury, Fire']);
-    expect(countLine(h)).toBe('Showing 1 of 2');
+    expect(countLine(h)).toBe('Showing 1 of 2 cards');
     expect(notices(h).some((n) => n.includes('not found'))).toBe(false);
     expect(path()).toBe('/collection?kw=Fury%252C%2520Fire');
   });
@@ -316,7 +316,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     await settle(h);
     expect(chips(h)).toEqual([]);
     expect(el(h).querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('rush');
-    expect(countLine(h)).toBe('Showing 1 of 2');
+    expect(countLine(h)).toBe('Showing 1 of 2 cards');
     expect(path()).toBe('/collection?q=rush');
   });
 
@@ -341,7 +341,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
     await settle(h);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(chips(h)).toEqual(['Remove filter: Rules text']);
-    expect(countLine(h)).toBe('Showing 1 of 2');
+    expect(countLine(h)).toBe('Showing 1 of 2 cards');
     expect(path()).toBe('/collection?q=damage&rules=1');
   });
 
@@ -366,12 +366,12 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       await settle(h);
     }
     expect(chips(h)).toEqual(['Remove filter: Energy 2–4']);
-    expect(countLine(h)).toBe('Showing 3 of 4');
+    expect(countLine(h)).toBe('Showing 3 of 4 cards');
     const power1 = panel.querySelector<HTMLButtonElement>('[aria-label="Power 1"]')!;
     power1.click();
     await settle(h);
     expect(power1.getAttribute('aria-checked')).toBe('true');
-    expect(countLine(h)).toBe('Showing 2 of 4');
+    expect(countLine(h)).toBe('Showing 2 of 4 cards');
     expect(groupButton(h, 'cost')!.textContent).toContain('Cost4, 4 selected');
   });
 
@@ -409,7 +409,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       showButton().click();
       await settle(h, 400);
       expect(document.querySelector('app-card-filters-sheet')).toBeNull();
-      expect(countLine(h)).toBe('Showing 12 of 19');
+      expect(countLine(h)).toBe('Showing 12 of 19 cards');
       expect(chips(h)).toEqual(['Remove filter: Fury', 'Remove filter: Unit']);
       expect(filters.getAttribute('aria-label')).toBe('Filters, 2 active');
 
@@ -425,7 +425,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       await settle(h, 400);
       expect(document.querySelector('app-card-filters-sheet')).toBeNull();
       expect(chips(h)).toEqual(['Remove filter: Fury', 'Remove filter: Unit']);
-      expect(countLine(h)).toBe('Showing 12 of 19');
+      expect(countLine(h)).toBe('Showing 12 of 19 cards');
     });
 
     it('a selection that leaves 0 reads "No cards match" and is aria-disabled; Show then does nothing', async () => {

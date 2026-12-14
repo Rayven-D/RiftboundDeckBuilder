@@ -56,7 +56,7 @@ async function newUser(browser: Browser, who: { email: string; name: string }): 
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: 'Collection' }).first().click();
   await page.getByRole('button', { name: 'Load test data' }).click();
-  await page.getByRole('dialog').getByText('Small: 150 cards').click();
+  await page.getByRole('dialog').getByText(/^Small: 1?50 cards$/).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Load' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   return page;

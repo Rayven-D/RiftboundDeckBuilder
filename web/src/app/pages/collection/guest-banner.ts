@@ -58,6 +58,12 @@ import { dialogConfig } from '../../shared/dialog/dialog-sizes';
       gap: var(--space-1);
       margin-inline-end: calc(-1 * var(--space-2));
     }
+    /* UI sweep 2026-12-13 finding 8: >= 44 px tall on phones (Material's text button is 40). */
+    @media (pointer: coarse), (max-width: 40rem) {
+      .banner-actions button {
+        min-height: 44px;
+      }
+    }
   `,
 })
 export class GuestBanner {

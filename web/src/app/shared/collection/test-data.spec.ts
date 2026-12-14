@@ -9,6 +9,8 @@ import {
   planTestRemove,
   testEntries,
   testMarker,
+  testSetCards,
+  TEST_SETS,
 } from './test-data';
 import type { StoredCollection, StoredDeckLocks } from '../storage/records';
 
@@ -95,9 +97,7 @@ describe('SPEC-013 test data rules (H-205)', () => {
   });
 
   it('TEST-050 the Remove dialog names the two test folders', () => {
-    expect(TEST_TEXT.removeText).toBe(
-      'This removes the invented cards, the three test decks and the two test folders from your account. Your own decks and folders are not touched.',
-    );
+    expect(TEST_TEXT.removeText).toBe('Your own decks and folders stay.');
   });
 
   it('TEST-050 (4) / TEST-026 (e) the Remove plan takes out exactly the two test folders and their placements; own folders stay', () => {
@@ -133,6 +133,20 @@ describe('SPEC-013 test data rules (H-205)', () => {
     for (const p of Object.values(catalog.printings)) {
       expect(p.art.thumbnailUrl).toMatch(/^\/fixture-cards\/[A-Z]{3}-\d{3}\.svg$/);
       expect(p.art.fullUrl).toBe(p.art.thumbnailUrl);
+    }
+  });
+});
+
+describe('COLL-C1 test set labels (UI sweep 2026-12-13 finding 3)', () => {
+  it('COLL-C1: "Small: 50 cards" / "Large: 1,667 cards": distinct cards, no "3 decks", no "(a long list, to test scrolling)"', () => {
+    expect([TEST_TEXT.small, TEST_TEXT.smallDetail]).toEqual(['Small', '50 cards']);
+    expect([TEST_TEXT.large, TEST_TEXT.largeDetail]).toEqual(['Large', '1,667 cards']);
+  });
+
+  it('COLL-C1: the numbers are what each set really loads (distinct owned cards of the generator)', () => {
+    for (const set of ['small', 'large'] as const) {
+      const sample = generateLargeSample(TEST_SETS[set]);
+      expect([set, Object.keys(sample.collection.cards).length]).toEqual([set, testSetCards(set)]);
     }
   });
 });

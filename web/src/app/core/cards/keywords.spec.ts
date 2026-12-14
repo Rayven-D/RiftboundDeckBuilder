@@ -538,15 +538,82 @@ describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
     expect(keywordReport(snap(card))).toContainEqual(expect.objectContaining({ code: 'keyword-mixed-value', keywordId: 'hunt', cardKeys: ['card-x'] }));
   });
 
-  it('AC 17 / KW-034 / KW-036: Baccai Sandspinner, the merged reminder stays with Assault 2 and Deflect is tier 2, in text order', () => {
-    const deflect = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+  it('AC 17 / KW-034 / KW-036 (0.4.0): Baccai Sandspinner, Deflect and Assault 2 each show only their own sentence (tier 1), in text order', () => {
     // 0.3.2: `[Empower] [5]. ... (Pay the cost: ...)` has a token right after the term, so Empower takes no trailing
     // reminder and shows the index's generic wording (tier 2, AC 16i).
     const empower = index.entries.find((e) => e.keywordId === 'empower' && !e.valued)!;
-    expect(rowsOf(real('Baccai Sandspinner')).map((r) => [r.label, r.reminder, r.tier])).toEqual([
+    const card = real('Baccai Sandspinner');
+    expect(card.text).toContain("I have [Deflect] and [Assault 2]. (Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.)");
+    const rows = rowsOf(card).map((r) => [r.label, r.reminder, r.tier]);
+    expect(rows).toEqual([
       ['Empower', empower.template, 2],
+      ['Deflect', 'Opponents must pay [A] to choose me with a spell or ability.', 1],
+      ['Assault 2', "+2 [S] while I'm an attacker.", 1],
+    ]);
+    // Deflect's sentence never appears under Assault 2.
+    expect(rows.find((r) => r[0] === 'Assault 2')![1]).not.toContain('Opponents');
+  });
+
+  it('AC 17 / KW-034 (0.4.0): the merged parenthesis as a fixture card (the AC text): each term gets its own sentence, tier 1', () => {
+    const card = fx("I have [Deflect] and [Assault 2]. (Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.)");
+    expect(textKeywords(card.text).map((k) => [k.raw, k.reminder])).toEqual([
+      ['Deflect', 'Opponents must pay [A] to choose me with a spell or ability.'],
+      ['Assault 2', "+2 [S] while I'm an attacker."],
+    ]);
+    expect(rowsOf(card).map((r) => [r.label, r.reminder, r.tier, r.sourceName])).toEqual([
+      ['Deflect', 'Opponents must pay [A] to choose me with a spell or ability.', 1, card.name],
+      ['Assault 2', "+2 [S] while I'm an attacker.", 1, card.name],
+    ]);
+  });
+
+  it('AC 17 / KW-034 (0.4.0): a sentence count that differs from the term count gives no term the merged text; each falls back to tier 2', () => {
+    const merged = 'While you have 6+ XP, opponents must pay [A] to choose me with a spell or ability and I can move from battlefield to battlefield.';
+    const card = fx(`I have [Deflect] and [Ganking]. (${merged})`);
+    expect(textKeywords(card.text).map((k) => k.reminder)).toEqual([null, null]);
+    const deflect = index.entries.find((e) => e.keywordId === 'deflect' && !e.valued)!;
+    const ganking = index.entries.find((e) => e.keywordId === 'ganking' && !e.valued)!;
+    expect(rowsOf(card).map((r) => [r.label, r.reminder, r.tier])).toEqual([
       ['Deflect', deflect.template, 2],
-      ['Assault 2', "Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.", 1],
+      ['Ganking', ganking.template, 2],
+    ]);
+    // Real case: Fiora, Victorious, three terms and one sentence (`(I'm Mighty while I have 5+ [S].)`).
+    const fiora = rowsOf(real('Fiora, Victorious'));
+    expect(fiora.filter((r) => ['deflect', 'ganking', 'shield'].includes(r.keywordId)).map((r) => r.tier)).toEqual([2, 2, 2]);
+    expect(fiora.map((r) => r.reminder)).not.toContain("I'm Mighty while I have 5+ [S].");
+    // With tier 2 off, the merged text is shown under no term.
+    expect(rowsOf(card, { tier2: false })).toEqual([]);
+  });
+
+  it('KW-034 (0.4.0) real multi-keyword cards: Block, Breakneck Mech, Grumpy Rockbear (no space after the period) split per term', () => {
+    const own = (name: string) => rowsOf(real(name)).filter((r) => r.tier === 1).map((r) => [r.label, r.reminder]);
+    expect(own('Block')).toEqual(expect.arrayContaining([
+      ['Shield 3', "+3 [S] while it's a defender."],
+      ['Tank', 'It must be assigned combat damage first.'],
+    ]));
+    expect(own('Breakneck Mech')).toEqual([
+      ['Deflect', 'Opponents must pay [A] to choose us with a spell or ability.'],
+      ['Ganking', 'We can move from battlefield to battlefield.'],
+    ]);
+    expect(own('Grumpy Rockbear')).toEqual(expect.arrayContaining([
+      ['Deflect', 'Opponents must pay [A] to choose me with a spell or ability.'],
+      ['Shield 3', "+3 [S] while I'm a defender."],
+    ]));
+    // Not a list of terms (no "and"): `When I become [Empowered], [Predict 2]. (...)` keeps Predict's two sentences.
+    expect(rowsOf(real('Apprentice Mage')).find((r) => r.keywordId === 'predict')!.reminder).toBe(
+      'Look at the top 2 cards of your Main Deck. Recycle any of them and put the rest back in any order.',
+    );
+  });
+
+  it('KW-034 (0.4.0) / KW-011: the reminder index learns the split sentences, never a merged parenthesis', () => {
+    const merged = "Opponents must pay [A] to choose me with a spell or ability. +2 [S] while I'm an attacker.";
+    expect(index.entries.some((e) => e.template.includes('Opponents') && e.template.includes('attacker'))).toBe(false);
+    expect(index.entries.some((e) => e.template === merged)).toBe(false);
+    const a = fx(`I have [Deflect] and [Assault 2]. (${merged})`);
+    const mismatch = fx('I have [Tank] and [Ganking]. (One sentence for two terms.)');
+    const small = buildReminderIndex(snap(a, mismatch));
+    expect(small.entries.map((e) => [e.keywordId, e.valued, e.template])).toEqual([
+      ['assault', true, "+{N} [S] while I'm an attacker."],
+      ['deflect', false, 'Opponents must pay [A] to choose me with a spell or ability.'],
     ]);
   });
 
@@ -745,17 +812,18 @@ describe('SPEC-011 0.3.6: grant lines do not make an object keyword (KW-012a nar
     expect([...phrased].sort()).toEqual(['buff', 'show off', 'stun']);
   });
 
-  it('AC 16n / KW-012a: Daring Poro (bare [Assault]) keeps the 0.3.4 tier 2 row, `+1 [S] while I\'m an attacker.` from Kraken Hunter; Raging Soul too', () => {
-    for (const name of ['Daring Poro', 'Raging Soul']) {
-      const row = rowsOf(real(name)).find((r) => r.keywordId === 'assault')!;
-      expect([row.tier, row.reminder, row.sourceName]).toEqual([2, "+1 [S] while I'm an attacker.", 'Kraken Hunter']);
-      expect(row.reminder).not.toBe("+1 [S] while they're attackers.");
-    }
+  it('AC 16n / KW-012a: Daring Poro (bare [Assault]) keeps the 0.3.4 tier 2 row, `+1 [S] while I\'m an attacker.` (source now Raging Soul, its split sentence has the lower printing id); Raging Soul has its own sentence since 0.4.0 (KW-034 split)', () => {
+    const row = rowsOf(real('Daring Poro')).find((r) => r.keywordId === 'assault')!;
+    expect([row.tier, row.reminder, row.sourceName]).toEqual([2, "+1 [S] while I'm an attacker.", 'Raging Soul']);
+    expect(row.reminder).not.toBe("+1 [S] while they're attackers.");
+    // `I have [Assault] and [Ganking]. (+1 [S] while I'm an attacker. I can move ...)`: Assault keeps only its sentence.
+    const soul = rowsOf(real('Raging Soul')).find((r) => r.keywordId === 'assault')!;
+    expect([soul.tier, soul.reminder, soul.sourceName]).toEqual([1, "+1 [S] while I'm an attacker.", 'Raging Soul']);
   });
 
   it('AC 16n / KW-012a: Gustwalker\'s bare [Ganking] keeps the 0.3.4 tier 2 row `I can move from battlefield to battlefield.`, and so does every other tier 2 Ganking row', () => {
     const gust = rowsOf(real('Gustwalker')).find((r) => r.keywordId === 'ganking')!;
-    expect([gust.tier, gust.reminder, gust.sourceName]).toEqual([2, 'I can move from battlefield to battlefield.', "Kai'Sa, Evolutionary"]);
+    expect([gust.tier, gust.reminder, gust.sourceName]).toEqual([2, 'I can move from battlefield to battlefield.', 'Raging Soul']); // 0.4.0: split sentences count (KW-034)
     const tier2 = live.cards.flatMap((c) => rowsOf(c)).filter((r) => r.keywordId === 'ganking' && r.tier === 2);
     expect(tier2.length).toBe(7);
     for (const r of tier2) expect(r.reminder).toBe('I can move from battlefield to battlefield.');

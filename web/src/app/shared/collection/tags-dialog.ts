@@ -38,8 +38,7 @@ let seq = 0;
   providers: [{ provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS, useValue: { disableToggleValue: true, hideIcon: false } }],
   template: `
     <app-dialog-shell [title]="text.title">
-      <section class="new" [attr.aria-labelledby]="ids.newHeading">
-        <h3 class="heading" [id]="ids.newHeading">{{ text.newTag }}</h3>
+      <section class="new">
         <form class="form" (submit)="$event.preventDefault(); create()">
           <div class="field">
             <label class="label" [for]="ids.name">{{ text.nameLabel }}</label>
@@ -104,9 +103,6 @@ let seq = 0;
                 } @else {
                   <div class="row-main">
                     <span class="tag-label" [id]="ids.rowLabel + row.tag.id">{{ row.tag.label }}</span>
-                    @if (row.tag.excludeFromDecks) {
-                      <span class="marker"><app-icon name="block" />{{ text.excludedMarker }}</span>
-                    }
                     <span class="copies muted">{{ row.copies }}</span>
                   </div>
                   <div class="row-tools">
@@ -212,8 +208,10 @@ let seq = 0;
       display: flex;
       justify-content: flex-end;
     }
+    /* UI sweep 2026-12-13 finding 10: room above the footer rule, so the last line never touches it. */
     .list-section {
       padding-top: var(--space-4);
+      padding-bottom: var(--space-4);
     }
     .muted {
       color: var(--color-text-muted);
@@ -246,16 +244,6 @@ let seq = 0;
     .tag-label {
       font-weight: 600;
       overflow-wrap: anywhere;
-    }
-    .marker {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      font-size: var(--font-size-sm);
-      color: var(--color-text);
-    }
-    .marker app-icon {
-      font-size: 16px;
     }
     .copies {
       font-size: var(--font-size-sm);
@@ -301,7 +289,6 @@ export class TagsDialog {
   protected readonly text = TAG_TEXT;
   private readonly n = ++seq;
   protected readonly ids = {
-    newHeading: `tags-new-${this.n}`,
     listHeading: `tags-list-${this.n}`,
     name: `tag-name-${this.n}`,
     nameError: `tag-name-error-${this.n}`,

@@ -82,6 +82,7 @@ import {
   rowHeightFor,
   searchItems,
   showingLine,
+  distinctCards,
   sortFromStored,
   sortTiles,
   storedSort,
@@ -154,7 +155,6 @@ import {
   placeTiles,
   railRows,
   samePlaceSel,
-  shortNotice,
   useForDecksNotice,
   type DeckBand,
 } from '../../shared/collection/places-view';
@@ -169,7 +169,6 @@ import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@sha
 import type { StoredSharing } from '../../shared/storage/records';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves } from './collection-select';
-import { cardDataAsOf } from '../../shared/collection/card-data-as-of';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
 import { BulkTagsDialog, type BulkTagsDialogData } from '../../shared/collection/bulk-tags-dialog';
 import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
@@ -206,7 +205,6 @@ type Phase = 'loading' | 'empty' | 'ready' | 'unreadable' | 'catalog-error';
 /** SPEC-007 COLL-094 (g) empty state (v0.12, H-174). */
 export const COLLECTION_EMPTY = {
   heading: 'Your collection is empty',
-  message: "Add the cards you own and they'll show up here.",
 } as const;
 
 /** The list's tiles for the COLL-093 (e) Back restore, keyed by entry id (virtual rows: only rendered ones match). */
@@ -223,7 +221,7 @@ const EMPTY_FOLDERS: StoredFolders = { schemaVersion: 1, updatedAt: '', folders:
 /** COPY-015 / COPY-073: Undo lasts 10 s (H-087 notice rules, at the top). */
 const UNDO_MS = 10_000;
 /** Brief H-707 §11 (default, proposed). */
-export const FOLDERS_UNREADABLE_BANNER = "Your folders couldn't be read. Copies are shown in Master collection only.";
+export const FOLDERS_UNREADABLE_BANNER = "Folders couldn't be read.";
 export const NO_COPIES_HERE = 'No copies here.';
 
 /**
@@ -335,14 +333,6 @@ export class CollectionPage {
 
   protected readonly sorts = SORTS;
   protected readonly phase = signal<Phase>('loading');
-  /**
-   * COLL-124: "Card data as of <date>" from the loaded catalog's `catalogVersion`; null (line left out) while loading,
-   * after a failed load, for the generated test catalog or when the text holds no real date.
-   */
-  private readonly catalogVersion = signal<string | null>(null);
-  protected readonly dataAsOf = computed(() =>
-    this.phase() === 'ready' || this.phase() === 'empty' ? cardDataAsOf(this.catalogVersion()) : null,
-  );
   /** COLL-093 (e): a Back navigation to this page restores the list's scroll position once the rows are shown. */
   private restoreScroll = keepListScroll('/collection', () => this.phase() === 'ready', COLLECTION_TILES);
   /** R-06 (H-788): rendered whenever the phase is `loading`, shown after 200 ms by CSS (shared/skeleton.ts). */
@@ -585,6 +575,8 @@ export class CollectionPage {
   private readonly placeHeading = viewChild<ElementRef<HTMLElement>>('placeHeading');
   private readonly pageHeading = viewChild<ElementRef<HTMLElement>>('pageHeading');
   private readonly placeSwitcher = viewChild<ElementRef<HTMLElement>>('placeSwitcher');
+  /** The folder's ⋮ ("Folder actions for <name>"): where focus returns after its Rename / Delete dialogs close. */
+  private readonly folderMore = viewChild('folderMore', { read: ElementRef<HTMLElement> });
   /** COLL-121 (a): on phones, with places readable, the location switcher is the heading row (the h1 is hidden). */
   protected readonly phoneSwitcher = computed(() => this.isPhone() && this.phase() === 'ready' && !!this.places());
   /** Where focus goes after an in-app place pick: the place heading, else (phones) the switcher, else the h1. */
@@ -611,14 +603,21 @@ export class CollectionPage {
     const v = this.view();
     if (!v) return '';
     const all = this.placeTilesAll();
-    if (this.query().trim() || this.filtering() || this.excludedOnly()) return showingLine(this.results().length, all.length);
+    if (this.query().trim() || this.filtering() || this.excludedOnly()) return showingLine(distinctCards(this.results()), distinctCards(all));
     return this.place().kind === 'master' ? countLine(v.totals.copies, v.totals.cards) : placeCountLine(all);
   });
-  /** The phone sheet's live "Show n cards" (SEARCH-053): tiles a pending filter set would show with today's text. */
+  /**
+   * The phone sheet's live "Show n cards" (SEARCH-053): the distinct cards (not tiles: a tile is one printing) a pending
+   * filter set would show with today's text, the unit of the count line (UI sweep 2026-12-13 finding 3).
+   */
   protected readonly countMatches = (f: CardFilters): number => {
     const input = this.searchInput();
-    return input ? matchItems(input, this.groups(), { ...f, text: this.query() }).length : 0;
+    if (!input) return 0;
+    const cardOf = this.cardKeyOf();
+    return new Set(matchItems(input, this.groups(), { ...f, text: this.query() }).map((id) => cardOf.get(id) ?? id)).size;
   };
+  /** entryId -> cardKey over every tile (for counting distinct cards). */
+  private readonly cardKeyOf = computed(() => new Map((this.view()?.tiles ?? []).map((t) => [t.entryId, t.cardKey])));
   private readonly indexOf = computed(() => new Map(this.results().map((t, i) => [t.entryId, i])));
 
   /** SEARCH-038: the entry holds at least one excluded copy in the current place. */
@@ -679,6 +678,8 @@ export class CollectionPage {
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   protected readonly stuck = signal(false);
   private dialogOpen = false;
+  /** The entry the card dialog's Delete from collection… just deleted from (its own "Deleted n copies" notice wins). */
+  private deletedEntry: string | null = null;
   private destroyed = false;
 
   constructor() {
@@ -894,10 +895,6 @@ export class CollectionPage {
       if (!current()) return;
       this.loaded.set(null);
       this.phase.set('empty');
-      // COLL-124: the line shows after the empty state too, once the catalog has loaded (never while it loads).
-      void this.cardData.loadCatalog().then((r) => {
-        if (current()) this.catalogVersion.set(r.status === 'ok' ? r.catalog.catalogVersion : null);
-      });
       return;
     }
     const [tags, printingCodes, decks, locks, folderRead] = await Promise.all([
@@ -917,11 +914,9 @@ export class CollectionPage {
     const result = await this.cardData.loadCatalog();
     if (!current()) return;
     if (result.status === 'error') {
-      this.catalogVersion.set(null);
       this.phase.set('catalog-error');
       return;
     }
-    this.catalogVersion.set(result.catalog.catalogVersion);
     const banData = await this.cardData.loadBans();
     if (!current()) return;
     const ownership: DeckOwnershipInput = {
@@ -1025,9 +1020,9 @@ export class CollectionPage {
     this.mirrorUrl();
   }
 
-  /** COLL-062 "1 filter value not found and was ignored"; nothing when no value was dropped. */
+  /** COLL-062 (v0.42, COLL-C8): "Some link filters were ignored."; nothing when no value was dropped. */
   private showIgnored(n: number): void {
-    this.urlNotice.set(ignoredNotice(n));
+    this.urlNotice.set(ignoredNotice(n) ? 'Some link filters were ignored.' : null);
   }
 
   private setQuery(text: string, sort: CollectionSort): void {
@@ -1246,12 +1241,18 @@ export class CollectionPage {
     ref.afterClosed().subscribe((result) => {
       this.dialogOpen = false;
       const id = result?.entryId ?? ref.componentInstance?.entryId() ?? entryId;
+      const deletedHere = this.deletedEntry !== null && this.deletedEntry === id;
+      this.deletedEntry = null;
       if (result?.navigated) return; // H-699: a deck link left the page
       if (result?.gone) {
-        this.snackBar.open('This card is no longer in your collection.', undefined, {
-          duration: 6000,
-          ...NOTICE_POSITION,
-        });
+        // UI sweep 2026-12-13 finding 2 (COLL-C9): the last copy went through Delete from collection…, whose
+        // "Deleted 1 copy of <card>." notice with Undo is already showing; the gone notice would replace it.
+        if (!deletedHere) {
+          this.snackBar.open('This card is no longer in your collection.', undefined, {
+            duration: 6000,
+            ...NOTICE_POSITION,
+          });
+        }
         const fallback = this.results()[Math.min(this.activeIndex(), this.results().length - 1)];
         if (fallback) this.focusTile(fallback.entryId);
         return;
@@ -1510,8 +1511,9 @@ export class CollectionPage {
   protected editFolder(): void {
     const f = this.currentFolder();
     if (!f) return;
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folder: f, folders: this.folders() ?? [] }, autoFocus: 'input' }));
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, FolderDialogResult>(FolderDialog, dialogConfig('small', { data: { folder: f, folders: this.folders() ?? [] }, autoFocus: 'input', restoreFocus: false }));
     ref.afterClosed().subscribe(async (r) => {
+      this.refocusFolderMore();
       if (!r) return;
       try {
         await this.copies.updateFolder(f.id, r);
@@ -1519,6 +1521,17 @@ export class CollectionPage {
         this.unavailable();
       }
     });
+  }
+
+  /**
+   * WCAG 2.4.3 (UI sweep 2026-12-13 finding 1): a dialog opened from the folder's ⋮ menu can't restore focus itself (its
+   * opener, the menu item, is gone), so focus goes back to the "Folder actions for <name>" button. Not when something
+   * else already took focus (a place change moves it to the place heading).
+   */
+  private refocusFolderMore(): void {
+    const el = this.folderMore()?.nativeElement;
+    const active = document.activeElement;
+    if (el?.isConnected && (!active || active === document.body)) el.focus();
   }
 
   /** COPY-013: the Use for decks switch toggles at once (moves nothing) with its notice. */
@@ -1539,7 +1552,7 @@ export class CollectionPage {
     if (!f) return;
     const n = this.places()?.folderCounts[f.id]?.copies ?? 0;
     const ok = await confirmTestData(this.dialog, { text: deleteFolderText(f.name, n), confirm: 'Delete folder', danger: true });
-    if (!ok) return;
+    if (!ok) return this.refocusFolderMore();
     let snap;
     try {
       snap = await this.copies.deleteFolder(f.id);
@@ -1619,8 +1632,7 @@ export class CollectionPage {
         : to.kind === 'folder'
           ? (loaded?.folders?.find((f) => f.id === to.folderId)?.name ?? '')
           : (loaded?.decks.find((d) => d.id === to.deckId)?.name ?? '');
-    let text = cardName ? movedNotice(n, cardName, toName) : movedManyNotice(n, toName);
-    for (const s of r.short) text += shortNotice(s.deckName, s.missing);
+    const text = cardName ? movedNotice(n, cardName, toName) : movedManyNotice(n, toName);
     this.fillNotices.movedNotice(text, r.moves);
   }
 
@@ -1657,14 +1669,19 @@ export class CollectionPage {
     }));
     ref.afterClosed().subscribe(async (r) => {
       if (!r) return;
+      // Set before the write: the card dialog may close (its card gone) before the write resolves.
+      if (this.dialogOpen) this.deletedEntry = entryId;
       let done;
       try {
         done = await this.copies.deleteFromCollection(tile.cardKey, ck, r.count, r.from);
       } catch {
         done = 'unavailable' as const;
       }
-      if (done === 'unavailable') return this.unavailable();
-      if (done.count < 1) return;
+      if (done === 'unavailable' || done.count < 1) {
+        if (this.deletedEntry === entryId) this.deletedEntry = null;
+        if (done === 'unavailable') this.unavailable();
+        return;
+      }
       const count = done.count;
       const marks = done.marks;
       const notice = this.snackBar.open(deletedNotice(count, tile.name), 'Undo', { duration: UNDO_MS, politeness: 'polite', ...NOTICE_POSITION });
@@ -1728,10 +1745,10 @@ export class CollectionPage {
   }
 
   /**
-   * RJ 2026-12-10 (was COLL-118 (i)): in every place, always confirm ("Are you sure you want to delete these cards?",
-   * plus "Some decks contain some cards you are about to delete." when some are in decks), then every copy the
-   * selected tiles count leaves the collection as one write set, decks included (a locked deck keeps its copies);
-   * "`<c>` copies removed." with no Undo (§11.28); Select mode ends. Cancel keeps the selection.
+   * RJ 2026-12-10 (was COLL-118 (i)): in every place, always confirm ("Delete 4 copies?", C19 wording in
+   * `removeManyText`), then every copy the selected tiles count leaves the collection as one write set, decks included
+   * (a locked deck keeps its copies); "Deleted `<c>` copies." with no Undo (§11.28); Select mode ends. Cancel keeps the
+   * selection.
    */
   protected async removeMany(): Promise<void> {
     if (this.removeReason() || this.selectBusy()) return;

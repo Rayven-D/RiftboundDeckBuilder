@@ -31,6 +31,7 @@ import {
   queryUnresolved,
   rowHeightFor,
   showingLine,
+  distinctCards,
   sortFromStored,
   storedSort,
   tileAccessibleName,
@@ -331,7 +332,15 @@ describe('Collection view: search, sort and count line', () => {
     expect(countLine(v.totals.copies, v.totals.cards)).toBe('10 copies of 3 cards');
     expect(countLine(1204, 412)).toBe('1,204 copies of 412 cards');
     expect(countLine(1, 1)).toBe('1 copy of 1 card');
-    expect(showingLine(12, 538)).toBe('Showing 12 of 538');
+    expect(showingLine(12, 538)).toBe('Showing 12 of 538 cards');
+  });
+
+  it('UI sweep 2026-12-13 finding 3: "Showing x of y" counts distinct cards (the count line\'s unit), never printings', () => {
+    expect(showingLine(1, 1)).toBe('Showing 1 of 1 card');
+    expect(showingLine(9, 1667)).toBe('Showing 9 of 1,667 cards');
+    // Three printings of one card and one of another are two cards.
+    expect(distinctCards([{ cardKey: 'a' }, { cardKey: 'a' }, { cardKey: 'a' }, { cardKey: 'b' }])).toBe(2);
+    expect(distinctCards([])).toBe(0);
   });
 
   it('COLL-061 COLL-062 (A8): only q and sort are in the URL; defaults are omitted; unknown sort values are ignored with a notice', () => {
@@ -574,11 +583,11 @@ describe('Collection view: locks, dialog and ban (SPEC-008)', () => {
     expect(w.banUnknown).toBe(false);
     expect(banLabel(w.cards.get('gust')!.ban)).toEqual({
       variant: 'banned',
-      text: 'Banned since Nov 23, 2026',
+      text: 'Banned',
     });
     expect(banLabel(w.cards.get('lonely')!.ban)).toEqual({
       variant: 'upcoming',
-      text: 'Banned from Dec 15, 2026',
+      text: 'Banned from Dec 15',
     });
     expect(banLabel(w.cards.get('kaisa survivor')!.ban)).toBeNull();
   });
@@ -752,7 +761,7 @@ describe('Collection view: H-188 dialog details, tile name, count line, URL', ()
     expect(w.unresolved).toEqual([{ cardKey: 'zzz', quantity: 9 }]);
     expect(countLine(w.totals.copies, w.totals.cards)).toBe('1 copy of 1 card');
     expect(countLine(1204, 412)).not.toMatch(/entries/);
-    expect(showingLine(12, 538)).toBe('Showing 12 of 538');
+    expect(showingLine(12, 538)).toBe('Showing 12 of 538 cards');
   });
 
   it('COLL-108 (c) AC 37: sort=set is silently the default and other parameters are ignored without a notice', () => {

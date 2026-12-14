@@ -205,7 +205,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } } });
     expect(r.toPick).toEqual([]);
     expect(r.notes).toEqual([
-      { line: 1, message: `RAD 001/167 is Lightning Rush; "Lightnig Rush" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' },
+      { line: 1, message: `Used code RAD 001/167.`, code: 'PRINTING_NAME_MISMATCH' },
     ]);
   });
 

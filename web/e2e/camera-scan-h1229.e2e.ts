@@ -165,7 +165,7 @@ for (const size of [PHONE, DESKTOP]) {
       expect(Math.abs(g.height / size.height - 0.55)).toBeLessThanOrEqual(0.02);
       const stage = await box(page, '.stage');
       expect(Math.abs(g.x + g.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(16);
-      await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+      await expect(screen(page).locator('.hint')).toHaveText('Hold one card in the box.');
       // AC 29 / SCAN-016: the tray (or panel) never overlaps the guide; no control inside the box.
       expect(overlaps(g, await box(page, '.tray'))).toBe(false);
       for (const b of await screen(page).locator('.bar button').all()) expect(overlaps(g, (await b.boundingBox())!)).toBe(false);
@@ -214,14 +214,14 @@ for (const size of [PHONE, DESKTOP]) {
       expect(cam.notes).toEqual([1047, 1319, 1568]);
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
       // The same card through the pause and after it: still x1, the status says it is still in view.
-      await expect(pill(page)).toHaveText('Already added. Show the next card.', { timeout: 10_000 });
+      await expect(pill(page)).toHaveText('Added. Next card.', { timeout: 10_000 });
       await expect(live(page)).toHaveText(/Next card/);
       // H-1249: held in the box for 15 s more, it is still one copy, with no second buzz or sound.
       await page.waitForTimeout(15_000);
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
       expect((await camState(page)).vibrate).toEqual([80]);
       expect((await camState(page)).oscillators).toBe(3);
-      await expect(pill(page)).toHaveText('Already added. Show the next card.');
+      await expect(pill(page)).toHaveText('Added. Next card.');
       // A swap: the frame is soft for over 0.8 s, then the card again.
       await showCard(page, null);
       await expect(pill(page)).toHaveText('Hold the card steady');
@@ -299,7 +299,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     const msg = screen(page).locator('.error-message');
     await expect(msg).toHaveText("The card reader couldn't load. Check your connection and try again.", { timeout: 30_000 });
     await expect(msg).toBeFocused();
-    await expect(screen(page).getByRole('button', { name: 'Search for a card' })).toBeVisible();
+    await expect(screen(page).getByRole('button', { name: 'Search instead' })).toBeVisible();
     await expect(screen(page).getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(live(page)).toHaveText(/The card reader couldn't load/);
     await page.screenshot({ path: `${SHOTS}/H-1229-reader-error-390.png` });
@@ -311,7 +311,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await open(page, PHONE, { fail: 'NotAllowedError' });
     await openScan(page);
     const msg = screen(page).locator('.error-message');
-    await expect(msg).toHaveText('Camera access was denied. Allow the camera for this site in your browser settings, then try again.');
+    await expect(msg).toHaveText('Camera blocked. Allow it in browser settings.');
     await expect(msg).toBeFocused();
     await expect(screen(page).locator('.error-icon')).toBeVisible();
     // Try again with another failure: no usable camera.
@@ -319,7 +319,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await screen(page).getByRole('button', { name: 'Try again' }).click();
     await expect(msg).toHaveText('No usable camera was found, or another app is using it.');
     // Search for a card closes the scanner and opens the SEARCH-065 search.
-    await screen(page).getByRole('button', { name: 'Search for a card' }).click();
+    await screen(page).getByRole('button', { name: 'Search instead' }).click();
     await expect(screen(page)).toHaveCount(0);
     await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible({ timeout: 15_000 });
   });
@@ -328,12 +328,12 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await open(page, DESKTOP, { hang: true });
     await openScan(page);
     await expect(screen(page).locator('.waiting-text')).toHaveText(
-      'Still waiting for the camera. Allow camera access in the prompt or in your browser settings.',
+      'Waiting for the camera. Allow access.',
       { timeout: 15_000 },
     );
     await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…');
     // H-1255 #18 (SCAN-091): the added line is announced too.
-    await expect(live(page)).toHaveText(/Still waiting for the camera\./);
+    await expect(live(page)).toHaveText(/Waiting for the camera\./);
   });
 
   test('SCAN-050 to SCAN-055 / SPEC-020 AC 8, AC 11, AC 25, AC 30, AC 35 (390): a name with no code opens "Is this the right card?" (focus on the best guess, reason read); None of these searches "ogn 30a"; the picker plays the two-note as it opens; a tap adds one copy with one buzz and no second sound', async ({ page }) => {
@@ -474,11 +474,11 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     );
     await openScan(page);
     await ready(page);
-    await expect(screen(page).locator('.kept-text')).toHaveText('Your earlier scan list (1 card) is still here.');
+    await expect(screen(page).locator('.kept-text')).toHaveText('Earlier list kept (1 card).');
     await screen(page).getByRole('button', { name: 'Add 3 copies' }).click();
     const review = page.getByRole('dialog', { name: 'Add to your collection' });
     await expect(review.locator('.review-heading')).toHaveText('Check the cards');
-    await expect(review.locator('.totals')).toHaveText('Ready: 3 copies of 1 card.');
+    await expect(review.locator('.totals')).toHaveText('3 cards ready.');
     await expect(review.locator('.scanned-heading')).toHaveText('Scanned cards');
     await expect(review.locator('.scanned-row')).toHaveCount(2);
     await expect(review.locator('.scanned-row').first()).toHaveAttribute('aria-label', "Kai'Sa, Survivor, OGN-039/298, 2 copies");
@@ -524,7 +524,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await page.reload();
     await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
     await openScan(page);
-    await expect(screen(page).locator('.kept-text')).toHaveText('Your earlier scan list (3 cards) is still here.', { timeout: READY });
+    await expect(screen(page).locator('.kept-text')).toHaveText('Earlier list kept (3 cards).', { timeout: READY });
     await expect(screen(page).locator('.toggle')).toContainText('3 copies of 3 cards');
     await ready(page);
     await screen(page).getByRole('button', { name: 'Start over' }).click();
@@ -841,12 +841,12 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     ['no focusMode', { torch: false }],
     ['no getCapabilities', null],
   ] as const) {
-    test(`SCAN-104 / SPEC-020 AC 33 (390): ${what}: the hint reads "Hold one card upright in the box, about 25 cm away."; a tap makes no focus request and shows no ring`, async ({ page }) => {
+    test(`SCAN-104 / SPEC-020 AC 33 (390): ${what}: the hint reads "Hold one card in the box."; a tap makes no focus request and shows no ring`, async ({ page }) => {
       await open(page, PHONE, { caps });
       await openScan(page);
       await ready(page);
       await expect(screen(page).locator('.hint')).toHaveCount(1);
-      await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 25 cm away.');
+      await expect(screen(page).locator('.hint')).toHaveText('Hold one card in the box.');
       await expect(screen(page).getByText('Tap to focus')).toHaveCount(0);
       const vid = await box(page, 'video');
       await page.mouse.click(vid.x + vid.width * 0.3, vid.y + vid.height * 0.4);
@@ -869,7 +869,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
     // AC 33: with focus control the SCAN-012 hint, alone.
     await expect(screen(page).locator('.hint')).toHaveCount(1);
-    await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+    await expect(screen(page).locator('.hint')).toHaveText('Hold one card in the box.');
   });
 
   test('SCAN-060 / SPEC-020 AC 36 (1440): Remove on OGN-030a/298 x2 shows the Undo notice for 10 s; Undo brings x2 back; left alone, the notice goes and the line stays removed', async ({ page }) => {
@@ -900,7 +900,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await ready(page);
     const torch = screen(page).getByRole('button', { name: 'Torch' });
     await expect(torch).toBeVisible({ timeout: 5_000 });
-    await expect(screen(page).locator('.hint')).toHaveText('Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.');
+    await expect(screen(page).locator('.hint')).toHaveText('Hold one card in the box.');
     expect(JSON.stringify((await camState(page)).applied)).toContain('"focusMode":"continuous"');
     const light = () =>
       page.evaluate(() => {
@@ -1003,8 +1003,8 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
   const items = (page: Page) => page.getByRole('menuitemradio');
   const ids = async (page: Page) => (await camState(page)).constraints.map((c) => (c.video as { deviceId?: { exact: string } }).deviceId?.exact ?? 'default');
   const storedId = (page: Page) => page.evaluate(() => localStorage.getItem('device-scan-camera'));
-  const HINT = 'Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.';
-  const HINT_NO_FOCUS = 'Hold one card upright in the box, about 25 cm away.';
+  const HINT = 'Hold one card in the box.';
+  const HINT_NO_FOCUS = 'Hold one card in the box.';
   const seedList = (page: Page) =>
     page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 2 }] })));
   const LIST = ['OGN-030a/298 Alt Art x2'];
@@ -1815,7 +1815,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
 
 test.describe('H-1268 Scan cards: Add another', () => {
   const ALT = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
-  const SAME = 'Already added. Show the next card.';
+  const SAME = 'Added. Next card.';
   const again = (page: Page) => screen(page).locator('.again');
   const one = (n: number) => [`OGN-030a/298 Alt Art x${n}`];
   // A sure read: the small "030a" of the fake card is sometimes read unsurely, which rightly opens the picker.

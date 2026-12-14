@@ -20,6 +20,14 @@ export type TestSetId = 'small' | 'large';
 /** TEST-003 / Definitions: entries (owned printings) per set. */
 export const TEST_SETS: Readonly<Record<TestSetId, number>> = { small: 150, large: 5000 };
 
+/**
+ * The distinct cards a set loads: the generator makes ⌈entries / 3⌉ cards with three printings each and owns `entries`
+ * printings (`generateLargeSample`; pinned against it in sample-data.spec.ts). Small 50, Large 1,667.
+ */
+export const testSetCards = (set: TestSetId): number => Math.ceil(TEST_SETS[set] / 3);
+
+const cardsText = (set: TestSetId): string => `${testSetCards(set).toLocaleString('en-US')} cards`;
+
 /** TEST-030: the reserved `catalogVersion` prefix. */
 export const TEST_MARKER_PREFIX = 'test-data-';
 
@@ -27,12 +35,12 @@ export const TEST_MARKER_PREFIX = 'test-data-';
 export const TEST_TEXT = {
   loadButton: 'Load test data',
   dialogTitle: 'Load test data',
-  dialogText:
-    'Fill your account with invented cards so you can try Rift Builder before real card data is ready. These are not real cards. You can remove them any time.',
+  dialogText: 'Load invented cards to try the app.',
   small: 'Small',
-  smallDetail: '150 cards, 3 decks',
+  /** COLL-C1 (UI sweep 2026-12-13): distinct cards, not printings (150 / 5,000 were printings). */
+  smallDetail: cardsText('small'),
   large: 'Large',
-  largeDetail: '5,000 cards, 3 decks (a long list, to test scrolling)',
+  largeDetail: cardsText('large'),
   offline: "You're offline.",
   loading: 'Loading…',
   loaded: 'Test data loaded.',
@@ -40,19 +48,17 @@ export const TEST_TEXT = {
   realCards: "You already have real cards, so test data can't be loaded.",
   replaceQuestion: (set: TestSetId) =>
     `Replace your test data with the ${set === 'small' ? 'Small' : 'Large'} set? Your own decks are kept.`,
-  banner: "You're looking at test data: invented cards, not yours.",
+  banner: 'Test data.',
   changeSet: 'Change set',
   removeButton: 'Remove test data',
   removeTitle: 'Remove test data?',
-  removeText:
-    'This removes the invented cards, the three test decks and the two test folders from your account. Your own decks and folders are not touched.',
+  removeText: 'Your own decks and folders stay.',
   removed: 'Test data removed.',
-  addBlocked: "Remove your test data before adding cards, so test and real cards don't mix.",
+  addBlocked: 'Remove test data first.',
   /** SPEC-013 v0.2 TEST-063 (RJ-approved 2026-11-26): signed out, the sets go into memory only. */
-  guestBanner: "You're trying Rift Builder with test data. Nothing is saved: it's gone when you reload.",
+  guestBanner: 'Test data. Nothing is saved.',
   /** TEST-060 (proposal wording). */
-  guestDialogText:
-    "Try Rift Builder with invented cards. These are not real cards. Nothing is saved: it's gone when you reload.",
+  guestDialogText: 'Try the app with invented cards. Nothing is saved.',
   /** TEST-064 (a). */
   guestRemoveText: 'This removes the invented cards and decks from this page.',
   /** TEST-064 (b): the TEST-022 question without its second sentence. */

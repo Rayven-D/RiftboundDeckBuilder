@@ -31,26 +31,26 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.6.11 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
+| SPEC-001 [[Card Data Model]] | 0.6.13 `review` | Live Riot payload shape; set order, identity and Legend names wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.9 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules |
-| SPEC-003 [[Collection Import]] | 0.29 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
+| SPEC-003 [[Collection Import]] | 0.32 `review` | Add menu paths, owned-cards and export imports; exports read by column name and the Legend alias (RJ 2026-12-10); foil and promo marks per copy (IMP-083, not displayed); the builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.8 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.36.4 `review` | `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
+| SPEC-005 [[Your Decks Ownership View]] | 0.43 `review` | `×N` badge at the bottom right (RJ 2026-12-09); fill, deck stats, ban labels; Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.33 `review` | Community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.41 `review` | Add menu's fourth action Scan cards (H-1102); select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor; SAMPLE drop removes marks too (COLL-120 (h)) |
+| SPEC-007 [[My Collection]] | 0.42 `review` | Add menu's fourth action Scan cards (H-1102); select mode Move and Remove in every place, locked decks keep their copies (COLL-118); Add menu on the FAB; tag editor; SAMPLE drop removes marks too (COLL-120 (h)) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.31 `review` | Email-link sign-in, Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
-| SPEC-011 [[Keyword Explanations]] | 0.3.7 `review` | Definitions from Riot reminder text, option A2 (ADR-0008); object keywords borrow by object phrase (KW-012a, *default, proposed*) |
+| SPEC-010 [[Accounts and Sync]] | 0.36.4 `review` | Email-link sign-in, Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
+| SPEC-011 [[Keyword Explanations]] | 0.4.0 `review` | Definitions from Riot reminder text, option A2 (ADR-0008); object keywords borrow by object phrase (KW-012a, *default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.1.4 draft | public What's new page |
-| SPEC-013 [[Test Data]] | 0.3.10 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.5.1 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
-| SPEC-015 [[Physical Copies and Folders]] | 0.6 draft | Decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067); marks per collection card, not per place (COPY-108) |
-| SPEC-016 [[Wishlist]] | 0.2.10 draft | Add cards overlay "Add 1" / "Remove 1", saved on every tap; ×N count at the middle right (RJ, H-1043) |
+| SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
+| SPEC-014 [[Card Search and Filters]] | 0.8.1 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
+| SPEC-015 [[Physical Copies and Folders]] | 0.8 draft | Decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067); marks per collection card, not per place (COPY-108) |
+| SPEC-016 [[Wishlist]] | 0.2.16 draft | Add cards overlay "Add 1" / "Remove 1", saved on every tap; ×N count at the middle right (RJ, H-1043) |
 | SPEC-017 [[Home Page]] | 0.1.2 draft | reworked Home: showcase bands, Top 8 last, example data, same page signed in or out |
-| SPEC-018 [[Friends and Visibility]] | 0.2.4 draft | "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
+| SPEC-018 [[Friends and Visibility]] | 0.2.7 draft | "Trade waiting for you" chip on the friend row (default, proposed); friends list, hiding and friend view |
 | SPEC-019 [[Trades]] | 0.1.16 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.2 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
+| SPEC-020 [[Camera Card Scan]] | 0.2.13 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, warm-up spinner, 3.5 s pause, picker, list to the import review (IMP-084), chime, torch and mute icons (H-1102; RJ 2026-12-11); ADR-0014 accepted, privacy 0.8 approved; builder H-1229 todo |
 
 ## Waiting on RJ
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** ADR-0014 and privacy 0.8 are approved (2026-12-11); still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).

@@ -193,7 +193,9 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
         const header = el.querySelector('header.page-header');
         const panel = el.querySelector('app-sign-in-panel');
         expect(text(header?.querySelector('h1'))).toBe(title);
-        expect(text(header?.querySelector('.page-lede'))).not.toBe('');
+        // H-1421 C1: the Collection header has no lede ("Every card you own." was removed).
+        if (url === '/collection') expect(header?.querySelector('.page-lede')).toBeNull();
+        else expect(text(header?.querySelector('.page-lede'))).not.toBe('');
         expect(panel).not.toBeNull();
         expect(header!.compareDocumentPosition(panel!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(header!.contains(panel)).toBe(false);

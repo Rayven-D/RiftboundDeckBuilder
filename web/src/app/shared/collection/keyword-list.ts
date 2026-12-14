@@ -1,6 +1,5 @@
 import { Component, InjectionToken, Signal, computed, inject, input, signal } from '@angular/core';
 import { CARD_SNAPSHOT } from '../../core/cards/card-data';
-import { formatIsoDate } from '../../core/decks/deck-ownership-view';
 import {
   CardKeyword,
   EMPTY_REMINDER_INDEX,
@@ -27,11 +26,6 @@ export const KEYWORD_INDEX = new InjectionToken<Signal<ReminderIndex>>('KEYWORD_
   },
 });
 
-/** KW-050 / KW-051: "Source: reminder text on Blazing Scorcher, as of Dec 7, 2026". */
-export function keywordSourceLine(row: Pick<CardKeyword, 'sourceName'>, asOf: string): string {
-  return `Source: reminder text on ${row.sourceName}, as of ${formatIsoDate(asOf)}`;
-}
-
 /** The shown rows for one card against the loaded index (KW-030…036): what a host dialog binds. */
 export function keywordRowsFor(index: Signal<ReminderIndex>, card: () => KeywordCard | null | undefined) {
   return computed(() => cardKeywords(card(), index()));
@@ -39,8 +33,8 @@ export function keywordRowsFor(index: Signal<ReminderIndex>, card: () => Keyword
 
 /**
  * The rows of a card dialog's Keywords section (SPEC-011 KW-050…058; Collection Components §6.5): per keyword an
- * outlined chip, the reminder text as visible text (verbatim, symbol tokens as the rules text shows them) and a muted
- * source line, read in that order. Chips are text, not controls. The host owns the "Keywords" heading and hides the
+ * outlined chip and the reminder text as visible text (verbatim, symbol tokens as the rules text shows them); no source
+ * line (v0.4.0, H-1421, K1). Chips are text, not controls. The host owns the "Keywords" heading and hides the
  * section when there are no rows (KW-053).
  */
 @Component({
@@ -51,7 +45,6 @@ export function keywordRowsFor(index: Signal<ReminderIndex>, card: () => Keyword
         <li>
           <span class="chip">{{ row.label }}</span>
           <p class="definition">{{ row.reminder }}</p>
-          <p class="source">{{ row.source }}</p>
         </li>
       }
     </ul>
@@ -83,23 +76,18 @@ export function keywordRowsFor(index: Signal<ReminderIndex>, card: () => Keyword
       font-size: var(--font-size-sm);
       overflow-wrap: anywhere;
     }
-    .source {
-      font-size: var(--font-size-xs);
-      color: var(--color-text-muted);
-    }
   `,
 })
 export class KeywordList {
   readonly rows = input.required<readonly CardKeyword[]>();
-  /** The snapshot's date (KW-051), from the index. */
-  readonly asOf = input.required<string>();
+  /** No longer shown (K1); hosts may still pass the index date. */
+  readonly asOf = input<string>('');
 
   protected readonly view = computed(() =>
     this.rows().map((row) => ({
       keywordId: row.keywordId,
       label: row.label,
       reminder: row.reminder,
-      source: keywordSourceLine(row, this.asOf()),
     })),
   );
 }

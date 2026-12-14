@@ -153,3 +153,16 @@ describe('SPEC-013 full-shape test decks (H-310)', () => {
     expect(generateLargeSample(3).decks.map(entries)).toEqual([1, 0, 1]);
   });
 });
+
+describe('Generated art matches the card type (UI sweep 2026-12-13 finding 13)', () => {
+  it('a generated unit never shows Legend, Champion, Battlefield or Rune art (e.g. "Ashen Warden 1" is a unit)', () => {
+    const { catalog } = generateLargeSample(150);
+    const artOf = (cardKey: string) => new Set(catalog.cards[cardKey].printingIds.map((id) => catalog.printings[id].art.fullUrl));
+    const units = Object.values(catalog.cards).filter((c) => c.category === 'unit' && !c.isChampionUnit);
+    const others = Object.values(catalog.cards).filter((c) => c.category !== 'unit' || c.isChampionUnit);
+    const otherArt = new Set(others.flatMap((c) => [...artOf(c.cardKey)]));
+    expect(units.length).toBeGreaterThan(0);
+    expect(catalog.cards['ashen warden 1'].category).toBe('unit');
+    expect(units.flatMap((c) => [...artOf(c.cardKey)]).filter((a) => otherArt.has(a))).toEqual([]);
+  });
+});
