@@ -617,3 +617,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1422 | builder | opus | FAIL | try 1 | pins | L-001 |
 | 2026-12-14 | H-1422 | builder | opus | PASS | try 2 | — | L-001, L-002, L-007, L-019 |
 | 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 2 | pins, spec-drift | L-001, L-011, L-014 |
