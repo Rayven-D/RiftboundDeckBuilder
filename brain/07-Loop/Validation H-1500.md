@@ -21,3 +21,11 @@ tags: [loop, validation]
 ## Notes
 - Open question 26 and Open question 1 still say 4K as dated history; fine.
 - Phone figures are estimates and the spec says so; no phone measured.
+
+## Retry 1
+2026-12-14 · H-1500 · PASS · commit 97df2b1b · checks: API Contracts "Camera card scan" heading vs body, H-1501 and H-1502 rows, L-001 on touched files, L-032 grep of 3840 / 2160 / 4K · 0 failures
+- Heading now reads "as built: SPEC-020 0.2.14 SCAN-001...107; SPEC-020 0.3.0 SCAN-110...115 and the 2560 x 1440 / 15 fps request land with H-1501"; the body (3840 x 2160 request, "without the 4K size") matches that built state. PASS.
+- H-1501 has item (8) updating the heading and body to the built 0.3.0; H-1502 is `done`; next_id 1503. PASS.
+- L-001: the fix touched no spec version or pin; no live spec pins SPEC-020. PASS.
+- Remaining 3840 / 2160 mentions are in the spec (SCAN-032 history), the research note, board rows and the contract body describing the current build. No stale claim.
+- H-1500 set to done on the board.
