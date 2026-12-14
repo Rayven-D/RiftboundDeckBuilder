@@ -140,31 +140,16 @@
   white-space: nowrap;
 }
 
-/* Phones: one swipeable row, with the next card peeking in. */
+/* Narrow panels: the eight placings wrap into two rows of four, all visible at once. The panel body is inert, so it
+ * can't be scrolled; nothing may sit off to the side (H-1420 Home finding 2). */
 @media (max-width: 52rem) {
   .event-text {
     display: grid;
   }
 
   .top8 {
-    display: flex;
-    gap: var(--space-3);
+    grid-template-columns: repeat(4, minmax(0, 5.75rem));
+    gap: var(--space-2);
     padding-bottom: var(--space-4);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--space-4);
-    // Redesign B round 6 (RP-08): no scrollbar (it scrolls by touch, wheel and keyboard); a classic desktop scrollbar
-    // drew arrows under the cards.
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-
-  .entry {
-    flex: none;
-    width: 5.75rem;
-    scroll-snap-align: start;
   }
 }

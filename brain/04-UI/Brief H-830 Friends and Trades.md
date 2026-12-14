@@ -9,6 +9,8 @@ tags: [ui, brief, rj-requested, friends, trades]
 
 # Brief H-830: Friends, friend visibility and trades
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the account menu identity line is the address alone; offline the menu shows only the status "Offline. Changes are saved on this device."; the sidebar has no "Workspace" eyebrow.
+
 > **Summary.**
 > - **Where it lives:** a **Friends** item in the desktop sidebar, with a count badge for what is waiting for you. On phones it is a **Friends** item in the account menu, and the badge sits on the account tab's avatar (RJ: "a Friends tab with Trades inside it. On phones it goes in the account menu. A badge shows pending requests and trades.").
 > - **The Friends page** (`/friends`) has two tabs, **Friends** and **Trades**. Friends holds the requests (accept, decline, cancel), the list (View, Trade, Remove) and **Add friend** by username. Trades holds "Waiting for you", "Waiting for Ana" and History.

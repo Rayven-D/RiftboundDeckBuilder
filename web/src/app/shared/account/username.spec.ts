@@ -13,7 +13,7 @@ import {
 } from './username';
 import { ALLOWED_USERNAMES, DENIED_USERNAMES } from './username-cases';
 
-const NOT_ALLOWED = "Use letters, numbers, spaces and . _ - ' only. No emoji.";
+const NOT_ALLOWED = "Letters, numbers, spaces and . _ - ' only.";
 /** 👨🏽‍👩🏽‍👧🏽‍👦🏽: one grapheme of 11 code points (a v0.14 name may still hold one). */
 const FAMILY_TONES = '\u{1F468}\u{1F3FD}\u{200D}\u{1F469}\u{1F3FD}\u{200D}\u{1F467}\u{1F3FD}\u{200D}\u{1F466}\u{1F3FD}';
 /** 👨‍👩‍👧 */
@@ -164,7 +164,7 @@ describe('SYNC-153 username rules (v0.15, AC 74)', () => {
 
   it('SYNC-154 / SYNC-155 / SYNC-169 strings', () => {
     expect(USERNAME_TEXT.saved).toBe('Username saved.');
-    expect(USERNAME_TEXT.saveFailed).toBe("Couldn't save your username. Check your connection and try again.");
+    expect(USERNAME_TEXT.saveFailed).toBe("Couldn't save. Try again.");
     expect(USERNAME_TEXT.preparing).toBe('Getting your account ready…');
   });
 });

@@ -288,12 +288,12 @@ test('R-53 / R-03 DECK-146, DECK-147 / SPEC-006 ACs 63, 65: editor results in fu
   }
 });
 
-test('R-27 CAT-080: Tournaments shows the line and the example Top 8 panel (labelled example), signed in and out, with no tab stop inside', async ({ page }) => {
+test('R-27 CAT-080 / H-1420 H10 H11: Tournaments shows the example Top 8 panel (labelled example) with no lede or line above it, signed in and out, with no tab stop inside', async ({ page }) => {
   test.setTimeout(180_000);
   for (const signedOut of [false, true]) {
     for (const [size, scheme] of [[DESKTOP, 'dark'], [DESKTOP, 'light'], [PHONE, 'dark'], [PHONE, 'light']] as const) {
       await open(page, '/tournaments', size, scheme, { signedOut });
-      await expect(page.getByText('Winning decks will appear here.')).toBeVisible();
+      await expect(page.getByText('Winning decks will appear here.')).toHaveCount(0);
       const figure = page.locator('main figure.panel');
       await expect(figure.locator('.panel-caption')).toHaveText('Rift Builder / Tournaments, Example');
       await expect(figure.locator('.panel-body')).toHaveAttribute('inert', '');

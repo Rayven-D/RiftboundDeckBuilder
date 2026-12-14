@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { Icon } from '../../shared/icon';
-import { MetaChip } from '../../shared/meta-chip';
 
 interface ExamplePlacing {
   readonly placing: string;
@@ -42,21 +41,21 @@ function exampleTop8(offset: number): readonly ExamplePlacing[] {
 
 /**
  * Home page "Winning decks" example (RJ, 2026-11-23): events as the top level, each expanding to its
- * Top 8 with the Legend card, player and Legend name. Phones swipe through a
- * row of Legend cards; tablets and desktops show all 8 across, scaled down. Invented example data,
+ * Top 8 with the Legend card, player and Legend name. Narrow panels wrap the eight placings into two rows of four
+ * (H-1420 Home finding 2: the body is inert, so nothing may need scrolling); wide ones show all 8 across. Invented example data,
  * placings only (CAT-011), no stats (ADR-0003). Uses native details/summary for expand/collapse.
  */
 @Component({
   selector: 'app-top-eight-panel',
-  imports: [Icon, MetaChip],
+  imports: [Icon],
   template: `
     @for (event of events; track event.name; let first = $first) {
       <details class="event" [open]="first">
         <summary class="event-summary">
           <span class="event-text">
             <span class="event-name">{{ event.name }}</span>
-            <!-- H-1212 (idea B): the time muted, then the chip "Top 8". -->
-            <span class="event-when chip-row">{{ event.when }}<app-meta-chip text="Top 8" /></span>
+            <!-- H-1420 HOME-C4: the time muted, no per-row "Top 8" chip (the caption chip says Example). -->
+            <span class="event-when">{{ event.when }}</span>
           </span>
           <app-icon class="event-chevron" name="chevron_right" />
         </summary>
@@ -81,9 +80,9 @@ function exampleTop8(offset: number): readonly ExamplePlacing[] {
 })
 export class TopEightPanel {
   protected readonly events: readonly ExampleEvent[] = [
-    { name: 'Example Regional Championship', when: 'Nov 2026', top8: exampleTop8(0) },
-    { name: 'Example Regional Qualifier', when: 'Oct 2026', top8: exampleTop8(3) },
-    { name: 'Example Store Championship', when: 'Oct 2026', top8: exampleTop8(5) },
+    { name: 'Regional Championship', when: 'Nov 2026', top8: exampleTop8(0) },
+    { name: 'Regional Qualifier', when: 'Oct 2026', top8: exampleTop8(3) },
+    { name: 'Store Championship', when: 'Oct 2026', top8: exampleTop8(5) },
   ];
 
   protected art(p: ExamplePlacing, i: number): string {

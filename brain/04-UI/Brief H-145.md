@@ -8,6 +8,8 @@ date: 2026-11-24
 
 # Brief H-145: the email link returns to the start page, and "You're signed in." shows once
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the first-sync panel line is "Loading your account…"
+
 **Problem.** `FirebaseAuthService.sendEmailLink` sends `url: ${location.origin}/` (`core/sync/adapters/firebase-adapters.ts`),
 so every link lands on Home. After the sign-in, `history.replaceState(null, '', location.pathname)` drops the whole query,
 including the user's own `?type=deck`, and it does that without the Router knowing. No sign-in shows a confirmation.

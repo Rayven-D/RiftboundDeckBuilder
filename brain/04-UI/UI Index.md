@@ -3,6 +3,8 @@ tags: [moc, ui]
 ---
 # UI Index
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: Home has no "Free account" note; the gate line is "Sign in to track your collection and decks." ("Signed out. Sign in again.", "Loading your account…"); the sign-in intro is "We'll email you a sign-in link. New here? That creates your account."; the menu identity line is the address alone; the sidebar has no "Workspace" eyebrow.
+
 Owner: **builder** with RJ. Record agreed screens and design decisions here.
 
 ## Screens

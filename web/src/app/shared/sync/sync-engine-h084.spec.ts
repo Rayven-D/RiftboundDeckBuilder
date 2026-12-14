@@ -61,7 +61,7 @@ describe('H-084 sync robustness', () => {
     await d.advance(70_000);
     await d.engine.syncNow();
     await d.settle();
-    const clock = d.notices.filter((n) => n.startsWith('Your device clock is off by about'));
+    const clock = d.notices.filter((n) => /^Your clock is \d+ minutes off, which can cause sync conflicts\.$/.test(n));
     expect(clock).toHaveLength(1);
     expect(times.size).toBeLessThan(before - 1); // the old `return` forgot only the first document
   });

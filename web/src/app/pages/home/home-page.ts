@@ -37,7 +37,6 @@ let heroEntrancePlayed = false;
 interface StepTile {
   readonly icon: IconName;
   readonly title: string;
-  readonly subtitle: string;
   readonly link: string;
   readonly query?: Record<string, string>;
 }
@@ -75,33 +74,27 @@ export class HomePage {
    */
   protected readonly enter = !heroEntrancePlayed && inject(SignInGate).state() === 'signed-out';
 
-  /** HOME-003 / SYNC-007 text: the hero note is "Free account" for everyone. */
-  protected readonly heroNote = 'Free account';
-
   constructor() {
     heroEntrancePlayed = true;
   }
 
-  /** HOME-011: the three steps, each one link (SYNC-159 (d) one-shot parameters). */
+  /** HOME-011: the three steps, each one link named by its title alone (H-1420 H3: no subtitle; SYNC-159 (d) one-shot parameters). */
   protected readonly steps: readonly StepTile[] = [
     {
       icon: 'stacks',
       title: 'Add your cards',
-      subtitle: 'Paste a list, CSV or Excel',
       link: '/collection',
       query: { add: '1' },
     },
     {
       icon: 'playing_cards',
       title: 'Add a deck',
-      subtitle: 'Paste any deck list',
       link: '/decks',
       query: { import: '1' },
     },
     {
       icon: 'content_copy',
       title: "See what's missing",
-      subtitle: 'Card by card, for every deck',
       link: '/decks',
     },
   ];

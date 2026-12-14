@@ -158,9 +158,7 @@ describe('SyncEngine first sign-in, sign-out and the gate (SPEC-010 SYNC-009, H-
       expect(db.writes).toBe(0);
       expect([...db.docs.entries()]).toEqual(leftovers);
       expect(phone.notices).toEqual([MESSAGES.signedIn, MESSAGES.halfDeleted]); // H-145: replaces the sign-in notice
-      expect(MESSAGES.halfDeleted).toBe(
-        "This account is being deleted, so you've been signed out and its data was removed from this device.",
-      );
+      expect(MESSAGES.halfDeleted).toBe('Account deleted.'); // H-1420 S16b: merged with accountDeleted
       expect(riftKeys(phone)).toEqual([]);
       expect((await phone.log()).sessionExpected).toBe(false);
       expect(phone.engine.signedInUid).toBeNull();
@@ -184,7 +182,7 @@ describe('SyncEngine first sign-in, sign-out and the gate (SPEC-010 SYNC-009, H-
       const again = phone.reload();
       again.remote.offline = false;
       again.auth.uid = 'uA';
-      expect(firstFrameGate(again)).toBe('first-sync'); // "Getting your collection and decks…"
+      expect(firstFrameGate(again)).toBe('first-sync'); // "Loading your account…"
       const clear = vi.spyOn(again.stores.raw, 'clearAll');
       await again.engine.start();
       await again.settle();
