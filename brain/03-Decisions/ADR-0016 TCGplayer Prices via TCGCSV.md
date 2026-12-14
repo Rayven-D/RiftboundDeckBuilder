@@ -88,7 +88,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
    - *Default, proposed:*
      - The link is `https://www.tcgplayer.com/product/<productId>`, opening in a new tab. Checked 2026-12-14 to open the right product.
      - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $1.80 on TCGplayer".
-     - No affiliate code until RJ decides (open question 3).
+     - No affiliate code until RJ decides (open question 2).
 7. **The user switch** (RJ). "Have the price on)off switch in the account settings for the user. Default is on".
    - *Default, proposed:*
      - The setting is saved in the user's account and synced like other settings.
@@ -150,7 +150,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
 - **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] and the card info dialog, [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Nothing is built before RJ accepts.
 
 ## Open questions for RJ
-2. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
-3. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
-4. Email TCGplayer for written approval, or go ahead without it?
-5. A foil-marked copy of a base card that has both prices: Normal (*reading of "if there is a normal price, use that normal price"*) or Foil?
+1. Show prices to signed-out visitors (*proposed: yes*, decision 7)?
+2. Affiliate links (TCGplayer's program on Impact) or plain links? Before turning on affiliate income, check Riot's "don't charge money" rule.
+3. Email TCGplayer for written approval, or go ahead without it?
+4. A foil-marked copy of a base card that has both prices: Normal (*reading of "if there is a normal price, use that normal price"*) or Foil?
