@@ -27,7 +27,10 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Email address' }).fill(email);
-  await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click(); // SPEC-010 v0.37: the password layout's link button
+  // SPEC-010 v0.37 password layout (RJ 2026-12-13): the first press makes the email link the active way, the second sends.
+  await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await expect(dialog.getByLabel('Password', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
   let link: string | undefined;
   await expect
     .poll(async () => {

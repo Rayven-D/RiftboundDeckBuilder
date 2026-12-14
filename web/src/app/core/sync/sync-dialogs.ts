@@ -149,7 +149,7 @@ export const AGE_LINE = 'For ages 16 and over.';
         @if (!sent()) {
           <!-- SYNC-177 / SYNC-178 (v0.37): email + password, then Forgot password?, the email link, Google, and the
                Create account / Sign in switch. novalidate: as the email form, the dialog's own text is the feedback. -->
-          <form class="pw" novalidate (submit)="submitPassword($event)">
+          <form class="pw" novalidate (submit)="onSubmit($event)">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
               <mat-label>Email address</mat-label>
               <input
@@ -165,6 +165,7 @@ export const AGE_LINE = 'For ages 16 and over.';
                 (input)="onEmail($event)"
               />
             </mat-form-field>
+            @if (!linkMode()) {
             <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
               <mat-label>Password</mat-label>
               <input
@@ -195,9 +196,39 @@ export const AGE_LINE = 'For ages 16 and over.';
                 <mat-hint [id]="hintId">{{ pw.minHint }}</mat-hint>
               }
             </mat-form-field>
-            <button matButton="filled" type="submit" class="send submit" [disabled]="!canSubmit()" disabledInteractive>
-              {{ submitLabel() }}
-            </button>
+            }
+            <!-- RJ 2026-12-13: Email me a sign-in link and Sign in on one line, at opposite ends (Sign in on the right).
+                 The link button first makes the email link the active way (filled, password and Forgot password?
+                 hidden); pressed again it sends. Sign in then goes back to the password. -->
+            <div class="actions">
+              @if (hasLink && !create()) {
+                <button
+                  [matButton]="linkMode() ? 'filled' : 'outlined'"
+                  type="button"
+                  class="link-button"
+                  [class.active]="linkMode()"
+                  [disabled]="linkMode() ? !canSend() : sending() || !data.online"
+                  disabledInteractive
+                  [attr.aria-describedby]="error() ? errorId : null"
+                  (click)="onLinkButton()"
+                >
+                  {{ sending() ? 'Sending…' : 'Email me a sign-in link' }}
+                </button>
+              }
+              <button
+                [matButton]="linkMode() ? 'outlined' : 'filled'"
+                type="submit"
+                class="send submit"
+                [disabled]="linkMode() ? false : !canSubmit()"
+                disabledInteractive
+                (click)="onSubmitButton($event)"
+              >
+                {{ submitLabel() }}
+              </button>
+            </div>
+            @if (error(); as err) {
+              <p class="error" [id]="errorId"><app-icon name="error" />{{ err }}</p>
+            }
             @if (pwError(); as err) {
               <p class="error" [id]="pwErrorId"><app-icon name="error" />{{ err }}</p>
             }
@@ -209,36 +240,20 @@ export const AGE_LINE = 'For ages 16 and over.';
             }
           </div>
           @if (!create()) {
+            @if (!linkMode()) {
             <div class="links">
               <button matButton type="button" class="forgot" [disabled]="resetting() || !data.online" disabledInteractive (click)="forgot()">
                 {{ resetting() ? 'Sending…' : 'Forgot password?' }}
               </button>
             </div>
-            @if (hasLink || hasGoogle) {
+            }
+            @if (hasGoogle) {
               <p class="or" aria-hidden="true"><span>or</span></p>
               <div class="alt">
-                @if (hasLink) {
-                  <button
-                    matButton="outlined"
-                    type="button"
-                    class="link-button"
-                    [disabled]="!canSend()"
-                    disabledInteractive
-                    [attr.aria-describedby]="error() ? errorId : null"
-                    (click)="sendLinkFromPassword()"
-                  >
-                    {{ sending() ? 'Sending…' : 'Email me a sign-in link' }}
-                  </button>
-                }
-                @if (hasGoogle) {
-                  <button matButton="outlined" type="button" [disabled]="!data.online" [mat-dialog-close]="'google'">
-                    Continue with Google
-                  </button>
-                }
+                <button matButton="outlined" type="button" [disabled]="!data.online" [mat-dialog-close]="'google'">
+                  Continue with Google
+                </button>
               </div>
-              @if (error(); as err) {
-                <p class="error" [id]="errorId"><app-icon name="error" />{{ err }}</p>
-              }
             }
             <p class="switch">New here? <button matButton type="button" (click)="setCreate(true)">Create account</button></p>
           } @else {
@@ -376,7 +391,8 @@ export const AGE_LINE = 'For ages 16 and over.';
     .sent .error { margin: var(--space-2) 0 0; }
     /* SYNC-177 (v0.37): the password form stacks its two fields, the filled button under them. */
     .pw { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); padding-bottom: var(--space-1); }
-    .pw .submit { align-self: flex-start; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+    .actions .submit { margin-inline-start: auto; }
     .pw .error { margin: 0; }
     .reset-status { margin: var(--space-2) 0 0; }
     /* Text buttons pulled left by their 12px padding so the labels line up with the paragraphs (as .sent-actions). */
@@ -394,7 +410,9 @@ export const AGE_LINE = 'For ages 16 and over.';
       /* H-140: two labels plus the gap don't fit in 280px; stacked, the 48px touch targets give the spacing. */
       .sent-actions { flex-direction: column; align-items: flex-start; gap: 0; }
       /* Full width on phones: the form is a column (stretch), the alt row wraps (100% basis). */
-      .pw .submit { align-self: stretch; }
+      /* Phones: one full-width button per row, Sign in on top. */
+      .actions { flex-direction: column-reverse; align-items: stretch; }
+      .actions .submit { margin-inline-start: 0; }
       .alt button { flex: 1 1 100%; }
     }
   `,
@@ -470,7 +488,13 @@ export class SignInDialog {
   private readonly sentLine = viewChild<ElementRef<HTMLElement>>('sentLine');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      // SYNC-186 (c): the typed password does not outlive the dialog.
+      this.password.set('');
+      host.querySelectorAll<HTMLInputElement>('input[type="password"], input[name="password"]').forEach((i) => (i.value = ''));
+    });
   }
 
   /** SYNC-006 (b): reveals the email form (not a toggle) and moves focus into the field once it has rendered. */
@@ -493,6 +517,7 @@ export class SignInDialog {
   /** SYNC-178: switches between the sign-in and create forms of the same dialog; both fields keep their values. */
   protected setCreate(on: boolean): void {
     this.create.set(on);
+    this.linkMode.set(false);
     this.setPwError(null);
     this.setError(null);
     this.resetStatus.set(null);
@@ -542,6 +567,42 @@ export class SignInDialog {
     } finally {
       if (!this.destroyed) this.resetting.set(false);
     }
+  }
+
+  /** RJ 2026-12-13: true once Email me a sign-in link was pressed: the link is the active way, the password is hidden. */
+  protected readonly linkMode = signal(false);
+
+  protected onSubmit(e: Event): void {
+    if (this.linkMode()) {
+      e.preventDefault();
+      void this.sendLinkFromPassword();
+    } else void this.submitPassword(e);
+  }
+
+  /** First press: the email link becomes the active way (the password and Forgot password? hide); then it sends. */
+  protected onLinkButton(): void {
+    if (this.linkMode()) {
+      void this.sendLinkFromPassword();
+      return;
+    }
+    if (this.sending()) return;
+    this.linkMode.set(true);
+    this.setPwError(null);
+    this.resetStatus.set(null);
+  }
+
+  /** Sign in while the email link is active goes back to the password instead of submitting. */
+  protected onSubmitButton(e: Event): void {
+    if (!this.linkMode()) return;
+    e.preventDefault();
+    this.usePassword();
+  }
+
+  /** Sign in while the email link is active: back to the password, focus in it. */
+  protected usePassword(): void {
+    this.linkMode.set(false);
+    this.setError(null);
+    afterNextRender(() => this.passwordInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** SYNC-177 (d): Email me a sign-in link, exactly as Send link: the sent state replaces the form. */
@@ -794,9 +855,12 @@ export class SetPasswordDialog {
   private readonly matInputs = viewChildren(MatInput);
 
   constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
-      this.password.set(''); // SYNC-186 (c)
+      // SYNC-186 (c): the typed password does not outlive the dialog.
+      this.password.set('');
+      host.querySelectorAll<HTMLInputElement>('input[name="new-password"]').forEach((i) => (i.value = ''));
     });
     afterNextRender(() => this.input()?.nativeElement.focus(), { injector: this.injector });
   }

@@ -6,10 +6,10 @@ date: 2026-12-13
 # ADR-0015: Password Sign-in
 
 ## Summary
-**Accepted (RJ, 2026-12-13, answering "Password sign-in (ADR-0015): Firebase has no native username login. Which approach should Rift Builder use?": "A: email + password").** Option A: sign in with email and password, next to the email link; usernames stay display names. The recommendation below (B) was not chosen. RJ asked for username + password sign-in; Firebase has no username login ([[Password Sign-in with Firebase Auth]] fact 8), so he chose between three ways (below).
+**Accepted (RJ, 2026-12-13, answering "Password sign-in (ADR-0015): Firebase has no native username login. Which approach should Rift Builder use?": "A: email + password").** Option A: sign in with email and password, next to the email link; usernames stay display names. The recommendation below (B) was not chosen. The orchestrator's brief asked for username + password sign-in; Firebase has no username login ([[Password Sign-in with Firebase Auth]] fact 8), so he chose between three ways (below).
 
 ## Context
-- RJ (via the orchestrator session, 2026-12-13): offer "username + password sign-in using Firebase Auth, alongside the existing sign-in".
+- The orchestrator session's brief (2026-12-13) asked for username + password sign-in with Firebase Auth, next to the existing sign-in (not RJ's words).
 - Today: email link only ([[Accounts and Sync]] SYNC-006). Usernames are unique, server-indexed, optional until chosen, and changeable (SYNC-153…SYNC-171).
 - Email link is part of Firebase's Email/Password provider, so a password on the same email is the same account (fact 2, 3).
 - Enumeration protection hides whether an email exists on sign-in, not on sign-up (fact 4).
@@ -23,7 +23,7 @@ date: 2026-12-13
 - New accounts can be made with email + password ("Create account"), or by email link as today.
 - Existing email-link users get a password through a reset email: "Forgot password?" in the dialog or "Set a new password" in Account Information (no recent sign-in needed).
 - Password rules: 8 to 128 characters, nothing else forced (set the same policy in the console; checked in the app too).
-- Errors never say whether an email or username exists on sign-in ("That email and password don't match. ...", SYNC-179)..
+- Errors never say whether an email or username exists on sign-in ("That email and password don't match. ...", SYNC-179).
 - No App Check now (none in the app); revisit if abuse shows (fact 7).
 - Account deletion re-auth (SYNC-096) is unchanged: past 5 minutes a password user signs out and in again (SYNC-182).
 

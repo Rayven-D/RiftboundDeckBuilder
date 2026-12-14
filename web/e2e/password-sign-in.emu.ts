@@ -11,7 +11,8 @@ const AUTH = 'http://127.0.0.1:9099';
 const RUN = Date.now().toString(36);
 const PW_USER = { email: `pw-${RUN}@example.test`, name: `Pw${RUN}`, password: ['Pw', RUN, 'x9'].join('-') };
 const LINK_USER = { email: `link-${RUN}@example.test`, name: `Ln${RUN}`, first: ['Fi', RUN, 'k7'].join('-'), password: ['Ln', RUN, 'k9'].join('-') };
-const OUT_USER = { email: `out-${RUN}@example.test`, password: ['Ou', RUN, 'o5'].join('-') };
+const OUT_USER = { email: `out-${RUN}@example.test`, name: `Out${RUN}`, password: ['Ou', RUN, 'o5'].join('-') };
+const FUNCTIONS = `http://127.0.0.1:5001/${PROJECT}/us-south1`;
 
 interface OobCode { email: string; oobLink: string; oobCode: string; requestType: string }
 const codesFor = async (email: string, type?: string): Promise<OobCode[]> =>
@@ -55,6 +56,9 @@ async function signInWithLink(page: Page, email: string) {
   const dialog = await openSignIn(page);
   const had = (await codesFor(email, 'EMAIL_SIGNIN')).length;
   await dialog.getByRole('textbox', { name: 'Email address' }).fill(email);
+  // SPEC-010 v0.37 password layout (RJ 2026-12-13): the first press makes the email link the active way, the second sends.
+  await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await expect(dialog.getByLabel('Password', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(dialog).toContainText(`We sent a sign-in link to ${email}.`);
   let link: string | undefined;
@@ -72,6 +76,31 @@ async function signInWithLink(page: Page, email: string) {
     if (v) back.searchParams.set(k, v);
   }
   await page.goto(back.toString());
+}
+
+/**
+ * An account made before v0.37, as RJ's users have it: signed up by email link (no password) and holding a username.
+ * Made straight against the emulators (Auth REST and the `claimUsername` callable), not through the app, so no Set a
+ * password dialog has been seen.
+ */
+async function existingLinkAccount(email: string, name: string): Promise<void> {
+  const idt = `${AUTH}/identitytoolkit.googleapis.com/v1`;
+  const post = (url: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const sent = await post(`${idt}/accounts:sendOobCode?key=fake-api-key`, { requestType: 'EMAIL_SIGNIN', email, continueUrl: 'http://localhost/' });
+  expect(sent.ok, await sent.clone().text()).toBe(true);
+  const code = (await codesFor(email, 'EMAIL_SIGNIN')).pop()!.oobCode;
+  const signedIn = (await (await post(`${idt}/accounts:signInWithEmailLink?key=fake-api-key`, { email, oobCode: code })).json()) as { idToken: string; localId: string };
+  // The account document an earlier app version wrote on first sign-in (SYNC-045), as the admin (rules skipped).
+  const now = new Date().toISOString();
+  const made = await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/users?documentId=${signedIn.localId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+    body: JSON.stringify({ fields: { schemaVersion: { integerValue: '1' }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now }, lastClientVersion: { stringValue: 'e2e' } } }),
+  });
+  expect(made.ok, await made.clone().text()).toBe(true);
+  const claimed = await post(`${FUNCTIONS}/claimUsername`, { data: { username: name } }, { Authorization: `Bearer ${signedIn.idToken}` });
+  expect(claimed.ok, await claimed.clone().text()).toBe(true);
 }
 
 const setPasswordDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Set a password' }) });
@@ -195,6 +224,9 @@ test('AC 125 / AC 122 / AC 123 an email-link account must set a password first, 
   await expect(linkPage.getByRole('heading', { name: 'Choose a username' })).toHaveCount(0);
   await linkPage.keyboard.press('Escape'); // SYNC-185: it cannot be closed
   await expect(setPw).toBeVisible();
+  await linkPage.goBack(); // H-1315: nor by Back
+  await linkPage.waitForTimeout(500);
+  await expect(setPw).toBeVisible();
   const field = setPw.getByLabel('New password', { exact: true });
   await field.fill('short');
   await expect(setPw.getByRole('button', { name: 'Save password' })).toHaveAttribute('aria-disabled', 'true');
@@ -204,6 +236,13 @@ test('AC 125 / AC 122 / AC 123 an email-link account must set a password first, 
   await expect(linkPage.getByText('Password saved.')).toBeVisible();
   await expect(linkPage.getByRole('dialog').getByRole('heading', { name: 'Choose a username' })).toBeVisible();
   await chooseUsername(linkPage, LINK_USER.name);
+
+  // AC 125 (last clause): a fresh browser signs in with the password saved in Set a password, to the same account.
+  const savedPage = await newPage(browser);
+  const d1 = await signInWithPassword(savedPage, LINK_USER.email, LINK_USER.first);
+  await expect(d1).toBeHidden();
+  await expect(savedPage.locator('.account-trigger').first()).toContainText(LINK_USER.name);
+  await expect(setPasswordDialog(savedPage)).toHaveCount(0);
 
   // 2. AC 123: Account Information → Set a new password sends a reset email to the signed-in address.
   await linkPage.locator('.account-trigger').first().click();
@@ -232,6 +271,7 @@ test('AC 125 / AC 122 / AC 123 an email-link account must set a password first, 
 });
 
 test('AC 126 Sign out from Set a password; a later link sign-in asks again, with no Choose a username after it; a password account is not asked', async ({ browser }) => {
+  await existingLinkAccount(OUT_USER.email, OUT_USER.name); // made before v0.37: a username, no password
   const page = await newPage(browser);
   await signInWithLink(page, OUT_USER.email);
   const setPw = setPasswordDialog(page);
@@ -249,6 +289,7 @@ test('AC 126 Sign out from Set a password; a later link sign-in asks again, with
   await expect(again.getByText('Password saved.')).toBeVisible();
   await again.waitForTimeout(3000);
   await expect(again.getByRole('heading', { name: 'Choose a username' })).toHaveCount(0); // the account already existed
+  await expect(again.locator('.account-trigger').first()).toContainText(OUT_USER.name);
 
   // A password account signing in by email link is not asked (SYNC-184 (a), lookup says it has one).
   const pwByLink = await newPage(browser);
@@ -274,4 +315,29 @@ test('SYNC-177 at 390 wide: the form fits, with full-width buttons and no sidewa
   const field = await dialog.getByRole('textbox', { name: 'Email address' }).boundingBox();
   expect(submit!.height).toBeGreaterThanOrEqual(40);
   expect(submit!.width).toBeGreaterThan(field!.width * 0.8); // full width under the fields
+  const link = await dialog.getByRole('button', { name: 'Email me a sign-in link' }).boundingBox();
+  expect(link!.width).toBeGreaterThan(field!.width * 0.8);
+  expect(submit!.y).toBeLessThan(link!.y); // phones: Sign in on top
+});
+
+test('SYNC-177 at 1440 (RJ 2026-12-13): Email me a sign-in link and Sign in share one row at opposite ends; the link press makes it the active way', async ({ browser }) => {
+  const page = await newPage(browser);
+  const dialog = await openSignIn(page);
+  const linkBtn = dialog.getByRole('button', { name: 'Email me a sign-in link' });
+  const submitBtn = dialog.locator('button.submit');
+  await expect.poll(async () => (await submitBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+  const field = (await dialog.locator('mat-form-field').first().boundingBox())!; // the outlined field's edges
+  const link = (await linkBtn.boundingBox())!;
+  const submit = (await submitBtn.boundingBox())!;
+  expect(Math.abs(link.y - submit.y)).toBeLessThan(2); // one row
+  expect(Math.abs(link.x - field.x)).toBeLessThan(2); // link at the left edge
+  expect(Math.abs(submit.x + submit.width - (field.x + field.width))).toBeLessThan(2); // Sign in at the right edge
+  await expect(submitBtn).toHaveClass(/mat-mdc-unelevated-button/);
+  await linkBtn.click();
+  await expect(dialog.getByLabel('Password', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
+  await expect(linkBtn).toHaveClass(/mat-mdc-unelevated-button/);
+  await expect(submitBtn).toHaveClass(/mat-mdc-outlined-button/);
+  await submitBtn.click();
+  await expect(dialog.getByLabel('Password', { exact: true })).toBeFocused();
 });

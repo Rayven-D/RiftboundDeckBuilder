@@ -81,6 +81,15 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     }
   });
 
+  it('SYNC-183 (e) (H-1311) the page carries Privacy Notice 0.10: the hashed password line and "Sign-in and password reset emails are sent from"', async () => {
+    const all = text(await render());
+    expect(all).toContain(
+      'your password, which Google keeps for us only in a scrambled (hashed) form that no one, including us, can read;',
+    );
+    expect(all).toContain('Sign-in and password reset emails are sent from');
+    expect(all).not.toContain('Sign-in emails are sent from');
+  });
+
   it('SYNC-101 / SYNC-103 / AC 66 the page states every checklist string the AC names', async () => {
     const el = await render();
     const all = text(el);

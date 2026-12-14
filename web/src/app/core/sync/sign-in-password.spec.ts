@@ -68,7 +68,7 @@ async function dialog(over: Partial<SignInDialogData> = {}, providers: readonly 
 describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
 
-  it('SYNC-177 / AC 119 the layout: intro, Email address, Password with Show password, Sign in, Forgot password?, or, Email me a sign-in link, Create account', async () => {
+  it('SYNC-177 / AC 119 the layout (RJ 2026-12-13): intro, Email address, Password with Show password, Email me a sign-in link and Sign in on one row (Sign in filled, on the right), Forgot password?, Create account', async () => {
     const { el, email, password } = await dialog();
     expect(text(el)).toContain(PASSWORD_TEXT.intro);
     expect(text(el.querySelector('h2'))).toBe('Sign in');
@@ -78,9 +78,13 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     expect(password().getAttribute('autocomplete')).toBe('current-password');
     expect(password().getAttribute('maxlength')).toBe('128');
     const labels = buttons(el).filter((b) => b !== 'Close' && b !== '');
-    expect(labels).toEqual(['Sign in', 'Forgot password?', 'Email me a sign-in link', 'Create account']);
+    expect(labels).toEqual(['Email me a sign-in link', 'Sign in', 'Forgot password?', 'Create account']);
+    const row = el.querySelector('.actions')!;
+    expect(buttons(row)).toEqual(['Email me a sign-in link', 'Sign in']);
+    expect(row.querySelector('.submit')!.classList).toContain('mat-mdc-unelevated-button');
+    expect(row.querySelector('.link-button')!.classList).toContain('mat-mdc-outlined-button');
     expect(el.querySelector('[aria-label="Show password"]')?.getAttribute('aria-pressed')).toBe('false');
-    expect(text(el.querySelector('.or'))).toBe('or');
+    expect(el.querySelector('.or')).toBeNull(); // no Google: no divider
     expect(text(el.querySelector('.switch'))).toBe('New here? Create account');
   });
 
@@ -237,12 +241,26 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     });
     await type(email(), 'pw@example.com');
     await type(password(), ['pw', 'ok'].join('-') + '1');
+    // RJ 2026-12-13: the first press makes the email link the active way: filled, password and Forgot password? hidden.
+    await click('Email me a sign-in link');
+    expect(links).toEqual([]);
+    expect(el.querySelector('input[name="password"]')).toBeNull();
+    expect(buttons(el)).not.toContain('Forgot password?');
+    expect(el.querySelector('.link-button')!.classList).toContain('mat-mdc-unelevated-button');
+    expect(el.querySelector('.submit')!.classList).toContain('mat-mdc-outlined-button');
+    // Sign in goes back to the password; the link button again, then a second press sends.
+    await click('Sign in');
+    expect(password()).not.toBeNull();
+    expect(links).toEqual([]);
+    await click('Email me a sign-in link');
     await click('Email me a sign-in link');
     expect(links).toEqual(['pw@example.com']);
     expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
     expect(el.querySelector('input[name="password"]')).toBeNull();
     await click('Use a different email');
     expect(email().value).toBe('pw@example.com');
+    expect(el.querySelector('input[name="password"]')).toBeNull(); // still the email link way
+    await click('Sign in');
     expect(password().value).toBe('');
   });
 
@@ -254,8 +272,9 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     });
     await type(email(), 'pw@example.com');
     await click('Email me a sign-in link');
+    await click('Email me a sign-in link');
     expect(text(el)).toContain(SEND_LINK_FAILED);
-    expect(el.querySelector('input[name="password"]')).not.toBeNull();
+    expect(email()).not.toBeNull();
   });
 
   it('SYNC-177 offline: Sign in, Forgot password? and Email me a sign-in link are all aria-disabled', async () => {
@@ -267,6 +286,18 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     }
   });
 
+  it('SYNC-186 (c), (f) Password is a real password input (current-password) and is cleared when the dialog closes; nothing is stored', async () => {
+    const { password, type } = await dialog();
+    expect(password().type).toBe('password');
+    expect(password().getAttribute('autocomplete')).toBe('current-password');
+    await type(password(), ['Secret', 'Pw', '123'].join('-'));
+    const typed = password();
+    const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+    expect(stored).not.toContain(['Secret', 'Pw', '123'].join('-'));
+    TestBed.resetTestingModule();
+    expect(typed.value).toBe('');
+  });
+
   it('SYNC-006 unchanged without the password provider: no password field', async () => {
     const { el } = await dialog({}, ['email-link']);
     expect(el.querySelector('input[name="password"]')).toBeNull();
@@ -276,7 +307,8 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
   it('SYNC-177 (e) Google follows the email link button when enabled', async () => {
     const { el } = await dialog({}, ['password', 'email-link', 'google']);
     const labels = buttons(el).filter((b) => b !== 'Close' && b !== '');
-    expect(labels).toEqual(['Sign in', 'Forgot password?', 'Email me a sign-in link', 'Continue with Google', 'Create account']);
+    expect(labels).toEqual(['Email me a sign-in link', 'Sign in', 'Forgot password?', 'Continue with Google', 'Create account']);
+    expect(text(el.querySelector('.or'))).toBe('or');
   });
 });
 
@@ -440,6 +472,18 @@ describe('Set a password, required (SPEC-010 v0.38 SYNC-185)', () => {
     expect(buttons(el)).toEqual(['Done']);
     await click('Done');
     expect(close).toHaveBeenCalledWith('link-sent');
+  });
+
+  it('SYNC-186 (c), (f) the new password is a real password input with autocomplete, and is cleared when the dialog closes', async () => {
+    const TestBedRef = TestBed;
+    const { input, type } = await setPw();
+    expect(input().type).toBe('password');
+    expect(input().getAttribute('autocomplete')).toBe('new-password');
+    await type(['Secret', 'Pw', '123'].join('-'));
+    const typed = input();
+    expect(typed.value).toBe(['Secret', 'Pw', '123'].join('-'));
+    TestBedRef.resetTestingModule(); // destroys the dialog, as a close does
+    expect(typed.value).toBe('');
   });
 
   it('SYNC-185 (e) Sign out closes with "sign-out"; offline Save password is aria-disabled', async () => {
