@@ -94,3 +94,12 @@ tags: [loop, validation]
 - The new `passwordCheck` numbering (a newer session stops a waiting check) has no unit test of its own; the new test covers the gate race only.
 - In `sync.service.ts` the new `passwordCheck` field sits between `ensurePassword`'s doc comment and the method (cosmetic).
 - `screenshots-tmp/` is still untracked in the worktree root.
+
+## Retry 5
+
+2026-12-13 · H-1317 (retry 4), H-1310, H-1311 (retry 5) on `loop/H-1310-password-sign-in` at ea5b9ee, against `origin/dev` · **PASS** · checks: H-1317 Accept column; V-009/V-011 docs checks on the changed notes; lessons L-001 (scripted grep of every `\['email-link'[^]]*\]` and `\['password'[^]]*\]` list in `brain/02-Specs`), L-011 (scripted quote diff); CRLF. Docs-only change since retry 4 (no code changed; retry 4's `ng test` 3592/3592, lint, build and the password e2e 18/18 stand).
+
+**Passed**
+- Every literal provider list in `brain/02-Specs` agrees with SYNC-176 (a) and SYNC-184: the default is `['password', 'email-link']` (SYNC-006, SYNC-176 (a), the data contract, AC 1); `['email-link']` appears only as the pre-v0.37 launch config (SYNC-006 (a), AC 1, AC 49); SYNC-006's Google line is `['password', 'email-link', 'google']` (since v0.37; `['email-link', 'google']` before); AC 1 and AC 49 mark `['email-link', 'google']` as "no password provider"; the deletion AC's Google config carries `'password'`.
+- RJ quote diff (case-sensitive, exact): all five 2026-12-13 phrases are present in [[Accounts and Sync]]; the lines ea5b9ee edits quote no RJ words and change only provider lists.
+- CRLF: Accounts and Sync, Handoff Board, Validator Lessons, Validator Ledger and this note have no LF-only lines.
