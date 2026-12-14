@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: TCGplayer card prices research (`claude/tcgplayer-price-research-baf8bc`)
+- RJ: "research integration with TCGPlayer on getting specific card prints prices". Wrote [[TCGplayer Card Prices 2026-12-14]]: TCGplayer API closed to new users (docs 2026-12-07); its API Terms bar prices obtained from third parties that pulled them from the API (TCGCSV, RiftHunt).
+- Mapping test against TCGCSV (category 89): 1,401 of 1,415 printings match by set code + collector number; the 14 misses are tokens. Ranked options: affiliate links only, JustTCG paid, Cardmarket, TCGCSV prices only with TCGplayer's written OK. Six open questions for RJ; ADR needed before any build. Research only, no code or spec.
+
 ## 2026-12-14: Merge origin/dev e64c0a5b (PR #242, Legend champion names) into `loop/ui-sweep-fixes-2026-12-13`
 - Spec versions dev took first, ours renumbered after them: SPEC-001 0.6.13 → 0.7.1, SPEC-003 0.32 → 0.33, SPEC-002 0.8.11 → 0.8.12, SPEC-020 0.2.13 → 0.2.14; changelog lines relabelled "built as X on the H-14xx branch, renumbered at the merge onto Y"; in-text refs, pins, Depends-on, Spec Index cells, Current State rows and the H-640 "Current pins" block moved. No requirement, AC or Open-question ID clashed.
 - Repaired on our side: Deck Import DECK-085 and AC 13 and Collection Import IMP-010 / CSV file rule had literal `\n` / `\r\n` turned into real line breaks by an earlier merge; restored. Spec Index SPEC-001 duplicate 0.6.13 clause removed (H-1484 (1)); dev's unescaped `string | null` in that cell escaped.
