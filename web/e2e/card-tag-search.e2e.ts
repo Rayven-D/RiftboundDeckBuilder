@@ -9,8 +9,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, buildSeed, seedStorage } from './fixtures';
 
-const AHRI = ['Ahri, Alluring', 'Ahri, Confident', 'Ahri, Inquisitive', 'Fox-Fire', 'Nine-Tailed Fox'];
-const KSANTE = ["K'Sante, Courageous", "K'Sante, Dauntless", 'Ntofo Strikes', 'Pride of Nazumah'];
+// H-1412: Legends show their friendlyName (`Ahri, Nine-Tailed Fox`).
+const AHRI = ['Ahri, Alluring', 'Ahri, Confident', 'Ahri, Inquisitive', 'Ahri, Nine-Tailed Fox', 'Fox-Fire'];
+const KSANTE = ["K'Sante, Courageous", "K'Sante, Dauntless", "K'Sante, Pride of Nazumah", 'Ntofo Strikes'];
 /** SEARCH-017 AC 21b (H-1020): the snapshot's `masteryi` cards (tag or championTag), 2026-12-09. */
 const MASTER_YI = [
   'Alpha Strike',
@@ -19,8 +20,8 @@ const MASTER_YI = [
   'Master Yi, Meditative',
   'Master Yi, Tempered',
   'Master Yi, Unstoppable',
-  'Wuju Bladesman',
-  'Wuju Master',
+  'Master Yi, Wuju Bladesman',
+  'Master Yi, Wuju Master',
 ];
 
 async function search(page: Page, text: string, count: number): Promise<string[]> {
@@ -50,7 +51,9 @@ test("SEARCH-016 AC 20a, 20b, 20d (H-1010) Wishlist Add cards on the real snapsh
   expect(await search(page, 'ahri', AHRI.length)).toEqual(AHRI);
   expect(await search(page, "K'Sante", KSANTE.length)).toEqual(KSANTE);
   expect(await search(page, 'KSANTE', KSANTE.length)).toEqual(KSANTE);
-  expect(await search(page, 'ahr', 3)).toEqual(AHRI.slice(0, 3)); // whole tag only: the Ahri units by name
+  // Whole tag only: the Ahri units by name, and (H-1412, CARD-038) the Legend by its friendlyName.
+  // The K'Sante list before it also has 4 rows, so poll until the new results are in.
+  await expect.poll(() => search(page, 'ahr', 4)).toEqual(AHRI.slice(0, 4));
   expect(errors).toEqual([]);
 });
 

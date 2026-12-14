@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { CardData } from '../../core/cards/card-data';
 import { computePlaces } from '../../core/copies/copies';
@@ -88,7 +89,8 @@ export class TradeCards {
 
   /** The card's name (the cardKey when the card data doesn't know it). */
   name(cardKey: string): string {
-    return this.catalog()?.cards[cardKey]?.name ?? cardKey;
+    const card = this.catalog()?.cards[cardKey];
+    return card ? displayName(card) : cardKey;
   }
 
   /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */

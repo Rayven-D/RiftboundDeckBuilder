@@ -1,6 +1,7 @@
 // CARD-033 / CARD-034 / CARD-039 (name lookup) and CARD-036 (set + collector-number lookup) over one snapshot.
 import { collectorKey } from './collector.ts';
 import { compareCodePoint } from './compare.ts';
+import { legendChampionNames, legendLongName } from './legend-names.ts';
 import { nameKey } from './name-key.ts';
 import { makePrintingComparator } from './printing-sort.ts';
 import type { CardLookup, CardSnapshot, PlayableCard, Printing } from './types.ts';
@@ -34,24 +35,16 @@ function dropArticle(key: string): string {
 }
 
 /**
- * CARD-039: `"<champion name>, <Legend name>"` for each Legend with a `championTag`, where the champion name is the
- * `riotName` shared by every champion unit with that tag (a Legend whose units don't share one name gets no alias).
- * Riot data only; never a `cardKey`.
+ * CARD-039: `"<champion name>, <Legend title>"` for each Legend that has a champion name (`legendChampionNames`, the
+ * same *N* ingestion puts in the Legend's `friendlyName`). Built from `riotName`, so it also works on an older
+ * snapshot; never a `cardKey`. The alias equals the Legend's `friendlyName`.
  */
 export function legendAliases(cards: readonly PlayableCard[]): { alias: string; cardKey: string }[] {
-  const unitNames = new Map<string, Set<string>>();
-  for (const c of cards) {
-    if (c.isChampionUnit !== true || c.championTag === null) continue;
-    const names = unitNames.get(c.championTag) ?? new Set<string>();
-    names.add(c.riotName);
-    unitNames.set(c.championTag, names);
-  }
+  const champions = legendChampionNames(cards);
   const out: { alias: string; cardKey: string }[] = [];
   for (const c of cards) {
-    if (c.category !== 'legend' || c.championTag === null) continue;
-    const names = unitNames.get(c.championTag);
-    if (names?.size !== 1) continue;
-    out.push({ alias: `${[...names][0] as string}, ${c.riotName}`, cardKey: c.cardKey });
+    const champion = champions.get(c.cardKey);
+    if (champion !== undefined) out.push({ alias: legendLongName(champion, c.riotName), cardKey: c.cardKey });
   }
   return out;
 }

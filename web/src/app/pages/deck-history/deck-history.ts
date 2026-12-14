@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, PendingTasks } from '@angular/core';
@@ -137,6 +138,15 @@ export class DeckHistory {
     };
   });
 
+  /** H-1415: version lists show the catalog's display name (a Legend's friendlyName). */
+  protected readonly nameOf = computed(() => {
+    const cat = this.loaded()?.catalog ?? null;
+    return (k: string): string | null => {
+      const card = cat?.cards[k];
+      return card ? displayName(card) : null;
+    };
+  });
+
   private loadSeq = 0;
   private destroyed = false;
 
@@ -235,6 +245,7 @@ export class DeckHistory {
       when: this.when(r),
       zones,
       imageOf: this.imageOf(),
+      nameOf: this.nameOf(),
       readOnlyReason: d.readOnly ? DETAIL_TEXT.readOnly : null,
     });
     void firstValueFrom(ref.afterClosed()).then((action) => {

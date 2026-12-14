@@ -14,6 +14,7 @@ export interface VersionDialogData {
   readonly when: string;
   readonly zones: HistoryZones;
   readonly imageOf: (cardKey: string) => string | null;
+  readonly nameOf?: (cardKey: string) => string | null;
   /** DECK-139 / OWN-119 (c): a read-only deck's Restore is `aria-disabled` with this reason. */
   readonly readOnlyReason: string | null;
 }
@@ -42,7 +43,7 @@ export interface VersionDialogData {
       <p class="sub fact-row"><span>{{ data.when }}@if (r.label || r.current) {<span class="visually-hidden sr-zero">, </span>}</span>@if (r.label) {<span>{{ r.label }}@if (r.current) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.current) {<app-meta-chip [text]="text.current" [lead]="false" />}</p>
     </div>
     <div class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
-      <app-version-cards [zones]="data.zones" [imageOf]="data.imageOf" />
+      <app-version-cards [zones]="data.zones" [imageOf]="data.imageOf" [nameOf]="data.nameOf ?? noName" />
     </div>
     <div class="tray">
       @if (!r.current) {
@@ -90,6 +91,7 @@ export class VersionDialog {
   private readonly ref = inject<MatDialogRef<VersionDialog, VersionAction>>(MatDialogRef);
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
   protected readonly text = HISTORY_TEXT;
+  protected readonly noName = (): string | null => null;
 
   constructor() {
     this.ref.disableClose = true;

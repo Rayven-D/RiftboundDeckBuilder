@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import type { DeckLock, NameLock, StoredDeckLocks, StoredFolders } from '../../shared/storage/records';
 import { computePlaces, deckListOrder } from '../copies';
 import type { PlacesView } from '../copies/types';
@@ -47,7 +48,7 @@ export function computeCopiesPool(input: CopiesPoolInput): SharedPool {
       const o = card ? cachedDeckOwnership(input.ownership, k) : null;
       byCard[k] = {
         cardKey: k,
-        cardName: card?.name ?? entry.name,
+        cardName: card ? displayName(card) : entry.name,
         ownedForDecks: o?.ownedForDecks ?? 0,
         ownedExcluded: o?.ownedExcluded ?? 0,
         heldTotal: 0,

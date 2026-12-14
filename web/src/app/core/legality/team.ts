@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import { evaluateLegality, resolverFor, verdictOf } from './evaluate';
 import type {
   BanListFile,
@@ -45,7 +46,11 @@ export function evaluateTeam(request: TeamRequest, catalog: LegalityCatalog, ban
   const a = alone(request.deckA);
   const b = alone(request.deckB);
   const resolve = resolverFor(catalog);
-  const nameOf = (key: string, raw: string) => catalog.cards[key]?.name ?? raw;
+  // H-1415: team texts show the display name (`Kennen, Heart of the Tempest`).
+  const nameOf = (key: string, raw: string) => {
+    const card = catalog.cards[key];
+    return card ? displayName(card) : raw;
+  };
 
   // LEGAL-T02
   const legendReasons: string[] = [];

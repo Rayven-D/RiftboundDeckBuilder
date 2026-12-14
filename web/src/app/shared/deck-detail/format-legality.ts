@@ -8,6 +8,7 @@
 import { ZONE_ORDER, banStatus, verdictLabel, zoneEntries } from '../../core/decks';
 import type { CollectionCatalogView, DeckZone, UserDeck } from '../../core/decks';
 import { chipText } from '../../core/legality/chips';
+import { displayName } from '../../core/cards/display-names';
 import { nameKey } from '../../core/cards/name-key';
 import { evaluateLegality, legalityCatalog, resolverFor, supportedFormat, toDeckInput } from '../../core/legality/evaluate';
 import type { DeckRules, LegalityData, LegalityFormatId, LegalityResult, NotEvaluatedItem } from '../../core/legality/types';
@@ -93,10 +94,15 @@ export function formatLegality(
   // H-1119: ban entries match through the full SPEC-001 lookup, as LEGAL-016 does (LEGAL-019a).
   const resolve = resolverFor(legalityCatalog(catalog));
   const banKey = (n: string) => resolve(n) ?? nameKey(n);
+  // H-1415: the line shows the card's display name (a Legend's friendlyName), as the rule message does.
+  const shown = (c: { cardKey: string; name: string }) => {
+    const card = catalog.cards[c.cardKey];
+    return card ? displayName(card) : c.name;
+  };
   for (const c of zoneCards(deck)) {
     const b = banStatus(data.bans, c.cardKey, format, 'global', asOf, banKey);
-    if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(c.name, b.bannedSince), zone: ZONE_LABEL[c.zone], upcoming: false });
-    if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(c.name, b.effective), zone: ZONE_LABEL[c.zone], upcoming: true });
+    if (b.status === 'banned') banned.push({ text: BAN_LINE_TEXT.banned(shown(c), b.bannedSince), zone: ZONE_LABEL[c.zone], upcoming: false });
+    if (b.status === 'upcoming') banned.push({ text: BAN_LINE_TEXT.upcoming(shown(c), b.effective), zone: ZONE_LABEL[c.zone], upcoming: true });
   }
   return {
     format,

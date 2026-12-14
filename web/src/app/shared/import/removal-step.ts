@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import type { CopyMove, PlaceRef, PlacesInput, RemovalChoice, RemovalPlan } from '../../core/copies';
 import { choiceComplete, removalMoves, samePlace, suggestedChoice } from '../../core/copies';
 import { CARD_INBOX } from '../collection/places-view';
@@ -75,6 +76,10 @@ export function removalStep(input: PlacesInput, plan: RemovalPlan, continueLabel
   const decks = new Map(input.decks.map((d) => [d.id, d.name] as const));
   const placeName = (p: PlaceRef) =>
     p.kind === 'none' ? CARD_INBOX : p.kind === 'folder' ? (folders.get(p.folderId) ?? CARD_INBOX) : (decks.get(p.deckId) ?? '');
+  const nameOf = (k: string) => {
+    const c = input.catalog?.cards[k];
+    return c ? displayName(c) : k;
+  };
   return {
     plan,
     continueLabel,
@@ -82,8 +87,8 @@ export function removalStep(input: PlacesInput, plan: RemovalPlan, continueLabel
       cardKey: l.cardKey,
       copyKey: l.copyKey,
       toRemove: l.toRemove,
-      text: removalLineText(input.catalog?.cards[l.cardKey]?.name ?? l.cardKey, copyKeyLabel(input, l.copyKey), l.toRemove),
-      card: input.catalog?.cards[l.cardKey]?.name ?? l.cardKey,
+      text: removalLineText(nameOf(l.cardKey), copyKeyLabel(input, l.copyKey), l.toRemove),
+      card: nameOf(l.cardKey),
       printing: copyKeyLabel(input, l.copyKey),
       chip: removalChipText(l.toRemove),
       rows: l.options.map((o) => ({

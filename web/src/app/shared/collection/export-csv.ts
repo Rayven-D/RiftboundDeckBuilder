@@ -8,6 +8,7 @@
  * the exact-name guard (`nameKey("<name> <SET> <NUM>")` must not be another card), and the code must
  * name this printing first among printings sharing its set, collector key and suffix.
  */
+import { displayName } from '../../core/cards/display-names';
 import { nameKey } from '../../core/cards/name-key';
 import { deckOwnership } from '../../core/decks';
 import type { CardKey, DeckOwnershipInput, Printing } from '../../core/decks';
@@ -68,6 +69,17 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
   for (const list of byCode.values())
     list.sort((a, b) => rankOf(a.printingId) - rankOf(b.printingId));
 
+  /**
+   * The import finds this card by `name`: its `nameKey` is the cardKey, or (H-1412) it is the card's `friendlyName`,
+   * which the CARD-039 Legend step finds when no card has that key.
+   */
+  const resolvesTo = (name: string, cardKey: CardKey): boolean => {
+    const k = nameKey(name);
+    if (k === cardKey) return true;
+    const friendly = catalog.cards[cardKey]?.friendlyName;
+    return !!friendly && k === nameKey(friendly) && !catalog.cards[k];
+  };
+
   /** Rule 6 check of a printing row; `name` empty = code-only retry (IMP-066). */
   const printingRowOk = (
     cardKey: CardKey,
@@ -92,7 +104,7 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
     }
     const candidates = byCode.get(codeKey(p)) ?? [];
     if (name) {
-      if (nameKey(e.name) !== cardKey) return false;
+      if (!resolvesTo(e.name, cardKey)) return false;
       const whole = nameKey(cell);
       if (whole !== cardKey && catalog.cards[whole]) return false; // exact-name guard (IMP-067)
       return candidates.find((c) => c.cardKey === cardKey)?.printingId === p.printingId;
@@ -108,7 +120,7 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       r.entries.length === 1 &&
       e.quantity === qty &&
       e.printing === null &&
-      nameKey(e.name) === cardKey
+      resolvesTo(e.name, cardKey)
     );
   };
 
@@ -137,6 +149,8 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
     if (o.owned === 0) continue;
     cards++;
     copies += o.owned;
+    // H-1412: rows carry the shown name (a Legend's "<champion>, <name>"); the import finds it either way.
+    const shown = displayName(card);
     let nameOnly = 0;
     for (const e of o.entries) {
       const p = e.kind === 'printing' && e.printingId ? catalog.printings[e.printingId] : undefined;
@@ -148,7 +162,7 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       const code = canonicalCode(p);
       const qty = Math.min(e.count, MAX_ROW_QTY);
       let cell: string | null = null;
-      if (code && printingRowOk(cardKey, card.name, code, p, qty)) cell = `${card.name} ${code}`;
+      if (code && printingRowOk(cardKey, shown, code, p, qty)) cell = `${shown} ${code}`;
       else if (code && printingRowOk(cardKey, '', code, p, qty)) cell = code;
       if (cell === null) {
         nameOnly += e.count;
@@ -165,15 +179,15 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       });
     }
     if (nameOnly > 0) {
-      if (!nameRowOk(cardKey, card.name, Math.min(nameOnly, MAX_ROW_QTY)))
-        mayNotImport.push(card.name);
+      if (!nameRowOk(cardKey, shown, Math.min(nameOnly, MAX_ROW_QTY)))
+        mayNotImport.push(shown);
       // Rule 9: at the unassigned entry's position (COLL-012).
       rows.push({
         rank: rankOf(card.defaultPrintingId),
         tie: 1,
         cardKey,
         printingId: '',
-        cell: card.name,
+        cell: shown,
         qty: nameOnly,
       });
     }

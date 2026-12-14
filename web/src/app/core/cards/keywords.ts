@@ -79,6 +79,8 @@ export interface KeywordReportRow {
 export interface KeywordCard {
   readonly cardKey: string;
   readonly name: string;
+  /** H-1412: a Legend's "<champion>, <name>"; the shown name is `friendlyName || name` (`displayName`). */
+  readonly friendlyName?: string | null;
   readonly text?: string | null;
   readonly keywords?: readonly string[] | null;
   readonly printingIds?: readonly string[] | null;
@@ -399,7 +401,7 @@ function rankedEntryOf(g: ReminderGroup, objectPhrase?: string): { entry: Remind
     template: win.template,
     cardCount: win.cards.length,
     sourceCardKey: source.card.cardKey,
-    sourceName: source.card.name,
+    sourceName: source.card.friendlyName || source.card.name,
   };
   return { entry, win };
 }
@@ -574,7 +576,7 @@ export function cardKeywords(
     const label = g.values.length ? `${g.spelling} ${g.values.join(', ')}` : g.spelling;
     const base = { keywordId: g.keywordId, label, values: g.values };
     if (g.ownReminder !== null) {
-      rows.push({ ...base, reminder: g.ownReminder, tier: 1, sourceCardKey: card.cardKey, sourceName: card.name });
+      rows.push({ ...base, reminder: g.ownReminder, tier: 1, sourceCardKey: card.cardKey, sourceName: card.friendlyName || card.name });
       continue;
     }
     if (!tier2) continue;

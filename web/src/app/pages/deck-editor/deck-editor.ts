@@ -1,3 +1,4 @@
+import { type NamedCard, displayName } from '../../core/cards/display-names';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { FillNotices } from '../../shared/deck/fill-notices';
@@ -211,7 +212,10 @@ export class DeckEditor {
   protected readonly stored = computed(() => this.loaded()?.stored ?? null);
   protected readonly name = computed(() => {
     const s = this.stored();
-    return s ? s.name : newDeckName(this.draft().legend, this.typedName());
+    const legend = this.draft().legend;
+    // H-1412: a new deck is named after its Legend's shown name (`Evelynn, Agony's Embrace`).
+    const shown = legend ? { ...legend, name: displayName(this.cardOf(legend.cardKey) ?? legend) } : null;
+    return s ? s.name : newDeckName(shown, this.typedName());
   });
   protected readonly changed = computed(() => this.phase() === 'ready' && hasChanges(this.stored(), this.draft()));
   protected readonly total = computed(() => totalCopies(this.draft()));
@@ -261,7 +265,8 @@ export class DeckEditor {
       rows: zoneEntries(d, zone).map((entry) => {
         const card = cat?.cards[entry.cardKey] ?? null;
         return {
-          entry,
+          // H-1415: the row shows the card's display name (a Legend's friendlyName); the stored entry is unchanged.
+          entry: card ? { ...entry, name: displayName(card) } : entry,
           imageUrl: card ? (cat?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null) : null,
           moves: allowedZones(cat ? card : null).filter((z) => z !== zone),
         };
@@ -299,7 +304,7 @@ export class DeckEditor {
       const p = cat.printings[cat.cards[k].defaultPrintingId];
       return p ? `${p.setCode}\n${p.collectorNumber.padStart(6, '0')}` : '￿';
     };
-    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => a.card.name.localeCompare(b.card.name);
+    const byName = (a: { card: NamedCard }, b: { card: NamedCard }) => displayName(a.card).localeCompare(displayName(b.card));
     return this.searchSort() === 'set'
       ? items.sort((a, b) => setKey(a.id).localeCompare(setKey(b.id)) || byName(a, b))
       : items.sort(byName);
@@ -316,7 +321,7 @@ export class DeckEditor {
       const ban = bans ? banStatus(bans, card.cardKey, d.format, 'global', this.today) : null;
       return {
         cardKey: card.cardKey,
-        name: card.name,
+        name: displayName(card),
         imageUrl: l.catalog!.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null,
         landscape: card.category === 'battlefield',
         inDeck,
@@ -533,7 +538,7 @@ export class DeckEditor {
     if (!r.zone) return;
     this.draft.set(r.deck);
     this.flash(r.zone, cardKey);
-    if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card.name));
+    if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(displayName(card)));
   }
 
   protected inc(zone: DeckZone, cardKey: string): void {
@@ -555,7 +560,7 @@ export class DeckEditor {
     this.draft.set(r.deck);
     if (r.replacedLegend) {
       const e = entryOf(r.deck, 'legend', cardKey);
-      if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
+      if (e) this.announce(EDITOR_TEXT.nowLegend(displayName(this.cardOf(cardKey) ?? e)));
     }
   }
 
@@ -643,7 +648,10 @@ export class DeckEditor {
     openEditorCard(this.dialog, this.isPhone(), {
       cardKey,
       card,
-      name: () => card()?.name ?? zonesOf(this.draft(), cardKey).map((z) => entryOf(this.draft(), z, cardKey)!.name)[0] ?? cardKey,
+      name: () => {
+        const c = card();
+        return c ? displayName(c) : (zonesOf(this.draft(), cardKey).map((z) => entryOf(this.draft(), z, cardKey)!.name)[0] ?? cardKey);
+      },
       imageUrl: () => {
         const c = card();
         return c ? (this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.fullUrl ?? this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.thumbnailUrl ?? null) : null;
@@ -658,7 +666,10 @@ export class DeckEditor {
         const r = addToZone(this.draft(), card() ?? { cardKey, name: cardKey }, zone);
         this.draft.set(r.deck);
         this.flash(zone, cardKey);
-        if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card()?.name ?? cardKey));
+        if (r.replacedLegend) {
+          const c = card();
+          this.announce(EDITOR_TEXT.nowLegend(c ? displayName(c) : cardKey));
+        }
       },
     });
   }

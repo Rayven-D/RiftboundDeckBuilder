@@ -667,17 +667,24 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
         }
       });
 
-      it('LEGAL-016 / LEGAL-019a: the 2v2 ban entry Master Yi, Wuju Bladesman matches the resolved Legend; the message shows the canonical name (LEGAL-R07)', () => {
+      it('LEGAL-016 / LEGAL-019a: the 2v2 ban entry Master Yi, Wuju Bladesman matches the resolved Legend; the message shows the display name Master Yi, Wuju Bladesman (LEGAL-R07, H-1412)', () => {
         const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
-        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => [v.message, v.zone])).toEqual([['Master Yi, Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.', 'legend']]);
         expect(rule(run(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live), 'LEGAL-016').violations).toEqual([]);
+      });
+
+      it("LEGAL-T02 H-1415: on the live snapshot two decks with the Legend Heart of the Tempest are named Kennen, Heart of the Tempest", () => {
+        const r = evaluateTeam({ deckA: legendOnly('Heart of the Tempest'), deckB: legendOnly('Kennen, Heart of the Tempest'), asOf: '2026-11-28' }, live, BANS, FORMATS);
+        expect(r.teamRules[0].violations.map((v) => [v.ruleId, v.message, v.cardKey])).toEqual([
+          ['LEGAL-T02', "Both decks use Kennen, Heart of the Tempest as the Legend. Teammates can't share a Champion Legend.", 'heart of the tempest'],
+        ]);
       });
 
       it('LEGAL-016 / LEGAL-019a (H-1119): banStatus with the full lookup agrees with the rule check; Standard unchanged', () => {
         const resolve = resolverFor(live);
         const keyOf = (n: string) => resolve(n) ?? nameKey(n);
         const r = run2v2(legendOnly('Master Yi, Wuju Bladesman'), '2026-11-28', live);
-        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.']);
+        expect(rule(r, 'LEGAL-016').violations.map((v) => v.message)).toEqual(['Master Yi, Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.']);
         expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28', keyOf)).toMatchObject({ status: 'banned' });
         expect(banStatus(BANS, 'wuju bladesman', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' }); // exact-name default misses it
         expect(banStatus(BANS, 'wuju bladesman', 'standard', 'global', '2026-11-28', keyOf)).toEqual({ status: 'not-banned' });
