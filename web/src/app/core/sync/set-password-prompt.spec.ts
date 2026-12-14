@@ -37,10 +37,10 @@ class HeldGate extends SignInGate {
 const heading = () =>
   Array.from(document.querySelectorAll('.cdk-overlay-container mat-dialog-container h2')).map((h) => h.textContent?.trim());
 
-async function start(auth: FakeAuth) {
+async function start(auth: FakeAuth, existing = true) {
   localStorage.clear();
   const db = new FakeFirestore();
-  db.docs.set('users/uA', { schemaVersion: 1, createdAt: 1, updatedAt: 1, syncedAt: 1, lastClientVersion: 'x', username: 'RJ' });
+  if (existing) db.docs.set('users/uA', { schemaVersion: 1, createdAt: 1, updatedAt: 1, syncedAt: 1, lastClientVersion: 'x', username: 'RJ' });
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -95,5 +95,22 @@ describe('Set a password after sign-in (SPEC-010 v0.38 SYNC-184, SYNC-185)', () 
     await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
     await new Promise((r) => setTimeout(r, 50));
     expect(heading()).not.toContain('Set a password');
+  });
+
+  it('H-1328 a new account that signs out from Set a password gets no Choose a username', async () => {
+    const auth = new FakeAuth();
+    auth.email = 'new@example.com';
+    auth.passwordSet = false;
+    const { sync, engine } = await start(auth, false);
+    await engine.signIn('email-link', 'new@example.com');
+    await vi.waitFor(() => expect(heading()).toContain('Set a password'));
+    const signOut = Array.from(document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container button')).find(
+      (b) => b.textContent?.trim() === 'Sign out',
+    )!;
+    signOut.click();
+    await vi.waitFor(() => expect(sync.status().kind).toBe('signed-out'));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(heading()).not.toContain('Set a password');
+    expect(heading().some((h) => /username/i.test(h ?? ''))).toBe(false);
   });
 });

@@ -103,3 +103,23 @@ tags: [loop, validation]
 - Every literal provider list in `brain/02-Specs` agrees with SYNC-176 (a) and SYNC-184: the default is `['password', 'email-link']` (SYNC-006, SYNC-176 (a), the data contract, AC 1); `['email-link']` appears only as the pre-v0.37 launch config (SYNC-006 (a), AC 1, AC 49); SYNC-006's Google line is `['password', 'email-link', 'google']` (since v0.37; `['email-link', 'google']` before); AC 1 and AC 49 mark `['email-link', 'google']` as "no password provider"; the deletion AC's Google config carries `'password'`.
 - RJ quote diff (case-sensitive, exact): all five 2026-12-13 phrases are present in [[Accounts and Sync]]; the lines ea5b9ee edits quote no RJ words and change only provider lists.
 - CRLF: Accounts and Sync, Handoff Board, Validator Lessons, Validator Ledger and this note have no LF-only lines.
+
+## Sweep fixes
+
+2026-12-13 · UI Sweep 2026-12-13 Sign-in fixes #1, #4, #5, #6, #7, #9 (f390ec2 on `loop/H-1310-password-sign-in`) · **FAIL** · checks: `sign-in-password.spec.ts` 28/28; `password-sign-in.emu.ts` 9/9 on the emulators (JDK 21); a throwaway validator e2e (deleted after) at 1440 and 390: DOM and Tab order, link-way hint, Set a password offline (L-028 close attempts), Account Information Password row; board rows; spec labels (L-011); pins (L-001); CRLF. Failures: H-1328 (new account: Sign out from Set a password opens Choose a username while signed out; pre-existing, not from f390ec2), H-1329 (SPEC-010 sweep sentences unversioned and missing from Open questions 33 (k) / 34).
+
+**Passed**
+- #5: at 390 the `.actions` DOM order is Sign in, Email me a sign-in link; Tab from Password goes Show password → Sign in → Email me a sign-in link → Forgot password?; Sign in sits above the link button (y 559 vs 607); the e2e "SYNC-177 at 390 wide" (submit above link) passes. At 1440 the order is link then Sign in, one row, Sign in on the right (x 826 vs 484), and Tab follows it. Enter in Password on the password way runs Sign in (error line, 0 `EMAIL_SIGNIN` codes) at both widths.
+- #4/#6: the hint is absent on the password way; on the link way a `role="status"` line reads exactly `PASSWORD_TEXT.linkHint` and sits under the Email address field (12 px below it at both widths); Enter in Email address then sends (sent state).
+- #1/#7 at 1440 and 390: going offline with Set a password open shows "You're offline." (`role="status"`), Sign out and Save password `aria-disabled="true"`; a forced click (and at 390 a tap) on Sign out, Enter and Space on the focused Sign out, a forced Save password click, Escape, a backdrop click, browser Back and (390) a drag down of the title leave the dialog open. Back online the line goes, Sign out is enabled and closes the dialog.
+- #9: Password row `margin-top` 24 px (24 px gap after the Username section) at 1440 and 390; the Set a new password label's left edge equals the Password heading and line (484/484 at 1440, 24/24 at 390).
+- Board: H-1325 to H-1327 have 10 cells each, IDs unique, highest H-1327, `next_id` was 1328; H-1322's raise to P2 and the sweep note are in place (the note sits in the Link column, cosmetic). [[Sign-in]] resolves to `07-Loop/UI Sweep/2026-12-13/Sign-in.md` (one file).
+- Spec labels: the three new sentences (SYNC-177 tab order, SYNC-177 (d) hint, SYNC-185 (e) offline) each say *default, proposed* and quote no RJ words. L-001: SPEC-010 version not bumped (0.38), so no pin moves.
+- CRLF: Accounts and Sync, Handoff Board and this note have no LF-only lines.
+
+**Failed**
+- H-1328 (`runtime`, pre-existing): emulators, a new account by email link (no username), Set a password open, press Sign out (online, no offline step) → expected: signed out, no dialog; actual: Set a password closes and **Choose a username** opens over the signed-out app with "Getting your account ready…" (5 of 5 at 390, 1 of 1 at 1440). Cause: `onAccountCreated` runs `passwordStep.then(() => promptUsername())` and `promptUsername` does not check that the user is still signed in (`web/src/app/core/sync/sync.service.ts`). The AC 126 e2e uses an account that already has a username, so it does not see this.
+- H-1329 (L-011, docs): the three sentences went into SPEC-010 without a version bump or a "What v0.38.x changes" line, and Open question 33 (k) / 34 do not name the new defaults (the link-way status line, Sign in first in the tab order on phones, Sign out and Save password disabled offline with "You're offline.").
+
+**Notes**
+- The 2026-12-13 ledger lines and lessons are left to `/validate`. `screenshots-tmp/` is still untracked in the worktree root.

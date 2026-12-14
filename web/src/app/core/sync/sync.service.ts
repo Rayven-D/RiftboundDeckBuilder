@@ -157,8 +157,9 @@ export class SyncService {
       notify: (m, kind) => this.notify(m, kind),
       leaveSignInLink: () => this.leaveSignInLink(),
       // SYNC-184 (e) (v0.38): the username prompts wait for the required Set a password dialog.
-      onAccountCreated: () => void this.passwordStep.then(() => this.promptUsername()),
-      onUsernameReleased: (old) => void this.passwordStep.then(() => this.promptUsername(old)), // SYNC-170 (g)
+      // H-1328: a Sign out from Set a password ends the session: then no username prompt follows.
+      onAccountCreated: () => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername() : undefined)),
+      onUsernameReleased: (old) => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername(old) : undefined)), // SYNC-170 (g)
       onSessionOpened: (how) => {
         if (how === 'password' || how === 'google') return; // SYNC-184 (b): it has a password (Google: not asked)
         this.passwordStep = this.ensurePassword();
@@ -414,6 +415,11 @@ export class SyncService {
    * then goes to the header account control. With `released` (SYNC-170 (g)): the "Choose a new username" prompt
    * for a name the migration released; Not now closes it for this session.
    */
+  /** H-1328: false once the user signed out (e.g. from the required Set a password dialog). */
+  private stillSignedIn(): boolean {
+    return this.gate.state() !== 'signed-out';
+  }
+
   async promptUsername(released?: string): Promise<void> {
     if (this.destroyed) return;
     const data: UsernameDialogData = {
