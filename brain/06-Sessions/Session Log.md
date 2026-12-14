@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: Scan heat investigation (research only, side session)
+- Did: mapped the Scan cards loop and measured it on desktop Chromium with fake cameras. Answer to RJ ("constant camera or the dual processing"): mostly the processing. Two Tesseract workers read back to back with no rest (on the phone about two cores pinned), even while a card is locked and still held. Second, the 4K camera (preview 6 times the cost of 1080p in the proxy). Third, a 60 Hz main-thread frame grab for the sharpness check that also runs while both workers are busy.
+- Changed notes: [[Scan Heat Investigation 2026-12-14]] (new). No code changed.
+- Open questions: which fixes RJ wants. Fixes 1, 2, 4 and 5 change SPEC-020 (SCAN-028, SCAN-030, SCAN-032, SCAN-100); fix 3 (pace the gate) does not.
+- Next: RJ picks fixes → spec-writer (SPEC-020) → builder; check on RJ's phone.
+
 ## 2026-12-14: Merge origin/dev e64c0a5b (PR #242, Legend champion names) into `loop/ui-sweep-fixes-2026-12-13`
 - Spec versions dev took first, ours renumbered after them: SPEC-001 0.6.13 → 0.7.1, SPEC-003 0.32 → 0.33, SPEC-002 0.8.11 → 0.8.12, SPEC-020 0.2.13 → 0.2.14; changelog lines relabelled "built as X on the H-14xx branch, renumbered at the merge onto Y"; in-text refs, pins, Depends-on, Spec Index cells, Current State rows and the H-640 "Current pins" block moved. No requirement, AC or Open-question ID clashed.
 - Repaired on our side: Deck Import DECK-085 and AC 13 and Collection Import IMP-010 / CSV file rule had literal `\n` / `\r\n` turned into real line breaks by an earlier merge; restored. Spec Index SPEC-001 duplicate 0.6.13 clause removed (H-1484 (1)); dev's unescaped `string | null` in that cell escaped.
