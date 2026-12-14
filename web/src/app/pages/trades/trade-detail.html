@@ -1,7 +1,10 @@
 <!-- SPEC-019 TRADE-018, 099, 112…115 (H-834). Layout: Brief H-830 §7.5, §7.7; strings: the spec. -->
 <header class="page-header">
-  <app-back-link to="/friends/trades" [label]="text.trades" />
+  @if (shown() !== null) {
+    <app-back-link to="/friends/trades" [label]="text.trades" />
+  }
   <div class="page-title-row">
+    <!-- T15 (H-1423): a trade that can't be read: the h1 is "Trade not found" (no "Trades" h1, no message). -->
     <h1 tabindex="-1">{{ heading() }}</h1>
   </div>
   @if (shown(); as t) {
@@ -32,11 +35,11 @@
     <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
   </app-empty-state>
 } @else if (shown() === undefined) {
-  <p class="loading" role="status">Loading the trade…</p>
+  <p class="loading" role="status">Loading…</p>
 } @else if (shown() === null) {
-  <app-empty-state [heading]="text.notFoundHeading" [message]="text.notFoundLine">
+  <div class="guard-actions">
     <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
-  </app-empty-state>
+  </div>
 } @else {
   @if (change(); as c) {
     <div class="live-alert" role="status">
@@ -99,8 +102,9 @@
   @if (awaitingMe() || proposerMe()) {
     <div class="trade-bar">
       <div class="bar-row">
-        <!-- H-912: the totals from the viewer's side; the status is in the meta line only. -->
-        @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index; let last = $last) {<span>{{ it }}@if (!last || s.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (s.chip) {<app-meta-chip [text]="s.chip" [lead]="false" />}</span>
+        <!-- H-912: the totals from the viewer's side; the status is in the meta line only. FRND-C13 (H-1423): no
+             Gift / One-sided chip here (the header's tag and sentence say it). -->
+        @let s = totals();<span class="totals fact-row">@for (it of s.items; track $index; let last = $last) {<span>{{ it }}@if (!last) {<span class="visually-hidden sr-zero">, </span>}</span>}</span>
         <span class="bar-actions">
           @if (awaitingMe()) {
             <button matButton="outlined" type="button" class="decline danger-text" [disabled]="blocked()" disabledInteractive (click)="decline()">
@@ -142,9 +146,6 @@
                 <summary>
                   <!-- TRADE-112 v0.1.19 (H-1212): the chip "Round n" first. -->
                   <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">{{ ', ' }}</span><span>{{ r.label }}</span></span>
-                  @if (r.oneSided) {
-                    <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
-                  }
                   <time [attr.datetime]="iso(r.at)">{{ date(r.at) }}</time>
                   <!-- H-906: the expand cue (summary is flex, so the native marker is gone). -->
                   <app-icon name="expand_more" class="chevron" />
@@ -158,9 +159,6 @@
               </details>
             } @else {
               <span class="chip-row"><app-meta-chip [text]="r.round" [lead]="false" /><span class="visually-hidden sr-comma">{{ ', ' }}</span><span>{{ r.label }}</span></span>
-              @if (r.oneSided) {
-                <span class="one-sided-tag"><app-icon name="redeem" />{{ text.oneSided }}</span>
-              }
               <time [attr.datetime]="iso(r.at)">{{ date(r.at) }}</time>
               @if (r.offer) {
                 <span class="muted">{{ text.offerNotKept }}</span>

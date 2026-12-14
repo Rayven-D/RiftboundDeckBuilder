@@ -120,7 +120,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     remote.emitFriends([]);
     await update(fixture);
     expect(el.querySelector('#requests-heading')).toBeNull();
-    expect(text(el.querySelector('.empty-line'))).toBe('No friends yet. Send a request with their exact username.');
+    expect(text(el.querySelector('.empty-line'))).toBe('No friends yet.');
   });
 
   it('FRND-005 (d) / FRND-021 friends sorted by name, each with a ⋮ "More for {name}"', async () => {
@@ -133,6 +133,48 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     const rows = Array.from(el.querySelectorAll('[data-list="friends"] li'));
     expect(rows.map((r) => text(r.querySelector('.name')))).toEqual(['Kai', 'Zoë']);
     expect(rows[0].querySelector('.more')?.getAttribute('aria-label')).toBe('More for Kai');
+  });
+
+  it('FRND-C2 (H-1423) with no requests the Friends h2 is dropped but the list section keeps the name "Friends"', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    expect(el.querySelector('#friends-heading')).toBeNull();
+    const section = el.querySelector('[data-list="friends"]')!.closest('section')!;
+    expect(section.getAttribute('aria-label')).toBe('Friends');
+    expect(section.getAttribute('aria-labelledby')).toBeNull();
+    remote.emitIncoming([{ uid: 'uC', name: 'Kai', createdAt: 1 }]);
+    await update(fixture);
+    expect(text(el.querySelector('#friends-heading'))).toBe('Friends');
+    expect(el.querySelector('[data-list="friends"]')!.closest('section')!.getAttribute('aria-labelledby')).toBe('friends-heading');
+  });
+
+  it('FRND-C1 (H-1423) the username line shows on the Friends tab only, not on Trades', async () => {
+    const { el } = await render({ tab: 'trades' });
+    expect(el.querySelector('.your-name')).toBeNull();
+    expect(el.querySelector('.copy')).toBeNull();
+  });
+
+  it('FRND-022 / H-1423 Friends finding 1: Remove friend, then Cancel puts focus back on the row\'s More button (restoreFocus), nothing removed', async () => {
+    const { fixture, el } = await render();
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    const more = el.querySelector<HTMLElement>('[data-list="friends"] > li[data-uid="uB"] [data-action="more"]')!;
+    expect(more).not.toBeNull();
+    const dialog = TestBed.inject(MatDialog);
+    let config: Record<string, unknown> | undefined;
+    vi.spyOn(dialog, 'open').mockImplementation(((_c: unknown, c: Record<string, unknown>) => {
+      config = c;
+      return { afterClosed: () => of(false) };
+    }) as never);
+    (document.activeElement as HTMLElement | null)?.blur();
+    const page = fixture.componentInstance as unknown as { remove(f: unknown, i: number): Promise<void> };
+    await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
+    expect(config?.['restoreFocus']).toBe(more);
+    expect(document.activeElement).toBe(more);
+    expect(remote.calls).toEqual([]);
   });
 
   it('FRND-013 Accept calls acceptFriendRequest with the sender uid', async () => {
@@ -155,7 +197,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     remote.reply = () => ({ ok: false, code: 'internal' });
     el.querySelector<HTMLButtonElement>('[data-action="decline"]')?.click();
     await update(fixture);
-    expect(text(el.querySelector('.row-error'))).toBe("Couldn't decline the request. Check your connection and try again.");
+    expect(text(el.querySelector('.row-error'))).toBe("Couldn't decline the request. Try again.");
   });
 
   it('FRND-022 / AC 8 Remove friend asks "Remove {name}?" with the spec text, then removes', async () => {
@@ -172,7 +214,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     await page.remove({ uid: 'uB', username: 'Zoë' }, 0);
     expect(data).toMatchObject({
       title: 'Remove Zoë?',
-      body: "You won't see each other's collections, decks or wishlists any more.",
+      body: "You'll stop seeing each other's collections, decks and wishlists.", // F5 (H-1423)
       confirm: 'Remove',
       danger: true,
     });

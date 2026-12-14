@@ -99,7 +99,7 @@ test.describe('desktop 1440, mouse', () => {
     await expect(first.locator('app-count-badge .badge')).toHaveText('×1');
     await expect(first).toHaveClass(/result--split/);
     await expect(add).toBeFocused();
-    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1 on your wishlist.`);
+    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1.`);
     const remove = first.getByRole('button', { name: `Remove 1 ${name} from wishlist`, exact: true });
     const [top, bottom] = [await add.boundingBox(), await remove.boundingBox()];
     expect(top!.y + top!.height).toBeLessThanOrEqual(bottom!.y + 0.5);
@@ -201,7 +201,7 @@ test.describe('phone 390, touch', () => {
       await expect(first.locator('app-count-badge .badge')).toHaveText('×1');
       await page.touchscreen.tap(box1.x + box1.width / 2, box1.y + box1.height / 2);
       await expect(first.locator('app-count-badge .badge')).toHaveText('×2');
-      await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 2 on your wishlist.`);
+      await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 2.`);
 
       // AC 27: names, and each half at least 44 px high (measured).
       const remove = first.locator('button.half--remove');
@@ -220,7 +220,7 @@ test.describe('phone 390, touch', () => {
         expect(w).toBe('3px');
       }
       await remove.tap();
-      await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1 on your wishlist.`);
+      await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1.`);
       await remove.tap();
       await expect(dlg.locator('.tap-status')).toHaveText(`${name} removed from your wishlist.`);
       await expect(first.locator('app-count-badge .badge')).toHaveCount(0);
@@ -268,7 +268,7 @@ test.describe('phone 390, touch', () => {
     await expect(badgeEl).toHaveText('×2');
     await page.touchscreen.tap(cx, badge.y + badge.height - 3);
     await expect(badgeEl).toHaveText('×1');
-    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1 on your wishlist.`);
+    await expect(dlg.locator('.tap-status')).toHaveText(`${name}: 1.`);
     expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
   });
 

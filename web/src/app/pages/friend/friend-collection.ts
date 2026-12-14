@@ -66,9 +66,9 @@ const samePlace = (a: PlaceSel, b: PlaceSel): boolean =>
   imports: [CollectionTile, EmptyState, PlaceRail],
   template: `
     @if (!catalog()) {
-      <p class="muted" role="status">Loading card data…</p>
+      <p class="muted" role="status">Loading…</p>
     } @else if (total() === 0) {
-      <app-empty-state [message]="text.emptyCollection(name())" />
+      <app-empty-state [message]="text.emptyCollection" />
     } @else {
       <div class="layout" [class.layout--rail]="wide()">
         @if (wide()) {
@@ -188,7 +188,7 @@ export class FriendCollection {
   /** Brief §5.2: "Ana has 375 copies of 50 cards" (the tiles shown). */
   protected readonly countLine = computed(() => {
     const ts = this.tiles();
-    return FRIEND_TEXT.countLine(this.name(), ts.reduce((s, t) => s + t.count, 0), new Set(ts.map((t) => t.cardKey)).size);
+    return FRIEND_TEXT.countLine(ts.reduce((s, t) => s + t.count, 0), new Set(ts.map((t) => t.cardKey)).size);
   });
   /** COLL-115 / FRND-054: the deck band in Master and In decks. */
   private readonly bands = computed((): ReadonlyMap<string, DeckBand | null> | null => {
@@ -231,7 +231,7 @@ export class FriendCollection {
       detail: (id) => {
         const m = this.model();
         const d = m ? cardDetail(m.view, id) : null;
-        return d ? { ...d, excludedLine: null, ownedHeading: d.ownedHeading ? FRIEND_TEXT.ownsAll(name, d.card.owned) : null } : null;
+        return d ? { ...d, excludedLine: null, ownedHeading: d.ownedHeading ? FRIEND_TEXT.ownsAll(d.card.owned) : null } : null;
       },
       neighbour: (id, step) => {
         const ts = this.tiles();
@@ -248,8 +248,8 @@ export class FriendCollection {
       friend: {
         uid,
         name,
-        askText: FRIEND_TEXT.ask(name),
-        whereHeading: FRIEND_TEXT.whereHeading(name),
+        askText: FRIEND_TEXT.ask,
+        whereHeading: FRIEND_TEXT.whereHeading,
         ownLine: (cardKey) => {
           const n = this.mine()?.cards[cardKey]?.quantity ?? 0;
           return n > 0 ? FRIEND_TEXT.youOwn(n) : FRIEND_TEXT.youDontOwn;
@@ -261,8 +261,8 @@ export class FriendCollection {
           const ck = copyKeyOf(id);
           const s = sendable(m.places, tile.cardKey, ck);
           if (s.owned === 0) return null;
-          if (s.count === 0) return { locked: FRIEND_TEXT.allLocked(name) };
-          return { query: askQuery(uid, tile.cardKey, ck), label: FRIEND_TEXT.askName(name, tile.name, tile.printingLabel) };
+          if (s.count === 0) return { locked: FRIEND_TEXT.allLocked };
+          return { query: askQuery(uid, tile.cardKey, ck), label: FRIEND_TEXT.askName(tile.name, tile.printingLabel) };
         },
       },
     };

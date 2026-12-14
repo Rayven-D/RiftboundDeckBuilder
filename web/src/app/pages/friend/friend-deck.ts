@@ -55,9 +55,9 @@ function addFailedText(err: unknown): string {
   template: `
     <app-back-link [to]="['/friends', uid(), 'decks']" [label]="text.decksBack(name())" />
     @if (!deck()) {
-      <app-empty-state [heading]="text.deckGone" [message]="text.deckGoneLine(name())" />
+      <app-empty-state [heading]="text.deckGone" />
     } @else if (!entry()) {
-      <p class="muted" role="status">Loading card data…</p>
+      <p class="muted" role="status">Loading…</p>
     } @else {
       @let d = deck()!;
       @let e = entry()!;

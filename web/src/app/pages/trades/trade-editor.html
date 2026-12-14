@@ -1,12 +1,28 @@
 <!-- SPEC-019 TRADE-010…017, 019, 115 (H-834). Layout: Brief H-830 §7.1…7.4, §7.6; strings: the spec. -->
+<!-- T1 / T2 (H-1423): no lede under the title. Friends finding 6, T7, T8 (H-1423): a guard state (no friend, a trade
+     that can't be countered or read, not friends) is its own block: its heading is the page's one h1 and only its
+     button follows (no "Trade with this player" title, no lede, no message). -->
+@if (guard(); as g) {
+  <header class="page-header guard">
+    <div class="page-title-row">
+      <h1 tabindex="-1">{{ g.heading }}</h1>
+    </div>
+  </header>
+  <div class="guard-actions">
+    @if (g.kind === 'view') {
+      <a class="button button--outlined" [routerLink]="['/friends', 'trades', tradeId()]">{{ text.view }}</a>
+    } @else if (g.kind === 'trades') {
+      <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
+    } @else {
+      <a class="button button--outlined" routerLink="/friends">{{ friendsText.title }}</a>
+    }
+  </div>
+} @else {
 <header class="page-header">
   <app-back-link to="/friends/trades" [label]="text.trades" />
   <div class="page-title-row">
     <h1 tabindex="-1">{{ heading() }}</h1>
   </div>
-  @if (gate.open() && hasUsername()) {
-    <p class="page-lede">{{ lede() }}</p>
-  }
 </header>
 
 @if (!gate.open()) {
@@ -15,24 +31,8 @@
   <app-empty-state [message]="friendsText.noUsername">
     <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
   </app-empty-state>
-} @else if (mode() === 'new' && !friendUid()) {
-  <app-empty-state heading="Pick a friend to trade with" message="Open a friend in your list and press Trade.">
-    <a class="button button--outlined" routerLink="/friends">{{ friendsText.title }}</a>
-  </app-empty-state>
 } @else if (mode() === 'counter' && trade() === undefined) {
-  <p class="loading" role="status">Loading the trade…</p>
-} @else if (mode() === 'counter' && trade() === null) {
-  <app-empty-state [heading]="text.notFoundHeading" [message]="text.notFoundLine">
-    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
-  </app-empty-state>
-} @else if (mode() === 'counter' && !counterable() && !change()) {
-  <app-empty-state heading="This trade can't be countered" message="Only the person it's waiting for can counter it, while it's open.">
-    <a class="button button--outlined" [routerLink]="['/friends', 'trades', tradeId()]">{{ text.view }}</a>
-  </app-empty-state>
-} @else if (friendState().error === 'not-friends') {
-  <app-empty-state [heading]="'You\'re no longer friends with ' + name() + '.'" message="You can only trade with friends.">
-    <a class="button button--outlined" routerLink="/friends">{{ friendsText.title }}</a>
-  </app-empty-state>
+  <p class="loading" role="status">Loading…</p>
 } @else {
   @if (change(); as c) {
     <!-- TRADE-115: what changed under the screen; the actions are aria-disabled until the user acts. -->
@@ -58,15 +58,13 @@
         [checked]="draft().giveNothing"
         [disabled]="nothingDisabled('give') || blocked()"
         disabledInteractive
-        [aria-describedby]="nothingDisabled('give') ? 'give-box-why' : ''"
         (change)="toggle('give')"
         >{{ text.iSendNothing }}</mat-checkbox
       >
-      @if (nothingDisabled('give')) {
-        <p id="give-box-why" class="help">{{ text.oneBoxOnly }}</p>
-      }
+      <!-- T5 (H-1423): no "A trade needs cards on at least one side." under a disabled box (Review says what's missing).
+           FRND-C9: a ticked box shows the "Nothing" box, as the trade page does. -->
       @if (draft().giveNothing) {
-        <p class="nothing-line"><app-icon name="redeem" />{{ text.youSendNothing }}</p>
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
         <button
           matButton="outlined"
@@ -80,7 +78,7 @@
         </button>
         <ng-container *ngTemplateOutlet="lineList; context: { side: 'give', lines: giveLines() }" />
         @if (!giveLines().length) {
-          <p class="empty-col">{{ text.noLinesMine }}</p>
+          <p class="empty-col">{{ text.noLines }}</p>
         }
       }
     </section>
@@ -106,15 +104,11 @@
         [checked]="draft().getNothing"
         [disabled]="nothingDisabled('get') || blocked()"
         disabledInteractive
-        [aria-describedby]="nothingDisabled('get') ? 'get-box-why' : ''"
         (change)="toggle('get')"
         >{{ text.theySendNothing(name()) }}</mat-checkbox
       >
-      @if (nothingDisabled('get')) {
-        <p id="get-box-why" class="help">{{ text.oneBoxOnly }}</p>
-      }
       @if (draft().getNothing) {
-        <p class="nothing-line"><app-icon name="redeem" />{{ text.theySendNothingLine(name()) }}</p>
+        <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
         <button
           matButton="outlined"
@@ -128,7 +122,7 @@
         </button>
         <ng-container *ngTemplateOutlet="lineList; context: { side: 'get', lines: getLines() }" />
         @if (!getLines().length) {
-          <p class="empty-col">{{ text.noLinesTheirs(name()) }}</p>
+          <p class="empty-col">{{ text.noLines }}</p>
         }
       }
     </section>
@@ -152,6 +146,7 @@
     </div>
   </div>
 }
+}
 
 <ng-template #lineList let-side="side" let-lines="lines">
   @if (lines.length) {
@@ -166,16 +161,13 @@
               }</span
             >
             <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip. -->
-            <span class="meta fact-row"><span>{{ l.printing }}<span class="visually-hidden sr-zero">, </span></span><span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
+            <span class="meta fact-row"><span>{{ l.printing }}@if (l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.countText.text) {<span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
             @if (l.note; as note) {
               <span class="note" [class.warn]="note.warning">
                 @if (note.warning) {
                   <app-icon name="warning" />
                 }{{ note.text }}</span
               >
-            }
-            @if (atMax(l)) {
-              <span class="help" [id]="side + '-max-' + i">{{ side === 'give' ? text.maxMine : text.maxTheirs(name()) }}</span>
             }
           </span>
           <span class="stepper">
@@ -196,7 +188,6 @@
               class="more"
               [attr.aria-label]="text.more(l.name)"
               [disabled]="atMax(l) || blocked()" disabledInteractive
-              [attr.aria-describedby]="atMax(l) ? side + '-max-' + i : null"
               (click)="step(side, l, 1)"
             >
               <app-icon name="add" />

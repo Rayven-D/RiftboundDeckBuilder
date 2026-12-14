@@ -7,6 +7,8 @@ brief: "[[Brief H-830 Friends and Trades]]"
 ---
 # Friend pages build (H-860)
 
+> (updated H-1423, 2026-12-13; RJ, chat: "Bugs + all copy as proposed") Strings in this build record that the UI sweep replaced: the friend header is the "Read-only" chip and Refresh (no "Friend" line, no "As of {time}"); a stranger or removed friend sees "You're not friends with {name}." ("You're not friends." with no name; breadcrumb "Not a friend") instead of "You're no longer friends with this player."; a friend's wishlist reads "Wants {n}", "Empty." and "Offer {card}"; "Added to your decks. 42 copies moved in." on a friend's deck. Contract: [[Friends and Visibility]] 0.2.7.
+
 Built from SPEC-018 FRND-050…070, SPEC-006 DECK-148 and the H-830 brief §5. Needs RJ's review (`needs-RJ`). Contract: [[API Contracts]] "Friend view".
 
 ## What is where

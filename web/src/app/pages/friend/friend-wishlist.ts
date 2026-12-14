@@ -126,9 +126,9 @@ export class FriendWishDialog {
   imports: [WishlistTile, EmptyState, RouterLink, Icon, MetaChip],
   template: `
     @if (view().wishlist.length === 0) {
-      <app-empty-state [message]="text.emptyWishlist(name())" />
+      <app-empty-state [message]="text.emptyWishlist" />
     } @else if (!rows()) {
-      <p class="muted" role="status">Loading card data…</p>
+      <p class="muted" role="status">Loading…</p>
     } @else {
       <p class="count-line" role="status"><span class="chip-row">{{ countLine().text }}<app-meta-chip [text]="countLine().chip" /></span></p>
       <ul class="wish-grid">
@@ -218,7 +218,6 @@ export class FriendWishlist {
     const collection = this.mine().collection;
     const places = this.minePlaces();
     const uid = this.uid();
-    const friend = this.name();
     return wv.entries.map((v) => {
       const e = v.entry;
       const name = entryName(v);
@@ -231,8 +230,8 @@ export class FriendWishlist {
         owned: ownedByYouText(owned),
         offer: count >= 1 && s.first ? offerQuery(uid, e.cardKey, s.first, count) : null,
         allLocked: owned >= 1 && s.count === 0,
-        offerLabel: FRIEND_TEXT.offer(name, friend),
-        wants: FRIEND_TEXT.wants(friend, e.want),
+        offerLabel: FRIEND_TEXT.offer(name),
+        wants: FRIEND_TEXT.wants(e.want),
       };
     });
   });

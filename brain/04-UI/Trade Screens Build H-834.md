@@ -7,6 +7,8 @@ brief: "[[Brief H-830 Friends and Trades]]"
 ---
 # Trade screens build (H-834)
 
+> (updated H-1423, 2026-12-13; RJ, chat: "Bugs + all copy as proposed") Strings in this build record that the UI sweep replaced: "`<a>` of `<o>` can be sent" and "`<friend>` can send `<v>`" are now "`<a>` available" and "Can send `<v>`" (a locked tile: overlay "Locked" and the chip); the trade bar and list rows read "You give n · You get n" in that order; a list row has one chip ("Gift" or "One-sided"); the Review footer is "Nothing changes until `<friend>` accepts."; "Trade done." is "Done."; "Taken from: Card Inbox 3" is "From Card Inbox (3)"; the sign-in trades banner is hidden on every `/friends/*` route. Contract: [[Trades]] 0.1.20.
+
 Built from SPEC-019 0.1.5 (TRADE-004…019, 030…037, 064, 065, 099, 101, 102, 110…115, 150) and the H-830 brief §7, on top of the H-880 back end (`TradesService`, the callables, `viewerSides`, `swappedRevision`, `tradeErrorText`). Needs RJ's review (`needs-RJ`). Contract: [[API Contracts]] "Trade screens". The two-user e2e: [[Browser Tests]] "On the emulators".
 
 ## What is where

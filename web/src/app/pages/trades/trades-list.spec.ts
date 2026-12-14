@@ -86,32 +86,33 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(Array.from(friend.querySelectorAll('.actions a, .actions button')).map(txt)).toEqual(['View', 'Cancel trade']);
   });
 
-  it('TRADE-111 / AC 14 a row: the friend, "New trade" or "Counter-offer", a relative time, and "You get b" and "You give a"', async () => {
+  it('TRADE-111 / AC 14 / finding 9 a row: the friend, "New trade" or "Counter-offer", a relative time, and "You give a" then "You get b" (the editor\'s order)', async () => {
     const { el } = await render({ open: [fromBea(), counterToBea()] });
     const you = rows(el, 'trades-you')[0];
     expect(txt(you.querySelector('.name'))).toBe('Bea, New trade, 5 min ago,');
-    expect(txt(you.querySelector('.summary'))).toBe('You get 1, You give 2');
+    expect(txt(you.querySelector('.summary'))).toBe('You give 2, You get 1');
     // H-1222: no hidden separator is a direct child of .name (it would be a flex item and push the time off the right edge).
     expect(you.querySelectorAll('.name > .sr-zero').length).toBe(0);
     expect(you.querySelector('time')!.getAttribute('datetime')).toBe(new Date(fromBea().updatedAt).toISOString());
     expect(txt(rows(el, 'trades-friends')[0].querySelector('.name'))).toBe('Bea, Counter-offer, 2 min ago,');
   });
 
-  it('TRADE-014a / TRADE-111 a one-sided row: "You give 1", "You get 0", the "Gift" chip and the One-sided tag', async () => {
+  it('TRADE-014a / TRADE-111 / FRND-C14 / finding 7 a one-sided row: "You give 1", "You get 0" and one chip, "Gift" (no second One-sided tag; the link name says it once)', async () => {
     const { el } = await render({ open: [giftToCy()] });
     const r = rows(el, 'trades-friends')[0];
-    expect(txt(r.querySelector('.summary'))).toBe('You give 1, You get 0, GiftOne-sided');
-    expect(r.querySelector('.one-sided-tag app-icon')).not.toBeNull();
+    expect(txt(r.querySelector('.summary'))).toBe('You give 1, You get 0, Gift');
+    expect(r.querySelector('.one-sided-tag')).toBeNull();
+    expect(r.querySelectorAll('app-meta-chip').length).toBe(2); // the round chip and the one kind chip
   });
 
-  it('TRADE-111 / AC 14 History: closed trades newest first with their status ("Accepted", "Declined by Bea", "You cancelled"); 20 at a time with "Show older trades"', async () => {
+  it('TRADE-111 / AC 14 History: closed trades newest first with their status ("Accepted", "Declined", "You cancelled"); 20 at a time with "Show older trades"', async () => {
     const page1 = [
       closed('h3', 'accepted', NOW - 60_000),
       closed('h2', 'declined', NOW - 120_000, { history: [{ revision: 1, by: 'uB', action: 'declined', at: NOW - 120_000 }] }),
     ];
     const page2 = [closed('h1', 'cancelled', NOW - 86_400_000 * 3, { cancelReason: 'byProposer', history: [{ revision: 1, by: 'uA', action: 'cancelled', at: 0 }] })];
     const { el, trades, settle } = await render({ history: [{ rows: page1, more: true }, { rows: page2, more: false }] });
-    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined by Bea']);
+    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined']);
     // The status element reads exactly its status; the hidden ", " sits before it, so the row still reads "<name>, Accepted" (H-1219).
     const first = rows(el, 'trades-history')[0];
     expect(first.querySelector('.closed-status')!.textContent).toBe('Accepted');
@@ -122,7 +123,7 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     await settle();
     expect(trades.historyCalls).toHaveLength(2);
     expect(trades.historyCalls[1]).not.toBeNull(); // the cursor of page 1
-    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined by Bea', 'You cancelled']);
+    expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined', 'You cancelled']);
     expect(el.querySelector('.show-older')).toBeNull();
   });
 
@@ -139,11 +140,11 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(trades.historyCalls).toEqual([null, null]);
   });
 
-  it('TRADE-111 an empty tab: "No trades yet" / "Start one from a friend in your list, or from a card on their wishlist."', async () => {
+  it('TRADE-111 / T9 an empty tab: the heading "No trades yet" only', async () => {
     const { el } = await render();
     const empty = el.querySelector('app-empty-state')!;
     expect(txt(empty.querySelector('h2, h3, .heading'))).toBe('No trades yet');
-    expect(txt(empty)).toContain('Start one from a friend in your list, or from a card on their wishlist.');
+    expect(txt(empty)).toBe('No trades yet');
     expect(el.querySelector('section.friends-section')).toBeNull();
   });
 
@@ -191,6 +192,32 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     await settle();
     expect(trades.calls).toEqual([{ name: 'cancel', input: { tradeId: 't-cy', expectedRevision: 1 } }]);
     expect(notices).toEqual(['Trade cancelled.']);
+  });
+
+  it('TRADE-065 / H-1423 Trades finding 2: after Cancel trade removes a row, focus goes to the "Waiting for friends" heading (never the page body)', async () => {
+    const { el, settle, trades } = await render({ open: [giftToCy(), counterToBea()] });
+    const cy = rows(el, 'trades-friends').find((r) => txt(r.querySelector('.name')).startsWith('Cy'))!;
+    (cy.querySelector('.cancel-trade') as HTMLElement).click();
+    await settle();
+    (overlay()!.querySelector('app-confirm-dialog .confirm') as HTMLElement).click();
+    await settle();
+    trades.emitOpen([counterToBea()]); // the watch drops the cancelled trade
+    await settle();
+    expect(rows(el, 'trades-friends')).toHaveLength(1);
+    expect(document.activeElement).toBe(el.querySelector('#trades-friends-heading'));
+  });
+
+  it('TRADE-065 / H-1423 Trades finding 2: cancelling the last "Waiting for friends" row moves focus to the next group heading', async () => {
+    const { el, settle, trades } = await render({ open: [giftToCy(), fromBea()] });
+    (rows(el, 'trades-friends')[0].querySelector('.cancel-trade') as HTMLElement).click();
+    await settle();
+    (overlay()!.querySelector('app-confirm-dialog .confirm') as HTMLElement).click();
+    await settle();
+    trades.emitOpen([fromBea()]);
+    await settle();
+    expect(el.querySelector('#trades-friends-heading')).toBeNull();
+    const id = (document.activeElement as HTMLElement | null)?.id ?? '';
+    expect(['trades-history-heading', 'trades-you-heading']).toContain(id);
   });
 
   it('TRADE-065 Keep trade sends nothing', async () => {

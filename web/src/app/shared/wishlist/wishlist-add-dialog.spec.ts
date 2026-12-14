@@ -173,7 +173,7 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     expect(addOf(ION.name)).toBe(add);
     expect(document.activeElement).toBe(add);
     expect(text(removeOf(ION.name))).toBe('Remove 1');
-    expect(status()).toBe(`${ION.name}: 1 on your wishlist.`);
+    expect(status()).toBe(`${ION.name}: 1.`);
 
     const remove = removeOf(ION.name)!;
     remove.focus();
@@ -216,12 +216,12 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     const add = addOf(ION.name);
     expect(add.getAttribute('aria-disabled')).toBe('true');
     const help = container().querySelector(`#${add.getAttribute('aria-describedby')}`);
-    expect(text(help)).toBe('You can want up to 99 copies.');
+    expect(text(help)).toBe('Max 99.');
     expect(help!.closest('li')).toBe(resultOf(ION.name));
     add.click();
     await settle(300);
     expect(page.w.entries[0].want).toBe(99);
-    expect(status()).toBe('You can want up to 99 copies.');
+    expect(status()).toBe('Max 99.');
     expect(removeOf(ION.name)!.getAttribute('aria-disabled')).toBeNull();
     removeOf(ION.name)!.click();
     await settle(300);
@@ -244,11 +244,11 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     const { page, data } = fakePage({ ...emptyWishlist(NOW), entries });
     await open(data);
     expect(addOf(RUSH.name).getAttribute('aria-disabled')).toBe('true');
-    expect(text(container().querySelector(`#${addOf(RUSH.name).getAttribute('aria-describedby')}`))).toBe('Your wishlist is full (2,000 cards).');
+    expect(text(container().querySelector(`#${addOf(RUSH.name).getAttribute('aria-describedby')}`))).toBe('Wishlist full (2,000).');
     addOf(RUSH.name).click();
     await settle(300);
     expect(wantedCopies(page.w, RUSH.cardKey)).toBe(0);
-    expect(status()).toBe('Your wishlist is full (2,000 cards).');
+    expect(status()).toBe('Wishlist full (2,000).');
     expect(addOf(ION.name).getAttribute('aria-disabled')).toBeNull();
     addOf(ION.name).click();
     await settle(300);
@@ -269,10 +269,10 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     // Cleared first, so the next equal message is a change the screen reader hears.
     expect(status()).toBe('');
     await settle(300);
-    expect(status()).toBe(`${ION.name}: 2 on your wishlist.`);
+    expect(status()).toBe(`${ION.name}: 2.`);
     removeOf(ION.name)!.click();
     await settle(300);
-    expect(status()).toBe(`${ION.name}: 1 on your wishlist.`);
+    expect(status()).toBe(`${ION.name}: 1.`);
     removeOf(ION.name)!.click();
     await settle(300);
     expect(status()).toBe(`${ION.name} removed from your wishlist.`);
@@ -287,7 +287,7 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     await settle(50);
     expect(status()).toBe('');
     await settle(300);
-    expect(status()).toBe(`${ION.name}: 2 on your wishlist.`);
+    expect(status()).toBe(`${ION.name}: 2.`);
   });
 
   it('Note H-977 §6: an unreadable wishlist disables both halves and shows one line at the top, not per card', async () => {
@@ -297,7 +297,7 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     await open(data);
     addOf(RUSH.name).click();
     await settle(300);
-    const line = "Your wishlist couldn't be read, so cards can't be added right now.";
+    const line = "Wishlist unreadable.";
     expect(text(container().querySelector('.unreadable'))).toBe(line);
     expect(addOf(ION.name).getAttribute('aria-disabled')).toBe('true');
     expect(removeOf(ION.name)!.getAttribute('aria-disabled')).toBe('true');
@@ -350,13 +350,13 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     for (let i = 0; i < 99; i++) w = addCard(w, { cardKey: ION.cardKey, defaultPrintingId: ION.defaultPrintingId }, NOW).wishlist;
     await open(fakePage(w).data);
     const help = resultOf(ION.name).querySelector('.help')!;
-    expect(text(help)).toBe('You can want up to 99 copies.');
+    expect(text(help)).toBe('Max 99.');
     expect(help.parentElement!.classList).toContain('face');
     expect(addOf(ION.name).getAttribute('aria-describedby')).toBe(help.id);
   });
 
   it('WISH-027: wishAddStatus strings', () => {
-    expect(wishAddStatus('Ion Arc', 2)).toBe('Ion Arc: 2 on your wishlist.');
+    expect(wishAddStatus('Ion Arc', 2)).toBe('Ion Arc: 2.');
     expect(wishAddStatus('Ion Arc', 0)).toBe('Ion Arc removed from your wishlist.');
   });
 

@@ -102,7 +102,7 @@ describe('FriendsService (SPEC-018, H-832)', () => {
     expect(notices).toEqual(['Request sent to Zoë.']);
     remote.reply = () => ({ ok: true, name: 'Kai', friendsNow: true });
     await service.send('kai');
-    expect(notices[1]).toBe("Kai had already sent you a request. You're now friends.");
+    expect(notices[1]).toBe("Kai already asked: you're friends.");
   });
 
   it('FRND-010 a refusal is returned to the dialog and shows no notice', async () => {

@@ -98,8 +98,8 @@ Want 2 · OGN-012a Showcase   --font-size-xs, muted; printing label only for a S
 | Signed out | the sign-in panel (§2.3) |
 | Loading card data | the shared Collection loading skeleton tiles (same grid) |
 | Card data not loaded | Collection's card-data-unavailable state (COLL-090); Add cards `aria-disabled` with the COLL-090 reason |
-| Empty (no entries) | deck mark (existing empty-state illustration), `h2` "Your wishlist is empty", "Add cards you're looking for, or add a deck's missing cards from the deck page.", a filled **Add cards** button. No count line, no search bar, no sidebar |
-| Filters match nothing | "No wishlist cards match these filters." with **Clear all** (keeps the typed text) |
+| Empty (no entries) | deck mark (existing empty-state illustration), `h2` "Your wishlist is empty", "Add cards or a deck's missing cards." (updated H-1423, 2026-12-13; was "Add cards you're looking for, or add a deck's missing cards from the deck page."), a filled **Add cards** button. No count line, no search bar, no sidebar |
+| Filters match nothing | "No matches." with **Clear all** (keeps the typed text); the count line is hidden at 0 (updated H-1423, 2026-12-13; was "No wishlist cards match these filters.") |
 | Unreadable record | banner "Your wishlist couldn't be read." (warning style used by the other record banners), no tiles; Add cards disabled |
 | Ban data not loaded | tile name has no "banned"; details read "Ban status unknown"; the Ban status filter group is hidden |
 | A deck in "Needed for" was deleted | its chip text drops; the entry keeps its count |
@@ -108,7 +108,7 @@ Want 2 · OGN-012a Showcase   --font-size-xs, muted; printing label only for a S
 ### 3.5 Add cards (WISH-021, WISH-022)
 - Opens the shared search in **add mode** over the whole catalog ([[Brief H-706 Search and Deck Editor]] A6): a **dialog** on desktop and tablet, a **full-height bottom sheet** (H-698 chrome: handle, title "Add cards", Close) on phones. Results are per card, default printing art in **full colour**.
 - Each result: art, name, and an **Add** button (outlined, `add` icon, ≥ 44 x 44 on touch, accessible name "Add `<card name>` to wishlist"). A card already wanted shows a badge "Want 2" (text, `--font-size-xs`, outlined like the chip).
-- Pressing Add adds 1 to the card's **Any printing** entry, keeps the search open, and announces "Added `<card name>`." through a polite status (no toast). At 99: the button is `aria-disabled` with "You can want up to 99 copies." (help text under the result). At 2,000 entries (new card): `aria-disabled` with "Your wishlist is full (2,000 cards)."
+- Pressing Add adds 1 to the card's **Any printing** entry, keeps the search open, and announces "Added `<card name>`." through a polite status (no toast). At 99: the button is `aria-disabled` with "Max 99." (help text under the result; updated H-1423, 2026-12-13; was "You can want up to 99 copies."). At 2,000 entries (new card): `aria-disabled` with "Wishlist full (2,000)." (was "Your wishlist is full (2,000 cards).")
 - Closing returns focus to **Add cards**. The Owned filter group is offered.
 
 ## 4. Card details: one content, three containers (WISH-030…034)
@@ -131,24 +131,24 @@ All three render `app-wishlist-details`, the same sections in this order (WISH-0
 **Section style (all three containers):** each section after the art block starts with a 1 px `--color-border` rule, `--space-4` above, `h3` at `--font-size-sm`, 600, `--color-text-muted`, `--space-2` below (the H-698 S3 rhythm). Rows ≥ 44 px, hairlines between rows, link text `--color-accent-text` with no underline inside lists, trailing `chevron_right` only on rows that leave the page.
 
 ### 4.1 Want stepper, `app-wishlist-stepper` (WISH-040)
-`[ − ]  Want 2  [ + ]` in one row, 44 x 44 buttons (visual 36, hit 44), value `--font-size-md` 600, tabular. The value is announced "Want 2" and has `aria-live="polite"` only on change. Each press saves at once. **At 1 the minus becomes Remove** (`delete` icon, accessible name "Remove `<card name>` from wishlist", same action as §4.5). **At 99** the plus is `aria-disabled` and the line "You can want up to 99 copies." shows under the stepper (`--font-size-xs`, muted).
+`[ − ]  2  [ + ]` in one row under the heading "Want", 44 x 44 buttons (visual 36, hit 44), value `--font-size-md` 600, tabular (updated H-1423, 2026-12-13: the visible value is the number only; it was "Want 2"; keeping the heading is *default, proposed*). The value is announced "Want 2" and has `aria-live="polite"` only on change. Each press saves at once. **At 1 the minus becomes Remove** (`delete` icon, accessible name "Remove `<card name>` from wishlist", same action as §4.5). **At 99** the plus is `aria-disabled` and the line "Max 99." shows under the stepper (`--font-size-xs`, muted; updated H-1423, 2026-12-13; was "You can want up to 99 copies.").
 
 ### 4.2 Printing select (WISH-012)
-Label "Printing". A 44 px select showing "Any printing" first, then every printing in `printingSortKey` order labelled with the printing label (e.g. "OGN-012a Showcase"; until H-020, the code only). Native `<select>` on phones (system picker), Material select above. Changing it updates the tile art and label at once. If the change merges two entries, the info notice "Combined with your other `<printing label or 'Any printing'>` entry." shows and the details stay open on the merged entry. Help text under it, only for an Any entry: "Any printing counts." (`--font-size-xs`, muted, *default, proposed*).
+Label "Printing". A 44 px select showing "Any printing" first, then every printing in `printingSortKey` order labelled with the printing label (e.g. "OGN-012a Showcase"; until H-020, the code only). Native `<select>` on phones (system picker), Material select above. Changing it updates the tile art and label at once. If the change merges two entries, the info notice "Combined with your other `<printing label or 'Any printing'>` entry." shows and the details stay open on the merged entry. No help text under it (updated H-1423, 2026-12-13: "Any printing counts." is removed; the select already says it).
 
 ### 4.3 Needed for (WISH-061)
-Rows "Jinx Aggro · needs 2" (deck name left, `needs 2` right with `tabular-nums`), each a link to `/decks/:id` with a trailing chevron, 44 px. Empty: the muted line "None of your decks need this card right now." Never ranked or reordered by anything but Decks list order (WISH-063).
+Rows "Jinx Aggro · needs 2" (deck name left, `needs 2` right with `tabular-nums`), each a link to `/decks/:id` with a trailing chevron, 44 px. Empty: the section is hidden (updated H-1423, 2026-12-13; was the muted line "None of your decks need this card right now."). Never ranked or reordered by anything but Decks list order (WISH-063).
 
 ### 4.4 You own (WISH-033 (f))
 "You own 1" (md, 600) then one row per place with copies: "Main binder" . "1" (Card Inbox first, then folders, then decks; shared row style from [[Direction H-707 Collection Folders]] §5, no Move action here). A specific entry leads "You own 1 of this printing · 3 in all". No copies: "You don't own any yet". Text and numbers, never colour alone.
 
 ### 4.5 Remove from wishlist (WISH-042)
-Text button, `--color-danger` text (7.07:1 on white, 5.66:1 on the dark raised surface, 6.51:1 on the dark surface, measured), `delete` icon, 44 px. **No confirmation.** Result: the tile leaves; notice "Removed `<card name>` from your wishlist." with **Undo** for 10 s.
+Text button, `--color-danger` text (7.07:1 on white, 5.66:1 on the dark raised surface, 6.51:1 on the dark surface, measured), `delete` icon, 44 px. **No confirmation.** Result: the tile leaves; notice "Removed `<card name>`." with **Undo** for 10 s (updated H-1423, 2026-12-13; was "Removed `<card name>` from your wishlist.").
 
 ### 4.6 Sidebar specifics (WISH-032), the new host
 - Width `22rem`; `position: sticky`, `top` = the offset the Deck detail panel uses under the sticky headers; `max-height: calc(100dvh - top - var(--space-4))`; `overflow-y: auto`; `overscroll-behavior: contain`. It reuses the **Deck detail panel shell** (OWN-111): `--color-surface`, 1 px `--color-border`, `--radius-lg`, padding `--space-4`. Grid and sidebar sit in a two-column layout `minmax(0, 1fr) 22rem` with `--space-5` gap.
 - Header row: the name as `h2` (`--font-size-lg`, Archivo, tabindex -1) and a 44 x 44 **✕** (`close`, accessible name "Clear selection"). No grab handle, no backdrop, no focus trap.
-- On load the **first entry in the current order is selected** (WISH-032 (b); the Direction draft showed the hint first, the spec wins). ✕ clears it and the sidebar shows the muted hint "Select a card to see its details." (centred, `--font-size-sm`, in a 12rem tall quiet area so the layout doesn't jump).
+- On load the **first entry in the current order is selected** (WISH-032 (b); the Direction draft showed the hint first, the spec wins). ✕ clears it and the sidebar is left blank, with no hint text (updated H-1423, 2026-12-13; it showed the muted hint "Select a card to see its details."; the quiet area keeps its height so the layout doesn't jump).
 - Pressing a tile selects it. **Enter or Space moves focus to the sidebar heading; a mouse click or tap leaves focus on the tile.** `[` and `]` step to the previous or next entry in the current order (they work only when focus is in the grid or the sidebar, not while typing).
 - A selected entry that leaves (removed, merged, counted to zero) clears the sidebar and announces "That card left your wishlist." (polite).
 - Content swap uses the existing art `animateChange` only; nothing else animates. The sidebar content scrolls back to the top when the selection changes.
@@ -171,15 +171,15 @@ Tablet / phone: under the missing list
 ```
 - Outlined button, `bookmark_add` icon, label **Add to wishlist**, accessible name **"Add missing cards to wishlist"**, 44 px high. Same size and weight as **Copy missing list**; neither is the page's primary action. Order: Copy missing list, then Add to wishlist. When both don't fit on the heading row they wrap **under the heading together**, right-aligned (OWN-152 (a)).
 - **Shown** only when at least one card has missing >= 1 and ownership is available. Hidden on a complete or locked deck. It works on **read-only** decks.
-- **One click, no dialog.** While the write is in flight (a few ms, local) no spinner. Success notice (top, SYNC-161): **"Added 11 copies of 7 cards to your wishlist."** with **Undo** for 10 s ("1 copy", "1 card"). The spec's WISH-054 has **Undo only, no View action**. Optional sentences follow in this order: " 2 missing copies weren't added because you already have them free." / " 1 card isn't in the card data and wasn't added." / " 3 cards didn't fit: your wishlist is full."
-- Nothing new to add: info notice "Your wishlist already has every missing card from Kennen Tempo."
-- Undo that can't restore everything: "Undid part of it: some cards had changed since."
-- **Disabled reasons** (`aria-disabled="true"`, stays focusable, pressing shows an info notice): "Your wishlist couldn't be read, so cards can't be added right now."; the COPY-026 folders reason; the COLL-090 card-data reason.
+- **One click, no dialog.** While the write is in flight (a few ms, local) no spinner. Success notice (top, SYNC-161): **"Added 11 copies of 7 cards."** (updated H-1423, 2026-12-13; on Deck detail "Added 7 cards."; was "... to your wishlist.") with **Undo** for 10 s ("1 copy", "1 card"). The spec's WISH-054 has **Undo only, no View action**. Optional sentences follow in this order: " 2 missing copies weren't added because you already have them free." / " 1 card isn't in the card data and wasn't added." / " 3 cards didn't fit: your wishlist is full."
+- Nothing new to add: info notice "Already on your wishlist." (updated H-1423, 2026-12-13; was "Your wishlist already has every missing card from Kennen Tempo.")
+- Undo that can't restore everything: "Partly undone." (updated H-1423, 2026-12-13; was "Undid part of it: some cards had changed since.")
+- **Disabled reasons** (`aria-disabled="true"`, stays focusable, pressing shows an info notice): "Wishlist unreadable." (updated H-1423, 2026-12-13; was "Your wishlist couldn't be read, so cards can't be added right now."); the COPY-026 folders reason; the COLL-090 card-data reason.
 - The tiles on Deck detail get **no** wishlist glyph (Direction §5; the spec lists it as out of scope).
 - Focus stays on the button after the click. Never moves the page.
 
 ## 6. Automatic update (WISH-070…077)
-- The import commit's own notice (SPEC-003, keeps its Undo) gains one sentence: " 3 cards left your wishlist: you have them now." ("1 card left your wishlist: you have it now."). Count-downs are silent. **No separate wishlist notice** (spec; the Direction draft had one).
+- The import commit's own notice (SPEC-003, keeps its Undo) gains one sentence: " 3 cards removed: you have them now." ("1 card removed: you have it now."; updated H-1423, 2026-12-13; was "left your wishlist"). Count-downs are silent. **No separate wishlist notice** (spec; the Direction draft had one).
 - Page open while entries change: it updates in place, keeps scroll; a leaving tile fades over `--dur-fast`; under reduced motion it disappears at once. Tiles after it do not animate their reflow (kept calm, *default, proposed*).
 - The import's Undo restores the entries; they reappear without animation.
 
@@ -190,10 +190,10 @@ Tablet / phone: under the missing list
 | Title, count | "Wishlist"; "23 cards · 41 copies wanted"; "1 card · 1 copy wanted" |
 | Page buttons | "Add cards" |
 | Tile | "Want 2"; "Want 2 · OGN-012a Showcase"; "Needed for Jinx Aggro"; "Needed for 2 decks" |
-| Details | "Want"; "Printing"; "Any printing"; "Needed for"; "Jinx Aggro · needs 2"; "None of your decks need this card right now."; "You own 1"; "You don't own any yet"; "Remove from wishlist"; "Select a card to see its details." |
+| Details | "Want"; "Printing"; "Any printing"; "Needed for"; "Jinx Aggro · needs 2"; "You own 1"; "You don't own any yet"; "Remove from wishlist" (updated H-1423, 2026-12-13: "None of your decks need this card right now." and "Select a card to see its details." are removed; the stepper value is "2") |
 | Deck detail | "Add to wishlist"; aria "Add missing cards to wishlist" |
-| Notices | "Added 11 copies of 7 cards to your wishlist."; "Your wishlist already has every missing card from Kennen Tempo."; "Removed Ion Arc from your wishlist."; "Combined with your other OGN-012a Showcase entry."; "That card left your wishlist."; "3 cards left your wishlist: you have them now."; "You can want up to 99 copies."; "Your wishlist is full (2,000 cards)." |
-| States | "Your wishlist is empty"; "Add cards you're looking for, or add a deck's missing cards from the deck page."; "No wishlist cards match these filters."; "Your wishlist couldn't be read." |
+| Notices (updated H-1423, 2026-12-13) | "Added 11 copies of 7 cards." (Deck detail: "Added 7 cards."); "Already on your wishlist."; "Removed Ion Arc."; "Combined with your other OGN-012a Showcase entry."; "That card left your wishlist."; "3 cards removed: you have them now."; "Max 99."; "Wishlist full (2,000)." |
+| States (updated H-1423, 2026-12-13) | "Your wishlist is empty"; "Add cards or a deck's missing cards."; "No matches."; "Your wishlist couldn't be read." (the banner; the disabled-button reason is "Wishlist unreadable.") |
 
 American spelling throughout. Reading level: short, plain, no jargon.
 
@@ -222,7 +222,7 @@ Check at **1440, 1024, 768, 390 and 320** wide, dark and light, signed in with t
 2. Signed out: heading plus the shared sign-in panel; no network request to the wishlist.
 3. Tiles are full colour with the name, "Want n", the printing label only for a specific entry, and the chip (one deck: name; several: "Needed for 2 decks"; none: no chip). Accessible name matches §3.2.
 4. Grid columns: 4 / 3 / 4 / 2 at 1440 / 1024 / 768 / 390.
-5. At 1440 the first entry is selected on load (ring and `aria-current`), ✕ shows "Select a card to see its details.", Enter on a tile moves focus to the sidebar heading, a mouse click doesn't, `[` / `]` step; no focus trap; the sidebar is sticky and scrolls on its own when taller than the viewport.
+5. At 1440 the first entry is selected on load (ring and `aria-current`), ✕ leaves the sidebar blank (updated H-1423, 2026-12-13; it showed "Select a card to see its details."), Enter on a tile moves focus to the sidebar heading, a mouse click doesn't, `[` / `]` step; no focus trap; the sidebar is sticky and scrolls on its own when taller than the viewport.
 6. At 768 a tile opens the centred dialog with Previous / Next in the head. At 390 it opens the H-698 sheet (handle, swipe closes, Back closes and the URL stays `/wishlist`, step bar at the bottom).
 7. Details sections are in the §4 order in all three containers; art, ban label, stepper (− becomes Remove at 1, + disabled at 99), Printing select, Needed for rows linking to decks, You own rows, Card facts, Remove.
 8. Remove shows the notice with Undo; Undo restores the same entry. Deck detail Add to wishlist adds the right counts, a second press says the "already has" notice, and two decks sum (Want 4).

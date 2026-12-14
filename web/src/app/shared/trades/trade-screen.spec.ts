@@ -214,21 +214,25 @@ describe('SPEC-019 pickers and the source note (TRADE-011, TRADE-012, TRADE-013,
   it('TRADE-011 / AC 1 the Sending picker\'s Ion Arc reads "4 of 5 can be sent" with the chip "1 in locked decks"', () => {
     const c = myCounts(ariPlaces, ION, 'OGN-012');
     expect(c).toEqual({ owned: 5, locked: 1, available: 4 });
-    expect(myCountText(c)).toEqual({ text: '4 of 5 can be sent', chip: '1 in locked decks' });
-    expect(myCountText({ owned: 2, locked: 0, available: 2 })).toEqual({ text: '2 of 2 can be sent', chip: null });
+    // T13 (H-1423): one form everywhere, "n available" (+ the locked chip only when some are locked).
+    expect(myCountText(c)).toEqual({ text: '4 available', chip: '1 in locked decks' });
+    expect(myCountText({ owned: 2, locked: 0, available: 2 })).toEqual({ text: '2 available', chip: null });
+    expect(myCountText({ owned: 3, locked: 3, available: 0 })).toEqual({ text: '', chip: '3 in locked decks' });
   });
 
-  it('TRADE-011 all copies locked: Add is blocked with "All 3 are in locked decks."', () => {
-    expect(pickBlocked({ owned: 3, locked: 3, available: 0 }, 'give', 'Bea')).toBe('All 3 are in locked decks.');
-    expect(pickBlocked({ owned: 3, locked: 1, available: 2 }, 'give', 'Bea')).toBeNull();
+  it('TRADE-011 / FRND-C10 all copies locked: Add is blocked with "Locked"', () => {
+    expect(pickBlocked({ owned: 3, locked: 3, available: 0 })).toBe('Locked');
+    expect(pickBlocked({ owned: 3, locked: 1, available: 2 })).toBeNull();
   });
 
-  it('TRADE-012 the friend\'s counts come from the view: "Bea can send 1" with the chip "2 in locked decks"; all locked: "All in Bea\'s locked decks."', () => {
+  it('TRADE-012 / FRND-C10 / T13 the friend\'s counts come from the view: picker "Can send 1" with the chip "2 in locked decks", editor line "1 available"; all locked: "Locked" + the chip only', () => {
     const c = friendCounts(beaView, 'Storm Caller', 'SGP-007');
     expect(c).toEqual({ owned: 3, locked: 2, available: 1 });
-    expect(friendCountText(c, 'Bea')).toEqual({ text: 'Bea can send 1', chip: '2 in locked decks' });
-    expect(friendCountText(friendCounts(beaView, RUSH, 'OGN-030'), 'Bea')).toEqual({ text: 'Bea can send 2', chip: null });
-    expect(pickBlocked({ owned: 2, locked: 2, available: 0 }, 'get', 'Bea')).toBe("All in Bea's locked decks.");
+    expect(friendCountText(c)).toEqual({ text: 'Can send 1', chip: '2 in locked decks' });
+    expect(friendCountText(c, false)).toEqual({ text: '1 available', chip: '2 in locked decks' });
+    expect(friendCountText(friendCounts(beaView, RUSH, 'OGN-030'))).toEqual({ text: 'Can send 2', chip: null });
+    expect(friendCountText({ owned: 2, locked: 2, available: 0 })).toEqual({ text: '', chip: '2 in locked decks' });
+    expect(pickBlocked({ owned: 2, locked: 2, available: 0 })).toBe('Locked');
   });
 
   it('TRADE-012 / TRADE-082 a hidden card is not in the view, so it counts as 0 (the same as not owned)', () => {
@@ -326,28 +330,28 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
   const gift = trade({ sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' });
   const request = trade({ sending: [], receiving: [line(RUSH, 'OGN-030', 1)], emptySide: 'sending' });
 
-  it('TRADE-014a / AC 4 gift: Review "You\'re giving these cards to Bea. You get nothing back."; headers for each; Bea\'s confirm', () => {
-    expect(oneSidedSentence('review', 'receiving', true, 'Ari', 'Bea', 1)).toBe("You're giving these cards to Bea. You get nothing back.");
+  it('TRADE-014a / AC 4 / T10 gift: Review "A gift: nothing back."; headers for each; Bea\'s confirm', () => {
+    expect(oneSidedSentence('review', 'receiving', true, 'Ari', 'Bea', 1)).toBe("A gift: nothing back.");
     expect(oneSidedSentence('header', 'receiving', true, 'Ari', 'Bea', 1)).toBe("You're giving these cards. Bea sends nothing back.");
     expect(oneSidedSentence('header', 'receiving', false, 'Ari', 'Ari', 1)).toBe('A gift from Ari: you send nothing back.');
-    expect(oneSidedSentence('confirm', 'receiving', false, 'Ari', 'Ari', 1)).toBe('A gift: 1 card arrives in your Card Inbox and nothing leaves your collection.');
-    expect(oneSidedSentence('confirm', 'receiving', false, 'Ari', 'Ari', 2)).toBe('A gift: 2 cards arrive in your Card Inbox and nothing leaves your collection.');
+    expect(oneSidedSentence('confirm', 'receiving', false, 'Ari', 'Ari', 1)).toBe('Gift: 1 card goes to your Card Inbox.');
+    expect(oneSidedSentence('confirm', 'receiving', false, 'Ari', 'Ari', 2)).toBe('Gift: 2 cards go to your Card Inbox.');
   });
 
   it('TRADE-014a / AC 4 request: Review "You\'re asking Bea for these cards and sending nothing back."; headers; Bea\'s confirm', () => {
-    expect(oneSidedSentence('review', 'sending', true, 'Ari', 'Bea', 1)).toBe("You're asking Bea for these cards and sending nothing back.");
+    expect(oneSidedSentence('review', 'sending', true, 'Ari', 'Bea', 1)).toBe("Sending nothing back.");
     expect(oneSidedSentence('header', 'sending', true, 'Ari', 'Bea', 1)).toBe('You asked for these cards and send nothing back.');
     expect(oneSidedSentence('header', 'sending', false, 'Ari', 'Ari', 1)).toBe('Ari is asking for these cards and sends nothing back.');
     expect(oneSidedSentence('confirm', 'sending', false, 'Ari', 'Ari', 1)).toBe('Ari sends nothing back. 1 card leaves your collection.');
     expect(oneSidedSentence('header', 'none', true, 'Ari', 'Bea', 1)).toBeNull();
   });
 
-  it('TRADE-014a / TRADE-111 / AC 4 the Trades rows: gift and request for both people', () => {
+  it('TRADE-014a / TRADE-111 / AC 4 / finding 9 the Trades rows: gift and request for both people, always "You give" then "You get"', () => {
     expect(rowSummary(gift, 'uA')).toMatchObject({ items: ['You give 1', 'You get 0'], chip: 'Gift' });
-    expect(rowSummary(gift, 'uB')).toMatchObject({ items: ['You get 1', 'You give 0'], chip: 'Gift' });
-    expect(rowSummary(request, 'uA')).toMatchObject({ items: ['You get 1', 'You give 0'], chip: 'One-sided' });
+    expect(rowSummary(gift, 'uB')).toMatchObject({ items: ['You give 0', 'You get 1'], chip: 'Gift' });
+    expect(rowSummary(request, 'uA')).toMatchObject({ items: ['You give 0', 'You get 1'], chip: 'One-sided' });
     expect(rowSummary(request, 'uB')).toMatchObject({ items: ['You give 1', 'You get 0'], chip: 'One-sided' });
-    expect(rowSummary(trade(), 'uB')).toEqual({ items: ['You get 2', 'You give 1'], chip: null, text: 'You get 2, you give 1' });
+    expect(rowSummary(trade(), 'uB')).toEqual({ items: ['You give 1', 'You get 2'], chip: null, text: 'You give 1, you get 2' });
   });
 
   it('TRADE-018 / AC 7 the accept confirm body (singular forms); a one-sided trade starts with its TRADE-014a line instead', () => {
@@ -359,7 +363,7 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
     expect(acceptBody(trade({ sending: [line(ION, 'OGN-012', 3)], receiving: [line(RUSH, 'OGN-030', 1)] }), 'uB', 'Ari', 'Ari')).toBe(
       '1 card leaves your collection and 3 arrive in your Card Inbox.',
     );
-    expect(acceptBody(gift, 'uB', 'Ari', 'Ari')).toBe('A gift: 1 card arrives in your Card Inbox and nothing leaves your collection.');
+    expect(acceptBody(gift, 'uB', 'Ari', 'Ari')).toBe('Gift: 1 card goes to your Card Inbox.');
     expect(acceptBody(request, 'uB', 'Ari', 'Ari')).toBe('Ari sends nothing back. 1 card leaves your collection.');
   });
 
@@ -376,14 +380,15 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
   it('TRADE-111 History labels: Accepted, You declined / Declined by, You cancelled / Cancelled by, unfriended, account deleted (each with an icon)', () => {
     const closed = (over: Partial<TradeRow>, by: string) =>
       trade({ ...over, history: [...trade().history, { revision: 1, by, action: over.status === 'declined' ? 'declined' : 'cancelled', at: 2 }] });
-    expect(closedStatus(trade({ status: 'accepted' }), 'uA', 'Bea')).toEqual({ text: 'Accepted', icon: 'check_circle' });
-    expect(closedStatus(closed({ status: 'declined' }, 'uB'), 'uB', 'Ari')?.text).toBe('You declined');
-    expect(closedStatus(closed({ status: 'declined' }, 'uB'), 'uA', 'Bea')).toEqual({ text: 'Declined by Bea', icon: 'block' });
-    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'byProposer' }, 'uA'), 'uA', 'Bea')?.text).toBe('You cancelled');
-    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'byProposer' }, 'uA'), 'uB', 'Ari')).toEqual({ text: 'Cancelled by Ari', icon: 'close' });
-    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'unfriended' }, 'system'), 'uA', 'Bea')?.text).toBe("Cancelled: you're no longer friends");
-    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'accountDeleted' }, 'system'), 'uB', 'Deleted account')?.text).toBe('Cancelled: account deleted');
-    expect(closedStatus(trade(), 'uA', 'Bea')).toBeNull();
+    // FRND-C15 (H-1423): "Declined" / "Cancelled" (the bold name sits beside the chip).
+    expect(closedStatus(trade({ status: 'accepted' }), 'uA')).toEqual({ text: 'Accepted', icon: 'check_circle' });
+    expect(closedStatus(closed({ status: 'declined' }, 'uB'), 'uB')?.text).toBe('You declined');
+    expect(closedStatus(closed({ status: 'declined' }, 'uB'), 'uA')).toEqual({ text: 'Declined', icon: 'block' });
+    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'byProposer' }, 'uA'), 'uA')?.text).toBe('You cancelled');
+    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'byProposer' }, 'uA'), 'uB')).toEqual({ text: 'Cancelled', icon: 'close' });
+    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'unfriended' }, 'system'), 'uA')?.text).toBe("Cancelled: you're no longer friends");
+    expect(closedStatus(closed({ status: 'cancelled', cancelReason: 'accountDeleted' }, 'system'), 'uB')?.text).toBe('Cancelled: account deleted');
+    expect(closedStatus(trade(), 'uA')).toBeNull();
   });
 
   it('TRADE-054 / TRADE-131 the friend\'s name: the current username, else partyNames, "Deleted account" for null or a removed party', () => {
@@ -423,7 +428,7 @@ describe('SPEC-019 a trade from the viewer\'s side (TRADE-014a, TRADE-018, TRADE
       { place: { kind: 'folder' as const, folderId: 'trade001' }, count: 1 },
       { place: { kind: 'deck' as const, deckId: 'jinx' }, count: 1 },
     ];
-    expect(takenText(taken, ariInfo)).toBe('Card Inbox 1, Trade binder 1, Jinx Aggro 1');
+    expect(takenText(taken, ariInfo)).toBe('Card Inbox (1), Trade binder (1), Jinx Aggro (1)');
   });
 
   it('TRADE-111 relative times: just now, minutes, hours, then the date', () => {
@@ -444,15 +449,15 @@ describe('SPEC-019 notices (TRADE-110a, TRADE-113, TRADE-115)', () => {
     expect(signInNoticeText([], 'uB')).toBeNull();
   });
 
-  it('TRADE-113 / AC 7 the accept notice: "Trade done. 1 card is in your Card Inbox. Jinx Aggro is now 2 copies short."', () => {
+  it('TRADE-113 / AC 7 the accept notice: "Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short."', () => {
     expect(acceptDoneText({ received: [line(RUSH, 'OGN-030', 1)], wishlistRemoved: 0, decksShort: [{ deckName: 'Jinx Aggro', missing: 2 }] })).toBe(
-      'Trade done. 1 card is in your Card Inbox. Jinx Aggro is now 2 copies short.',
+      'Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 4)], wishlistRemoved: 1, decksShort: [] })).toBe(
-      'Trade done. 4 cards are in your Card Inbox. 1 card left your wishlist: you have it now.',
+      'Done. 4 cards in your Card Inbox. 1 card left your wishlist: you have it now.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 1)], wishlistRemoved: 0, decksShort: [{ deckName: 'D', missing: 1 }] })).toBe(
-      'Trade done. 1 card is in your Card Inbox. D is now 1 copy short.',
+      'Done. 1 card in your Card Inbox. D is now 1 copy short.',
     );
   });
 

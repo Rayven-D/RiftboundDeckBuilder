@@ -47,15 +47,15 @@ describe('SPEC-018 friends helpers (H-832)', () => {
       sendErrorText({ ok: false, code: 'x', reason, name }, 'zoë');
     expect(t('empty')).toBe('Enter a username.');
     expect(t('too-long')).toBe('Use 20 characters or fewer.');
-    expect(t('no-such-user')).toBe('No one has that username. Check the spelling.');
+    expect(t('no-such-user')).toBe('No one has that username.');
     expect(t('self')).toBe("That's your username.");
     expect(t('already-friends', 'Zoë')).toBe("You're already friends with Zoë.");
     expect(t('already-sent', 'Kai')).toBe('You already sent Kai a request.');
     expect(t('friend-limit')).toBe('You can have up to 200 friends.');
     expect(t('their-friend-limit', 'Zoë')).toBe("Zoë can't add more friends.");
-    expect(t('request-limit')).toBe('You have 50 requests waiting. Cancel one to send another.');
+    expect(t('request-limit')).toBe('50 requests waiting. Cancel one first.');
     expect(t('rate-limited')).toBe('Too many requests. Try again later.');
-    expect(t(undefined)).toBe("Couldn't send the request. Check your connection and try again.");
+    expect(t(undefined)).toBe("Couldn't send the request. Try again.");
     // Without a name from the server, the typed text is used.
     expect(t('already-sent')).toBe('You already sent zoë a request.');
   });

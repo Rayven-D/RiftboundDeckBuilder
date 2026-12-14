@@ -111,7 +111,7 @@ describe('WishlistPage (H-728)', () => {
     const h = await setup();
     const e = el(h);
     expect(txt(e.querySelector('app-empty-state h2'))).toBe('Your wishlist is empty');
-    expect(txt(e.querySelector('app-empty-state p'))).toBe("Add cards you're looking for, or add a deck's missing cards from the deck page.");
+    expect(txt(e.querySelector('app-empty-state p'))).toBe("Add cards or a deck's missing cards.");
     expect(txt(e.querySelector('app-empty-state button'))).toBe('Add cards');
     expect(e.querySelector('#wish-count')).toBeNull();
     expect(e.querySelector('app-card-search')).toBeNull();
@@ -163,11 +163,11 @@ describe('WishlistPage (H-728)', () => {
     expect(e.querySelector('app-wishlist-tile')).toBeNull();
     const add = e.querySelector('button.add-cards')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
-    expect(add.getAttribute('title')).toBe("Card data couldn't load, so cards can't be added right now.");
+    expect(add.getAttribute('title')).toBe("Card data didn't load.");
   });
 
   it('SPEC-016 AC 28 / WISH-022 (H-995): card data not loaded → Add cards is aria-disabled with the COLL-090 reason, and pressing it shows no Add 1 / Remove 1 overlay', async () => {
-    const reason = "Card data couldn't load, so cards can't be added right now.";
+    const reason = "Card data didn't load.";
     // Both Add cards controls: the title row (with entries) and the empty state (WISH-080).
     for (const entries of [2, 0]) {
       const h = await setup({ entries, catalogError: true });
@@ -206,12 +206,19 @@ describe('WishlistPage (H-728)', () => {
     expect(aside.getAttribute('role')).toBeNull(); // complementary by element; not a dialog
     expect(txt(aside.querySelector('h2'))).toBe(cards[0].name);
     const heads = Array.from(aside.querySelectorAll('h3')).map(txt);
-    expect(heads).toEqual(['Want', 'Printing', 'Needed for', heads[3], 'Card']);
-    expect(heads[3]).toMatch(/^You (own \d|don't own any yet)/); // WISH-033 (f): the lead is the heading (H-1056 (12))
-    // ✕ clears to the hint.
+    // W6 (H-1423): "Needed for" is left out when no deck needs the card (the sample decks don't).
+    expect(heads).toEqual(['Want', 'Printing', heads[2], 'Card']);
+    expect(heads[2]).toMatch(/^You (own \d|don't own any yet)/);
+    // WISH-C3 (H-1423): the stepper shows just the number; its accessible text stays "Want n".
+    const value = aside.querySelector('.value')!;
+    expect(txt(value)).toBe('Want 1'); // the exact accessible text
+    expect(txt(value.querySelector('.visually-hidden'))).toBe('Want'); // only the number shows
+    // ✕ clears to a blank panel (W2, H-1423: no hint), hidden from screen readers.
     (aside.querySelector('button.clear') as HTMLButtonElement).click();
     h.fixture.detectChanges();
-    expect(txt(e.querySelector('aside .hint'))).toBe('Select a card to see its details.');
+    expect(e.querySelector('aside .blank')).not.toBeNull();
+    expect(e.querySelector('aside')!.getAttribute('aria-hidden')).toBe('true');
+    expect(txt(e.querySelector('aside'))).toBe('');
   });
 
   it('WISH-040 / H-757: a Want press is heard once: the desktop sidebar value is not live (the count line speaks)',async () => {
@@ -251,8 +258,10 @@ describe('WishlistPage (H-728)', () => {
     await h.navigateByUrl('/wishlist?q=zzzz-no-such-card');
     await settle(h);
     expect(el(h).querySelector('app-wishlist-tile')).toBeNull();
-    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz-no-such-card”.');
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards, 0 copies wanted');
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No matches.');
+    // WISH-C1 (H-1423): no visible count at 0; the live region reads "No matches." (screen-reader text only).
+    expect(el(h).querySelector('#wish-count .chip-row')).toBeNull();
+    expect(txt(el(h).querySelector('#wish-count .visually-hidden'))).toBe('No matches.');
   });
 
   // ---- H-1080: WISH-081 / Wishlist AC 33 (SEARCH-052): text only → Clear search; a filter on → Clear all.
@@ -262,15 +271,17 @@ describe('WishlistPage (H-728)', () => {
     Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-empty-state button')).find((b) => txt(b) === label)!;
   const field = (h: RouterTestingHarness) => el(h).querySelector<HTMLInputElement>('app-card-search input[type="search"]')!;
   const urlQuery = () => new URLSearchParams(TestBed.inject(Location).path().split('?')[1] ?? '');
-  const FILTERS_MSG = 'No wishlist cards match these filters.';
+  const FILTERS_MSG = 'No matches.';
 
   it('WISH-081 (b), (c) / AC 33a: ?q=zzzz shows the trimmed text message with Clear search and no Clear all; Clear search empties the box, drops q, shows every entry, focus on the field', async () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl(`/wishlist?q=${encodeURIComponent('  zzzz ')}`);
     await settle(h);
-    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.');
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No matches.');
     expect(emptyButtons(h)).toEqual(['Clear search']);
-    expect(txt(el(h).querySelector('#wish-count'))).toBe('0 cards, 0 copies wanted');
+    // WISH-C1 (H-1423): no visible count at 0; the live region reads "No matches." (screen-reader text only).
+    expect(el(h).querySelector('#wish-count .chip-row')).toBeNull();
+    expect(txt(el(h).querySelector('#wish-count .visually-hidden'))).toBe('No matches.');
     emptyButton(h, 'Clear search').click();
     await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
     expect(field(h).value).toBe('');
@@ -298,7 +309,7 @@ describe('WishlistPage (H-728)', () => {
     expect(txt(el(h).querySelector('app-empty-state h2'))).toBe(FILTERS_MSG);
     expect(emptyButtons(h)).toEqual(['Clear all']);
     emptyButton(h, 'Clear all').click();
-    await until(h, () => expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.'));
+    await until(h, () => expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No matches.'));
     expect(field(h).value).toBe('zzzz');
     expect(emptyButtons(h)).toEqual(['Clear search']);
     expect(document.activeElement).toBe(field(h));
@@ -315,7 +326,7 @@ describe('WishlistPage (H-728)', () => {
     const h = await setup({ entries: 3 });
     await h.navigateByUrl('/wishlist?q=zzzz&rules=1');
     await settle(h);
-    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No wishlist cards match “zzzz”.');
+    expect(txt(el(h).querySelector('app-empty-state h2'))).toBe('No matches.');
     expect(emptyButtons(h)).toEqual(['Clear search']);
     emptyButton(h, 'Clear search').click();
     await until(h, () => expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(3));
@@ -380,7 +391,7 @@ describe('WishlistPage (H-728)', () => {
     el(h).querySelector<HTMLButtonElement>('aside button.remove')!.click();
     await until(h, () => {
       expect(snackAction()).not.toBeNull();
-      expect(el(h).querySelector('aside .hint')).not.toBeNull(); // WISH-032 (g)
+      expect(el(h).querySelector('aside .blank')).not.toBeNull(); // WISH-032 (g), W2: blank, no hint
     });
     snackAction()!.focus();
     snackAction()!.click();
@@ -404,6 +415,19 @@ describe('WishlistPage (H-728)', () => {
     await until(h, () => expect(focused()).toBe(tileOf(h, 1)));
   });
 
+  it('WISH-042 / H-1423 Wishlist finding 1: phone sheet Remove focuses the next tile in the shown order, not the first tile', async () => {
+    const h = await setup({ entries: 3, width: 'phone' });
+    tileOf(h, 1)!.click();
+    await settle(h);
+    document.querySelector<HTMLButtonElement>('mat-dialog-container button.remove')!.click();
+    await until(h, () => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    await until(h, () => {
+      expect(el(h).querySelectorAll('app-wishlist-tile')).toHaveLength(2);
+      expect(tileOf(h, 1)).toBeNull();
+      expect(focused()).toBe(tileOf(h, 2)); // the next one, not tileOf(h, 0)
+    });
+  });
+
   it('WISH-032 (d) / H-1050 (c): ✕ Clear selection moves focus to the tile that was selected', async () => {
     const h = await setup({ entries: 3 });
     tileOf(h, 1)!.click();
@@ -412,7 +436,7 @@ describe('WishlistPage (H-728)', () => {
     clear.focus();
     clear.click();
     await settle(h);
-    expect(txt(el(h).querySelector('aside .hint'))).toBe('Select a card to see its details.');
+    expect(el(h).querySelector('aside .blank')).not.toBeNull();
     expect(focused()).toBe(tileOf(h, 1));
   });
 
@@ -434,7 +458,7 @@ describe('WishlistPage (H-728)', () => {
     expect(txt(el(h).querySelector('aside h2'))).toBe(cards[2].name);
     await h.navigateByUrl(`/wishlist?q=${encodeURIComponent(cards[1].name)}`);
     await settle(h);
-    expect(el(h).querySelector('aside .hint')).toBeNull();
+    expect(el(h).querySelector('aside .blank')).toBeNull();
     expect(txt(el(h).querySelector('aside h2'))).toBe(cards[1].name);
     expect(tileOf(h, 1)!.getAttribute('aria-current')).toBe('true');
     // No match: no sidebar content (WISH-032 (b)).

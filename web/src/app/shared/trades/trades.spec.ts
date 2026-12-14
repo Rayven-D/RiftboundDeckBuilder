@@ -61,10 +61,10 @@ describe('SPEC-019 messages (TRADE-150)', () => {
   });
 
   it('TRADE-150 / TRADE-101 the client reasons and unknown errors', () => {
-    expect(tradeErrorText({ details: null, client: 'OFFLINE' }, ctx)).toBe("You're offline. Connect to the internet to trade.");
+    expect(tradeErrorText({ details: null, client: 'OFFLINE' }, ctx)).toBe("Offline.");
     expect(tradeErrorText({ details: null, client: 'NOT_SYNCED' }, ctx)).toBe(
-      "Your latest changes haven't synced yet, so nothing was sent. Try again in a moment.",
+      "Changes not synced. Try again.",
     );
-    expect(tradeErrorText({ details: null }, ctx)).toBe("Couldn't reach Rift Builder, so nothing changed. Try again.");
+    expect(tradeErrorText({ details: null }, ctx)).toBe("Couldn't reach the server. Try again.");
   });
 });
