@@ -5,7 +5,7 @@ tags: [sessions]
 
 Newest first. One short entry per working session.
 
-Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
+Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
 ## 2026-12-13: UI sweep of dev, copy focus (`loop/ui-sweep-2026-12-13` @ 97fa560)
 - All 7 areas at 1440 and 390, both themes, ui-tester on Opus, on the emulators; inventories built for 6 areas. P1 0, P2 24, P3 46. [[Sweep 2026-12-13]]
