@@ -30,6 +30,14 @@ sources:
     tier: community-db
   - url: https://api.cardmarket.com/ws/documentation/API_2.0:PriceGuide
     tier: official
+  - url: https://help.tcgplayer.com/hc/en-us/articles/31411199594391-TCGplayer-Partner-Guidelines
+    tier: official
+  - url: https://www.tcgstacked.com/riftbound/card-prices
+    tier: community-db
+  - url: https://riftbound.gg/prices/
+    tier: community-db
+  - url: https://piltoverarchive.com/terms-of-service
+    tier: community-db
 ---
 # TCGplayer Card Prices (2026-12-14)
 
@@ -46,6 +54,8 @@ RJ, chat, 2026-12-14: "research integration with TCGPlayer on getting specific c
 - **Plain links:** "Check price on TCGplayer" links through its affiliate program on Impact, which show no prices.
 
 Any of these needs an ADR, because today's rule is "Riot API is the only card data source" and ADR-0009 left prices out.
+
+**RJ chose TCGCSV, synced weekly** (chat, 2026-12-14, verbatim: "Let's plan to use the tcgcsv." and "Only sync once a week for now."). That is [[ADR-0016 TCGplayer Prices via TCGCSV]], `proposed`. A full pull and link on 2026-12-14 linked **1,399 of 1,415** printings one-to-one. The other 16 are two-sided tokens; facts 7.x. Facts 6.x cover what other Riftbound sites use: TCG Stacked and NerdSnack name TCGCSV.
 
 ## Facts
 
@@ -100,6 +110,32 @@ TCGCSV last updated at `2026-12-13T20:06:24+0000`. Files were fetched once for t
 | 5.2 | Our printing IDs are `<SET>-<collectorNumber>` (`OGN-001/298`, `OGN-027a/298`, `OGN-300*/298`). 1,415 printings: base 1,124, alt-art 126, overnumbered 154, special-alt 11. Every collection copy carries a foil mark and a promo mark (IMP-083, stored, not displayed). So a Normal or Foil price can be chosen per copy. | `data/cards.json` ; [[Collection Import]] | 2026-12-14 |
 | 5.3 | Riot's general rules say "don't charge money", and the project stays free ([[Riot Developer Rules]]). Whether affiliate income counts as charging money is not covered there. `unverified` | [[Riot Developer Rules]] | 2026-12-14 |
 
+### 6. Follow-ups (RJ's questions, chat, 2026-12-14)
+| # | Fact | Source | As of |
+|---|---|---|---|
+| 6.1 | **Free tiers.** JustTCG Free is 1,000 requests a month, 100 a day and 20 cards per request, for "personal, non-commercial projects". A full refresh of our 1,415 printings is about 71 requests. Daily (about 2,130 a month) does not fit. Every 3 days (about 710) or weekly (about 300) fits. Cardmarket's price guide is free but needs approval. TCGCSV and RiftHunt are free but carry the 1.4 (c) risk. | https://justtcg.com/pricing ; 4.1–4.5 | 2026-12-14 |
+| 6.2 | **TCGplayer Partner Guidelines** (updated 2025-04-14): the partnership must be disclosed "in an unavoidable way" (FTC). Affiliate links are for your audience, not personal use. Partners must stay in good standing with TCGplayer and eBay. TCGplayer may end a partnership "for any reason". The commission was 3.5% in older docs (v1.38.0) and on third-party sites; the current page gives no rate. `unverified` | https://help.tcgplayer.com/hc/en-us/articles/31411199594391-TCGplayer-Partner-Guidelines ; https://docs.tcgplayer.com/v1.38.0/docs/tcgplayer-affiliate-program | 2026-12-14 |
+| 6.3 | **TCG Stacked** says its Riftbound prices "come from TCGplayer (tcgcsv.com)", and it uses TCGplayer and eBay affiliate links. **NerdSnack** also takes TCGplayer prices "via TCGCSV". **Piltover Archive** and **TCGIndex** show "on TCGplayer" prices without naming a feed. | https://www.tcgstacked.com/riftbound/card-prices ; https://nerdsnack.com/riftbound-card-prices/ ; https://piltoverarchive.com/ ; https://tcgindex.io/riftbound/price-guide | 2026-12-14 |
+| 6.4 | **Riftbound.gg** (DotGG network) loads prices from its own `api.dotgg.gg`. Per card it has the TCGplayer product ID, Normal and Foil price, day and 7-day change, and the Cardmarket ID, URL and Normal / Foil prices. Its feed is not stated. Its Cardmarket URLs (`cardmarket.com/en/Riftbound/Products/Singles/...`) show that Cardmarket lists Riftbound. | https://riftbound.gg/prices/ (network request `api.dotgg.gg/cgfw/getcards?game=riftbound&part=prices`) | 2026-12-14 |
+| 6.5 | **RiftAtlas** terms say "Card data and prices can be wrong", so it shows prices, but no source is named. | https://riftatlas.com/terms-of-service | 2026-12-14 |
+| 6.6 | **Scanner apps** (store listings): Rift TCG Scanner ("live prices"), RIFT.TCG (prices in PLUS, shop buttons to TCGplayer, Cardmarket and eBay) and Riftbound Companion (TCGplayer and Cardmarket prices for Champion subscribers). None names its feed. No app called "Rift Scan" was found. | https://apps.apple.com/app/id6754607981 ; https://apps.apple.com/us/app/id6753890668 ; https://apps.apple.com/dm/app/id6740396103 | 2026-12-14 |
+| 6.7 | **Piltover Archive has no public API.** It has no docs. Its own `/api/external/v1/...` endpoints answer 403 outside its pages. Its terms (updated 2026-12-02) license "personal, non-commercial use" and forbid automated scraping. | https://piltoverarchive.com/terms-of-service | 2026-12-14 |
+| 6.8 | **TCGCSV's reach:** running since 2023-08 (GitHub repo created 2023-08-06, about 100 stars, 10 forks, last push 2026-10-17); Patreon and Discord; 95 TCGplayer categories. Community wrappers exist (Apify, Pokémon price tools). No sign of TCGplayer acting against it was found. | https://github.com/CptSpaceToaster/tcgcsv (GitHub API) ; https://apify.com/jungle_synthesizer/tcgcsv-tcgplayer-pricing-wrapper | 2026-12-14 |
+| 6.9 | **RJ's decision (verbatim, chat, 2026-12-14):** "Let's plan to use the tcgcsv." and "Only sync once a week for now." Written up as [[ADR-0016 TCGplayer Prices via TCGCSV]] (`proposed`). | chat | 2026-12-14 |
+
+### 7. TCGCSV API and the full link (2026-12-14)
+| # | Fact | Source | As of |
+|---|---|---|---|
+| 7.1 | Endpoints: `/tcgplayer/categories`, `/tcgplayer/{categoryId}/groups`, `/tcgplayer/{categoryId}/{groupId}/products` (TCGplayer "List All Products" with `getExtendedFields=true`) and `/tcgplayer/{categoryId}/{groupId}/prices` ("Product Prices by Group", no `totalItems`). Also `Categories.csv`, `Groups.csv` and per-group CSVs, `/last-updated.txt` (one timestamp), and daily price archives `/archive/tcgplayer/prices-YYYY-MM-DD.ppmd.7z` (about 2–4 MB each, from 2024-02-08; never re-download one). Responses are TCGplayer's JSON as-is, with pages already merged. | https://tcgcsv.com/docs ; https://tcgcsv.com/faq ; https://tcgcsv.com/ | 2026-12-14 |
+| 7.2 | Field notes from the docs: `productId` is one-to-many with prices; the key is `productId` + `subTypeName`. `marketPrice` comes from recent sales and leans towards Near Mint / Lightly Played; it can be null when sales are few. `highPrice` is unreliable because of "price parking". All prices are USD. No SKU, condition or listing data. Image URLs can be made larger (`_in_1000x1000`), but we don't use TCGplayer images. | https://tcgcsv.com/docs | 2026-12-14 |
+| 7.3 | Usage rules: sync at most once a day, after checking `last-updated.txt`; custom User-Agent `App/X.Y.Z`; about 100 ms sleep; more than 10,000 requests a day may be banned; restrictive CORS, server-side only. A full Riftbound pull is 33 requests (groups plus 16 × products and prices). | https://tcgcsv.com/docs | 2026-12-14 |
+| 7.4 | **Full pull:** build `2026-12-14T20:06:31+0000`, 16 groups, 1,900 products (1,813 singles, 87 sealed), against our `cards.json` (Riot 2026-12-07). The files are saved locally in `data/cache/tcgcsv/2026-12-14/` (git-ignored: TCGplayer content, re-fetchable). The research script `link.mjs` and the result `linked.json` (about 800 KB) are there too, and the script is copied to the side-session notes folder. Nothing from TCGplayer is committed, because the repo is public. | our pull | 2026-12-14 |
+| 7.5 | **Link result:** **1,396** printings link to exactly one product by set + number with matching names. **3** match by number but not name (OGN `271`–`273` Recruit tokens, which TCGplayer names "Recruit (271) // Buff"). **16** tokens appear only in two-sided pair products, 1 to 5 candidates each (SFD-T01/T03, UNL-T01…T08, VEN-T01…T06). **0** printings have no candidate, and no product is claimed twice. | `linked.json` | 2026-12-14 |
+| 7.6 | TCG name suffix by our variant kind: base → none (4 "(Starter)"); alt-art → "(Alternate Art)" 114, "(A)" 6, rune "(R0Na)" 6; overnumbered → "(Overnumbered)" 101, "(Signature)" 45, "(Heartsteel Overnumbered)" 6, "(Ultimate)" 2; special-alt → "(K/DA Special Art Card)" 5, none 6. | `linked.json` | 2026-12-14 |
+| 7.7 | Price sub-types by variant kind: base has Normal + Foil on 606, Normal only on 38, Foil only on 464. Alt-art (126), overnumbered (154) and special-alt (11) are **Foil only**. Every linked printing has at least one market price. | `linked.json` | 2026-12-14 |
+| 7.8 | 395 TCGplayer singles have no printing of ours: OPP promos 249, RAD signatures 27 (for example `168*/167` Ekko; not in Riot's data on 2026-12-07), UNL / SFD / VEN rune promos 24 / 18 / 12, PR 15, T1 2025 bundles 15, Worlds Bundle 7, OGN rune "(B)" 6, Gift of the Rift 6, K/DA 5, OGS oversized 4, JDG 4, Secret Garden 3. | `linked.json` | 2026-12-14 |
+| 7.9 | `https://www.tcgplayer.com/product/<productId>` (no slug) opens the right product page and redirects to `?Language=English`. Example: 652799 → "Darius, Trifarian (Alternate Art) - Origins". | browser check | 2026-12-14 |
+
 ## Conflicts / uncertainties
 - **Whether TCGCSV or RiftHunt prices can be used.** Both are free and ask for no permission. But TCGplayer's API Terms, fact 1.4 (c), forbid getting its prices from any third party that collected them through the API, and TCGCSV says its files come "directly" from TCGplayer's API. Most hobby apps use TCGCSV anyway, but that doesn't make it permitted. TCGplayer could object at any time, and a public app with an account system is easy to see. This is a reading of the terms, not legal advice. Status: **legal risk, not settled.**
 - **JustTCG's sources:** it does not name TCGplayer, but "online marketplace sales" may include it. Its own terms govern our use. Ask JustTCG in writing whether its Riftbound prices are cleared for display in a free public app.
@@ -125,6 +161,8 @@ TCGCSV last updated at `2026-12-13T20:06:24+0000`. Files were fetched once for t
 - **Features that could use prices:** missing-card cost per deck ("about $42 to complete"), collection value (Normal or Foil per copy from IMP-083 marks), wishlist total, and a trade's value on both sides. Every price needs its source, its date and a link to the product page.
 
 ## Open questions for RJ
+Questions 1, 2, 5 and 6 are answered by RJ's choice of TCGCSV (6.9). The remaining ones moved to [[ADR-0016 TCGplayer Prices via TCGCSV]].
+
 1. **Prices or links?** Show prices in the app, or only link each printing to TCGplayer, which needs no price licence?
 2. **Is a paid source acceptable?** For example JustTCG at about $19 a month. Or must it stay free, which today leaves links only, or TCGplayer-derived data with terms risk?
 3. **Affiliate income:** join TCGplayer's Impact affiliate program, or use plain links? This needs a check against Riot's rules on charging money.
@@ -133,4 +171,5 @@ TCGCSV last updated at `2026-12-13T20:06:24+0000`. Files were fetched once for t
 6. **Exception to the Riot-only data rule:** an ADR would need to allow a third-party source for prices and IDs only, never card data.
 
 ## Impacts
+_Decision:_ [[ADR-0016 TCGplayer Prices via TCGCSV]] (`proposed`).
 _Which specs this affects:_ [[Card Data Model]] (CARD-050 external IDs: TCGplayer productId per printing is now shown to be mappable by set and number), [[Your Decks Ownership View]] (missing-card cost), [[My Collection]] (collection value), [[Wishlist]], [[Trades]], [[Riot Developer Rules]]. An ADR is needed before any build.
