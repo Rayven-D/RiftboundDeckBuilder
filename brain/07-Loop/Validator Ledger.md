@@ -621,3 +621,19 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 3 | pins, spec-drift | L-001, L-011, L-014 |
 | 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | sonnet | PASS | try 4 | — | — |
 | 2026-12-14 | H-1230 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-14 | H-1482 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1223 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1225 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1226 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1227 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1228 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1490 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1482 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1223 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1225 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1226 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1227 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1228 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1490 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1491 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1492 | spec-writer | sonnet | PASS | try 2 | — | — |
