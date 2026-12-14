@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
 
+## 2026-12-13: UI sweep of dev, copy focus (`loop/ui-sweep-2026-12-13` @ 97fa560)
+- All 7 areas at 1440 and 390, both themes, ui-tester on Opus, on the emulators; inventories built for 6 areas. P1 0, P2 24, P3 46. [[Sweep 2026-12-13]]
+- RJ's focus was too much text: [[Copy Review]] lists 204 rows (42 Remove, 162 shorten) for RJ to mark keep or cut. No board rows filed yet, RJ decides first.
+- Setup: sign-in is email link only now ("Send link"), `.claude/skills/ui-sweep/setup.md` updated; the Functions emulator needed a restart after a cold-start timeout.
+
 ## 2026-12-13: Hotfix 2026-12-13, scanner polish (PR #232, merge 47d399a)
 - Shipped H-1274 and H-1284 (PR #231) to production straight from `dev`, on RJ's call ("just do a hotfix"), with no What's new entry.
 - After: Actions deploy run 49161467347 success; build `web-prod-47d399a`; site 200; the live scanner chunk has "Skipped. Show the next card.", "Put back" and "Turn your phone upright to scan."; `origin/dev` still there (86237f6). Not checked on a real phone; `sync-test` preview not updated.
