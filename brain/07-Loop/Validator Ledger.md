@@ -643,3 +643,10 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1258 | builder | orchestrator | PASS | try 2 | — | — |
 | 2026-12-14 | H-1313 | builder | sonnet | FAIL | try 1 | hygiene | L-030 |
 | 2026-12-14 | H-1313 | builder | orchestrator | PASS | try 2 | — | — |
+| 2026-12-14 | H-1325 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1326 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1327 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1325 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1326 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1327 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1494 | builder | opus | PASS | try 2 | — | — |

@@ -4,7 +4,7 @@
  * The H-124 phone layout is guarded from the source in src/tooling/sign-in-dialog-layout.spec.ts.
  */
 import { InteractivityChecker, LiveAnnouncer } from '@angular/cdk/a11y';
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AccountMenu } from './account-menu';
@@ -44,7 +44,7 @@ describe('Sign-in dialog layout and Send link (SPEC-010 v0.10 SYNC-006)', () => 
     TestBed.configureTestingModule({
       imports: [SignInDialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { online: true, providers: enabledProviders(providers), sendEmailLink } },
+        { provide: MAT_DIALOG_DATA, useValue: { online: signal(true), providers: enabledProviders(providers), sendEmailLink } },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
       ],
     });

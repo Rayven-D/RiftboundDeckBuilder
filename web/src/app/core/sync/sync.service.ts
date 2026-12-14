@@ -26,6 +26,7 @@ import {
   SetPasswordDialog,
   SignInDialog,
   SignInDialogData,
+  signInDialogConfig,
   type SetPasswordDialogData,
   type SetPasswordResult,
 } from './sync-dialogs';
@@ -383,7 +384,7 @@ export class SyncService {
     // SYNC-177 / SYNC-178 (v0.37): the dialog runs the Firebase step; the uid waits here until it has closed.
     let passwordUid: string | null = null;
     const data: SignInDialogData = {
-      online: this.online(),
+      online: this.online,
       providers: enabledProviders(this.providers),
       sendEmailLink: (e) => this.sendEmailLink(e),
     };
@@ -393,7 +394,7 @@ export class SyncService {
       };
       data.sendPasswordReset = (email) => this.engine.sendPasswordReset(email);
     }
-    const ref = this.dialog.open(SignInDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
+    const ref = this.dialog.open(SignInDialog, signInDialogConfig(data, trigger));
     const choice = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) refocusAfterDialog(trigger);
     const google = choice === 'google' && this.providers.includes('google');

@@ -1,4 +1,5 @@
 /** SPEC-010 SYNC-104 (c, f, g) / AC 67 (H-180): the sign-in dialog's age line and Privacy notice link. */
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AGE_LINE, SignInDialog } from './sync-dialogs';
@@ -10,7 +11,7 @@ async function dialog(providers: readonly ('password' | 'email-link' | 'google')
   TestBed.configureTestingModule({
     imports: [SignInDialog],
     providers: [
-      { provide: MAT_DIALOG_DATA, useValue: { online: true, providers: enabledProviders(providers), sendEmailLink: async () => undefined } },
+      { provide: MAT_DIALOG_DATA, useValue: { online: signal(true), providers: enabledProviders(providers), sendEmailLink: async () => undefined } },
       { provide: MatDialogRef, useValue: { close: () => undefined } },
     ],
   });
