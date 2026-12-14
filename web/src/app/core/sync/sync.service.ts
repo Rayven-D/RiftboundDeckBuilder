@@ -2,7 +2,8 @@ import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { DestroyRef, Injectable, InjectionToken, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { environment } from '../../../environments/environment';
 import { NoticeKind, noticeOptions } from '../../shared/sync/notice';
 import { returnTarget, safeReturnPath } from '../../shared/sync/return-path';
@@ -16,8 +17,16 @@ import { AppStores } from '../storage/app-stores';
 import { repairAfterPull } from '../copies/copies.service';
 import { SignInGate } from './sign-in-gate';
 import { AUTH_PROVIDERS } from './auth-providers';
-import { ConfirmEmailDialog, SignInDialog, SignInDialogData } from './sync-dialogs';
-import { UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
+import {
+  ConfirmEmailDialog,
+  SET_PASSWORD_TEXT,
+  SetPasswordDialog,
+  SignInDialog,
+  SignInDialogData,
+  type SetPasswordDialogData,
+  type SetPasswordResult,
+} from './sync-dialogs';
+import { PASSWORD_ROW_TEXT, UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
 import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
@@ -124,6 +133,8 @@ export class SyncService {
   private adaptersOnce: ReturnType<AdapterLoader> | null = null;
 
   private readonly engine: SyncEngine;
+  /** SYNC-184 (e): settles when the password check (and its dialog, if any) is done. */
+  private passwordStep: Promise<void> = Promise.resolve();
   private started = false;
   private hiddenAt: number | null = null;
   /** The app is being torn down (MatDialog closes its dialogs then): no focus is moved. */
@@ -145,8 +156,14 @@ export class SyncService {
       isOnline: () => navigator.onLine,
       notify: (m, kind) => this.notify(m, kind),
       leaveSignInLink: () => this.leaveSignInLink(),
-      onAccountCreated: () => this.promptUsername(),
-      onUsernameReleased: (old) => this.promptUsername(old), // SYNC-170 (g)
+      // SYNC-184 (e) (v0.38): the username prompts wait for the required Set a password dialog.
+      // H-1328: a Sign out from Set a password ends the session: then no username prompt follows.
+      onAccountCreated: () => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername() : undefined)),
+      onUsernameReleased: (old) => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername(old) : undefined)), // SYNC-170 (g)
+      onSessionOpened: (how) => {
+        if (how === 'password' || how === 'google') return; // SYNC-184 (b): it has a password (Google: not asked)
+        this.passwordStep = this.ensurePassword();
+      },
       onStatus: (s) => {
         // H-679 / TEST-064 (c): a session for a uid becomes expected (the gate leaves signed-out) or a sign-in
         // reports a status: guest test data is discarded first; it is never uploaded or merged.
@@ -277,6 +294,70 @@ export class SyncService {
     return this.engine.syncNow();
   }
 
+  /** Each session's check gets its own number: a check still waiting when a newer session opens stops (no second dialog). */
+  private passwordCheck = 0;
+
+  /**
+   * SYNC-184 / SYNC-185 (v0.38): after an email-link sign-in or a restored session, an account without a password gets
+   * the required Set a password dialog. Unknown (offline, a failed call) opens nothing; it is asked again next time.
+   */
+
+  private async ensurePassword(): Promise<void> {
+    const check = ++this.passwordCheck;
+    if (!this.providers.includes('password')) return;
+    const has = await this.engine.hasPassword().catch(() => null);
+    if (has !== false || this.destroyed) return;
+    // After the session's first sync has opened the gate: opening a password form while the first sign-in sync runs
+    // crashed Chromium's page (H-1311 e2e, 2026-12-13). Signed out meanwhile: nothing to ask. A fresh sign-in calls
+    // this while the gate still reads 'signed-out' (the log is updated just after), so 'signed-out' ends the wait
+    // only once the gate has left it (H-1311 retry 3: a fast lookup saw the old state and the dialog never opened).
+    let left = this.gate.state() !== 'signed-out';
+    const gate = await firstValueFrom(
+      toObservable(this.gate.state, { injector: this.injector }).pipe(
+        filter((s) => {
+          if (s !== 'signed-out') left = true;
+          if (check !== this.passwordCheck) return true; // a newer session's check took over
+          return s === 'open' || s === 'session-lost' || (s === 'signed-out' && left);
+        }),
+      ),
+    );
+    if (gate !== 'open' || this.destroyed || check !== this.passwordCheck) return;
+    const email = this.engine.currentEmail();
+    if (!email) return;
+    const data: SetPasswordDialogData = {
+      email,
+      online: this.online,
+      save: (password) => this.engine.setPassword(password),
+      sendReset: () => this.engine.sendPasswordReset(email),
+    };
+    const ref = this.dialog.open<SetPasswordDialog, SetPasswordDialogData, SetPasswordResult>(
+      SetPasswordDialog,
+      dialogConfig('small', { data, disableClose: true, autoFocus: false, restoreFocus: false }),
+    );
+    const result = await firstValueFrom(ref.afterClosed());
+    if (this.destroyed) return;
+    if (result === 'saved') this.notify(SET_PASSWORD_TEXT.saved, 'success');
+    else if (result === 'sign-out') await this.signOut();
+    focusDocumentStart();
+  }
+
+  /**
+   * SYNC-181 (v0.37): Account Information's Set a new password: Firebase's reset email to the signed-in address, then
+   * the success or error notice. Resolves when the notice shows.
+   */
+  async sendPasswordResetToMe(): Promise<void> {
+    const email = this.engine.currentEmail();
+    try {
+      if (!email) throw new Error('No email address for this account');
+      await this.engine.sendPasswordReset(email);
+      if (this.destroyed) return;
+      this.notify(PASSWORD_ROW_TEXT.sent(email), 'success');
+    } catch {
+      if (this.destroyed) return;
+      this.notify(PASSWORD_ROW_TEXT.failed, 'error');
+    }
+  }
+
   /** SYNC-090 / SYNC-091: signs out and clears this device; refused offline (SYNC-081). */
   signOut(): Promise<'ok' | 'offline'> {
     return this.engine.signOut();
@@ -288,16 +369,27 @@ export class SyncService {
    * on close, also when the browser didn't focus it on click (Safari) or focus was lost inside the dialog.
    */
   async openSignIn(trigger?: HTMLElement): Promise<void> {
+    // SYNC-177 / SYNC-178 (v0.37): the dialog runs the Firebase step; the uid waits here until it has closed.
+    let passwordUid: string | null = null;
     const data: SignInDialogData = {
       online: this.online(),
       providers: enabledProviders(this.providers),
       sendEmailLink: (e) => this.sendEmailLink(e),
     };
+    if (this.providers.includes('password')) {
+      data.passwordSignIn = async (email, password, create) => {
+        passwordUid = await this.engine.passwordAuth(email, password, create);
+      };
+      data.sendPasswordReset = (email) => this.engine.sendPasswordReset(email);
+    }
     const ref = this.dialog.open(SignInDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));
     const choice = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) refocusAfterDialog(trigger);
-    if (choice === 'google' && this.providers.includes('google')) {
-      await this.signInWithGoogle();
+    const google = choice === 'google' && this.providers.includes('google');
+    const password = choice === 'password' && passwordUid !== null;
+    if (google || password) {
+      if (google) await this.signInWithGoogle();
+      else await this.engine.finishSignIn(passwordUid!);
       if (this.destroyed) return;
       // Brief H-145 decision 14: a panel's Sign in is replaced by the first-sync line, so its focus falls to
       // <body>; the H-125 fallback then puts it on #main (now, and after the render that removes the panel).
@@ -315,6 +407,11 @@ export class SyncService {
     const r = await this.engine.setUsername(value);
     if (r === 'ok') this.notify(USERNAME_TEXT.saved, 'success');
     return r;
+  }
+
+  /** H-1328: false once the user signed out (e.g. from the required Set a password dialog). */
+  private stillSignedIn(): boolean {
+    return this.gate.state() !== 'signed-out';
   }
 
   /**

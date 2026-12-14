@@ -460,6 +460,29 @@ describe('H-143 / H-176 Account Information: delete dialog state at open and the
     expect(db.get('users/uA')).toBeDefined();
   });
 
+  it('SYNC-182 (H-1311) a password account whose sign-in turns old while the dialog is open: confirming deletes nothing and shows the same step 1 text (no password prompt)', async () => {
+    const auth = new FakeAuth();
+    auth.enabled = ['password', 'email-link'];
+    auth.recentSignIn = true;
+    auth.reauthResult = 'needs-sign-in';
+    const { fixture, db, notices, deleteAll } = await signedIn(auth);
+    await openDeleteDialog(fixture);
+    const del = pane()!;
+    expect(del.querySelector('input[type="password"]')).toBeNull();
+    auth.recentSignIn = false;
+    const input = del.querySelector('input')!;
+    input.value = 'delete';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    buttonIn(del, 'Delete account')!.click();
+    await backToInfo();
+    await vi.waitFor(() => expect(notices).toContain(MESSAGES.reauthNeeded));
+    expect(deleteAll).not.toHaveBeenCalled();
+    expect(auth.deletedUser).toBe(false);
+    expect(db.get('users/uA')).toBeDefined();
+  });
+
   it('AC 55 H-143 Google enabled and a Google identity, signed in 20 minutes ago: type-to-confirm, and confirming opens the re-authentication popup', async () => {
     const auth = new FakeAuth();
     auth.enabled = ['email-link', 'google'];

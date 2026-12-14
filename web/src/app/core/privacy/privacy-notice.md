@@ -13,6 +13,7 @@ Rift Builder, an independent fan project, is responsible for your data. It is fr
 You can use Home and Tournaments without an account; Rift Builder stores nothing in the cloud for that. To import cards or decks you create an account with your email address. We store:
 
 - your email address and a user ID;
+- your password, which Google keeps for us only in a scrambled (hashed) form that no one, including us, can read;
 - your username, the name you choose. Each username belongs to one account. Your friends see it, and so does anyone
 you send a friend request to or who sends you one;
 - your collection: card identifiers, counts and printing identifiers;
@@ -27,7 +28,7 @@ Your username, tag labels, deck names and notes are free text that you control. 
 
 ## What Google collects for us
 
-Our hosting and database provider is Google (Firebase). When you sign in, Google also keeps the IP address and user agent of the sign-in requests, for a few weeks, to keep accounts secure and stop abuse. Sign-in emails are sent from noreply@riftbound-deckbuilder.firebaseapp.com; if you reply to one, the reply goes to riftbuilder.support@gmail.com.
+Our hosting and database provider is Google (Firebase). When you sign in, Google also keeps the IP address and user agent of the sign-in requests, for a few weeks, to keep accounts secure and stop abuse. Sign-in and password reset emails are sent from noreply@riftbound-deckbuilder.firebaseapp.com; if you reply to one, the reply goes to riftbuilder.support@gmail.com.
 
 ## What we do not collect
 

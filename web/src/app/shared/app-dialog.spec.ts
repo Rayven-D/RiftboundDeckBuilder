@@ -119,6 +119,58 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     });
   }
 
+  for (const phone of [false, true]) {
+    const size = phone ? 'phone' : 'desktop';
+    it(`H-1315 / SYNC-185: Back does not close a required (disableClose) dialog; its history entry comes back (${size})`, async () => {
+      useWidth(phone);
+      const url = location.href;
+      const ref = dialog.open(Plain, { disableClose: true });
+      TestBed.tick();
+      const closed = vi.fn();
+      ref.afterClosed().subscribe(closed);
+      const back = popped();
+      history.back();
+      await back;
+      await tick(20);
+      expect(closed).not.toHaveBeenCalled();
+      expect(location.href).toBe(url);
+      expect(marked()).toBe(true);
+      // Its own buttons still close it, and the entry goes again.
+      const cleaned = popped();
+      document.querySelector<HTMLButtonElement>('mat-dialog-container button')!.click();
+      await cleaned;
+      await tick(20);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(marked()).toBe(false);
+    });
+  }
+
+  for (const required of [true, false]) {
+  it(`H-1315 / SYNC-185: phones: a drag down of the title ${required ? 'does not close a required (disableClose) dialog, which has no handle' : 'closes a plain dialog (control)'}`, async () => {
+    useWidth(true);
+    const ref = dialog.open(Plain, { disableClose: required });
+    TestBed.tick();
+    const p = pane()!;
+    expect(p.classList).toContain(DIALOG_SHEET_PANEL);
+    expect(p.querySelector('.dialog-sheet-handle') === null).toBe(required);
+    const closed = vi.fn();
+    ref.afterClosed().subscribe(closed);
+    const title = p.querySelector<HTMLElement>('.mat-mdc-dialog-title')!;
+    const ev = (type: string, y: number, t: number) =>
+      Object.defineProperties(new MouseEvent(type, { bubbles: true, clientY: y, button: 0 }), {
+        pointerId: { value: 1 },
+        isPrimary: { value: true },
+        timeStamp: { value: t },
+      });
+    title.dispatchEvent(ev('pointerdown', 10, 0));
+    for (let i = 1; i <= 10; i++) dispatchEvent(ev('pointermove', 10 + i * 60, i * 10));
+    dispatchEvent(ev('pointerup', 610, 120));
+    await tick(400);
+    expect(closed).toHaveBeenCalledTimes(required ? 0 : 1);
+    if (required) expect(p.style.transform).toBe('');
+  });
+  }
+
   it('phones: a plain dialog opens as the bottom sheet with a handle', () => {
     useWidth(true);
     dialog.open(Plain);
