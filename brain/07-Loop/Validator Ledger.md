@@ -622,3 +622,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | sonnet | PASS | try 4 | — | — |
 | 2026-12-14 | H-1500 | spec-writer | sonnet | FAIL | try 1 | docs | — |
 | 2026-12-14 | H-1500 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1501 | builder | opus | FAIL | try 1 | test-fail | L-027 |
