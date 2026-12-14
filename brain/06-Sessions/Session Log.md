@@ -5,7 +5,7 @@ tags: [sessions]
 
 Newest first. One short entry per working session.
 
-Older entries: [[Session Log 2026-12-06 to 2026-12-09]], [[Session Log 2026-12-02 to 2026-12-06]], [[Session Log 2026-12-01]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-25]], [[Session Log 2026-11-24 (late)]], [[Session Log 2026-11-24]], [[Session Log 2026-11-24 (day)]] and [[Session Log 2026-11-23 (early)]] (archived).
+Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
 ## 2026-12-13: Hotfix 2026-12-13, scanner polish (PR #232, merge 47d399a)
 - Shipped H-1274 and H-1284 (PR #231) to production straight from `dev`, on RJ's call ("just do a hotfix"), with no What's new entry.
