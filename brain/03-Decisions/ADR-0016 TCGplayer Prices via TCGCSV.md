@@ -19,13 +19,14 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 8. "For the deck, its default will say "deck today: $12.34" then the user can click to cycle between that, "Collected total: $1.20" and "Missing Total: $11.14" and it'll cycle thru that. It doesn't save the state of it and on refresh always goes back to deck total. This will only be displayed in the deck details screen"
 9. Answers to the five deck-chip points put to RJ (held printing for collected copies, deck's printing for missing cards, no-price cards add 0.00, a screen-reader label saying what a click does, "Deck total" as the label): "Yes it'll be print specific", "Yes", "He's" (*read as "Yes"*), "Yes", "And yes".
 10. "And one more thing. We'll also do totals to the users collection. On mobile, it'll show as a chip when the users selects that folder about the total price of all cards in that folder. On desktop, it'll just show as a chip on the left folder selection. Wishlist will also have a grand total cost displayed there too"
+11. "Yes every copy counts as its own for every total amount. x3 a card will *3 the market price for it in calculations. Every folder in collections, even card inbox, master, and in decks, will show the totals"
 
 **In short:**
 - A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
 - Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
 - Each user can turn prices off in account settings; they are **on by default**.
-- Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh. Collection folders get a total chip (in the folder list on desktop, on the selected folder on phones), and the Wishlist gets a grand total chip.
+- Prices appear **only as a chip**: in every card info dialog, Wishlist card details included, in the scan pop-up and scan list, and on Deck detail as a deck chip. A single card's chip links to TCGplayer. The deck chip links nowhere; a click cycles Deck total → Collected total → Missing total, and it starts on Deck total after every refresh. Every place in Collection gets a total chip: Master collection, Card Inbox, each folder and each deck (in the place list on desktop, on the selected place on phones). Every copy counts: ×3 is 3 × the price, and the Wishlist gets a grand total chip.
 - Riot stays the only source of card data.
 
 Anything not in RJ's words above is marked *default, proposed*.
@@ -108,24 +109,25 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
        - Missing cards use the price of the printing the deck names, else the card's default printing.
        - No-match cards add 0.00 (decision 5).
      - **RJ, words 9:** the chip is a button, not a link, and says what a click does, for example "Deck total: $12.34. Show collected total". Exact wording is for the spec.
-   - **Collection folder totals** (RJ, words 10). "the total price of all cards in that folder".
-     - **Phones:** a chip when the user selects a folder.
-     - **Desktop:** a chip on each folder in the folder list on the left.
+   - **Collection place totals** (RJ, words 10 and 11). "the total price of all cards in that folder"; "Every folder in collections, even card inbox, master, and in decks, will show the totals".
+     - Every place in Collection gets one ([[Physical Copies and Folders]]): **Master collection** (every copy), **Card Inbox**, **each folder** and **each deck**.
+     - **Phones:** a chip when the user selects the place.
+     - **Desktop:** a chip on each place in the list on the left.
+     - **Every copy counts on its own (RJ, words 11):** "x3 a card will *3 the market price for it in calculations", each at its own printing's price. This holds for every total: deck, place and Wishlist.
      - *Default, proposed:*
-       - Every physical copy in the folder counts at its own printing's price.
-       - The total covers only that folder's own copies, not those of folders inside it.
+       - A deck's place total equals its Collected total on Deck detail.
        - No-match cards add 0.00.
        - The chip is plain, not a link.
    - **Wishlist grand total** (RJ, words 10). "Wishlist will also have a grand total cost displayed there too".
      - *Default, proposed:*
-       - Each wishlist entry counts at its printing's price times its ×N count.
+       - Each wishlist entry counts at its printing's price times its ×N count (RJ, words 11).
        - An entry with no printing uses the card's default printing.
        - The chip sits in the Wishlist header and is plain, not a link.
    - **Scanning**, "in the pop-up at the bottom when a scan is successful and in the full list of all the scans. Show it as the same tag/chip."
    - *Default, proposed:*
      - The chip shows the printing's price ("$1.80") or "No Price Info" (decision 5).
      - On a single card it is a link chip (decision 6); the deck total chip is plain.
-     - Nothing else (tiles, lists, Trades, a whole-collection total) shows prices until RJ adds it.
+     - Nothing else (tiles, lists, Trades) shows prices until RJ adds it.
      - With the user switch off (decision 7), no chip shows anywhere.
      - Where a card info dialog shows a deck or friend's card, the chip is the price of the printing shown.
 9. **Attribution** (*default, proposed*), followed as if TCGplayer had approved us:
