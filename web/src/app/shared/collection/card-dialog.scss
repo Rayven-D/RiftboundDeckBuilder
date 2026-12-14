@@ -383,7 +383,50 @@ p {
   }
 }
 
-@include sheet.chrome();
+// COLL-136 (d): Previous / Next are head buttons from 40rem up; on phones they move to a step bar fixed at the bottom
+// of the sheet (Brief H-698 S5), the deck sheet's bar (deck-card-dialog.scss).
+.step-bar {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .head-step {
+    display: none;
+  }
+
+  .step-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 var(--space-2) env(safe-area-inset-bottom);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+
+    button {
+      min-width: 96px;
+      min-height: 44px;
+      font-size: var(--font-size-md);
+
+      .step-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      app-icon {
+        font-size: 20px;
+      }
+    }
+  }
+
+  .step-next {
+    justify-content: flex-end;
+  }
+}
+
+@include sheet.chrome($footer: true);
 
 // H-833 (SPEC-018 FRND-043, brief H-830 §6.4): the Hidden mark under the printing line and the Friends section.
 .hidden-mark {

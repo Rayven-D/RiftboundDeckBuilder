@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-14: Card details everywhere (H-1471), `loop/H-1470-card-details-everywhere`
+- Builder: COLL-136 Previous / Next in the Collection card dialog on every size (phone step bar, `[` / `]` skip text fields, focus to the tile last shown or the nearest one, disabled when the card leaves the tiles shown); FRND-071 card details on a friend's collection (step bar), deck (tiles are buttons; `app-deck-card-dialog` friend mode) and wishlist (`app-friend-wish-dialog` rebuilt as the card-details frame with Card facts, Keywords, Previous / Next); OWN-171 deck details art always full colour.
+- Tests: lint clean; ng test 3611/3611 (225 files); e2e full run 476 passed, 1 skipped, 2 failed (both new H-1471 tests, timing; fixed, then 4/4 clean runs of the file); emulator e2e 20/20 incl. new 2b (ACs 26 to 28). H-1471 to `verify`.
+
 ## 2026-12-13: UI sweep of dev, copy focus (`loop/ui-sweep-2026-12-13` @ 97fa560)
 - All 7 areas at 1440 and 390, both themes, ui-tester on Opus, on the emulators; inventories built for 6 areas. P1 0, P2 24, P3 46. [[Sweep 2026-12-13]]
 - RJ's focus was too much text: [[Copy Review]] lists 204 rows (42 Remove, 162 shorten) for RJ to mark keep or cut. No board rows filed yet, RJ decides first.
