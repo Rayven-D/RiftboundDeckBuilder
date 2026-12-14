@@ -368,8 +368,8 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
 ┌ Lightning Rush                                       [‹][›] [✕] ┐
 │ ┌──────────┐   Main Deck · 1 of 3 available                      │
 │ │ full art │   (2 of 3 in this deck · Main Deck 2 of 2 ·          │
-│ │ with the │    Sideboard 0 of 1)          ← only when split     │
-│ │ same fill│                                                     │
+│ │ in full  │    Sideboard 0 of 1)          ← only when split     │
+│ │ colour   │                                                     │
 │ └──────────┘   This deck                                          │
 │ ⛔ Banned since  Owned for decks: 2 (1 more excluded from decks)   │
 │   Nov 23, 2026  Locked by other decks: 1                          │
@@ -396,7 +396,7 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
 │                 <rules text, verbatim, plain>                      │
 └────────────────────────────────────────────────────────────────────┘
 ```
-- The art shows the same `state` / `fill` as the tile, at `fullUrl` (OWN-016), alt = card name.
+- The art is in full colour (SPEC-005 0.45 OWN-171, RJ 2026-12-14, built H-1471; it was the tile's `state` / `fill`), at `fullUrl` (OWN-016), alt = card name.
 - Breakdown lines are the SHARE-043 strings word for word, built from `OwnershipCard`
   (`ownedForDecks`, `ownedExcluded`, `lockedByOthers`, `available`, `cardRequired`,
   `heldByThisDeck`, `extra`, `allocationByZone`).

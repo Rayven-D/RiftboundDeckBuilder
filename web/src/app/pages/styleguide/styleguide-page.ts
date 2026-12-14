@@ -387,7 +387,7 @@ export class StyleguidePage {
         const i = this.sample.tiles.findIndex((t) => t.entryId === id);
         return this.sample.tiles[i + step]?.entryId ?? null;
       },
-      stepping: !this.breakpoints.isMatched(PHONE), // as Collection: no stepping on phones (Brief H-698 S4)
+      stepping: true, // as Collection (COLL-136): the step bar on phones
     };
     // H-699: the same config as Collection, so the phone sheet can be reviewed here without signing in.
     this.dialog.open(CardDialog, {
