@@ -1101,6 +1101,7 @@ describe('H-1412 AC11: a Legend with a friendlyName in Deck Import (live snapsho
     expect(text.startsWith("Legend:\n1 Evelynn, Agony's Embrace\n\n")).toBe(true);
     const r = review(prep(text, live));
     expect(r.lines.every((l) => l.zoneMethod === 'section')).toBe(true);
+    expect(r.questions).toEqual([]);
     expect(r.draft.legend?.cardKey).toBe('agonys embrace');
     expect(r.draft.champion?.cardKey).toBe('evelynn consuming');
     expect(r.draft.main).toEqual([{ cardKey: 'last caress', name: 'Last Caress', qty: 3 }]);
@@ -1108,14 +1109,25 @@ describe('H-1412 AC11: a Legend with a friendlyName in Deck Import (live snapsho
     expect(r.name).toBe("Evelynn, Agony's Embrace");
   });
 
-  it("H-1412 / DECK-070: Legend lines in either form resolve to agonys embrace; review and default deck name show Evelynn, Agony's Embrace", () => {
+  it("H-1412 / DECK-070 (Legend-only text, so PICK_CHAMPION is expected): Legend lines in either form resolve to agonys embrace; review and default deck name show Evelynn, Agony's Embrace", () => {
     for (const legendLine of ["1 Evelynn, Agony's Embrace", "1 Agony's Embrace"]) {
       const r = review(prep(`Legend:\n${legendLine}`, live));
       expect(r.draft.legend?.cardKey, legendLine).toBe('agonys embrace');
+      expect(r.lines.every((l) => l.zoneMethod === 'section'), legendLine).toBe(true);
       // The stored entry keeps the card's name; screens look the card up and show displayName.
       expect(r.draft.legend?.name).toBe("Agony's Embrace");
       expect(r.lines[0].name).toBe("Evelynn, Agony's Embrace");
       expect(r.name).toBe("Evelynn, Agony's Embrace");
+    }
+  });
+
+  it("DECK-070 / H-1412: a deck whose Legend is OGN-299/298 with no name is named Kai'Sa, Daughter of the Void", () => {
+    const card = live.cards['daughter of the void'];
+    expect(card.printingIds).toContain('OGN-299/298');
+    for (const legendLine of ["1 Kai'Sa, Daughter of the Void", '1 Daughter of the Void']) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('daughter of the void');
+      expect(r.name, legendLine).toBe("Kai'Sa, Daughter of the Void");
     }
   });
 });
