@@ -5,7 +5,7 @@ version: 0.3.0
 updated: 2026-12-14
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.8.0, SPEC-003 0.35, SPEC-007 0.46, SPEC-010 0.40, SPEC-014 0.8.2, SPEC-015 0.10, SPEC-021 0.2"
+pins: "SPEC-001 0.8.0, SPEC-003 0.35, SPEC-007 0.46, SPEC-010 0.41, SPEC-014 0.8.2, SPEC-015 0.10, SPEC-021 0.2"
 research: ["[[Adding Cards Options]] (option 3, H-1102 box)", "[[Adding Cards Sources]] (facts 1.6, 1.7, 1.8, 2.1, 2.2, 6.1, 6.4)"]
 decisions: ["[[ADR-0014 On-Device Card Scanning]] (accepted, RJ 2026-12-11)"]
 board: H-1102, H-1229, H-1421, H-1510

@@ -5,7 +5,7 @@ version: 0.2
 status: draft
 updated: 2026-12-14
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016, SPEC-017, SPEC-018, SPEC-020]
-pins: "SPEC-001 0.8.0, SPEC-003 0.35, SPEC-005 0.48, SPEC-006 0.38, SPEC-007 0.46, SPEC-010 0.40, SPEC-015 0.10, SPEC-016 0.3.0, SPEC-017 0.2.2, SPEC-018 0.3.4, SPEC-020 0.3.0"
+pins: "SPEC-001 0.8.0, SPEC-003 0.35, SPEC-005 0.48, SPEC-006 0.38, SPEC-007 0.46, SPEC-010 0.41, SPEC-015 0.10, SPEC-016 0.3.0, SPEC-017 0.2.2, SPEC-018 0.3.4, SPEC-020 0.3.0"
 research: ["[[TCGplayer Card Prices 2026-12-14]] (as_of 2026-12-14; facts 1.4, 1.6, 3.2, 3.3, 3.6, 4.1, 7.1 to 7.9)"]
 decisions: ["[[ADR-0016 TCGplayer Prices via TCGCSV]] (accepted, RJ 2026-12-14)", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 board: H-1510, H-1511, H-1512, H-1513, H-1514, H-1515, H-1516, H-1517, H-1518, H-1519, H-1520, H-1521
