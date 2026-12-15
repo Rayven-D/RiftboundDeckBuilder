@@ -90,6 +90,28 @@ async function noDialogFor(page: Page, ms = 1500): Promise<void> {
   await expect(dialog(page)).toHaveCount(0);
 }
 
+/** SPEC-012 AC 24: signed in with an older release, /changelog opens the dialog over the page, the page is unchanged. */
+async function ac24(page: Page, tap: boolean): Promise<void> {
+  const pageTitles = () => page.locator('app-changelog-page ol[app-changelog-entries] h2.entry-title').allTextContents();
+  const fileTitles = (CHANGELOG as Entry[]).map((e) => e.title);
+  await seed(page, older(1));
+  await opened(page, '/changelog');
+  // The dialog is over the page: the page's heading and all its entries (including the undated one) are in the document.
+  await expect(page.locator('app-changelog-page h1')).toHaveText("What's new");
+  expect(await pageTitles()).toEqual(fileTitles);
+  await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
+  expect(new URL(page.url()).pathname).toBe('/changelog');
+  if (tap) await ok(page).tap();
+  else await ok(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/changelog');
+  expect(await pageTitles()).toEqual(fileTitles);
+  await expect.poll(() => storedSeen(page)).toEqual({ value: NEWEST.version, pending: true });
+  await page.reload();
+  await expect(page.locator('app-changelog-page h1')).toBeVisible();
+  await noDialogFor(page);
+}
+
 test.beforeAll(() => {
   if (shots) mkdirSync(SHOTS, { recursive: true });
 });
@@ -101,7 +123,7 @@ test.beforeEach(async ({ context }) => {
 test.describe('1440 wide', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("AC 14 older release: one role=dialog named What's new, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
+  test("AC 14 / LOG-080 older release: one role=dialog named What's new, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     const d = dialog(page);
@@ -115,6 +137,24 @@ test.describe('1440 wide', () => {
     await expect(d).not.toContainText('Coming soon');
     await expect(d.getByRole('button')).toHaveCount(1);
     await expect(d.getByRole('link')).toHaveCount(0);
+  });
+
+
+  test("LOG-087 one filled button reading exactly Oh, cool!: no Cancel, no second button, no close icon; it closes the dialog", async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    const d = dialog(page);
+    await expect(d.getByRole('button')).toHaveCount(1);
+    await expect(d.getByRole('button')).toHaveText('Oh, cool!');
+    await expect(d.getByRole('button', { name: /cancel|close|✕|×/i })).toHaveCount(0);
+    await expect(d.locator('.mat-mdc-dialog-actions button')).toHaveCount(1);
+    await expect(ok(page)).toHaveClass(/mat-mdc-unelevated-button/); // matButton="filled"
+    await ok(page).click();
+    await expect(d).toHaveCount(0);
+  });
+
+  test('AC 24 / LOG-093 /changelog at 1440: the dialog opens over the page, the page entries are unchanged, and Oh, cool! closes it and records the release', async ({ page }) => {
+    await ac24(page, false);
   });
 
   test('AC 15 same release: no dialog', async ({ page }) => {
@@ -131,7 +171,7 @@ test.describe('1440 wide', () => {
     expect((await storedSeen(page)).value).toBe('0.0.99');
   });
 
-  test('AC 17 signed out with empty storage: no dialog on /, /tournaments or /changelog, no storage key added, no Firebase request', async ({ page }) => {
+  test('AC 17 / LOG-093 / LOG-082 signed out with empty storage: no dialog on /, /tournaments or /changelog, no storage key added, no Firebase request', async ({ page }) => {
     const firebase: string[] = [];
     page.on('request', (r) => {
       if (/firebase|googleapis|:9099|:8080/.test(r.url())) firebase.push(r.url());
@@ -153,7 +193,7 @@ test.describe('1440 wide', () => {
     ['(ii) Escape', (page: Page) => page.keyboard.press('Escape')],
     ['(iii) a backdrop click', (page: Page) => page.mouse.click(20, 450)],
   ] as const) {
-    test(`AC 18 ${way} closes it, records the release (pending for the next push) and a reload opens no dialog`, async ({ page }) => {
+    test(`AC 18 / LOG-088 ${way} closes it, records the release (pending for the next push) and a reload opens no dialog`, async ({ page }) => {
       await seed(page, older(1));
       await opened(page);
       await close(page);
@@ -164,7 +204,7 @@ test.describe('1440 wide', () => {
     });
   }
 
-  test("AC 18 (iv) the browser's Back closes it, the URL stays /decks, and one more Back leaves the page", async ({ page }) => {
+  test("AC 18 (iv) / LOG-088 the browser's Back closes it, the URL stays /decks, and one more Back leaves the page", async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     await page.goBack();
@@ -187,7 +227,7 @@ test.describe('1440 wide', () => {
     await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
   });
 
-  test('AC 21 1440 x 900 one entry: centred, 32rem wide, fits its content with no scroll bar (and no extra tab stop)', async ({ page }) => {
+  test('AC 21 / LOG-090 1440 x 900 one entry: centred, 32rem wide, fits its content with no scroll bar (and no extra tab stop)', async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     await settled(page);
@@ -212,7 +252,7 @@ test.describe('1440 wide', () => {
 test.describe('1440 x 800', () => {
   test.use({ viewport: { width: 1440, height: 800 } });
 
-  test('AC 21 an entry list taller than the cap: title and Oh, cool! stay visible, the content scrolls, and the keyboard reaches and scrolls it', async ({ page }) => {
+  test('AC 21 / LOG-090 / LOG-092 (d) an entry list taller than the cap: title and Oh, cool! stay visible, the content scrolls, and the keyboard reaches and scrolls it', async ({ page }) => {
     await seed(page, older(5));
     await opened(page);
     await settled(page);
@@ -267,7 +307,7 @@ test.describe('1440 x 800', () => {
 test.describe('390 wide', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('AC 20 phone: the bottom sheet with the handle; Oh, cool! is last, full width of the action bar, at least 44 px, stays in view while the entries scroll; no taller than the cap', async ({ page }) => {
+  test('AC 20 / LOG-091 phone: the bottom sheet with the handle; Oh, cool! is last, full width of the action bar, at least 44 px, stays in view while the entries scroll; no taller than the cap', async ({ page }) => {
     await seed(page, older(3));
     await opened(page);
     await settled(page);
@@ -321,7 +361,11 @@ test.describe('390 wide', () => {
     }
   });
 
-  test('AC 18 (v) at 390 a swipe down on the handle closes it and records the release; a reload opens no dialog', async ({ page }) => {
+  test('AC 24 / LOG-093 /changelog at 390: the dialog opens over the page, the page entries are unchanged, and Oh, cool! closes it and records the release', async ({ page }) => {
+    await ac24(page, true);
+  });
+
+  test('AC 18 (v) / LOG-088 at 390 a swipe down on the handle closes it and records the release; a reload opens no dialog', async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     await settled(page);
@@ -338,7 +382,7 @@ test.describe('390 wide', () => {
     await noDialogFor(page);
   });
 
-  test('AC 18 (i) at 390 Oh, cool! closes the sheet and records the release', async ({ page }) => {
+  test('AC 18 (i) / LOG-088 at 390 Oh, cool! closes the sheet and records the release', async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     await ok(page).tap();
