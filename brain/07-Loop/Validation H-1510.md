@@ -72,3 +72,16 @@ updated: 2026-12-14
 ### Notes
 - Commit e0e53b84 changed [[TCGplayer Prices]] (PRICE-024's new counting rule), [[Accounts and Sync]] AC 130, [[Card Data Model]] CARD-050 and the [[My Collection]] Summary with no version bump or changelog line; these are still inside the unmerged 0.2 / 0.40 / 0.8.0 / 0.46, but the v0.2 Summary bullet and the Spec Index cell do not mention the pair-product rule of PRICE-024.
 - [[Accounts and Sync]] Depends-on still says SPEC-015 "pinned at v0.7 above since v0.31" (now 0.10) and [[Deck Import]] DECK-010 "SPEC-003 0.26, pinned at 0.28 since v0.33" (now 0.35): stale before this item and already on todo row H-1484, whose text still says "pinned at 0.8.1 above".
+
+## Retry 3
+
+2026-12-14 · H-1510 (retry 3), H-1515, H-1522, H-1526, H-1527 (commit f19ffc36) · **PASS** · checks: linking re-run of PRICE-020 to PRICE-025 on `data/cards.json` + `data/cache/tcgcsv/2026-12-14/` (linked, mismatches token by token, no match token by token, duplicates, market prices, unlinked products by group and single / pair, RAD / PR / OPP products named one by one, UNL / SFD / VEN / OGN singles checked as runes), research 7.8 group sum, old-count sweep (395 / 412 / 386 / "17 pair" over live notes), L-001 pins and history for the 3 files f19ffc36 touched, L-019 paren balance on the 5 changed lines, CRLF on the 3 files · failures: none
+
+### Passed
+- **H-1515, H-1522 (counts):** the re-run gives 1,394 linked with matching names, 7 name mismatches (OGN-271 to OGN-274, SFD-T01 to SFD-T03), 14 no match (UNL-T01 to T08, VEN-T01 to T06), no product claimed twice, 1,401 linked, none without a market price: as PRICE-022, PRICE-023, PRICE-041, AC 6 and CARD-050 state.
+- **H-1526:** unlinked products with a `Number`: **412** = **386** single-number + **26** pair products (UNL 10, VEN 6, RAD 6, PR 2, SFD 1, OPP 1), exactly as PRICE-024, the v0.2 Summary bullet, the 0.2 changelog entry and the Spec Index cell state. No live spec quotes "17 pair products" or the 395 + 17 split any more (the only hits are board rows H-1522 / H-1526, which describe the old text).
+- **H-1527:** research 7.8 per group matches the cache product by product: RAD 27 = 15 signatures (`168*/167` to `183*/167`, two products on `179*/167`) + 6 token pairs (`T01 // T02`, `T02 // T05`, `T03 // T07`, `T04 // T07`, `T05 // T06`, `T06 // T07`) + 6 runes `R01b` to `R06b`; PR 15 = 13 singles + 2 pairs (`T02 // T03`, `T02 // T05`); OPP 249 = 248 + 1 pair (`T02 // T03`); UNL / SFD / VEN 24 / 18 / 12 and OGN 6 are all runes; the groups sum to 395. The 395 is 386 + 9 pairs, consistent with PRICE-024's 412.
+- **H-1510:** f19ffc36 bumps no version and edits no Depends-on or `pins:` line; its changelog edit is inside the unmerged 0.2 entry (this item's own version), no past entry. Every changed line is paren-balanced (5/5, 8/8, 11/11, 6/6, 10/10). The 3 files keep CRLF. Pins, the changelog-history diff and L-011 passed in retry 2 and are otherwise untouched.
+
+### Notes
+- Research 7.8 ends "the other groups have not been checked for pair products". The re-run shows none of the other groups in the 395 holds a pair product (the UNL, VEN and SFD pair products are outside the 395, counted only in PRICE-024's 412). The hedge is understated, not wrong; no row.

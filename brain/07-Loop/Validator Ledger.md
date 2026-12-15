@@ -670,3 +670,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1523 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-14 | H-1524 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-14 | H-1525 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-14 | H-1510 | spec-writer | opus | PASS | try 4 | — | — |
+| 2026-12-14 | H-1515 | spec-writer | opus | PASS | try 3 | — | — |
+| 2026-12-14 | H-1522 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1526 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-14 | H-1527 | researcher | opus | PASS | try 1 | — | — |
