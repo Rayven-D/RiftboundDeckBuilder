@@ -41,9 +41,9 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-007 [[My Collection]] | 0.44.1 `review` | Card facts labelled rows again (RJ 2026-12-14, K2 reverted); dialog header copy (H-1421); Previous / Next over the tiles shown, `[` / `]` keys (COLL-136, *place and phone bar default, proposed*); Add menu with Scan cards (H-1102) on the FAB; select mode Move and Remove in every place (COLL-118); SAMPLE drop removes marks too (COLL-120 (h)) |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.38.3 `review` | Email-link and password sign-in (sign-in dialog polish, Open question 36 *default, proposed*), Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
+| SPEC-010 [[Accounts and Sync]] | 0.39.0 `review` | `lastSeenRelease` for the What's new dialog (H-1506, *default, proposed*); Email-link and password sign-in (sign-in dialog polish, Open question 36 *default, proposed*), Firestore sync (`cards[k].m` marks), account menu, privacy notice 0.6.1, unique usernames |
 | SPEC-011 [[Keyword Explanations]] | 0.4.1 `review` | Keywords also on own deck card details (KW-057, RJ 2026-12-14); Definitions from Riot reminder text, option A2 (ADR-0008); object keywords borrow by object phrase (KW-012a, *default, proposed*) |
-| SPEC-012 [[Changelog]] | 0.2.1 draft | public What's new page |
+| SPEC-012 [[Changelog]] | 0.3.0 draft | public What's new page; What's new dialog on load for signed-in users (RJ 2026-12-14, H-1506; builder H-1507) |
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.8.2 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.8.1 draft | Save notice "Deck saved." + Undo, short lock notices (H-1422); decks and folders hold physical copies; per-deck locks; an import fills short unlocked decks (COPY-067); marks per collection card, not per place (COPY-108) |
