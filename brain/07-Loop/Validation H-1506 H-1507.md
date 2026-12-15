@@ -31,3 +31,17 @@ tags: [loop, validation]
 - The `users/{uid}` table in [[Firestore Data Shape]] lists neither `lastSeenRelease` nor the older `username`.
 - In the screenshots the entry titles (`<h3>`) look as large as the dialog title (`<h2>`) or larger. A taste call for RJ.
 - The privacy notice line and the rules-first deploy order still gate production (SPEC-010 Open question 37 (c), SYNC-188 (f)).
+
+## Retry 1
+
+2026-12-15 · H-1506, H-1507, H-1508, H-1580, H-1581, H-1582 at 01edf85e · **PASS (all six)** · checks: the three earlier failures, the diff from 55019bfc, L-003, L-007, L-011, L-001 and L-019 (scripts), tsc, lint, the 3 What's new unit specs, the What's new e2e file, the emulator suite · 0 failures, 1 follow-up row (H-1583, P3)
+
+- Scope: `git diff 55019bfc HEAD` touches `brain/` and two e2e files only; no app code, unit test or rules change, so the first run's full unit, build and rules results stand.
+- H-1580: LOG-003, LOG-084 ("Any route"), LOG-093, the Summary and AC 24 agree: for a signed-in user the dialog opens on any page, `/changelog` included. Open question 17 calls it the orchestrator's choice, not RJ's. AC 24 passes at 1440 and 390.
+- H-1581 (L-011): each default clause of LOG-080 to LOG-094 is in Open questions 8 to 25, and SYNC-188 (a) to (g) in SPEC-010 Open question 37. RJ's message is still verbatim in both places, the Source-cell quotes match it, and no new clause is attributed to him.
+- H-1508: AC 22's three Givens can be reached under SYNC-154 and LOG-085, and LOG-084 (d) says why Choose a username is never due with What's new.
+- H-1582: three emulator tests titled AC 22 pass (older release, no release, a dialog the user opened first with Firestore held); each checks that at most one dialog was open. LOG-080 to LOG-093 are each in a test title, and I read the newly titled tests: each asserts what its ID says, for the part its title names.
+- The released-name Given has a unit test only. Judged enough: H-1582 asked for the other two cases, AC 22 has e2e tests by number, and the unit test drives the real `SyncService`. The e2e is in H-1583.
+- Runs: tsc (app, spec) and lint clean; unit 43/43, no `NG0`; `whats-new-h1507.e2e.ts` 21/21; emulator suite 32/32 (`FUNCTIONS_DISCOVERY_TIMEOUT=60`).
+- Versions stay 0.3.0 and 0.39.0 by the orchestrator's decision (unmerged), so "version bump, pins" in the rows was not checked as a failure. No stale live pin.
+- H-1583 also holds: AC 24's second Given (nothing recorded while the dialog is open) is not asserted, and one changelog phrase is out of date.
