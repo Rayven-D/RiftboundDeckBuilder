@@ -705,3 +705,11 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1532 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-14 | H-1533 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-14 | H-1521 | builder | opus | FAIL | try 1 | traceability, scope, spec-drift | L-003, L-007, L-014, L-030 |
+| 2026-12-15 | H-1512 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-15 | H-1513 | builder | opus | FAIL | try 1 | test-fail, runtime, a11y, traceability, spec-drift, docs | L-003, L-007, L-014, L-024 |
+| 2026-12-15 | H-1514 | builder | opus | FAIL | try 1 | test-fail, traceability | L-003, L-007 |
+| 2026-12-15 | H-1521 | builder | opus | FAIL | try 2 | traceability | L-003, L-007 |
+| 2026-12-15 | H-1534 | builder | opus | FAIL | try 1 | docs | — |
+| 2026-12-15 | H-1535 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1536 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1537 | spec-writer | opus | PASS | try 1 | — | — |

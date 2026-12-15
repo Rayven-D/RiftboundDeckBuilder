@@ -54,3 +54,9 @@ Run in this worktree at 3b3fc649; every emulator was started by `emulators:exec`
 
 ### Lessons used
 L-001, L-011, L-014, L-019 (checked, not hit), L-025 (checked, held), L-029, L-030.
+
+## Retry 2
+2026-12-15 · H-1512 · **PASS** · retry 1's one failure (API Contracts example), pins, whole-tree grep, emulator suite, own probe of a real price document read; `test:functions` 147 and `test:rules` 132 run by the caller · failures: none
+
+- The [[API Contracts]] example now reads `f: 2.35` and says it is made up; the `price-fixtures.ts` header is true.
+- ADR-0016 line 98 still pairs the Darius card with the live price. It is not in H-1512's scope (functions, rules, contract); it fails H-1534's wider Accept (row H-1545, [[Validation H-1513 H-1514]]).

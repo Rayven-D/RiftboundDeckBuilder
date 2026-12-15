@@ -38,3 +38,10 @@ Run in this worktree; every emulator was started by `emulators:exec` and stopped
 
 ## Lessons used
 L-002 (held), L-003 and L-007 (hit: SPEC-003 AC 76), L-014 (hit: the builder's defaults against Trades, Accounts and Sync), L-020 (base rerun in a clean worktree; one pre-existing and two load flakes), L-024 (full e2e and the emulator suite, since shared engines changed), L-029, L-030 (hit: PNGs restored). Not in scope: L-001, L-011, L-019 (no spec edited by 7bfe3c89), L-023, L-027, L-028, L-031 (no UI string or markup changed); L-025 checked under [[Validation H-1512]] retry 1.
+
+## Retry 1
+2026-12-15 · H-1521 · **FAIL** · findings H-1535, H-1536, H-1537 rechecked, full Playwright (579), emulator suite (32), trace, merge check at 7847878b · failures: 1 (row H-1543)
+
+- H-1535, H-1536 and H-1537 are fixed ([[Validation H-1513 H-1514]]).
+- **Failure (H-1543):** [[Accounts and Sync]] AC 131 and [[Trades]] AC 29, written for this build, have uncovered parts. Expected: a test for each. Actual: none for a 151-entry `copyMarks`, for `acceptTrade` with an invalid placement `m` or an invalid deck `copyMarks`, or for a receipt with `deltas.placementMarks`.
+- Not H-1521's: the e2e failures of the merged tree (H-1540, H-1541) come from the price build and the merge.
