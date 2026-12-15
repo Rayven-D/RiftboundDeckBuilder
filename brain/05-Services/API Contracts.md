@@ -1608,7 +1608,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
     (pushed with the next push; not counted in `pendingCount`).
   - **Engine:** `lastSeenRelease(): string | null`, `accountUid(): string | null` (the signed-in uid, or the linked uid
     while the gate is open when the restore could not run), `markReleaseSeen(version)` (raises the cache at once, never
-    lowers, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
+    lowers, saves nothing when the stored log is no longer this account's, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
   - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
     `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
   - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
