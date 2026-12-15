@@ -111,7 +111,7 @@
   text-align: left;
   cursor: pointer;
 }
-:is(.title, .round, .again, .not-right, .error-message):focus-visible {
+:is(.title, .round, .anyway, .not-right, .error-message):focus-visible {
   outline: 2px solid var(--scan-on-video);
   outline-offset: 2px;
 }
@@ -189,7 +189,7 @@
   height: 48px; // fixed: the guide box below must not move when "Add another" comes (SCAN-028)
   padding: 0 var(--side);
 }
-.pill-box--again {
+.pill-box--anyway {
   display: flex;
   align-items: center;
   align-self: flex-start; // 320 wide: a three-line message grows downwards, never up over Close (SCAN-096 (a))
@@ -202,28 +202,11 @@
     line-height: 18px;
     white-space: normal;
   }
-
-  // H-1284: the pill keeps the width of the same-card words (data-sizer), so the button stays where a second tap lands.
-  .pill[data-sizer] {
-    display: grid;
-    justify-items: center;
-
-    &::after {
-      content: attr(data-sizer);
-      grid-area: 1 / 1;
-      visibility: hidden;
-      height: 0;
-      overflow: hidden;
-    }
-  }
-  .pill-text {
-    grid-area: 1 / 1;
-  }
 }
-.again {
+.anyway {
   margin: 2px;
 }
-.again,
+.anyway,
 .not-right {
   flex: none;
   min-height: 44px;

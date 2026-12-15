@@ -135,6 +135,8 @@ interface ScanData {
 const DESKTOP = '(min-width: 64rem) and (orientation: landscape)';
 /** SCAN-097: wider than tall and under 500 px high. */
 const SIDEWAYS = '(orientation: landscape) and (max-height: 499.98px)';
+/** SCAN-132: the messages for a card in view that is not read again. */
+const HELD_TEXTS: readonly string[] = [SCAN_TEXT.sameCard, SCAN_TEXT.skipped, SCAN_TEXT.removedPill];
 const STILL = '(prefers-reduced-motion: reduce)';
 const ZWSP = '\u200b';
 const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
@@ -283,29 +285,18 @@ export class ScanScreen {
   /** Brief §3: the row just added has a tint for the pause. */
   protected readonly freshRow = computed(() => this.counting()?.id ?? null);
 
-  // ---- "Add another" (SCAN-028, RJ Q18)
-  /** The printing last locked or chosen (corrected with Change printing): what a press adds. */
+  /** The printing last locked or chosen (corrected with Change printing): the card in view. */
   private readonly last = signal<ScanPrinting | null>(null);
-  /** The count after a press, for about 1 s in place of the message. */
-  protected readonly addedAgain = signal<number | null>(null);
-  private addedAgainTimer: ReturnType<typeof setTimeout> | undefined;
   private sameCardAt = -Infinity;
-  /** SCAN-053, SCAN-120 (e): the card in view was skipped or removed: what the pill says in place of "Added. Next card." */
+  /** SCAN-053, SCAN-120 (e): the card in view was skipped or removed: what the pill says in place of "Card already scanned." */
   private gone: string | null = null;
   /** SCAN-097: the view is wider than tall and under 500 px high (a phone on its side). */
   protected readonly sideways = signal(false);
   /** SCAN-092: the button that had focus when a camera restart took it away. */
   private focusWanted: (typeof RETURNING)[number] | null = null;
-  /** The button, while the same-card message shows, and through "Added, now ×n" after a press (a double tap adds two). */
-  protected readonly another = computed(() => {
-    const p = this.last();
-    if (!p || !this.ready() || this.scanPaused() || this.note() || (this.status() !== SCAN_TEXT.sameCard && this.addedAgain() === null)) return null;
-    return { name: SCAN_TEXT.addAnotherName(p.name, printingText(p)), atMax: listCount(this.list(), p.printingId) >= ADD_LIST_MAX };
-  });
-  protected readonly pillText = computed(() => {
-    const again = this.addedAgain();
-    return this.note() || (this.scanPaused() ? SCAN_TEXT.paused : again === null ? this.status() : again > 1 ? SCAN_TEXT.addedNow(again) : SCAN_TEXT.added);
-  });
+  /** SCAN-132: "Scan anyway" shows with the messages that say the card in view is not read again. */
+  protected readonly anyway = computed(() => this.ready() && !this.scanPaused() && !this.note() && HELD_TEXTS.includes(this.status()));
+  protected readonly pillText = computed(() => this.note() || (this.scanPaused() ? SCAN_TEXT.paused : this.status()));
 
   private readonly decider = new ScanDecider((k) => this.scanData?.scan.printingsOf(k) ?? []);
   private scanData: ScanData | null = null;
@@ -402,9 +393,9 @@ export class ScanScreen {
       this.entrance.set(0);
       this.bump.set(false);
     });
-    // SCAN-028: focus on "Add another" is not lost when the message goes (it moves only then).
+    // SCAN-132: focus on "Scan anyway" is not lost when the message goes (it moves only then).
     effect(() => {
-      if (this.another() || !this.host.querySelector('.again')?.matches(':focus')) return;
+      if (this.anyway() || !this.host.querySelector('.anyway')?.matches(':focus')) return;
       untracked(() => this.focusTitleIfLost());
     });
     // SCAN-092 (H-1273): Torch, Pause, "Not right?" and Try again go while the camera restarts; their focus waits on the
@@ -822,7 +813,7 @@ export class ScanScreen {
     const now = performance.now();
     if (s === 'same-card') this.sameCardAt = now;
     // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
-    else if ([SCAN_TEXT.sameCard, SCAN_TEXT.skipped, SCAN_TEXT.removedPill].includes(this.status() as never) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
+    else if (HELD_TEXTS.includes(this.status()) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
     this.status.set(t);
   }
 
@@ -840,22 +831,18 @@ export class ScanScreen {
   }
 
   /**
-   * SCAN-028 "Add another" (RJ Q18): one more copy of the card in view, with a lock's sound, buzz and words. Since 0.4.0
-   * the strip enters again and the 3 s countdown starts again, at each press (SCAN-122, RJ Q24). A press that comes as a
-   * read locks a card adds nothing: the message is gone by then.
+   * SCAN-132 "Scan anyway" (RJ 2026-12-15): adds nothing itself; the card in the box is read at once as a new one, whatever
+   * was scanned last. The message and the button go with the press, so a second tap does nothing.
    */
-  protected addAnother(): void {
-    const p = this.last();
-    const b = this.another();
-    if (!p || !b || (this.decider.phase !== 'scanning' && this.addedAgain() === null)) return;
-    if (b.atMax) return this.announce(ADD_LIST_TEXT.atMax);
+  protected scanAnyway(): void {
+    if (!this.anyway() || this.decider.phase !== 'scanning') return;
     this.loop?.dropReads();
-    this.decider.addedByHand(p, performance.now());
-    this.list.update((l) => addScanned(l, p));
-    this.signalAdded(p, true, true);
-    this.addedAgain.set(listCount(this.list(), p.printingId));
-    clearTimeout(this.addedAgainTimer);
-    this.addedAgainTimer = setTimeout(() => this.addedAgain.set(null), SCAN_TUNING.addedAgainMs);
+    this.decider.scanAnyway(performance.now());
+    this.last.set(null);
+    this.gone = null;
+    this.sameCardAt = -Infinity;
+    this.status.set(SCAN_TEXT.looking);
+    this.announce(SCAN_TEXT.looking);
   }
 
   /** SCAN-041, SCAN-042: the buzz, and the triad unless muted. */
@@ -881,7 +868,6 @@ export class ScanScreen {
     const count = listCount(this.list(), p.printingId);
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
-    this.addedAgain.set(null);
     this.toStrip(p);
     this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
@@ -918,7 +904,6 @@ export class ScanScreen {
     clearInterval(this.countdown);
     this.counting.set(null);
     this.locked.set(false);
-    this.addedAgain.set(null);
   }
 
   /** SCAN-050 to SCAN-054: the picker; the scan waits while it is open, and the pause starts after the choice. */
@@ -941,7 +926,7 @@ export class ScanScreen {
     if (this.destroyed || choice === 'remove') return;
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
-    // Skip: the card in view is not on the list, so there is none to add another of; the pill says it was skipped.
+    // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
     this.gone = choice ? null : SCAN_TEXT.skipped;
     if (!choice) {
       this.last.set(null);
@@ -1149,7 +1134,7 @@ export class ScanScreen {
     const ref = this.notices.open(SCAN_TEXT.removedNotice(name), SCAN_TEXT.undo, { duration: REMOVE_UNDO_MS, politeness: 'off', ...NOTICE_POSITION });
     this.removeNotice = ref;
     ref.onAction().subscribe(() => {
-      // Only this comes back: cards added meanwhile stay ("Add another" may have added this one again).
+      // Only this comes back: cards added meanwhile stay (this one may have been scanned again).
       if (this.destroyed || !line) return;
       this.list.update((l) => restoreLine(l, line, index));
       undone?.();
@@ -1295,7 +1280,6 @@ export class ScanScreen {
     clearInterval(this.countdown);
     clearTimeout(this.ringTimer);
     clearTimeout(this.noteTimer);
-    clearTimeout(this.addedAgainTimer);
     for (const w of this.workers ?? []) void w.terminate();
     this.workers = null;
     this.chime.close();

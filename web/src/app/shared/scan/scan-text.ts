@@ -36,14 +36,13 @@ export const SCAN_TEXT = {
   // H-1255 #20: rounded up to the tenth, so it never reads 0.0 s while the pause still runs.
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
-  sameCard: 'Added. Next card.',
+  sameCard: 'Card already scanned.',
   /** SCAN-053 (0.2.12, *default, proposed*): the pill after Skip, when nothing was added. */
   skipped: 'Skipped. Show the next card.',
   /** SCAN-097 (0.2.12, *default, proposed*): the hint of a phone held sideways. */
   hintSideways: 'Turn your phone upright to scan.',
-  /** SCAN-028 (RJ Q18): the button on that message; the rest *default, proposed*. */
-  addAnother: 'Add another',
-  addAnotherName: (name: string, label: string) => `Add another copy of ${name}, ${label}`,
+  /** SCAN-132 (RJ 2026-12-15): the button on that message, and on "Skipped." and "Removed.". */
+  scanAnyway: 'Scan anyway',
   /** SCAN-091 announcements. */
   ready: 'Ready',
   nextCard: 'Next card',
@@ -54,7 +53,6 @@ export const SCAN_TEXT = {
   /** *Default, proposed* (Brief §9, open item 7): after Start over. */
   listCleared: 'List cleared.',
   /** SCAN-040. */
-  added: 'Added',
   /** SCAN-118 (RJ Q24): the strip's button. */
   notRight: 'Not right?',
   notRightName: (name: string, label: string) => `Not right? ${name}, ${label}`,
@@ -69,7 +67,6 @@ export const SCAN_TEXT = {
   changedAnnounce: (name: string, code: string, count: number) => `Changed to ${name}, ${code}. Now ${n(count)}.`,
   /** SCAN-120 (e): the pill after "None of these" in the "Not right?" sheet. */
   removedPill: 'Removed. Show the next card.',
-  addedNow: (count: number) => `Added, now ×${n(count)}`,
   /** SCAN-050, SCAN-051, SCAN-055. */
   pickerTitle: 'Is this the right card?',
   bestGuess: 'Best guess',

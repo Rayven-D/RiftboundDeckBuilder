@@ -260,7 +260,7 @@ export class ScanLoop {
     return this.running && gen === this.gen;
   }
 
-  /** SCAN-028: a read running now does not count (a copy was just added by hand). */
+  /** A read running now does not count (the card changed, or "Scan anyway", SCAN-132). */
   dropReads(): void {
     this.epoch++;
   }

@@ -12,7 +12,7 @@ import { editDistance, type CodeIndex, type NameMatch } from './snap';
 /** SCAN-117: the printings added on this opening of the screen, the newest last (kept when a row is removed, for Undo). */
 export type AddedOrder = readonly PrintingId[];
 
-/** A lock, a choice, a search pick, "Add another" or a swap: the printing is the newest now. */
+/** A lock, a choice, a search pick or a swap: the printing is the newest now. */
 export function markAdded(order: AddedOrder, id: PrintingId): AddedOrder {
   return [...order.filter((x) => x !== id), id];
 }

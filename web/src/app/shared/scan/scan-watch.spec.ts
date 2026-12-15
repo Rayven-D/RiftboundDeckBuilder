@@ -118,15 +118,16 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     expect(d.isHeld).toBe(true);
   });
 
-  it('AC 73 / SCAN-110 "Add another" while held needs no read: the card stays held and no read may start', () => {
+  it('AC 73 / SCAN-132 (b) "Scan anyway" while held: no read before the press, a burst of both workers right after it', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4000);
-    d.addedByHand(printing('OGN-247/298'), 5000);
-    expect(d.isHeld).toBe(true);
-    for (let t = 5000; t < 10_000; t += 66) {
+    for (let t = 4000; t < 5000; t += 66) {
       expect(d.picture(PIC_A, t)).toBeNull();
       expect(d.readSlots(t, 2, 0)).toBe(0);
     }
+    d.scanAnyway(5000);
+    expect(d.isHeld).toBe(false);
+    expect(d.readSlots(5010, 2, 0)).toBe(2);
   });
 
   it('SCAN-110 (b) / SCAN-028 (a) the frame soft for 0.8 s ends the hold (the card has left); taken away and shown again it locks again', () => {

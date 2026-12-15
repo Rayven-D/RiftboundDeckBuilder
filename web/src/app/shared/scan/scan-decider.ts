@@ -439,7 +439,7 @@ export class ScanDecider {
     this.backAgain.reset();
   }
 
-  /** The card is held from now (a lock, a choice, "Add another", or the held card read again). */
+  /** The card is held from now (a lock, a choice, or the held card read again). */
   private holdCard(): void {
     if (!this.hold) return;
     this.held = true;
@@ -620,26 +620,25 @@ export class ScanDecider {
   }
 
   /**
-   * SCAN-028 "Add another": a copy of `p` was added by hand. It is the card in view again, and what was read before the
-   * press no longer counts, so the same copy is not added a second time by a read. The 3 s countdown starts (again)
-   * (SCAN-122); another card seen in it behaves as SCAN-112.
+   * SCAN-132 "Scan anyway" (RJ 2026-12-15: "It'll force a scan and ignore what the last card scanned was"): the last card is
+   * forgotten, with its picture and what was read, and a burst starts at once. What is in the box then is scanned as on an
+   * empty list: the same card adds one more copy. That lock or choice is the last card again (SCAN-028).
    */
-  addedByHand(p: ScanPrinting, now: number): void {
-    this.alsoCard(p);
-    this.phase = 'paused';
-    this.pauseUntil = now + this.t.pauseMs;
-    this.lastLockAt = -Infinity; // a name check of the lock before it asks nothing any more
-    // SCAN-110: a held card stays held ("Add another" needs no read). Not held: the next copy, or another card, is already
-    // being read; its reads go on in the countdown.
-    this.pauseReads = !this.held;
-    // SCAN-112: another card was seen: the press says nothing about it (the last card's own code still means "back").
-    if (this.swapped || this.pending) return;
-    this.cardInView();
+  scanAnyway(now: number): void {
+    if (this.phase !== 'scanning') return;
+    this.lastAdded = new Set();
+    this.lastAddedName = new Set();
+    this.lastByName = false;
+    this.gapSeen = true;
+    this.nameGapSeen = true;
+    this.leftAt = -Infinity;
+    this.lastLockAt = -Infinity;
+    this.held = false;
+    this.ref = null;
+    this.firstRef = null;
+    this.swapped = false;
     this.softSince = null;
-    this.recent = [];
-    this.evidence = [];
-    this.evidenceFloor = now;
-    this.noLockSince = null;
+    this.restartReads(now);
   }
 
   /** One tick's reads -> what happens (SCAN-021 to SCAN-030). Nothing happens while warming or in the picker. */
@@ -674,7 +673,6 @@ export class ScanDecider {
         this.recent = [];
         // SCAN-110 (H-1561, *default, proposed*): the reads ran with the last card in view (after a camera restart):
         // reading it is enough to hold it again.
-        this.pauseReads = false; // SCAN-122: read in the countdown of "Add another"
         this.holdCard();
         return { kind: 'idle', status: this.heldStatus() };
       }

@@ -1,7 +1,7 @@
 /**
  * SPEC-020 0.4.0 (H-1569), as pure tests: which card the strip shows (SCAN-117), what "Not right?" offers and does to the
- * list (SCAN-119, SCAN-120), the pause and the resume (SCAN-126, SCAN-127), "Add another" restarting the countdown
- * (SCAN-122), and a clearly different name after a confident lock (SCAN-027, SCAN-131, RJ Q25). Focus, geometry, sound and
+ * list (SCAN-119, SCAN-120), the pause and the resume (SCAN-126, SCAN-127), "Scan anyway"
+ * (SCAN-132, SCAN-122), and a clearly different name after a confident lock (SCAN-027, SCAN-131, RJ Q25). Focus, geometry, sound and
  * the reads themselves are in `e2e/camera-scan-strip-h1569.e2e.ts`.
  */
 import { ADD_LIST_MAX, listTotals } from '../import/add-list';
@@ -267,37 +267,89 @@ describe('SPEC-020 0.4.0 paused and resumed (SCAN-121, SCAN-126, SCAN-127)', () 
     expect(d.checkName(lock, nameRead('Herald of the Arcane'))).toBeNull();
     d.resume(1300);
     expect(d.checkName(lock, nameRead('Herald of the Arcane'))).toBeNull();
-    d.addedByHand(lock.printing, 1400); // a countdown again, but not that lock's
-    expect(d.checkName(lock, nameRead('Herald of the Arcane'))).toBeNull();
   });
 });
 
-describe('SPEC-020 0.4.0 "Add another" restarts the countdown (SCAN-122)', () => {
-  it('AC 93, AC 94, AC 106 / SCAN-122, SCAN-030 each press starts 3 s from now; the card stays held', () => {
-    const { d, lock } = held();
-    d.endPauseIfDue(4000);
-    d.addedByHand(lock.printing, 6000);
-    expect(d.pauseLeft(6000)).toBe(3000);
-    d.addedByHand(lock.printing, 6400);
-    expect(d.pauseLeft(6400)).toBe(3000);
-    expect(d.isHeld).toBe(true);
-    expect(d.endPauseIfDue(9399)).toBe(false);
-    expect(d.endPauseIfDue(9400)).toBe(true);
-    expect(d.takeFired()).toBeNull();
+describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () => {
+  const ready = () => {
+    const h = held();
+    h.d.endPauseIfDue(4000);
+    return h.d;
+  };
+
+  it('AC 114, AC 118 / SCAN-132 (b) a swap the picture check missed, then the press: one sure read locks the new card (no 2 sure reads in a row, no code plus name)', () => {
+    const d = ready();
+    expect(look(d, A, 5000, 20).every((e) => e === null)).toBe(true); // the check sees no change
+    expect(d.readSlots(6300, 2, 0)).toBe(0);
+    d.scanAnyway(6500);
+    expect(lockOf(d.handle(tick(sure('OGN • 265/298')), 6700))).toMatchObject({ printing: { code: VIKTOR }, rule: 'exact code', at: 6700 });
+    expect(d.pauseLeft(6700)).toBe(3000);
   });
 
-  it('AC 93 / SCAN-122, SCAN-112 another card in that countdown is read at once, its lock held to the end; a second press then keeps it', () => {
-    const { d, lock } = held();
-    d.endPauseIfDue(4000);
-    d.addedByHand(lock.printing, 6000);
-    look(d, B, 6200);
-    expect(d.readSlots(6400, 2, 0)).toBe(2);
-    expect(d.handle(tick(sure('OGN • 265/298')), 6500)).toEqual({ kind: 'idle', status: 'paused' });
-    expect(d.isPending).toBe(true);
-    d.addedByHand(lock.printing, 6800);
-    expect(d.endPauseIfDue(9700)).toBe(false);
-    expect(d.endPauseIfDue(9800)).toBe(true);
-    expect(lockOf(d.takeFired())?.printing.code).toBe(VIKTOR);
+  it('AC 93, AC 106, AC 115 / SCAN-132 (c), (d), SCAN-122 the same card is a normal lock with a new 3 s; then it is held again and never added by itself; a later press adds one more', () => {
+    const d = ready();
+    let at = 5000;
+    for (let press = 0; press < 2; press++) {
+      d.scanAnyway(at);
+      expect(lockOf(d.handle(tick(sure('OGN • 030a/298')), at + 200))?.printing.code).toBe(JINX_ALT);
+      expect(d.pauseLeft(at + 200)).toBe(3000);
+      expect(d.isHeld).toBe(true);
+      d.endPauseIfDue(at + 3200);
+      for (let t = at + 300; t < at + 15_300; t += 66) {
+        expect(d.picture(A, t)).toBeNull();
+        expect(d.readSlots(t, 2, 0)).toBe(0);
+      }
+      expect(lockOf(d.handle(tick(sure('OGN • 030a/298')), at + 15_400))).toBeNull();
+      at += 20_000;
+    }
+  });
+
+  it('AC 115 / SCAN-132 (d) the protection is back after the one scan also where the reads run: the same card read again is the same card', () => {
+    const d = ready();
+    d.scanAnyway(5000);
+    d.handle(tick(sure('OGN • 030a/298')), 5200);
+    d.warmUp(); // a camera restart: the hold is gone, the same-card rule stays
+    d.start();
+    expect(d.handle(tick(sure('OGN • 030a/298')), 9000)).toEqual({ kind: 'idle', status: 'same-card' });
+  });
+
+  it('AC 94, AC 116 / SCAN-132 (b), (d) nothing in the box after the press: nothing is added and the status is the normal one', () => {
+    const d = ready();
+    d.scanAnyway(5000);
+    expect(d.handle(tick(null), 5200)).toEqual({ kind: 'idle', status: 'looking' });
+    expect(d.handle({ soft: true }, 5400)).toEqual({ kind: 'idle', status: 'steady' });
+  });
+
+  it('AC 118 / SCAN-132 (b) a read in flight at the press, and what was read before it, count for nothing; SCAN-022 still needs both filters', () => {
+    const d = ready();
+    d.scanAnyway(5000);
+    d.noteName(nameRead('Jinx\nDEMOLITIONIST'), 5050, 4900); // of a frame from before
+    expect(d.handle(tick(codeRead('OGN • 030a/298', 45)), 5100).kind).toBe('idle');
+    expect(d.handle(tick(codeRead('OGN • 030a/298', 45)), 5200).kind).toBe('idle');
+    expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 45, 'up', 'otsu')), 5300))?.rule).toBe('2 of 3');
+  });
+
+  it('AC 117, AC 62 / SCAN-132 (a) after a Skip the press lets the skipped card be asked about and locked again', () => {
+    const d = decider();
+    const lock = lockOf(d.handle(tick(codeRead('OGN • 265/298', 75)), 1000))!;
+    d.chosen(d.checkName(lock, [nameRead('Jinx\nDEMOLITIONIST')])!, null, 2000);
+    d.endPauseIfDue(5000);
+    expect(d.handle(tick(codeRead('OGN • 265/298', 75)), 5100)).toEqual({ kind: 'idle', status: 'same-card' });
+    d.scanAnyway(5200);
+    expect(lockOf(d.handle(tick(codeRead('OGN • 265/298', 75)), 5400))?.printing.code).toBe(VIKTOR);
+  });
+
+  it('SCAN-132 (a) in the countdown a press does nothing', () => {
+    const { d } = held();
+    d.scanAnyway(2000);
+    expect(d.pauseLeft(2000)).toBe(2000);
+    expect(d.isHeld).toBe(true);
+  });
+
+  it('AC 52, AC 117 / SCAN-132 the words', () => {
+    expect(SCAN_TEXT.sameCard).toBe('Card already scanned.');
+    expect(SCAN_TEXT.scanAnyway).toBe('Scan anyway');
+    expect(JSON.stringify(Object.values(SCAN_TEXT))).not.toMatch(/Add another|Added, now|Added\. Next/);
   });
 });
 

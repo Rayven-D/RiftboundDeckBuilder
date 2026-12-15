@@ -253,35 +253,13 @@ describe('SPEC-020 the pause and the same-card rule (SCAN-028, SCAN-030)', () =>
     expect(d.phase).toBe('scanning');
   });
 
-  it('AC 52 / SCAN-028 "Add another" while the next copy is in view: no read adds it a second time; taken away and shown again, it counts by itself', () => {
+  it('AC 52 / SCAN-028 the card left in view is never added by a read; taken away and shown again, it counts by itself', () => {
     const d = decider();
     const p = lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 0))!.printing;
-    d.endPauseIfDue(10_000);
-    for (const t of [9000, 9400, 9900]) d.handle(tick(null), t); // the card was taken away
-    d.addedByHand(p, 10_200);
-    // SCAN-122 (0.4.0): the 3 s countdown starts again.
-    expect(d.phase).toBe('paused');
-    expect(d.pauseLeft(10_200)).toBe(3000);
-    for (let t = 10_300; t < 14_000; t += 300) {
-      d.endPauseIfDue(t);
-      expect(d.handle(tick(codeRead('OGN • 030a/298', 90)), t)).toEqual({ kind: 'idle', status: t < 13_200 ? 'paused' : 'same-card' });
-    }
+    d.endPauseIfDue(3000);
+    for (let t = 3100; t < 14_000; t += 300) expect(d.handle(tick(codeRead('OGN • 030a/298', 90)), t)).toEqual({ kind: 'idle', status: 'same-card' });
     for (const t of [14_100, 14_500, 14_900]) d.handle(tick(null), t);
     expect(lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 15_200))?.printing).toBe(p);
-  });
-
-  it('AC 52 / AC 61 / SCAN-028 after "Add another" a different card still locks, on its second sure read in a row', () => {
-    const d = decider();
-    const p = lockOf(d.handle(tick(codeRead('OGN • 030a/298', 90)), 0))!.printing;
-    d.endPauseIfDue(10_000);
-    d.addedByHand(p, 10_000);
-    expect(lockOf(d.handle(tick(codeRead('OGN • 247/298', 90)), 10_100))).toBeNull();
-    // SCAN-122, SCAN-112 (c): its lock waits for the countdown the press started.
-    expect(d.handle(tick(codeRead('OGN • 247/298', 90)), 10_200)).toEqual({ kind: 'idle', status: 'paused' });
-    expect(d.isPending).toBe(true);
-    expect(d.endPauseIfDue(12_999)).toBe(false);
-    expect(d.endPauseIfDue(13_000)).toBe(true);
-    expect(lockOf(d.takeFired()!)?.printing.code).toBe('OGN-247/298');
   });
 
   it('SCAN-061 Undo puts back only the removed row: cards added meanwhile stay, and its copies join the row if it is back', () => {
