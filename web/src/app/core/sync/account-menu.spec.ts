@@ -17,6 +17,7 @@ import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
 import { AppStores } from '../storage/app-stores';
 import { STORAGE_KEYS } from '../storage/local-stores';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
 
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttons = (root: HTMLElement) => Array.from(root.querySelectorAll('button')).map(text);
@@ -71,7 +72,7 @@ describe('Sign-in UI (SPEC-010)', () => {
       providers: [
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { online: true, providers: enabledProviders(providers), sendEmailLink: async () => undefined },
+          useValue: { online: signal(true), providers: enabledProviders(providers), sendEmailLink: async () => undefined },
         },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
       ],
@@ -550,6 +551,7 @@ describe('AccountMenu during an unfinished deletion (SPEC-010 SYNC-096, AC 43)',
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         {
           provide: MatSnackBar,
           useValue: {
@@ -628,6 +630,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         {
           provide: MatSnackBar,
           useValue: {

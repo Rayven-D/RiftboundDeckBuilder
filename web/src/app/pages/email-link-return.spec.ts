@@ -22,6 +22,7 @@ import { MESSAGES } from '../shared/sync/sync-engine';
 import { emptySyncLog } from '../shared/sync/sync-log';
 import type { AuthProviderId, StoredSyncLog } from '../shared/sync/sync-types';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../shared/sync/testing/fakes';
+import { CHANGELOG_DATA } from '../core/changelog/changelog-data';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const button = (root: ParentNode, label: string) =>
@@ -72,6 +73,7 @@ describe('H-145 email link returns to the start page (SPEC-010 SYNC-006, AC 52, 
         { provide: PlatformLocation, useClass: BrowserPlatformLocation },
         { provide: AUTH_PROVIDERS, useValue: providers },
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
       ],

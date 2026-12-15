@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.81
+version: 1.84
 ---
 # API Contracts
 
@@ -879,7 +879,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 - **Shared pure logic** (`shared/trade-plan.ts`, on the stored shapes with times in ms): `tradeAvailability(user, k, c)`, `visibleAvailability(user, k, c)` (FRND-050 minus visible locked copies; H-860's `buildFriendView()` should give the same counts), `offerShortLines()`, `planTradeAccept()` (TRADE-091 order, TRADE-092 Card Inbox, TRADE-093, TRADE-094 `applyArrivals` with no catalog, TRADE-095 S, TRADE-098 caps, receipts). `shared/trades.ts`: `parseSides`, `checkLineRules`, `sortLines`, `isSameExchange`, `swappedRevision`, `viewerSides`, `allowedReceive`, `offeredBefore`, `compactHistory`, `awaitingCount`, limits, `TRADE_ERROR_CODE`.
 - **Browser port** `TradesRemote` (`web/src/app/shared/trades/trades.ts`, implemented by `core/sync/adapters/trades-adapter.ts`): `watchOpen(uid)` (`trades` where `parties` array-contains uid, `status == 'pending'`, `orderBy updatedAt desc`), `getTrade(id)`, and `propose / counter / accept / decline / cancel`, which never throw (`TradeCallResult<T> = { ok: true, value } | { ok: false, code, details, client? }`). `TradeRow` = `TradeDoc<number> & { id }` (times in ms). `createFirebaseAdapters` returns `{ auth, remote, friends, trades }`; `SyncService.tradesRemote()`; `SyncService.flushForTrade()` → `'ok' | 'offline' | 'not-synced'` (TRADE-101: flush, then nothing pending).
 - **`TradesService`** (`web/src/app/core/trades/trades.service.ts`, started by the account menu): `open`, `awaitingMe`, `awaitingFriends`, `loaded`, `loadFailed`, `me` signals; `propose(NewTrade)` (returns `tradeId` for a retry), `counter(ref, offer)`, `accept(ref)` (flush, call, then `syncNow()`), `decline(ref)`, `cancel(ref)`, `get(id)`, `retry()`. Client failures: `{ ok: false, code: 'client', client: 'OFFLINE' | 'NOT_SYNCED' }`. Feeds `FriendsBadge.trades` (pending, awaiting me) and `FriendsService.openTrades`; runs one `syncNow()` when a trade leaves the open list as `accepted` and this device didn't accept it (TRADE-103).
-- **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)` and `(parties CONTAINS, status ASC, closedAt DESC)`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057).
+- **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)`, `(parties CONTAINS, status ASC, closedAt DESC)`, and (H-1230) `(parties CONTAINS, status ASC)` for the open-trade queries in `trades.ts` / `trade-hooks.ts`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057). H-1230: `functions/test/firestore-indexes.test.ts` (`npm run test:indexes` in `functions/`, also in CI) fails with file and line when a query in `functions/src` or `web/src` has no usable index here.
 - **Sync safety** (H-881, SPEC-019 section H, TRADE-104…109): see "Trade receipts in the sync" below.
 
 ## Trade receipts in the sync (SPEC-019 TRADE-104…109; H-881)
@@ -1593,6 +1593,30 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
+- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+  - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
+    (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
+    = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
+    `PushChanges.account` is now `{ create, createdAt, updatedAt, lastClientVersion?, lastSeenRelease? }`: an `update()`
+    writes `updatedAt`, `syncedAt` and only the fields it carries (`lastClientVersion` when the build changed, SYNC-012;
+    `lastSeenRelease` after a dismissal), so one dismissal = one `update()` of three fields.
+  - **Rules:** `firestore.rules` `validAccount` / `validAccountUpdate` allow the optional key; `validSeenRelease(d)`:
+    absent, or a string `size() <= 16` matching `^0\.0\.[1-9][0-9]*$`. Not compared with the stored value.
+    **Deploy order:** rules before any client that writes it (a create with the key is denied by the old rules).
+  - **Sync log:** `StoredSyncLog.lastSeenRelease?: string | null` (cache; set in the first-sign-in completion, refreshed
+    by every read of the account, `mergeSeenRelease` keeps a newer pending value) and `lastSeenReleasePending?: true`
+    (pushed with the next push; not counted in `pendingCount`).
+  - **Engine:** `lastSeenRelease(): string | null`, `accountUid(): string | null` (the signed-in uid, or the linked uid
+    while the gate is open when the restore could not run), `markReleaseSeen(version)` (raises the cache at once, never
+    lowers, saves nothing when the stored log is no longer this account's, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
+  - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
+    `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
+  - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
+    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
+    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
+    calls `markReleaseSeen` on `beforeClosed`.
+
 ## Privacy notice (SPEC-010 SYNC-101, SYNC-103, SYNC-104, H-180)
 - **Notice text source (the one file the SYNC-101 checks scan):** `web/src/app/core/privacy/privacy-notice.md`, the
   text of [[Privacy Notice Draft]] "Proposed page text" with the **Confirm** markers and the notes for RJ removed
@@ -1638,10 +1662,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   the unit test checks the folder name against `package.json`.
 - **Code:** `web/src/app/shared/scan/`: pure parts (`snap.ts` code parsing and snapping, `scan-decider.ts` lock rules,
   `scan-geometry.ts`, `image-ops.ts`, `scan-jobs.ts`, `scan-list.ts`, `scan-search.ts`, `scan-tuning.ts` = the SCAN-100
-  table, `scan-watch.ts` = the picture check and the read pace, v1.81), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
+  table, `scan-watch.ts` = the picture check and the read pace, v1.84), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
-- **Camera (`scan-camera.ts`, H-1256; v1.81, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
+- **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
   video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
   { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
   `applyConstraints` sets zoom (SCAN-103); `cameraConstraints(deviceId, false)` (the retry) is `{ audio: false, video:
@@ -1690,7 +1714,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
   H-1284: with Add another showing, the pill keeps the width of the same-card words (`data-sizer`), so the button does not
   move when the words become "Added, now ×2". `ScanDecider` is unchanged.
-- **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.81):** no new storage, request or string; the picture check keeps two
+- **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.84):** no new storage, request or string; the picture check keeps two
   small grey pictures in memory only (SCAN-080).
   - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
     = the mean absolute grey difference at the best of the shifts up to 3 px either way (255 for different sizes);
@@ -1727,7 +1751,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
     checks: 3, shiftPx: 3 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
     (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
-- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.81):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
+- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
   binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
   `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
   needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
@@ -2021,7 +2045,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
-- v1.81 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
+- v1.81 (2026-12-14, H-1507): no endpoint change. The What's new dialog: `users/{uid}.lastSeenRelease` (rules, create, one `update()` per dismissal), `PushChanges.account` fields optional on update, sync log cache, engine and service hooks (see "Release changelog").
+- v1.84 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
   camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
   picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
   (`FramePace`, H-1563: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check

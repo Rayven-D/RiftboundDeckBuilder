@@ -11,6 +11,8 @@
  * (`blockFirebase`), so the session restore never runs: nothing reaches an emulator (other sessions run Auth /
  * Firestore emulators on 9099 / 8080 on this PC) or the real project, and the gate stays open.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
@@ -19,7 +21,17 @@ import { loadTestData } from '../src/app/core/test-data/test-data-ops';
 import { generateLargeSample, sampleDeckId } from '../src/app/shared/collection/sample-data';
 import { TEST_DECK_IDS } from '../src/app/shared/collection/test-data';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
+import { newestDatedRelease } from '../src/app/shared/changelog/whats-new';
 import type { StoredCollection, UserDeck, WishlistEntry } from '../src/app/shared/storage/records';
+
+/** The bundled release entries (SPEC-012 LOG-030), read as the app bundles them. */
+export const CHANGELOG = JSON.parse(readFileSync(resolve(__dirname, '../src/app/core/changelog/changelog.json'), 'utf8')) as unknown[];
+
+/**
+ * SPEC-012 LOG-084 (H-1507): the seeded account has seen the current release, so the What's new dialog stays shut in
+ * tests about other things (a session whose restore is blocked uses the cached value, LOG-084 (b)).
+ */
+export const SEEN_RELEASE = newestDatedRelease(CHANGELOG)?.version ?? null;
 
 /** "Generated Open": the unlocked test deck, all six zones filled (SPEC-013 TEST-025). */
 export const OPEN_DECK_ID = TEST_DECK_IDS[2];
@@ -47,6 +59,7 @@ export async function buildSeed(opts: { extraDecks?: number; wishlist?: number }
     sessionExpected: true,
     lastFullSyncAt: now,
     lastSyncAt: now,
+    lastSeenRelease: SEEN_RELEASE,
   });
   const result = await loadTestData(stores, 'large', () => now, async (n) => generateLargeSample(n));
   if (result !== 'ok') throw new Error(`loadTestData: ${result}`);

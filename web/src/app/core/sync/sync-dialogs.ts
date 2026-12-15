@@ -18,6 +18,7 @@ import {
   MAT_DIALOG_DATA,
   MatDialogClose,
   MatDialogRef,
+  type MatDialogConfig,
 } from '@angular/material/dialog';
 import { MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -28,6 +29,7 @@ import { MESSAGES } from '../../shared/sync/sync-engine';
 import { unsyncedWarning } from '../../shared/sync/status-text';
 import { Icon } from '../../shared/icon';
 import { DialogShell } from '../../shared/dialog/dialog-shell';
+import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 
 /**
  * SPEC-010 dialogs: sign in (SYNC-003, SYNC-006), sign out (SYNC-090), delete account (SYNC-095). There is
@@ -35,7 +37,8 @@ import { DialogShell } from '../../shared/dialog/dialog-shell';
  */
 
 export interface SignInDialogData {
-  online: boolean;
+  /** Live connection state (SYNC-177, H-1326): the dialog follows it while open, as Sign out and Set a password do. */
+  online: Signal<boolean>;
   /** SYNC-006: enabled providers, in button order (build config `authProviders`). */
   providers: AuthProviderInfo[];
   sendEmailLink: (email: string) => Promise<void>;
@@ -56,7 +59,7 @@ export const PASSWORD_TEXT = {
   minHint: 'At least 8 characters.',
   mismatch: "That email and password don't match. Try again, use Forgot password?, or email yourself a sign-in link.",
   tooMany: 'Too many tries. Wait a few minutes, or email yourself a sign-in link.',
-  emailInUse: 'An account already uses this email. Sign in, or use Forgot password? to set a password.',
+  emailInUse: 'An account already uses this email. Choose Sign in below, then Forgot password? to set a password.', // H-1327 (11)
   invalidEmail: 'Enter a valid email address.',
   weak: 'Choose a longer password, at least 8 characters.',
   signInFailed: "Couldn't sign in. Check your connection, then try again.",
@@ -111,6 +114,16 @@ export function looksLikeEmail(address: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
 }
 
+/**
+ * H-1325: the Sign in dialog's open config. Material's own `autoFocus: 'first-tabbable'` runs when the enter animation
+ * ends, which can be after a fast typist has submitted a wrong password and the error focus has landed in Password; it
+ * would then pull focus back to Email address. So Material does not focus, and the dialog focuses its first control once,
+ * on its first render, unless the user has already typed or submitted (`SignInDialog.openingFocus`).
+ */
+export function signInDialogConfig(data: SignInDialogData, trigger?: HTMLElement): MatDialogConfig<SignInDialogData> {
+  return dialogConfig('medium', { data, autoFocus: false, restoreFocus: trigger ?? true });
+}
+
 /** Per-instance id for the send-failure line (aria-describedby target). */
 let signInDialogSeq = 0;
 
@@ -155,7 +168,7 @@ export const AGE_LINE = 'For ages 16 and over.';
         <!-- H-1420 SHELL-C1: the intro hides once the link is sent (the sent line is the focus). -->
         <p>{{ hasPassword ? (create() ? pw.createIntro : pw.intro) : intro }}</p>
       }
-      @if (!data.online) {
+      @if (!data.online()) {
         <p class="note" role="status">{{ offline }}</p>
       }
       @if (hasPassword) {
@@ -176,8 +189,13 @@ export const AGE_LINE = 'For ages 16 and over.';
                 [errorStateMatcher]="emailErrorMatcher"
                 [aria-describedby]="emailError() ? pwErrorId : ''"
                 (input)="onEmail($event)"
+                (blur)="emailLeft.set(true)"
                 (keydown.enter)="onEmailEnter($event)"
               />
+              <!-- H-1327 (13): Sign in stays disabled until the address has an @; once the field is left, say why. -->
+              @if (emailLeft() && email() && !email().includes('@') && !emailError()) {
+                <mat-hint>{{ invalidEmail }}</mat-hint>
+              }
             </mat-form-field>
             @if (!linkMode()) {
             <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
@@ -200,7 +218,7 @@ export const AGE_LINE = 'For ages 16 and over.';
                 matSuffix
                 type="button"
                 class="reveal"
-                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                aria-label="Show password"
                 [attr.aria-pressed]="showPassword()"
                 (click)="showPassword.set(!showPassword())"
               >
@@ -234,7 +252,7 @@ export const AGE_LINE = 'For ages 16 and over.';
                   type="button"
                   class="link-button"
                   [class.active]="linkMode()"
-                  [disabled]="linkMode() ? !canSend() : sending() || !data.online"
+                  [disabled]="linkMode() ? !canSend() : sending() || !data.online()"
                   disabledInteractive
                   [attr.aria-describedby]="error() ? errorId : null"
                   (click)="onLinkButton()"
@@ -271,7 +289,7 @@ export const AGE_LINE = 'For ages 16 and over.';
           @if (!create()) {
             @if (!linkMode()) {
             <div class="links">
-              <button matButton type="button" class="forgot" [disabled]="resetting() || !data.online" disabledInteractive (click)="forgot()">
+              <button matButton type="button" class="forgot" [disabled]="resetting() || !data.online()" disabledInteractive (click)="forgot()">
                 {{ resetting() ? 'Sending…' : 'Forgot password?' }}
               </button>
             </div>
@@ -279,7 +297,7 @@ export const AGE_LINE = 'For ages 16 and over.';
             @if (hasGoogle) {
               <p class="or" aria-hidden="true"><span>or</span></p>
               <div class="alt">
-                <button matButton="outlined" type="button" [disabled]="!data.online" [mat-dialog-close]="'google'">
+                <button matButton="outlined" type="button" [disabled]="!data.online()" [mat-dialog-close]="'google'">
                   Continue with Google
                 </button>
               </div>
@@ -293,11 +311,11 @@ export const AGE_LINE = 'For ages 16 and over.';
         <div class="providers">
           @for (p of data.providers; track p.id) {
             @if (p.id === 'google') {
-              <button matButton="outlined" type="button" [disabled]="!data.online" [mat-dialog-close]="'google'">
+              <button matButton="outlined" type="button" [disabled]="!data.online()" [mat-dialog-close]="'google'">
                 {{ p.label }}
               </button>
             } @else {
-              <button matButton="outlined" type="button" [disabled]="!data.online" (click)="reveal()">
+              <button matButton="outlined" type="button" [disabled]="!data.online()" (click)="reveal()">
                 {{ p.label }}
               </button>
             }
@@ -460,6 +478,9 @@ export class SignInDialog {
   protected readonly errorId = `send-error-${++signInDialogSeq}`;
   protected readonly newTabId = `privacy-new-tab-${signInDialogSeq}`;
   protected readonly ageLine = AGE_LINE;
+  protected readonly invalidEmail = INVALID_EMAIL;
+  /** H-1327 (13): Email address has been left once, so the no-@ hint may show. */
+  protected readonly emailLeft = signal(false);
   private readonly ref = inject<MatDialogRef<SignInDialog, 'google' | 'password'>>(MatDialogRef);
   // ---- SYNC-177…SYNC-180 (v0.37): email + password. ----
   protected readonly pw = PASSWORD_TEXT;
@@ -483,7 +504,7 @@ export class SignInDialog {
   protected readonly resetStatus = signal<string | null>(null);
   protected readonly canSubmit = computed(
     () =>
-      this.data.online &&
+      this.data.online() &&
       this.email().includes('@') &&
       (this.create() ? this.password().length >= PASSWORD_MIN : this.password().length > 0) &&
       !this.submitting(),
@@ -492,7 +513,7 @@ export class SignInDialog {
     this.submitting() ? (this.create() ? 'Creating…' : 'Signing in…') : this.create() ? 'Create account' : 'Sign in',
   );
   protected readonly passwordDescribedBy = computed(() =>
-    [this.create() ? this.hintId : '', this.pwError() && !this.emailError() ? this.pwErrorId : ''].filter(Boolean).join(' '),
+    this.pwError() && !this.emailError() ? this.pwErrorId : '',
   );
   protected readonly emailErrorMatcher: ErrorStateMatcher = { isErrorState: () => this.pwError() !== null && this.emailError() };
   protected readonly passwordErrorMatcher: ErrorStateMatcher = { isErrorState: () => this.pwError() !== null && !this.emailError() };
@@ -514,7 +535,7 @@ export class SignInDialog {
   protected readonly sentTail = SENT_TAIL;
   protected readonly spamHint = SPAM_HINT;
   protected readonly error = signal<string | null>(null);
-  protected readonly canSend = computed(() => this.data.online && looksLikeEmail(this.email()) && !this.sending());
+  protected readonly canSend = computed(() => this.data.online() && looksLikeEmail(this.email()) && !this.sending());
   private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
   private readonly matInputs = viewChildren(MatInput);
   private readonly sentLine = viewChild<ElementRef<HTMLElement>>('sentLine');
@@ -528,12 +549,30 @@ export class SignInDialog {
       inject(DestroyRef).onDestroy(() => mq.removeEventListener?.('change', onChange));
     }
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    this.host = host;
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       // SYNC-186 (c): the typed password does not outlive the dialog.
       this.password.set('');
       host.querySelectorAll<HTMLInputElement>('input[type="password"], input[name="password"]').forEach((i) => (i.value = ''));
     });
+    afterNextRender(() => this.openingFocus(), { injector: this.injector });
+  }
+
+  private readonly host: HTMLElement;
+  /** H-1325: true once the user has typed or submitted; the opening focus never runs after that. */
+  private acted = false;
+
+  /**
+   * The opening focus (SYNC-006 (a), (b)): the Email address field, or the first enabled provider button when the
+   * email form is not shown yet. Once only, on the dialog's first render, and never after the user has typed or submitted.
+   */
+  protected openingFocus(): void {
+    if (this.acted || this.destroyed) return;
+    this.acted = true;
+    const target = this.emailInput()?.nativeElement ?? this.host.querySelector<HTMLElement>('.providers button:not([disabled])');
+    if (target) target.focus();
+    else this.host.closest<HTMLElement>('.mat-mdc-dialog-container')?.focus();
   }
 
   /** SYNC-006 (b): reveals the email form (not a toggle) and moves focus into the field once it has rendered. */
@@ -543,12 +582,17 @@ export class SignInDialog {
   }
 
   protected onEmail(e: Event): void {
+    this.acted = true;
     this.email.set((e.target as HTMLInputElement).value.trim());
     this.setError(null); // H-106: the failure clears on the first edit
-    if (this.hasPassword) this.setPwError(null); // SYNC-179: so does the password form's line
+    if (this.hasPassword) {
+      this.setPwError(null); // SYNC-179: so does the password form's line
+      this.resetStatus.set(null); // H-1327 (12): and Forgot password?'s status, which names the old address
+    }
   }
 
   protected onPassword(e: Event): void {
+    this.acted = true;
     this.password.set((e.target as HTMLInputElement).value); // not trimmed: spaces are part of a password
     this.setPwError(null);
   }
@@ -566,6 +610,7 @@ export class SignInDialog {
   /** SYNC-177 / SYNC-178 / SYNC-179: Sign in or Create account. Success closes the dialog with 'password'. */
   protected async submitPassword(e: Event): Promise<void> {
     e.preventDefault();
+    this.acted = true;
     if (!this.canSubmit()) return; // disabledInteractive keeps the button focusable, so guard here too
     const create = this.create();
     this.submitting.set(true);
@@ -586,7 +631,7 @@ export class SignInDialog {
 
   /** SYNC-180: Forgot password? sends Firebase's reset email; the same status whether or not an account exists. */
   protected async forgot(): Promise<void> {
-    if (this.resetting() || !this.data.online) return;
+    if (this.resetting() || !this.data.online()) return;
     this.setPwError(null);
     this.resetStatus.set(null);
     const address = this.email();
@@ -658,7 +703,7 @@ export class SignInDialog {
 
   /** SYNC-177 (d): Email me a sign-in link, exactly as Send link: the sent state replaces the form. */
   protected async sendLinkFromPassword(): Promise<void> {
-    if (this.data.online && !this.sending() && !looksLikeEmail(this.email())) {
+    if (this.data.online() && !this.sending() && !looksLikeEmail(this.email())) {
       this.showPwError(INVALID_EMAIL, true); // H-1420 Shell finding 5, on the email link way of the password form
       return;
     }
@@ -699,7 +744,8 @@ export class SignInDialog {
 
   protected async send(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.data.online || this.sending()) return; // disabledInteractive keeps the button focusable, so guard here too
+    this.acted = true;
+    if (!this.data.online() || this.sending()) return; // disabledInteractive keeps the button focusable, so guard here too
     if (!looksLikeEmail(this.email())) {
       this.showFieldError(INVALID_EMAIL); // H-1420 Shell finding 5
       return;
@@ -828,9 +874,9 @@ let setPasswordSeq = 0;
           <!-- SYNC-185 / SYNC-186 (f): the account's email as the form's visible, read-only username field, so a password
                manager saves the new password for the right account. Required: Chromium (Playwright's build, 2026-12-13)
                crashed the page when this form had only a new-password field (or a hidden username one). -->
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-form-field class="fixed-email-field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>Email address</mat-label>
-            <input matInput type="email" name="username" autocomplete="username" [value]="data.email" readonly />
+            <input matInput class="fixed-email" type="email" name="username" autocomplete="username" [value]="data.email" readonly tabindex="-1" />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
             <mat-label>New password</mat-label>
@@ -844,14 +890,14 @@ let setPasswordSeq = 0;
               required
               [value]="password()"
               [errorStateMatcher]="matcher"
-              [aria-describedby]="error() ? hintId + ' ' + errorId : hintId"
+              [aria-describedby]="error() ? errorId : ''"
               (input)="onInput($event)"
             />
             <button
               matIconButton
               matSuffix
               type="button"
-              [attr.aria-label]="show() ? 'Hide password' : 'Show password'"
+              aria-label="Show password"
               [attr.aria-pressed]="show()"
               (click)="show.set(!show())"
             >
@@ -895,6 +941,10 @@ let setPasswordSeq = 0;
   `,
   styles: `
     .pw { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-1); }
+    /* H-1327 (14): the account's address is fixed text, not a control: muted, off the Tab order (a password manager still reads it). */
+    /* Material's input colour comes from this token (a selector on the input loses to it). */
+    .fixed-email-field { --mat-form-field-outlined-input-text-color: var(--color-text-muted); }
+    .fixed-email { cursor: default; }
     .note { color: var(--color-text-muted); }
     .error {
       display: flex;

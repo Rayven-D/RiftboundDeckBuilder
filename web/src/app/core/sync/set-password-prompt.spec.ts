@@ -10,6 +10,7 @@ import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/f
 import type { SyncEngine } from '../../shared/sync/sync-engine';
 import type { GateState } from '../../shared/sync/gate';
 import { SignInGate } from './sign-in-gate';
+import { trackRouteTransition } from '../../shared/route-transition';
 
 /** Holds the gate at 'signed-out' until released, as a slow first render does: the race of H-1311 retry 3. */
 @Injectable()
@@ -83,6 +84,33 @@ describe('Set a password after sign-in (SPEC-010 v0.38 SYNC-184, SYNC-185)', () 
     await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
     await vi.waitFor(() => expect(heading()).toContain('Set a password'));
     expect(heading().filter((h) => h === 'Set a password')).toHaveLength(1);
+  });
+
+  it('H-1322 Set a password waits for a running route view transition (the email link clean-up), then opens', async () => {
+    const auth = new FakeAuth();
+    auth.email = 'rj@example.com';
+    auth.passwordSet = false;
+    const { sync, engine } = await start(auth);
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    await engine.signIn('email-link', 'rj@example.com');
+    await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heading()).not.toContain('Set a password'); // not while the transition runs
+    finish();
+    await vi.waitFor(() => expect(heading()).toContain('Set a password'));
+    expect(heading().filter((h) => h === 'Set a password')).toHaveLength(1);
+  });
+
+  it('H-1322 Choose a username waits for a running route view transition, then opens', async () => {
+    const { sync } = await start(new FakeAuth());
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    void sync.promptUsername();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heading()).not.toContain('Choose a username');
+    finish();
+    await vi.waitFor(() => expect(heading()).toContain('Choose a username'));
   });
 
   it('SYNC-184 (b) a password sign-in is not asked', async () => {

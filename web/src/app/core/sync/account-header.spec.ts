@@ -24,6 +24,7 @@ import { AccountMenu, menuEdgeCorrection } from './account-menu';
 import { AccountTab } from './account-tab';
 import { UsernameDialog, UsernameDialogData, UsernameSaveResult } from './account-dialogs';
 import { SYNC_ADAPTERS, SyncService } from './sync.service';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttonIn = (root: ParentNode, label: string) =>
@@ -74,6 +75,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
         {
@@ -165,7 +167,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       localStorage.setItem(STORAGE_KEYS.syncLog, JSON.stringify(synced({ username: 'RJ Smith' })));
       TestBed.configureTestingModule({
         imports: [AccountMenu],
-        providers: [provideRouter([]), { provide: SYNC_ADAPTERS, useValue: () => slow }],
+        providers: [provideRouter([]), { provide: SYNC_ADAPTERS, useValue: () => slow }, { provide: CHANGELOG_DATA, useValue: [] }],
       });
       void db;
       const fixture = TestBed.createComponent(AccountMenu);
@@ -232,6 +234,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         providers: [
           provideRouter([]),
           { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+          { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         ],
       });
@@ -373,6 +376,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
         providers: [
           provideRouter([{ path: 'friends', children: [] }]),
           { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+          { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         ],
       });

@@ -557,7 +557,14 @@ export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: Pu
     delete next.deckCreated?.[id];
     next.cloudDocs = next.cloudDocs.filter((r) => r !== `deck:${id}`);
   }
-  if (plan.changes.account && ok('account')) next.pending.account = false;
+  const account = plan.changes.account;
+  if (account && ok('account')) {
+    if (account.lastClientVersion !== undefined) next.pending.account = false;
+    // SYNC-188 (d): the dismissal reached the cloud (unless a newer one was recorded meanwhile).
+    if (account.lastSeenRelease !== undefined && account.lastSeenRelease === next.lastSeenRelease) {
+      delete next.lastSeenReleasePending;
+    }
+  }
   return next;
 }
 

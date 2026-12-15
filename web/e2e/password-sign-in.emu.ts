@@ -5,6 +5,8 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
+// H-1507: the account has seen the current release, so What's new (SPEC-012 section H) stays out of these flows.
+import { SEEN_RELEASE } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -96,7 +98,7 @@ async function existingLinkAccount(email: string, name: string): Promise<void> {
   const made = await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/users?documentId=${signedIn.localId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
-    body: JSON.stringify({ fields: { schemaVersion: { integerValue: '1' }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now }, lastClientVersion: { stringValue: 'e2e' } } }),
+    body: JSON.stringify({ fields: { schemaVersion: { integerValue: '1' }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now }, lastClientVersion: { stringValue: 'e2e' }, ...(SEEN_RELEASE ? { lastSeenRelease: { stringValue: SEEN_RELEASE } } : {}) } }),
   });
   expect(made.ok, await made.clone().text()).toBe(true);
   const claimed = await post(`${FUNCTIONS}/claimUsername`, { data: { username: name } }, { Authorization: `Bearer ${signedIn.idToken}` });
@@ -171,7 +173,7 @@ test('AC 120 creating again with the same email shows the email-in-use line', as
   await dialog.getByRole('textbox', { name: 'Email address' }).fill(PW_USER.email);
   await dialog.getByLabel('Password', { exact: true }).fill(['another', 'pass', '1'].join('-'));
   await dialog.locator('button.submit').click();
-  await expect(dialog.locator('.pw .error')).toHaveText('An account already uses this email. Sign in, or use Forgot password? to set a password.');
+  await expect(dialog.locator('.pw .error')).toHaveText('An account already uses this email. Choose Sign in below, then Forgot password? to set a password.');
   await expect(dialog).toBeVisible();
 });
 
@@ -368,3 +370,95 @@ test('SYNC-185 (e) (H-1328) at 1440: a new account that signs out from Set a pas
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /username/i })).toHaveCount(0);
 });
+
+test('H-1325 / SYNC-179 at 1440: open, fill and press Enter at once with a wrong password, 5 times: focus is in Password with the error line every time', async ({ browser }) => {
+  for (let i = 0; i < 5; i++) {
+    const page = await newPage(browser);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Sign in' }).first().click();
+    const dialog = page.getByRole('dialog'); // no wait for the heading, the opening focus or the enter animation
+    await dialog.getByRole('textbox', { name: 'Email address' }).fill(`nobody-${RUN}-${i}@example.test`);
+    const password = dialog.getByLabel('Password', { exact: true });
+    await password.fill('not-the-password');
+    await password.press('Enter');
+    await expect(dialog.locator('.pw .error')).toContainText("That email and password don't match.");
+    await expect(password).toBeFocused();
+    await page.waitForTimeout(600); // past the dialog's enter animation, where Material's own focus used to land
+    await expect(password).toBeFocused();
+  }
+});
+
+test('H-1322 at 390: 5 email-link sign-ins of new accounts in one browser, no page crash; Set a password opens only after the route view transition', async ({ browser }) => {
+  // Opening it inside the link clean-up's `vt-instant` transition crashed Chromium's renderer (0x80000003) at this width.
+  for (let i = 0; i < 5; i++) {
+    const page = await newPage(browser, 390, 844);
+    let crashed = false;
+    page.on('crash', () => (crashed = true));
+    await page.addInitScript(() => {
+      const seen: boolean[] = ((window as unknown as { h1322: boolean[] }).h1322 = []);
+      new MutationObserver((ms) => {
+        for (const m of ms)
+          for (const n of Array.from(m.addedNodes))
+            if (n instanceof Element && n.matches('mat-dialog-container')) seen.push(document.documentElement.classList.contains('vt-instant'));
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const email = `crash-${RUN}-${i}@example.test`;
+    await signInWithLink(page, email);
+    await expect(setPasswordDialog(page)).toBeVisible();
+    await expect(setPasswordDialog(page)).toContainText(`Choose one for ${email}.`);
+    await page.waitForTimeout(1000);
+    expect(crashed).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { h1322: boolean[] }).h1322)).toEqual([false]);
+    await page.context().close();
+  }
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`H-1327 (17) at ${width}: the fine print and the Create account hint keep room above the action divider`, async ({ browser }) => {
+    const page = await newPage(browser, width, height);
+    const dialog = await openSignIn(page);
+    const gap = async () =>
+      page.evaluate(() => {
+        const actions = document.querySelector('mat-dialog-container .mat-mdc-dialog-actions')!.getBoundingClientRect().top;
+        const fine = document.querySelector('mat-dialog-container .fine-print')!.getBoundingClientRect().bottom;
+        const hint = document.querySelector('mat-dialog-container mat-hint')?.getBoundingClientRect().bottom ?? fine;
+        return { fine: actions - fine, hint: actions - hint };
+      });
+    await expect.poll(async () => (await dialog.locator('button.submit').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+    expect((await gap()).fine).toBeGreaterThanOrEqual(12);
+    await dialog.getByRole('button', { name: 'Create account' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Create account' })).toBeVisible();
+    const g = await gap();
+    expect(g.fine).toBeGreaterThanOrEqual(12);
+    expect(g.hint).toBeGreaterThanOrEqual(12);
+  });
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`H-1327 (14) at ${width}: Set a password's read-only Email address is in the muted text colour and off the Tab order`, async ({ browser }) => {
+    const page = await newPage(browser, width, height);
+    await signInWithLink(page, `muted-${width}-${RUN}@example.test`);
+    const setPw = setPasswordDialog(page);
+    await expect(setPw).toBeVisible();
+    const field = setPw.locator('input[name="username"]');
+    await expect(field).toHaveAttribute('tabindex', '-1');
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-text-muted)';
+      document.body.appendChild(probe);
+      const muted = getComputedStyle(probe).color;
+      probe.remove();
+      const own = getComputedStyle(document.querySelector('input[name="username"]')!).color;
+      const editable = getComputedStyle(document.querySelector('input[name="new-password"]')!).color;
+      return { muted, own, editable };
+    });
+    expect(colors.own).toBe(colors.muted);
+    expect(colors.own).not.toBe(colors.editable);
+  });
+}
