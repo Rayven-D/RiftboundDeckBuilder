@@ -80,7 +80,7 @@ OGN-... , set name, collector number ...         the existing details lines foll
 ### 3.1 Deck detail cycling chip (PRICE-062, OWN-172 (b))
 - **Place:** the header's ownership row, after the counts and before **Edit cards** (OWN-156 (d)). **1440:** one row, the chip sits between the counts and the button. **390:** the row already wraps; the chip is its own item in the wrapping row (it may drop under the counts, left aligned, before the Edit cards button); never truncated, `white-space: nowrap`, at most 24 px + 44 px hit area.
 - **Kind:** `button`. Text on open **"Deck total: $12.34"**, then **"Collected total: $1.20"**, then **"Missing total: $11.14"**, then back (RJ W8: the cycle "Collected total: $1.20" and "Missing Total: $11.14"; RJ W9: "Deck total" as the opening label, after "deck today: $12.34" in W8; "Missing total" sentence case, *default, proposed*). Trailing `sync` icon says "this cycles".
-- **Accessible names (spec verbatim, PRICE-062 (d)):** "Deck total: $12.34. Show collected total" / "Collected total: $1.20. Show missing total" / "Missing total: $11.14. Show deck total". When some copies have no price, this brief puts the no-price part right after the amount: "Deck total: $12.34, 2 copies with no price info. Show collected total" (see section 10). Tooltip "2 copies with no price info" (a `title` is never the only carrier).
+- **Accessible names (spec verbatim, PRICE-062 (d)):** "Deck total: $12.34. Show collected total" / "Collected total: $1.20. Show missing total" / "Missing total: $11.14. Show deck total". When some copies have no price, the no-price part comes right after the amount, before the action sentence: "Deck total: $12.34, 2 copies with no price info. Show collected total" (settled, section 10). Tooltip "2 copies with no price info" (a `title` is never the only carrier).
 - **Behaviour:** focus stays on the button after a press; a visually hidden `role="status"` `aria-live="polite"` region announces the new text ("Collected total: $1.20"); the state resets on reload, another deck, or coming back (not stored, PRICE-062 (c)).
 - **Motion:** the text swaps in place with a 120 ms (`--dur-fast`) opacity crossfade; chip width animates not at all (set `min-width` to the widest of the three so the row does not shift: reserve it with the longest text, e.g. "Collected total: $9,999.99"). Reduced motion: instant swap.
 - **States:** loading, skeleton, same width. Ownership unavailable (OWN-062): **plain chip "Deck total: $12.34"**, no icon, not focusable. Prices off: nothing, and the row closes up. A deck with no price at all: "Deck total: $0.00" (counts as 0.00, PRICE-040), not "No Price Info".
@@ -156,7 +156,7 @@ Tokens to add (builder): `--color-variant-foil: #fbbf24`, `--color-variant-foil-
 5. Footer notice as muted two-line page-content block.
 
 ## 9. Acceptance checks for a reviewer (at 1440, 1024, 768, 390; dark and light)
-1. Every host in section 2 shows the link chip under the printing label, left aligned, no horizontal overflow at 390; Previous / Next swaps price without layout jump.
+1. Every host in section 2 shows the link chip under the printing label (Wishlist: under the name, WISH-033 (i)), left aligned, no horizontal overflow at 390; Previous / Next swaps price without layout jump.
 2. "No Price Info" with no link (PRICE-040) is muted and not focusable; PRICE-041 is a link.
 3. Link and deck chips: visible focus ring, hit area at least 44 x 44 px on a touch pointer (check with `getBoundingClientRect` including the `::before`), accessible names exactly as the spec text (browser accessibility snapshot).
 4. Deck chip cycles Deck total, Collected total, Missing total, Deck total; focus stays; polite announcement; resets on reload; plain with no cycling when ownership is unavailable; absent from the Decks list, editor and a friend's deck.
@@ -167,7 +167,7 @@ Tokens to add (builder): `--color-variant-foil: #fbbf24`, `--color-variant-foil-
 9. Switch off or site switch off: no chip, no "No Price Info", no total, no deck chip, no attribution, no empty gaps, no price request; on again: all return without a reload.
 10. Footer: attribution and notice on pages with prices, notice only on Home, nothing when off; muted text at least 4.5:1.
 11. Reduced motion: no skeleton shimmer, instant cycle and switch; forced colours: chip borders show.
-12. Console clean; no price shown on tiles, list rows, results, pickers, Trades, notices or exports (PRICE-067).
+12. Console clean; no price shown on tiles, results, pickers, Trades, notices or exports, and none on list rows except scan list rows (PRICE-067, SCAN-108 (b)) and rail items (PRICE-064).
 
-## 10. Note for spec-writer
-PRICE-071 places the no-price part at the **end** of a name; the deck chip's name has the action sentence ("Show collected total") last in PRICE-062 (d). This brief puts the no-price part after the amount and before the action sentence. Spec-writer may confirm.
+## 10. Order of the no-price part (settled)
+The specs agree (PRICE-071, PRICE-062 (d), OWN-172 (d)): an accessible name reads the amount, then the no-price part, then the action sentence where there is one (the deck chip's "Show collected total"). Names without an action sentence (rail items, header total, Wishlist total) end with the no-price part. Nothing is open.
