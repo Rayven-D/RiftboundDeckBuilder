@@ -257,7 +257,7 @@ export class ScanDecider {
   lastOrient: Orientation = 'up';
   /** SCAN-110: a locked card is held: no text read starts until the picture check or a soft gap ends it. */
   private held = false;
-  /** SCAN-111: the held card's picture, taken by the first check after the lock (null: the next check takes it). */
+  /** SCAN-111: the held card's picture: of the frame its lock was read from (`readFrom`); null: the next check takes it. */
   private ref: Picture | null = null;
   /** SCAN-112: after a swap, the held card's picture, to see it come back ("back"), until a lock or a soft gap. */
   private firstRef: Picture | null = null;
@@ -392,6 +392,15 @@ export class ScanDecider {
       }
     }
     return null;
+  }
+
+  /**
+   * SCAN-111 (H-1569): the read just decided was of the frame `pic` shows. The card it locked is compared with that frame, not
+   * with the next one: a card swapped in while the read ran would else be taken for the locked one and never be read.
+   */
+  readFrom(pic: Picture | null): void {
+    if (this.held) this.ref ??= pic;
+    if (this.pending) this.pendingRef ??= pic;
   }
 
   /** SCAN-112 (a): another card is in the box: the last card has left, both workers read at once (in the pause too). */

@@ -825,8 +825,8 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(cam.constraints.filter((c) => JSON.stringify(c).includes('"exact"'))).toHaveLength(1);
     expect(JSON.stringify(cam.constraints)).toContain('"exact":"tri"');
     expect(cam.live).toBe(1);
-    // Silent: no message; the bar holds Close, Choose camera (SCAN-105: three rear cameras are listed) and Chime.
-    await expect(screen(page).locator('.bar button')).toHaveCount(3);
+    // Silent: no message; the bar holds Close, Choose camera (SCAN-105: three rear cameras are listed), Chime and Pause (0.4.0, SCAN-125).
+    await expect(screen(page).locator('.bar button')).toHaveCount(4);
     await expect(screen(page).getByRole('combobox')).toHaveCount(0);
     await expect(screen(page).locator('.error-message')).toHaveCount(0);
   });
@@ -1034,7 +1034,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
       await expect(choose(page)).toHaveText('');
       const b = (await choose(page).boundingBox())!;
       expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
-      await expect(screen(page).locator('.bar button')).toHaveCount(4);
+      await expect(screen(page).locator('.bar button')).toHaveCount(5);
       for (const other of ['Torch', 'Chime']) {
         const o = (await screen(page).getByRole('button', { name: other }).boundingBox())!;
         expect(o.y).toBe(b.y);

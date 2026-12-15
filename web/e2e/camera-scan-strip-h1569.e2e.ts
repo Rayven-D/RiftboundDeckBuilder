@@ -228,6 +228,9 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
       await openScan(page, { size });
       await expect(screen(page).locator('.hint')).toBeVisible();
       await expect(strip(page)).toHaveCount(0);
+      // The screen's own opening animation is over before its boxes are measured.
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect as KeyframeEffect | null)?.target?.querySelector('app-scan-screen')).length)).toBe(0);
+      await page.waitForTimeout(100);
       const guide = await rect(page, '.guide');
       const slot = await rect(page, '.slot');
       const start = await pageNow(page);
@@ -1077,9 +1080,16 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     expect(await list(page)).toBe(`${JINX_ROW} x1`);
     // One read of another card right after a press (no second read, no name) is enough.
     await held(page, JINX, `${JINX_ROW} x2`);
-    const t = await pageNow(page);
-    await anyway(page).click();
-    await lock(page, KAISA, `${KAISA_ROW} x1`);
+    // The other card comes in just before the press (the picture check needs 3 looks, so the button still shows): the
+    // press with the first card still in the box would scan that one, which is its job.
+    await show(page, KAISA);
+    const t = await page.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 80));
+      (document.querySelector('app-scan-screen .anyway') as HTMLElement).click();
+      return performance.now();
+    });
+    await expect.poll(async () => (await list(page)).split(', '), { timeout: 30_000 }).toContain(`${KAISA_ROW} x1`);
+    expect(await list(page)).toContain(`${JINX_ROW} x2`);
     const at = (await rec(page)).list.find((x) => x.t >= t && x.v.includes(KAISA_ROW))!.t;
     console.log(`AC 118: the other card locked ${Math.round(at - t)} ms after the press`);
   });
@@ -1212,6 +1222,9 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     expect(calls.starts[0] - r).toBeLessThanOrEqual(500);
     expect(calls.workers.length).toBe(2);
     expect(await list(page)).toBe('');
+    // The unreadable card leaves first: its name read, long due, would else read the next card by name (SCAN-024).
+    await show(page, null);
+    await page.waitForTimeout(1500);
     await lock(page, VIKTOR, `${VIKTOR_ROW} x1`);
   });
 

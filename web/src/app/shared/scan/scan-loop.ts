@@ -400,7 +400,7 @@ export class ScanLoop {
         // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
         // decided on as the tick's own (a confident read locks; it is one of the last 3). Not once the reads were dropped.
         if (late.kind !== 'code' || !this.running || this.host.hidden() || epoch !== this.epoch) return;
-        this.emit(d.handle({ code: late.read, codes: [] }, this.now()), g);
+        this.decided(d.handle({ code: late.read, codes: [] }, this.now()), pic, g);
       },
     );
     const after = this.host.guide();
@@ -414,7 +414,13 @@ export class ScanLoop {
         : (codes.find((a) => a.hit && a.read.orient === pref) ?? codes.find((a) => a.hit) ?? codes.find((a) => a.read.orient === pref) ?? codes[0]);
     // Evidence was noted as each read finished (a late read still counts, as in the spike).
     // H-1249: when only a name read finished (the code read lost the race to a name hit), the tick has no code read.
-    this.emit(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), g);
+    this.decided(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), pic, g);
+  }
+
+  /** What reads of the frame `pic` shows led to. */
+  private decided(decision: Decision, pic: Picture | null, g: Rect): void {
+    this.decider.readFrom(pic);
+    this.emit(decision, g);
   }
 
   private runOn<T>(slot: Slot, job: (slot: Slot) => Promise<T>): Promise<T> {

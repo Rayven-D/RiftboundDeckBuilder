@@ -230,6 +230,22 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
   });
 
+  it('SCAN-111 the reference is the picture the lock was read from: a card swapped in while that read ran is another card, after a lock and while a decision waits', () => {
+    const d = decider();
+    expect(lockOf(d.handle(tick(A()), 1000))?.printing.code).toBe('OGN-247/298');
+    d.readFrom(PIC_A);
+    // B has been in the box since before the lock: no check ever saw A.
+    expect(checks(d, PIC_B, 1060)).toEqual([null, null, 'another']);
+    d.handle(tick(B()), 1300);
+    d.readFrom(PIC_B);
+    expect(d.isPending).toBe(true);
+    expect(checks(d, cardPicture(3), 1400)).toEqual([null, null, 'another']);
+    expect(d.isPending).toBe(false);
+    // Reads that led to no lock leave no reference behind.
+    d.readFrom(PIC_A);
+    expect(d.isHeld).toBe(false);
+  });
+
   it('SCAN-112 (b) reads made in the pause count towards the next lock under the usual rules: 2 of 3 unsure reads', () => {
     const d = lockedA(1000);
     checks(d, PIC_B, 2000);

@@ -1724,8 +1724,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     at a time, a new one at most every `restGapMs`.
   - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
     **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
-    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the first sharp check
-    after the lock is the reference; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
+    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
+    picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read; after a choice, the
+    first sharp check); over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
     (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
     `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
     counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
