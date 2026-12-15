@@ -52,7 +52,7 @@ Hover / colour change uses `--dur-fast` and `--ease-out` (existing tokens).
 **Text (PRICE-051):** `$0.08`, `$1.80`, `$1,234.50`; whole cents; "No Price Info".
 
 **Accessible names (verbatim from PRICE-053; plain chips are text, not links):**
-- Link chip: `<display name>, <printing label>: <price> on TCGplayer, opens in a new tab` (example "Darius, Trifarian, OGN-… Alt art: $1.80 on TCGplayer, opens in a new tab").
+- Link chip: `<display name>, <printing label>: <price> on TCGplayer, opens in a new tab` (example "Darius, Trifarian, OGN-… Alt art: $2.35 on TCGplayer, opens in a new tab").
 - PRICE-041 link chip: `<display name>, <printing label>: no price info on TCGplayer, opens in a new tab`.
 - PRICE-040 chip: text, read as "No price info" (the visible text "No Price Info" is the accessible text; do not add an `aria-label`).
 - A mark tile's chip uses the printing label plus ", foil" / ", promo" / ", promo foil" as COLL-137 (c).
