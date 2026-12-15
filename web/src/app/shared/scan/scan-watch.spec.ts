@@ -93,7 +93,7 @@ describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
 });
 
 describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () => {
-  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3.5 s pause and after it, while the same picture stays; the status is the countdown, then "Added. Next card." (same-card)', () => {
+  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3 s pause and after it, while the same picture stays; the status is the countdown, then "Added. Next card." (same-card)', () => {
     const d = lockedA(1000);
     expect(d.isHeld).toBe(true);
     expect(d.readSlots(1100, 2, 0)).toBe(0);
@@ -113,14 +113,14 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     const d = lockedA(1000);
     d.noteCode(B(), 1300, 900);
     d.noteCode(B(), 1300, 1200);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(d.handle(tick(B()), 4600)).toEqual({ kind: 'idle', status: 'same-card' });
     expect(d.isHeld).toBe(true);
   });
 
   it('AC 73 / SCAN-110 "Add another" while held needs no read: the card stays held and no read may start', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     d.addedByHand(printing('OGN-247/298'), 5000);
     expect(d.isHeld).toBe(true);
     for (let t = 5000; t < 10_000; t += 66) {
@@ -131,7 +131,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 
   it('SCAN-110 (b) / SCAN-028 (a) the frame soft for 0.8 s ends the hold (the card has left); taken away and shown again it locks again', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     d.handle({ soft: true }, 5000);
     expect(d.isHeld).toBe(true);
     d.handle({ soft: true }, 5800);
@@ -142,7 +142,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 
   it('AC 71 / SCAN-110, SCAN-028 (a) soft stretches with sharp frames between are not one 0.8 s gap: covered 0.1 s, then 0.6 s, the card stays held', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     d.handle({ soft: true }, 5000);
     d.handle({ soft: true }, 5100);
     for (let t = 5166; t < 7000; t += 66) d.picture(PIC_A, t);
@@ -167,7 +167,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 
   it('SCAN-110 after a camera restart (warm-up) the reads run again, and reading the held card\'s code holds it again with no add', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     d.warmUp();
     d.start();
     expect(d.isHeld).toBe(false);
@@ -179,7 +179,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => {
   it('AC 68 / SCAN-112 (a), (f) after the pause: another picture for 3 checks starts both workers at once and one sure read locks (no 2-sure-reads wait)', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(checks(d, PIC_B, 6000, 2)).toEqual([null, null]);
     expect(d.isHeld).toBe(true);
     expect(d.picture(PIC_B, 6132)).toBe('another');
@@ -226,7 +226,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(d.picture(PIC_A, 2500)).toBe('another');
     expect(d.readSlots(2500, 2, 0)).toBe(2);
     expect(d.handle(tick(A()), 2600)).toEqual({ kind: 'idle', status: 'paused' });
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
   });
 
@@ -237,7 +237,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(d.handle(tick(unsure('adapt')), 2300)).toEqual({ kind: 'idle', status: 'reading' });
     expect(d.handle(tick(unsure('otsu')), 2500)).toEqual({ kind: 'idle', status: 'paused' });
     expect(d.isPending).toBe(true);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(lockOf(d.takeFired())?.rule).toBe('2 of 3');
   });
 
@@ -246,8 +246,8 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     checks(d, PIC_B, 2000);
     expect(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 2300)).toEqual({ kind: 'idle', status: 'paused' });
     expect(d.phase).toBe('paused');
-    expect(d.endPauseIfDue(4499)).toBe(false);
-    expect(d.endPauseIfDue(4500)).toBe(true);
+    expect(d.endPauseIfDue(3999)).toBe(false);
+    expect(d.endPauseIfDue(4000)).toBe(true);
     const p = pickerOf(d.takeFired());
     expect(p?.mode).toBe('name');
     expect(d.phase).toBe('picker');
@@ -262,7 +262,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(checks(d, PIC_A, 3000)).toEqual([null, null, 'back']);
     expect(d.isPending).toBe(false);
     expect(d.isHeld).toBe(true);
-    expect(d.endPauseIfDue(4500)).toBe(true);
+    expect(d.endPauseIfDue(4000)).toBe(true);
     expect(d.takeFired()).toBeNull();
     expect(d.heldStatus()).toBe('same-card');
   });
@@ -280,7 +280,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     d.handle({ soft: true }, 2500);
     d.handle({ soft: true }, 3300);
     expect(d.isPending).toBe(false);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(d.takeFired()).toBeNull();
   });
 
@@ -290,13 +290,13 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     d.handle(tick(B()), 1700);
     d.interrupted(1800);
     expect(d.isPending).toBe(false);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     expect(d.takeFired()).toBeNull();
   });
 
   it('SCAN-111 "back" before a lock: the reads stop and what they gathered is dropped', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     checks(d, PIC_B, 5000);
     const unsure = { ...B(), confidence: 40 };
     d.handle(tick(unsure), 5300);
@@ -307,7 +307,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
 
   it('SCAN-112 (a) guard (H-1561): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     checks(d, picture(0b011, 0, 0, 200), 5000); // the same card in other light: another picture
     expect(d.isHeld).toBe(false);
     expect(d.handle(tick(A()), 5300)).toEqual({ kind: 'idle', status: 'same-card' });
@@ -316,7 +316,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
 
   it('SCAN-028 (H-1272) a guide box that moved: the references are taken again once it settles; no swap is seen', () => {
     const d = lockedA(1000);
-    d.endPauseIfDue(4500);
+    d.endPauseIfDue(4000);
     d.guideMoved(5000);
     for (let t = 5000; t < 6400; t += 66) expect(d.picture(PIC_B, t)).toBeNull();
     for (let t = 6600; t < 9000; t += 66) expect(d.picture(PIC_B, t)).toBeNull();
@@ -685,7 +685,7 @@ describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () 
     expect(d.isPending).toBe(false);
     expect(d.handle(tick(read('OGN • 265/298', 45, 'otsu')), 2500)).toEqual({ kind: 'idle', status: 'paused' });
     expect(d.isPending).toBe(true);
-    expect(d.endPauseIfDue(4500)).toBe(true);
+    expect(d.endPauseIfDue(4000)).toBe(true);
     const l = lockOf(d.takeFired());
     expect([l?.printing.code, l?.rule]).toEqual(['OGN-265/298', '2 of 3']);
     const e = lockedA(1000);

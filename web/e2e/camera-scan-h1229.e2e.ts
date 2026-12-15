@@ -202,7 +202,10 @@ for (const size of [PHONE, DESKTOP]) {
       await expect(strip(page)).toBeVisible({ timeout: 30_000 });
       await expect(strip(page).locator('.strip-name')).toHaveText("Kai'Sa, Daughter of the Void");
       await expect(strip(page).locator('.strip-code')).toHaveText('OGN-247/298');
-      await expect(strip(page).locator('.added-chip')).toHaveText('Added');
+      // 0.4.0 (SCAN-118, SCAN-123): no "Added" chip; the badge and "Not right?".
+      await expect(strip(page).locator('.badge')).toHaveText('×1');
+      await expect(strip(page).locator('.not-right')).toHaveText('Not right?');
+      await expect(strip(page)).not.toContainText('Added');
       await expect(strip(page).locator('app-card-art img').first()).toHaveAttribute('src', /map\.rgpub\.io/);
       await expect(pill(page)).toHaveText(/^Next card in \d\.\d s$/);
       await expect(screen(page).locator('.guide--locked')).toHaveCount(1);
@@ -226,8 +229,11 @@ for (const size of [PHONE, DESKTOP]) {
       await showCard(page, null);
       await expect(pill(page)).toHaveText('Hold the card steady');
       await page.waitForTimeout(1200);
+      // SCAN-116: the strip, not the hint, is still there.
+      await expect(strip(page)).toHaveCount(1);
+      await expect(screen(page).locator('.hint')).toHaveCount(0);
       await showCard(page, DAUGHTER);
-      await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 30_000 });
+      await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 30_000 });
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x2']);
       // A less sure lock (SCAN-022) plays once its name is confirmed, so the sound may come a moment later.
       await expect.poll(async () => (await camState(page)).oscillators, { timeout: 10_000 }).toBe(6);
@@ -391,7 +397,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await showCard(page, null);
     await page.waitForTimeout(4500);
     await showCard(page, { ...altar, turn: 'ccw' });
-    await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 40_000 });
+    await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 40_000 });
   });
 
   test('SCAN-060 to SCAN-062, SCAN-065 / SPEC-020 AC 12, AC 35, AC 36 / H-1253, H-1255 #14 to #16 (390): +, − and Remove, Change printing, the 99 limit text, and "Discard your list?" (Keep adding focused); nothing is written', async ({ page }) => {
@@ -1261,7 +1267,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
       await page.getByRole('menuitemradio', { name: 'Camera 0' }).click();
       await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
       await ready(page);
-      await page.waitForTimeout(3500);
+      await page.waitForTimeout(4000);
       const seen = await page.evaluate(() => (window as unknown as { __hints: string[] }).__hints);
       // The old camera's hint may be seen first; the warm-up has none ('').
       const after = seen.slice(seen.lastIndexOf('') + 1);
@@ -1704,14 +1710,14 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
         expect(await ids(page)).toEqual(['default']);
         await page.keyboard.press('Escape');
       } else {
-        // Added just before the switch is due: its pause (3.5 s) runs past it.
+        // Added just before the switch is due: its pause (3 s, RJ Q27) runs past it.
         await page.waitForTimeout(500);
         await showCard(page, DAUGHTER);
         await expect(strip(page)).toBeVisible({ timeout: 10_000 });
         expect(await ids(page)).toEqual(['default']);
-        await page.waitForTimeout(2500);
-        await expect(strip(page)).toBeVisible();
+        await page.waitForTimeout(2300);
         expect(await ids(page)).toEqual(['default']);
+        await expect(pill(page)).toHaveText(/^Next card in 0\./, { timeout: 600 }); // still in the pause
       }
       await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
     });
@@ -1834,7 +1840,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
   };
 
   for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
-    test(`SCAN-028, SCAN-101 / SPEC-020 AC 52 (${at}): the button adds one copy with a lock's feedback and no pause; nothing is added by itself; a double tap adds two`, async ({ page }) => {
+    test(`SCAN-028, SCAN-101 / SPEC-020 AC 52 (${at}): the button adds one copy with a lock's feedback, the strip and a new 3 s countdown (0.4.0, SCAN-122); nothing is added by itself; a double tap adds two`, async ({ page }) => {
       test.setTimeout(120_000);
       await scanned(page, size);
       const button = again(page);
@@ -1854,19 +1860,21 @@ test.describe('H-1268 Scan cards: Add another', () => {
       await expect(pill(page)).toHaveText('Added, now ×2', { timeout: 900 });
       await expect(live(page)).toContainText('Added Jinx, Demolitionist, OGN-030a/298. Now 2.');
       expect(await focused()).toBe(focus);
-      await expect(strip(page)).toHaveCount(0); // only the pill's text changes
+      await expect(strip(page).locator('.badge')).toHaveText('×2');
       const after = await camState(page);
       expect(after.vibrate).toEqual([...before.vibrate, 80]);
       expect(after.notes.slice(before.notes.length)).toEqual([1047, 1319, 1568]);
       expect(await rows(page)).toEqual(one(2));
-      // No pause: no countdown, and the message is back after about 1 s.
-      await expect(pill(page)).toHaveText(SAME, { timeout: 1500 });
+      // SCAN-122: the countdown after about 1 s of feedback, then the message and the button are back.
+      await expect(pill(page)).toHaveText(/^Next card in [12]\.\d s$/, { timeout: 1500 });
+      await expect(pill(page)).toHaveText(SAME, { timeout: 3000 });
       await page.waitForTimeout(6000);
       expect(await rows(page)).toEqual(one(2));
       await expect(button).toBeVisible();
       await button.dblclick();
       await page.waitForTimeout(1500);
       expect(await rows(page)).toEqual(one(4));
+      await expect(button).toBeVisible({ timeout: 5000 });
       // Muted: no sound.
       await screen(page).getByRole('button', { name: 'Sound' }).or(screen(page).locator('.chime')).first().click();
       const notes = (await camState(page)).notes.length;
@@ -1935,7 +1943,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(1900);
     await expect(screen(page).locator('#scan-title')).toBeFocused();
     await showCard(page, ALT);
-    await expect(strip(page).locator('.added-chip')).toHaveText('Added, now ×2', { timeout: 30_000 });
+    await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 30_000 });
     expect(await rows(page)).toEqual(one(2));
   });
 
