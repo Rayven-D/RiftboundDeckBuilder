@@ -135,6 +135,50 @@ describe('SPEC-015 0.10 AC 34: a move and a fill keep each copy\'s mark (COPY-10
   });
 });
 
+describe('SPEC-003 0.35 AC 76 / IMP-083 (h): moves change no mark (SPEC-015 COPY-108 (c), (d); H-1535)', () => {
+  // AC 75's first collection: 3 OGN-007a, 1 foil, all in Card Inbox; a folder Main binder; a deck that needs 1 Fury Rune.
+  it('SPEC-003 AC 76 / IMP-083 (h): the default Move pick moves 2 unmarked copies to Main binder; Main binder records no marks; the collection record is byte-for-byte unchanged', async () => {
+    const copies = await setup(AC34);
+    const before = JSON.stringify((await stores.collection.load())!);
+    const collectionSaves = vi.spyOn(stores.collection, 'save');
+    const r = await copies.move([{ cardKey: FURY, copyKey: P, count: 2, from: NONE, to: folderPlace(MAIN_BINDER) }]);
+    if (r === 'unavailable') throw new Error('unavailable');
+    expect(r.moves).toEqual([{ cardKey: FURY, copyKey: P, mark: 'n', count: 2, from: NONE, to: folderPlace(MAIN_BINDER) }]);
+    const f = await folders();
+    expect(f.placements[MAIN_BINDER]).toEqual({ [FURY]: { [P]: 2 } });
+    expect(f.placementMarks).toBeUndefined();
+    // Card Inbox keeps the foil copy.
+    const inbox = computePlaces((await copies.input())!).byCard[FURY].rows.find((row) => row.place.kind === 'none')!;
+    expect([inbox.count, inbox.marks]).toEqual([1, { f: 1 }]);
+    expect(JSON.stringify((await stores.collection.load())!)).toBe(before);
+    expect(collectionSaves).not.toHaveBeenCalled();
+  });
+
+  it('SPEC-003 AC 76 / IMP-083 (h): the deck that needs 1 takes 1 unmarked copy from Card Inbox first and records no copyMarks; Card Inbox keeps the foil copy; the collection record is byte-for-byte unchanged', async () => {
+    const copies = await setup(AC34, [furyDeck(1)]);
+    const before = JSON.stringify((await stores.collection.load())!);
+    const filled = await copies.fill(FURY_AGGRO);
+    if (filled === 'unavailable') throw new Error('unavailable');
+    expect(filled.moves).toEqual([{ cardKey: FURY, copyKey: P, mark: 'n', count: 1, from: NONE, to: deckPlace(FURY_AGGRO) }]);
+    expect((await fury()).copies).toEqual({ [FURY]: { [P]: 1 } });
+    expect((await fury()).copyMarks).toBeUndefined();
+    const inbox = computePlaces((await copies.input())!).byCard[FURY].rows.find((row) => row.place.kind === 'none')!;
+    expect([inbox.count, inbox.marks]).toEqual([2, { f: 1 }]);
+    expect(JSON.stringify((await stores.collection.load())!)).toBe(before);
+  });
+
+  it('SPEC-003 AC 76 / IMP-083 (h): moving the foil copy to Main binder instead adds placementMarks {"<Main binder id>": {"fury rune": {OGN-007a/298: {f: 1}}}}; the collection record is still unchanged', async () => {
+    const copies = await setup(AC34);
+    const before = JSON.stringify((await stores.collection.load())!);
+    const r = await copies.move([{ cardKey: FURY, copyKey: P, mark: 'f', count: 1, from: NONE, to: folderPlace(MAIN_BINDER) }]);
+    if (r === 'unavailable') throw new Error('unavailable');
+    const f = await folders();
+    expect(f.placements[MAIN_BINDER]).toEqual({ [FURY]: { [P]: 1 } });
+    expect(f.placementMarks).toEqual({ [MAIN_BINDER]: { [FURY]: { [P]: { f: 1 } } } });
+    expect(JSON.stringify((await stores.collection.load())!)).toBe(before);
+  });
+});
+
 describe('SPEC-015 0.10 AC 36: take unmarked first, release marked first (COPY-108 (d); H-1521)', () => {
   const ION_3 = (marks?: CollectionCard['marks']): StoredCollection => collection({ [ION]: { quantity: 2, byPrinting: { 'OGN-012': 2 }, ...(marks ? { marks } : {}) } });
   const input = (over: Partial<PlacesInput>): PlacesInput => ({
