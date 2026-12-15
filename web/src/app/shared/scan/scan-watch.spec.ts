@@ -8,7 +8,7 @@ import { ScanDecider, filterOf, type CodeRead, type Decision, type Tick } from '
 import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
 import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
-import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+import { cardPicture, codeRead, nameRead, realScan } from './testing/scan-fixtures';
 
 const { w: W, h: H } = SCAN_TUNING.picture;
 
