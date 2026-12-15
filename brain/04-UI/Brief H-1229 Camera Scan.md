@@ -2,7 +2,7 @@
 title: Brief H-1229 - Scan cards (camera scan screen)
 status: ready (RJ's words below are decided; everything else is *default, proposed*)
 board: H-1229
-source: "[[Camera Card Scan]] SPEC-020 0.3.1; [[Collection Import]] IMP-084; [[My Collection]] COLL-131 to COLL-134; [[Card Search and Filters]] SEARCH-065; [[Design Direction]]; [[Dialog Conventions]]; spike `spikes/card-scan/public/` (looked at, 390 x 844, 2026-12-11)"
+source: "[[Camera Card Scan]] SPEC-020 0.4.0; [[Collection Import]] IMP-084; [[My Collection]] COLL-131 to COLL-134; [[Card Search and Filters]] SEARCH-065; [[Design Direction]]; [[Dialog Conventions]]; spike `spikes/card-scan/public/` (looked at, 390 x 844, 2026-12-11)"
 date: 2026-12-11
 tags: [ui, brief, rj-requested, mobile, camera]
 ---
@@ -83,22 +83,22 @@ Values for a notched phone (safe top 47, bottom 34). In a desktop browser at 390
 - This is the app's first spinner: put it on `/styleguide` (both motion modes).
 
 ## 3. The lock moment (SCAN-040 to SCAN-043)
-**At the lock (t = 0), all together:** buzz (80 ms) and chime (unless muted); the guide stroke turns `--scan-locked` and 4 px (`--dur-fast`); the pill reads "Next card in 3.5 s"; the lock strip enters the bottom slot; the totals update; the live region says "Added `<name>`, `<code>`. Now `<n>`.".
+**At the lock (t = 0), all together:** buzz (80 ms) and chime (unless muted); the guide stroke turns `--scan-locked` and 4 px (`--dur-fast`); the pill reads "Next card in 3.0 s"; the lock strip enters the bottom slot; the totals update; the live region says "Added `<name>`, `<code>`. Now `<n>`.".
 
 **Lock strip** (bottom slot, 64 tall, full slot width on phone, 420 on desktop): background `--scan-strip-bg`, 1 px border `rgb(255 255 255 / 12%)`, `--radius-lg`, padding `--space-1` `--space-3`.
 ```
 ┌───────────────────────────────────────────────┐
-│ [art]  Jinx, Demolitionist        (✓ Added)   │
+│ [art]  Jinx, Demolitionist      (Not right?)  │   (0.4.0: was "✓ Added"; badge ×n top left, see §13)
 │ 40x56  OGN-030a/298  [AA]                     │
 │▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ 2px drain  │
 └───────────────────────────────────────────────┘
 ```
-- `app-card-art` 40 x 56 (`state="full"`, `[landscape]` for Battlefields, then 56 x 40), eager load, decorative (the text names it). Name 16 px weight 600 white, one line, ellipsis. Under it the code, 13 px `--font-mono`, plain white (no muted grey on the strip), plus the variant as the card-art ribbon chip when not base (the same AA / ON / SIG / SP / ULT chips, COLL-135). At the right a chip: accent fill (`--color-accent` dark value, label `--color-accent-contrast`), `check` icon, "Added" or "Added, now ×2".
-- A 2 px accent bar along the strip's bottom drains (`scaleX` 1 to 0, linear, 3.5 s). It is decoration; the pill's text is the countdown.
-- **Enter:** opacity 0 to 1 and `translateY(var(--move-enter))` to 0 on `--dur-med` `--ease-enter`. **Leave** at the end of the pause: fade on `--dur-fast`; guide back to white; pill "Looking for a card"; live region "Next card".
-- The strip never covers the guide box and takes no taps (`pointer-events: none`): it is a receipt, editing is in the tray.
+- `app-card-art` 40 x 56 (`state="full"`, `[landscape]` for Battlefields, then 56 x 40), eager load, decorative (the text names it). Name 16 px weight 600 white, one line, ellipsis. Under it the code, 13 px `--font-mono`, plain white (no muted grey on the strip), plus the variant as the card-art ribbon chip when not base (the same AA / ON / SIG / SP / ULT chips, COLL-135). **(0.4.0: the "Added" chip is replaced by the "Not right?" button, §13.)**
+- A 2 px accent bar along the strip's bottom drains (`scaleX` 1 to 0, linear, 3 s; RJ Q27). It is decoration; the pill's text is the countdown.
+- **Enter:** opacity 0 to 1 and `translateY(var(--move-enter))` to 0 on `--dur-med` `--ease-enter`. **At the end of the pause (0.4.0):** the strip does **not** leave (§13); the bar is empty; guide back to white; pill "Looking for a card"; live region "Next card".
+- The strip never covers the guide box. **0.4.0: only its "Not right?" button takes taps (the rest of the strip none); the list is still edited in the tray.**
 - **Expanded tray / desktop panel:** the new row is inserted at the top with `playEnter` (`shared/motion.ts`) and carries the same "Added" chip and an accent tint (`color-mix(in srgb, var(--color-accent) 14%, transparent)`) for the pause, then the tint fades on `--dur-med`. On desktop the strip shows as well (there is room).
-- **Same card left in view** after the pause: no strip; pill reads the still-in-view string (§9, flagged). **Add another (SPEC-020 0.2.9, SCAN-028, RJ Q18: "a button on that ... popup ... that allows the user to add the newly scanned card as another copy of it"; the rest *default, proposed*):** the pill carries a button "Add another" (at least 44 px tall, name "Add another copy of `<name>`, `<code and variant>`") only while that message shows; a press adds one copy of the printing last locked or chosen with the lock's feedback (triad unless muted, buzz, "Added, now ×n", live region), the pause does not restart, it comes back after about 1 s, is disabled at 99, adds a removed row back at ×1, the message stays at least 2 s after the card leaves, and focus is never moved to it.
+- **Same card left in view** after the pause: **the strip stays (0.4.0)**; the pill reads the still-in-view string (§9, flagged). **Add another (SPEC-020 0.2.9, SCAN-028, RJ Q18: "a button on that ... popup ... that allows the user to add the newly scanned card as another copy of it"; the rest *default, proposed*):** the pill carries a button "Add another" (at least 44 px tall, name "Add another copy of `<name>`, `<code and variant>`") only while that message shows; a press adds one copy of the printing last locked or chosen with the lock's feedback (triad unless muted, buzz, "Added, now ×n", live region), **0.4.0: the strip, bar and 3 s countdown restart (SPEC-020 SCAN-122)**, it comes back after about 1 s, is disabled at 99, adds a removed row back at ×1, the message stays at least 2 s after the card leaves, and focus is never moved to it.
 - **Reduced motion:** strip and chip appear and go instantly, no drain bar (hidden), colour change instant, no row enter. The text countdown is unchanged.
 - A picker choice that adds a card shows the strip for the chosen card when the sheet closes (one buzz, one chime, SCAN-043).
 
@@ -230,7 +230,7 @@ No `·` anywhere ([[Brief No Middle Dot]]): code and variant are separated by la
 1. 390 x 844 and 1440 x 900, list empty and with 6 rows, collapsed and expanded: screenshot shows no overlap between tray (or panel) and the guide box, and no control inside the box.
 2. Guide 5 : 7, about 55 % of the view height when the tray is collapsed (±2 %), centred within 16 px.
 3. Warm-up: white Material spinner with the status text over the dimmed preview; no guide, pill or hint; Close works; reduced motion shows a still ring plus text.
-4. Lock (fake stream): strip under the guide with art, name, code, "Added"; guide turns teal; pill counts down; one live announcement; strip gone after 3.5 s; with reduced motion no slide and no drain bar.
+4. Lock (fake stream): strip under the guide with art, name, code, "Added"; guide turns teal; pill counts down; one live announcement; strip stays after 3 s with the bar empty (0.4.0); with reduced motion no slide and no drain bar.
 5. Picker at 390: best guess first, larger, ringed, "Best guess" chip, focused; 3 across below; Skip and None of these 48 tall in a pinned footer; swipe down = Skip.
 6. Torch and Chime: 48 x 48, icon only, tooltip on hover, `aria-pressed` toggles, the icon swaps and the on state is filled.
 7. Rows: every control 44 x 44 or more; − `aria-disabled` at 1, + at 99 with the 99 text.
@@ -239,3 +239,21 @@ No `·` anywhere ([[Brief No Middle Dot]]): code and variant are separated by la
 10. Light theme: camera chrome stays dark; tray and picker use light surfaces.
 11. Add menu: four pills, Scan cards last with the camera icon; three when the API is missing.
 12. No settings, sliders, crop boxes, raw text, export or "Wrong" anywhere (AC 18).
+
+## 13. The strip that stays, "Not right?" and the pause button (SPEC-020 0.4.0, H-1568; *default, proposed* except RJ's words Q24 to Q27 in the spec's Summary)
+Behaviour is in SPEC-020 SCAN-116 to SCAN-131; this is the look. Supersedes §3's chip, leave and no-tap lines.
+- **Strip (64 tall, same slot as the hint, never changes height; the guide box never moves).**
+```
+ ┌────────────────────────────────────────────────┐
+ │(×2)[art]  Jinx, Demolitionist   ┌────────────┐ │   badge: app-count-badge, top-left corner, over the art
+ │    40x56  OGN-030a/298 [AA]     │ Not right? │ │   button: outlined pill, white 1 px border, white text, 44 high
+ │           (room for a price line)└───────────┘ │   reserved third text line (SCAN-130)
+ │▔▔▔ timer bar, 2 px, drains once over 3 s, then empty ▔▔│
+ └────────────────────────────────────────────────┘
+```
+- **Badge:** `app-count-badge` (`shared/collection/count-badge.ts`; `×N`, 24 px, 26 px at 40rem and below, surface-raised fill, strong border), `from` 1, with a new top-left place (e.g. an input `corner="top-left"`); keep `announce`; `bump` on a rise. It must not overlap the name, code, price room or button.
+- **"Not right?":** outlined pill like "Add another" (white text and 1 px white border on `--scan-strip-bg`), 44 high, focus ring `2px solid var(--scan-on-video)`. The only tappable part of the strip. It stays the same element when a card replaces the strip, so focus is kept.
+- **Sheet:** the §4 sheet; first option chip "Added as"; footer "Remove it" (text button, as Skip) then "None of these". Reason "Tap the right card, or this one to keep it."
+- **Top bar:** Close, title, then Torch, Camera, Chime, **Pause** (last, 48 px; 44 px with 4 px gaps at 360 and narrower). Icons `pause` and `play_arrow` (add to `icon.ts`); paused = the filled "on" style. Names "Pause scanning" / "Resume scanning", no `aria-pressed`. The title truncates first and may vanish at 320 (it stays in the DOM).
+- **Pill while paused:** "Scanning paused"; the guide in its normal colour; the bar empty.
+- **Reduced motion:** no strip entrance, no bump, no bar. **Forced colours:** strip, button and badge have a visible border.

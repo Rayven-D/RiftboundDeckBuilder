@@ -7,6 +7,10 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-15: SPEC-020 0.4.0 written (spec-writer, H-1568)
+- Did: [[Camera Card Scan]] 0.4.0 from RJ's phone-scan words (Q24 to Q27): the card strip stays after the first card; "Not right?" replaces the Added chip and reuses the picker sheet, pausing scanning by itself until it closes; "Add another" restarts the strip; a top-left count badge (`app-count-badge`); a pause / play button; the countdown is 3 s; a confident code lock with a clearly different name opens the picker (H-1565 done). New SCAN-116 to SCAN-131, ACs 80 to 113, Open question 35. SCAN-108 and 0.3.2 are left to the prices branch. The brief has §13.
+- Next: H-1569 (builder), H-1570 (RJ may look at the defaults).
+
 ## 2026-12-14: H-1561 scan heat and countdown lag built (builder, side session)
 - Did: built [[Camera Card Scan]] SPEC-020 0.3.0. The camera now asks for 2560 x 1440 at 15 frames a second (SCAN-032). A locked card is held with no reads; a picture check on the gate's 64 px copy decides "left", "another card" or "back" (SCAN-110/111, new `scan-watch.ts`). A card swapped in during the countdown is read at once, and its lock or picker fires when the countdown ends (SCAN-112). Reads burst, then rest (SCAN-113). The gate runs at most once per camera frame (SCAN-114). [[API Contracts]] v1.84.
 - Desktop proxy, fake camera, before → after: held card 28.3 → 0 reads/s (main thread 45.8 → 11.5 %); sharp text that never locks 26.5 → 13.2 reads/s in the burst, then 1.0 read/s from 12 s; gate grabs with an empty table 60 → 20 a second. No phone was measured.
