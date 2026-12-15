@@ -47,7 +47,7 @@ async function expectNoMarkText(scope: Locator, allowed: readonly string[] = [])
 }
 
 for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
-  test(`SPEC-003 ACs 73 and 79 / IMP-083 (j) (${label}): marked lines import with no added foil or promo text, are stored with their marks, and show in Collection only`, async ({ page }) => {
+  test(`SPEC-003 ACs 73 and 79 / IMP-083 (j) / SPEC-021 PRICE-120 (${label}): marked lines import with no added foil or promo text, are stored with their marks, and show in Collection only`, async ({ page }) => {
     await openPage(page, '/collection', size);
     await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
     await page.locator('app-page-fab button').click();

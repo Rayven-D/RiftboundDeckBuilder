@@ -471,7 +471,7 @@ export class CollectionPage {
       const t = total(r.sel);
       if (!t) return r;
       const label = r.label.replace(`${r.name}, ${copiesText(r.count)}`, `${r.name}, ${copiesText(r.count)}, total ${formatUsd(t.cents)}`);
-      return { ...r, total: formatUsd(t.cents), label: `${label}${noPricePart(t.noPrice)}` };
+      return { ...r, total: formatUsd(t.cents), label: `${label}${noPricePart(t.noPrice)}`, ...(t.noPrice ? { totalTooltip: noPriceText(t.noPrice) } : {}) };
     });
   });
   /** SPEC-021 (H-1513): prices for this page (PRICE-112: asked for once the page shows). */

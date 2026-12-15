@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-15: Validation fixes for prices (H-1540 to H-1543, H-1546, `loop/board-2026-12-14-1656`)
+- H-1541: a failed price read waits 5 minutes before the next (was: every new chip read again), and the scan screen settles its room for prices when the scanner is ready and keeps it, so the guide box never moves because of prices. Prices that arrive on a screen with no room show from the next time it opens.
+- H-1540 e2e seeds carry `lastSeenRelease`; H-1542 rail tooltip; H-1543 tests for SPEC-010 AC 131, SPEC-019 AC 29 and the unnamed IDs; H-1546 no gap under the deck editor without prices, [[Firestore Data Shape]] names `showPrices` and `prices/tcgplayer`.
+- Found, not from prices: on a phone with the scan list open, the new row moves the guide box, so a card swapped in within about 1.5 s of a lock is not read.
+
 ## 2026-12-14: Marks per place, data and engine (H-1521, `loop/board-2026-12-14-1656`)
 - Built SPEC-015 0.10 COPY-108 / COPY-109, SPEC-010 0.40 SYNC-018 (h) / SYNC-020 `m` / SYNC-115, SPEC-019 TRADE-090..106 place marks, FRND-062 v0.3.4: `placementMarks` on folders, `copyMarks` on decks, Card Inbox = remainder; moves, fill, Undo, delete, folder delete/restore, import fill, trades keep each copy's kind (take unmarked first, release fp, p, f, n). COPY-109 relabel runs on every settle and after a pull (the one-time migration is the first settle), silent. Rules + `decks.copyMarks` index exemption. Contracts: [[API Contracts]] "Marks per place".
 - Tests: new `copies-place-marks.spec.ts`, `place-marks-sync.spec.ts`, rules/adapter/index tests, functions AC 28 / FRND-062 AC 29. ng test 231 files pass, lint clean, build ok, rules 125 pass, functions 147 pass, indexes 16 pass, e2e Collection/Decks/import marks 23 pass, trades two-user emu 1 pass. No UI change (mark tiles are H-1514). Not committed (orchestrator commits).

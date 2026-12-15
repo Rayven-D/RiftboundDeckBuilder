@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TcgPriceDoc } from '@shared/tcg-prices';
 import { SyncService } from '../sync/sync.service';
 import { STORAGE_KEYS } from '../storage/local-stores';
-import { PRICE_READ_EVERY_MS, PriceData } from './price-data';
+import { PRICE_READ_EVERY_MS, PRICE_RETRY_AFTER_MS, PriceData } from './price-data';
 import { PRICE_CACHE_KEY, PRICE_ENV, PRICE_READER, PriceNotice, SYNC_LOG_KEY } from './price-notice';
 import { CardPrice, PriceAttribution } from '../../shared/prices/card-price';
 
@@ -164,6 +164,69 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     await p.settled();
     expect(p.shown()).toBe(true);
     expect(p.loading()).toBe(false);
+  });
+
+  it('PRICE-112 / PRICE-101 (H-1541): a failed read is not repeated for every new chip; one new read after 5 minutes', async () => {
+    read.mockRejectedValue(new Error('offline'));
+    const p = setup();
+    for (let i = 0; i < 5; i++) {
+      TestBed.createComponent(Host).detectChanges(); // a new chip asks by itself
+      await p.settled();
+      expect(p.pending()).toBe(false);
+    }
+    expect(read).toHaveBeenCalledTimes(1);
+    now += PRICE_RETRY_AFTER_MS - 1;
+    TestBed.createComponent(Host).detectChanges();
+    expect(read).toHaveBeenCalledTimes(1);
+    now += 1;
+    read.mockResolvedValue(DOC);
+    TestBed.createComponent(Host).detectChanges();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-081 (H-1541): after a failed read, the switch turned off and on reads at once', async () => {
+    read.mockRejectedValueOnce(new Error('offline'));
+    signedIn.set(true);
+    const p = setup();
+    p.want();
+    await p.settled();
+    showPrices.set(false);
+    TestBed.tick();
+    showPrices.set(true);
+    TestBed.tick();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-113 / AC 33: there is no stale cut-off: prices built weeks ago still show, and the line says their date', () => {
+    setup({ readAt: now, doc: { ...DOC, buildAt: '2026-10-05T20:06:31+0000' } });
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('app-card-price a').textContent).toContain('$2.35');
+    expect(f.nativeElement.querySelector('app-price-attribution').textContent).toContain('Prices from TCGplayer, updated Oct 5, 2026');
+  });
+
+  it('PRICE-050: a price is drawn only inside the price chip, which is not the OWN-170 meta chip', () => {
+    setup({ readAt: now, doc: DOC });
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('app-price-chip .chip')!.textContent).toContain('$2.35');
+    expect(el.querySelector('app-meta-chip')).toBeNull();
+    el.querySelectorAll('app-price-chip').forEach((c) => c.remove());
+    expect(el.textContent).not.toContain('$');
+  });
+
+  it('PRICE-101 (H-1546): with no prices the attribution takes no room (its host is display none, so its margin is gone)', () => {
+    setup({ readAt: now, doc: null });
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    const host = f.nativeElement.querySelector('app-price-attribution') as HTMLElement;
+    expect(host.classList.contains('attribution-host')).toBe(false);
+    expect(getComputedStyle(host).display).toBe('none');
   });
 });
 

@@ -170,6 +170,24 @@ describe('SPEC-021 PRICE-064, PRICE-065, PRICE-070: Collection place totals with
     expect(usd(collectionTotal(DOC, { [ION]: { quantity: 4, byPrinting: { 'OGN-012': 3, 'OGN-012a': 1 }, marks: { 'OGN-012': { f: 1 } } } }, def))).toBe('$4.40');
   });
 
+  it('COLL-138 (b) / SPEC-007 AC 94: Master $15.54, Main binder $0.80, Card Inbox $14.74, In decks $0.00; the places add up to Master', () => {
+    const places = computePlaces(
+      base({
+        collection: {
+          schemaVersion: 1,
+          updatedAt: '',
+          catalogVersion: 'test',
+          cards: {
+            [ION]: { quantity: 4, byPrinting: { 'OGN-012': 3, 'OGN-012a': 1 }, marks: { 'OGN-012': { f: 1 } } },
+            [RUSH]: { quantity: 2, byPrinting: { 'OGN-030': 2 }, marks: { 'OGN-030': { fp: 1 } } },
+          },
+        },
+        folders: ionFolders({ [MAIN_BINDER]: { [ION]: { 'OGN-012': 2 } } }),
+      }),
+    );
+    expect(totals(places)).toEqual({ master: '$15.54', inbox: '$14.74', decks: '$0.00', binder: '$0.80' });
+  });
+
   it('PRICE-065 / PRICE-070 / AC 34: Master $3.00, Card Inbox $1.10, In decks $1.50, Main binder $0.40', () => {
     const deck: UserDeck = { ...ionDeck(JINX, 'Jinx Aggro', 2, { [ION]: { 'OGN-012': 2 } }), copyMarks: { [ION]: { 'OGN-012': { f: 1 } } } };
     const places = computePlaces(

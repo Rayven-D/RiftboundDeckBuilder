@@ -458,7 +458,7 @@ describe('Account Information prices switch (SPEC-010 SYNC-187 (a), SPEC-021 PRI
     return { fixture, sw, setShowPrices };
   }
 
-  it('SYNC-187 (a) / AC 19: "Show TCGplayer prices" is a native button switch, on by default; a press turns it off at once', () => {
+  it('SYNC-187 (a) / SPEC-010 AC 132 / AC 19: "Show TCGplayer prices" is a native button switch, on by default; a press turns it off at once', () => {
     const { fixture, sw, setShowPrices } = open(true);
     expect(sw().tagName).toBe('BUTTON');
     expect(text(fixture.nativeElement.querySelector(`label[for="${sw().id}"]`))).toBe('Show TCGplayer prices');

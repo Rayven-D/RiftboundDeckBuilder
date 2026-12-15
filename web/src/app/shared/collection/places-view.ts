@@ -173,6 +173,8 @@ export interface RailRow {
   readonly label: string;
   /** SPEC-021 PRICE-064 (a) / COLL-138 (b) (H-1513): the place's total chip text ("$4.40"); '' = still loading; absent = prices not shown. */
   readonly total?: string;
+  /** PRICE-071: the total chip's tooltip, "2 copies with no price info"; absent = every copy has a price. */
+  readonly totalTooltip?: string;
 }
 
 const railLabel = (name: string, count: number, notForDecks: boolean, hidden = false): string =>

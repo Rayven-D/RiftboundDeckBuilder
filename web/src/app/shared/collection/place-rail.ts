@@ -27,7 +27,7 @@ import { PriceChip } from '../prices/price-chip';
     @if (row().total !== undefined) {
       <!-- PRICE-064 (a) / Brief H-1511 §3.2: the amount only, lighter border; the row's name already says it. On a second
            line, right aligned: the 14rem rail cuts "Master collection" when the chip sits beside it. -->
-      <app-price-chip class="row-total" aria-hidden="true" [text]="row().total!" [loading]="!row().total" [icon]="false" [quiet]="true" />
+      <app-price-chip class="row-total" aria-hidden="true" [text]="row().total!" [loading]="!row().total" [tooltip]="row().totalTooltip ?? null" [icon]="false" [quiet]="true" />
     }
   `,
   styles: `

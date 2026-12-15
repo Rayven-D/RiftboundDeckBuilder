@@ -103,7 +103,9 @@
                 <span class="strip-name">{{ s.p.name }}</span>
                 <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
                 <!-- SCAN-108 (a), (f) (H-1513, Brief H-1511 §4): the scanned printing's link chip on its own line. -->
-                <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
+                @if (priceRoom()) {
+                  <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
+                }
               </span>
               <span class="added-chip"><app-icon name="check" />{{ s.count > 1 ? words.addedNow(s.count) : words.added }}</span>
               <span class="drain" aria-hidden="true"></span>
@@ -223,7 +225,9 @@
                 <app-icon name="delete" />
               </button>
               <!-- SCAN-108 (b) (H-1513): the row's printing's link chip (scanned copies have no marks), on its own line: beside the steppers the name would be cut. -->
-              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label" [printingId]="row.printingId" />
+              @if (priceRoom()) {
+                <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label" [printingId]="row.printingId" />
+              }
             </li>
           }
         </ul>
@@ -238,9 +242,9 @@
       }
     </div>
   }
-  @if (rows().length && (expanded() || desktop())) {
+  @if (priceRoom() && rows().length && (expanded() || desktop())) {
     <!-- SCAN-108 (e) (H-1513): the attribution at the foot of the list. -->
-    <app-price-attribution class="scan-attribution" />
+    <app-price-attribution class="scan-attribution" [reserve]="true" />
   }
   @if (desktop()) {
     <div class="panel-foot"><ng-container *ngTemplateOutlet="addButton" /></div>

@@ -12,6 +12,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -148,7 +149,7 @@ const REMOVE_UNDO_MS = 10_000;
   host: {
     '[class.desktop]': 'desktop()',
     '[class.expanded]': 'expanded() && !desktop()',
-    '[class.priced]': 'prices.shown() || prices.pending()',
+    '[class.priced]': 'priceRoom()',
     '(pointerdown)': 'primeAudio()',
     '(document:visibilitychange)': 'onVisibility()',
     '(window:pagehide)': 'onPageHide()',
@@ -309,8 +310,16 @@ export class ScanScreen {
   private ringTimer: ReturnType<typeof setTimeout> | undefined;
   private result: ScanScreenResult | undefined;
   private readonly sheet: CardSheet;
-  /** SCAN-108 (H-1513): the card view's slot is taller while prices show. */
-  protected readonly prices = inject(PriceData);
+  private readonly prices = inject(PriceData);
+  /**
+   * SCAN-108 (H-1513): room for the price chips and the attribution. Settled when the scanner becomes ready (prices
+   * shown, or their first read still running) and then kept: a read that starts, ends or fails while cards are scanned
+   * would move the guide box, and a moved box drops the read of a card swapped in (SCAN-028, SCAN-112; H-1541).
+   */
+  protected readonly priceRoom = linkedSignal<{ ready: boolean; prices: boolean }, boolean>({
+    source: () => ({ ready: this.ready(), prices: this.prices.shown() || this.prices.pending() }),
+    computation: (now, before) => (now.ready && before?.source.ready ? before.value : now.prices),
+  });
 
   constructor() {
     this.prices.want(); // SCAN-108 (g) / PRICE-112: read once when the screen opens; scanning never waits

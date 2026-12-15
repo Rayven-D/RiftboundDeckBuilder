@@ -2,7 +2,7 @@
 tags: [services, data, firestore, design]
 status: proposed
 as_of: 2026-12-04
-board: H-061, H-070, H-732, H-829, H-881, H-1168, H-1520
+board: H-061, H-070, H-732, H-829, H-881, H-1168, H-1520, H-1546
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -135,6 +135,7 @@ The reason is that one query (`state where syncedAt > cursor`) then checks all t
 | `username` | string, optional | the display name (SPEC-010 SYNC-156); absent until chosen; never set in the create; written only by `claimUsername` and the migration (SYNC-168, SYNC-171); same as `usernames/{key}.name` |
 | `usernameReleased` | string, optional | the old name a migration released; set only by the script, removed by `claimUsername` (SYNC-170) |
 | `lastSeenRelease` | string, optional | v0.39 (SPEC-010 SYNC-188, SYNC-012): the newest dated release the user dismissed the What's new dialog for, or the one the account was created at; `0.0.X` form, at most 16 characters; set in the create and by one `update()` per dismissal; never lowered by the client; absent on accounts created before v0.39 |
+| `showPrices` | bool, optional | v0.42 (SPEC-010 SYNC-187; SPEC-021 PRICE-080; H-1513): the "Show TCGplayer prices" switch; absent = on; never set in the create; written at once (not debounced) by one `update()` per change, or at the next sync when offline; rules: a bool |
 
 ### `users/{uid}/state/collection`
 SPEC-003 `StoredCollection`, with short field names in the map because it has a field per card:
@@ -362,7 +363,7 @@ The indexing page (https://firebase.google.com/docs/firestore/query-data/indexin
 above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
 ### Marks per place (H-1520, 2026-12-14)
-RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.42 and [[Physical Copies and Folders]] 0.10 COPY-108 (*default, proposed* there):
+RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.43 and [[Physical Copies and Folders]] 0.10 COPY-108 (*default, proposed* there):
 - `state/collection` keeps `cards[k].m` as the collection's total (SYNC-013, unchanged).
 - `state/folders`: a placement `<folderId>|<cardKey>` becomes `{ c, t, m? }`, where `m` is `CopyKey` → `{ f?, p?, fp? }`, the folder's marked copies (SYNC-020). Covered by the existing `placements` exemption.
 - `decks/{deckId}`: an optional `copyMarks` field, `cardKey` → `CopyKey` → `{ f?, p?, fp? }` (SYNC-018 (h)), written with `copies` and exempt from single-field indexing like it.
@@ -389,7 +390,11 @@ friendRequests/{fromUid}_{toUid}      a pending friend request    1 per pending 
 users/{uid}/friends/{friendUid}       one friendship edge         1 per friend, per side  functions only
 users/{uid}/state/sharing             hide settings               1 per user              owner's client
 trades/{tradeId}                      a trade                     see [[Trades]]          functions only
+prices/tcgplayer                      TCGplayer prices            1 for the whole app     `syncTcgPrices` only; public get
 ```
+
+### `prices/tcgplayer` (SPEC-021 PRICE-110, PRICE-111; H-1512, H-1513)
+`TcgPriceDoc` (`shared/tcg-prices.ts`; [[API Contracts]], "TCGplayer prices"): `{ schemaVersion: 1, enabled, source, categoryId, currency, buildAt, syncedAt, p: printingId → { id, n?, f? }, stats }`. Written only by the weekly `syncTcgPrices` function; anyone may `get` it, nobody may list or write it (rules). `enabled: false`, set by hand, hides every price (PRICE-100). The app reads it at most once per 24 h per browser, only for a page that shows prices (PRICE-112).
 
 ### `usernames/{normalizedName}`
 The document id is the **username key** of SPEC-010 SYNC-167 (the display name after SYNC-153, lower-cased, NFC again, `’` as

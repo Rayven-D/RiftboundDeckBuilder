@@ -16,7 +16,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
 const P = 'OGN-007/298';
@@ -45,7 +45,7 @@ async function priceSeed(): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
-  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now });
+  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
   const collection = {
     schemaVersion: 1 as const,
     updatedAt: T,
@@ -109,7 +109,7 @@ for (const [label, size, scheme] of [
   ['1440 dark', { width: 1440, height: 900 }, 'dark'],
   ['390 light', { width: 390, height: 844 }, 'light'],
 ] as const) {
-  test(`SPEC-021 PRICE-060, PRICE-062, PRICE-064, PRICE-066, PRICE-090 (${label}): chips on Collection, Deck detail and Wishlist`, async ({ page, context }) => {
+  test(`COLL-138 and SPEC-021 PRICE-060, PRICE-062, PRICE-064, PRICE-066, PRICE-090 (${label}): chips on Collection, Deck detail and Wishlist`, async ({ page, context }) => {
     await blockFirebase(context);
     const errors = watchErrors(page);
     const firestore: string[] = [];
@@ -223,7 +223,7 @@ for (const [label, size] of [
   ['1440', { width: 1440, height: 900 }],
   ['390', { width: 390, height: 844 }],
 ] as const) {
-  test(`SPEC-021 PRICE-061 / AC 18 and SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
+  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 80 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await blockFirebase(context);
     await installFakeCamera(page, {});
@@ -256,6 +256,17 @@ for (const [label, size] of [
     expect(del.x + del.width).toBeLessThanOrEqual(Math.min(size.width, r.x + r.width + 1));
     expect(name.width).toBeGreaterThan(100); // the chip sits under the text, so the name keeps its room
     await expect(screen.locator('app-price-attribution')).toContainText(ATTRIBUTION);
+    // SPEC-020 AC 80: a card with no match in the document: the plain chip in both places, and no list total.
+    // On a phone with the list closed again: the full-size guide box, its move over (SCAN-028).
+    if (label === '390') await toggle.click();
+    await page.waitForTimeout(2000);
+    await showCard(page, { code: 'OGN • 265/298', name: ['Herald of the Arcane'] });
+    await expect(strip.locator('app-card-price')).toHaveText('No Price Info', { timeout: 30_000 });
+    if (label === '390') await toggle.click();
+    const plain = screen.locator('.row').filter({ hasText: 'OGN-265' }).locator('app-card-price');
+    await expect(plain).toHaveText('No Price Info');
+    await expect(plain.locator('a')).toHaveCount(0);
+    await expect(screen.getByText(/total/i)).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`scan-list-${label}.png`) });
   });
 
@@ -374,11 +385,12 @@ for (const scheme of ['dark', 'light'] as const) {
       expect(hit.h).toBeGreaterThanOrEqual(44);
       expect(hit.w).toBeGreaterThanOrEqual(44);
       await page.emulateMedia({ forcedColors: 'active' });
-      const border = await chip.evaluate((e) => {
+      const border = () => chip.evaluate((e) => {
         const s = getComputedStyle(e);
         return { style: s.borderTopStyle, width: s.borderTopWidth, same: s.borderTopColor === s.color };
       });
-      expect(border).toEqual({ style: 'solid', width: '1px', same: true });
+      // Polled: the border colour has a short transition.
+      await expect.poll(border).toEqual({ style: 'solid', width: '1px', same: true });
       await page.emulateMedia({ forcedColors: 'none' });
     };
     await page.goto(`/decks/${DECK}`);
@@ -388,3 +400,54 @@ for (const scheme of ['dark', 'light'] as const) {
     await check(page.locator('app-card-price a'));
   });
 }
+
+for (const width of [1440, 1024]) {
+  test(`SPEC-021 PRICE-071 / AC 15 and SPEC-007 AC 94 (${width}): a rail total with unpriced copies says so in its tooltip and its name`, async ({ page, context }) => {
+    await blockFirebase(context);
+    await page.setViewportSize({ width, height: 900 });
+    const cache = JSON.parse(priceCache()) as { doc: { p: Record<string, unknown> } };
+    delete cache.doc.p[P];
+    await open(page, JSON.stringify(cache));
+    await page.goto('/collection');
+    const rail = page.locator('app-place-rail');
+    const inDecks = rail.getByRole('link', { name: /^In decks, 2 copies, total \$0\.00, 2 copies with no price info$/ });
+    await expect(inDecks).toBeVisible({ timeout: 20_000 });
+    await expect(inDecks.locator('.row-total .chip')).toHaveAttribute('title', '2 copies with no price info');
+    const binder = rail.getByRole('link', { name: /^Main binder/ }); // empty: nothing without a price
+    await expect(binder.locator('.row-total .chip')).not.toHaveAttribute('title');
+  });
+}
+
+test('SPEC-020 AC 80 / SCAN-108 (390): with the price switch off the scan shows no chip and no attribution, and a card is still added', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await blockFirebase(context);
+  await installFakeCamera(page, {});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, priceCache());
+  await page.evaluate(() => {
+    const log = JSON.parse(localStorage.getItem('rift.syncLog')!);
+    localStorage.setItem('rift.syncLog', JSON.stringify({ ...log, showPrices: false }));
+  });
+  await page.goto('/collection');
+  await page.locator('app-page-fab button').click({ timeout: 20_000 });
+  await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
+  const screen = page.locator('app-scan-screen');
+  await expect(screen.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
+  await showCard(page, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
+  await expect(screen.locator('.strip')).toBeVisible({ timeout: 30_000 });
+  await screen.locator('.toggle').click();
+  await expect(screen.locator('.row')).toHaveCount(1);
+  await expect(screen.locator('app-price-chip, app-price-attribution')).toHaveCount(0);
+});
+
+test('SPEC-010 AC 132 / SYNC-125 and PRICE-112 (1440): a signed-out visitor on Home and Tournaments causes no Firestore request', async ({ page, context }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => /firestore\.googleapis\.com|:8080\/|firebase-adapters/.test(r.url()) && asked.push(r.url()));
+  await blockFirebase(context);
+  for (const path of ['/', '/tournaments']) {
+    await page.goto(path);
+    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForLoadState('networkidle');
+  }
+  expect(asked).toEqual([]);
+});

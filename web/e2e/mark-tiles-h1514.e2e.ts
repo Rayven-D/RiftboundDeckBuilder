@@ -11,7 +11,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
 const P = 'OGN-007/298';
@@ -23,7 +23,7 @@ async function markSeed(): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
-  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now });
+  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
   const collection = {
     schemaVersion: 1 as const,
     updatedAt: T,

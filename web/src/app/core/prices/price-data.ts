@@ -12,6 +12,8 @@ import { PRICE_CACHE_KEY, PRICE_ENV, PRICE_READER, type PriceCache, PriceNotice 
 
 /** PRICE-112: at most one read per 24 hours per browser. */
 export const PRICE_READ_EVERY_MS = 24 * 60 * 60 * 1000;
+/** After a failed read (offline), the next one at the earliest (H-1541): a new chip never reads again by itself. */
+export const PRICE_RETRY_AFTER_MS = 5 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class PriceData {
@@ -23,10 +25,13 @@ export class PriceData {
   private reading: Promise<void> | null = null;
   /** A page asked for prices; asked again when the switch turns on, so no reload is needed (PRICE-081). */
   private readonly wanted = signal(false);
+  /** When the last read failed; null = it did not, or the switch was turned off since (on again reads at once). */
+  private failedAt: number | null = null;
 
   constructor() {
     effect(() => {
-      if (this.userOn() && this.wanted()) untracked(() => this.want());
+      if (!this.userOn()) this.failedAt = null;
+      else if (this.wanted()) untracked(() => this.want());
     });
   }
 
@@ -41,25 +46,28 @@ export class PriceData {
   readonly pending = computed(() => this.userOn() && this.loading() && !this.cache());
   /**
    * PRICE-112: a page about to show a price calls this. Reads only when prices may show (PRICE-081: never with the
-   * switch off) and the cache is older than 24 hours (or absent); one read at a time; a failed read keeps the cache.
+   * switch off) and the cache is older than 24 hours (or absent); one read at a time; a failed read keeps the cache
+   * and is not tried again for PRICE_RETRY_AFTER_MS, however many chips ask.
    */
   want(): void {
     this.wanted.set(true);
     if (!this.userOn() || this.reading) return;
     const c = this.cache();
     if (c && this.env.now() - c.readAt < PRICE_READ_EVERY_MS) return;
+    if (this.failedAt !== null && this.env.now() - this.failedAt < PRICE_RETRY_AFTER_MS) return;
     this.loading.set(true);
     this.reading = this.read()
       .then((raw) => {
         const next: PriceCache = { readAt: this.env.now(), doc: raw ?? null };
         this.cache.set(next);
+        this.failedAt = null;
         try {
           this.env.storage?.setItem(PRICE_CACHE_KEY, JSON.stringify(next));
         } catch {
           // A full or blocked storage keeps the document for this page load only.
         }
       })
-      .catch(() => undefined) // PRICE-101: no error notice; nothing else changes
+      .catch(() => void (this.failedAt = this.env.now())) // PRICE-101: no error notice; nothing else changes
       .finally(() => {
         this.loading.set(false);
         this.reading = null;

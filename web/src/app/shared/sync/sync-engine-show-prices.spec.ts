@@ -19,14 +19,14 @@ describe('SyncEngine SYNC-187 Show TCGplayer prices (H-1513)', () => {
     db.serverTime = T0;
   });
 
-  it('SYNC-187 (a), (b) / PRICE-080 / AC 19: a new account has the switch on and no showPrices field', async () => {
+  it('SYNC-187 (a), (b) / SPEC-010 AC 132 / PRICE-080 / AC 19: a new account has the switch on and no showPrices field', async () => {
     const laptop = new Device(db);
     await signIn(laptop);
     expect(laptop.engine.showPrices()).toBe(true);
     expect('showPrices' in db.get('users/uA')).toBe(false);
   });
 
-  it('SYNC-187 (b), (d) / AC 19: turning it off applies at once and writes showPrices false with an update (createdAt kept)', async () => {
+  it('SYNC-187 (b), (d) / SPEC-010 AC 132 / AC 19: turning it off applies at once and writes showPrices false with an update (createdAt kept)', async () => {
     const laptop = new Device(db);
     await signIn(laptop);
     await laptop.engine.setShowPrices(false);
@@ -39,7 +39,7 @@ describe('SyncEngine SYNC-187 Show TCGplayer prices (H-1513)', () => {
     expect((await laptop.log()).showPricesPending).toBeUndefined();
   });
 
-  it('SYNC-187 (c), (d) / AC 19: a second device reads it with the account check; a reload has it at once, also offline', async () => {
+  it('SYNC-187 (c), (d) / SPEC-010 AC 132 / AC 19: a second device reads it with the account check; a reload has it at once, also offline', async () => {
     const laptop = new Device(db);
     await signIn(laptop);
     await laptop.engine.setShowPrices(false);
