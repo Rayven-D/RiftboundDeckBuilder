@@ -5,7 +5,7 @@
  * `e2e/camera-scan-heat-h1501.e2e.ts`.
  */
 import { ScanDecider, type CodeRead, type Decision, type Tick } from './scan-decider';
-import { nextVideoFrame } from './scan-loop';
+import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
 import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
 import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
@@ -424,6 +424,83 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     }
   });
 
+  /** A video whose frames the test delivers (`frame()`), with `requestVideoFrameCallback`. */
+  const frameVideo = () => {
+    let cbs: (() => void)[] = [];
+    const video = {
+      requestVideoFrameCallback: (cb: () => void) => (cbs.push(cb), cbs.length),
+      cancelVideoFrameCallback: () => undefined,
+    } as unknown as HTMLVideoElement;
+    const frame = () => {
+      const now = cbs;
+      cbs = [];
+      now.forEach((cb) => cb());
+    };
+    return { video, frame };
+  };
+  const settled = async (p: Promise<void>) => {
+    let done = false;
+    void p.then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 5));
+    return done;
+  };
+
+  it('SCAN-114, SCAN-113 (a) H-1503: a new frame came while the reads ran: the next look starts at once (the burst at full speed)', async () => {
+    const { video, frame } = frameVideo();
+    const pace = new FramePace(video, () => performance.now(), () => true);
+    pace.start();
+    frame();
+    pace.looked(); // the gate grabbed frame 1, the reads run
+    frame(); // frame 2 arrives meanwhile
+    expect(await settled(pace.next())).toBe(true);
+  });
+
+  it('SCAN-114 H-1503: no newer frame than the last look: the loop waits for the next one, so the gate looks at most once per frame', async () => {
+    const { video, frame } = frameVideo();
+    const pace = new FramePace(video, () => performance.now(), () => true);
+    pace.start();
+    frame();
+    pace.looked();
+    const p = pace.next();
+    expect(await settled(p)).toBe(false);
+    frame();
+    expect(await settled(p)).toBe(true);
+    // That frame is used up: the next turn waits again.
+    pace.looked();
+    expect(await settled(pace.next())).toBe(false);
+  });
+
+  it('SCAN-114 H-1503: a turn without a look (both workers busy) uses up a frame, so the loop never spins', async () => {
+    const { video, frame } = frameVideo();
+    const pace = new FramePace(video, () => performance.now(), () => true);
+    pace.start();
+    frame();
+    expect(await settled(pace.next())).toBe(true);
+    expect(await settled(pace.next())).toBe(false);
+  });
+
+  it('SCAN-114 H-1503 without requestVideoFrameCallback: reads longer than 1/15 s go on at once; shorter ones wait out the 1/15 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const pace = new FramePace({} as HTMLVideoElement, () => Date.now(), () => true);
+      pace.looked();
+      await vi.advanceTimersByTimeAsync(100); // the reads took 100 ms
+      let done = false;
+      void pace.next().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+      pace.looked();
+      done = false;
+      void pace.next().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(30);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(40);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('SCAN-114 the gate is needed only when a read may start or the picture check needs it: not while scanning with both workers busy and no card held', () => {
     const d = decider();
     expect(d.readSlots(0, 0, 2)).toBe(0);
@@ -443,5 +520,64 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     expect(d.readSlots(1100, 2, 0)).toBe(0);
     expect(d.needsPicture()).toBe(false);
     expect(d.picture(PIC_A, 1100)).toBeNull();
+  });
+});
+
+describe('H-1503 a code read that lost the race still counts (SCAN-021, SCAN-022)', () => {
+  interface Try {
+    readonly hit: boolean;
+    readonly id: string;
+  }
+  const later = <T>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+
+  it('SCAN-021, SCAN-022 H-1503: the tick is decided on the first hit; a read that finishes after it goes on to `late`, not lost', async () => {
+    const attempts: Try[] = [];
+    const late: Try[] = [];
+    const hit = await firstHit([later(5, { hit: true, id: 'weak' }), later(30, { hit: true, id: 'sure' })], attempts, (a) => late.push(a));
+    expect(hit?.id).toBe('weak');
+    expect(attempts.map((a) => a.id)).toEqual(['weak']);
+    await later(40, null);
+    expect(late.map((a) => a.id)).toEqual(['sure']);
+  });
+
+  it('SCAN-022 H-1503: no hit: the tick waits for every read and nothing is late', async () => {
+    const attempts: Try[] = [];
+    const late: Try[] = [];
+    expect(await firstHit([later(5, { hit: false, id: 'a' }), later(15, { hit: false, id: 'b' })], attempts, (a) => late.push(a))).toBeNull();
+    expect(attempts.map((a) => a.id)).toEqual(['a', 'b']);
+    await later(20, null);
+    expect(late).toEqual([]);
+  });
+
+  it('SCAN-021 H-1503 (the logged AC 61 run): a weak SFD 205 read wins a tick, the confident SFD 203 read of the same frame comes in late and locks SFD-203/221, never SFD-205', () => {
+    const d = decider();
+    expect(d.handle(tick(codeRead('SFD • 205/221', 33)), 2192).kind).toBe('idle');
+    const late = d.handle({ code: codeRead('SFD • 203/221', 93), codes: [] }, 2223);
+    expect(lockOf(late)?.printing.code).toBe('SFD-203/221');
+    expect(lockOf(late)?.rule).toBe('exact code');
+  });
+});
+
+describe('H-1503 the name check reads the other binarisation when the first finds no confirming name (SCAN-027)', () => {
+  const twoOfThree = () => {
+    const d = decider();
+    d.handle(tick(codeRead('SFD • 203/221', 40)), 1000);
+    const lock = lockOf(d.handle(tick(codeRead('SFD • 203/221', 40)), 1100));
+    expect(lock?.rule).toBe('2 of 3');
+    return { d, lock: lock! };
+  };
+
+  it('SCAN-027 H-1503: nameConfirms is true for a read of the locked card\'s name, false for no name or another card\'s', () => {
+    const { d, lock } = twoOfThree();
+    expect(d.nameConfirms(lock, nameRead('Battle Mistress'))).toBe(true);
+    expect(d.nameConfirms(lock, nameRead(''))).toBe(false);
+    expect(d.nameConfirms(lock, nameRead('Herald of the Arcane'))).toBe(false);
+  });
+
+  it('SCAN-027 H-1503: a confirming read (the second binarisation\'s) asks nothing; no name at all still opens the picker', () => {
+    const a = twoOfThree();
+    expect(a.d.checkName(a.lock, nameRead('Battle Mistress'))).toBeNull();
+    const b = twoOfThree();
+    expect(b.d.checkName(b.lock, nameRead(''))?.mode).toBe('confirm');
   });
 });

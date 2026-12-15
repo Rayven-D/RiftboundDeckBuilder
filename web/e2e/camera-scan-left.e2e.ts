@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { camState, installFakeCamera, installHeldReader, showCard } from './fake-camera';
+import { attachScanLog, camState, installFakeCamera, installHeldReader, installScanLog, showCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const PHONE = { width: 390, height: 844 };
@@ -42,7 +42,11 @@ async function openScan(page: Page, size: typeof PHONE, opts: { open?: boolean; 
   await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
   await expect(pill(page)).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
   if (opts.open && size === PHONE) await screen(page).locator('.toggle').click();
+  await installScanLog(page);
 }
+
+// H-1503: a failed run carries the reads the scan decided from.
+test.afterEach(async ({ page }, info) => attachScanLog(page, info));
 
 /** Shows Daughter of the Void and waits for its lock. */
 async function lockDaughter(page: Page, want = 'OGN-247/298 x1'): Promise<void> {

@@ -12,7 +12,7 @@
  * in two digits of a 5 px code are the same picture to the 64 px check), too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
  */
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 
 export interface FakeCard {
   /** The printed code, e.g. 'OGN • 247/298'; null prints none (a name-only card). */
@@ -161,13 +161,15 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.fillStyle = '#111';
       ctx.textBaseline = 'alphabetic';
       // H-1501: the rules box above the code: in three parts across, two of them shaded, which two from the code (the
-      // codes the tests use each get another pair). Shaded at 170, so neither binarisation keeps it (SCAN-020).
+      // codes the tests use each get another pair). Shaded at 160, so neither binarisation keeps it (SCAN-020).
+      // H-1503: from 82 to 91.5 % of the height, inside the code band (the picture check's copy) but clear of the name
+      // crop (to 80 %; its left edge there read as an "l" before the name) and of the code's line (from about 93 %).
       if (!c.plain) {
         let hash = 7;
         for (const ch of c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
-        ctx.fillStyle = 'rgb(170, 170, 166)';
-        for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.04 + i * 0.2), h * 0.775, w * 0.2, h * 0.14);
+        ctx.fillStyle = 'rgb(160, 160, 156)';
+        for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);
         ctx.fillStyle = '#111';
       }
       const lines = c.name ?? [];
@@ -473,4 +475,56 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
 /** The page's clock (ms), to time windows against the counters. */
 export function pageNow(page: Page): Promise<number> {
   return page.evaluate(() => performance.now());
+}
+
+/**
+ * H-1503: a log of what the scan decided from, for a failed run: each code read (raw text, how, confidence, the
+ * printing it snapped to, its distance and the nearest 3), each name read, each non-soft tick's decision, each lock, its
+ * name check and each picture event, on the page clock. Call once the scan screen is open (it wraps the decider's methods);
+ * `attachScanLog` adds it to the test's report when the test failed.
+ */
+export async function installScanLog(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ng = (window as unknown as { ng?: { getComponent(e: Element | null): Any | null } }).ng;
+    const screen = ng?.getComponent(document.querySelector('app-scan-screen'));
+    if (!screen?.['decider']) return;
+    const P = Object.getPrototypeOf(screen['decider']) as Any;
+    if (P['__logged']) return;
+    P['__logged'] = true;
+    const log: unknown[] = [];
+    (window as unknown as { __scanLog: unknown[] }).__scanLog = log;
+    const code = (x: Any | null | undefined) =>
+      x && {
+        raw: x['raw'],
+        how: x['how'],
+        conf: x['confidence'],
+        p: x['snap']?.printing?.printingId ?? null,
+        partial: !!x['snap']?.partial,
+        dist: x['snap']?.dist,
+        top: ((x['snap']?.top ?? []) as Any[]).slice(0, 3).map((y) => `${y['printing'].printingId}:${y['dist']}`).join(' '),
+      };
+    const wrap = (name: string, entry: (args: Any[], res: Any) => unknown) => {
+      const original = P[name] as (...a: unknown[]) => Any;
+      P[name] = function (this: unknown, ...args: Any[]) {
+        const res = original.apply(this, args);
+        const e = entry(args, res);
+        if (e) log.push({ t: Math.round(performance.now()), m: name, ...(e as object) });
+        return res;
+      };
+    };
+    wrap('noteCode', (a) => ({ read: code(a[0]), frame: Math.round(a[2] ?? a[1]) }));
+    wrap('noteName', (a) => ({ text: a[0]['text'], matches: (a[0]['matches'] as Any[]).slice(0, 2).map((m) => `${m['card'].name}:${(m['score'] as number).toFixed(2)}`).join(' ') }));
+    wrap('handle', (a, res) => (a[0]['soft'] ? null : { code: a[0]['code'] === undefined ? 'none' : code(a[0]['code']), res: res['kind'] === 'idle' ? res['status'] : res['kind'] }));
+    wrap('lock', (a) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'] }));
+    wrap('picture', (_a, res) => (res ? { picture: res } : null));
+    wrap('checkName', (a, res) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'], text: typeof a[1] === 'string' ? a[1] : a[1]['text'], asked: !!res }));
+  });
+}
+
+/** H-1503: on a failed test, the scan log (`installScanLog`) as a JSON attachment. */
+export async function attachScanLog(page: Page, info: TestInfo): Promise<void> {
+  if (info.status === info.expectedStatus) return;
+  const log = await page.evaluate(() => (window as unknown as { __scanLog?: unknown[] }).__scanLog ?? null).catch(() => null);
+  if (log) await info.attach('scan-log.json', { body: JSON.stringify(log, null, 1), contentType: 'application/json' });
 }

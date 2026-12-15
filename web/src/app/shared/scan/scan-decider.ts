@@ -892,13 +892,22 @@ export class ScanDecider {
    * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A lock that
    * is no longer the one on screen (its pause ended, or another came) asks nothing.
    */
+  /** SCAN-027: this name read confirms the locked card (similarity 0.7 or more). */
+  nameConfirms(lock: Lock, read: NameRead): boolean {
+    return this.ownNameScore(lock, read.text, read.matches) >= this.t.nameEvidence;
+  }
+
+  private ownNameScore(lock: Lock, text: string, matches: readonly NameMatch[]): number {
+    const p = lock.printing;
+    return matches.find((m) => m.card.name === p.name)?.score ?? nameScore(text, p);
+  }
+
   checkName(lock: Lock, read: NameRead | string, nameIndex?: NameIndex): PickerRequest | null {
     if (!lock.nameCheck) return null;
     const text = typeof read === 'string' ? read : read.text;
     const matches = typeof read === 'string' ? (nameIndex ? matchNames(text, nameIndex) : []) : read.matches;
     const p = lock.printing;
-    const own = matches.find((m) => m.card.name === p.name);
-    const score = own?.score ?? nameScore(text, p);
+    const score = this.ownNameScore(lock, text, matches);
     if (score >= this.t.nameEvidence) return null;
     if (lock.rule === 'exact code') return null;
     if (this.phase !== 'paused' || this.lastLockAt !== lock.at) return null;

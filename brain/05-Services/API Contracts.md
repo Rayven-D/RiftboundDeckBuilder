@@ -1713,7 +1713,15 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     behaviour (unit tests of SCAN-028 (b)).
   - `scan-loop.ts`: `gateOf(video, band, canvas)` → `{ sharp, pic }` from one grab (`sharpnessOf` kept); `nextVideoFrame
     (video)` = the next `requestVideoFrameCallback` (or after `frameWaitMs` 250 ms), else `1000 / gateHz` (15 a second).
-    One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
+    `FramePace(video, now, live)` (H-1503): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
+    resolves at once when a newer frame came while the reads ran (the burst does not wait an extra frame), else on the
+    next frame (without `requestVideoFrameCallback`: 1/15 s after the last look). `firstHit(reads, attempts, late)`
+    (H-1503): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
+    (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
+    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1503)
+    snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
+    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (not for a confident
+    exact code, which is never questioned). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
     reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
     a loop left waiting on a frame never runs beside the next one.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
@@ -2005,4 +2013,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
 - v1.81 (2026-12-14, H-1501): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
   camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
-  picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame.
+  picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
+  (`FramePace`, H-1503: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
+  reads the Otsu copy when the first read does not confirm (H-1503).
