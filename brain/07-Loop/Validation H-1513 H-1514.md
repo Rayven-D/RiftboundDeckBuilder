@@ -67,7 +67,7 @@ Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held
 
 2026-12-15 · H-1513 · **FAIL** · named e2e files, unit, own probes, mutations, spec check · H-1584 (SCAN-108 (h) / AC 81 (d) against the build); every other check passes
 2026-12-15 · H-1548 · **FAIL** · spec check, own probes · H-1584 (a difference between spec and build with no row)
-2026-12-15 · H-1549 · **FAIL** · spec check, timing probe · H-1585 (SCAN-116 (b) against SCAN-112 (b), (c))
+2026-12-15 · H-1549 · **FAIL** · spec check, timing probe · H-1585 (SCAN-140 (b) against SCAN-112 (b), (c))
 2026-12-15 · H-1551 · **PASS** · unit, e2e, own probes, mutations · none (documentation row H-1586)
 
 **Checks run**
@@ -86,6 +86,6 @@ Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held
 
 **Failures**
 - **H-1584:** SCAN-108 (h) says the room is "kept until it closes" and the empty room "stays until the scanner closes" (AC 81 (d), PRICE-101). The build decides again each time the scanner becomes ready. After the page is hidden and shown (SCAN-017; also what a press on a price chip does), scanner never closed: the empty room goes (`--slot-h` 96 to 64 px, box top 118 to 171); and late prices with no room appear (0 to 1 chip, box top 171 to 118). The same code path runs after Try again, a camera change and the import review's way back (from the code, not run). No scan is lost: the guide box is not shown while the camera restarts, so the text is the likely fix.
-- **H-1585:** SCAN-116 (b) adds the card "at once ... no countdown is left to wait for". In its own main case (A's new row moves the box) the box moves as the 3.5 s countdown starts, so about 2 s are left when the 1.5 s is over (measured). SCAN-112 (b), (c) hold such a lock until the countdown ends. SCAN-110 still says "the one exception" is the name check.
+- **H-1585:** SCAN-140 (b) adds the card "at once ... no countdown is left to wait for". In its own main case (A's new row moves the box) the box moves as the 3.5 s countdown starts, so about 2 s are left when the 1.5 s is over (measured). SCAN-112 (b), (c) hold such a lock until the countdown ends. SCAN-110 still says "the one exception" is the name check.
 
 **Lessons used:** L-034 and L-032 (H-1584, H-1585), L-033 (H-1586). Held: L-001, L-002, L-003, L-007, L-011, L-014, L-019, L-020, L-030.
