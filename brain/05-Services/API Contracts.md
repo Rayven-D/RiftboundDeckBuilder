@@ -1627,7 +1627,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.3.1 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1501, H-1504)
+## Camera card scan (as built: SPEC-020 0.3.1 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1641,7 +1641,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   table, `scan-watch.ts` = the picture check and the read pace, v1.81), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
-- **Camera (`scan-camera.ts`, H-1256; v1.81, H-1501, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
+- **Camera (`scan-camera.ts`, H-1256; v1.81, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
   video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
   { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
   `applyConstraints` sets zoom (SCAN-103); `cameraConstraints(deviceId, false)` (the retry) is `{ audio: false, video:
@@ -1690,7 +1690,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
   H-1284: with Add another showing, the pill keeps the width of the same-card words (`data-sizer`), so the button does not
   move when the words become "Added, now ×2". `ScanDecider` is unchanged.
-- **Heat and lag (SCAN-110 to SCAN-115, H-1501, v1.81):** no new storage, request or string; the picture check keeps two
+- **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.81):** no new storage, request or string; the picture check keeps two
   small grey pictures in memory only (SCAN-080).
   - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
     = the mean absolute grey difference at the best of the shifts up to 3 px either way (255 for different sizes);
@@ -1713,12 +1713,12 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     behaviour (unit tests of SCAN-028 (b)).
   - `scan-loop.ts`: `gateOf(video, band, canvas)` → `{ sharp, pic }` from one grab (`sharpnessOf` kept); `nextVideoFrame
     (video)` = the next `requestVideoFrameCallback` (or after `frameWaitMs` 250 ms), else `1000 / gateHz` (15 a second).
-    `FramePace(video, now, live)` (H-1503): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
+    `FramePace(video, now, live)` (H-1563): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
     resolves at once when a newer frame came while the reads ran (the burst does not wait an extra frame), else on the
     next frame (without `requestVideoFrameCallback`: 1/15 s after the last look). `firstHit(reads, attempts, late)`
-    (H-1503): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
+    (H-1563): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
     (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
-    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1503)
+    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1563)
     snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
     (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (not for a confident
     exact code, which is never questioned). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
@@ -1726,14 +1726,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     a loop left waiting on a frame never runs beside the next one.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
     checks: 3, shiftPx: 3 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
-    (H-1504: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
-- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1504, v1.81):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
+    (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.81):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
   binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
   `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
   needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
   lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
   the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
-  A late read (H-1503) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
+  A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
   returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
   B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
@@ -2021,10 +2021,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
-- v1.81 (2026-12-14, H-1501): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
+- v1.81 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
   camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
   picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
-  (`FramePace`, H-1503: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
-  reads the Otsu copy when the first read does not confirm (H-1503). Then SPEC-020 0.3.1 (H-1504): `CodeRead.bin`,
+  (`FramePace`, H-1563: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
+  reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
   `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
   filters); `tightPad` 1 (was 0.4).

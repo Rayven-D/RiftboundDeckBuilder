@@ -1,5 +1,5 @@
 /**
- * SPEC-020 0.3.0 SCAN-111, SCAN-113 (H-1501): the light watch that replaces text reads while a card is held, and the
+ * SPEC-020 0.3.0 SCAN-111, SCAN-113 (H-1561): the light watch that replaces text reads while a card is held, and the
  * read pace ("burst, then rest"). Pure: pixels and time come in, nothing touches the DOM, the camera or the reader, so
  * both are unit tests.
  *

@@ -100,7 +100,7 @@ export const SCAN_TUNING = {
   tightMissLimit: 1,
   /**
    * SCAN-032, SCAN-100 tracking: the tracked spot is padded by this many text heights above and below (the spike's 0.4
-   * until H-1504). A card that moved further than the padding since the spot was found has its digits cut, and a cut
+   * until H-1564). A card that moved further than the padding since the spot was found has its digits cut, and a cut
    * "265" reads as a sure "200" (AC 61). Fake camera, 1800 reads a value with the card moving up to 2 % of the box, sure
    * reads of a wrong code: 0.4: 13, 0.6: 9, 0.8: 1, 1: 0. From 1.2 on one print misreads the other way ("266").
    */
@@ -110,7 +110,7 @@ export const SCAN_TUNING = {
   /**
    * SCAN-111 (0.3.0, *default, proposed*): the picture check on the gate's 64 px code-band picture. `otherAbove` /
    * `backBelow`: the mean absolute grey difference (of 255) from the reference, at the best of the shifts up to
-   * `shiftPx` either way (H-1501: a plain difference cannot tell a card that shakes 1 % of the box from another one);
+   * `shiftPx` either way (H-1561: a plain difference cannot tell a card that shakes 1 % of the box from another one);
    * `checks`: in a row.
    */
   picture: { otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 },

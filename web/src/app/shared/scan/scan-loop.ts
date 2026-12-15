@@ -6,7 +6,7 @@
  * SCAN-080: frames, crops and the binarised images live in two in-memory canvases per worker and are overwritten on
  * the next read; the text read goes to the decider and nowhere else. Nothing is stored, sent or logged.
  *
- * 0.3.0 (H-1501): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second,
+ * 0.3.0 (H-1561): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second,
  * SCAN-114) and grabs the gate's picture only when a read may start or the picture check needs it. No text read starts
  * while a card is held or a decision waits for the pause to end (SCAN-110, SCAN-112); past 10 s of sharp frames with
  * no lock, one read at a time, at most one a second (SCAN-113).
@@ -90,7 +90,7 @@ export function nextVideoFrame(video: HTMLVideoElement): Promise<void> {
 }
 
 /**
- * SCAN-114, SCAN-113 (a) (H-1503): the loop's frame pace. The gate looks at most once per camera frame, but a look never
+ * SCAN-114, SCAN-113 (a) (H-1563): the loop's frame pace. The gate looks at most once per camera frame, but a look never
  * waits for a frame when a new one already came while the reads ran, so the burst keeps its pre-0.3.0 speed (the next
  * reads start on the newest frame as soon as the last ones end). With `requestVideoFrameCallback` it counts the video's
  * new frames; without it, a look is at least 1/15 s after the last one.
@@ -217,7 +217,7 @@ export class ScanLoop {
   private bandBin: Partial<Record<Orientation, Binarisation>> = {};
   private readonly sharpCanvas: HTMLCanvasElement;
   private readonly nameCanvas: HTMLCanvasElement;
-  /** H-1503: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
+  /** H-1563: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
   private readonly nameCanvasOtsu: HTMLCanvasElement;
 
   constructor(
@@ -376,7 +376,7 @@ export class ScanLoop {
       jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
       attempts,
       (late) => {
-        // SCAN-021, SCAN-022 (H-1503): a code read that lost the race to another read's hit is still a read: it is
+        // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
         // decided on as the tick's own (a confident read locks; it is one of the last 3). Not once the reads were dropped.
         if (late.kind !== 'code' || !this.running || this.host.hidden() || epoch !== this.epoch) return;
         this.emit(d.handle({ code: late.read, codes: [] }, this.now()), g);
@@ -523,7 +523,7 @@ export class ScanLoop {
   }
 
   /**
-   * SCAN-027: the name check on the snapshot of the lock's frame. H-1503: when the local threshold's copy finds no name
+   * SCAN-027: the name check on the snapshot of the lock's frame. H-1563: when the local threshold's copy finds no name
    * that confirms the lock, the same frame's Otsu copy is read too (the two binarisations of SCAN-020, as the code band
    * takes them in turn); a confirming read wins, else one that found any name, else the first. Only a lock the check can
    * question (not a confident exact code, SCAN-021) gets the second read.
@@ -573,7 +573,7 @@ export class ScanLoop {
  */
 /**
  * The reads of one tick, in parallel: resolves with the first hit (else null once all are done), with every attempt
- * that finished by then in `attempts`. H-1503: a read that finishes after the tick was decided goes to `late` (it used
+ * that finished by then in `attempts`. H-1563: a read that finishes after the tick was decided goes to `late` (it used
  * to count only as evidence, so a confident read of the right card that lost the race to a weak "hit" never locked).
  */
 export function firstHit<T extends { readonly hit: boolean }>(promises: readonly Promise<T>[], attempts: T[], late?: (a: T) => void): Promise<T | null> {

@@ -1,8 +1,8 @@
 /**
- * SPEC-020 0.3.0 (H-1501): heat and lag, as pure tests: the hold after a lock (SCAN-110), the picture check
+ * SPEC-020 0.3.0 (H-1561): heat and lag, as pure tests: the hold after a lock (SCAN-110), the picture check
  * (SCAN-111), a swap during the countdown and its held lock or picker (SCAN-112), burst then rest (SCAN-113), the
  * gate's pace (SCAN-114) and the states that stop all reads (SCAN-115). The fake-camera checks of ACs 66 to 75 are in
- * `e2e/camera-scan-heat-h1501.e2e.ts`.
+ * `e2e/camera-scan-heat-h1561.e2e.ts`.
  */
 import { ScanDecider, filterOf, type CodeRead, type Decision, type Tick } from './scan-decider';
 import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
@@ -305,7 +305,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(d.readSlots(5600, 2, 0)).toBe(0);
   });
 
-  it('SCAN-112 (a) guard (H-1501): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
+  it('SCAN-112 (a) guard (H-1561): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4500);
     checks(d, picture(0b011, 0, 0, 200), 5000); // the same card in other light: another picture
@@ -445,7 +445,7 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     return done;
   };
 
-  it('SCAN-114, SCAN-113 (a) H-1503: a new frame came while the reads ran: the next look starts at once (the burst at full speed)', async () => {
+  it('SCAN-114, SCAN-113 (a) H-1563: a new frame came while the reads ran: the next look starts at once (the burst at full speed)', async () => {
     const { video, frame } = frameVideo();
     const pace = new FramePace(video, () => performance.now(), () => true);
     pace.start();
@@ -455,7 +455,7 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     expect(await settled(pace.next())).toBe(true);
   });
 
-  it('SCAN-114 H-1503: no newer frame than the last look: the loop waits for the next one, so the gate looks at most once per frame', async () => {
+  it('SCAN-114 H-1563: no newer frame than the last look: the loop waits for the next one, so the gate looks at most once per frame', async () => {
     const { video, frame } = frameVideo();
     const pace = new FramePace(video, () => performance.now(), () => true);
     pace.start();
@@ -470,7 +470,7 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     expect(await settled(pace.next())).toBe(false);
   });
 
-  it('SCAN-114 H-1503: a turn without a look (both workers busy) uses up a frame, so the loop never spins', async () => {
+  it('SCAN-114 H-1563: a turn without a look (both workers busy) uses up a frame, so the loop never spins', async () => {
     const { video, frame } = frameVideo();
     const pace = new FramePace(video, () => performance.now(), () => true);
     pace.start();
@@ -479,7 +479,7 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     expect(await settled(pace.next())).toBe(false);
   });
 
-  it('SCAN-114 H-1503 without requestVideoFrameCallback: reads longer than 1/15 s go on at once; shorter ones wait out the 1/15 s', async () => {
+  it('SCAN-114 H-1563 without requestVideoFrameCallback: reads longer than 1/15 s go on at once; shorter ones wait out the 1/15 s', async () => {
     vi.useFakeTimers();
     try {
       const pace = new FramePace({} as HTMLVideoElement, () => Date.now(), () => true);
@@ -523,14 +523,14 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
   });
 });
 
-describe('H-1503 a code read that lost the race still counts (SCAN-021, SCAN-022)', () => {
+describe('H-1563 a code read that lost the race still counts (SCAN-021, SCAN-022)', () => {
   interface Try {
     readonly hit: boolean;
     readonly id: string;
   }
   const later = <T>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
-  it('SCAN-021, SCAN-022 H-1503: the tick is decided on the first hit; a read that finishes after it goes on to `late`, not lost', async () => {
+  it('SCAN-021, SCAN-022 H-1563: the tick is decided on the first hit; a read that finishes after it goes on to `late`, not lost', async () => {
     const attempts: Try[] = [];
     const late: Try[] = [];
     const hit = await firstHit([later(5, { hit: true, id: 'weak' }), later(30, { hit: true, id: 'sure' })], attempts, (a) => late.push(a));
@@ -540,7 +540,7 @@ describe('H-1503 a code read that lost the race still counts (SCAN-021, SCAN-022
     expect(late.map((a) => a.id)).toEqual(['sure']);
   });
 
-  it('SCAN-022 H-1503: no hit: the tick waits for every read and nothing is late', async () => {
+  it('SCAN-022 H-1563: no hit: the tick waits for every read and nothing is late', async () => {
     const attempts: Try[] = [];
     const late: Try[] = [];
     expect(await firstHit([later(5, { hit: false, id: 'a' }), later(15, { hit: false, id: 'b' })], attempts, (a) => late.push(a))).toBeNull();
@@ -549,7 +549,7 @@ describe('H-1503 a code read that lost the race still counts (SCAN-021, SCAN-022
     expect(late).toEqual([]);
   });
 
-  it('SCAN-021 H-1503 (the logged AC 61 run): a weak SFD 205 read wins a tick, the confident SFD 203 read of the same frame comes in late and locks SFD-203/221, never SFD-205', () => {
+  it('SCAN-021 H-1563 (the logged AC 61 run): a weak SFD 205 read wins a tick, the confident SFD 203 read of the same frame comes in late and locks SFD-203/221, never SFD-205', () => {
     const d = decider();
     expect(d.handle(tick(codeRead('SFD • 205/221', 33)), 2192).kind).toBe('idle');
     const late = d.handle({ code: codeRead('SFD • 203/221', 93), codes: [] }, 2223);
@@ -558,7 +558,7 @@ describe('H-1503 a code read that lost the race still counts (SCAN-021, SCAN-022
   });
 });
 
-describe('H-1503 the name check reads the other binarisation when the first finds no confirming name (SCAN-027)', () => {
+describe('H-1563 the name check reads the other binarisation when the first finds no confirming name (SCAN-027)', () => {
   const twoOfThree = () => {
     const d = decider();
     d.handle(tick(codeRead('SFD • 203/221', 40)), 1000);
@@ -567,14 +567,14 @@ describe('H-1503 the name check reads the other binarisation when the first find
     return { d, lock: lock! };
   };
 
-  it('SCAN-027 H-1503: nameConfirms is true for a read of the locked card\'s name, false for no name or another card\'s', () => {
+  it('SCAN-027 H-1563: nameConfirms is true for a read of the locked card\'s name, false for no name or another card\'s', () => {
     const { d, lock } = twoOfThree();
     expect(d.nameConfirms(lock, nameRead('Battle Mistress'))).toBe(true);
     expect(d.nameConfirms(lock, nameRead(''))).toBe(false);
     expect(d.nameConfirms(lock, nameRead('Herald of the Arcane'))).toBe(false);
   });
 
-  it('SCAN-027 H-1503: a confirming read (the second binarisation\'s) asks nothing; no name at all still opens the picker', () => {
+  it('SCAN-027 H-1563: a confirming read (the second binarisation\'s) asks nothing; no name at all still opens the picker', () => {
     const a = twoOfThree();
     expect(a.d.checkName(a.lock, nameRead('Battle Mistress'))).toBeNull();
     const b = twoOfThree();
@@ -635,7 +635,7 @@ describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () 
   it('AC 77 / SCAN-022 a late read (its frame no longer the newest) counts towards the pair', () => {
     const d = decider();
     expect(d.handle(tick(read('OGN • 030a/298', 45, 'adapt')), 1000).kind).toBe('idle');
-    // The other worker's read of an older frame, handled as its own tick after the first (H-1503).
+    // The other worker's read of an older frame, handled as its own tick after the first (H-1563).
     expect(lockOf(d.handle({ code: read('OGN • 030a/298', 45, 'otsu'), codes: [] }, 1010))?.rule).toBe('2 of 3');
   });
 
@@ -653,7 +653,7 @@ describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () 
     expect(m?.nameCheck).toBe(true); // SCAN-027 decides whether the picker opens
   });
 
-  it('SCAN-022 H-1504 (the logged AC 61 run): band OGN 265/298 at 45.7, two tight OGN * 200/298 at 55 in one filter with a band misread between: nothing locks', () => {
+  it('SCAN-022 H-1564 (the logged AC 61 run): band OGN 265/298 at 45.7, two tight OGN * 200/298 at 55 in one filter with a band misread between: nothing locks', () => {
     for (const tightBin of ['adapt', 'otsu'] as const) {
       const d = decider();
       expect(d.handle(tick(read('OGN 265/298', 45.7, tightBin === 'adapt' ? 'otsu' : 'adapt')), 1876).kind).toBe('idle');

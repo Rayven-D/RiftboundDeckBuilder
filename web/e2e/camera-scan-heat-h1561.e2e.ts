@@ -1,5 +1,5 @@
 /**
- * H-1501 (SPEC-020 0.3.0 SCAN-032, SCAN-110 to SCAN-115; ACs 66 to 75): less heat and a shorter lag after the
+ * H-1561 (SPEC-020 0.3.0 SCAN-032, SCAN-110 to SCAN-115; ACs 66 to 75): less heat and a shorter lag after the
  * countdown, on the fake camera with the real self-hosted reader. The test counts the **reader calls** (the
  * `recognize` jobs posted to the reader's workers, `installHeldReader`) and the **gate grabs** (the `drawImage` calls
  * from the video into the 64 px picture, `installScanCounters`); a recorder notes when the list, the status pill, the
@@ -153,7 +153,7 @@ function countdownEnd(r: Rec, t0: number): number | null {
   return null;
 }
 
-test.describe('SPEC-020 0.3.0 heat and lag (H-1501)', () => {
+test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
   test('SCAN-032 / SPEC-020 AC 66: the camera is asked for ideal 2560 x 1440 at ideal 15 frames a second, rear, no exact, max, 4K or zoom', async ({ page }) => {
     await openScan(page);
     const c = (await camState(page)).constraints;

@@ -644,7 +644,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page)).toHaveCount(0);
     expect((await camState(page)).constraints).toEqual([]);
     await page.keyboard.press('Escape');
-    // As above: the menu's close settles first, or it aborts the next page load (H-1504).
+    // As above: the menu's close settles first, or it aborts the next page load (H-1564).
     await expect(pills(page)).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     for (const url of ['/collection?scan=1', '/collection?add=scan', '/scan']) {

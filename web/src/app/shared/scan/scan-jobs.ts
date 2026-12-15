@@ -6,11 +6,11 @@
  * crop where the code was last found, else the whole band, in the binarisation that last found the code there (else
  * 'adapt' and 'otsu' in turn). Worker B takes a rotating second job: the band behind a tight read, the upright band in
  * the other binarisations, the turned Battlefield bands; and once a sharp card has been in view 1.2 s without a lock,
- * the name area on 2 ticks in 3. `scanning` false gives worker A's job only. Since 0.3.0 (H-1501) the loop passes
+ * the name area on 2 ticks in 3. `scanning` false gives worker A's job only. Since 0.3.0 (H-1561) the loop passes
  * "reads count" (scanning, or a card swapped in during the pause: both workers, SCAN-112) and starts no read at all
  * while a card is held (SCAN-110); in the rest it runs one job of the plan at a time (SCAN-113).
  *
- * 0.3.1 (H-1504, SCAN-022: "2 of 3" needs two filters; Open question 34 (d)): in the rest the plan is one job, in turns
+ * 0.3.1 (H-1564, SCAN-022: "2 of 3" needs two filters; Open question 34 (d)): in the rest the plan is one job, in turns
  * of three: worker A's job, then the same orientation's band in the **other filter** than A's, then worker B's rotating
  * job. So the card in view is read in both filters in every 3 rest reads (about 3 s at 1 read a second).
  */

@@ -7,7 +7,7 @@
  * A test drives it through `window.__cam` (see `FakeCamState`): which card shows, a failing or hanging camera, the
  * device list for the rear-camera switch (SCAN-102), the capabilities (SCAN-104) and the zoom setting (SCAN-103).
  *
- * H-1501 (SCAN-111 to SCAN-114, ACs 66 to 75): each card prints a grey **rules box** above its code, which parts of
+ * H-1561 (SCAN-111 to SCAN-114, ACs 66 to 75): each card prints a grey **rules box** above its code, which parts of
  * it are shaded taken from the card's code (real cards differ there: rules text, frame; two fake cards that differ only
  * in two digits of a 5 px code are the same picture to the 64 px check), too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
@@ -21,10 +21,10 @@ export interface FakeCard {
   readonly name?: readonly string[];
   /** A Battlefield held portrait, turned clockwise or counter-clockwise. */
   readonly turn?: 'cw' | 'ccw';
-  /** H-1501: no rules box (by default one is drawn, its shaded parts from the code). */
+  /** H-1561: no rules box (by default one is drawn, its shaded parts from the code). */
   readonly plain?: boolean;
   /**
-   * H-1504: white print on a dark card, as real cards print their code. The adaptive filter only finds text lighter than
+   * H-1564: white print on a dark card, as real cards print their code. The adaptive filter only finds text lighter than
    * its surroundings (`adaptiveBinarise`), so it never reads the default dark print; a light card is read by both filters,
    * which "2 of 3" needs (SCAN-022 0.3.1).
    */
@@ -39,13 +39,13 @@ export interface FakeCamState {
   held: { x: number; y: number; scale: number };
   /** With `fixed`: a hand that shakes; every 120 ms the card moves to a random place up to this share of the box off. */
   shake: number;
-  /** H-1501: a plain region over the guide box (a hand passing; too flat to read). */
+  /** H-1561: a plain region over the guide box (a hand passing; too flat to read). */
   cover: boolean;
-  /** H-1501: frames a second of the canvas stream (20 by default). */
+  /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
   fail: string | null;
-  /** H-1501: only the first getUserMedia call rejects with this name (SCAN-107's retry then opens). */
+  /** H-1561: only the first getUserMedia call rejects with this name (SCAN-107's retry then opens). */
   failFirst: string | null;
   /** getUserMedia never settles (an unanswered prompt). */
   hang: boolean;
@@ -85,7 +85,7 @@ export interface FakeCamState {
   vibrate: number[];
   oscillators: number;
   notes: number[];
-  /** H-1501: when (page clock) each buzz and each note was asked for. */
+  /** H-1561: when (page clock) each buzz and each note was asked for. */
   vibrateAt: number[];
   notesAt: number[];
 }
@@ -167,9 +167,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.strokeRect(0, 0, w, h);
       ctx.fillStyle = ink;
       ctx.textBaseline = 'alphabetic';
-      // H-1501: the rules box above the code: in three parts across, two of them shaded, which two from the code (the
+      // H-1561: the rules box above the code: in three parts across, two of them shaded, which two from the code (the
       // codes the tests use each get another pair). Shaded at 160, so neither binarisation keeps it (SCAN-020).
-      // H-1503: from 82 to 91.5 % of the height, inside the code band (the picture check's copy) but clear of the name
+      // H-1563: from 82 to 91.5 % of the height, inside the code band (the picture check's copy) but clear of the name
       // crop (to 80 %; its left edge there read as an "l" before the name) and of the code's line (from about 93 %).
       if (!c.plain) {
         let hash = 7;
@@ -352,7 +352,7 @@ export async function removeCameraApi(page: Page): Promise<void> {
  */
 export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
   await page.addInitScript((init) => {
-    // H-1501: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
+    // H-1561: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
     const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
     (window as unknown as { __reader: unknown }).__reader = reader;
     const grade = (v: unknown): void => {
@@ -407,7 +407,7 @@ export async function releaseReader(page: Page): Promise<void> {
 }
 
 /**
- * H-1501 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into a canvas whose short
+ * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into a canvas whose short
  * side is 64 px, SCAN-029) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
  * `requestVideoFrameCallback` (the about-15-a-second path of SCAN-114). Call before `page.goto`.
  */
@@ -459,7 +459,7 @@ export function scanCounts(page: Page, since: number, until?: number): Promise<{
   );
 }
 
-/** H-1501: the reads that started between two times (page clock), the workers they ran on, and the most in flight at once. */
+/** H-1561: the reads that started between two times (page clock), the workers they ran on, and the most in flight at once. */
 export function readerCalls(page: Page, since: number, until?: number): Promise<{ starts: number[]; workers: number[]; maxInFlight: number }> {
   return page.evaluate(
     ([since, until]) => {
@@ -485,7 +485,7 @@ export function pageNow(page: Page): Promise<number> {
 }
 
 /**
- * H-1503: a log of what the scan decided from, for a failed run: each code read (raw text, how, filter, confidence, the
+ * H-1563: a log of what the scan decided from, for a failed run: each code read (raw text, how, filter, confidence, the
  * printing it snapped to, its distance and the nearest 3), each name read, each non-soft tick's decision, each lock, its
  * name check and each picture event, on the page clock. Call once the scan screen is open (it wraps the decider's methods);
  * `attachScanLog` adds it to the test's report when the test failed.
@@ -530,7 +530,7 @@ export async function installScanLog(page: Page): Promise<void> {
   });
 }
 
-/** H-1503: on a failed test, the scan log (`installScanLog`) as a JSON attachment. */
+/** H-1563: on a failed test, the scan log (`installScanLog`) as a JSON attachment. */
 export async function attachScanLog(page: Page, info: TestInfo): Promise<void> {
   if (info.status === info.expectedStatus) return;
   const log = await page.evaluate(() => (window as unknown as { __scanLog?: unknown[] }).__scanLog ?? null).catch(() => null);

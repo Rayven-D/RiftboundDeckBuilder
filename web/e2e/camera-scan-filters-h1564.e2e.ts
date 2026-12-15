@@ -1,5 +1,5 @@
 /**
- * H-1504 (SPEC-020 0.3.1 SCAN-022, SCAN-112 (b), RJ Q23; ACs 76 to 79): "2 of 3" needs two agreeing reads made with
+ * H-1564 (SPEC-020 0.3.1 SCAN-022, SCAN-112 (b), RJ Q23; ACs 76 to 79): "2 of 3" needs two agreeing reads made with
  * different filters. The fake camera, the gate, the picture check, the job plan, the loop and the decider are the real
  * ones; the reader's answers are scripted per filter (`scriptReads`), so each AC's reads come exactly as it says. The
  * last test uses the real reader on a card printed light on dark, which both filters read.
@@ -109,7 +109,7 @@ const readsOf = async (page: Page, printing: string) => {
 
 const WRONG: Answer = ['SFD 205/221', 33];
 
-test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1504)', () => {
+test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
   test('SCAN-022 / SPEC-020 AC 76: SFD 205/221 at confidence 33 read again and again by adapt only never locks, in the burst or the rest', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { adapt: [WRONG], otsu: [null] });

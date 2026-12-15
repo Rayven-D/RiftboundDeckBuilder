@@ -11,7 +11,7 @@ import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures'
 /**
  * These rules run whenever reads run. Since 0.3.0 the loop holds the reader after a lock (SCAN-110, `scan-watch.spec`),
  * so the same-card rules of SCAN-028 (b) below are the fallback for reads running with the last card in view (after
- * Skip, after a camera restart): this decider has the hold off, as before 0.3.0 (H-1501).
+ * Skip, after a camera restart): this decider has the hold off, as before 0.3.0 (H-1561).
  */
 const decider = () => {
   const d = new ScanDecider((k) => realScan().scan.printingsOf(k), SCAN_TUNING, false);

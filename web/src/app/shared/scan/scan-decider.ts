@@ -11,7 +11,7 @@
  *  4. a partial code never locks alone: 2 of the last 3 and 2.5 s after the sharp stretch began -> the picker
  *     (SCAN-023, SCAN-052 (c)).
  *
- * 0.3.0 (H-1501, SCAN-110 to SCAN-113): after a lock, or a picker choice that adds a card, the card is **held**: the
+ * 0.3.0 (H-1561, SCAN-110 to SCAN-113): after a lock, or a picker choice that adds a card, the card is **held**: the
  * loop starts no text read, and the picture check (`picture`) watches the gate's small picture instead. Another
  * picture for 3 checks is a swap: the last card counts as having left and the reads start, during the pause too; a
  * lock or picker reached in the pause is kept (`pending`) and fires when the pause ends. The old picture coming back
@@ -353,7 +353,7 @@ export class ScanDecider {
       return null;
     }
     if (this.phase === 'paused' && !this.pauseReads && this.gapSeen) {
-      // SCAN-112 (b) (H-1501, *default, proposed*): the card left the box during the pause (SCAN-028 (a)) and a sharp
+      // SCAN-112 (b) (H-1561, *default, proposed*): the card left the box during the pause (SCAN-028 (a)) and a sharp
       // picture is back: a card is here, so the reads start now and count, as after a swap.
       this.pauseReads = true;
       this.restartReads(now);
@@ -602,7 +602,7 @@ export class ScanDecider {
     if (c && read && p) {
       if (this.lastInView() && this.lastAdded.has(c)) {
         this.recent = [];
-        // SCAN-110 (H-1501, *default, proposed*): the reads ran with the last card in view (after a camera restart):
+        // SCAN-110 (H-1561, *default, proposed*): the reads ran with the last card in view (after a camera restart):
         // reading it is enough to hold it again.
         if (this.phase === 'scanning') this.holdCard();
         return { kind: 'idle', status: 'same-card' };
@@ -868,7 +868,7 @@ export class ScanDecider {
   }
 
   /**
-   * SCAN-112 (a) guard (H-1501, *default, proposed*): after a swap, the held card's own code or name was read, so the
+   * SCAN-112 (a) guard (H-1561, *default, proposed*): after a swap, the held card's own code or name was read, so the
    * picture changed but the card did not (a hand, the light, a bigger move): it is held again and nothing is counted,
    * as before 0.3.0 (the same card left in view is not counted again, SCAN-028).
    */

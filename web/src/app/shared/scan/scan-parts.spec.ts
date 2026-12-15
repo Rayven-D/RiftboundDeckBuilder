@@ -149,7 +149,7 @@ describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
     expect(turnedCrop({ x: 0, y: 0, w: 1, h: 1 }, 'cw')).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
-  it('SCAN-032, SCAN-100 tracking: the code spot padded one text height above and below (H-1504; was 40 %) and 15 % of its length at the ends', () => {
+  it('SCAN-032, SCAN-100 tracking: the code spot padded one text height above and below (H-1564; was 40 %) and 15 % of its length at the ends', () => {
     const t = tightFraction({ x: 0.1, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu', misses: 0 }, 'up');
     expect(t.x).toBeCloseTo(0.1 - 0.045, 6);
     expect(t.y).toBeCloseTo(0.9 - 0.02, 6);
@@ -157,7 +157,7 @@ describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
     expect(t.h).toBeCloseTo(0.02 + 0.04, 6);
   });
 
-  it('SCAN-032 / SPEC-020 AC 61 (H-1504): the tracked spot still holds the whole code after the card moved 2 % of the box (1 % one way when found, 1 % the other when read), upright and turned', () => {
+  it('SCAN-032 / SPEC-020 AC 61 (H-1564): the tracked spot still holds the whole code after the card moved 2 % of the box (1 % one way when found, 1 % the other when read), upright and turned', () => {
     const textH = 0.021; // the fake card's code line as tracked, as a fraction of the box
     const up = tightFraction({ x: 0.1, y: 0.93, w: 0.3, h: textH, textH, bin: 'otsu', misses: 0 }, 'up');
     const turned = tightFraction({ x: 0.93, y: 0.1, w: textH, h: 0.3, textH, bin: 'otsu', misses: 0 }, 'cw');

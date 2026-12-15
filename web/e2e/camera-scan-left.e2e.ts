@@ -45,7 +45,7 @@ async function openScan(page: Page, size: typeof PHONE, opts: { open?: boolean; 
   await installScanLog(page);
 }
 
-// H-1503: a failed run carries the reads the scan decided from.
+// H-1563: a failed run carries the reads the scan decided from.
 test.afterEach(async ({ page }, info) => attachScanLog(page, info));
 
 /** Shows Daughter of the Void and waits for its lock. */
