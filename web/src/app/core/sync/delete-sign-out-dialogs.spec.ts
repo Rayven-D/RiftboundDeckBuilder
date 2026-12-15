@@ -20,6 +20,7 @@ import type { StoredSyncLog } from '../../shared/sync/sync-types';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
 import { STORAGE_KEYS } from '../storage/local-stores';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttonsIn = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
@@ -338,6 +339,7 @@ describe('H-143 / H-176 Account Information: delete dialog state at open and the
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
         {

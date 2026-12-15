@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.83
+version: 1.87
 ---
 # API Contracts
 
@@ -1158,7 +1158,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.40 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.22 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521; v1.82)
+## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.42 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.22 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521; v1.86)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1648,6 +1648,30 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
+- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+  - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
+    (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
+    = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
+    `PushChanges.account` is now `{ create, createdAt, updatedAt, lastClientVersion?, lastSeenRelease? }`: an `update()`
+    writes `updatedAt`, `syncedAt` and only the fields it carries (`lastClientVersion` when the build changed, SYNC-012;
+    `lastSeenRelease` after a dismissal), so one dismissal = one `update()` of three fields.
+  - **Rules:** `firestore.rules` `validAccount` / `validAccountUpdate` allow the optional key; `validSeenRelease(d)`:
+    absent, or a string `size() <= 16` matching `^0\.0\.[1-9][0-9]*$`. Not compared with the stored value.
+    **Deploy order:** rules before any client that writes it (a create with the key is denied by the old rules).
+  - **Sync log:** `StoredSyncLog.lastSeenRelease?: string | null` (cache; set in the first-sign-in completion, refreshed
+    by every read of the account, `mergeSeenRelease` keeps a newer pending value) and `lastSeenReleasePending?: true`
+    (pushed with the next push; not counted in `pendingCount`).
+  - **Engine:** `lastSeenRelease(): string | null`, `accountUid(): string | null` (the signed-in uid, or the linked uid
+    while the gate is open when the restore could not run), `markReleaseSeen(version)` (raises the cache at once, never
+    lowers, saves nothing when the stored log is no longer this account's, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
+  - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
+    `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
+  - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
+    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
+    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
+    calls `markReleaseSeen` on `beforeClosed`.
+
 ## Privacy notice (SPEC-010 SYNC-101, SYNC-103, SYNC-104, H-180)
 - **Notice text source (the one file the SYNC-101 checks scan):** `web/src/app/core/privacy/privacy-notice.md`, the
   text of [[Privacy Notice Draft]] "Proposed page text" with the **Confirm** markers and the notes for RJ removed
@@ -1682,7 +1706,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2.14 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (as built: SPEC-020 0.3.2 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1693,12 +1717,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   the unit test checks the folder name against `package.json`.
 - **Code:** `web/src/app/shared/scan/`: pure parts (`snap.ts` code parsing and snapping, `scan-decider.ts` lock rules,
   `scan-geometry.ts`, `image-ops.ts`, `scan-jobs.ts`, `scan-list.ts`, `scan-search.ts`, `scan-tuning.ts` = the SCAN-100
-  table), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
+  table, `scan-watch.ts` = the picture check and the read pace, v1.84), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
-- **Camera (`scan-camera.ts`, H-1256):** `cameraConstraints(deviceId)` = `{ audio: false, video: { facingMode:
-  'environment' | deviceId: { exact }, width: { ideal: 3840 }, height: { ideal: 2160 } } }`, never a `zoom` key, and no
-  `applyConstraints` sets zoom (SCAN-103); `setUpTrack` sets only `focusMode: 'continuous'` where offered.
+- **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
+  video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
+  { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
+  `applyConstraints` sets zoom (SCAN-103); `cameraConstraints(deviceId, false)` (the retry) is `{ audio: false, video:
+  { facingMode | deviceId } }`, unchanged; `setUpTrack` sets only `focusMode: 'continuous'` where offered.
   `bestRearCamera(openLabel, rearCams)` (rank by `cameraRank`: Triple 3, Dual 2, plain back 1, ultra-wide or tele only 0,
   no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (`focusMode` with `single-shot` or `continuous`; manual only = none, H-1267) picks
   the hint and whether a tap focuses (SCAN-104).
@@ -1713,7 +1739,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `releaseStream(stream, lit)` waits for a running `applyConstraints` and turns a lit torch off (each 300 ms at most),
   then stops; `stopStream` stops at once (`pagehide`). The next open waits for it. Hidden page: camera stopped, reopened
   when shown; a request already running is kept, so a prompt is never asked twice. `openSteady(media, id, live)`: one retry
-  after 300 ms, without the 4K size, on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
+  after 300 ms, without the size request (the 2560 x 1440 one; nor the frame rate, as before), on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
 - **Add another (SCAN-028, H-1268):** `ScanDecider.addedByHand(p, now)` and `ScanLoop.dropReads()`: a press counts as the
   card in view, and reads started before it are dropped. `restoreLine(list, line, index)`: Undo brings back only that row.
@@ -1743,6 +1769,52 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
   H-1284: with Add another showing, the pill keeps the width of the same-card words (`data-sizer`), so the button does not
   move when the words become "Added, now ×2". `ScanDecider` is unchanged.
+- **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.84):** no new storage, request or string; the picture check keeps two
+  small grey pictures in memory only (SCAN-080).
+  - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
+    = the mean absolute grey difference at the best of the shifts up to 3 px either way (255 for different sizes);
+    `PictureStreak(checks = 3).see(hit)`; `ReadPace` (`sharp(now)`, `pause()`, `reset()`, `resting`, `slots(now, free,
+    busy)`, `started(now)`): sharp time without a lock counts from one sharp check to the next; past `restAfterMs` one read
+    at a time, a new one at most every `restGapMs`.
+  - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
+    **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
+    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the first sharp check
+    after the lock is the reference; over `picture.otherAbove` (12) for `picture.checks` (3) checks in a row is a swap
+    (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
+    `picture.backBelow` (6) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
+    counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
+    `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames or `interrupted(now)`
+    (SCAN-115). Guard: after a swap, a lock of the held card's own printing, or a picker for its name, is "back" instead
+    (never a second copy). A card that left in the pause (soft 0.8 s) and a sharp picture again also starts the reads.
+    The guide box moving (`guideMoved`) retakes the references after the 1.5 s settle. After a warm-up the reads run and
+    reading the held card's code holds it again. `needsPicture()`: held, a swap that may come back, a rest, or any pause.
+    `readSlots(now, free, busy)` = reads that may start now; `pace` is the `ReadPace`. `hold = false` keeps the pre-0.3.0
+    behaviour (unit tests of SCAN-028 (b)).
+  - `scan-loop.ts`: `gateOf(video, band, canvas)` → `{ sharp, pic }` from one grab (`sharpnessOf` kept); `nextVideoFrame
+    (video)` = the next `requestVideoFrameCallback` (or after `frameWaitMs` 250 ms), else `1000 / gateHz` (15 a second).
+    `FramePace(video, now, live)` (H-1563): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
+    resolves at once when a newer frame came while the reads ran (the burst does not wait an extra frame), else on the
+    next frame (without `requestVideoFrameCallback`: 1/15 s after the last look). `firstHit(reads, attempts, late)`
+    (H-1563): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
+    (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
+    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1563)
+    snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
+    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (not for a confident
+    exact code, which is never questioned). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
+    reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
+    a loop left waiting on a frame never runs beside the next one.
+  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
+    checks: 3, shiftPx: 3 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
+    (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
+  binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
+  `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
+  needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
+  lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
+  the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
+  A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
+  returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
+  B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1762,7 +1834,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.81)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.85)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * 1` in `UTC` (PRICE-010), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
@@ -1770,8 +1842,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
 - **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
-- **Browser (v1.83, H-1513):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h; one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
-- **Account switch (v1.83, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (absent or `true` = on). Written by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
+- **Browser (v1.87, H-1513):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h; one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Account switch (v1.87, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (absent or `true` = on). Written by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
 ## Changelog
 - v0: created
@@ -2039,6 +2111,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
-- v1.81 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
-- v1.82 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.
-- v1.83 (2026-12-14, H-1534): the `prices/tcgplayer` example price is the made-up 2.35 (no live price in examples). H-1513: the browser side of prices (`PriceData`, the `riftPrices.tcgplayer` cache, `shared/prices/*`) and the account's `showPrices` switch (`RemoteStore.setShowPrices`, `StoredSyncLog.showPrices` / `showPricesPending`, the rules change). H-1536 / H-1514 (view model only, no stored shape): Collection mark tiles use entry id `<SPEC-007 id>~f|~p|~fp` (`baseEntryId`, `markOfEntryId`), `CollectionTile.mark`, `MoveItem.mark` / `MoveDialogData.mark`.
+- v1.81 (2026-12-14, H-1507): no endpoint change. The What's new dialog: `users/{uid}.lastSeenRelease` (rules, create, one `update()` per dismissal), `PushChanges.account` fields optional on update, sync log cache, engine and service hooks (see "Release changelog").
+- v1.84 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
+  camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
+  picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
+  (`FramePace`, H-1563: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
+  reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
+  `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
+  filters); `tightPad` 1 (was 0.4).
+- v1.85 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
+- v1.86 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.
+- v1.87 (2026-12-14, H-1534): the `prices/tcgplayer` example price is the made-up 2.35 (no live price in examples). H-1513: the browser side of prices (`PriceData`, the `riftPrices.tcgplayer` cache, `shared/prices/*`) and the account's `showPrices` switch (`RemoteStore.setShowPrices`, `StoredSyncLog.showPrices` / `showPricesPending`, the rules change). H-1536 / H-1514 (view model only, no stored shape): Collection mark tiles use entry id `<SPEC-007 id>~f|~p|~fp` (`baseEntryId`, `markOfEntryId`), `CollectionTile.mark`, `MoveItem.mark` / `MoveDialogData.mark`.

@@ -164,8 +164,14 @@ export class FakeRemote implements RemoteStore {
         path,
         create: a.create,
         apply: () => {
-          if (a.create) this.set(path, { ...meta(a.updatedAt), createdAt: a.createdAt, lastClientVersion: a.lastClientVersion });
-          else this.update(path, { updatedAt: a.updatedAt, lastClientVersion: a.lastClientVersion });
+          const seen = a.lastSeenRelease !== undefined ? { lastSeenRelease: a.lastSeenRelease } : {};
+          if (a.create) this.set(path, { ...meta(a.updatedAt), createdAt: a.createdAt, lastClientVersion: a.lastClientVersion, ...seen });
+          else
+            this.update(path, {
+              updatedAt: a.updatedAt,
+              ...(a.lastClientVersion !== undefined ? { lastClientVersion: a.lastClientVersion } : {}),
+              ...seen,
+            });
         },
       });
     }

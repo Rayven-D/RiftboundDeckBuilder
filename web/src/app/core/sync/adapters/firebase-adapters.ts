@@ -613,6 +613,8 @@ export class FirestoreRemoteStore implements RemoteStore {
       if (typeof d['usernameReleased'] === 'string') account.usernameReleased = d['usernameReleased'];
       // SYNC-187 (b) (H-1513): only `false` turns prices off; anything else is on.
       if (d['showPrices'] === false) account.showPrices = false;
+      // SYNC-188 (v0.39): the What's new release; anything that isn't a string is treated as missing.
+      if (typeof d['lastSeenRelease'] === 'string') account.lastSeenRelease = d['lastSeenRelease'];
       return account;
     } catch (e) {
       throw new RemoteError(remoteCode(e));
@@ -799,7 +801,9 @@ export class FirestoreRemoteStore implements RemoteStore {
       set('account', ['users', uid], {
         ...meta(ch.account.updatedAt),
         createdAt: toTs(ch.account.createdAt),
-        lastClientVersion: ch.account.lastClientVersion,
+        lastClientVersion: ch.account.lastClientVersion ?? '',
+        // SYNC-188 (c): in the create, so a new account sees no What's new for the release it joined in.
+        ...(ch.account.lastSeenRelease !== undefined ? { lastSeenRelease: ch.account.lastSeenRelease } : {}),
       });
     }
     for (const [id, d] of Object.entries(ch.decks ?? {})) set(`deck:${id}`, ['users', uid, 'decks', id], writeDeck(d));
@@ -855,15 +859,11 @@ export class FirestoreRemoteStore implements RemoteStore {
       ]);
     }
     if (ch.account && !ch.account.create) {
-      // SYNC-012: updated with update(), never set().
-      update('account', ['users', uid], [
-        new FieldPath('updatedAt'),
-        toTs(ch.account.updatedAt),
-        new FieldPath('syncedAt'),
-        serverTimestamp(),
-        new FieldPath('lastClientVersion'),
-        ch.account.lastClientVersion,
-      ]);
+      // SYNC-012: updated with update(), never set(). SYNC-188 (d): only the fields this update carries.
+      const pairs: unknown[] = [new FieldPath('updatedAt'), toTs(ch.account.updatedAt), new FieldPath('syncedAt'), serverTimestamp()];
+      if (ch.account.lastClientVersion !== undefined) pairs.push(new FieldPath('lastClientVersion'), ch.account.lastClientVersion);
+      if (ch.account.lastSeenRelease !== undefined) pairs.push(new FieldPath('lastSeenRelease'), ch.account.lastSeenRelease);
+      update('account', ['users', uid], pairs);
     }
     return ops;
   }

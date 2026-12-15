@@ -132,6 +132,9 @@ The reason is that one query (`state where syncedAt > cursor`) then checks all t
 | `createdAt` | timestamp | first sign-in |
 | `updatedAt`, `syncedAt` | timestamp | |
 | `lastClientVersion` | string | app build that last wrote (debugging migrations) |
+| `username` | string, optional | the display name (SPEC-010 SYNC-156); absent until chosen; never set in the create; written only by `claimUsername` and the migration (SYNC-168, SYNC-171); same as `usernames/{key}.name` |
+| `usernameReleased` | string, optional | the old name a migration released; set only by the script, removed by `claimUsername` (SYNC-170) |
+| `lastSeenRelease` | string, optional | v0.39 (SPEC-010 SYNC-188, SYNC-012): the newest dated release the user dismissed the What's new dialog for, or the one the account was created at; `0.0.X` form, at most 16 characters; set in the create and by one `update()` per dismissal; never lowered by the client; absent on accounts created before v0.39 |
 
 ### `users/{uid}/state/collection`
 SPEC-003 `StoredCollection`, with short field names in the map because it has a field per card:
@@ -359,7 +362,7 @@ The indexing page (https://firebase.google.com/docs/firestore/query-data/indexin
 above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
 ### Marks per place (H-1520, 2026-12-14)
-RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.40 and [[Physical Copies and Folders]] 0.10 COPY-108 (*default, proposed* there):
+RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.42 and [[Physical Copies and Folders]] 0.10 COPY-108 (*default, proposed* there):
 - `state/collection` keeps `cards[k].m` as the collection's total (SYNC-013, unchanged).
 - `state/folders`: a placement `<folderId>|<cardKey>` becomes `{ c, t, m? }`, where `m` is `CopyKey` → `{ f?, p?, fp? }`, the folder's marked copies (SYNC-020). Covered by the existing `placements` exemption.
 - `decks/{deckId}`: an optional `copyMarks` field, `cardKey` → `CopyKey` → `{ f?, p?, fp? }` (SYNC-018 (h)), written with `copies` and exempt from single-field indexing like it.

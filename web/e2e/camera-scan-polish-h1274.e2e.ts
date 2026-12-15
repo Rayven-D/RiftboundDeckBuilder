@@ -62,7 +62,7 @@ async function openTray(page: Page): Promise<void> {
 
 test.describe('H-1274 SCAN-053, SCAN-091: the pill after Skip; Undo announced', () => {
   for (const [what, card] of [
-    ['a code of one card read with the name of another', { code: ALT.code, name: ['Daughter of the Void'] }],
+    ['a code of one card read with the name of another', { code: ALT.code, name: ['Daughter of the Void'], light: true }],
     ['a name-only card', { code: null, name: ['Jinx', 'DEMOLITIONIST'] }],
   ] as const) {
     test(`SCAN-053, SCAN-028 / SPEC-020 AC 62 (390): Skip on ${what}: the countdown runs, then "Skipped. Show the next card.", never "Already added", no Add another, no second picker`, async ({ page }) => {
