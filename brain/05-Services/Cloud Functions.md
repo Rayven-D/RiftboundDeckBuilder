@@ -57,6 +57,13 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Tests:** `functions/test/trades.test.ts` (27 cases by TRADE id, ACs 2 to 10, 15 to 18, 21, 22, on the AC example data); shared logic in `web/src/app/shared/trades/trade-plan.spec.ts`; rules and the listener in `web/rules-tests/trades.test.ts`.
 - **Deploy order:** `firebase deploy --only functions,firestore` (rules, indexes and TTL), then the web build.
 
+## TCGplayer prices (H-1512, SPEC-021 PRICE-010…025, PRICE-110, PRICE-111)
+- **Scheduled function** `syncTcgPrices` in `functions/src/price-sync.ts` (`onSchedule`, Mondays 21:00 UTC), linking in `functions/src/price-link.ts`, the document type in `shared/tcg-prices.ts`. Contract: [[API Contracts]] "TCGplayer prices".
+- **Build step:** `npm run build` = `tsc` then `node lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` from `data/cards.json`. Redeploy functions after a new card snapshot so the sync links the new printings.
+- **Tests:** `functions/test/price-sync.test.ts` (pure, fixture JSON in `test/price-fixtures.ts`, invented ids and prices; runs without emulators: `npx vitest run test/price-sync.test.ts`), `price-sync-firestore.test.ts` (emulator), `price-link-cache.test.ts` (AC 6 on the local git-ignored TCGCSV cache, skips without it). Rules: `web/rules-tests/prices.test.ts`. Never call tcgcsv.com from tests; never commit TCGplayer JSON (public repo).
+- **Emulator:** the functions emulator ignores the schedule ("pubsub emulator does not exist"), so `test:functions` never fetches TCGCSV.
+- **Deploy (RJ):** `firebase deploy --only functions:syncTcgPrices,firestore:rules`. A v2 scheduled function needs the Cloud Scheduler API on the project (the CLI offers to enable it). The first run writes the document; to run it once by hand, use "Force run" on the job in Cloud Scheduler.
+
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
 - The emulator warns when the global Node differs from 22 and runs on the host Node; fine for tests.
