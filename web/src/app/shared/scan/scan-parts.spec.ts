@@ -33,7 +33,8 @@ import {
   writeCameraId,
 } from './scan-camera';
 import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
-import { JobPlanner } from './scan-jobs';
+import { JobPlanner, type Job, type PlanInput } from './scan-jobs';
+import { filterOf } from './scan-decider';
 import {
   SCAN_LIST_PREFIX,
   ScanListStore,
@@ -148,12 +149,24 @@ describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
     expect(turnedCrop({ x: 0, y: 0, w: 1, h: 1 }, 'cw')).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
-  it('SCAN-032 tracking: the code spot padded 40 % of the text height above and below and 15 % of its length at the ends', () => {
+  it('SCAN-032, SCAN-100 tracking: the code spot padded one text height above and below (H-1504; was 40 %) and 15 % of its length at the ends', () => {
     const t = tightFraction({ x: 0.1, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu', misses: 0 }, 'up');
     expect(t.x).toBeCloseTo(0.1 - 0.045, 6);
-    expect(t.y).toBeCloseTo(0.9 - 0.008, 6);
+    expect(t.y).toBeCloseTo(0.9 - 0.02, 6);
     expect(t.w).toBeCloseTo(0.3 + 0.09, 6);
-    expect(t.h).toBeCloseTo(0.02 + 0.016, 6);
+    expect(t.h).toBeCloseTo(0.02 + 0.04, 6);
+  });
+
+  it('SCAN-032 / SPEC-020 AC 61 (H-1504): the tracked spot still holds the whole code after the card moved 2 % of the box (1 % one way when found, 1 % the other when read), upright and turned', () => {
+    const textH = 0.021; // the fake card's code line as tracked, as a fraction of the box
+    const up = tightFraction({ x: 0.1, y: 0.93, w: 0.3, h: textH, textH, bin: 'otsu', misses: 0 }, 'up');
+    const turned = tightFraction({ x: 0.93, y: 0.1, w: textH, h: 0.3, textH, bin: 'otsu', misses: 0 }, 'cw');
+    for (const move of [-0.02, 0.02]) {
+      expect(up.y).toBeLessThan(0.93 + move);
+      expect(up.y + up.h).toBeGreaterThan(0.93 + textH + move);
+      expect(turned.x).toBeLessThan(0.93 + move);
+      expect(turned.x + turned.w).toBeGreaterThan(0.93 + textH + move);
+    }
   });
 
   it('SCAN-031 a box read on a turned crop maps back to the stream (canvasBoxToStream undoes the turn)', () => {
@@ -252,6 +265,44 @@ describe('SPEC-020 the job rotation (SCAN-024, SCAN-031, SCAN-032)', () => {
     const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu' as const, misses: 0 };
     expect(p.plan({ ...base, tracked: { up: tr } })[0]).toEqual({ kind: 'tight', o: 'up' });
     expect(p.plan({ ...base, tracked: { up: { ...tr, misses: 1 } } })[0].kind).toBe('band');
+  });
+
+  /** The filter a code job reads with (SCAN-022 0.3.1: `otsu` and `flip` are one), null for a name job. */
+  const filterOfJob = (j: Job, tracked: PlanInput['tracked']) =>
+    j.kind === 'name' ? null : filterOf(j.kind === 'tight' ? tracked[j.o]!.bin : j.bin);
+
+  it('SCAN-022, SCAN-113 (c) / SPEC-020 Open question 34 (d): in the rest the plan is one job, and every 3 rest reads include both filters for the card in view, tracked or not, the name due or not', () => {
+    const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, misses: 0 };
+    for (const tracked of [{}, { up: { ...tr, bin: 'adapt' as const } }, { up: { ...tr, bin: 'otsu' as const } }, { up: { ...tr, bin: 'flip' as const } }])
+      for (const bandBin of [{}, { up: 'adapt' as const }, { up: 'otsu' as const }, { up: 'flip' as const }])
+        for (const nameDue of [false, true]) {
+          const p = new JobPlanner();
+          const input = { ...base, tracked, bandBin, nameDue, rest: true };
+          const jobs = Array.from({ length: 12 }, () => p.plan(input));
+          expect(jobs.every((j) => j.length === 1)).toBe(true);
+          for (let k = 0; k + 3 <= jobs.length; k += 3) {
+            const upFilters = new Set(jobs.slice(k, k + 3).flatMap(([j]) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
+            expect(upFilters).toEqual(new Set(['adapt', 'otsu']));
+          }
+        }
+  });
+
+  it('SCAN-113 (c) in the rest the third turn is still the rotating job: the turned bands and the name are read', () => {
+    const p = new JobPlanner();
+    const jobs = Array.from({ length: 36 }, () => p.plan({ ...base, nameDue: true, rest: true })[0]);
+    expect(jobs.some((j) => j.kind === 'name')).toBe(true);
+    const q = new JobPlanner();
+    const turned = Array.from({ length: 36 }, () => q.plan({ ...base, rest: true })[0]).filter((j) => j.kind === 'band' && j.o !== 'up');
+    expect(new Set(turned.map((j) => (j.kind === 'band' ? j.o : '')))).toEqual(new Set(['cw', 'ccw']));
+  });
+
+  it('SCAN-022 the burst still reads the card in view in both filters within a few ticks, tracked in one filter', () => {
+    for (const bin of ['adapt', 'otsu'] as const) {
+      const p = new JobPlanner();
+      const tracked = { up: { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin, misses: 0 } };
+      const filters = new Set(Array.from({ length: 5 }, () => p.plan({ ...base, tracked, bandBin: { up: bin } })).flat().flatMap((j) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
+      expect(filters).toEqual(new Set(['adapt', 'otsu']));
+    }
   });
 });
 

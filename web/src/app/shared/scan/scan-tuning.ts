@@ -98,6 +98,13 @@ export const SCAN_TUNING = {
   adaptiveC: 40,
   /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */
   tightMissLimit: 1,
+  /**
+   * SCAN-032, SCAN-100 tracking: the tracked spot is padded by this many text heights above and below (the spike's 0.4
+   * until H-1504). A card that moved further than the padding since the spot was found has its digits cut, and a cut
+   * "265" reads as a sure "200" (AC 61). Fake camera, 1800 reads a value with the card moving up to 2 % of the box, sure
+   * reads of a wrong code: 0.4: 13, 0.6: 9, 0.8: 1, 1: 0. From 1.2 on one print misreads the other way ("266").
+   */
+  tightPad: 1,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
   /**

@@ -203,8 +203,6 @@ export class ScanLoop {
   private running = false;
   /** A loop left waiting on a frame from before a stop never runs on beside the new one. */
   private gen = 0;
-  /** SCAN-113 (c): in the rest, the reads of a tick's plan take turns (the name and turned bands too). */
-  private restTurn = 0;
   /** SCAN-114: the frame pace of the running loop. */
   private pace: FramePace | null = null;
   private readonly slots: Slot[];
@@ -366,9 +364,11 @@ export class ScanLoop {
     d.pace.sharp(now);
     const n = d.readSlots(now, free.length, busy);
     if (!n) return;
-    const plan = this.planner.plan({ pref, scanning: d.readsCount(), nameDue: d.nameDue(now), tracked: this.tracked, bandBin: this.bandBin });
-    // SCAN-113 (c): resting, one read, the plan's reads taking turns; else as many as there are free workers.
-    const jobs = d.pace.resting ? [plan[this.restTurn++ % plan.length]] : plan.slice(0, n);
+    // SCAN-113 (c): resting, one read (the planner's rest turns, which alternate the filters for SCAN-022 0.3.1); else as
+    // many as there are free workers.
+    const rest = d.pace.resting;
+    const plan = this.planner.plan({ pref, scanning: d.readsCount(), nameDue: d.nameDue(now), tracked: this.tracked, bandBin: this.bandBin, rest });
+    const jobs = rest ? plan.slice(0, 1) : plan.slice(0, n);
     d.pace.started(now);
     const attempts: Attempt[] = [];
     const epoch = this.epoch;
@@ -425,7 +425,7 @@ export class ScanLoop {
       this.bandBin[o] = bin;
       confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
     } else if (this.bandBin[o] === bin) delete this.bandBin[o]; // another card: try them in turn again
-    const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text };
+    const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text, bin };
     this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }
@@ -447,7 +447,8 @@ export class ScanLoop {
     // sure reads (`ScanDecider`, SCAN-028).
     if (hit && !this.decider.isOtherCard(snap.printing!)) tr.misses = 0;
     else tr.misses++;
-    const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };
+    // SCAN-022 (0.3.1): a tight read carries the filter that found the code there.
+    const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text, bin: tr.bin };
     this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }

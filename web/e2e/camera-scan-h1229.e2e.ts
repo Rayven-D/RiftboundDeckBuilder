@@ -644,6 +644,9 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page)).toHaveCount(0);
     expect((await camState(page)).constraints).toEqual([]);
     await page.keyboard.press('Escape');
+    // As above: the menu's close settles first, or it aborts the next page load (H-1504).
+    await expect(pills(page)).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
     for (const url of ['/collection?scan=1', '/collection?add=scan', '/scan']) {
       await page.goto(url);
       await page.waitForTimeout(1500);
@@ -1298,8 +1301,9 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     await open(page, PHONE, { label: 'camera 0, facing back', devices: ANDROID });
     await openScan(page);
     await ready(page);
-    // The code of one card under the name of another: two reads lock it, then its name is checked.
-    await showCard(page, { code: DAUGHTER.code, name: ['Jinx', 'DEMOLITIONIST'] });
+    // The code of one card under the name of another: two reads in different filters (a light print, SCAN-022 0.3.1) lock
+    // it, then its name is checked.
+    await showCard(page, { code: DAUGHTER.code, name: ['Jinx', 'DEMOLITIONIST'], light: true });
     await expect(strip(page)).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBeGreaterThan(0);
     await choose(page).click();
@@ -1964,7 +1968,7 @@ test.describe('H-1268 Scan cards: Add another', () => {
     await open(page, PHONE);
     await openScan(page);
     await ready(page);
-    await showCard(page, { code: ALT.code, name: ['Daughter of the Void'] });
+    await showCard(page, { code: ALT.code, name: ['Daughter of the Void'], light: true });
     const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
     await expect(picker).toBeVisible({ timeout: 40_000 });
     await expect(screen(page).locator('.strip-code, .row-code').or(picker.getByText('OGN-030a/298').first()).first()).toBeAttached();

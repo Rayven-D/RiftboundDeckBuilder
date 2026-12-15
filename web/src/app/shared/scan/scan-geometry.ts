@@ -115,12 +115,12 @@ export interface Tracked {
 export type Binarisation = 'adapt' | 'otsu' | 'flip';
 
 /**
- * SCAN-032 / SCAN-100 tracking: the code's spot padded 40 % of the text height above and below and 15 % of its length
+ * SCAN-032 / SCAN-100 tracking: the code's spot padded by `tightPad` text heights above and below and 15 % of its length
  * at the ends. For a turned card the text runs along the box's height.
  */
 export function tightFraction(tr: Tracked, o: Orientation): Rect {
   const turned = ORIENTATIONS[o].landscape;
-  const padH = 0.4 * tr.textH;
+  const padH = SCAN_TUNING.tightPad * tr.textH;
   const padL = 0.15 * (turned ? tr.h : tr.w);
   return turned
     ? { x: tr.x - padH, y: tr.y - padL, w: tr.w + 2 * padH, h: tr.h + 2 * padL }

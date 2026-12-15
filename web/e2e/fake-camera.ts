@@ -23,6 +23,12 @@ export interface FakeCard {
   readonly turn?: 'cw' | 'ccw';
   /** H-1501: no rules box (by default one is drawn, its shaded parts from the code). */
   readonly plain?: boolean;
+  /**
+   * H-1504: white print on a dark card, as real cards print their code. The adaptive filter only finds text lighter than
+   * its surroundings (`adaptiveBinarise`), so it never reads the default dark print; a light card is read by both filters,
+   * which "2 of 3" needs (SCAN-022 0.3.1).
+   */
+  readonly light?: boolean;
 }
 
 export interface FakeCamState {
@@ -125,7 +131,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean } | null };
+    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean } | null };
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -153,12 +159,13 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
     };
 
     const face = (w: number, h: number, c: NonNullable<typeof cam.card>) => {
-      ctx.fillStyle = '#f4f1ea';
+      const ink = c.light ? '#f4f1ea' : '#111';
+      ctx.fillStyle = c.light ? '#26262b' : '#f4f1ea';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#222';
       ctx.lineWidth = Math.max(2, w * 0.01);
       ctx.strokeRect(0, 0, w, h);
-      ctx.fillStyle = '#111';
+      ctx.fillStyle = ink;
       ctx.textBaseline = 'alphabetic';
       // H-1501: the rules box above the code: in three parts across, two of them shaded, which two from the code (the
       // codes the tests use each get another pair). Shaded at 160, so neither binarisation keeps it (SCAN-020).
@@ -168,9 +175,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         let hash = 7;
         for (const ch of c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
-        ctx.fillStyle = 'rgb(160, 160, 156)';
+        ctx.fillStyle = c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
         for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);
-        ctx.fillStyle = '#111';
+        ctx.fillStyle = ink;
       }
       const lines = c.name ?? [];
       // Print sizes follow the card's long edge: a Battlefield's text is the same size as a portrait card's.
@@ -341,7 +348,7 @@ export async function removeCameraApi(page: Page): Promise<void> {
 /**
  * SCAN-106 (AC 46): holds the reader's answers back, so a test can act while a read runs (call before `page.goto`).
  * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
- * with it (10: a code locks on its second read and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
+ * with it (10: a `light` card's code locks once both filters read it and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
  */
 export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
   await page.addInitScript((init) => {
@@ -478,7 +485,7 @@ export function pageNow(page: Page): Promise<number> {
 }
 
 /**
- * H-1503: a log of what the scan decided from, for a failed run: each code read (raw text, how, confidence, the
+ * H-1503: a log of what the scan decided from, for a failed run: each code read (raw text, how, filter, confidence, the
  * printing it snapped to, its distance and the nearest 3), each name read, each non-soft tick's decision, each lock, its
  * name check and each picture event, on the page clock. Call once the scan screen is open (it wraps the decider's methods);
  * `attachScanLog` adds it to the test's report when the test failed.
@@ -498,6 +505,7 @@ export async function installScanLog(page: Page): Promise<void> {
       x && {
         raw: x['raw'],
         how: x['how'],
+        bin: x['bin'], // SCAN-022 (0.3.1): the read's filter
         conf: x['confidence'],
         p: x['snap']?.printing?.printingId ?? null,
         partial: !!x['snap']?.partial,

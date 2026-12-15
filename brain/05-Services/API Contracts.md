@@ -1627,7 +1627,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.3.0 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1501)
+## Camera card scan (as built: SPEC-020 0.3.1 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1501, H-1504)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1725,7 +1725,17 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
     a loop left waiting on a frame never runs beside the next one.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
-    checks: 3, shiftPx: 3 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`.
+    checks: 3, shiftPx: 3 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
+    (H-1504: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1504, v1.81):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
+  binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
+  `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
+  needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
+  lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
+  the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
+  A late read (H-1503) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
+  returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
+  B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -2015,4 +2025,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
   picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
   (`FramePace`, H-1503: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
-  reads the Otsu copy when the first read does not confirm (H-1503).
+  reads the Otsu copy when the first read does not confirm (H-1503). Then SPEC-020 0.3.1 (H-1504): `CodeRead.bin`,
+  `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
+  filters); `tightPad` 1 (was 0.4).

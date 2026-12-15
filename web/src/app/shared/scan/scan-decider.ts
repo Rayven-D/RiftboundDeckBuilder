@@ -19,7 +19,7 @@
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
-import { ORIENTATIONS, type Orientation } from './scan-geometry';
+import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
 import { nameScore, snapCode, type CodeIndex, type NameMatch, type NameIndex, matchNames, type Snap } from './snap';
 import { PictureStreak, ReadPace, pictureDiff, type Picture } from './scan-watch';
 
@@ -37,6 +37,18 @@ export interface CodeRead {
   readonly confidence: number | null;
   readonly how: 'band' | 'tight';
   readonly raw: string;
+  /**
+   * SCAN-022 (0.3.1): the filter (binarisation) the read was made with: a band read's job filter, a tight read the one
+   * that found the code there. `otsu` and `flip` are one filter (`filterOf`).
+   */
+  readonly bin: Binarisation;
+}
+
+/** SCAN-022 (0.3.1, RJ Q23): the two filters: the adaptive one, and Otsu's threshold (`flip` is Otsu with the other polarity). */
+export type Filter = 'adapt' | 'otsu';
+
+export function filterOf(bin: Binarisation): Filter {
+  return bin === 'adapt' ? 'adapt' : 'otsu';
 }
 
 /** One read of the name area (SCAN-024). */
@@ -713,8 +725,8 @@ export class ScanDecider {
 
   /**
    * SCAN-021, SCAN-022: one read locks when the full code is at distance 0.3 or less and the reader is 60 or more
-   * confident in those words; otherwise the same full code on 2 of the last 3 reads, once the last card has left
-   * (SCAN-028). A partial read never counts.
+   * confident in those words; otherwise the same full code on 2 of the last 3 reads made with different filters (0.3.1),
+   * once the last card has left (SCAN-028). A partial read never counts.
    */
   private lockRule(read: CodeRead, printingId: string, now: number): LockRule | null {
     if (this.lastInView()) {
@@ -725,8 +737,11 @@ export class ScanDecider {
       return this.sure(read) && row && !this.namedLastNot(read.snap.printing!.name, now) ? 'exact code' : null;
     }
     if (this.sure(read)) return 'exact code';
-    const n = this.recent.filter((x) => x.read?.snap.printing?.printingId === printingId && !x.read.snap.partial).length;
-    return n >= this.t.readsToLock ? '2 of 3' : null;
+    // SCAN-022 (0.3.1, RJ Q23): the agreeing full reads among the last 3 must include both filters; two of one filter
+    // never lock, from one frame or from several.
+    const agreeing = this.recent.filter((x) => x.read?.snap.printing?.printingId === printingId && !x.read.snap.partial);
+    const filters = new Set(agreeing.map((x) => filterOf(x.read!.bin)));
+    return agreeing.length >= this.t.readsToLock && filters.size >= 2 ? '2 of 3' : null;
   }
 
   /** SCAN-021: a full code at distance 0.3 or less, read with confidence 60 or more. */
@@ -887,11 +902,6 @@ export class ScanDecider {
     return { kind: 'lock', lock };
   }
 
-  /**
-   * SCAN-027: the name check after a lock by SCAN-021 or SCAN-022. Confirmed (0.7 or more for the locked card): nothing.
-   * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A lock that
-   * is no longer the one on screen (its pause ended, or another came) asks nothing.
-   */
   /** SCAN-027: this name read confirms the locked card (similarity 0.7 or more). */
   nameConfirms(lock: Lock, read: NameRead): boolean {
     return this.ownNameScore(lock, read.text, read.matches) >= this.t.nameEvidence;
@@ -902,6 +912,11 @@ export class ScanDecider {
     return matches.find((m) => m.card.name === p.name)?.score ?? nameScore(text, p);
   }
 
+  /**
+   * SCAN-027: the name check after a lock by SCAN-021 or SCAN-022. Confirmed (0.7 or more for the locked card): nothing.
+   * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A lock that
+   * is no longer the one on screen (its pause ended, or another came) asks nothing.
+   */
   checkName(lock: Lock, read: NameRead | string, nameIndex?: NameIndex): PickerRequest | null {
     if (!lock.nameCheck) return null;
     const text = typeof read === 'string' ? read : read.text;

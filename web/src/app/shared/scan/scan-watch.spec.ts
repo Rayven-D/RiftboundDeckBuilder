@@ -4,7 +4,7 @@
  * gate's pace (SCAN-114) and the states that stop all reads (SCAN-115). The fake-camera checks of ACs 66 to 75 are in
  * `e2e/camera-scan-heat-h1501.e2e.ts`.
  */
-import { ScanDecider, type CodeRead, type Decision, type Tick } from './scan-decider';
+import { ScanDecider, filterOf, type CodeRead, type Decision, type Tick } from './scan-decider';
 import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
 import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
@@ -233,9 +233,9 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
   it('SCAN-112 (b) reads made in the pause count towards the next lock under the usual rules: 2 of 3 unsure reads', () => {
     const d = lockedA(1000);
     checks(d, PIC_B, 2000);
-    const unsure = { ...codeRead('OGN • 265/298', 75), snap: { ...B().snap, dist: 0.6 } };
-    expect(d.handle(tick(unsure), 2300)).toEqual({ kind: 'idle', status: 'reading' });
-    expect(d.handle(tick(unsure), 2500)).toEqual({ kind: 'idle', status: 'paused' });
+    const unsure = (bin: 'adapt' | 'otsu') => ({ ...codeRead('OGN • 265/298', 75, 'up', bin), snap: { ...B().snap, dist: 0.6 } });
+    expect(d.handle(tick(unsure('adapt')), 2300)).toEqual({ kind: 'idle', status: 'reading' });
+    expect(d.handle(tick(unsure('otsu')), 2500)).toEqual({ kind: 'idle', status: 'paused' });
     expect(d.isPending).toBe(true);
     d.endPauseIfDue(4500);
     expect(lockOf(d.takeFired())?.rule).toBe('2 of 3');
@@ -562,7 +562,7 @@ describe('H-1503 the name check reads the other binarisation when the first find
   const twoOfThree = () => {
     const d = decider();
     d.handle(tick(codeRead('SFD • 203/221', 40)), 1000);
-    const lock = lockOf(d.handle(tick(codeRead('SFD • 203/221', 40)), 1100));
+    const lock = lockOf(d.handle(tick(codeRead('SFD • 203/221', 40, 'up', 'otsu')), 1100));
     expect(lock?.rule).toBe('2 of 3');
     return { d, lock: lock! };
   };
@@ -579,5 +579,128 @@ describe('H-1503 the name check reads the other binarisation when the first find
     expect(a.d.checkName(a.lock, nameRead('Battle Mistress'))).toBeNull();
     const b = twoOfThree();
     expect(b.d.checkName(b.lock, nameRead(''))?.mode).toBe('confirm');
+  });
+});
+
+describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () => {
+  type Bin = 'adapt' | 'otsu' | 'flip';
+  const read = (text: string, confidence: number, bin: Bin, how: 'band' | 'tight' = 'band'): CodeRead => ({ ...codeRead(text, confidence, 'up', bin), how });
+  const sfd205 = (bin: Bin) => read('SFD 205/221', 33, bin);
+
+  it('SCAN-022 the filters: adapt is one, otsu and flip are the other', () => {
+    expect(filterOf('adapt')).toBe('adapt');
+    expect(filterOf('otsu')).toBe('otsu');
+    expect(filterOf('flip')).toBe('otsu');
+  });
+
+  it('AC 76 / SCAN-022 two agreeing reads of one filter never lock: adapt + adapt, otsu + otsu, otsu + flip, with a third read that finds no code', () => {
+    for (const [a, b] of [
+      ['adapt', 'adapt'],
+      ['otsu', 'otsu'],
+      ['otsu', 'flip'],
+    ] as const) {
+      const d = decider();
+      expect(d.handle(tick(sfd205(a)), 1000).kind).toBe('idle');
+      expect(d.handle(tick(sfd205(b)), 1000).kind).toBe('idle');
+      expect(d.handle(tick(null), 1050).kind).toBe('idle');
+      expect(d.phase).toBe('scanning');
+    }
+  });
+
+  it('AC 76 / SCAN-022 the same two reads from two different frames in one filter do not lock either', () => {
+    const d = decider();
+    expect(d.handle(tick(sfd205('adapt')), 1000).kind).toBe('idle');
+    expect(d.handle(tick(sfd205('adapt')), 1400).kind).toBe('idle');
+    expect(d.handle(tick(sfd205('adapt')), 1800).kind).toBe('idle');
+  });
+
+  it('AC 77 / SCAN-022 adapt and otsu agreeing lock, in either order; adapt, adapt, otsu locks at the otsu read; flip and adapt lock', () => {
+    const far = (bin: Bin) => ({ ...read('OGN • 030a/298', 75, bin), snap: { ...codeRead('OGN • 030a/298').snap, dist: 0.6 } });
+    for (const [a, b] of [
+      ['adapt', 'otsu'],
+      ['otsu', 'adapt'],
+      ['flip', 'adapt'],
+    ] as const) {
+      const d = decider();
+      expect(d.handle(tick(far(a)), 1000).kind).toBe('idle');
+      expect(lockOf(d.handle(tick(far(b)), 1100))?.rule).toBe('2 of 3');
+    }
+    const d = decider();
+    expect(d.handle(tick(read('OGN • 030a/298', 45, 'adapt')), 1000).kind).toBe('idle');
+    expect(d.handle(tick(read('OGN • 030a/298', 45, 'adapt')), 1100).kind).toBe('idle');
+    const l = lockOf(d.handle(tick(read('OGN • 030a/298', 45, 'otsu')), 1200));
+    expect([l?.printing.code, l?.rule]).toEqual(['OGN-030a/298', '2 of 3']);
+  });
+
+  it('AC 77 / SCAN-022 a late read (its frame no longer the newest) counts towards the pair', () => {
+    const d = decider();
+    expect(d.handle(tick(read('OGN • 030a/298', 45, 'adapt')), 1000).kind).toBe('idle');
+    // The other worker's read of an older frame, handled as its own tick after the first (H-1503).
+    expect(lockOf(d.handle({ code: read('OGN • 030a/298', 45, 'otsu'), codes: [] }, 1010))?.rule).toBe('2 of 3');
+  });
+
+  it('AC 78 / SCAN-021, SCAN-022 the logged SFD sequence: 205 twice in adapt does not lock; 203 at 93 locks by one confident read; 205 in otsu instead locks 205 by 2 of 3 (the rule)', () => {
+    const d = decider();
+    expect(d.handle(tick(sfd205('adapt')), 1000).kind).toBe('idle');
+    expect(d.handle(tick(sfd205('adapt')), 1000).kind).toBe('idle');
+    const l = lockOf(d.handle(tick(read('SFD 203/221', 93, 'adapt')), 1030));
+    expect([l?.printing.code, l?.rule]).toEqual(['SFD-203/221', 'exact code']);
+    const e = decider();
+    e.handle(tick(sfd205('adapt')), 1000);
+    e.handle(tick(sfd205('adapt')), 1000);
+    const m = lockOf(e.handle(tick(sfd205('otsu')), 1030));
+    expect([m?.printing.code, m?.rule]).toEqual(['SFD-205/221', '2 of 3']);
+    expect(m?.nameCheck).toBe(true); // SCAN-027 decides whether the picker opens
+  });
+
+  it('SCAN-022 H-1504 (the logged AC 61 run): band OGN 265/298 at 45.7, two tight OGN * 200/298 at 55 in one filter with a band misread between: nothing locks', () => {
+    for (const tightBin of ['adapt', 'otsu'] as const) {
+      const d = decider();
+      expect(d.handle(tick(read('OGN 265/298', 45.7, tightBin === 'adapt' ? 'otsu' : 'adapt')), 1876).kind).toBe('idle');
+      expect(d.handle(tick(read('OGN * 200/298', 55, tightBin, 'tight')), 1926).kind).toBe('idle');
+      expect(d.handle(tick(read('DGNI66/208', 0, tightBin === 'adapt' ? 'otsu' : 'adapt')), 1952).kind).toBe('idle');
+      const res = d.handle(tick(read('OGN * 200/298', 55, tightBin, 'tight')), 1961);
+      expect(res.kind).toBe('idle');
+      expect(d.phase).toBe('scanning');
+    }
+  });
+
+  it('SCAN-022 a tight read carries the filter that found the code: a tight read and a band read of the other filter agreeing lock', () => {
+    const d = decider();
+    expect(d.handle(tick(read('OGN 265/298', 45, 'otsu', 'tight')), 1000).kind).toBe('idle');
+    expect(lockOf(d.handle(tick(read('OGN 265/298', 45, 'adapt')), 1100))?.rule).toBe('2 of 3');
+  });
+
+  it('SCAN-021 unchanged: one confident exact read locks in any filter', () => {
+    for (const bin of ['adapt', 'otsu', 'flip'] as const) {
+      expect(lockOf(decider().handle(tick(read('OGN 265/298', 90, bin)), 1000))?.rule).toBe('exact code');
+    }
+  });
+
+  it('AC 79 / SCAN-112 (b), SCAN-022 after a swap in the pause: two adapt reads of the new card at 45 hold nothing; an otsu read agreeing makes the lock, held to the end of the countdown; a confident read locks on its own', () => {
+    const d = lockedA(1000);
+    checks(d, PIC_B, 2000);
+    expect(d.handle(tick(read('OGN • 265/298', 45, 'adapt')), 2300).kind).toBe('idle');
+    expect(d.handle(tick(read('OGN • 265/298', 45, 'adapt')), 2400).kind).toBe('idle');
+    expect(d.isPending).toBe(false);
+    expect(d.handle(tick(read('OGN • 265/298', 45, 'otsu')), 2500)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.isPending).toBe(true);
+    expect(d.endPauseIfDue(4500)).toBe(true);
+    const l = lockOf(d.takeFired());
+    expect([l?.printing.code, l?.rule]).toEqual(['OGN-265/298', '2 of 3']);
+    const e = lockedA(1000);
+    checks(e, PIC_B, 2000);
+    e.handle(tick(read('OGN • 265/298', 90, 'adapt')), 2300);
+    expect(e.isPending).toBe(true);
+  });
+
+  it('AC 79 / SCAN-112 (b) reads of the card held before the swap count for nothing towards the new card', () => {
+    const d = lockedA(1000);
+    // Read of A (held) at 1500: counts for nothing.
+    expect(d.handle(tick(read('OGN • 247/298', 45, 'otsu')), 1500).kind).toBe('idle');
+    checks(d, PIC_B, 2000);
+    expect(d.handle(tick(read('OGN • 247/298', 45, 'adapt')), 2300).kind).toBe('idle');
+    expect(d.isPending).toBe(false);
+    expect(d.phase).toBe('paused');
   });
 });
