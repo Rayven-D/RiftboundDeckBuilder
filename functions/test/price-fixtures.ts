@@ -1,5 +1,7 @@
-// H-1512: small hand-made TCGCSV fixtures for the price sync tests. Every product id, name and price here is invented
-// test data (SPEC-021 AC fixture values), not copied from TCGplayer; nothing from the real pull is committed.
+// H-1512: small hand-made TCGCSV fixtures for the price sync tests. Every price here is invented test data
+// (SPEC-021 AC fixture values), not copied from TCGplayer, and so are product ids 900xxx and group ids 1001-1003.
+// The one real row is Darius: product 652799, "Darius, Trifarian (Alternate Art)" and number 099a/298 are the
+// real SPEC-021 AC 3 example (research 7.9); only its price (2.35) is made up. Nothing from the real pull is committed.
 import type { PrintingRef, TcgGroup, TcgPriceRow, TcgProduct } from '../src/price-link';
 import type { FetchReply, PriceSyncDeps } from '../src/price-sync';
 import type { TcgPriceDoc } from '../../shared/tcg-prices';
