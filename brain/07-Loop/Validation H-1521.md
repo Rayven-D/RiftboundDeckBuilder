@@ -1,6 +1,6 @@
 ---
 tags: [loop, validation]
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Validation H-1521
 
@@ -45,3 +45,8 @@ L-002 (held), L-003 and L-007 (hit: SPEC-003 AC 76), L-014 (hit: the builder's d
 - H-1535, H-1536 and H-1537 are fixed ([[Validation H-1513 H-1514]]).
 - **Failure (H-1543):** [[Accounts and Sync]] AC 131 and [[Trades]] AC 29, written for this build, have uncovered parts. Expected: a test for each. Actual: none for a 151-entry `copyMarks`, for `acceptTrade` with an invalid placement `m` or an invalid deck `copyMarks`, or for a receipt with `deltas.placementMarks`.
 - Not H-1521's: the e2e failures of the merged tree (H-1540, H-1541) come from the price build and the merge.
+
+## Retry 2 (try 3)
+2026-12-15 · H-1521 · **PASS** · HEAD 162a01cd: `ng test` 3,896, `test:rules` 137, `test:functions` 151, full Playwright (588 passed, 2 load flakes, not marks), emulator suite 32, title trace · none
+
+- H-1543 is fixed: the rules tests cover a 150-entry `copyMarks` (allowed) and a 151-entry one (denied); the functions tests cover `acceptTrade` with an invalid placement `m`, an invalid deck `copyMarks`, and receipts with and without `placementMarks` / `deckMarks`. All carry the names [[Accounts and Sync]] AC 131 and [[Trades]] AC 29 give. Details: [[Validation H-1513 H-1514]] Retry 1.

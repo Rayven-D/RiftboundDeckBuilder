@@ -36,3 +36,28 @@ Checked at HEAD 7847878b on `loop/board-2026-12-14-1656` (merge of origin/dev c8
 
 ## Lessons used
 L-003 / L-007 (hit), L-014 (hit), L-020 (base rerun), L-024 (hit: editor gap), L-030 (PNGs restored). Held: L-001, L-002, L-019, L-025, L-029, L-031 to L-033.
+
+## Retry 1
+Checked at HEAD 162a01cd (fixes 2b9e8f1a, 162a01cd), emulators only.
+
+2026-12-15 · H-1513 · **FAIL** · all suites, own probes of the price read on the scan screen, comparison with origin/dev · H-1548 (price chips on the scan screen against SCAN-108 (g))
+2026-12-15 · H-1514, H-1534, H-1540, H-1541, H-1542, H-1543, H-1544, H-1545, H-1546 · **PASS** · same · none
+
+**Checks run**
+- Lint clean, both `tsc` configs clean, `ng test` 3,896 (no `NG0`, no unhandled error), build (initial 599.82 kB), `test:rules` 137, `test:functions` 151, `e2e:emulators` 32.
+- **Full `npx playwright test`** (591): 588 passed, 1 skipped, 2 failed. `card-details-h1471.e2e.ts:306` (390) is H-1538; `card-sheet.e2e.ts:208` measured a button at 43.9 px, 44 expected (H-1550). Both pass 4 of 4 alone, on HEAD and on origin/dev c87fba1c: load flakes.
+- **H-1540:** both files pass in the full run; every e2e seed with its own sync log now carries `lastSeenRelease`.
+- **H-1541:** the four scan tests pass 4 of 4 alone (16 of 16) and in the full run, as do the 8 new guide box tests.
+- **H-1543:** scripted title search (5,291 titles): all 48 PRICE MUST IDs and every ID the row lists are named; the AC 131 and AC 29 tests exist under the specs' names.
+- **H-1544:** (a) to (f) each read one way; pins and index clean for SPEC-003 0.36, SPEC-006 0.39, SPEC-010 0.43, SPEC-021 0.2.1 (only changelog and history lines keep old versions).
+- **H-1534, H-1545:** no Darius line with 1.8 / $1.80 outside research notes, history and the rows that report it.
+- **H-1546:** without prices the editor panel, page heights and rail match origin/dev on 5 pages at 1440 dark and 390 light (screenshots differ by at most 47 faint pixels).
+
+**The builder's three defaults (H-1541)**, measured in a scratch copy, twice each
+1. *Reload, or switching prices off and on, skips the 5-minute wait:* stated by no requirement, contradicts none (PRICE-081 needs no reload). The wait itself does contradict SCAN-108 (g), "read once when the screen opens if it is not cached": after a failed read on Collection, opening the scanner with the connection back made 0 reads and showed no chip. **Failure, H-1548 (b).**
+2. *Prices that arrive after the scanner opened without room show next time:* contradicts SCAN-108 (g), "a card read before it arrives gets its chip when it does". With a cached document older than 24 h that is empty or `enabled: false`, and the new one arriving after the scanner is ready: prices on, 0 chips in the card view and the list, no attribution. **Failure, H-1548 (a).**
+3. *The reserved room stays after a first read fails:* the card view slot stays 96 px, each row keeps 32 px and the list foot 70 px, all empty. H-1541's Accept needs that during a countdown; no requirement says for how long, and PRICE-101 says "nothing else changes". **Note**, to be stated with H-1548.
+
+**Swap with the list open (390):** pre-existing. A locks, B is swapped in 0.4 s later: B is not read within 12 s, 2 of 2 on HEAD and 2 of 2 on origin/dev; after 1.9 s, or with the list closed, it is read on both. Row H-1549.
+
+**Lessons used:** L-020 (base rerun), L-024 (comparison), L-030 (PNGs restored). Held: L-001, L-002, L-003, L-007, L-014, L-019, L-029. L-027 not in scope: the lock and loop files did not change.

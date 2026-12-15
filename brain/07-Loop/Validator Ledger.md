@@ -713,3 +713,14 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-15 | H-1535 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1536 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1537 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1513 | builder | opus | FAIL | try 2 | spec-drift | — |
+| 2026-12-15 | H-1514 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1521 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-15 | H-1534 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1540 | builder | opus | PASS | try 1 | — | L-020, L-030 |
+| 2026-12-15 | H-1541 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1542 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1543 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1546 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1544 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1545 | spec-writer | opus | PASS | try 1 | — | — |
