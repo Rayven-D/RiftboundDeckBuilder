@@ -526,7 +526,7 @@ export async function installScanLog(page: Page): Promise<void> {
     wrap('handle', (a, res) => (a[0]['soft'] ? null : { code: a[0]['code'] === undefined ? 'none' : code(a[0]['code']), res: res['kind'] === 'idle' ? res['status'] : res['kind'] }));
     wrap('lock', (a) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'] }));
     wrap('picture', (_a, res) => (res ? { picture: res } : null));
-    wrap('checkName', (a, res) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'], text: typeof a[1] === 'string' ? a[1] : a[1]['text'], asked: !!res }));
+    wrap('checkName', (a, res) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'], text: ([a[1]].flat() as Any[]).map((x) => (typeof x === 'string' ? x : x['text'])).join(' | '), asked: !!res }));
   });
 }
 

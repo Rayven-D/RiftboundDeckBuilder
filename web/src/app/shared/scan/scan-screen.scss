@@ -388,6 +388,19 @@
 .row-art--wide {
   width: 56px;
 }
+// SCAN-123 (d): the art's variant chip (AA, ON, ...) sits at the art's bottom edge, clear of the count badge at its top.
+.strip-art {
+  --count-badge-lift: -26px;
+}
+// SCAN-129 (f): only the landscape picture itself, not the bars above and below it, which are taller than the strip.
+.strip-art--wide {
+  --count-badge-lift: -7px;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
 
 .strip-text {
   flex: 1;

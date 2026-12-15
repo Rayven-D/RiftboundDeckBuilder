@@ -1,4 +1,4 @@
-<!-- SPEC-020 / Brief H-1229 §1: the stage (camera, guide, status, lock strip) and the list (tray or side panel). -->
+<!-- SPEC-020 / Brief H-1229 §1: the stage (camera, guide, status, card strip) and the list (tray or side panel). -->
 <section class="stage" [class.stage--black]="!streaming()" aria-labelledby="scan-title">
   <!-- SCAN-011: the live rear camera, never mirrored; the status line carries the information. -->
   <video #video class="video" playsinline muted aria-hidden="true"></video>
@@ -109,7 +109,7 @@
         @if (strip(); as s) {
           <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
           <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2">
-            @for (id of [s.p.printingId]; track id) {
+            @for (a of [s]; track a.p.printingId) {
               <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
                 <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" decorative eager />
               </span>
@@ -122,7 +122,7 @@
             <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
             <button type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
             @if (bar(); as k) {
-              @for (b of [k]; track b) {
+              @for (b of [k]; track b.key) {
                 <span class="drain" aria-hidden="true"></span>
               }
             }

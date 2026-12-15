@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-15: The card strip stays (builder, H-1569)
+- Did: built [[Camera Card Scan]] SPEC-020 0.4.0. One strip element that stays after the first card; "Not right?" opens the same sheet about the added card (a choice swaps one copy, None of these takes one off with the row Remove's notice and Undo, any other way out keeps it); the app's count badge at the strip's top left; a pause / play button, one state with the open sheet; Add another starts the strip and the countdown again; the countdown is 3 s; a confident code lock with a clearly different name opens the picker, with no second sound. [[API Contracts]] v1.85.
+- Seen on screenshots and fixed: the art's AA chip covered the count badge, and a Battlefield's picture box was taller than the strip.
+- Next: validator; RJ to try it on a phone. The prices branch adds its line under the code (the room is there).
+
 ## 2026-12-15: SPEC-020 0.4.0 written (spec-writer, H-1568)
 - Did: [[Camera Card Scan]] 0.4.0 from RJ's phone-scan words (Q24 to Q27): the card strip stays after the first card; "Not right?" replaces the Added chip and reuses the picker sheet, pausing scanning by itself until it closes; "Add another" restarts the strip; a top-left count badge (`app-count-badge`); a pause / play button; the countdown is 3 s; a confident code lock with a clearly different name opens the picker (H-1565 done). New SCAN-116 to SCAN-131, ACs 80 to 113, Open question 35. SCAN-108 and 0.3.2 are left to the prices branch. The brief has §13.
 - Next: H-1569 (builder), H-1570 (RJ may look at the defaults).

@@ -228,7 +228,7 @@ export class ScanScreen {
   private readonly still = signal(globalThis.matchMedia?.(STILL).matches ?? false);
   protected readonly bar = computed(() => {
     const c = this.counting();
-    return c && !this.still() && c.id === this.strip()?.p.printingId ? c.key : null;
+    return c && !this.still() && c.id === this.strip()?.p.printingId ? c : null;
   });
   /** SCAN-119 (c): what the lock of the strip's card read, for "Not right?" (memory only, gone with the card). */
   private evidence: { readonly id: string; readonly at: number; readonly e: LockEvidence } | null = null;

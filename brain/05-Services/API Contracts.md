@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.84
+version: 1.85
 ---
 # API Contracts
 
@@ -1651,7 +1651,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.3.1 SCAN-001…115; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564)
+## Camera card scan (as built: SPEC-020 0.4.0 SCAN-001…131; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1662,7 +1662,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   the unit test checks the folder name against `package.json`.
 - **Code:** `web/src/app/shared/scan/`: pure parts (`snap.ts` code parsing and snapping, `scan-decider.ts` lock rules,
   `scan-geometry.ts`, `image-ops.ts`, `scan-jobs.ts`, `scan-list.ts`, `scan-search.ts`, `scan-tuning.ts` = the SCAN-100
-  table, `scan-watch.ts` = the picture check and the read pace, v1.84), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
+  table, `scan-watch.ts` = the picture check and the read pace, v1.84, `scan-strip.ts` = what the card strip and "Not right?" show, v1.85), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
 - **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
@@ -1744,8 +1744,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
     (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1563)
     snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
-    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (not for a confident
-    exact code, which is never questioned). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
+    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (since
+    0.4.0, RJ Q25, also for a confident exact code; what opens the picker then is in "The card strip" below). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
     reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
     a loop left waiting on a frame never runs beside the next one.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { otherAbove: 12, backBelow: 6,
@@ -1760,6 +1760,24 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
   returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
   B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
+- **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-131, RJ Q24 to Q30, H-1569, v1.85):** no new storage,
+  request or read; `SCAN_TUNING.pauseMs` is 3000 (RJ Q27).
+  - `scan-strip.ts` (pure): `AddedOrder` = the printing ids added on this opening, the newest last (memory only).
+    `markAdded(order, id)`, `stripPrinting(order, list)` (the newest one still on the list, or null: the hint),
+    `renameAdded(order, from, to, listed)` (Change printing). `notRightOptions(p, evidence, index, printingsOf)` = the sheet's
+    other options (at most 9); `nearestCodes(p, index)` (other cards, distance at most 2, at most 5); `withNames(evidence, matches)`.
+  - `ScanDecider`: `halt(now)` / `resume(now)` (the one paused state: the countdown, a held decision, the evidence and a
+    running name check are dropped; the resume starts no countdown, and the held card stays held against its picture from
+    before the pause). `alsoCard(p)`: after a swap the chosen printing is the card in view too. `addedByHand(p, now)` starts
+    the 3 s again. `Lock.evidence: LockEvidence { sure, names, codes }`: what its reads saw, for "Not right?".
+    `checkName(lock, reads)` takes every read of the check: a 2-of-3 lock as before; a **confident** lock opens the picker only
+    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note).
+  - `ScanLoop.halt()`: reads in flight and a running name check count for nothing. `nameChecked(lock, asked, reads)`.
+  - `ScanPickerData.mode` `'added'` (the sheet "Not right?" opens): the first option is "Added as", one footer button None of
+    these, no search and no Skip; `full?: ReadonlySet<string>` = the printings at 99, whose options refuse. It closes with
+    `ScanPickerResult = ScanPrinting | 'remove'`, or nothing (the card is kept). `swapOne(list, from, to)` (`scan-list.ts`)
+    changes one copy, or nothing at 99. None of these and the row's Remove share one notice with Undo (`sayRemoved`).
+  - `app-count-badge`: new input `topLeft` (default false: every other host is unchanged).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -2053,3 +2071,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
   `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
   filters); `tightPad` 1 (was 0.4).
+- v1.85 (2026-12-15, H-1569): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.0 (SCAN-001…131): the card
+  strip that stays (`scan-strip.ts`), "Not right?" (`ScanPickerData.mode` `'added'`, `ScanPickerResult`, `swapOne`), the pause
+  (`ScanDecider.halt` / `resume`, `ScanLoop.halt`), the 3 s countdown, Add another restarting it, the name check of a
+  confident lock (RJ Q25), `app-count-badge`'s `topLeft`.
