@@ -32,3 +32,25 @@ Run in a separate worktree at 3468c1b7 with its own `npm ci` (functions, web), r
 
 ## Lessons used
 L-003, L-007, L-025 (hit), L-029, L-030. Not in scope: L-001 and L-019 (no spec edited), L-002, L-011, L-014, L-020, L-023, L-024, L-027, L-028, L-031.
+
+## Retry 1
+
+2026-12-14 · H-1512 retry 1 (with H-1532, H-1533; commits e37ac2e7, 3b3fc649 on `loop/board-2026-12-14-1656`, HEAD 3b3fc649) · **FAIL** · checks: `npm run test:functions` (emulators, JDK 21), `npm run test:indexes`, `npm run test:rules` (JDK 21), L-025 on [[API Contracts]], scripted grep of the whole tree (brain, web, functions, shared) for the live Darius price (`1.8`, `$1.80` with "Alt art", "Foil market 1.80"), L-001 / L-019 (no pin or Depends-on edit), L-011, L-014 (PRICE-053 example string in Brief H-1511), L-029, L-030 · failures: 1 (row H-1534)
+
+Run in this worktree at 3b3fc649; every emulator was started by `emulators:exec` and stopped with it.
+
+### Passed
+- **H-1532 (L-025):** header `version: 1.82`; the "TCGplayer prices" section is labelled v1.81 and its changelog line is "v1.81 (2026-12-14, H-1512)"; "Marks per place" is labelled v1.82 with the changelog line "v1.82 (2026-12-14, H-1521)". No other v1.81 or v1.82 in the note; v1.80 is H-1412's only. **PASS.**
+- **H-1533 (spec side):** [[TCGplayer Prices]] fixture paragraph ("made-up test data"), AC 3 (Foil market 2.35, `{ id: 652799, f: 2.35 }`), AC 11 and PRICE-053's example ("$2.35") agree; Brief H-1511's example follows. No pin or Depends-on line changed (L-001, L-019 not hit); the new changelog clause carries no RJ label (L-011). **PASS.**
+- **Fixtures and tests:** `price-fixtures.ts` Foil 2.35; `price-sync.test.ts` AC 3 title and assertion and `price-sync-firestore.test.ts` use 2.35. `npm run test:functions` 13 files, **147 passed** (cache present, so AC 6 ran); `test:indexes` 16 passed; `test:rules` 14 files, **125 passed** (incl. `prices.test.ts`).
+- **L-029:** no untracked file; no ignored source file (`git status --ignored`: only `data/cache/`, `functions/lib/`, `web/.angular/`, `web/dist/`). **L-030:** no PNG in the diff.
+
+### Failure
+1. **Live price left in the [[API Contracts]] example** (H-1534, builder). Check: no live TCGplayer price in committed test data or examples (H-1533's Expected: the builder side covers "the fixtures, tests and the API Contracts example"). Input: [[API Contracts]] line 1768, the `prices/tcgplayer` bullet. Expected: `Example: p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }`. Actual: still `{ "id": 652799, "f": 1.8 }` (the live 2026-12-14 Foil market price). The same row covers `functions/test/price-fixtures.ts` lines 1-2, which still say "Every product id, name and price here is invented": product 652799, "Darius, Trifarian (Alternate Art)" and `099a/298` are the real research 7.9 example (only the price is made up now), so the comment should say so.
+
+### Notes
+- [[TCGplayer Prices]] 0.2's changelog clause for H-1533 says "(was the live 1.80; ...)", so the live price is still written once in the spec's history. A history line, not test data; not filed.
+- The spec was edited inside 0.2 with no version bump, as every other 0.2 validation fix (H-1515 to H-1528) was; the run has not merged 0.2 to `dev` yet.
+
+### Lessons used
+L-001, L-011, L-014, L-019 (checked, not hit), L-025 (checked, held), L-029, L-030.
