@@ -666,3 +666,6 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1561 | builder | opus | FAIL | try 1 | test-fail | L-027 |
 | 2026-12-14 | H-1561 | builder | opus | FAIL | try 2 | test-fail | L-027 |
 | 2026-12-14 | H-1563 | builder | opus | FAIL | try 1 | test-fail | L-027 |
+| 2026-12-15 | H-1561 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-15 | H-1563 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1564 | builder | opus | PASS | try 1 | — | — |

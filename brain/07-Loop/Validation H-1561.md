@@ -50,3 +50,30 @@ tags: [loop, validation]
 - Nit, invisible: in `scan-decider.ts` the JSDoc of `checkName` ("Another card or no name, and the lock was not a confident exact code: the picker…") now sits above the new `nameConfirms` method; `checkName` has none. Fix with the next scan change.
 - The fake camera's rules box moved to 82 to 91.5 % of the card's height (out of the name crop) and to rgb 160; a harness change, recorded in the Session Log.
 - No phone measured (Open question 33).
+
+## Retry 2
+
+2026-12-15 · H-1561 (retry 2) + H-1563 (retry 1) + H-1564 (try 1) · PASS · commit 4a6f6ce9 (origin/dev 83428c18 merged in) · lint, build, unit (3799), 5 scan e2e files (190, AC61_ALL=1), 168 AC 61 repeats, real-print probe, L-001, L-002, L-003, L-007, L-019, L-020, L-027, L-029, L-030, L-033, V-008, V-009, V-011, V-012 · 0 failures
+
+### Checks run
+- **V-008:** `npm run lint` all files pass; `npm run build` exit 0; `ng test --watch=false` 233 files, 3799 tests passed. L-002: no `NG0` code, no unhandled error.
+- **e2e (E2E_PORT 4397, `AC61_ALL=1`, 30.2 min):** `camera-scan-heat-h1561`, `camera-scan-filters-h1564`, `camera-scan-h1229`, `camera-scan-polish-h1274`, `camera-scan-left`: **190 of 190 passed** (ACs 24, 52, 57, 58, 61, 66 to 79). The What's new dialog did not disturb them (the seed carries `lastSeenRelease`).
+- **L-027 / L-020:** `camera-scan-left -g "AC 61" --repeat-each=4`, twice: **84 of 84 and 84 of 84**. With the main batch, 189 AC 61 runs on this commit with no wrong card and no second count.
+- **L-003 / L-007 (scripted):** all 69 MUST IDs of SPEC-020 are named in a test title; ACs 24, 52, 57, 58, 61 and 66 to 79 each are too. The logged sequence (tight `OGN * 200/298` at 55 twice) is replayed in `scan-watch.spec.ts`; nothing locks.
+- **Pins and IDs:** SPEC-020 0.3.1 agrees in the spec, [[Spec Index]], [[Current State]], the brief, the UI Index and [[API Contracts]]; SPEC-020's own pins match the merged specs. No scan reference uses H-1500 to H-1504 any more (files, test titles, notes); the remaining live uses are dev's items.
+- **L-029 / L-030 / V-011 / V-012:** no untracked file; 13 PNGs rewritten by the run restored; no Firebase or AWS import in `shared/scan/`; no `RGAPI-`.
+- **Changed tests (ACs 46, 53, 62, `light` card): legitimate.** The code area of 50 real printings (Riot images from `data/cards.json`, all 6 sets, base, alt art, overnumbered, signed, special) was looked at: 50 of 50 print the code light on a darker ground. The `light` fake card is the realistic one; the dark-on-light default is not a real print. The AC 2 wait only settles the menu's close before a page load.
+
+### Probe: real printings on the fake camera (validator's own, not committed)
+- 50 real card images, shaking 1 %, real reader at its own confidence, up to 20 s each. HEAD: 46 right, 3 picker, 1 wrong variant, **0 stuck**. Dev's scan code: 46 right, 2 picker, 2 wrong variant.
+- Every word forced to confidence 45: HEAD 39 right, 7 picker, 3 wrong, 1 stuck; dev 43 right, 6 picker, 1 wrong. The stuck card is `VEN-177/166` (187 right `adapt` reads, no name): row H-1566. One wrong lock was another card: `UNL-027` read as `UNL-022` by both filters, locked by 2 of 3, and the picker opened (AC 78's "the rule, not a defect").
+- 10 alt-art cards, 10 runs each, own confidence: the base printing was added in 11 of 100 runs on HEAD and 11 of 100 on dev (the `a` missed). Not from this branch: row H-1567.
+- An earlier pass of this probe stopped each card after 1.5 s (its picker selector matched the scan screen itself); its numbers are not used.
+
+### Failures
+- None against the Accept columns. Follow-ups filed: H-1566, H-1567 (spec-writer, P2).
+
+### Notes
+- Nit, invisible: `firstHit` in `scan-loop.ts` has two JSDoc blocks, the old one above the new one. Merge them with the next scan change.
+- A confident misread still locks alone (SCAN-021); H-1565 asks RJ about it.
+- No phone measured (Open question 33).
