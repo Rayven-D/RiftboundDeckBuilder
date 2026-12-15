@@ -100,7 +100,12 @@ export const hashAssignment = (ids: readonly TagId[]): string => fnv1a(canonical
 /** SYNC-020: a folder's value without its `updatedAt` (the change time is the stamp). */
 export const hashFolder = (f: Folder): string =>
   fnv1a(canonicalJson({ n: f.name, i: f.icon, u: f.useForDecks, c: Date.parse(f.createdAt) }));
-export const hashPlacement = (c: Readonly<Record<CopyKey, number>>): string => fnv1a(canonicalJson(c));
+/**
+ * SYNC-020: a placement's value. v0.40 (H-1521): with its marks `m` when it has any; a placement with no marks hashes as
+ * before (its counts alone), so existing log entries stay valid.
+ */
+export const hashPlacement = (c: Readonly<Record<CopyKey, number>>, m?: Readonly<Record<CopyKey, unknown>> | null): string =>
+  m && Object.keys(m).length ? fnv1a(canonicalJson({ c, m })) : fnv1a(canonicalJson(c));
 
 /** SYNC-021: a wishlist entry's value without its `updatedAt` (the change time is the stamp). */
 export const hashWishlistEntry = (e: WishlistEntry): string =>

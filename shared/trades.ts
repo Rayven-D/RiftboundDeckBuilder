@@ -84,6 +84,13 @@ export interface TradeDeltas {
   placements: Record<string, Record<string, number>>;
   decks: Record<string, Record<string, Record<string, number>>>;
   wishlist: Record<string, { want: number; removed: boolean }>;
+  /**
+   * SPEC-019 0.1.22 TRADE-104 (SPEC-015 COPY-108, H-1521): per placement key, each `m[copyKey].f` / `.p` / `.fp` that
+   * changed (signed); absent when no placement mark changed.
+   */
+  placementMarks?: Record<string, Record<string, MarkCounts>>;
+  /** SPEC-019 0.1.22 TRADE-104 (H-1521): per deck, cardKey → copyKey → each `copyMarks` count that changed (signed). */
+  deckMarks?: Record<string, Record<string, Record<string, MarkCounts>>>;
 }
 
 /** The display part of a receipt (TRADE-104, TRADE-114): the user's own places only. */

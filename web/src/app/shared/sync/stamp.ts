@@ -123,7 +123,8 @@ const placementHashes = (f: StoredFolders) => {
   const out: Record<string, string> = {};
   for (const [folderId, cards] of Object.entries(f.placements)) {
     for (const [cardKey, counts] of Object.entries(cards)) {
-      if (Object.keys(counts).length) out[placementKey(folderId, cardKey)] = hashPlacement(counts);
+      // SYNC-020 v0.40 (H-1521): a change to `m` alone is a placement change.
+      if (Object.keys(counts).length) out[placementKey(folderId, cardKey)] = hashPlacement(counts, f.placementMarks?.[folderId]?.[cardKey]);
     }
   }
   return out;
@@ -222,7 +223,7 @@ export function deckChangeTime(d: UserDeck): Ms {
   return Number.isFinite(c) ? Math.max(u, c) : u;
 }
 
-const withoutCopies = (d: UserDeck) => ({ ...d, updatedAt: undefined, copies: undefined, copiesUpdatedAt: undefined });
+const withoutCopies = (d: UserDeck) => ({ ...d, updatedAt: undefined, copies: undefined, copyMarks: undefined, copiesUpdatedAt: undefined });
 
 /**
  * SYNC-018 (d) / COPY-101: a save that changes only `copies` (and `copiesUpdatedAt`) of a stored deck: every other
@@ -233,6 +234,8 @@ export function isCopiesOnlyChange(deck: UserDeck, previous: UserDeck | null): b
   if (canonicalJson(withoutCopies(deck)) !== canonicalJson(withoutCopies(previous))) return false;
   return (
     canonicalJson(deck.copies ?? {}) !== canonicalJson(previous.copies ?? {}) ||
+    // SYNC-018 (h) v0.40 (H-1521): a change to `copyMarks` alone is a copies-only change.
+    canonicalJson(deck.copyMarks ?? {}) !== canonicalJson(previous.copyMarks ?? {}) ||
     deck.copiesUpdatedAt !== previous.copiesUpdatedAt
   );
 }

@@ -1,7 +1,7 @@
 // SPEC-019 Trades (H-880): one user's stored documents → the shared plan's `TradeUserData` (TRADE-080, TRADE-084,
 // TRADE-090). Reads only, inside the caller's transaction. Times become ms; nothing is logged.
 import { Timestamp, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { type CopyMarks, copyMarks, validMarks } from '../../shared/marks';
+import { type CopyMarks, type PlaceMarks, copyMarks, copyPlaceMarks, validCountMarks, validMarks, validPlaceMarks } from '../../shared/marks';
 import type { SharingMaps } from '../../shared/sharing';
 import type { PlanCard, PlanDeck, PlanFolder, PlanPlacement, PlanWish, TradeUserData } from '../../shared/trade-plan';
 
@@ -57,7 +57,10 @@ function placement(v: unknown): PlanPlacement | null {
   if (!isObj(v)) return null;
   const t = toMs(v['t']);
   const c = copyCounts(v['c']);
-  return t === null || !c ? null : { c, t };
+  if (t === null || !c) return null;
+  // SYNC-020 v0.40 (COPY-108, H-1521): the folder's marked copies; an invalid `m` is read as none (SYNC-047 skips it).
+  const m = Object.keys(c).length && validCountMarks(v['m'], c) ? copyMarks(v['m'] as CopyMarks | undefined) : undefined;
+  return m ? { c, t, m } : { c, t };
 }
 
 function wish(v: unknown): PlanWish | null {
@@ -109,6 +112,9 @@ export function readDeck(snap: DocumentSnapshot): PlanDeck {
   const updatedAt = toMs(d['updatedAt']);
   const copiesUpdatedAt = d['copiesUpdatedAt'] === undefined || d['copiesUpdatedAt'] === null ? null : toMs(d['copiesUpdatedAt']);
   const copies = deckCopies(d['copies']);
+  // SYNC-018 (h) v0.40 (H-1521): `copyMarks` within `copies`; an invalid one makes the deck unreadable (SYNC-047).
+  const marksOk = copies !== null && validPlaceMarks(d['copyMarks'], copies);
+  const copyMarks: PlaceMarks | undefined = marksOk ? copyPlaceMarks(d['copyMarks'] as PlaceMarks | undefined) : undefined;
   const need: Record<string, number> = {};
   let listsOk = true;
   const count = (e: unknown) => {
@@ -134,6 +140,7 @@ export function readDeck(snap: DocumentSnapshot): PlanDeck {
     (!live ||
       (typeof d['name'] === 'string' &&
         copies !== null &&
+        marksOk &&
         listsOk &&
         (d['copiesUpdatedAt'] === undefined || d['copiesUpdatedAt'] === null || copiesUpdatedAt !== null)));
   return {
@@ -145,6 +152,7 @@ export function readDeck(snap: DocumentSnapshot): PlanDeck {
     updatedAt: updatedAt ?? 0,
     copiesUpdatedAt,
     copies: copies ?? {},
+    ...(copyMarks ? { copyMarks } : {}),
     need,
   };
 }

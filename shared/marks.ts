@@ -181,3 +181,82 @@ export function copyMarks(marks: CopyMarks | undefined): CopyMarks | undefined {
   for (const [ck, m] of Object.entries(c)) out[ck] = { ...m };
   return out;
 }
+
+// ---- SPEC-015 0.10 COPY-108 / SPEC-010 0.40 SYNC-018 (h), SYNC-020 (H-1521): marks per place. ----
+// RJ 2026-12-14, chat: "B. Track where the foils are". The shapes and orders are *default, proposed* (COPY-108 (a)).
+// A folder placement records `m` (copy key → MarkCounts) beside its `c`; a deck records `copyMarks` (cardKey → copy key
+// → MarkCounts) beside its `copies`; Card Inbox's marks are the remainder (never stored).
+
+/** A copy's mark kind in a place: unmarked (`n`), foil only, promo only, foil and promo (COPY-108 (a)). */
+export type PlaceMark = 'n' | MarkKind;
+/** COPY-108 (d): the take order within a place and copy key (unmarked first); a release goes the other way. */
+export const PLACE_MARK_ORDER: readonly PlaceMark[] = ['n', 'f', 'p', 'fp'];
+/** cardKey → copy key → the place's marked copies (`StoredFolders.placementMarks[folderId]`, `UserDeck.copyMarks`). */
+export type PlaceMarks = Record<string, CopyMarks>;
+
+/** The count of kind `x` among `count` copies with marks `m` (`n` = the unmarked rest, never below 0). */
+export function kindCount(count: number, m: MarkCounts | undefined, x: PlaceMark): number {
+  if (x === 'n') return Math.max(0, count - markedCount(m));
+  return Math.max(0, m?.[x] ?? 0);
+}
+
+/**
+ * Marks kept within the copies a place holds: `counts` maps copy key → count. A key with no copy loses its entry; where
+ * f + p + fp is above the count, `f`, then `p`, then `fp` are lowered (as `clampMarks`).
+ */
+export function clampToCounts(marks: CopyMarks | undefined, counts: Readonly<Record<string, number>>): CopyMarks | undefined {
+  return clampMarks(marks, new Map(Object.entries(counts)));
+}
+
+/** `clampToCounts` for every card of a place; undefined when no marked copy is left (SYNC-018 (h): never `{}`). */
+export function clampPlaceMarks(
+  marks: PlaceMarks | undefined,
+  counts: Readonly<Record<string, Readonly<Record<string, number>>>>,
+): PlaceMarks | undefined {
+  const out: PlaceMarks = {};
+  for (const [k, m] of Object.entries(marks ?? {})) {
+    const c = clampToCounts(m, counts[k] ?? {});
+    if (c) out[k] = c;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * SYNC-020 v0.40 / SYNC-047: a placement's `m` is valid for its counts `c`: undefined, or a non-empty map whose every key
+ * is a key of `c`, each entry non-empty with only `f`, `p`, `fp` of integers 1…`max`, and f + p + fp ≤ `c[key]`.
+ */
+export function validCountMarks(m: unknown, c: Readonly<Record<string, number>>, max = 9999): boolean {
+  if (m === undefined) return true;
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false;
+  const entries = Object.entries(m as Record<string, unknown>);
+  if (!entries.length) return false;
+  for (const [ck, raw] of entries) {
+    if (!Object.prototype.hasOwnProperty.call(c, ck)) return false;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return false;
+    const e = raw as Record<string, unknown>;
+    const keys = Object.keys(e);
+    if (!keys.length || keys.some((k) => !(MARK_KINDS as readonly string[]).includes(k))) return false;
+    if (!keys.every((k) => typeof e[k] === 'number' && Number.isInteger(e[k]) && (e[k] as number) >= 1 && (e[k] as number) <= max)) return false;
+    if (markedCount(e as MarkCounts) > (c[ck] ?? 0)) return false;
+  }
+  return true;
+}
+
+/** SYNC-018 (h): a deck's `copyMarks` is valid for its `copies`: undefined, or a non-empty map of valid per-card marks. */
+export function validPlaceMarks(m: unknown, copies: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined, max = 9999): boolean {
+  if (m === undefined) return true;
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false;
+  const entries = Object.entries(m as Record<string, unknown>);
+  if (!entries.length) return false;
+  return entries.every(([k, v]) => !!copies && Object.prototype.hasOwnProperty.call(copies, k) && validCountMarks(v, copies[k], max));
+}
+
+/** A deep copy of place marks with zeros and empty entries left out; undefined when none is left. */
+export function copyPlaceMarks(marks: PlaceMarks | undefined | null): PlaceMarks | undefined {
+  const out: PlaceMarks = {};
+  for (const [k, m] of Object.entries(marks ?? {})) {
+    const c = copyMarks(m);
+    if (c) out[k] = c;
+  }
+  return Object.keys(out).length ? out : undefined;
+}

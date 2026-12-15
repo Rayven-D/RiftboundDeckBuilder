@@ -5,6 +5,7 @@
 export * from './types';
 export {
   NONE,
+  RELEASE_MARK_ORDER,
   addedCardKeys,
   applyMoves,
   autoFill,
@@ -27,5 +28,6 @@ export type { AppliedMoves, CopiesState } from './copies';
 export { choiceComplete, planRemoval, removalMoves, repairPlacements, repairStored, suggestedChoice } from './removal';
 export type { RemovalChoice } from './removal';
 export { migrateToCopies } from './migrate';
+export { placeMarks, placeMarksStored } from './place-marks';
 export type { MigrationInput, MigrationResult } from './migrate';
 export { autoFillNotice, copiesWord, fillSources, placesPhrase } from './notices';

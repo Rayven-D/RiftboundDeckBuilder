@@ -1,3 +1,14 @@
+import {
+  MARK_KINDS,
+  PLACE_MARK_ORDER,
+  type MarkCounts,
+  type MarkKind,
+  type PlaceMark,
+  type PlaceMarks,
+  clampPlaceMarks,
+  clampToCounts,
+  kindCount,
+} from '@shared/marks';
 import type {
   CardKey,
   CopyCounts,
@@ -150,10 +161,57 @@ function add(c: CardCounts, k: CardKey, ck: CopyKey, n: number): void {
 }
 const sum = (m: Counts | undefined): number => [...(m?.values() ?? [])].reduce((s, n) => s + n, 0);
 
-/** The working state every function reads: the collection, the folder placements and every deck's copies. */
+// ---- COPY-108 (H-1521): marks per place. A place's marks map: cardKey → copy key → MarkCounts (within its counts).
+type MarkMap = Map<CardKey, Map<CopyKey, MarkCounts>>;
+
+function toMarkMap(marks: PlaceMarks | undefined, counts: CardCounts | undefined): MarkMap {
+  const out: MarkMap = new Map();
+  for (const [k, byKey] of Object.entries(marks ?? {})) {
+    const have = Object.fromEntries(counts?.get(k) ?? []);
+    const clean = clampToCounts(byKey, have);
+    if (clean) out.set(k, new Map(Object.entries(clean).map(([ck, m]) => [ck, { ...m }])));
+  }
+  return out;
+}
+
+function fromMarkMap(marks: MarkMap | undefined, counts: CardCounts | undefined): PlaceMarks | undefined {
+  const raw: PlaceMarks = {};
+  for (const [k, m] of marks ?? []) raw[k] = Object.fromEntries(m);
+  const c: Record<CardKey, Record<CopyKey, number>> = {};
+  for (const [k, m] of counts ?? []) c[k] = Object.fromEntries(m);
+  return clampPlaceMarks(raw, c);
+}
+
+/** Adds n (signed) copies of kind x to a place's marks for (k, ck), then keeps them within `count`. */
+function addMarkTo(marks: MarkMap, k: CardKey, ck: CopyKey, x: PlaceMark, n: number, count: number): void {
+  let byKey = marks.get(k);
+  const cur: MarkCounts = { ...(byKey?.get(ck) ?? {}) };
+  if (x !== 'n') cur[x] = Math.max(0, (cur[x] ?? 0) + n);
+  const clean = clampToCounts({ [ck]: cur }, { [ck]: count })?.[ck];
+  if (clean) {
+    if (!byKey) marks.set(k, (byKey = new Map()));
+    byKey.set(ck, clean);
+  } else if (byKey) {
+    byKey.delete(ck);
+    if (!byKey.size) marks.delete(k);
+  }
+}
+
+/** COPY-108 (d): the release order, the take order reversed (fp, p, f, unmarked). */
+export const RELEASE_MARK_ORDER: readonly PlaceMark[] = [...PLACE_MARK_ORDER].reverse();
+
+/**
+ * The working state every function reads: the collection, the folder placements and every deck's copies, and (COPY-108,
+ * H-1521) each folder's and deck's marked copies. Card Inbox's counts and marks are the remainder.
+ */
 class Ledger {
   readonly folders: Map<FolderId, CardCounts>;
   readonly decks: Map<string, CardCounts>;
+  readonly folderMarks: Map<FolderId, MarkMap>;
+  readonly deckMarks: Map<string, MarkMap>;
+  /** The folders and decks a move changed (for `applyMoves`). */
+  readonly touchedFolders = new Set<FolderId>();
+  readonly touchedDecks = new Set<string>();
   private readonly ownedMemo = new Map<CardKey, Counts>();
 
   constructor(
@@ -163,14 +221,25 @@ class Ledger {
   ) {
     // A placement of a folder that no longer exists is ignored (its copies are in Card Inbox).
     this.folders = new Map(folders.folders.map((f) => [f.id, toCardCounts(folders.placements[f.id])]));
+    this.folderMarks = new Map(folders.folders.map((f) => [f.id, toMarkMap(folders.placementMarks?.[f.id], this.folders.get(f.id))]));
     this.decks = new Map();
-    for (const d of decks) if (!this.decks.has(d.id)) this.decks.set(d.id, toCardCounts(d.copies));
+    this.deckMarks = new Map();
+    for (const d of decks) {
+      if (this.decks.has(d.id)) continue;
+      const counts = toCardCounts(d.copies);
+      this.decks.set(d.id, counts);
+      this.deckMarks.set(d.id, toMarkMap(d.copyMarks, counts));
+    }
   }
 
   owned(k: CardKey): Counts {
     let m = this.ownedMemo.get(k);
     if (!m) this.ownedMemo.set(k, (m = ownedCopies(this.collection, k)));
     return m;
+  }
+
+  has(place: PlaceRef): boolean {
+    return place.kind === 'none' || (place.kind === 'folder' ? this.folders.has(place.folderId) : this.decks.has(place.deckId));
   }
 
   placed(place: PlaceRef, k: CardKey, ck: CopyKey): number {
@@ -191,6 +260,31 @@ class Ledger {
     return Math.max(0, this.inNoneRaw(k, ck));
   }
 
+  /** COPY-108 (a): Card Inbox's count of marked kind x, `marks[c].x` − every folder's and deck's (may be below 0). */
+  inboxMarkRaw(k: CardKey, ck: CopyKey, x: MarkKind): number {
+    let n = this.collection.cards[k]?.marks?.[ck]?.[x] ?? 0;
+    for (const f of this.folderMarks.values()) n -= f.get(k)?.get(ck)?.[x] ?? 0;
+    for (const d of this.deckMarks.values()) n -= d.get(k)?.get(ck)?.[x] ?? 0;
+    return n;
+  }
+
+  /** The marked copies of (k, ck) in a place (Card Inbox: the remainder, floored at 0 and kept within its count). */
+  marksAt(place: PlaceRef, k: CardKey, ck: CopyKey): MarkCounts {
+    if (place.kind === 'folder') return { ...(this.folderMarks.get(place.folderId)?.get(k)?.get(ck) ?? {}) };
+    if (place.kind === 'deck') return { ...(this.deckMarks.get(place.deckId)?.get(k)?.get(ck) ?? {}) };
+    const raw: MarkCounts = {};
+    for (const x of MARK_KINDS) {
+      const n = this.inboxMarkRaw(k, ck, x);
+      if (n > 0) raw[x] = n;
+    }
+    return clampToCounts({ [ck]: raw }, { [ck]: this.inNone(k, ck) })?.[ck] ?? {};
+  }
+
+  /** The copies of kind x of (k, ck) in a place (COPY-108 (a)). */
+  kindAt(place: PlaceRef, k: CardKey, ck: CopyKey, x: PlaceMark): number {
+    return kindCount(this.placed(place, k, ck), this.marksAt(place, k, ck), x);
+  }
+
   /** Every copy key of k that is owned or placed anywhere. */
   copyKeys(k: CardKey): Set<CopyKey> {
     const s = new Set<CopyKey>(this.owned(k).keys());
@@ -199,20 +293,100 @@ class Ledger {
     return s;
   }
 
-  move(m: CopyMove): void {
-    this.shift(m.from, m.cardKey, m.copyKey, -m.count);
-    this.shift(m.to, m.cardKey, m.copyKey, m.count);
+  /**
+   * Applies a move and returns it split by mark kind (COPY-108 (c)): a move with `mark` moves that kind; one without
+   * takes the From place's copies unmarked first, then f, p, fp (what the place doesn't hold counts as unmarked).
+   */
+  move(m: CopyMove): CopyMove[] {
+    const out: CopyMove[] = [];
+    if (m.count < 1) return out;
+    if (m.mark) out.push({ ...m });
+    else {
+      let left = m.count;
+      for (const x of PLACE_MARK_ORDER) {
+        if (left < 1) break;
+        const n = Math.min(left, this.kindAt(m.from, m.cardKey, m.copyKey, x));
+        if (n < 1) continue;
+        out.push({ ...m, mark: x, count: n });
+        left -= n;
+      }
+      if (left > 0) {
+        const n = out.find((o) => o.mark === 'n');
+        if (n) n.count += left;
+        else out.unshift({ ...m, mark: 'n', count: left });
+      }
+    }
+    for (const r of out) {
+      this.shift(r.from, r.cardKey, r.copyKey, r.mark!, -r.count);
+      this.shift(r.to, r.cardKey, r.copyKey, r.mark!, r.count);
+    }
+    return out;
   }
 
-  private shift(place: PlaceRef, k: CardKey, ck: CopyKey, n: number): void {
+  /** COPY-109: relabels n copies of kind `from` in a folder or deck as kind `to`; no count changes. */
+  relabel(place: PlaceRef, k: CardKey, ck: CopyKey, from: PlaceMark, to: PlaceMark, n: number): void {
+    const marks = place.kind === 'folder' ? this.folderMarks.get(place.folderId) : place.kind === 'deck' ? this.deckMarks.get(place.deckId) : undefined;
+    if (!marks || n < 1) return;
+    const count = this.placed(place, k, ck);
+    addMarkTo(marks, k, ck, from, -n, count);
+    addMarkTo(marks, k, ck, to, n, count);
+    this.touch(place);
+  }
+
+  private touch(place: PlaceRef): void {
+    if (place.kind === 'folder') this.touchedFolders.add(place.folderId);
+    else if (place.kind === 'deck') this.touchedDecks.add(place.deckId);
+  }
+
+  private shift(place: PlaceRef, k: CardKey, ck: CopyKey, x: PlaceMark, n: number): void {
+    let counts: CardCounts | undefined;
+    let marks: MarkMap | undefined;
     if (place.kind === 'folder') {
-      const f = this.folders.get(place.folderId);
-      if (f) add(f, k, ck, n);
+      counts = this.folders.get(place.folderId);
+      marks = this.folderMarks.get(place.folderId);
     } else if (place.kind === 'deck') {
-      let d = this.decks.get(place.deckId);
-      if (!d) this.decks.set(place.deckId, (d = new Map()));
-      add(d, k, ck, n);
+      counts = this.decks.get(place.deckId);
+      marks = this.deckMarks.get(place.deckId);
     }
+    if (!counts || !marks) return;
+    add(counts, k, ck, n);
+    addMarkTo(marks, k, ck, x, n, get(counts, k, ck));
+    this.touch(place);
+  }
+
+  /** The stored folders with every touched folder's placements and marks written back (null = none touched). */
+  foldersRecord(base: StoredFolders, now: IsoDateTime): StoredFolders | null {
+    if (!this.touchedFolders.size) return null;
+    const placements = { ...base.placements };
+    const placementMarks = { ...(base.placementMarks ?? {}) };
+    for (const id of this.touchedFolders) {
+      const counts = this.folders.get(id)!;
+      const c = fromCardCounts(counts);
+      if (Object.keys(c).length) placements[id] = c;
+      else delete placements[id];
+      const m = fromMarkMap(this.folderMarks.get(id), counts);
+      if (m) placementMarks[id] = m;
+      else delete placementMarks[id];
+    }
+    const { placementMarks: _drop, ...rest } = base;
+    void _drop;
+    return { ...rest, updatedAt: now, placements, ...(Object.keys(placementMarks).length ? { placementMarks } : {}) };
+  }
+
+  /** Every touched deck with its `copies` and `copyMarks` written back and `copiesUpdatedAt = now` (COPY-101). */
+  deckRecords(base: readonly UserDeck[], now: IsoDateTime): UserDeck[] {
+    const out: UserDeck[] = [];
+    for (const d of base) {
+      if (!this.touchedDecks.has(d.id)) continue;
+      const counts = this.decks.get(d.id)!;
+      const c = fromCardCounts(counts);
+      const m = fromMarkMap(this.deckMarks.get(d.id), counts);
+      const { copies: _c, copyMarks: _m, ...rest } = d;
+      void _c;
+      void _m;
+      out.push({ ...rest, ...(Object.keys(c).length ? { copies: c } : {}), ...(m ? { copyMarks: m } : {}), copiesUpdatedAt: now });
+    }
+    return out;
   }
 }
 
@@ -264,7 +438,8 @@ export function computePlaces(input: PlacesInput): PlacesView {
     let notForDecks = 0;
     const row = (place: PlaceRef, ck: CopyKey, count: number) => {
       const ids = excludedBy(k, ck);
-      rows.push({ place, copyKey: ck, count, excluded: ids.length > 0, excludedByTagIds: ids });
+      const marks = L.marksAt(place, k, ck); // COPY-108 (a), H-1521
+      rows.push({ place, copyKey: ck, count, ...(Object.keys(marks).length ? { marks } : {}), excluded: ids.length > 0, excludedByTagIds: ids });
       return ids.length > 0;
     };
     let noneTotal = 0;
@@ -379,11 +554,19 @@ function dedupe(decks: readonly UserDeck[]): UserDeck[] {
 // autoFill (COPY-030…039)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Adds a move to the list, merging it into an earlier one with the same card, copy key, source and destination. */
+/**
+ * Adds a move to the list, merging it into an earlier one with the same card, copy key, mark kind (COPY-108), source
+ * and destination.
+ */
 function push(moves: CopyMove[], m: CopyMove): void {
   if (m.count < 1) return;
   const same = moves.find(
-    (x) => x.cardKey === m.cardKey && x.copyKey === m.copyKey && samePlace(x.from, m.from) && samePlace(x.to, m.to),
+    (x) =>
+      x.cardKey === m.cardKey &&
+      x.copyKey === m.copyKey &&
+      x.mark === m.mark &&
+      samePlace(x.from, m.from) &&
+      samePlace(x.to, m.to),
   );
   if (same) same.count += m.count;
   else moves.push({ ...m });
@@ -418,9 +601,12 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
     for (const ck of order) {
       const n = m.get(ck) ?? 0;
       if (isExcl(k, ck)) {
-        const mv = { cardKey: k, copyKey: ck, count: n, from: me, to: NONE };
-        L.move(mv);
-        push(result.moves, mv);
+        // COPY-108 (d): released with their kinds, marked first.
+        for (const x of RELEASE_MARK_ORDER) {
+          const c = L.kindAt(me, k, ck, x);
+          if (c < 1) continue;
+          for (const mv of L.move({ cardKey: k, copyKey: ck, mark: x, count: c, from: me, to: NONE })) push(result.moves, mv);
+        }
         result.released += n;
       } else h += n;
     }
@@ -428,13 +614,15 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
     for (const ck of [...order].reverse()) {
       if (extra <= 0) break;
       if (isExcl(k, ck)) continue;
-      const n = Math.min(extra, L.placed(me, k, ck));
-      if (n < 1) continue;
-      const mv = { cardKey: k, copyKey: ck, count: n, from: me, to: NONE };
-      L.move(mv);
-      push(result.moves, mv);
-      result.released += n;
-      extra -= n;
+      // COPY-108 (d): a release gives back fp, p, f, then unmarked copies.
+      for (const x of RELEASE_MARK_ORDER) {
+        if (extra <= 0) break;
+        const n = Math.min(extra, L.kindAt(me, k, ck, x));
+        if (n < 1) continue;
+        for (const mv of L.move({ cardKey: k, copyKey: ck, mark: x, count: n, from: me, to: NONE })) push(result.moves, mv);
+        result.released += n;
+        extra -= n;
+      }
     }
   }
 
@@ -473,14 +661,15 @@ function takeStep(
     const keys = takeOrder(input.catalog, k, L.copyKeys(k)).filter((ck) => !isExcl(k, ck));
     for (const from of places) {
       for (const ck of keys) {
-        if (missing <= 0) break;
-        const n = Math.min(missing, L.placed(from, k, ck));
-        if (n < 1) continue;
-        const mv = { cardKey: k, copyKey: ck, count: n, from, to: me };
-        L.move(mv);
-        push(result.moves, mv);
-        result.taken += n;
-        missing -= n;
+        // COPY-108 (d): within a place and copy key, unmarked copies first, then f, p, fp.
+        for (const x of PLACE_MARK_ORDER) {
+          if (missing <= 0) break;
+          const n = Math.min(missing, L.kindAt(from, k, ck, x));
+          if (n < 1) continue;
+          for (const mv of L.move({ cardKey: k, copyKey: ck, mark: x, count: n, from, to: me })) push(result.moves, mv);
+          result.taken += n;
+          missing -= n;
+        }
       }
     }
     if (missing > 0) result.shortBy[k] = missing;
@@ -547,6 +736,11 @@ export const importFillMoves = (plan: ImportFillPlan): CopyMove[] => plan.decks.
 export interface CopiesState {
   folders: StoredFolders;
   decks: readonly UserDeck[];
+  /**
+   * COPY-108 (H-1521): the collection, to know Card Inbox's marked copies (the remainder) when a move from Card Inbox
+   * names no mark kind. Without it such a move takes unmarked copies.
+   */
+  collection?: StoredCollection;
 }
 
 export interface AppliedMoves {
@@ -554,59 +748,30 @@ export interface AppliedMoves {
   folders: StoredFolders | null;
   /** Every deck whose copies changed, with `copiesUpdatedAt = now` (COPY-101; `updatedAt` unchanged). */
   decks: UserDeck[];
+  /** The moves as applied, each with its mark kind (COPY-108 (c)); what an Undo reverses. */
+  moves: CopyMove[];
 }
 
+const EMPTY_COLLECTION: StoredCollection = { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} };
+
 /**
- * Applies moves to the stored places (COPY-020, COPY-105): a folder's placements, a deck's `copies`. A move to or from
- * Card Inbox changes only the other side. A move from a place that doesn't hold the copies is applied up to what it
- * holds. Returns only the records that changed.
+ * Applies moves to the stored places (COPY-020, COPY-105): a folder's placements and marks, a deck's `copies` and
+ * `copyMarks` (COPY-108). A move to or from Card Inbox changes only the other side. A move from a place that doesn't hold
+ * the copies (of its mark kind, when it names one) is applied up to what it holds. Returns only the records that changed.
  */
 export function applyMoves(state: CopiesState, moves: readonly CopyMove[], now: IsoDateTime): AppliedMoves {
-  const folderMaps = new Map(state.folders.folders.map((f) => [f.id, toCardCounts(state.folders.placements[f.id])]));
-  const deckMaps = new Map(state.decks.map((d) => [d.id, toCardCounts(d.copies)]));
-  const touchedFolders = new Set<FolderId>();
-  const touchedDecks = new Set<string>();
-  const counts = (p: PlaceRef): CardCounts | undefined =>
-    p.kind === 'folder' ? folderMaps.get(p.folderId) : p.kind === 'deck' ? deckMaps.get(p.deckId) : undefined;
-  const touch = (p: PlaceRef) => {
-    if (p.kind === 'folder') touchedFolders.add(p.folderId);
-    else if (p.kind === 'deck') touchedDecks.add(p.deckId);
-  };
+  const L = new Ledger(state.collection ?? EMPTY_COLLECTION, state.folders, state.decks);
+  const applied: CopyMove[] = [];
   for (const m of moves) {
+    if (!L.has(m.from)) continue;
     let n = m.count;
-    const src = counts(m.from);
     if (m.from.kind !== 'none') {
-      if (!src) continue;
-      n = Math.min(n, get(src, m.cardKey, m.copyKey));
+      n = Math.min(n, m.mark ? L.kindAt(m.from, m.cardKey, m.copyKey, m.mark) : L.placed(m.from, m.cardKey, m.copyKey));
       if (n < 1) continue;
-      add(src, m.cardKey, m.copyKey, -n);
-      touch(m.from);
     }
-    const dst = counts(m.to);
-    if (m.to.kind !== 'none' && dst) {
-      add(dst, m.cardKey, m.copyKey, n);
-      touch(m.to);
-    }
+    for (const r of L.move({ ...m, count: n })) push(applied, r);
   }
-  let folders: StoredFolders | null = null;
-  if (touchedFolders.size) {
-    const placements = { ...state.folders.placements };
-    for (const id of touchedFolders) {
-      const c = fromCardCounts(folderMaps.get(id)!);
-      if (Object.keys(c).length) placements[id] = c;
-      else delete placements[id];
-    }
-    folders = { ...state.folders, updatedAt: now, placements };
-  }
-  const decks: UserDeck[] = [];
-  for (const d of state.decks) {
-    if (!touchedDecks.has(d.id)) continue;
-    const c = fromCardCounts(deckMaps.get(d.id)!);
-    const { copies: _drop, ...rest } = d;
-    void _drop;
-    decks.push(Object.keys(c).length ? { ...rest, copies: c, copiesUpdatedAt: now } : { ...rest, copiesUpdatedAt: now });
-  }
-  return { folders, decks };
+  return { folders: L.foldersRecord(state.folders, now), decks: L.deckRecords(dedupe(state.decks), now), moves: applied };
 }
 
 /** The moves that undo `moves` (destination back to source), in reverse order. */
@@ -638,13 +803,12 @@ export function planUndo(input: PlacesInput, moves: readonly CopyMove[]): { move
       partial = true;
       continue;
     }
-    const there = m.from.kind === 'none' ? L.inNone(m.cardKey, m.copyKey) : L.placed(m.from, m.cardKey, m.copyKey);
+    // COPY-108 (c), (d): a copy goes back with its mark kind.
+    const there = m.mark ? L.kindAt(m.from, m.cardKey, m.copyKey, m.mark) : L.placed(m.from, m.cardKey, m.copyKey);
     const n = Math.min(m.count, there);
     if (n < m.count) partial = true;
     if (n < 1 || samePlace(m.from, to)) continue;
-    const mv = { cardKey: m.cardKey, copyKey: m.copyKey, count: n, from: m.from, to };
-    L.move(mv);
-    push(out, mv);
+    for (const mv of L.move({ ...m, count: n, to })) push(out, mv);
   }
   return { moves: out, partial };
 }

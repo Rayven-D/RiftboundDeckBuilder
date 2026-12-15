@@ -365,6 +365,9 @@ describe('Deck detail view (SPEC-005 section L, H-254)', () => {
       expect(copy).toMatchObject({ id: 'new-id', name: 'Kennen Tempo (copy)', notes: 'Budget list', duplicatedFrom: deck.id, createdAt: '2026-11-25T12:00:00.000Z' });
       expect(copy.main).toEqual(d.main);
       expect(copy.main).not.toBe(d.main);
+      // COPY-038 / COPY-108 (H-1521): the copy holds none of the original's copies or marks.
+      const held = duplicateDeck({ ...d, copies: { kennen: { u: 1 } }, copyMarks: { kennen: { u: { f: 1 } } }, copiesUpdatedAt: 't' }, 'h', 't');
+      expect([held.copies, held.copyMarks, held.copiesUpdatedAt]).toEqual([undefined, undefined, undefined]);
       const long = duplicateDeck({ ...d, name: 'x'.repeat(80) }, 'n', 't');
       expect(long.name).toHaveLength(80);
       expect(long.name.endsWith(' (copy)')).toBe(true);

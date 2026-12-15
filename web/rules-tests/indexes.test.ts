@@ -24,8 +24,8 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
   it('SYNC-115 0.36.3 (H-1282) exempts every deck field (UserDeck fields plus updatedAt, createdAt, schemaVersion) except syncedAt, and keeps one ascending index on deletedAt', () => {
     const userDeckFields = [
       'name', 'format', 'source', 'sourceFormat', 'notes', 'catalogVersion', 'duplicatedFrom', 'importRemovedLines',
-      'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt', 'legend', 'champion', 'main', 'sideboard',
-      'runes', 'battlefields',
+      'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copyMarks', 'copiesUpdatedAt', 'legend', 'champion', 'main',
+      'sideboard', 'runes', 'battlefields',
     ];
     expect([...exempt('decks')].sort()).toEqual([...userDeckFields, 'updatedAt', 'createdAt', 'schemaVersion'].sort());
     // decks.deletedAt keeps exactly one ascending collection index (hotfix c6fd9c7).
@@ -42,6 +42,13 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
   it('SYNC-115 v0.22 (H-721) exempts the folders maps, copiesMigratedAt, and the deck copies and copiesUpdatedAt', () => {
     for (const f of ['folders', 'placements', 'copiesMigratedAt']) expect(exempt('state').has(f)).toBe(true);
     for (const f of ['copies', 'copiesUpdatedAt', 'cardsEditedAt', 'forkedFrom', 'history']) expect(exempt('decks').has(f)).toBe(true);
+  });
+
+  it('SYNC-115 / SYNC-018 (h) v0.40 (H-1521) exempts the deck copyMarks like copies', () => {
+    expect(exempt('decks').has('copyMarks')).toBe(true);
+    const o = file.fieldOverrides.filter((x) => x.collectionGroup === 'decks' && x.fieldPath === 'copyMarks');
+    expect(o).toHaveLength(1);
+    expect(o[0].indexes).toEqual([]);
   });
 
   it('SYNC-115 v0.23 (H-727) exempts the wishlist entries map', () => {

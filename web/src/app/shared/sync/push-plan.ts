@@ -6,6 +6,7 @@ import { deckChangeTime } from './stamp';
 import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, parseSharingLogKey, removePending } from './sync-log';
 import type { SharingKind } from './sync-log';
 import { SHARING_CAPS } from '@shared/sharing';
+import { copyMarks } from '@shared/marks';
 import type { HiddenEntry } from '@shared/sharing';
 import { cardToCloud, parsePlacementKey } from './sync-types';
 import type {
@@ -497,7 +498,10 @@ function placementValue(rec: StoredFolders | null, key: string, e: ItemStamp): C
   if (e.deleted) return { c: {}, t: e.t };
   const { folderId, cardKey } = parsePlacementKey(key);
   const c = rec?.placements[folderId]?.[cardKey];
-  return c && Object.keys(c).length ? { c: { ...c }, t: e.t } : undefined;
+  if (!c || !Object.keys(c).length) return undefined;
+  // SYNC-020 v0.40 (H-1521): the folder's marked copies ride on the placement; never `{}`.
+  const m = copyMarks(rec?.placementMarks?.[folderId]?.[cardKey]);
+  return m ? { c: { ...c }, t: e.t, m } : { c: { ...c }, t: e.t };
 }
 
 function wishlistValue(rec: StoredWishlist | null, id: string, e: ItemStamp): CloudWishlistEntry | undefined {

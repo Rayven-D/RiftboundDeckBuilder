@@ -471,6 +471,19 @@ describe('SYNC-112 field validation', () => {
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), copies }));
   });
 
+  it('SYNC-018 (h) / SYNC-112 v0.40 AC 130 (H-1521) a deck with copyMarks (a map beside copies) is allowed; other shapes are denied', async () => {
+    const a = db('uA');
+    const copies = { 'ion arc': { 'OGN-012/298': 2 } };
+    const copyMarks = { 'ion arc': { 'OGN-012/298': { f: 1 } } };
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks, copiesUpdatedAt: T })));
+    // Not a map, empty (SYNC-018 (h): an empty copyMarks is left out), or without copies.
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks: [] })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks: {} })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copyMarks })));
+    // A tombstone carries no copyMarks (SYNC-018).
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), copyMarks }));
+  });
+
   it('SYNC-014 / SYNC-034 a FieldPath update with deleteField() is allowed', async () => {
     const a = db('uA');
     await assertSucceeds(

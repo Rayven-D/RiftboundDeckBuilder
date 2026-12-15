@@ -2,7 +2,7 @@
 // Example data of the spec's ACs: Ari (a) and Bea (b) are friends with usernames. Ari owns 5 Ion Arc OGN-012: 1 in
 // Card Inbox, 1 in Main binder (used for decks), 1 in Trade binder (not used for decks), 1 in Jinx Aggro (unlocked,
 // needs 2) and 1 in Kennen Tempo (locked). Bea owns 2 Lightning Rush OGN-030 in Card Inbox and wants 2 Ion Arc (Any).
-import { FieldPath, Timestamp, type DocumentData } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
@@ -457,6 +457,76 @@ describe('SPEC-019 0.1.15 AC 27: a traded copy keeps its marks (TRADE-091, TRADE
     expect((await receipt(b.uid)).m).toEqual({ [P]: { f: 1 } });
     // An unmarked card still carries no m (Ion Arc and Lightning Rush unchanged in shape).
     expect((await state(a.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
+  });
+});
+
+describe('SPEC-019 0.1.22 AC 28: marks per place in a trade (TRADE-090, TRADE-091, TRADE-092, TRADE-104; SPEC-015 COPY-108; H-1521)', () => {
+  const receiptOf = async (uid: string, id: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).data()!;
+
+  it('AC 28 / TRADE-091: Card Inbox first (its foil copy), then Trade binder unmarked first; the binder keeps 1 with m f 1; marks travel; receipts carry the card m and placement deltas', async () => {
+    const { a, b } = await example();
+    // Ion Arc OGN-012 ×3, 2 foil: Card Inbox 1 foil; Trade binder (not used for decks) 1 unmarked + 1 foil.
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 3, t: T0, p: { 'OGN-012': 3 }, m: { 'OGN-012': { f: 2 } } });
+    await state(a.uid, 'folders').update(
+      new FieldPath('placements', `f_mainbd|${ION}`),
+      FieldValue.delete(),
+      new FieldPath('placements', `f_trade1|${ION}`),
+      { c: { 'OGN-012': 2 }, t: T0, m: { 'OGN-012': { f: 1 } } },
+    );
+    await deckRef(a.uid, JINX).delete();
+    await deckRef(a.uid, KENNEN).delete();
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', 2)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, id, 1)).status).toBe(200);
+
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { 'OGN-012': 1 }, m: { 'OGN-012': { f: 1 } } });
+    const placement = (await state(a.uid, 'folders').get()).get('placements')[`f_trade1|${ION}`];
+    expect({ c: placement.c, m: placement.m }).toEqual({ c: { 'OGN-012': 1 }, m: { 'OGN-012': { f: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 2, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 1 } } });
+    // TRADE-092: Bea's copies land in Card Inbox; no placement is written.
+    expect((await state(b.uid, 'folders').get()).get('placements')).toEqual({});
+
+    const ra = await receiptOf(a.uid, id);
+    expect(ra['taken']).toEqual([
+      { place: { kind: 'none' }, cardKey: ION, copyKey: 'OGN-012', count: 1 },
+      { place: { kind: 'folder', folderId: 'f_trade1' }, cardKey: ION, copyKey: 'OGN-012', count: 1 },
+    ]);
+    expect(ra['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: -1 } });
+    expect(ra['deltas'].placements).toEqual({ [`f_trade1|${ION}`]: { 'OGN-012': -1 } });
+    expect(ra['deltas'].placementMarks).toBeUndefined(); // the binder's marks did not change
+    expect((await receiptOf(b.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: 1 } });
+  });
+
+  it('AC 28 / TRADE-090 / TRADE-095: a deck that loses copies writes copies and copyMarks together; copyMarks is deleted when no marked copy is left', async () => {
+    const { a, b } = await example();
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 2, t: T0, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 1 } } });
+    await state(a.uid, 'folders').update(new FieldPath('placements', `f_mainbd|${ION}`), FieldValue.delete(), new FieldPath('placements', `f_trade1|${ION}`), FieldValue.delete());
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({ ...deckDoc('Jinx Aggro', 2, 2), copyMarks: { [ION]: { 'OGN-012': { f: 1 } } } });
+
+    // First trade: Jinx Aggro gives its unmarked copy first; its foil copy stays marked.
+    const one = tid();
+    expect((await propose(a, { tradeId: one, friendUid: b.uid, sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, one, 1)).status).toBe(200);
+    let jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1 } });
+    expect(jinx['copyMarks']).toEqual({ [ION]: { 'OGN-012': { f: 1 } } });
+    expect(jinx['notes']).toBe('keep me');
+    expect((await receiptOf(a.uid, one))['deltas'].deckMarks).toBeUndefined();
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined(); // an unmarked copy arrives unmarked
+
+    // Second trade: the foil copy leaves; copyMarks is a field delete.
+    const two = tid();
+    expect((await propose(a, { tradeId: two, friendUid: b.uid, sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, two, 1)).status).toBe(200);
+    jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({});
+    expect('copyMarks' in jinx).toBe(false);
+    expect((await receiptOf(a.uid, two))['deltas'].deckMarks).toEqual({ [JINX]: { [ION]: { 'OGN-012': { f: -1 } } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 2, m: { 'OGN-012': { f: 1 } } });
   });
 });
 

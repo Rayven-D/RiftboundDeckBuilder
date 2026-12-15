@@ -1158,6 +1158,61 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
+## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.40 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.22 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521)
+
+RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
+(SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
+section above. Decks still ignore marks for need, held, missing, legality and every deck view; the Collection mark
+tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
+
+- **`shared/marks.ts` additions:** `PlaceMark = 'n' | MarkKind` (`n` = unmarked); `PLACE_MARK_ORDER = ['n','f','p','fp']`
+  (take order; a release goes the other way, `RELEASE_MARK_ORDER` in `core/copies`); `PlaceMarks = Record<cardKey,
+  CopyMarks>`; `kindCount(count, m, x)`; `clampToCounts(m, counts)`, `clampPlaceMarks(m, counts)` (a key with no copy
+  goes; `f`, then `p`, then `fp` lowered); `validCountMarks(m, c, max)` (SYNC-020 `m`: keys of `c`, non-empty, f + p + fp
+  ≤ c[key]); `validPlaceMarks(m, copies, max)` (SYNC-018 (h)); `copyPlaceMarks(m)`.
+- **Stored shapes (`records.ts`):** `StoredFolders.placementMarks?: Record<FolderId, PlaceMarks>` and
+  `UserDeck.copyMarks?: PlaceMarks`, both absent when no copy there is marked (never `{}`). Card Inbox's marks are the
+  remainder: `marks[c].x` − every folder's and deck's x (`CopiesLedger.marksAt(NONE, k, c)`, floored at 0 and kept
+  within inNone).
+- **Engine (`core/copies`):** `CopyMove.mark?: PlaceMark`. A move with `mark` moves that kind (capped at that kind in
+  From); a move without one is resolved at From unmarked first, then f, p, fp. Every move the engine returns carries a
+  `mark` (`autoFill`, `planImportFill`, `planUndo`, `repairPlacements`, `planRemoval.reKeyed`, `applyMoves(...).moves`).
+  `autoFill` and the import fill take unmarked first within each place and copy key; the release gives back fp, p, f,
+  then unmarked. `CopiesState.collection?` lets `applyMoves` resolve a Card Inbox move with no kind (without it such a
+  move takes unmarked copies); `AppliedMoves.moves` are the moves as applied (what an Undo reverses).
+  `CardPlaceRow.marks?: MarkCounts` (Card Inbox: the remainder). New `place-marks.ts`: `placeMarks(input) → { relabels:
+  MarkRelabel[] }` (COPY-109 steps 1 and 2, mark order folders by COPY-014 then decks by OWN-005, locked decks
+  included) and `placeMarksStored({ collection, folders, decks, now }) → { folders, decks } | null`.
+- **Service (`copies.service.ts`):** `move` caps per kind and returns the moves with their kinds; `moveHere` takes
+  unmarked first; `deleteFolder` returns `DeletedFolder.marks?` and `restoreFolder` puts each kind back as far as Card
+  Inbox still holds it; `deleteFromCollection(cardKey, ck, n, from, mark?)` and `deleteManyFromCollection` items
+  `{ …, mark? }` take from the place they act on (of the tile's kind, else unmarked first within that place) and lower
+  the collection's `marks` by exactly the marked copies taken (`removeCopiesWithMarks(…, takenMarks?)`); `deleteAcross`
+  the same per requested move (`CopyMove.mark`); `undoDelete` puts the copies back in the same folder with the same
+  kinds. The settle (every load and store write) and `repairAfterPull` run COPY-065 and then COPY-109; COPY-109 writes
+  the folders record and every deck whose `copyMarks` changed (deck stamp `copiesUpdatedAt`), with no notice. The
+  copies migration (COPY-090) still writes no marks: the next settle places them (COPY-109 (a)). `duplicateDeck` drops
+  `copies`, `copyMarks` and `copiesUpdatedAt` (the copy fills itself, COPY-038).
+- **Sync:** `CloudPlacement.m?: CopyMarks` (never on a tombstone); `DeckDocLive.copyMarks?: PlaceMarks` (only beside a
+  non-empty `copies`). `hashPlacement(c, m?)` hashes `{ c, m }` only when there are marks, so an unmarked placement
+  hashes as before and nothing is re-pushed; a change to `m` alone is a placement change. `isCopiesOnlyChange` counts a
+  `copyMarks`-only change as copies-only. `validPlacement` / `validDeck` (SYNC-047) reject `m` / `copyMarks` above
+  their counts, with keys outside `c` / `copies`, empty, with other kinds, or `m` on a tombstone.
+- **Rules / indexes:** `validLiveDeck` allows `copyMarks` (map, 1 to 150 entries, only with `copies`); placements are
+  map entries (unchecked by the rules, SYNC-112). `firestore.indexes.json`: `decks.copyMarks` exempt (SYNC-115).
+- **Trades:** `PlanPlacement.m?`, `PlanDeck.copyMarks?` (`trade-data.ts` reads them; an invalid placement `m` is read as
+  none, an invalid deck `copyMarks` makes the deck unreadable). TRADE-091: Card Inbox, folders, unlocked decks, each
+  **unmarked first**; a folder's `m` and a deck's `copyMarks` drop by the marked copies taken; `marks[c]` drops by all
+  of them, which go to the receiver (Card Inbox, no placement). `UserWrites.placements[key].m?`;
+  `UserWrites.deckMarks: Record<deckId, PlaceMarks | null>`; the deck `update()` writes `copies`, `copyMarks` (or
+  `FieldValue.delete()` when none is left), `copiesUpdatedAt`, `syncedAt`. Receipts: `TradeDeltas.placementMarks?:
+  Record<placementKey, Record<copyKey, MarkCounts>>` and `TradeDeltas.deckMarks?: Record<deckId, Record<cardKey,
+  Record<copyKey, MarkCounts>>>` (signed, absent when no place mark changed; separate fields so older receipts still
+  read). Rebase: `RebaseLocal.placementMarks?` / `deckMarks?`, `Rebased.marks?`, `applyPlacementMarksDelta`,
+  `applyDeckMarksDelta` (add, then clamp to the rebased counts); COPY-065 then COPY-109 run after the merge.
+- **Friend view:** `readFriendViewInput` builds counts only, so `m`, a placement's `m` and a deck's `copyMarks` never
+  reach `getFriendView`'s response (FRND-062; emulator test `FRND-062 v0.3.4 / AC 29`).
+
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →

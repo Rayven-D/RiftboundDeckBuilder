@@ -27,7 +27,7 @@ import type {
   TagTarget,
   WishlistEntryId,
 } from '../storage/records';
-import { type CopyMarks, copyMarks } from '@shared/marks';
+import { type CopyMarks, type PlaceMarks, copyMarks } from '@shared/marks';
 import type { HiddenEntry } from '@shared/sharing';
 import type { TradeReceipt } from '@shared/trades';
 
@@ -125,6 +125,8 @@ export const isFolderTombstone = (f: CloudFolder): f is CloudFolderTombstone => 
 export interface CloudPlacement {
   c: Record<CopyKey, number>;
   t: Ms;
+  /** SYNC-020 v0.40 (SPEC-015 COPY-108, H-1521): the folder's marked copies of this card; absent = all unmarked, never `{}`. */
+  m?: CopyMarks;
 }
 export interface FoldersDoc extends DocMeta {
   folders: Record<FolderId, CloudFolder>;
@@ -178,6 +180,8 @@ export interface DeckDocLive extends DocMeta {
   importRemovedLines?: string[];
   /** SYNC-018 (a) v0.22: SPEC-015 COPY-101, the copies this deck holds. */
   copies?: CopyCounts;
+  /** SYNC-018 (h) v0.40 (SPEC-015 COPY-108, H-1521): the marked copies among `copies`; absent = none, never `{}`. */
+  copyMarks?: PlaceMarks;
   /** SYNC-018 (a) v0.22: the last copies-only change, a timestamp in Firestore. */
   copiesUpdatedAt?: Ms;
   legend: DeckCard | null;

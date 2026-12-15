@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject, debounceTime } from 'rxjs';
-import { type MarkCounts, addMarks, takeMarks } from '@shared/marks';
+import { MARK_KINDS, PLACE_MARK_ORDER, type CopyMarks, type MarkCounts, type PlaceMark, addMarks, clampMarks, cleanMarks, copyPlaceMarks, markedCount, takeMarks } from '@shared/marks';
 import type { CardKey, CopyKey, DeckLock, Folder, FolderIcon, StoredCollection, StoredDeckLocks, StoredFolders, UserDeck } from '../../shared/storage/records';
 import type { BrowserStores } from '../storage/browser-stores';
 import { cryptoRandomInt } from '../../shared/storage/tag-id';
@@ -8,7 +8,8 @@ import { injectNotices, openAfterCommitNotice } from '../../shared/notice/notice
 import { noticeOptions } from '../../shared/sync/notice';
 import { CardData } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
-import { NONE, applyMoves, autoFill, deckPlace, excludingTags, folderOrder, folderPlace, lockedDecks, planUndo, pushMove, samePlace, takeOrder } from './copies';
+import { CopiesLedger, NONE, applyMoves, autoFill, deckPlace, excludingTags, folderOrder, folderPlace, lockedDecks, planUndo, pushMove, samePlace, takeOrder } from './copies';
+import { placeMarksStored } from './place-marks';
 import { autoFillNotice, copiesWord, fillSources } from './notices';
 import { deckNeeds } from '../decks/shared-pool';
 import { migrateToCopies } from './migrate';
@@ -40,14 +41,41 @@ export const CARD_INBOX = 'Card Inbox';
  */
 export function repairAfterPull(input: RepairInput, now: string = new Date().toISOString()): RepairOutput | null {
   const r = repairStored({ ...input, now });
-  if (!r) return null;
+  // SPEC-015 0.10 COPY-109 (b) (H-1521): after a pull and after COPY-065, the places' marks are brought in line; silent.
+  const marks = settleMarks(input.collection, r?.folders ?? input.folders, mergeDecks(input.decks, r?.decks ?? []), now);
+  if (!r && !marks) return null;
   const names = new Map(input.decks.map((d) => [d.id, d.name] as const));
+  const folders = marks?.folders ?? r?.folders;
   return {
-    ...(r.folders ? { folders: r.folders } : {}),
-    decks: r.decks,
-    ...(r.locks ? { locks: r.locks } : {}),
-    notice: [REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))].join(' '),
+    ...(folders ? { folders } : {}),
+    decks: mergeDecks(r?.decks ?? [], marks?.decks ?? []),
+    ...(r?.locks ? { locks: r.locks } : {}),
+    ...(r ? { notice: [REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))].join(' ') } : {}),
   };
+}
+
+/** `base` with every deck of `changed` put in its place (by id); decks only in `changed` are added. */
+function mergeDecks(base: readonly UserDeck[], changed: readonly UserDeck[]): UserDeck[] {
+  const byId = new Map(changed.map((d) => [d.id, d] as const));
+  const out = base.map((d) => byId.get(d.id) ?? d);
+  for (const d of changed) if (!base.some((x) => x.id === d.id)) out.push(d);
+  return out;
+}
+
+/** COPY-109 on stored records: the folders record and the decks whose marks it relabels, or null when none. */
+function settleMarks(collection: StoredCollection | null, folders: StoredFolders | null, decks: readonly UserDeck[], now: string) {
+  const r = placeMarksStored({ collection, folders, decks, now });
+  return r && (r.folders || r.decks.length) ? r : null;
+}
+
+/** Copies of one kind, per mark kind (`n` = unmarked): what a delete or a trade takes from one place (COPY-108 (e)). */
+export type KindCounts = Partial<Record<PlaceMark, number>>;
+
+/** The marked part of kind counts, as the collection's `MarkCounts`. */
+const markedOf = (k: KindCounts): MarkCounts => {
+  const out: MarkCounts = {};
+  for (const x of MARK_KINDS) if ((k[x] ?? 0) > 0) out[x] = k[x];
+  return out;
 }
 
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -67,13 +95,15 @@ export function removeCopiesWithMarks(
   ck: CopyKey,
   n: number,
   now: string,
+  /** COPY-108 (e) (H-1521): the marked copies the change takes (from the place it acts on); absent = unmarked first. */
+  takenMarks?: MarkCounts,
 ): { collection: StoredCollection; taken: MarkCounts } {
   const cur = c.cards[cardKey];
   if (!cur) return { collection: c, taken: {} };
   const byPrinting = { ...cur.byPrinting };
   const assigned = Object.values(cur.byPrinting).reduce((s, x) => s + x, 0);
   const owned = ck === 'u' ? cur.quantity - assigned : (cur.byPrinting[ck] ?? 0);
-  const { marks, taken } = takeMarks(cur.marks, ck, owned, n);
+  const { marks, taken } = takenMarks ? lowerMarks(cur.marks, ck, owned, n, takenMarks) : takeMarks(cur.marks, ck, owned, n);
   if (ck !== 'u') {
     const left = (byPrinting[ck] ?? 0) - n;
     if (left > 0) byPrinting[ck] = left;
@@ -84,6 +114,24 @@ export function removeCopiesWithMarks(
   if (quantity < 1) delete cards[cardKey];
   else cards[cardKey] = { quantity, byPrinting, ...(marks ? { marks } : {}) };
   return { collection: { ...c, updatedAt: now, cards }, taken };
+}
+
+/** The collection's marks of copy key ck lowered by exactly `taken` (each kind floored at 0); a key left with no copy goes. */
+function lowerMarks(marks: CopyMarks | undefined, ck: CopyKey, owned: number, n: number, taken: MarkCounts): { marks: CopyMarks | undefined; taken: MarkCounts } {
+  const cur: MarkCounts = { ...(marks?.[ck] ?? {}) };
+  const out: MarkCounts = {};
+  for (const x of MARK_KINDS) {
+    const t = Math.min(taken[x] ?? 0, cur[x] ?? 0);
+    if (t < 1) continue;
+    cur[x] = (cur[x] ?? 0) - t;
+    out[x] = t;
+  }
+  const next: CopyMarks = { ...(marks ?? {}), [ck]: cur };
+  if (owned - n <= 0) delete next[ck];
+  // IMP-083 (b): the marks stay within the copies left (data a migration hasn't placed yet may hold more).
+  const left = clampMarks(next, new Map([[ck, Math.max(0, owned - n)]]));
+  const rest = cleanMarks(Object.fromEntries(Object.entries(next).filter(([k]) => k !== ck)));
+  return { marks: cleanMarks({ ...(rest ?? {}), ...(left ?? {}) }), taken: out };
 }
 
 /**
@@ -103,6 +151,8 @@ export function addCopies(c: StoredCollection, cardKey: CardKey, ck: CopyKey, n:
 export interface DeletedFolder {
   folder: Folder;
   placements: Record<CardKey, Record<CopyKey, number>>;
+  /** COPY-108 (c) (H-1521): the folder's marked copies; its Undo puts back the same kinds. */
+  marks?: Record<CardKey, CopyMarks>;
 }
 
 const EMPTY_TAGS = { schemaVersion: 3 as const, updatedAt: '', tags: [], assignments: {} };
@@ -258,16 +308,20 @@ export class Copies {
     const held = Object.entries(deck.copies?.[cardKey] ?? {}).reduce((t, [ck, n]) => t + (excluded(ck) ? 0 : n), 0);
     let missing = (deckNeeds(deck).get(cardKey) ?? 0) - held;
     const counts = this.countsAt(input, cardKey, from);
+    const L = new CopiesLedger(input.collection, input.folders, input.decks);
     const moves: CopyMove[] = [];
     let taken = 0;
     for (const ck of takeOrder(input.catalog, cardKey, Object.keys(counts))) {
-      if (missing <= 0) break;
       if (excluded(ck)) continue;
-      const n = Math.min(missing, counts[ck] ?? 0);
-      if (n < 1) continue;
-      pushMove(moves, { cardKey, copyKey: ck, count: n, from, to: deckPlace(deckId) });
-      missing -= n;
-      taken += n;
+      // COPY-108 (d): unmarked copies first, then f, p, fp.
+      for (const x of PLACE_MARK_ORDER) {
+        if (missing <= 0) break;
+        const n = Math.min(missing, L.kindAt(from, cardKey, ck, x));
+        if (n < 1) continue;
+        for (const mv of L.move({ cardKey, copyKey: ck, mark: x, count: n, from, to: deckPlace(deckId) })) pushMove(moves, mv);
+        missing -= n;
+        taken += n;
+      }
     }
     if (moves.length) await this.write(input, moves);
     return { taken, moves };
@@ -324,8 +378,7 @@ export class Copies {
       return !d || locked.has(id) || !!input.readOnlyDeckIds?.has(id) || (d.schemaVersion as number) > 1;
     };
     const folderIds = new Set(input.folders.folders.map((f) => f.id));
-    const placeKey = (p: PlaceRef) => (p.kind === 'folder' ? `f:${p.folderId}` : p.kind === 'deck' ? `d:${p.deckId}` : 'none');
-    const left = new Map<string, number>();
+    const L = new CopiesLedger(input.collection, input.folders, input.decks);
     const room = new Map<string, number>();
     const moves: CopyMove[] = [];
     for (const m of requested) {
@@ -333,9 +386,8 @@ export class Copies {
       if ((m.from.kind === 'deck' && blocked(m.from.deckId)) || (m.to.kind === 'deck' && blocked(m.to.deckId))) continue;
       if ((m.from.kind === 'folder' && !folderIds.has(m.from.folderId)) || (m.to.kind === 'folder' && !folderIds.has(m.to.folderId))) continue;
       if (m.to.kind === 'deck' && excludingTags(input.tags, m.cardKey, m.copyKey).length > 0) continue;
-      const src = `${placeKey(m.from)}\u0000${m.cardKey}\u0000${m.copyKey}`;
-      if (!left.has(src)) left.set(src, this.countsAt(input, m.cardKey, m.from)[m.copyKey] ?? 0);
-      let n = Math.min(m.count, left.get(src)!);
+      // COPY-108 (c): a move of one mark kind is capped at that kind's copies in From.
+      let n = Math.min(m.count, m.mark ? L.kindAt(m.from, m.cardKey, m.copyKey, m.mark) : L.placed(m.from, m.cardKey, m.copyKey));
       if (m.to.kind === 'deck') {
         const rk = `${m.to.deckId}\u0000${m.cardKey}`;
         if (!room.has(rk)) room.set(rk, this.missingIn(input, deckOf(m.to.deckId)!, m.cardKey));
@@ -343,8 +395,7 @@ export class Copies {
         if (n > 0) room.set(rk, room.get(rk)! - n);
       }
       if (n < 1) continue;
-      left.set(src, left.get(src)! - n);
-      pushMove(moves, { ...m, count: n });
+      for (const r of L.move({ ...m, count: n })) pushMove(moves, r);
     }
     if (!moves.length) return { moves, short: [] };
     await this.write(input, moves);
@@ -400,11 +451,22 @@ export class Copies {
     const folder = rec.folders.find((f) => f.id === id);
     if (!folder) return null;
     const placements = rec.placements[id] ?? {};
+    const marks = copyPlaceMarks(rec.placementMarks?.[id]);
     const rest = { ...rec.placements };
     delete rest[id];
-    await this.app.stores.folders.save({ ...rec, updatedAt: this.now(), folders: rec.folders.filter((f) => f.id !== id), placements: rest });
+    // COPY-108 (c): the folder's copies go to Card Inbox with their kinds (its marks leave the record with it).
+    const { placementMarks: pm, ...base } = rec;
+    const restMarks = { ...(pm ?? {}) };
+    delete restMarks[id];
+    await this.app.stores.folders.save({
+      ...base,
+      updatedAt: this.now(),
+      folders: rec.folders.filter((f) => f.id !== id),
+      placements: rest,
+      ...(Object.keys(restMarks).length ? { placementMarks: restMarks } : {}),
+    });
     this.changed.next();
-    return { folder, placements };
+    return { folder, placements, ...(marks ? { marks } : {}) };
   }
 
   /**
@@ -416,19 +478,26 @@ export class Copies {
     if (!input) return 'unavailable';
     if (input.folders.folders.some((f) => f.id === snap.folder.id)) return { partial: false };
     const now = this.now();
-    const back: Record<CardKey, Record<CopyKey, number>> = {};
+    // COPY-015 / COPY-108 (c): each kind comes back as far as Card Inbox still holds copies of that kind.
+    const L = new CopiesLedger(input.collection, input.folders, input.decks);
+    const restored = { ...input.folders, folders: [...input.folders.folders, snap.folder] };
+    const moves: CopyMove[] = [];
     let partial = false;
     for (const [k, byKey] of Object.entries(snap.placements)) {
-      const inbox = this.countsAt(input, k, NONE);
       for (const [ck, n] of Object.entries(byKey)) {
-        const m = Math.min(n, inbox[ck] ?? 0);
-        if (m < n) partial = true;
-        if (m > 0) (back[k] ??= {})[ck] = m;
+        const marked = snap.marks?.[k]?.[ck] ?? {};
+        const want: KindCounts = { n: Math.max(0, n - markedCount(marked)), ...marked };
+        for (const x of PLACE_MARK_ORDER) {
+          const w = want[x] ?? 0;
+          if (w < 1) continue;
+          const m = Math.min(w, L.kindAt(NONE, k, ck, x));
+          if (m < w) partial = true;
+          if (m > 0) pushMove(moves, { cardKey: k, copyKey: ck, mark: x, count: m, from: NONE, to: folderPlace(snap.folder.id) });
+        }
       }
     }
-    const placements = { ...input.folders.placements };
-    if (Object.keys(back).length) placements[snap.folder.id] = back;
-    await this.app.stores.folders.save({ ...input.folders, updatedAt: now, folders: [...input.folders.folders, snap.folder], placements });
+    const applied = applyMoves({ folders: restored, decks: [], collection: input.collection }, moves, now);
+    await this.app.stores.folders.save(applied.folders ?? { ...restored, updatedAt: now });
     this.changed.next();
     return { partial };
   }
@@ -443,8 +512,10 @@ export class Copies {
     ck: CopyKey,
     n: number,
     from: PlaceRef,
+    /** IMP-083 (g2) / COPY-108 (e) (H-1521): started on a mark tile, only copies of that kind; absent = unmarked first. */
+    mark?: PlaceMark,
   ): Promise<{ count: number; marks: MarkCounts } | 'unavailable'> {
-    const r = await this.deleteManyFromCollection([{ cardKey, ck, n }], from);
+    const r = await this.deleteManyFromCollection([{ cardKey, ck, n, mark }], from);
     return r === 'unavailable' ? r : { count: r.count, marks: r.removed[0]?.marks ?? {} };
   }
 
@@ -454,7 +525,7 @@ export class Copies {
    * the folder first, then the collection; a failed collection write puts the folder back, so nothing changed.
    */
   async deleteManyFromCollection(
-    items: readonly { cardKey: CardKey; ck: CopyKey; n: number }[],
+    items: readonly { cardKey: CardKey; ck: CopyKey; n: number; mark?: PlaceMark }[],
     from: PlaceRef,
   ): Promise<{ count: number; removed: { cardKey: CardKey; ck: CopyKey; count: number; marks: MarkCounts }[] } | 'unavailable'> {
     if (from.kind === 'deck') return { count: 0, removed: [] };
@@ -463,18 +534,25 @@ export class Copies {
     const now = this.now();
     let collection = input.collection;
     const removed: { cardKey: CardKey; ck: CopyKey; count: number; marks: MarkCounts }[] = [];
+    const moves: CopyMove[] = [];
+    const L = new CopiesLedger(input.collection, input.folders, input.decks);
     for (const it of items) {
-      const count = Math.min(it.n, this.countsAt(input, it.cardKey, from)[it.ck] ?? 0);
+      // COPY-108 (e): from the place it acts on, of the tile's kind, or unmarked first, then f, p, fp, within that place.
+      const have = it.mark ? L.kindAt(from, it.cardKey, it.ck, it.mark) : L.placed(from, it.cardKey, it.ck);
+      const count = Math.min(it.n, have);
       if (count < 1) continue;
-      const r = removeCopiesWithMarks(collection, it.cardKey, it.ck, count, now);
+      const taken = L.move({ cardKey: it.cardKey, copyKey: it.ck, mark: it.mark, count, from, to: NONE });
+      const kinds: KindCounts = {};
+      for (const t of taken) kinds[t.mark!] = (kinds[t.mark!] ?? 0) + t.count;
+      const r = removeCopiesWithMarks(collection, it.cardKey, it.ck, count, now, markedOf(kinds));
       collection = r.collection;
+      for (const t of taken) pushMove(moves, t);
       removed.push({ cardKey: it.cardKey, ck: it.ck, count, marks: r.taken });
     }
     const total = removed.reduce((t, r) => t + r.count, 0);
     if (total < 1) return { count: 0, removed: [] };
     const s = this.app.stores;
     if (from.kind === 'folder') {
-      const moves = removed.map((r) => ({ cardKey: r.cardKey, copyKey: r.ck, count: r.count, from, to: NONE }));
       const applied = applyMoves({ folders: input.folders, decks: [] }, moves, now);
       if (applied.folders) await s.folders.save(applied.folders);
       try {
@@ -509,21 +587,22 @@ export class Copies {
       const d = input.decks.find((x) => x.id === p.deckId);
       return !!d && !locked.has(d.id) && !input.readOnlyDeckIds?.has(d.id) && (d.schemaVersion as number) <= 1;
     };
-    const placeKey = (p: PlaceRef) => (p.kind === 'folder' ? `f:${p.folderId}` : p.kind === 'deck' ? `d:${p.deckId}` : 'none');
-    const left = new Map<string, number>();
+    const L = new CopiesLedger(input.collection, input.folders, input.decks);
     const now = this.now();
     let collection = input.collection;
     const moves: CopyMove[] = [];
     const removed: { cardKey: CardKey; ck: CopyKey; count: number }[] = [];
     for (const m of requested) {
       if (m.count < 1 || !usable(m.from)) continue;
-      const src = `${placeKey(m.from)}\u0000${m.cardKey}\u0000${m.copyKey}`;
-      if (!left.has(src)) left.set(src, this.countsAt(input, m.cardKey, m.from)[m.copyKey] ?? 0);
-      const n = Math.min(m.count, left.get(src)!);
+      // COPY-024 (b) / COPY-108 (e): from that place, of the tile's kind when the move names one, else unmarked first.
+      const have = m.mark ? L.kindAt(m.from, m.cardKey, m.copyKey, m.mark) : L.placed(m.from, m.cardKey, m.copyKey);
+      const n = Math.min(m.count, have);
       if (n < 1) continue;
-      left.set(src, left.get(src)! - n);
-      collection = removeCopies(collection, m.cardKey, m.copyKey, n, now);
-      if (m.from.kind !== 'none') pushMove(moves, { cardKey: m.cardKey, copyKey: m.copyKey, count: n, from: m.from, to: NONE });
+      const taken = L.move({ cardKey: m.cardKey, copyKey: m.copyKey, mark: m.mark, count: n, from: m.from, to: NONE });
+      const kinds: KindCounts = {};
+      for (const t of taken) kinds[t.mark!] = (kinds[t.mark!] ?? 0) + t.count;
+      collection = removeCopiesWithMarks(collection, m.cardKey, m.copyKey, n, now, markedOf(kinds)).collection;
+      if (m.from.kind !== 'none') for (const t of taken) pushMove(moves, t);
       const r = removed.find((x) => x.cardKey === m.cardKey && x.ck === m.copyKey);
       if (r) r.count += n;
       else removed.push({ cardKey: m.cardKey, ck: m.copyKey, count: n });
@@ -568,7 +647,10 @@ export class Copies {
     const s = this.app.stores;
     await s.collection.save(addCopies(input.collection, cardKey, ck, count, now, marks));
     if (from.kind === 'folder' && input.folders.folders.some((f) => f.id === from.folderId)) {
-      const applied = applyMoves({ folders: input.folders, decks: [] }, [{ cardKey, copyKey: ck, count, from: NONE, to: folderPlace(from.folderId) }], now);
+      // COPY-108 (e): the copies go back to the same place with the same kinds.
+      const kinds: KindCounts = { n: Math.max(0, count - markedCount(marks)), ...marks };
+      const back = PLACE_MARK_ORDER.filter((x) => (kinds[x] ?? 0) > 0).map((x) => ({ cardKey, copyKey: ck, mark: x, count: kinds[x]!, from: NONE, to: folderPlace(from.folderId) }));
+      const applied = applyMoves({ folders: input.folders, decks: [] }, back, now);
       if (applied.folders) await s.folders.save(applied.folders);
     }
     this.changed.next();
@@ -612,7 +694,7 @@ export class Copies {
   ): Promise<void> {
     await this.whileHeld(async () => {
       const now = this.now();
-      const applied = applyMoves({ folders: input.folders, decks: input.decks }, change.moves, now);
+      const applied = applyMoves({ folders: input.folders, decks: input.decks, collection: input.collection }, change.moves, now);
       const before = new Map(input.decks.map((d) => [d.id, d] as const));
       const done: UserDeck[] = [];
       let foldersSaved = false;
@@ -663,7 +745,7 @@ export class Copies {
    */
   private async write(input: PlacesInput, moves: readonly CopyMove[]): Promise<void> {
     const s = this.app.stores;
-    const applied = applyMoves({ folders: input.folders, decks: input.decks }, moves, this.now());
+    const applied = applyMoves({ folders: input.folders, decks: input.decks, collection: input.collection }, moves, this.now());
     const before = new Map(input.decks.map((d) => [d.id, d] as const));
     const done: UserDeck[] = [];
     try {
@@ -727,13 +809,20 @@ export class Copies {
       this.changed.next();
       return;
     }
-    const r = repairStored({ collection, folders, decks, locks, now: this.now() });
-    if (!r) return;
-    for (const d of r.decks) await s.decks.update(d, d.updatedAt);
-    if (r.folders) await s.folders.save(r.folders);
-    if (r.locks) await s.locks.save(r.locks);
-    const names = new Map(decks.map((d) => [d.id, d.name] as const));
-    this.notify([REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))]);
+    const now = this.now();
+    const r = repairStored({ collection, folders, decks, locks, now });
+    // SPEC-015 0.10 COPY-109 (H-1521): the migration (first load of this build) and the repair (every later load, after a
+    // pull, after COPY-065 and after a Replace or its Undo): the places' marks brought in line, one write set, no notice.
+    const marks = settleMarks(collection, r?.folders ?? folders, mergeDecks(decks, r?.decks ?? []), now);
+    if (!r && !marks) return;
+    for (const d of mergeDecks(r?.decks ?? [], marks?.decks ?? [])) await s.decks.update(d, d.updatedAt);
+    const nextFolders = marks?.folders ?? r?.folders;
+    if (nextFolders) await s.folders.save(nextFolders);
+    if (r?.locks) await s.locks.save(r.locks);
+    if (r) {
+      const names = new Map(decks.map((d) => [d.id, d.name] as const));
+      this.notify([REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))]);
+    }
     this.changed.next();
   }
 

@@ -10,7 +10,7 @@ import {
   WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
-import { validMarks } from '@shared/marks';
+import { validCountMarks, validMarks, validPlaceMarks } from '@shared/marks';
 import { validForkedFrom, validHistory } from '../deck-history/history-shape';
 import type {
   CloudAssignment,
@@ -95,7 +95,11 @@ const validCopyCounts = (v: unknown): boolean =>
 /** SYNC-020: a placement key `<folderId>|<cardKey>` and its value `{ c, t }` (`c: {}` = the tombstone). */
 export function validPlacement(key: string, v: unknown): v is CloudPlacement {
   if (!validFolderId(key.slice(0, 8)) || key[8] !== '|' || key.length < 10) return false;
-  return isObj(v) && isTime(v['t']) && validCopyCounts(v['c']);
+  if (!isObj(v) || !isTime(v['t']) || !validCopyCounts(v['c'])) return false;
+  // SYNC-020 v0.40 / SYNC-047 (H-1521): `m` keys are keys of `c`, f + p + fp ≤ c[key]; a tombstone carries none.
+  const c = v['c'] as Record<string, number>;
+  if (v['m'] !== undefined && !Object.keys(c).length) return false;
+  return validCountMarks(v['m'], c, LIMITS.maxCardQuantity);
 }
 
 /** SYNC-021 / SYNC-047: an entry id key of `state/wishlist` (`w_` + 6 characters, WISH-090). */
@@ -154,6 +158,8 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
   // SYNC-018 (a) v0.22: COPY-101 copies (cardKey → CopyKey → integer ≥ 1) and their change time.
   const copies = v['copies'];
   if (copies !== undefined && (!isObj(copies) || !Object.values(copies).every(validCopyCounts))) return false;
+  // SYNC-018 (h) v0.40 (H-1521): `copyMarks` within `copies` (f + p + fp ≤ copies[k][c]).
+  if (!validPlaceMarks(v['copyMarks'], copies as Record<string, Record<string, number>> | undefined, LIMITS.maxCardQuantity)) return false;
   if (v['copiesUpdatedAt'] !== undefined && !isTime(v['copiesUpdatedAt'])) return false;
   const removed = v['importRemovedLines'];
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;
