@@ -11,13 +11,13 @@ import snapshot from '../../data/cards.json';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 async function realSeed(): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
-  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now });
+  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
   await stores.raw.collection.save({
     schemaVersion: 1,
     updatedAt: new Date(now).toISOString(),

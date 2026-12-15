@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.80
+version: 1.81
 ---
 # API Contracts
 
@@ -1593,6 +1593,30 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
+- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+  - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
+    (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
+    = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
+    `PushChanges.account` is now `{ create, createdAt, updatedAt, lastClientVersion?, lastSeenRelease? }`: an `update()`
+    writes `updatedAt`, `syncedAt` and only the fields it carries (`lastClientVersion` when the build changed, SYNC-012;
+    `lastSeenRelease` after a dismissal), so one dismissal = one `update()` of three fields.
+  - **Rules:** `firestore.rules` `validAccount` / `validAccountUpdate` allow the optional key; `validSeenRelease(d)`:
+    absent, or a string `size() <= 16` matching `^0\.0\.[1-9][0-9]*$`. Not compared with the stored value.
+    **Deploy order:** rules before any client that writes it (a create with the key is denied by the old rules).
+  - **Sync log:** `StoredSyncLog.lastSeenRelease?: string | null` (cache; set in the first-sign-in completion, refreshed
+    by every read of the account, `mergeSeenRelease` keeps a newer pending value) and `lastSeenReleasePending?: true`
+    (pushed with the next push; not counted in `pendingCount`).
+  - **Engine:** `lastSeenRelease(): string | null`, `accountUid(): string | null` (the signed-in uid, or the linked uid
+    while the gate is open when the restore could not run), `markReleaseSeen(version)` (raises the cache at once, never
+    lowers, saves nothing when the stored log is no longer this account's, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
+  - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
+    `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
+  - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
+    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
+    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
+    calls `markReleaseSeen` on `beforeClosed`.
+
 ## Privacy notice (SPEC-010 SYNC-101, SYNC-103, SYNC-104, H-180)
 - **Notice text source (the one file the SYNC-101 checks scan):** `web/src/app/core/privacy/privacy-notice.md`, the
   text of [[Privacy Notice Draft]] "Proposed page text" with the **Confirm** markers and the notes for RJ removed
@@ -1973,3 +1997,4 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
+- v1.81 (2026-12-14, H-1507): no endpoint change. The What's new dialog: `users/{uid}.lastSeenRelease` (rules, create, one `update()` per dismissal), `PushChanges.account` fields optional on update, sync log cache, engine and service hooks (see "Release changelog").

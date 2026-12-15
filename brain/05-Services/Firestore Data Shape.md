@@ -132,6 +132,9 @@ The reason is that one query (`state where syncedAt > cursor`) then checks all t
 | `createdAt` | timestamp | first sign-in |
 | `updatedAt`, `syncedAt` | timestamp | |
 | `lastClientVersion` | string | app build that last wrote (debugging migrations) |
+| `username` | string, optional | the display name (SPEC-010 SYNC-156); absent until chosen; never set in the create; written only by `claimUsername` and the migration (SYNC-168, SYNC-171); same as `usernames/{key}.name` |
+| `usernameReleased` | string, optional | the old name a migration released; set only by the script, removed by `claimUsername` (SYNC-170) |
+| `lastSeenRelease` | string, optional | v0.39 (SPEC-010 SYNC-188, SYNC-012): the newest dated release the user dismissed the What's new dialog for, or the one the account was created at; `0.0.X` form, at most 16 characters; set in the create and by one `update()` per dismissal; never lowered by the client; absent on accounts created before v0.39 |
 
 ### `users/{uid}/state/collection`
 SPEC-003 `StoredCollection`, with short field names in the map because it has a field per card:

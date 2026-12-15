@@ -17,7 +17,7 @@ import { sampleDeckId, sampleOverCatalog } from '../src/app/shared/collection/sa
 import type { CollectionCatalogView } from '../src/app/core/decks';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { WishlistEntry } from '../src/app/shared/storage/records';
-import type { Seed } from './fixtures';
+import { SEEN_RELEASE, type Seed } from './fixtures';
 
 export async function buildRealSeed(opts: { units?: number; battlefields?: number; wishlist?: number; tournament?: boolean } = {}): Promise<Seed & { catalog: CollectionCatalogView }> {
   const file = JSON.parse(readFileSync(resolve(__dirname, '../../data/cards.json'), 'utf8')) as CardSnapshotFile;
@@ -34,7 +34,7 @@ export async function buildRealSeed(opts: { units?: number; battlefields?: numbe
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
-  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now });
+  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
   const result = await loadTestData(stores, 'small', () => now, async () => ({ catalog, ...sampleOverCatalog(catalog) }));
   if (result !== 'ok') throw new Error(`loadTestData: ${result}`);
   const collection = await stores.raw.collection.load();
