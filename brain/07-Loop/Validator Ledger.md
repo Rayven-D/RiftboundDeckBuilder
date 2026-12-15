@@ -679,3 +679,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-14 | H-1511 | ui-engineer | sonnet | FAIL | try 2 | docs | L-011 |
 | 2026-12-14 | H-1528 | spec-writer | sonnet | FAIL | try 1 | traceability | L-011 |
 | 2026-12-14 | H-1529 | ui-engineer | sonnet | FAIL | try 1 | docs | L-011 |
+| 2026-12-14 | H-1511 | ui-engineer | sonnet | PASS | try 3 | — | — |
+| 2026-12-14 | H-1528 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1529 | ui-engineer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1530 | ui-engineer | sonnet | PASS | try 1 | — | — |
+| 2026-12-14 | H-1531 | spec-writer | sonnet | PASS | try 1 | — | — |
