@@ -281,17 +281,17 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
   it('AC 37: Main binder holds 1 and Fury Aggro 2, none marked: Main binder\'s copy becomes the foil one; no copy moves; a second run changes nothing', () => {
     const i = ac37(false);
     expect(placeMarks(i).relabels).toEqual([{ cardKey: FURY, copyKey: P, place: folderPlace(MAIN_BINDER), from: 'n', to: 'f', count: 1 }]);
-    const r = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks, now: AT })!;
+    const r = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })!;
     expect(r.folders!.placements).toEqual(i.folders.placements); // no copy moves
     expect(r.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [FURY]: { [P]: { f: 1 } } } });
     expect(r.decks).toEqual([]); // Fury Aggro gets no copyMarks
-    expect(placeMarksStored({ collection: i.collection, folders: r.folders, decks: i.decks, now: AT })).toBeNull();
+    expect(placeMarksStored({ collection: i.collection, folders: r.folders, decks: i.decks })).toBeNull();
   });
 
   it('AC 37: when 1 of the 3 copies is in Card Inbox, the foil copy is Card Inbox\'s and nothing is written', () => {
     const i = { ...ac37(true), decks: [furyDeck(2, { [FURY]: { [P]: 2 } })] };
     expect(placeMarks(i).relabels).toEqual([]);
-    expect(placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks, now: AT })).toBeNull();
+    expect(placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })).toBeNull();
   });
 
   it('AC 37 (service): the first load writes the folders record once, moves no copy and shows no notice; the next load writes nothing', async () => {
@@ -311,12 +311,12 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
 
   it('AC 38: after a Replace that drops the marks, Main binder keeps its copy and its placementMarks entry is removed (relabelled unmarked)', () => {
     const i = ac37(false);
-    const migrated = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks, now: AT })!.folders!;
+    const migrated = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })!.folders!;
     const replaced = collection({ [FURY]: { quantity: 3, byPrinting: { [P]: 3 } } }); // IMP-083 (f): the import has no marks
     expect(placeMarks({ collection: replaced, folders: migrated, decks: i.decks }).relabels).toEqual([
       { cardKey: FURY, copyKey: P, place: folderPlace(MAIN_BINDER), from: 'f', to: 'n', count: 1 },
     ]);
-    const r = placeMarksStored({ collection: replaced, folders: migrated, decks: i.decks, now: AT })!;
+    const r = placeMarksStored({ collection: replaced, folders: migrated, decks: i.decks })!;
     expect(r.folders!.placements[MAIN_BINDER]).toEqual({ [FURY]: { [P]: 1 } });
     expect(r.folders!.placementMarks).toBeUndefined();
   });
@@ -337,7 +337,7 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
       { cardKey: ION, copyKey: 'OGN-012', place: folderPlace(SHOWCASE), from: 'n', to: 'f', count: 1 },
       { cardKey: ION, copyKey: 'OGN-012', place: deckPlace(KENNEN), from: 'n', to: 'p', count: 1 },
     ]);
-    const r = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks, now: AT })!;
+    const r = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })!;
     expect(r.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [ION]: { 'OGN-012': { f: 1 } } }, [SHOWCASE]: { [ION]: { 'OGN-012': { f: 1 } } } });
     expect(r.decks.map((d) => [d.id, d.copyMarks, d.copiesUpdatedAt, d.updatedAt])).toEqual([[KENNEN, { [ION]: { 'OGN-012': { p: 1 } } }, AT, ionDeck(KENNEN, '', 0).updatedAt]]);
     // Every place adds up: Card Inbox keeps 1 copy, the fp one.
@@ -379,12 +379,12 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
     const r = repairStored({ ...i, now: AT })!;
     expect(r.folders!.placements[MAIN_BINDER]).toEqual({ [ION]: { 'OGN-012': 1 } });
     expect(r.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [ION]: { 'OGN-012': { f: 1 } } } });
-    expect(placeMarksStored({ collection: i.collection, folders: r.folders, decks: [], now: AT })).toBeNull();
+    expect(placeMarksStored({ collection: i.collection, folders: r.folders, decks: [] })).toBeNull();
   });
 
   it('COPY-108 (g): added marked copies (an import, a trade) land in Card Inbox: no place is written', () => {
     const i = ac37(false);
-    const migrated = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks, now: AT })!.folders!;
+    const migrated = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })!.folders!;
     const added = collection({ [FURY]: { quantity: 5, byPrinting: { [P]: 5 }, marks: { [P]: { f: 3 } } } });
     expect(placeMarks({ collection: added, folders: migrated, decks: i.decks }).relabels).toEqual([]);
     const inbox = computePlaces({ ...i, collection: added, folders: migrated }).byCard[FURY].rows.find((x) => x.place.kind === 'none')!;

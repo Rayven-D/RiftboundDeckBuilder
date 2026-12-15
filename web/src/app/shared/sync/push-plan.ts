@@ -3,8 +3,8 @@ import type { StoredCollection, StoredDeckLocks, StoredFolders, StoredTags, Stor
 import type { LocalSnapshot } from './merge';
 import { deckToDoc } from './merge';
 import { deckChangeTime } from './stamp';
-import { PendingList, TOMBSTONE_TTL_MS, cloneLog, isoToMs, itemRef, parseSharingLogKey, removePending } from './sync-log';
-import type { SharingKind } from './sync-log';
+import { PendingList, TOMBSTONE_TTL_MS, addRelabel, canonicalJson, cloneLog, isRelabel, isoToMs, itemRef, itemTime, parseSharingLogKey, removePending, unreject } from './sync-log';
+import type { MarkedList, SharingKind } from './sync-log';
 import { SHARING_CAPS } from '@shared/sharing';
 import { copyMarks } from '@shared/marks';
 import type { HiddenEntry } from '@shared/sharing';
@@ -78,6 +78,10 @@ export interface PlanOptions {
   readOnly: readonly string[];
   /** Account write (SYNC-012): `update()` of `lastClientVersion` when this device's build changed. */
   account?: PushChanges['account'];
+  /** SYNC-118 (H-1554): the user pressed Sync now, or the one retry of a page load: rejected items are sent too. */
+  retryRejected?: boolean;
+  /** SYNC-189 (b) (H-1559): this pass did not pull first, so mark relabels wait for one that does. */
+  skipRelabels?: boolean;
 }
 
 const rec = <T>(a: T | null | 'unreadable'): T | null => (a && a !== 'unreadable' ? a : null);
@@ -96,8 +100,9 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
     tooLarge: [],
     empty: true,
   };
-  const rejected = new Set(log.rejected);
-  const pendingOf = (list: PendingList) => (log.pending[list] ?? []).filter((k) => !rejected.has(itemRef(list, k)));
+  const rejected = new Set(opts.retryRejected ? [] : log.rejected);
+  const pendingOf = (list: PendingList) =>
+    (log.pending[list] ?? []).filter((k) => !rejected.has(itemRef(list, k)) && !(opts.skipRelabels && isRelabel(log, list, k)));
   const expired = (t: Ms) => t < now - TOMBSTONE_TTL_MS;
   const ro = new Set(opts.readOnly);
 
@@ -146,7 +151,8 @@ export function planPush(local: LocalSnapshot, log: StoredSyncLog, opts: PlanOpt
   if (local.collection !== 'unreadable' && !ro.has('collection')) {
     const keys = pendingOf('cards');
     const replace = !!log.pending.collectionReplace || !log.cloudDocs.includes('collection');
-    if (keys.length || log.pending.collectionReplace) {
+    // SYNC-118: a refused Replace waits with its cards, like any rejected item.
+    if (keys.length || (log.pending.collectionReplace && !log.pending.cards.length)) {
       const area = planMap('collection', 'cards', log.cards, replace ? Object.keys(log.cards) : keys, MAP_CAPS.cards, now, plan, (k, e) =>
         cardValue(collection, k, e),
       );
@@ -521,24 +527,50 @@ function wishlistValue(rec: StoredWishlist | null, id: string, e: ItemStamp): Cl
 }
 
 /** Current stamp of an item in the log (decks: knownDecks). */
-function currentStamp(log: StoredSyncLog, item: PlannedItem): Ms | undefined {
-  if (item.list === 'decks') return log.deckTombstones[item.key]?.deletedAt ?? log.knownDecks[item.key];
-  if (item.list === 'locks') return log.locks[item.key]?.t;
-  return (log[item.list] as Record<string, ItemStamp> | undefined)?.[item.key]?.t;
+const currentStamp = (log: StoredSyncLog, item: PlannedItem): Ms | undefined => itemTime(log, item.list, item.key);
+
+/**
+ * SYNC-189 (b) (H-1559): the value a push sent is still the stored one. A relabel keeps the change time, so for the items
+ * that carry marks an equal time alone doesn't say so.
+ */
+function stillStored(local: LocalSnapshot, log: StoredSyncLog, plan: PushPlan, item: PlannedItem): boolean {
+  const same = (sent: unknown, now: unknown) => sent === undefined || canonicalJson(sent) === canonicalJson(now ?? null);
+  if (item.list === 'cards') {
+    const e = log.cards[item.key];
+    return same(plan.changes.collection?.cards[item.key], e && cardValue(rec(local.collection), item.key, e));
+  }
+  if (item.list === 'placements') {
+    const e = log.placements?.[item.key];
+    return same(plan.changes.folders?.placements[item.key], e && placementValue(rec(local.folders ?? null), item.key, e));
+  }
+  if (item.list === 'decks') {
+    const sent = plan.changes.decks?.[item.key];
+    const deck = local.decks.find((d) => d.id === item.key);
+    return !sent || sent.deletedAt !== null || same(sent, deck && deckToDoc(deck));
+  }
+  return true;
 }
 
 /**
  * Applies the successful documents of a push to the log (pure): their items leave the pending set
  * unless they changed during the push, purged tombstones leave the log, and the documents are
- * known to exist in the cloud. Failed documents are untouched (they stay pending).
+ * known to exist in the cloud. Failed documents are untouched (they stay pending). `local` is the device as it is now
+ * (SYNC-189 (b)): an item whose marks were relabelled during the push was sent with its old marks, so it goes on waiting,
+ * as a relabel.
  */
-export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: PushOutcome): StoredSyncLog {
+export function applyPushSuccess(log: StoredSyncLog, plan: PushPlan, outcome: PushOutcome, local?: LocalSnapshot): StoredSyncLog {
   const next = cloneLog(log);
   const ok = (ref: string) => outcome[ref] === 'ok';
   for (const [ref, items] of Object.entries(plan.items)) {
     if (!ok(ref)) continue;
     if (!next.cloudDocs.includes(ref)) next.cloudDocs.push(ref);
-    for (const item of items) if (currentStamp(next, item) === item.t) removePending(next, item.list, item.key);
+    for (const item of items) {
+      if (currentStamp(next, item) !== item.t) continue;
+      const relabelled = local && !stillStored(local, next, plan, item);
+      removePending(next, item.list, item.key);
+      unreject(next, item.list, item.key);
+      if (relabelled) addRelabel(next, item.list as MarkedList, item.key);
+    }
     if (ref === 'collection') delete next.pending.collectionReplace;
   }
   for (const doc of ['collection', 'tags', 'locks', 'folders', 'wishlist', 'sharing'] as const) {

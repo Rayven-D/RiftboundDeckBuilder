@@ -7,6 +7,7 @@ import {
   type PlaceMarks,
   clampPlaceMarks,
   clampToCounts,
+  readMarks,
   kindCount,
 } from '@shared/marks';
 import type {
@@ -164,11 +165,12 @@ const sum = (m: Counts | undefined): number => [...(m?.values() ?? [])].reduce((
 // ---- COPY-108 (H-1521): marks per place. A place's marks map: cardKey → copy key → MarkCounts (within its counts).
 type MarkMap = Map<CardKey, Map<CopyKey, MarkCounts>>;
 
+/** The stored marks as the one shared reader gives them (SYNC-190): what can't be true is no mark, never lowered to fit. */
 function toMarkMap(marks: PlaceMarks | undefined, counts: CardCounts | undefined): MarkMap {
   const out: MarkMap = new Map();
   for (const [k, byKey] of Object.entries(marks ?? {})) {
     const have = Object.fromEntries(counts?.get(k) ?? []);
-    const clean = clampToCounts(byKey, have);
+    const clean = readMarks(byKey, have).marks;
     if (clean) out.set(k, new Map(Object.entries(clean).map(([ck, m]) => [ck, { ...m }])));
   }
   return out;

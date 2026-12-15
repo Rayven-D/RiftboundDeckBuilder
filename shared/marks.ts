@@ -149,28 +149,75 @@ export function applyMarksDelta(marks: CopyMarks | undefined, delta: Record<stri
   return cleanMarks(out);
 }
 
-/**
- * SYNC-013 / SYNC-047: `m` of a stored card is valid: a map of copy keys to maps with only `f`, `p`, `fp`, each an
- * integer 1…`max`; per copy key f + p + fp ≤ its count (`p[c]`, or q − Σ p for `u`); a printing key is a key of `p`;
- * an empty `m`, an empty entry, or any `m` on a tombstone (q 0) is invalid. `undefined` (no `m`) is valid.
- */
-export function validMarks(m: unknown, q: number, p: Record<string, number>, max = 9999): boolean {
-  if (m === undefined) return true;
-  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false;
-  const entries = Object.entries(m as Record<string, unknown>);
-  if (!entries.length || q <= 0) return false;
-  const assigned = Object.values(p).reduce((s, n) => s + n, 0);
-  for (const [ck, raw] of entries) {
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return false;
-    const e = raw as Record<string, unknown>;
-    const keys = Object.keys(e);
-    if (!keys.length || keys.some((k) => !(MARK_KINDS as readonly string[]).includes(k))) return false;
-    if (!keys.every((k) => typeof e[k] === 'number' && Number.isInteger(e[k]) && (e[k] as number) >= 1 && (e[k] as number) <= max)) return false;
-    const have = ck === 'u' ? q - assigned : p[ck];
-    if (ck !== 'u' && !Object.prototype.hasOwnProperty.call(p, ck)) return false;
-    if (markedCount(e as MarkCounts) > (have ?? 0)) return false;
+/** SYNC-190: marks read per copy key. `ignored` = something was left out, so the stored value needs cleaning. */
+export interface ReadMarks<T> {
+  marks: T | undefined;
+  ignored: boolean;
+}
+
+const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const ownCount = (counts: Readonly<Record<string, number>>, key: string): number =>
+  Object.prototype.hasOwnProperty.call(counts, key) ? counts[key] : 0;
+
+/** SYNC-190 (a): one copy key's entry over `have` copies: only `f`, `p`, `fp`, each 1…`max`, f + p + fp ≤ `have`; else null. */
+function readEntry(raw: unknown, have: number, max: number): MarkCounts | null {
+  if (!isMap(raw) || have < 1) return null;
+  const out: MarkCounts = {};
+  const entries = Object.entries(raw);
+  if (!entries.length) return null;
+  for (const [kind, n] of entries) {
+    if (!(MARK_KINDS as readonly string[]).includes(kind)) return null;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > max) return null;
+    out[kind as MarkKind] = n;
   }
-  return true;
+  return markedCount(out) > have ? null : out;
+}
+
+/**
+ * SPEC-010 SYNC-190 (H-1559; *default, proposed*): THE reader of stored foil and promo marks, for the client and the
+ * functions alike. `counts` maps each copy key of the item to its count. An entry that can't be true (no copies of that
+ * key, another kind than `f` / `p` / `fp`, a count that is not an integer 1…`max`, or more marks than copies) is ignored
+ * whole, never lowered to fit; the other entries stay. Marks that are no map, or an empty one, are ignored entirely.
+ * Marks never make an item invalid: the copies always stay. Never throws.
+ */
+export function readMarks(m: unknown, counts: Readonly<Record<string, number>>, max = 9999): ReadMarks<CopyMarks> {
+  if (m === undefined) return { marks: undefined, ignored: false };
+  if (!isMap(m)) return { marks: undefined, ignored: true };
+  const out: CopyMarks = {};
+  let ignored = false;
+  for (const [ck, raw] of Object.entries(m)) {
+    const e = readEntry(raw, ownCount(counts, ck), max);
+    if (e) out[ck] = e;
+    else ignored = true;
+  }
+  const any = Object.keys(out).length > 0;
+  return { marks: any ? out : undefined, ignored: ignored || !any };
+}
+
+/** `readMarks` for a card `{ q, p }` (SYNC-013): its copy keys are the printings of `p`, and `u` = q − Σ p. */
+export function readCardMarks(m: unknown, q: number, p: Readonly<Record<string, number>>, max = 9999): ReadMarks<CopyMarks> {
+  const assigned = Object.values(p).reduce((s, n) => s + n, 0);
+  return readMarks(m, { ...p, u: Math.max(0, q - assigned) }, max);
+}
+
+/** `readMarks` for a deck's `copyMarks` over its `copies`, or a folder's marks over its placements (card → copy key → count). */
+export function readPlaceMarks(
+  m: unknown,
+  copies: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined,
+  max = 9999,
+): ReadMarks<PlaceMarks> {
+  if (m === undefined) return { marks: undefined, ignored: false };
+  if (!isMap(m)) return { marks: undefined, ignored: true };
+  const out: PlaceMarks = {};
+  let ignored = false;
+  for (const [k, raw] of Object.entries(m)) {
+    const held = copies && Object.prototype.hasOwnProperty.call(copies, k) ? copies[k] : {};
+    const r = readMarks(raw, held, max);
+    if (r.marks) out[k] = r.marks;
+    if (r.ignored) ignored = true;
+  }
+  const any = Object.keys(out).length > 0;
+  return { marks: any ? out : undefined, ignored: ignored || !any };
 }
 
 /** A copy of `marks`, or undefined (for writing a card value with `m` only when it has one). */
@@ -219,36 +266,6 @@ export function clampPlaceMarks(
     if (c) out[k] = c;
   }
   return Object.keys(out).length ? out : undefined;
-}
-
-/**
- * SYNC-020 v0.40 / SYNC-047: a placement's `m` is valid for its counts `c`: undefined, or a non-empty map whose every key
- * is a key of `c`, each entry non-empty with only `f`, `p`, `fp` of integers 1…`max`, and f + p + fp ≤ `c[key]`.
- */
-export function validCountMarks(m: unknown, c: Readonly<Record<string, number>>, max = 9999): boolean {
-  if (m === undefined) return true;
-  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false;
-  const entries = Object.entries(m as Record<string, unknown>);
-  if (!entries.length) return false;
-  for (const [ck, raw] of entries) {
-    if (!Object.prototype.hasOwnProperty.call(c, ck)) return false;
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return false;
-    const e = raw as Record<string, unknown>;
-    const keys = Object.keys(e);
-    if (!keys.length || keys.some((k) => !(MARK_KINDS as readonly string[]).includes(k))) return false;
-    if (!keys.every((k) => typeof e[k] === 'number' && Number.isInteger(e[k]) && (e[k] as number) >= 1 && (e[k] as number) <= max)) return false;
-    if (markedCount(e as MarkCounts) > (c[ck] ?? 0)) return false;
-  }
-  return true;
-}
-
-/** SYNC-018 (h): a deck's `copyMarks` is valid for its `copies`: undefined, or a non-empty map of valid per-card marks. */
-export function validPlaceMarks(m: unknown, copies: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined, max = 9999): boolean {
-  if (m === undefined) return true;
-  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false;
-  const entries = Object.entries(m as Record<string, unknown>);
-  if (!entries.length) return false;
-  return entries.every(([k, v]) => !!copies && Object.prototype.hasOwnProperty.call(copies, k) && validCountMarks(v, copies[k], max));
 }
 
 /** A deep copy of place marks with zeros and empty entries left out; undefined when none is left. */

@@ -12,6 +12,8 @@ import { PRICE_CACHE_KEY, PRICE_ENV, PRICE_READER, type PriceCache, PriceNotice 
 
 /** PRICE-112: at most one read per 24 hours per browser. */
 export const PRICE_READ_EVERY_MS = 24 * 60 * 60 * 1000;
+/** PRICE-112 (H-1558): a read that found no document is remembered for 1 hour only. */
+export const PRICE_NO_DOC_READ_EVERY_MS = 60 * 60 * 1000;
 /** After a failed read (offline), the next one at the earliest (H-1541): a new chip never reads again by itself. */
 export const PRICE_RETRY_AFTER_MS = 5 * 60 * 1000;
 
@@ -46,7 +48,8 @@ export class PriceData {
   readonly pending = computed(() => this.userOn() && this.loading() && !this.cache());
   /**
    * PRICE-112: a page about to show a price calls this. Reads only when prices may show (PRICE-081: never with the
-   * switch off) and the cache is older than 24 hours (or absent); one read at a time; a failed read keeps the cache
+   * switch off) and the cache is older than 24 hours (1 hour when that read found no document) or absent; a malformed or
+   * switched-off document is a document and keeps its 24 hours; one read at a time; a failed read keeps the cache
    * and is not tried again for PRICE_RETRY_AFTER_MS, however many chips ask; `scanScreen` (the scan screen opening,
    * SCAN-108 (g)) makes its one read inside that wait too. A read already running is never doubled.
    */
@@ -54,7 +57,8 @@ export class PriceData {
     this.wanted.set(true);
     if (!this.userOn() || this.reading) return;
     const c = this.cache();
-    if (c && this.env.now() - c.readAt < PRICE_READ_EVERY_MS) return;
+    const keep = c?.doc == null ? PRICE_NO_DOC_READ_EVERY_MS : PRICE_READ_EVERY_MS;
+    if (c && this.env.now() - c.readAt < keep) return;
     // The scan screen opening reads even inside the wait (SCAN-108 (g)); chips, also on that screen, never do.
     if (!opts.scanScreen && this.failedAt !== null && this.env.now() - this.failedAt < PRICE_RETRY_AFTER_MS) return;
     this.loading.set(true);

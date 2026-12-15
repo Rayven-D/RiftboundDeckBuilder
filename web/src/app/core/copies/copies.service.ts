@@ -41,14 +41,15 @@ export const CARD_INBOX = 'Card Inbox';
  */
 export function repairAfterPull(input: RepairInput, now: string = new Date().toISOString()): RepairOutput | null {
   const r = repairStored({ ...input, now });
-  // SPEC-015 0.10 COPY-109 (b) (H-1521): after a pull and after COPY-065, the places' marks are brought in line; silent.
-  const marks = settleMarks(input.collection, r?.folders ?? input.folders, mergeDecks(input.decks, r?.decks ?? []), now);
-  if (!r && !marks) return null;
+  // SPEC-015 COPY-109 (b) (H-1521, H-1559): after a pull and after COPY-065, the places' marks are brought in line; silent,
+  // and apart from the repair's own changes, because a relabel is not a user change (SYNC-189).
+  const relabels = settleMarks(input.collection, r?.folders ?? input.folders, mergeDecks(input.decks, r?.decks ?? []));
+  if (!r && !relabels) return null;
   const names = new Map(input.decks.map((d) => [d.id, d.name] as const));
-  const folders = marks?.folders ?? r?.folders;
   return {
-    ...(folders ? { folders } : {}),
-    decks: mergeDecks(r?.decks ?? [], marks?.decks ?? []),
+    ...(r?.folders ? { folders: r.folders } : {}),
+    ...(r?.decks.length ? { decks: r.decks } : {}),
+    ...(relabels ? { relabels } : {}),
     ...(r?.locks ? { locks: r.locks } : {}),
     ...(r ? { notice: [REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))].join(' ') } : {}),
   };
@@ -63,8 +64,8 @@ function mergeDecks(base: readonly UserDeck[], changed: readonly UserDeck[]): Us
 }
 
 /** COPY-109 on stored records: the folders record and the decks whose marks it relabels, or null when none. */
-function settleMarks(collection: StoredCollection | null, folders: StoredFolders | null, decks: readonly UserDeck[], now: string) {
-  const r = placeMarksStored({ collection, folders, decks, now });
+function settleMarks(collection: StoredCollection | null, folders: StoredFolders | null, decks: readonly UserDeck[]) {
+  const r = placeMarksStored({ collection, folders, decks });
   return r && (r.folders || r.decks.length) ? r : null;
 }
 
@@ -811,14 +812,16 @@ export class Copies {
     }
     const now = this.now();
     const r = repairStored({ collection, folders, decks, locks, now });
-    // SPEC-015 0.10 COPY-109 (H-1521): the migration (first load of this build) and the repair (every later load, after a
-    // pull, after COPY-065 and after a Replace or its Undo): the places' marks brought in line, one write set, no notice.
-    const marks = settleMarks(collection, r?.folders ?? folders, mergeDecks(decks, r?.decks ?? []), now);
-    if (!r && !marks) return;
-    for (const d of mergeDecks(r?.decks ?? [], marks?.decks ?? [])) await s.decks.update(d, d.updatedAt);
-    const nextFolders = marks?.folders ?? r?.folders;
-    if (nextFolders) await s.folders.save(nextFolders);
-    if (r?.locks) await s.locks.save(r.locks);
+    if (r) {
+      for (const d of r.decks) await s.decks.update(d, d.updatedAt);
+      if (r.folders) await s.folders.save(r.folders);
+      if (r.locks) await s.locks.save(r.locks);
+    }
+    // SPEC-015 COPY-109 (H-1521, H-1559): the migration (first load of this build) and the repair (every later load, after a
+    // pull, after COPY-065 and after a Replace or its Undo): the places' marks brought in line, no notice. Never through
+    // the stores' own `save`: a relabel is not a user change (SYNC-189).
+    const relabelled = await s.relabel.run((x) => settleMarks(x.collection, x.folders, x.decks));
+    if (!r && !relabelled) return;
     if (r) {
       const names = new Map(decks.map((d) => [d.id, d.name] as const));
       this.notify([REPAIR_NOTICE, ...r.unlockedDeckIds.map((id) => repairUnlockedLine(names.get(id) ?? ''))]);

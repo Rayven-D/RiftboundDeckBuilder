@@ -341,6 +341,11 @@ export class SyncService {
     return this.engine.syncNow();
   }
 
+  /** SYNC-118 (H-1554): the user pressed Sync now (account menu, Sign out dialog): changes the cloud refused are tried again. */
+  syncNowPressed(): Promise<void> {
+    return this.engine.syncNow({ retryRejected: true });
+  }
+
   /** Each session's check gets its own number: a check still waiting when a newer session opens stops (no second dialog). */
   private passwordCheck = 0;
 
@@ -414,7 +419,7 @@ export class SyncService {
    * notice "Synced." confirms it; a failure keeps the engine's own error notice (no second notice).
    */
   async syncNowFromMenu(): Promise<void> {
-    await this.engine.syncNow();
+    await this.syncNowPressed();
     const s = this.status();
     if (s.kind === 'synced' && s.pendingCount === 0 && this.online()) this.notify(SYNCED_NOTICE, 'success');
   }

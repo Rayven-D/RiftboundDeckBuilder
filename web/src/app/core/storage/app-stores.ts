@@ -150,6 +150,9 @@ export class AppStores {
       get sharing() {
         return cur().sharing;
       },
+      get relabel() {
+        return cur().relabel;
+      },
       get printingCodes() {
         return cur().printingCodes;
       },

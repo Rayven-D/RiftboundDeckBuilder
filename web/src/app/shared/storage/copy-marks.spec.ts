@@ -11,7 +11,9 @@ import {
   markOf,
   marksDelta,
   takeMarks,
-  validMarks,
+  readCardMarks,
+  readMarks,
+  readPlaceMarks,
 } from '@shared/marks';
 
 const P = 'OGN-007a/298';
@@ -63,20 +65,39 @@ describe('IMP-083 foil and promo marks per copy key', () => {
     expect(marksDelta(undefined, undefined)).toBeUndefined();
   });
 
-  it('SYNC-013 / SYNC-047: valid m: only f, p, fp of 1…9999, within the copy key\'s count, printing keys in p; none on a tombstone', () => {
+  it('SYNC-190 (a): an entry that can\'t be true is ignored whole, never lowered; the others stay', () => {
     const p = { [P]: 3 };
-    expect(validMarks(undefined, 3, p)).toBe(true);
-    expect(validMarks({ [P]: { f: 1 } }, 3, p)).toBe(true);
-    expect(validMarks({ u: { p: 1 } }, 4, p)).toBe(true);
-    expect(validMarks({ [P]: { f: 2, fp: 2 } }, 3, p)).toBe(false); // sum above the count
-    expect(validMarks({ u: { p: 1 } }, 3, p)).toBe(false); // no unassigned copy
-    expect(validMarks({ 'OGN-007/298': { f: 1 } }, 3, p)).toBe(false); // not a key of p
-    expect(validMarks({ [P]: { x: 1 } }, 3, p)).toBe(false); // unknown key
-    expect(validMarks({ [P]: { f: 0 } }, 3, p)).toBe(false);
-    expect(validMarks({ [P]: { f: 1.5 } }, 3, p)).toBe(false);
-    expect(validMarks({ [P]: { f: 10000 } }, 10000, { [P]: 10000 })).toBe(false);
-    expect(validMarks({}, 3, p)).toBe(false); // an empty m is never written
-    expect(validMarks({ [P]: {} }, 3, p)).toBe(false);
-    expect(validMarks({ u: { p: 1 } }, 0, {})).toBe(false); // a tombstone has no m
+    const none = { marks: undefined, ignored: true };
+    expect(readCardMarks(undefined, 3, p)).toEqual({ marks: undefined, ignored: false });
+    expect(readCardMarks({ [P]: { f: 1 } }, 3, p)).toEqual({ marks: { [P]: { f: 1 } }, ignored: false });
+    expect(readCardMarks({ u: { p: 1 } }, 4, p)).toEqual({ marks: { u: { p: 1 } }, ignored: false });
+    expect(readCardMarks({ [P]: { f: 2, fp: 2 } }, 3, p)).toEqual(none); // sum above the count: not lowered to 3
+    expect(readCardMarks({ u: { p: 1 } }, 3, p)).toEqual(none); // no unassigned copy
+    expect(readCardMarks({ 'OGN-007/298': { f: 1 } }, 3, p)).toEqual(none); // not a key of p
+    for (const bad of [{ x: 1 }, { f: 1, x: 1 }, { f: 0 }, { f: -1 }, { f: 1.5 }, { f: '1' }, {}, null, [1], 'f']) {
+      expect(readCardMarks({ [P]: bad }, 3, p)).toEqual(none);
+    }
+    expect(readCardMarks({ [P]: { f: 10000 } }, 10000, { [P]: 10000 })).toEqual(none);
+    expect(readCardMarks({ u: { p: 1 } }, 0, {})).toEqual(none); // a tombstone has no marks
+    expect(readCardMarks({ [P]: { f: 4 }, u: { p: 1 } }, 4, p)).toEqual({ marks: { u: { p: 1 } }, ignored: true });
+  });
+
+  it('SYNC-190: marks that are no map, or an empty one, are ignored entirely; a name like a built-in property is no copy key', () => {
+    for (const bad of [null, 5, 'f', [], {}]) {
+      expect(readMarks(bad, { [P]: 3 })).toEqual({ marks: undefined, ignored: true });
+      expect(readPlaceMarks(bad, { gust: { [P]: 3 } })).toEqual({ marks: undefined, ignored: true });
+    }
+    expect(readMarks({ constructor: { f: 1 } }, { [P]: 3 })).toEqual({ marks: undefined, ignored: true });
+  });
+
+  it('SYNC-190 (a): place marks (a deck\'s copyMarks, a folder\'s marks) are read per card and copy key', () => {
+    const copies = { gust: { [P]: 1, u: 2 } };
+    expect(readPlaceMarks({ gust: { [P]: { f: 3 }, u: { p: 2 } }, jinx: { u: { f: 1 } } }, copies)).toEqual({
+      marks: { gust: { u: { p: 2 } } },
+      ignored: true,
+    });
+    expect(readPlaceMarks({ gust: { u: { f: 1 } } }, copies)).toEqual({ marks: { gust: { u: { f: 1 } } }, ignored: false });
+    expect(readPlaceMarks({ gust: { u: { f: 1 } } }, undefined)).toEqual({ marks: undefined, ignored: true });
+    expect(readPlaceMarks(undefined, copies)).toEqual({ marks: undefined, ignored: false });
   });
 });

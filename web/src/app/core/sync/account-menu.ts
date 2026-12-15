@@ -602,7 +602,7 @@ export class AccountMenu {
     const data: SignOutDialogData = {
       pending: () => this.sync.pendingCount(),
       online: this.sync.online,
-      syncNow: () => this.sync.syncNow(),
+      syncNow: () => this.sync.syncNowPressed(),
     };
     const ref = this.dialog.open(SignOutDialog, dialogConfig('small', { data, restoreFocus: trigger ?? true }));
     const signOut = (await firstValueFrom(ref.afterClosed())) === true;

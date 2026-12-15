@@ -46,6 +46,7 @@ import {
   hashCard,
   hashPlacement,
   hashWishlistEntry,
+  isRelabel,
   isoToMs,
   msToIso,
   unreject,
@@ -239,8 +240,10 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
   for (const e of wishlist?.entries ?? []) rl.wishlist[e.id] = toWishValue(e);
   const stampsOf = (m: Record<string, { t: Ms; h: string; deleted: boolean }>) =>
     Object.fromEntries(Object.entries(m).map(([k, e]) => [k, logStamp(e)!]));
+  // SYNC-189 (e) / TRADE-106 (H-1559): an item that waits only as a mark relabel is not this device's edit.
+  const edits = (list: 'cards' | 'placements' | 'decks') => log.pending[list].filter((k) => !isRelabel(log, list, k));
   const rlog: RebaseLog = {
-    pending: { cards: log.pending.cards, placements: log.pending.placements, decks: log.pending.decks, wishlist: log.pending.wishlist },
+    pending: { cards: edits('cards'), placements: edits('placements'), decks: edits('decks'), wishlist: log.pending.wishlist },
     stamps: {
       cards: stampsOf(log.cards),
       placements: stampsOf(log.placements),

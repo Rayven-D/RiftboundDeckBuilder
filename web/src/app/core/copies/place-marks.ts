@@ -1,5 +1,6 @@
 import { MARK_KINDS } from '@shared/marks';
-import type { CardKey, IsoDateTime, StoredCollection, StoredFolders, UserDeck } from '../../shared/storage/records';
+import { type MarkRelabels, cleanCollection, cleanDeck, cleanFolders, withDeckMarks, withFolderMarks } from '../../shared/sync/relabel';
+import type { CardKey, StoredCollection, StoredFolders, UserDeck } from '../../shared/storage/records';
 import { CopiesLedger, deckListOrder, deckPlace, folderOrder, folderPlace } from './copies';
 import type { MarkRelabel, PlaceRef, PlacesInput } from './types';
 
@@ -64,19 +65,25 @@ function run(input: Pick<PlacesInput, 'collection' | 'folders' | 'decks'>) {
 
 /**
  * COPY-109 on stored records (the app's settle after every load and write, and the sync engine after a pull): runs
- * `placeMarks` and writes the relabels into the folders record and every deck whose `copyMarks` changed, stamped `now`
- * (a deck's `copiesUpdatedAt`, COPY-101, so the Decks list order does not move). Null when nothing changes or the
- * collection is unreadable. No notice (COPY-109).
+ * `placeMarks` on the stored marks as SYNC-190 reads them, and returns the folders record and every deck whose marks
+ * change. A relabel is not a user change (v0.11, H-1559): every `t`, `updatedAt` and `copiesUpdatedAt` stays exactly as it
+ * was, and nothing but marks differs; `BrowserStores.relabel` and the sync engine save it (SYNC-189). Null when nothing
+ * changes or the collection is unreadable. No notice (COPY-109).
  */
 export function placeMarksStored(args: {
   collection: StoredCollection | null;
   folders: StoredFolders | null;
   decks: readonly UserDeck[];
-  now: IsoDateTime;
-}): { folders: StoredFolders | null; decks: UserDeck[] } | null {
+}): Required<MarkRelabels> | null {
   if (!args.collection) return null;
-  const folders = args.folders ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null };
-  const { L, relabels } = run({ collection: args.collection, folders, decks: args.decks });
+  const stored = args.folders && cleanFolders(args.folders);
+  const folders = stored ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null };
+  const decks = args.decks.map(cleanDeck);
+  const { L, relabels } = run({ collection: cleanCollection(args.collection), folders, decks });
   if (!relabels.relabels.length) return null;
-  return { folders: args.folders ? L.foldersRecord(args.folders, args.now) : null, decks: L.deckRecords(args.decks, args.now) };
+  const f = stored && L.foldersRecord(stored, stored.updatedAt);
+  return {
+    folders: f ? withFolderMarks(stored, f.placementMarks) : null,
+    decks: L.deckRecords(decks, '').map((d) => withDeckMarks(decks.find((x) => x.id === d.id)!, d.copyMarks)),
+  };
 }

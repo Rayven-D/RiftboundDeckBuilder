@@ -21,6 +21,7 @@ import {
 import {
   FullSyncLog,
   addPending,
+  addRelabel,
   canonicalJson,
   cloneLog,
   hashAssignment,
@@ -31,6 +32,7 @@ import {
   hashWishlistEntry,
   SHARING_HIDDEN_HASH,
   isoToMs,
+  keepPending,
   parseSharingLogKey,
   sharingLogKey,
   msToIso,
@@ -78,6 +80,7 @@ import {
 import { combineDuplicates } from '../storage/wishlist-entries';
 import { type CopyMarks, copyMarks, copyPlaceMarks } from '@shared/marks';
 import { finishRebase, rebasePulled } from './rebase';
+import { type DirtyMarks, cleanPulled } from './relabel';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
@@ -239,16 +242,19 @@ const sameDeck = (a: UserDeck, b: UserDeck) => {
  * SPEC-019 TRADE-106 / TRADE-107 (H-881): the trade receipts are rebased first (`rebasePulled`: the device's value plus
  * the trade's delta, stamped and pending, for every item a trade wrote that this device also changed), then the normal
  * per-item merge runs on the rebased records, then the rebased records are written and the locked decks a trade left
- * short are unlocked (`finishRebase`).
+ * short are unlocked (`finishRebase`). Marks that can't be true are left out of the pulled items first (`cleanPulled`,
+ * SYNC-190): they never make an item invalid.
  */
-export function mergePulled(input: MergeInput): MergeResult {
+export function mergePulled(raw: MergeInput): MergeResult {
+  const { pulled, dirty } = cleanPulled(raw.pulled);
+  const input: MergeInput = { ...raw, pulled };
   const pre = rebasePulled(input);
-  const result = mergeDocs({ ...input, local: pre.local, log: pre.log });
+  const result = mergeDocs({ ...input, local: pre.local, log: pre.log }, dirty);
   finishRebase(result, pre, input);
   return result;
 }
 
-function mergeDocs(input: MergeInput): MergeResult {
+function mergeDocs(input: MergeInput, dirty: DirtyMarks): MergeResult {
   const { local, pulled, now, absentMeansDeleted } = input;
   const log = cloneLog(input.log);
   const result: MergeResult = { decksPut: [], decksDelete: [], log, notices: [], invalid: false, newerSchema: [] };
@@ -276,7 +282,7 @@ function mergeDocs(input: MergeInput): MergeResult {
     const localT = mine ? deckChangeTime(mine) : tomb ? tomb.deletedAt : -Infinity;
     const docT = docChangeTime(doc);
     if (docT < localT) {
-      addPending(log, 'decks', id); // local won (SYNC-042)
+      keepPending(log, 'decks', id); // local won (SYNC-042)
       continue;
     }
     removePending(log, 'decks', id);
@@ -298,6 +304,7 @@ function mergeDocs(input: MergeInput): MergeResult {
       }
       delete log.deckTombstones[id];
       log.knownDecks[id] = docT;
+      if (dirty.decks.has(id)) addRelabel(log, 'decks', id); // SYNC-190 (c): the cloud gets the cleaned deck
     }
   }
   if (pulled.fullRead && absentMeansDeleted) {
@@ -332,7 +339,7 @@ function mergeDocs(input: MergeInput): MergeResult {
         }
         const e = log.cards[k];
         if (c.t < (e?.t ?? -Infinity)) {
-          addPending(log, 'cards', k);
+          keepPending(log, 'cards', k);
           continue;
         }
         const value = c.q > 0 ? cardFromCloud(c) : undefined;
@@ -344,6 +351,7 @@ function mergeDocs(input: MergeInput): MergeResult {
         log.cards[k] = { t: c.t, deleted: !value, h: value ? hashCard(value) : '' };
         removePending(log, 'cards', k);
         unreject(log, 'cards', k);
+        if (dirty.cards.has(k)) addRelabel(log, 'cards', k); // SYNC-190 (c)
       }
       if (absentMeansDeleted) {
         for (const k of Object.keys(log.cards)) {
@@ -386,7 +394,7 @@ function mergeDocs(input: MergeInput): MergeResult {
     const doc = pulled.folders;
     if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('folders');
     else {
-      const merged = mergeFolders(localFolders, doc, log, absentMeansDeleted, now, result);
+      const merged = mergeFolders(localFolders, doc, log, absentMeansDeleted, now, result, dirty);
       if (merged) {
         result.folders = { ...merged, updatedAt: iso };
         log.recordUpdatedAt.folders = iso;
@@ -609,6 +617,7 @@ function mergeFolders(
   absentMeansDeleted: boolean,
   now: Ms,
   result: MergeResult,
+  dirty: DirtyMarks,
 ): StoredFolders | null {
   const folders = new Map<string, Folder>((local?.folders ?? []).map((f) => [f.id, f]));
   // SYNC-020 v0.40 (H-1521): a placement's value is its counts and its marks.
@@ -662,7 +671,7 @@ function mergeFolders(
     }
     const e = log.placements[key];
     if (cp.t < (e?.t ?? -Infinity)) {
-      addPending(log, 'placements', key);
+      keepPending(log, 'placements', key);
       continue;
     }
     const m = copyMarks(cp.m);
@@ -675,6 +684,7 @@ function mergeFolders(
     log.placements[key] = { t: cp.t, deleted: !value, h: value ? hashPlacement(value.c, value.m) : '' };
     removePending(log, 'placements', key);
     unreject(log, 'placements', key);
+    if (dirty.placements.has(key)) addRelabel(log, 'placements', key); // SYNC-190 (c)
   }
 
   if (absentMeansDeleted) {

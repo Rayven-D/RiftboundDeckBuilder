@@ -11,6 +11,7 @@ import type {
 import {
   PendingList,
   addPending,
+  addRelabel,
   canonicalJson,
   cloneLog,
   hashAssignment,
@@ -19,6 +20,7 @@ import {
   hashPlacement,
   hashTag,
   hashWishlistEntry,
+  isRelabel,
   isoToMs,
   msToIso,
   rememberCreated,
@@ -259,6 +261,7 @@ export function reconcileDecks(
     next.knownDecks[d.id] = ms;
     delete next.deckTombstones[d.id];
     addPending(next, 'decks', d.id);
+    unreject(next, 'decks', d.id); // SYNC-118: its content changed
   }
   for (const [id, known] of Object.entries(next.knownDecks)) {
     if (present.has(id) || unreadable.includes(id) || next.deckTombstones[id]) continue;
@@ -316,6 +319,7 @@ export function stampDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): St
     pushAfter: now + DECK_UNDO_MS,
     createdAt: isoToMs(deck.createdAt),
     wasPending: next.pending.decks.includes(deck.id),
+    ...(isRelabel(next, 'decks', deck.id) ? { wasRelabel: true } : {}),
   };
   next.knownDecks[deck.id] = deletedAt;
   addPending(next, 'decks', deck.id);
@@ -333,6 +337,7 @@ export function cancelDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): S
   const next = cloneLog(log);
   delete next.deckTombstones[deck.id];
   next.knownDecks[deck.id] = deckChangeTime(deck);
-  if (!tomb.wasPending) removePending(next, 'decks', deck.id);
+  if (!tomb.wasPending || tomb.wasRelabel) removePending(next, 'decks', deck.id);
+  if (tomb.wasRelabel) addRelabel(next, 'decks', deck.id); // SYNC-189: it waits as what it was
   return next;
 }

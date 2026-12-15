@@ -232,6 +232,8 @@ export interface DeckTombstoneEntry {
   createdAt: Ms;
   /** Whether the deck was pending before the delete, so an Undo restores that (SYNC-035). */
   wasPending: boolean;
+  /** SYNC-189 (H-1559): that waiting was only a mark relabel, so an Undo restores it as one. Absent = no. */
+  wasRelabel?: boolean;
 }
 /**
  * SPEC-018 FRND-040 / SYNC-172 (H-833): `state/sharing`. Each map entry is `{ h, t }` (`h: false` = shown again, a
@@ -259,6 +261,18 @@ export interface StoredSyncLog {
   };
   knownDecks: Record<string, Ms>;
   rejected: string[];
+  /**
+   * SYNC-124 (H-1559): the `rejected` items whose document was too large, so the status keeps "This data is too large to
+   * sync." after a reload. Read only together with `rejected`. Absent = none.
+   */
+  rejectedTooLarge?: string[];
+  /**
+   * SYNC-189 (H-1559): the pending items that wait only because the app placed, repaired or cleaned their foil and promo
+   * marks, each as `<item ref>@<change time>`. The time is kept so that an edit by an older build, which doesn't know this
+   * list, is never read as a relabel: an entry counts only while the item is pending with that very time. Device-local,
+   * never synced. Absent in an older log = none.
+   */
+  relabels?: string[];
   /**
    * SYNC-040 cursors. SPEC-019 TRADE-105 (H-881): `receipts`, the third cursor, for `users/{uid}/tradeReceipts`
    * (absent in a log written before it: the next receipts query reads every receipt).

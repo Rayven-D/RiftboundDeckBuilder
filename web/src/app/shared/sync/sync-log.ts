@@ -1,5 +1,5 @@
 import type { CollectionCard, CopyKey, Folder, Tag, TagId, WishlistEntry } from '../storage/records';
-import type { StoredSyncLog } from './sync-types';
+import type { Ms, StoredSyncLog } from './sync-types';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** SYNC-034 */
@@ -139,15 +139,71 @@ export type PendingList = 'cards' | 'tags' | 'assignments' | 'locks' | 'decks' |
 
 const pendingArray = (log: StoredSyncLog, list: PendingList): string[] => (log.pending[list] ??= []);
 
-export function addPending(log: StoredSyncLog, list: PendingList, key: string): void {
+/** Pending as it is: an item already pending stays what it was, an edit or a mark relabel (SYNC-042, SYNC-189). */
+export function keepPending(log: StoredSyncLog, list: PendingList, key: string): void {
   const a = pendingArray(log, list);
   if (!a.includes(key)) a.push(key);
+}
+
+/** Pending as a real change (SYNC-031): the item is no longer a mark relabel. */
+export function addPending(log: StoredSyncLog, list: PendingList, key: string): void {
+  keepPending(log, list, key);
+  dropRelabel(log, list, key);
 }
 
 export function removePending(log: StoredSyncLog, list: PendingList, key: string): void {
   const a = pendingArray(log, list);
   const i = a.indexOf(key);
   if (i >= 0) a.splice(i, 1);
+  dropRelabel(log, list, key);
+}
+
+/** The change time the log holds for an item (a deck: `knownDecks`, or its tombstone's). */
+export function itemTime(log: StoredSyncLog, list: PendingList, key: string): Ms | undefined {
+  if (list === 'decks') return log.deckTombstones[key]?.deletedAt ?? log.knownDecks[key];
+  return (log[list] as Record<string, { t: Ms }> | undefined)?.[key]?.t;
+}
+
+// ---- SYNC-189 (H-1559): mark relabels, saved and sent without a new change time ----
+
+/** The lists whose items carry foil and promo marks. */
+export type MarkedList = 'cards' | 'placements' | 'decks';
+const refOfRelabel = (entry: string): string => entry.slice(0, entry.lastIndexOf('@'));
+
+function dropRelabel(log: StoredSyncLog, list: PendingList, key: string): void {
+  if (!log.relabels?.length) return;
+  const ref = itemRef(list, key);
+  log.relabels = log.relabels.filter((r) => refOfRelabel(r) !== ref);
+}
+
+/** The item waits only because its marks were relabelled: pending, listed, and its change time is still the listed one. */
+export function isRelabel(log: StoredSyncLog, list: PendingList, key: string): boolean {
+  return (
+    !!log.relabels?.includes(`${itemRef(list, key)}@${itemTime(log, list, key)}`) && !!log.pending[list]?.includes(key)
+  );
+}
+
+/**
+ * SYNC-189 (a): the item's marks were relabelled (its stamp in the log is already right and its time unchanged). It waits
+ * to be sent as a relabel, unless a real edit of it is waiting: then it stays that edit. Either way it is no longer
+ * rejected, because its content changed (SYNC-118).
+ */
+export function addRelabel(log: StoredSyncLog, list: MarkedList, key: string): void {
+  unreject(log, list, key);
+  if (log.pending[list]?.includes(key) && !isRelabel(log, list, key)) return;
+  addPending(log, list, key);
+  (log.relabels ??= []).push(`${itemRef(list, key)}@${itemTime(log, list, key)}`);
+}
+
+/**
+ * SYNC-189 (b): some relabel is waiting that a push would send (so that push needs a pull first). Rejected ones count only
+ * when that push retries them.
+ */
+export function hasRelabels(log: StoredSyncLog, retryRejected = false): boolean {
+  const rejected = new Set(retryRejected ? [] : log.rejected);
+  return (['cards', 'placements', 'decks'] as const).some((list) =>
+    (log.pending[list] ?? []).some((k) => isRelabel(log, list, k) && !rejected.has(itemRef(list, k))),
+  );
 }
 
 /** Item ref used by `rejected` (SYNC-118). */
@@ -156,6 +212,18 @@ export const itemRef = (list: PendingList, key: string): string => `${list}:${ke
 export function unreject(log: StoredSyncLog, list: PendingList, key: string): void {
   const ref = itemRef(list, key);
   log.rejected = log.rejected.filter((r) => r !== ref);
+  if (log.rejectedTooLarge) log.rejectedTooLarge = log.rejectedTooLarge.filter((r) => r !== ref);
+}
+
+/** SYNC-118 / SYNC-124 (H-1554): the rejected items still waiting, read from the stored log (so also after a reload). */
+export function waitingRejected(log: StoredSyncLog): { list: PendingList; key: string; tooLarge: boolean }[] {
+  const large = new Set(log.rejectedTooLarge ?? []);
+  return log.rejected.flatMap((ref) => {
+    const at = ref.indexOf(':');
+    const list = ref.slice(0, at) as PendingList;
+    const key = ref.slice(at + 1);
+    return log.pending[list]?.includes(key) ? [{ list, key, tooLarge: large.has(ref) }] : [];
+  });
 }
 
 /** SYNC-018: remembers a deck's `createdAt` for its tombstone. */

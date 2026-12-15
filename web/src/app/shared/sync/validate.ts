@@ -10,7 +10,6 @@ import {
   WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
-import { validCountMarks, validMarks, validPlaceMarks } from '@shared/marks';
 import { validForkedFrom, validHistory } from '../deck-history/history-shape';
 import type {
   CloudAssignment,
@@ -25,7 +24,8 @@ import type {
 
 /**
  * SYNC-047: the client checks each pulled item against SYNC-013…018 and the SPEC-003/006/007 limits,
- * because the rules cannot check map entries (SYNC-112). Invalid items are skipped by the merge.
+ * because the rules cannot check map entries (SYNC-112). Invalid items are skipped by the merge. Foil and promo marks are
+ * not checked here: marks never make an item invalid (SYNC-190, H-1559); `cleanPulled` leaves out what can't be true.
  */
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -40,9 +40,7 @@ export function validCard(v: unknown): v is CloudCard {
   const counts = Object.values(v['p']);
   if (!counts.every((n) => isInt(n, 1, LIMITS.maxCardQuantity))) return false;
   const sum = (counts as number[]).reduce((s, n) => s + n, 0);
-  if (v['q'] === 0) return counts.length === 0 && v['m'] === undefined; // a tombstone has no `m`
-  // SYNC-013 / SYNC-047 v0.31: `m` (SPEC-003 IMP-083 marks) has only f / p / fp of 1…9999 per copy key, within its count.
-  return sum <= v['q'] && validMarks(v['m'], v['q'], v['p'] as Record<string, number>, LIMITS.maxCardQuantity); // COLL-002
+  return sum <= v['q']; // COLL-002; a tombstone (`q: 0`) has no printings
 }
 
 export function validTag(v: unknown): v is CloudTag {
@@ -95,11 +93,7 @@ const validCopyCounts = (v: unknown): boolean =>
 /** SYNC-020: a placement key `<folderId>|<cardKey>` and its value `{ c, t }` (`c: {}` = the tombstone). */
 export function validPlacement(key: string, v: unknown): v is CloudPlacement {
   if (!validFolderId(key.slice(0, 8)) || key[8] !== '|' || key.length < 10) return false;
-  if (!isObj(v) || !isTime(v['t']) || !validCopyCounts(v['c'])) return false;
-  // SYNC-020 v0.40 / SYNC-047 (H-1521): `m` keys are keys of `c`, f + p + fp ≤ c[key]; a tombstone carries none.
-  const c = v['c'] as Record<string, number>;
-  if (v['m'] !== undefined && !Object.keys(c).length) return false;
-  return validCountMarks(v['m'], c, LIMITS.maxCardQuantity);
+  return isObj(v) && isTime(v['t']) && validCopyCounts(v['c']);
 }
 
 /** SYNC-021 / SYNC-047: an entry id key of `state/wishlist` (`w_` + 6 characters, WISH-090). */
@@ -158,8 +152,6 @@ export function validDeck(id: string, v: unknown): v is DeckDoc {
   // SYNC-018 (a) v0.22: COPY-101 copies (cardKey → CopyKey → integer ≥ 1) and their change time.
   const copies = v['copies'];
   if (copies !== undefined && (!isObj(copies) || !Object.values(copies).every(validCopyCounts))) return false;
-  // SYNC-018 (h) v0.40 (H-1521): `copyMarks` within `copies` (f + p + fp ≤ copies[k][c]).
-  if (!validPlaceMarks(v['copyMarks'], copies as Record<string, Record<string, number>> | undefined, LIMITS.maxCardQuantity)) return false;
   if (v['copiesUpdatedAt'] !== undefined && !isTime(v['copiesUpdatedAt'])) return false;
   const removed = v['importRemovedLines'];
   if (removed !== undefined && (!Array.isArray(removed) || !removed.every((x) => typeof x === 'string'))) return false;

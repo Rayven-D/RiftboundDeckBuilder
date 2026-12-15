@@ -17,7 +17,7 @@ export const REBASE_KINDS: readonly RebaseKind[] = ['cards', 'placements', 'deck
 
 /**
  * TRADE-106's cases: (a) pending on this device → rebase; (b) the cloud carries the receipt's stamp S → normal merge;
- * (c) the cloud holds this device's own last push (a blind push over the trade) → rebase; (d) another device wrote the
+ * (c) the cloud holds this device's own last push (a blind push over the trade; same change time) → rebase; (d) another device wrote the
  * item after S → normal merge (that device rebases).
  */
 export type RebaseCase = 'a' | 'b' | 'c' | 'd';
@@ -67,7 +67,10 @@ export interface RebaseLocal {
 
 /** The device's sync log, as the rule needs it (SYNC-030…035). */
 export interface RebaseLog {
-  /** Keys pending on this device, per kind (decks: deck ids, tombstones included). */
+  /**
+   * Keys pending on this device, per kind (decks: deck ids, tombstones included). Without the items that wait only as a
+   * mark relabel (SYNC-189 (e), v0.1.24): a relabel is not an edit.
+   */
   pending: Record<RebaseKind, readonly string[]>;
   /**
    * The log's stamp per key (cards, placements, wishlist: `{ t, h }`; decks: `{ t: knownDecks[id], h: '' }`). After a
@@ -115,13 +118,14 @@ const nextStamp = (now: number, previous: number | undefined): number =>
 
 /**
  * TRADE-106 (a) to (d) for one item. `pending` wins first; then the receipt's stamp in the cloud; then the cloud being
- * this device's own last push (same stamp and hash as the log's entry); otherwise another device wrote it after S.
+ * this device's own last push (the log's change time; v0.1.24: the hash is not compared, because a mark relabel keeps the
+ * time, SYNC-189); otherwise another device wrote it after S.
  */
 export function rebaseCase(item: { pending: boolean; cloud: Stamp | undefined; log: Stamp | undefined }, stamp: number): RebaseCase {
   if (item.pending) return 'a';
   if (item.cloud === undefined) return 'd';
   if (item.cloud.t === stamp) return 'b';
-  if (item.log !== undefined && item.log.t === item.cloud.t && item.log.h === item.cloud.h) return 'c';
+  if (item.log !== undefined && item.log.t === item.cloud.t) return 'c';
   return 'd';
 }
 
