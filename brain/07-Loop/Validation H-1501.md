@@ -26,3 +26,27 @@ tags: [loop, validation]
 - Burst read rate on the desktop proxy halved (26.5 to 13.2 reads/s; worker busy 108 % to 53 %): the loop now awaits the reads and then the next camera frame (`scan-loop.ts` tick, `nextVideoFrame`), so with ~44 ms reads each worker idles up to a frame. SCAN-113 (a) says "full speed, as before"; on RJ's phone (1.3 to 1.5 s reads, 67 ms frames) the cost is estimated at about 5 %. Not filed; AC 68/69 lock times pass.
 - The SCAN-028 (b) unit suite now runs with `hold = false` (the fallback path); the held path is covered by `scan-watch.spec.ts` and the e2e.
 - No phone measured (Open question 33).
+
+## Retry 1
+
+2026-12-14 · H-1501 (retry 1) + H-1503 · FAIL · commit 0e5e7d50 (validated against SPEC-020 0.3.0; brain-only 975f21ea SPEC-020 0.3.1 landed during the run, code unchanged) · lint, build, unit (3723), 4 scan e2e files (179, AC61_ALL=1), L-027/L-020 own repeats (84 AC 61 runs), L-002, L-003, L-007, L-025, L-029, L-030, L-032, V-008, V-009, V-011, V-012, spec-drift check · 1 failure
+
+### Checks run
+- **V-008:** `npm run lint` all files pass; `npm run build` exit 0; `ng test --watch=false` 228 files, 3723 tests passed. L-002: no `NG0` code, no unhandled error.
+- **e2e (E2E_PORT 4383, `AC61_ALL=1`, one worker, 28.8 min):** `camera-scan-heat-h1501`, `camera-scan-h1229`, `camera-scan-polish-h1274`, `camera-scan-left`: **179 of 179 passed** (ACs 66 to 75, 52, 57, 58, 61 all green in this batch).
+- **L-027 / L-020 own repeats:** `camera-scan-left.e2e.ts -g "AC 61" --repeat-each=4` with `AC61_ALL=1` (18 shaking held-card runs over OGN-265/298, SFD-203/221, OGN-247/298 at 3 spots, list open and closed, plus the shaking swap test and both back-to-back swap tests; 84 runs, 32.5 min): **83 passed, 1 failed** (see Failures). The three swap tests passed 12 of 12 (no second count, no wrong card). Across both batches: 1 wrong card in 102 AC 61 runs on HEAD.
+- **L-003 / L-007 (scripted):** all 69 `| SCAN-nnn | MUST |` IDs of SPEC-020 are named in an `it(`/`test(`/`describe(` title; none unnamed. ACs 52, 57, 58, 61, 66 to 75 each appear in test titles.
+- **L-025:** API Contracts `version: 1.81` (dev 1.80); the v1.81 changelog entry now also names H-1503; v1.81 not used on `origin/dev`. PASS.
+- **L-029:** no untracked files; H-1503 adds no source file. PASS. **L-032:** H-1503 changes no constant or camera request. PASS.
+- **L-030:** batch 1 rewrote 13 PNGs under `brain/07-Loop/` (H-1229-*, H-1250, H-1252, H-1266-*, H-1268-*); restored with `git checkout`. Tree clean apart from this note and the board.
+- **V-009:** the API Contracts and Session Log additions add no new wikilink. **V-011:** no Firebase/AWS import in `shared/scan/`. **V-012:** no `RGAPI-`.
+- **Report (H-1501 Accept):** before/after reader calls per second for the held card (28.3 to 0) and no-lock (26.5 before 0.3.0; 13.2 at try 1; 19.2 after H-1503, `heat-results-after-H-1503.json`, Session Log says "about 19 to 22"), fake camera, desktop; "No phone was measured" stated. PASS.
+- **Spec-drift (SCAN-020/021/022/027 vs 0.3.0):** late code reads handled as their own tick fit SCAN-021 ("one confident read locks") and SCAN-022 ("2 of the last 3 reads"); they are dropped once `dropReads` bumps the epoch, and a paused decider without a swap ignores them (`handle` returns idle). The second name read on the Otsu copy is still "on the same frame" but is a second read where 0.3.0 says "read once more"; no MUST is contradicted. SPEC-020 0.3.1 (975f21ea) already records both as built (SCAN-027 "as built, H-1503", changelog "late code reads counting"), so no spec-writer row.
+
+### Failures
+- **test-fail (L-027, H-1503 Accept, AC 61):** `camera-scan-left.e2e.ts:148` "OGN-265/298 held 20 s at spot 3 while it shakes up to 1 % of the box every 120 ms" (390, list closed), repeat 1 of my 84-run batch. Expected list `["OGN-265/298 x1"]`; actual `["OGN-200/298 x1"]` with the picker "Is this the right card?" open ("The name didn't match (name looks like Viktor, Herald of the Arcane)"). The `installScanLog` log (11 entries, kept at `C:\Users\Rayven\AppData\Local\Temp\claude\s\928088093787\scratchpad\scan-log-fail1.json`): t1840 band `GNIE65/298` (no snap); t1875 band `OGN 265/298` conf 45.7, dist 0 (right card, not confident, "reading"); t1926 **tight** `OGN * 200/298` conf 55, dist 0; t1952 band `DGNI66/208` conf 0 snaps OGN-166/298 dist 2; t1961 **tight** `OGN * 200/298` conf 55 again (frame 1930) → **lock OGN-200/298 "2 of 3"**; t2102 name check reads "Herald of the Arcane" → picker (SCAN-027 worked; SCAN-052 (a) leaves the guess on the list). So the cause is not the race H-1503 fixed: the tight crop misread 265 as 200 twice in a row with confidence 55, and 0.3.0's 2-of-3 locked it. Same symptom as try 1 (same card, wrong code), so H-1503's "never reproduced" does not hold. SPEC-020 0.3.1's SCAN-022 (agreeing reads must be of different filters) is aimed at this; whether the two tight reads count as one filter depends on which binarisation each tight read carries. Row H-1504 (builder, P0).
+
+### Notes
+- Nit, invisible: in `scan-decider.ts` the JSDoc of `checkName` ("Another card or no name, and the lock was not a confident exact code: the picker…") now sits above the new `nameConfirms` method; `checkName` has none. Fix with the next scan change.
+- The fake camera's rules box moved to 82 to 91.5 % of the card's height (out of the name crop) and to rgb 160; a harness change, recorded in the Session Log.
+- No phone measured (Open question 33).
