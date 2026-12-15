@@ -24,7 +24,7 @@ Checked at HEAD 7847878b on `loop/board-2026-12-14-1656` (merge of origin/dev c8
 - **Screens with no price document against origin/dev** (7 screens, 1440 dark and 390 light): 12 identical, Wishlist 2 pixels apart, editor at 1440 20 px taller (H-1546).
 
 ## Merge
-- SPEC-010 0.42, SPEC-020 0.3.2, [[API Contracts]] 1.87: headers, changelogs, index and current pins agree (L-001, L-019, L-025). SPEC-010 AC 132 / Open question 40 / section S and SPEC-020 AC 80 / Open question 35 / section P are cited consistently.
+- SPEC-010 0.42, SPEC-020 0.3.2, [[API Contracts]] 1.87: headers, changelogs, index and current pins agree (L-001, L-019, L-025). SPEC-010 AC 132 / Open question 40 / section S and SPEC-020 AC 140 / Open question 40 / section P are cited consistently.
 - Text: every line of either parent missing from the merge is a renumber, a pin or version move, or joined into another line. Nothing lost.
 - `validAccountUpdate` takes both fields, the create still takes only `lastSeenRelease`.
 - Nits, not filed: SPEC-010's 0.39 changelog line still says "new section R" (now S; the 0.42 line explains it); API Contracts' "Marks per place" heading cites SPEC-019 0.1.22 (now 0.1.23).
@@ -65,7 +65,7 @@ Checked at HEAD 162a01cd (fixes 2b9e8f1a, 162a01cd), emulators only.
 ## Retry 2
 Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held price read, 390 dark. SPEC-020 0.3.4 and SPEC-021 0.2.3 (another session, during this run) were not judged.
 
-2026-12-15 · H-1513 · **FAIL** · named e2e files, unit, own probes, mutations, spec check · H-1584 (SCAN-108 (h) / AC 81 (d) against the build); every other check passes
+2026-12-15 · H-1513 · **FAIL** · named e2e files, unit, own probes, mutations, spec check · H-1584 (SCAN-108 (h) / AC 141 (d) against the build); every other check passes
 2026-12-15 · H-1548 · **FAIL** · spec check, own probes · H-1584 (a difference between spec and build with no row)
 2026-12-15 · H-1549 · **FAIL** · spec check, timing probe · H-1585 (SCAN-140 (b) against SCAN-112 (b), (c))
 2026-12-15 · H-1551 · **PASS** · unit, e2e, own probes, mutations · none (documentation row H-1586)
@@ -74,7 +74,7 @@ Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held
 - Lint clean, both `tsc` configs clean, `ng test` 3,901 of 3,901 (239 files; no `NG0`, no unhandled error), build (initial 599.82 kB).
 - **Playwright, 17 files** (all `camera-scan*`, `prices-h1513`, `mark-tiles-h1514`, `collection-*`, `wishlist*`, `import-marks-h1168`): 251 run, 250 passed, 1 failed. `collection-scroll.e2e.ts:23` (H-173, one value 1, expected 0) passes 4 of 4 alone: load flake, file not touched by the diff.
 - Not tested here: full Playwright suite, `test:rules`, `test:functions`, `e2e:emulators`, 1440 and light theme for the changed cases.
-- Pins, index and brackets for SPEC-020 0.3.3 and SPEC-021 0.2.2: clean. Every new clause is marked *default, proposed*, with Open questions 35, 36 and 28.
+- Pins, index and brackets for SPEC-020 0.3.3 and SPEC-021 0.2.2: clean. Every new clause is marked *default, proposed*, with Open questions 40, 41 and 28.
 
 **Retry 1's two probes**
 - Read failed on Collection, scanner opened at once: exactly 1 read; card read before the document shows no chip, then "$5.57" in the card view and the row; box unmoved.
@@ -85,7 +85,7 @@ Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held
 **AC 81 (e), "20 cards": pass.** The unit test asks 30 times up to 1 ms before 5 minutes (1 read), then at 5 minutes (2); the e2e checks real chips. Own probe: 20 rows shown after a failed read plus 6 more scans made 1 read.
 
 **Failures**
-- **H-1584:** SCAN-108 (h) says the room is "kept until it closes" and the empty room "stays until the scanner closes" (AC 81 (d), PRICE-101). The build decides again each time the scanner becomes ready. After the page is hidden and shown (SCAN-017; also what a press on a price chip does), scanner never closed: the empty room goes (`--slot-h` 96 to 64 px, box top 118 to 171); and late prices with no room appear (0 to 1 chip, box top 171 to 118). The same code path runs after Try again, a camera change and the import review's way back (from the code, not run). No scan is lost: the guide box is not shown while the camera restarts, so the text is the likely fix.
+- **H-1584:** SCAN-108 (h) says the room is "kept until it closes" and the empty room "stays until the scanner closes" (AC 141 (d), PRICE-101). The build decides again each time the scanner becomes ready. After the page is hidden and shown (SCAN-017; also what a press on a price chip does), scanner never closed: the empty room goes (`--slot-h` 96 to 64 px, box top 118 to 171); and late prices with no room appear (0 to 1 chip, box top 171 to 118). The same code path runs after Try again, a camera change and the import review's way back (from the code, not run). No scan is lost: the guide box is not shown while the camera restarts, so the text is the likely fix.
 - **H-1585:** SCAN-140 (b) adds the card "at once ... no countdown is left to wait for". In its own main case (A's new row moves the box) the box moves as the 3.5 s countdown starts, so about 2 s are left when the 1.5 s is over (measured). SCAN-112 (b), (c) hold such a lock until the countdown ends. SCAN-110 still says "the one exception" is the name check.
 
 **Lessons used:** L-034 and L-032 (H-1584, H-1585), L-033 (H-1586). Held: L-001, L-002, L-003, L-007, L-011, L-014, L-019, L-020, L-030.
