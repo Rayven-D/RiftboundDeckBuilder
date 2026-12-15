@@ -724,3 +724,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-15 | H-1546 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1544 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1545 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1539 | validator | opus | FAIL | try 1 | runtime, spec-drift | — |
