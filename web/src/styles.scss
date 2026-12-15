@@ -544,6 +544,12 @@ html {
   > .cdk-overlay-pane.dialog-sheet-panel {
     --notice-clear-bottom: 0px;
   }
+
+  /* H-1507: the H-788 cap of a centred dialog's surface (calc(100svh - 4rem), below) would beat the inherited cap and
+   * push a tall dialog's action bar below the window under a notice; here the surface keeps the pane's cap. */
+  > .cdk-overlay-pane.mat-mdc-dialog-panel:not(.card-dialog-panel) .mat-mdc-dialog-surface {
+    max-height: inherit;
+  }
 }
 
 /* SPEC-010 SYNC-150 (g), H-246: on phones the account menu opens upward from the tab bar's account tab. Its right
@@ -1399,6 +1405,23 @@ html.vt-sidebar::view-transition-new(*) {
 
   .mat-mdc-dialog-content {
     overscroll-behavior: contain;
+  }
+}
+
+/* SPEC-012 LOG-091 (H-1507, RJ 2026-12-14: "at the very bottom of the mobile dialog, and have the button span all the way
+ * across"): on phones the What's new sheet's one button fills the action bar's inner width (the bar's side padding is
+ * the content's, --space-5), at least 44 px tall; the bar stays pinned under the scrolling entries (the shell's flex
+ * surface), above the safe-area inset the sheet's surface already pads. */
+@media (max-width: 40rem) {
+  .whats-new-panel .mat-mdc-dialog-actions.app-dialog-actions {
+    padding-inline: var(--space-5);
+  }
+
+  .whats-new-panel .mat-mdc-dialog-actions .whats-new-ok.mat-mdc-button-base {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
   }
 }
 

@@ -1,6 +1,6 @@
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { DestroyRef, Injectable, InjectionToken, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -35,6 +35,9 @@ import { USERNAME_TEXT } from '../../shared/account/username';
 import { NoticeLayer } from '../notice-layer';
 import { routeSettled } from '../../shared/route-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
+import { newestDatedRelease, whatsNewFor, type WhatsNew } from '../../shared/changelog/whats-new';
+import { openWhatsNewDialog } from '../changelog/whats-new-dialog';
 
 /** H-832: `friends` is the SPEC-018 port (absent in tests that need no friends); H-880: `trades` is the SPEC-019 port. */
 export type AdapterLoader = () => Promise<{
@@ -101,6 +104,8 @@ export class SyncService {
   private readonly providers = inject(AUTH_PROVIDERS);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  /** SPEC-012 LOG-081: the bundled release entries (the What's new dialog's content and its release version). */
+  private readonly changelog = inject(CHANGELOG_DATA);
 
   readonly status = signal<SyncStatus>({ kind: 'signed-out' });
   readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -138,6 +143,17 @@ export class SyncService {
   private readonly engine: SyncEngine;
   /** SYNC-184 (e): settles when the password check (and its dialog, if any) is done. */
   private passwordStep: Promise<void> = Promise.resolve();
+  /**
+   * SPEC-012 LOG-084 (d) (H-1507): the dialogs the app opens on its own that are still due or open (Set a password,
+   * Choose a username, the released-name prompt). What's new opens only once none is left.
+   */
+  private readonly ownDialogs = new Set<Promise<unknown>>();
+  /** LOG-084 (d): the open What's new dialog; an own dialog that becomes due meanwhile waits for it to close. */
+  private whatsNewRef: MatDialogRef<unknown, unknown> | null = null;
+  /** A What's new check is waiting or its dialog is open (one at a time). */
+  private whatsNewBusy = false;
+  /** LOG-084 (f): `uid|release` pairs shown in this page load; never shown twice, even if the write failed. */
+  private readonly whatsNewShown = new Set<string>();
   private started = false;
   private hiddenAt: number | null = null;
   /** The app is being torn down (MatDialog closes its dialogs then): no focus is moved. */
@@ -156,16 +172,19 @@ export class SyncService {
       adapters: () => this.adapters(),
       now: () => Date.now(),
       appVersion: environment.appVersion,
+      newestRelease: newestDatedRelease(this.changelog)?.version ?? null, // SYNC-188 (c), LOG-085
+      onSessionSynced: () => void this.maybeWhatsNew(), // SPEC-012 LOG-084 (a), (b)
       isOnline: () => navigator.onLine,
       notify: (m, kind) => this.notify(m, kind),
       leaveSignInLink: () => this.leaveSignInLink(),
       // SYNC-184 (e) (v0.38): the username prompts wait for the required Set a password dialog.
       // H-1328: a Sign out from Set a password ends the session: then no username prompt follows.
-      onAccountCreated: () => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername() : undefined)),
-      onUsernameReleased: (old) => void this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername(old) : undefined)), // SYNC-170 (g)
+      // LOG-084 (d): each is one of the app's own dialogs, which What's new waits for.
+      onAccountCreated: () => void this.own(this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername() : undefined))),
+      onUsernameReleased: (old) => void this.own(this.passwordStep.then(() => (this.stillSignedIn() ? this.promptUsername(old) : undefined))), // SYNC-170 (g)
       onSessionOpened: (how) => {
         if (how === 'password' || how === 'google') return; // SYNC-184 (b): it has a password (Google: not asked)
-        this.passwordStep = this.ensurePassword();
+        this.passwordStep = this.own(this.ensurePassword());
       },
       onStatus: (s) => {
         // H-679 / TEST-064 (c): a session for a uid becomes expected (the gate leaves signed-out) or a sign-in
@@ -212,7 +231,11 @@ export class SyncService {
         return undefined;
       })
       // H-084: a failed start shows the sync error status and notice, never an unhandled rejection.
-      .catch(() => this.engine.startFailed());
+      .catch(() => {
+        this.engine.startFailed();
+        // SPEC-012 LOG-084 (b): the restore could not run (offline, the chunk did not load): the cached value counts.
+        void this.maybeWhatsNew();
+      });
   }
 
   pendingCount(): number {
@@ -325,6 +348,7 @@ export class SyncService {
       ),
     );
     if (gate !== 'open' || this.destroyed || check !== this.passwordCheck) return;
+    await this.whatsNewClosed(); // LOG-084 (d): never stacked on What's new
     // H-1322: not inside a route view transition (the email link's URL clean-up): that crashed Chromium's renderer.
     await routeSettled(this.router);
     if (this.destroyed || check !== this.passwordCheck || !this.stillSignedIn()) return;
@@ -425,6 +449,65 @@ export class SyncService {
     return r;
   }
 
+  /** LOG-084 (d): tracks one of the app's own dialogs (due or open) until it has settled. */
+  private own<T>(step: Promise<T>): Promise<T> {
+    this.ownDialogs.add(step);
+    const done = () => void this.ownDialogs.delete(step);
+    step.then(done, done);
+    return step;
+  }
+
+  /** Resolves once no What's new dialog is open. */
+  private async whatsNewClosed(): Promise<void> {
+    while (this.whatsNewRef) await firstValueFrom(this.whatsNewRef.afterClosed());
+  }
+
+  /** SPEC-012 LOG-082, LOG-084 (c), (f): what the dialog would list now, or null when none is due. */
+  private whatsNewDue(): (WhatsNew & { key: string }) | null {
+    const uid = this.engine.accountUid();
+    if (!uid) return null;
+    const due = whatsNewFor(this.changelog, this.engine.lastSeenRelease());
+    if (!due) return null;
+    const key = `${uid}|${due.version}`;
+    return this.whatsNewShown.has(key) ? null : { ...due, key };
+  }
+
+  /**
+   * SPEC-012 section H (H-1507): after a sync pass of a signed-in session (or a start-up that could only use the cache),
+   * opens the What's new dialog when the account's last seen release is older than the newest dated one. It waits
+   * for the app's own dialogs and any open dialog or sheet to close (LOG-084 (d)) and for the route to settle
+   * (H-1322, LOG-084 (e)), checks again, and opens at most once per release per page load (LOG-084 (f)). Any way of
+   * closing records the release as seen at once; the write never delays the close (LOG-089).
+   */
+  private async maybeWhatsNew(): Promise<void> {
+    if (this.whatsNewBusy || this.destroyed || !this.whatsNewDue()) return;
+    this.whatsNewBusy = true;
+    try {
+      for (;;) {
+        while (this.ownDialogs.size) await Promise.allSettled([...this.ownDialogs]);
+        while (this.dialog.openDialogs.length) await firstValueFrom(this.dialog.afterAllClosed);
+        await routeSettled(this.router);
+        if (this.destroyed) return;
+        if (!this.ownDialogs.size && !this.dialog.openDialogs.length) break;
+      }
+      const due = this.whatsNewDue();
+      if (!due) return;
+      this.whatsNewShown.add(due.key);
+      const ref = openWhatsNewDialog(this.dialog, { entries: due.entries });
+      this.whatsNewRef = ref;
+      ref.beforeClosed().subscribe(() => {
+        // The app's teardown closes dialogs too: that is not a dismissal.
+        if (!this.destroyed) void this.engine.markReleaseSeen(due.version);
+      });
+      await firstValueFrom(ref.afterClosed());
+      this.whatsNewRef = null;
+      // LOG-092 (c): Material puts focus back where it was; when that was nowhere, the main content.
+      if (!this.destroyed) refocusAfterDialog(undefined);
+    } finally {
+      this.whatsNewBusy = false;
+    }
+  }
+
   /** H-1328: false once the user signed out (e.g. from the required Set a password dialog). */
   private stillSignedIn(): boolean {
     return this.gate.state() !== 'signed-out';
@@ -438,6 +521,7 @@ export class SyncService {
    */
   async promptUsername(released?: string): Promise<void> {
     if (this.destroyed) return;
+    await this.whatsNewClosed(); // LOG-084 (d): never stacked on What's new
     await routeSettled(this.router); // H-1322: never opened inside a route view transition
     if (this.destroyed) return;
     const data: UsernameDialogData = {

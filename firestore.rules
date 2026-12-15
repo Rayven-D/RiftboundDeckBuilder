@@ -54,12 +54,21 @@ service cloud.firestore {
     }
 
     // ---- account: users/{uid} (SYNC-012) ----
-    // Create: exactly the five keys; no username at creation (SYNC-156, SYNC-112).
+    // Create: exactly the five keys, plus the optional lastSeenRelease (v0.39); no username at creation (SYNC-156,
+    // SYNC-112).
     function validAccount(d) {
-      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], [])
+      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['lastSeenRelease'])
         && validMeta(d)
         && d.createdAt is timestamp
-        && shortString(d.lastClientVersion, 40);
+        && shortString(d.lastClientVersion, 40)
+        && validSeenRelease(d);
+    }
+
+    // SPEC-010 v0.39 SYNC-188 / SYNC-112 (H-1507): the optional What's new release `0.0.X` (X >= 1, no leading zeros),
+    // at most 16 characters. Not compared with the stored value (the client never lowers it).
+    function validSeenRelease(d) {
+      return !('lastSeenRelease' in d)
+        || (shortString(d.lastSeenRelease, 16) && d.lastSeenRelease.matches('^0\\.0\\.[1-9][0-9]*$'));
     }
 
     // Update: the same keys plus the optional username (v0.14, SYNC-156) and usernameReleased (v0.27, SYNC-170).
@@ -74,10 +83,11 @@ service cloud.firestore {
     }
 
     function validAccountUpdate(d, before) {
-      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased'])
+      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased', 'lastSeenRelease'])
         && validMeta(d)
         && d.createdAt is timestamp
         && shortString(d.lastClientVersion, 40)
+        && validSeenRelease(d)
         && sameField(d, before, 'username')
         && sameField(d, before, 'usernameReleased');
     }

@@ -1,0 +1,362 @@
+/**
+ * H-1507 (SPEC-012 v0.3.0 section H, ACs 14 to 23): the What's new dialog in a real browser at 1440 and 390 wide.
+ *
+ * The session is a seeded sync log (signed in, first sync done) with Firebase blocked, so the session restore cannot
+ * run and the dialog decides from the cached `lastSeenRelease` (LOG-084 (b): "if that read fails or the device is
+ * offline, the cached value is used"); a dismissal is recorded in the sync log and stays pending (LOG-089). The cloud
+ * side (the create, the one `update()`) is in the unit tests and `e2e/whats-new-h1507.emu.ts`.
+ *
+ * Data: the bundled `changelog.json`, whose newest dated release is 0.0.6 (`Sign in with a password`), so these tests
+ * use 0.0.5 where the spec's test data has 0.0.6, and 0.0.3 where it has 0.0.4 (three missed releases). The spec's
+ * exact data (0.0.7 `Price lists`) is in the unit tests (`whats-new-prompt.spec.ts`).
+ *
+ * Screenshots for the brain (both themes, 1440 and 390): set WHATS_NEW_SHOTS=1.
+ */
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { MemoryBackend } from '../src/app/core/storage/kv-backend';
+import { createBrowserStores } from '../src/app/core/storage/browser-stores';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
+import { emptySyncLog } from '../src/app/shared/sync/sync-log';
+import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures';
+
+const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
+const shots = !!process.env['WHATS_NEW_SHOTS'];
+
+type Entry = { version: string; date: string | null; title: string };
+const DATED = (CHANGELOG as Entry[]).filter((e) => e.date !== null);
+const NEWEST = DATED[0];
+const vNum = (v: string) => Number(v.split('.')[2]);
+const older = (n: number) => `0.0.${vNum(NEWEST.version) - n}`;
+
+async function seed(page: Page, lastSeen: string | null | undefined, theme: 'light' | 'dark' = 'dark'): Promise<void> {
+  const backend = new MemoryBackend();
+  const now = Date.now();
+  const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
+  await stores.log.save({
+    ...emptySyncLog(),
+    uid: 'e2e-whats-new-user',
+    sessionExpected: true,
+    lastFullSyncAt: now,
+    lastSyncAt: now,
+    ...(lastSeen === undefined ? {} : { lastSeenRelease: lastSeen }),
+  });
+  await page.goto(STATIC_PAGE);
+  await page.evaluate(
+    ({ entries, theme }) => {
+      localStorage.clear();
+      for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+      localStorage.setItem('device-theme', theme);
+    },
+    { entries: Object.fromEntries(backend.data), theme },
+  );
+}
+
+const dialog = (page: Page) => page.getByRole('dialog', { name: "What's new" });
+const ok = (page: Page) => dialog(page).getByRole('button', { name: 'Oh, cool!' });
+
+async function storedSeen(page: Page): Promise<{ value: string | null; pending: boolean }> {
+  return page.evaluate((key) => {
+    const raw = localStorage.getItem(key);
+    const log = raw ? JSON.parse(raw) : {};
+    return { value: log.lastSeenRelease ?? null, pending: !!log.lastSeenReleasePending };
+  }, STORAGE_KEYS.syncLog);
+}
+
+async function opened(page: Page, path = '/decks'): Promise<void> {
+  await page.goto(path);
+  await expect(dialog(page)).toBeVisible();
+  await expect(ok(page)).toBeFocused();
+}
+
+/** The slide or fade has ended: two reads of the pane's box 150 ms apart are equal. */
+async function settled(page: Page): Promise<void> {
+  const box = async () => JSON.stringify(await page.locator('.cdk-overlay-pane:has(mat-dialog-container)').last().boundingBox());
+  let last = await box();
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(150);
+      const now = await box();
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+}
+
+async function noDialogFor(page: Page, ms = 1500): Promise<void> {
+  await page.waitForTimeout(ms);
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+test.beforeAll(() => {
+  if (shots) mkdirSync(SHOTS, { recursive: true });
+});
+
+test.beforeEach(async ({ context }) => {
+  await blockFirebase(context);
+});
+
+test.describe('1440 wide', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("AC 14 older release: one role=dialog named What's new, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    const d = dialog(page);
+    await expect(d).toHaveAttribute('role', 'dialog');
+    await expect(d).toHaveAttribute('aria-modal', 'true');
+    await expect(d.getByRole('heading', { level: 2 })).toHaveText("What's new");
+    await expect(d.getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
+    await expect(d.locator('time')).toHaveAttribute('datetime', NEWEST.date!);
+    await expect(d.locator('ul > li').first()).toBeVisible();
+    await expect(d).not.toContainText(/0\.0\.\d/);
+    await expect(d).not.toContainText('Coming soon');
+    await expect(d.getByRole('button')).toHaveCount(1);
+    await expect(d.getByRole('link')).toHaveCount(0);
+  });
+
+  test('AC 15 same release: no dialog', async ({ page }) => {
+    await seed(page, NEWEST.version);
+    await page.goto('/decks');
+    await noDialogFor(page);
+    expect(await storedSeen(page)).toEqual({ value: NEWEST.version, pending: false });
+  });
+
+  test('AC 15 a newer release stored (another device runs a newer build): no dialog and the value is kept', async ({ page }) => {
+    await seed(page, '0.0.99');
+    await page.goto('/decks');
+    await noDialogFor(page);
+    expect((await storedSeen(page)).value).toBe('0.0.99');
+  });
+
+  test('AC 17 signed out with empty storage: no dialog on /, /tournaments or /changelog, no storage key added, no Firebase request', async ({ page }) => {
+    const firebase: string[] = [];
+    page.on('request', (r) => {
+      if (/firebase|googleapis|:9099|:8080/.test(r.url())) firebase.push(r.url());
+    });
+    await page.goto(STATIC_PAGE);
+    await page.evaluate(() => localStorage.clear());
+    for (const path of ['/', '/tournaments', '/changelog']) {
+      await page.goto(path);
+      await noDialogFor(page, 800);
+    }
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    expect(keys.filter((k) => /seen|whats|release/i.test(k))).toEqual([]);
+    expect(keys.filter((k) => k.startsWith('rift.syncLog'))).toEqual([]);
+    expect(firebase).toEqual([]);
+  });
+
+  for (const [way, close] of [
+    ['(i) Oh, cool!', (page: Page) => ok(page).click()],
+    ['(ii) Escape', (page: Page) => page.keyboard.press('Escape')],
+    ['(iii) a backdrop click', (page: Page) => page.mouse.click(20, 450)],
+  ] as const) {
+    test(`AC 18 ${way} closes it, records the release (pending for the next push) and a reload opens no dialog`, async ({ page }) => {
+      await seed(page, older(1));
+      await opened(page);
+      await close(page);
+      await expect(dialog(page)).toHaveCount(0);
+      await expect.poll(() => storedSeen(page)).toEqual({ value: NEWEST.version, pending: true });
+      await page.reload();
+      await noDialogFor(page);
+    });
+  }
+
+  test("AC 18 (iv) the browser's Back closes it, the URL stays /decks, and one more Back leaves the page", async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    await page.goBack();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/decks');
+    await expect.poll(async () => (await storedSeen(page)).value).toBe(NEWEST.version);
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).pathname).toBe(STATIC_PAGE);
+  });
+
+  test('AC 19 three missed releases show together, newest first, nothing older', async ({ page }) => {
+    await seed(page, older(3));
+    await opened(page);
+    await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText(DATED.slice(0, 3).map((e) => e.title));
+  });
+
+  test('AC 19 an account with no lastSeenRelease sees the newest dated release only', async ({ page }) => {
+    await seed(page, undefined);
+    await opened(page);
+    await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
+  });
+
+  test('AC 21 1440 x 900 one entry: centred, 32rem wide, fits its content with no scroll bar (and no extra tab stop)', async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    await settled(page);
+    const box = (await page.locator('.cdk-overlay-pane:has(mat-dialog-container)').boundingBox())!;
+    expect(Math.round(box.width)).toBe(512);
+    // Centred in the overlay (the window keeps its scrollbar gutter beside it, H-095).
+    const wrapper = (await page.locator('.cdk-global-overlay-wrapper:has(mat-dialog-container)').boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - (wrapper.x + wrapper.width / 2))).toBeLessThanOrEqual(1);
+    const region = dialog(page).locator('.mat-mdc-dialog-content');
+    expect(await region.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await expect(region).not.toHaveAttribute('tabindex', /.*/);
+    for (const theme of ['dark', 'light'] as const) {
+      if (!shots) break;
+      await seed(page, older(1), theme);
+      await opened(page);
+      await settled(page);
+      await page.screenshot({ path: resolve(SHOTS, `whats-new-1440-one-${theme}.png`) });
+    }
+  });
+});
+
+test.describe('1440 x 800', () => {
+  test.use({ viewport: { width: 1440, height: 800 } });
+
+  test('AC 21 an entry list taller than the cap: title and Oh, cool! stay visible, the content scrolls, and the keyboard reaches and scrolls it', async ({ page }) => {
+    await seed(page, older(5));
+    await opened(page);
+    await settled(page);
+    const pane = (await page.locator('.cdk-overlay-pane:has(mat-dialog-container)').boundingBox())!;
+    expect(Math.round(pane.width)).toBe(512);
+    expect(pane.height).toBeLessThanOrEqual(800 - 64 + 1); // the shared cap, calc(100svh - 4rem)
+    const surface = (await page.locator('.mat-mdc-dialog-surface').last().boundingBox())!;
+    expect(surface.y).toBeGreaterThanOrEqual(0);
+    expect(surface.y + surface.height).toBeLessThanOrEqual(800);
+    const d = dialog(page);
+    await expect(d.getByRole('heading', { level: 2 })).toBeInViewport();
+    await expect(ok(page)).toBeInViewport();
+    const region = d.getByRole('region', { name: "What's new entries" });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    expect(await region.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    // LOG-092 (d): Tab moves between the region and the button only.
+    await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(ok(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(region).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('End');
+    await expect
+      .poll(() => region.evaluate((el) => Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1))
+      .toBe(true);
+    await expect(ok(page)).toBeInViewport();
+    for (const theme of ['dark', 'light'] as const) {
+      if (!shots) break;
+      await seed(page, older(5), theme);
+      await opened(page);
+      await settled(page);
+      await page.screenshot({ path: resolve(SHOTS, `whats-new-1440-scroll-${theme}.png`) });
+    }
+  });
+
+  test('AC 23 dismissed once: moving between pages does not open it again', async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    await ok(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    for (const name of ['Collection', 'Wishlist', 'Decks']) {
+      await page.getByRole('navigation').getByRole('link', { name, exact: true }).first().click();
+      await noDialogFor(page, 600);
+    }
+  });
+});
+
+test.describe('390 wide', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('AC 20 phone: the bottom sheet with the handle; Oh, cool! is last, full width of the action bar, at least 44 px, stays in view while the entries scroll; no taller than the cap', async ({ page }) => {
+    await seed(page, older(3));
+    await opened(page);
+    await settled(page);
+    const pane = page.locator('.cdk-overlay-pane:has(mat-dialog-container)');
+    await expect(pane).toHaveClass(/dialog-sheet-panel/);
+    await expect(pane.locator('.dialog-sheet-handle')).toHaveCount(1);
+    const m = await pane.evaluate((p) => {
+      const r = (el: Element) => el.getBoundingClientRect();
+      const actions = p.querySelector<HTMLElement>('.mat-mdc-dialog-actions')!;
+      const content = p.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
+      const button = p.querySelector<HTMLElement>('.whats-new-ok')!;
+      const cs = getComputedStyle(actions);
+      const ccs = getComputedStyle(content);
+      const surface = p.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!;
+      const focusables = [...surface.querySelectorAll<HTMLElement>('button, a, [tabindex]')];
+      return {
+        pane: { top: r(p).top, bottom: r(p).bottom, height: r(p).height },
+        button: { left: r(button).left, right: r(button).right, width: r(button).width, height: r(button).height, bottom: r(button).bottom },
+        actionsInner: r(actions).width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+        actionsLeft: r(actions).left + parseFloat(cs.paddingLeft),
+        contentInner: r(content).width - parseFloat(ccs.paddingLeft) - parseFloat(ccs.paddingRight),
+        actionsBottom: r(actions).bottom,
+        surfaceBottom: r(surface).bottom,
+        lastControl: focusables[focusables.length - 1] === button,
+        scrolls: content.scrollHeight > content.clientHeight,
+      };
+    });
+    expect(Math.abs(m.button.width - m.actionsInner)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.button.width - m.contentInner)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.button.left - m.actionsLeft)).toBeLessThanOrEqual(1);
+    expect(m.button.height).toBeGreaterThanOrEqual(44);
+    expect(m.lastControl).toBe(true);
+    expect(Math.abs(m.pane.bottom - 844)).toBeLessThanOrEqual(1); // at the very bottom of the screen
+    expect(m.pane.height).toBeLessThanOrEqual(844 - 12 + 1); // the shared --sheet-height cap
+    expect(m.scrolls).toBe(true); // three entries are taller than the space left
+    const region = dialog(page).getByRole('region', { name: "What's new entries" });
+    await region.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(ok(page)).toBeInViewport({ ratio: 1 });
+    await region.evaluate((el) => el.scrollTo({ top: 0 }));
+    await expect(ok(page)).toBeInViewport({ ratio: 1 });
+    for (const theme of ['dark', 'light'] as const) {
+      if (!shots) break;
+      await seed(page, older(3), theme);
+      await opened(page);
+      await settled(page);
+      await page.screenshot({ path: resolve(SHOTS, `whats-new-390-${theme}.png`) });
+      await seed(page, older(1), theme);
+      await opened(page);
+      await settled(page);
+      await page.screenshot({ path: resolve(SHOTS, `whats-new-390-one-${theme}.png`) });
+    }
+  });
+
+  test('AC 18 (v) at 390 a swipe down on the handle closes it and records the release; a reload opens no dialog', async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    await settled(page);
+    const handle = (await page.locator('.dialog-sheet-handle').boundingBox())!;
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(x, y + i * 40);
+    await page.mouse.up();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => storedSeen(page)).toEqual({ value: NEWEST.version, pending: true });
+    await page.reload();
+    await noDialogFor(page);
+  });
+
+  test('AC 18 (i) at 390 Oh, cool! closes the sheet and records the release', async ({ page }) => {
+    await seed(page, older(1));
+    await opened(page);
+    await ok(page).tap();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(async () => (await storedSeen(page)).value).toBe(NEWEST.version);
+  });
+
+  test('LOG-092 (f) no horizontal scroll at 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await seed(page, older(3));
+    await opened(page);
+    await settled(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const content = dialog(page).locator('.mat-mdc-dialog-content');
+    expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+});
+
+test('fixture: SEEN_RELEASE is the newest dated release, so other e2e seeds open no What\'s new', () => {
+  expect(SEEN_RELEASE).toBe(NEWEST.version);
+});

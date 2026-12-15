@@ -5,6 +5,8 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
+// H-1507: the account has seen the current release, so What's new (SPEC-012 section H) stays out of these flows.
+import { SEEN_RELEASE } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -96,7 +98,7 @@ async function existingLinkAccount(email: string, name: string): Promise<void> {
   const made = await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/users?documentId=${signedIn.localId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
-    body: JSON.stringify({ fields: { schemaVersion: { integerValue: '1' }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now }, lastClientVersion: { stringValue: 'e2e' } } }),
+    body: JSON.stringify({ fields: { schemaVersion: { integerValue: '1' }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now }, lastClientVersion: { stringValue: 'e2e' }, ...(SEEN_RELEASE ? { lastSeenRelease: { stringValue: SEEN_RELEASE } } : {}) } }),
   });
   expect(made.ok, await made.clone().text()).toBe(true);
   const claimed = await post(`${FUNCTIONS}/claimUsername`, { data: { username: name } }, { Authorization: `Bearer ${signedIn.idToken}` });

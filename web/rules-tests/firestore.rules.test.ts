@@ -575,6 +575,42 @@ describe('SYNC-171 (f) the account username fields are function-only (v0.27, H-8
   });
 });
 
+describe("SYNC-188 / SYNC-114 v0.39 the account's lastSeenRelease (H-1507; SPEC-010 AC 129)", () => {
+  const upd = (f: Firestore, fields: Record<string, unknown>) =>
+    updateDoc(ref(f, 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });
+
+  it("AC 129 / SYNC-114 v0.39 allowed: a create with lastSeenRelease '0.0.7' and a create without it", async () => {
+    await env.clearFirestore();
+    await assertSucceeds(setDoc(ref(db('uA'), 'users/uA'), { ...account(), lastSeenRelease: '0.0.7' }));
+    await assertSucceeds(setDoc(ref(db('uB'), 'users/uB'), account()));
+  });
+
+  it("AC 129 / SYNC-114 v0.39 allowed: an update() setting '0.0.12', and an update() of only lastClientVersion on a document that holds lastSeenRelease", async () => {
+    const a = db('uA');
+    await assertSucceeds(upd(a, { lastSeenRelease: '0.0.12' }));
+    await assertSucceeds(upd(a, { lastClientVersion: 'web-prod-1234567' }));
+    expect((await getDoc(ref(a, 'users/uA'))).data()?.['lastSeenRelease']).toBe('0.0.12');
+  });
+
+  it("AC 129 / SYNC-114 v0.39 denied: '1.0.0', '0.0.07', '0.0.0', '', the number 7 and a 17-character string, on update and on create", async () => {
+    const bad: unknown[] = ['1.0.0', '0.0.07', '0.0.0', '', 7, '0.0.' + '1'.repeat(13)];
+    expect(('0.0.' + '1'.repeat(13)).length).toBe(17);
+    for (const v of bad) await assertFails(upd(db('uA'), { lastSeenRelease: v }));
+    await env.clearFirestore();
+    for (const v of bad) await assertFails(setDoc(ref(db('uA'), 'users/uA'), { ...account(), lastSeenRelease: v }));
+  });
+
+  it('AC 129 / SYNC-114 v0.39 a 16-character value is the longest allowed', async () => {
+    const v = '0.0.' + '1'.repeat(12);
+    expect(v.length).toBe(16);
+    await assertSucceeds(upd(db('uA'), { lastSeenRelease: v }));
+  });
+
+  it('AC 129 / SYNC-110 user B setting lastSeenRelease on users/A is denied', async () => {
+    await assertFails(upd(db('uB'), { lastSeenRelease: '0.0.7' }));
+  });
+});
+
 describe('SYNC-171 (a) usernames/ is closed to clients (v0.27, H-831; AC 105)', () => {
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
