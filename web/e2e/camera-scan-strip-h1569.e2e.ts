@@ -990,7 +990,7 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     const fill = () => b.evaluate((e) => getComputedStyle(e).backgroundColor);
     const off = await fill();
     await b.hover();
-    await expect(page.getByRole('tooltip', { name: 'Pause scanning' })).toBeVisible();
+    await expect(page.locator('.mat-mdc-tooltip', { hasText: 'Pause scanning' })).toBeVisible();
     await page.mouse.move(5, 300);
     await screen(page).locator('.chime').focus();
     await page.keyboard.press('Tab');
