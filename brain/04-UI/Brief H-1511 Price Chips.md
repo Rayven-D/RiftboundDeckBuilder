@@ -29,7 +29,7 @@ One component, three kinds (input `kind`: `link`, `plain`, `button`). Same size 
 | Colours | text `--color-text`; fill transparent; border `1px solid var(--color-border-strong)` |
 | Leading icon | `sell` (Material tag), 14 px, `--color-text-muted`, `aria-hidden`, on **every** price chip so all prices read as one family |
 | Trailing icon | link chip only: `open_in_new` 14 px, `--color-text-muted`; button (deck) chip only: `sync` (cycle) 14 px, `--color-text-muted` |
-| Never | on card art, in a tile, in a list column (PRICE-050, PRICE-067) |
+| Never | on card art, in a tile, or as a column of price figures in a list (PRICE-050, PRICE-067); the one-per-row chips in the rail (section 3.2) and the scan row (section 4) are the allowed exceptions |
 
 **Kinds and states**
 
@@ -69,7 +69,7 @@ OGN-007a Showcase  [3 copies]                    line 1: printing label, then th
 [ sell $1.80  open_in_new ]                      line 2 (own line): the price chip, left aligned, 8 px under line 1
 OGN-... , set name, collector number ...         the existing details lines follow
 ```
-- **Own line under the printing label, left aligned** (*default, proposed*): never beside it at 390 (the sheet's heading line already holds label + count chip and wraps); the same at 1440 so all hosts look alike. The line is 24 px tall plus `--space-2` above and `--space-3` below. Hosts without a count chip (Wishlist, editor, friend) put it under the label the same way.
+- **Own line under the printing label, left aligned** (*default, proposed*): never beside it at 390 (the sheet's heading line already holds label + count chip and wraps); the same at 1440 so all hosts look alike. The line is 24 px tall plus `--space-2` above and `--space-3` below. Hosts without a count chip (editor, friend) put it under the label the same way. **Wishlist** has no printing label: the chip goes on its own line under the name (WISH-033 (i)).
 - Not in the dialog head next to Close / Previous / Next (keeps the head to Close + step buttons, Brief H-698).
 - Previous / Next and printing switch replace the chip in place; the chip's width is reserved while the new price shows its skeleton (no jump). The accessible name changes with it; no live announcement for card steps (the dialog title change already does).
 - A **mark tile's** dialog (any Collection place): the printing heading adds "Foil" / "Promo" / "Promo foil" after the label (COLL-137 (c)); the chip shows that copy's price (a foil tile: Foil price).
@@ -79,7 +79,7 @@ OGN-... , set name, collector number ...         the existing details lines foll
 
 ### 3.1 Deck detail cycling chip (PRICE-062, OWN-172 (b))
 - **Place:** the header's ownership row, after the counts and before **Edit cards** (OWN-156 (d)). **1440:** one row, the chip sits between the counts and the button. **390:** the row already wraps; the chip is its own item in the wrapping row (it may drop under the counts, left aligned, before the Edit cards button); never truncated, `white-space: nowrap`, at most 24 px + 44 px hit area.
-- **Kind:** `button`. Text on open **"Deck total: $12.34"**, then **"Collected total: $1.20"**, then **"Missing total: $11.14"**, then back (RJ W8; "Missing total" sentence case, *default, proposed*). Trailing `sync` icon says "this cycles".
+- **Kind:** `button`. Text on open **"Deck total: $12.34"**, then **"Collected total: $1.20"**, then **"Missing total: $11.14"**, then back (RJ W8: the cycle "Collected total: $1.20" and "Missing Total: $11.14"; RJ W9: "Deck total" as the opening label, after "deck today: $12.34" in W8; "Missing total" sentence case, *default, proposed*). Trailing `sync` icon says "this cycles".
 - **Accessible names (spec verbatim, PRICE-062 (d)):** "Deck total: $12.34. Show collected total" / "Collected total: $1.20. Show missing total" / "Missing total: $11.14. Show deck total". When some copies have no price, this brief puts the no-price part right after the amount: "Deck total: $12.34, 2 copies with no price info. Show collected total" (see section 10). Tooltip "2 copies with no price info" (a `title` is never the only carrier).
 - **Behaviour:** focus stays on the button after a press; a visually hidden `role="status"` `aria-live="polite"` region announces the new text ("Collected total: $1.20"); the state resets on reload, another deck, or coming back (not stored, PRICE-062 (c)).
 - **Motion:** the text swaps in place with a 120 ms (`--dur-fast`) opacity crossfade; chip width animates not at all (set `min-width` to the widest of the three so the row does not shift: reserve it with the longest text, e.g. "Collected total: $9,999.99"). Reduced motion: instant swap.
@@ -143,13 +143,14 @@ Tokens to add (builder): `--color-variant-foil: #fbbf24`, `--color-variant-foil-
 
 ## 7. Account setting: "Show TCGplayer prices" (SYNC-187, PRICE-080)
 - **Place:** the Account Information dialog (SYNC-152 (d)), as its own row in the preferences area, below the username / theme rows. Layout, 1440 and 390 the same: label left, native switch right; the label `--font-size-md`, a muted helper line **only if the spec text exists: none is specified, so none** (do not invent copy). Row min-height 48 px, the whole row a 44 px+ target (label click toggles).
+- **Position in the dialog:** above the separating rule (SYNC-152 (d)).
 - **Semantics (spec):** `role="switch"` with `aria-checked`, at least 44 px tall, visible focus ring `--color-focus`; accessible name "Show TCGplayer prices". Use the same switch component and track / thumb tokens as other switches in the app (Material slide toggle with the app's overrides); on = accent fill + check icon in the thumb (not colour alone).
 - **States:** default on; off; saving is optimistic with no spinner; offline works (push later); a change applies at once without reload, and every price chip, total, deck chip and attribution line appears / disappears with the layout reflowing around it. Reduced motion: switch thumb moves instantly. No toast (silence is correct; the page change is the feedback).
 - Signed out: there is no setting and prices show (PRICE-082).
 
 ## 8. Design decisions that need RJ (all *default, proposed*; nothing here changes a spec)
 1. Price chip look: outlined with a leading tag icon and a trailing open-in-new on links; pill shape.
-2. Spot in dialogs: own line under the printing label, left aligned.
+2. Spot in dialogs: own line under the printing label (Wishlist: under the name), left aligned.
 3. FOIL gold with dark text, PROMO slate with white text.
 4. Rail chip shows the amount only, no tag icon; Wishlist total beside the title on desktop.
 5. Footer notice as muted two-line page-content block.
