@@ -322,7 +322,7 @@ export class ScanScreen {
   });
 
   constructor() {
-    this.prices.want(); // SCAN-108 (g) / PRICE-112: read once when the screen opens; scanning never waits
+    this.prices.want({ scanScreen: true }); // SCAN-108 (g) / PRICE-112: one read when the screen opens, even just after a failed one; scanning never waits
     // SCAN-062: Close, Escape and Back ask "Discard your list?" on a non-empty list (Keep adding focused).
     this.sheet = new CardSheet(this.ref as MatDialogRef<unknown, unknown>, () => this.ref.close(this.result), {}, () => this.canClose());
     this.ref.disableClose = true;

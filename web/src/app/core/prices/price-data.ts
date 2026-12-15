@@ -47,14 +47,16 @@ export class PriceData {
   /**
    * PRICE-112: a page about to show a price calls this. Reads only when prices may show (PRICE-081: never with the
    * switch off) and the cache is older than 24 hours (or absent); one read at a time; a failed read keeps the cache
-   * and is not tried again for PRICE_RETRY_AFTER_MS, however many chips ask.
+   * and is not tried again for PRICE_RETRY_AFTER_MS, however many chips ask; `scanScreen` (the scan screen opening,
+   * SCAN-108 (g)) makes its one read inside that wait too. A read already running is never doubled.
    */
-  want(): void {
+  want(opts: { scanScreen?: boolean } = {}): void {
     this.wanted.set(true);
     if (!this.userOn() || this.reading) return;
     const c = this.cache();
     if (c && this.env.now() - c.readAt < PRICE_READ_EVERY_MS) return;
-    if (this.failedAt !== null && this.env.now() - this.failedAt < PRICE_RETRY_AFTER_MS) return;
+    // The scan screen opening reads even inside the wait (SCAN-108 (g)); chips, also on that screen, never do.
+    if (!opts.scanScreen && this.failedAt !== null && this.env.now() - this.failedAt < PRICE_RETRY_AFTER_MS) return;
     this.loading.set(true);
     this.reading = this.read()
       .then((raw) => {

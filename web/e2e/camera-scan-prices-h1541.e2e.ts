@@ -42,13 +42,17 @@ interface Win {
 }
 
 /** Collection open with its own (blocked) price read over; from now on the test holds every read. */
-async function openCollection(page: Page): Promise<void> {
+async function openCollection(page: Page, cache?: { hoursOld: number; enabled: boolean }): Promise<void> {
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
+  if (cache) {
+    const stored = JSON.stringify({ readAt: Date.now() - cache.hoursOld * 3_600_000, doc: { ...DOC, enabled: cache.enabled } });
+    await page.evaluate((v) => localStorage.setItem('riftPrices.tcgplayer', v), stored);
+  }
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate(async () => {
@@ -111,11 +115,13 @@ const CASES = [
 ] as const;
 for (const tray of [false, true]) {
   for (const [what, before, how] of CASES) {
-    test(`SCAN-108 (g), SCAN-112 / PRICE-101, PRICE-112 (H-1541, 390, tray ${tray ? 'open' : 'closed'}): ${what} during a countdown: the guide box stays, and the card swapped in is read`, async ({ page }) => {
+    test(`SCAN-108 (g), (h), SCAN-112 / SPEC-020 AC 81 (b), (d), (e), (f) / PRICE-101, PRICE-112 (H-1541, 390, tray ${tray ? 'open' : 'closed'}): ${what} during a countdown: the guide box stays, and the card swapped in is read`, async ({ page }) => {
       test.setTimeout(120_000);
       await openCollection(page);
       if (before) await startRead(page);
       await openScan(page, tray);
+      // Opening the screen made the read (SCAN-108 (g)); a read that "starts" later is a second one, after this failed.
+      if (!before) await page.evaluate(() => (window as unknown as Win).__price.fail());
       await showCard(page, A);
       await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
       await countdown(page);
@@ -140,9 +146,88 @@ for (const tray of [false, true]) {
       await expect.poll(() => list(page), { timeout: 15_000 }).toEqual(['OGN-247/298 x1', 'OGN-265/298 x1']);
       // SCAN-108 (g): a card read before the prices arrived gets its chip, where the screen kept room for it.
       const chips = page.locator('app-scan-screen app-price-chip');
-      if (how === 'end' && before) await expect(chips.first()).toContainText('$');
+      if (how === 'end') await expect(chips.first()).toContainText('$'); // the room was kept (AC 81 (b), (d)), the document fills it
       else await expect(chips).toHaveCount(0);
-      expect(await page.evaluate(() => (window as unknown as Win).__price.reads)).toBe(1); // new chips read nothing again
+      expect(await page.evaluate(() => (window as unknown as Win).__price.reads)).toBe(before ? 1 : 2); // new chips read nothing again (AC 81 (e)): the opening read, and the one the test starts
     });
   }
 }
+
+const reads = (page: Page) => page.evaluate(() => (window as unknown as Win).__price.reads);
+const settle = (page: Page, how: 'end' | 'fail') =>
+  page.evaluate(([how, doc]) => {
+    const p = (window as unknown as Win).__price;
+    if (how === 'fail') p.fail();
+    else p.end(doc);
+  }, [how, DOC] as const);
+const closeScan = async (page: Page) => {
+  await page.keyboard.press('Escape');
+  const ask = page.getByRole('alertdialog');
+  if (await ask.isVisible({ timeout: 1000 }).catch(() => false)) await ask.getByRole('button', { name: 'Discard' }).click(); // a non-empty list asks first (SCAN-062)
+  await expect(page.locator('app-scan-screen')).toHaveCount(0);
+};
+const guideTop = (page: Page) => page.evaluate(() => document.querySelector('app-scan-screen .guide')!.getBoundingClientRect().toJSON());
+
+test('SCAN-108 (g) / PRICE-112 / SPEC-020 AC 81 (a), SPEC-021 AC 35 (390): a 30 h old document and a failed read on Collection a moment ago: opening the scanner makes exactly 1 read, and the card then shows "$5.57"', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page, { hoursOld: 30, enabled: true }); // the Collection page's own read failed (blocked network)
+  await openScan(page, false);
+  expect(await reads(page)).toBe(1);
+  await settle(page, 'end');
+  await showCard(page, A);
+  await expect(page.locator('app-scan-screen .strip app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+  expect(await reads(page)).toBe(1);
+});
+
+test('SCAN-108 (g) / PRICE-112 / SPEC-020 AC 81 (a), SPEC-021 AC 35 (390): a document 3 h old: opening the scanner makes 0 reads', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page, { hoursOld: 3, enabled: true });
+  await openScan(page, false);
+  await page.waitForTimeout(500);
+  expect(await reads(page)).toBe(0);
+});
+
+test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 81 (c), (f) (390): a 30 h old document with enabled false, the new one arrives after the scanner is ready: no room, no chip, no attribution, the guide box does not move; opened again, the chips show', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page, { hoursOld: 30, enabled: false });
+  await openScan(page, false);
+  expect(await reads(page)).toBe(1);
+  await expect(page.locator('app-scan-screen.priced')).toHaveCount(0);
+  const before = await guideTop(page);
+  await settle(page, 'end');
+  await page.waitForTimeout(400);
+  expect(await guideTop(page)).toEqual(before);
+  await expect(page.locator('app-scan-screen.priced')).toHaveCount(0);
+  await expect(page.locator('app-scan-screen app-price-attribution')).toHaveCount(0);
+  await showCard(page, A);
+  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']); // scanning works
+  await expect(page.locator('app-scan-screen app-price-chip')).toHaveCount(0);
+  await page.waitForTimeout(2000);
+  await closeScan(page);
+  await openScan(page, false);
+  await expect(page.locator('app-scan-screen.priced')).toHaveCount(1);
+  await page.locator('app-scan-screen .toggle').click();
+  await expect(page.locator('app-scan-screen .row app-card-price a')).toHaveText(/\$5\.57/);
+});
+
+test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 81 (d), (f) (390): no cached document and the read fails: no chip, no notice, the empty room stays and the box does not move; closed and opened again, 1 read is made at once and the chips show', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page); // the Collection page's own read failed a moment ago
+  await openScan(page, false);
+  expect(await reads(page)).toBe(1);
+  await expect(page.locator('app-scan-screen.priced')).toHaveCount(1);
+  const before = await guideTop(page);
+  const notices = await page.locator('.mat-mdc-snack-bar-container').count(); // other notices may be up; the failed read adds none
+  await settle(page, 'fail');
+  await page.waitForTimeout(400);
+  expect(await guideTop(page)).toEqual(before);
+  await expect(page.locator('app-scan-screen.priced')).toHaveCount(1); // the empty room stays until the scanner closes
+  await expect(page.locator('app-scan-screen app-price-chip')).toHaveCount(0);
+  await expect(page.locator('.mat-mdc-snack-bar-container')).toHaveCount(notices);
+  await closeScan(page);
+  await openScan(page, false);
+  expect(await reads(page)).toBe(2);
+  await settle(page, 'end');
+  await showCard(page, A);
+  await expect(page.locator('app-scan-screen .strip app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+});

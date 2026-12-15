@@ -166,7 +166,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.loading()).toBe(false);
   });
 
-  it('PRICE-112 / PRICE-101 (H-1541): a failed read is not repeated for every new chip; one new read after 5 minutes', async () => {
+  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 81 (e) (H-1541): a failed read is not repeated for every new chip; one new read after 5 minutes', async () => {
     read.mockRejectedValue(new Error('offline'));
     const p = setup();
     for (let i = 0; i < 5; i++) {
@@ -186,7 +186,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.shown()).toBe(true);
   });
 
-  it('PRICE-081 (H-1541): after a failed read, the switch turned off and on reads at once', async () => {
+  it('PRICE-081 / PRICE-112 / AC 35 / SCAN-108 (g) AC 81 (e) (H-1541): after a failed read, the switch turned off and on reads at once', async () => {
     read.mockRejectedValueOnce(new Error('offline'));
     signedIn.set(true);
     const p = setup();
@@ -199,6 +199,76 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     await p.settled();
     expect(read).toHaveBeenCalledTimes(2);
     expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-112 / AC 35: 30 chips ask after a failed first read up to 4 minutes later: one read, no error; at 5 minutes a second; a reload (a new service) reads at once', async () => {
+    read.mockRejectedValue(new Error('offline'));
+    const p = setup();
+    p.want();
+    await p.settled();
+    for (let i = 0; i < 30; i++) p.want();
+    now += PRICE_RETRY_AFTER_MS - 1;
+    for (let i = 0; i < 30; i++) p.want();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(p.shown()).toBe(false);
+    expect(p.pending()).toBe(false);
+    now += 1;
+    p.want();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    TestBed.resetTestingModule(); // a page reload: a new service remembers no failure
+    read.mockClear();
+    const reloaded = setup();
+    reloaded.want();
+    await reloaded.settled();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 81 (a): the scan screen opens inside the wait after a failed read with a 30 h old cache: exactly one read; a chip in the same minute reads nothing', async () => {
+    read.mockRejectedValueOnce(new Error('offline'));
+    const p = setup({ readAt: now - 30 * HOUR, doc: DOC });
+    p.want(); // Collection's chip: the read fails
+    await p.settled();
+    now += 60_000;
+    read.mockResolvedValue(DOC);
+    p.want(); // a chip, also one on the scan screen: still waits
+    expect(read).toHaveBeenCalledTimes(1);
+    p.want({ scanScreen: true });
+    p.want({ scanScreen: true }); // a read already running is not doubled
+    p.want();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-112 / AC 35 / SCAN-108 (g) AC 81 (a): the scan screen opens with a document 3 h old (even just after a failed read): no read', async () => {
+    const p = setup({ readAt: now - 3 * HOUR, doc: DOC });
+    p.want({ scanScreen: true });
+    expect(read).not.toHaveBeenCalled();
+    expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-112 / PRICE-081 / SCAN-108 (g) AC 81 (a): the scan screen opens with the switch off: no read, and none later by itself', async () => {
+    signedIn.set(true);
+    showPrices.set(false);
+    const p = setup();
+    p.want({ scanScreen: true });
+    TestBed.tick();
+    expect(read).not.toHaveBeenCalled();
+    expect(p.pending()).toBe(false);
+  });
+
+  it('PRICE-101 / AC 35 / SCAN-108 (h) AC 81 (d): a failed first read on the scan screen shows nothing: no document, no error, not loading', async () => {
+    read.mockRejectedValue(new Error('offline'));
+    const p = setup();
+    p.want({ scanScreen: true });
+    expect(p.pending()).toBe(true); // the room is reserved while the first read runs
+    await p.settled();
+    expect(p.shown()).toBe(false);
+    expect(p.pending()).toBe(false);
+    expect(p.doc()).toBeNull();
+    p.want({ scanScreen: true }); // closed and opened again, the connection back: one read at once
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('PRICE-113 / AC 33: there is no stale cut-off: prices built weeks ago still show, and the line says their date', () => {
