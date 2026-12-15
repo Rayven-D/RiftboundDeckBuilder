@@ -55,10 +55,27 @@ export const SCAN_TEXT = {
   listCleared: 'List cleared.',
   /** SCAN-040. */
   added: 'Added',
+  /** SCAN-118 (RJ Q24): the strip's button. */
+  notRight: 'Not right?',
+  notRightName: (name: string, label: string) => `Not right? ${name}, ${label}`,
+  /** SCAN-125: the pause / play button's name. */
+  pauseScanning: 'Pause scanning',
+  resumeScanning: 'Resume scanning',
+  /** SCAN-126 (d): the pill; SCAN-124: the live lines of the button. */
+  paused: 'Scanning paused',
+  pausedAnnounce: 'Scanning paused.',
+  resumedAnnounce: 'Scanning resumed.',
+  /** SCAN-124: a card replaced in the "Not right?" sheet. */
+  changedAnnounce: (name: string, code: string, count: number) => `Changed to ${name}, ${code}. Now ${n(count)}.`,
+  /** SCAN-120 (e): the pill after "None of these" in the "Not right?" sheet. */
+  removedPill: 'Removed. Show the next card.',
   addedNow: (count: number) => `Added, now ×${n(count)}`,
   /** SCAN-050, SCAN-051, SCAN-055. */
   pickerTitle: 'Is this the right card?',
   bestGuess: 'Best guess',
+  /** SCAN-119: the "Not right?" sheet's first option and reason. */
+  addedAs: 'Added as',
+  notRightReason: 'Tap the right card, or this one to keep it.',
   /** *Default, proposed* (Brief §9): the label above the other options. */
   otherPossibilities: 'Other possibilities',
   noneOfThese: 'None of these',
@@ -80,8 +97,8 @@ export const SCAN_TEXT = {
   searchBefore: 'Type a card name or a printing code.',
   noMatch: (q: string) => `No cards match “${q}”.`,
   showMore: 'Show more cards',
-  /** SCAN-055: an option's name. */
-  optionName: (name: string, code: string, best: boolean) => `${name}, ${code}${best ? ', best guess' : ''}`,
+  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is. */
+  optionName: (name: string, code: string, first: 'best guess' | 'added' | null) => `${name}, ${code}${first ? `, ${first}` : ''}`,
   /** SCAN-060. */
   empty: 'No cards yet. Hold a card in the box.',
   /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */

@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
@@ -23,11 +24,12 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { CardSheet } from '../card-sheet/card-sheet';
+import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
-import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine } from '../import/add-list';
+import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine, removeOne } from '../import/add-list';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
 import {
@@ -54,14 +56,15 @@ import {
   type CameraError,
   type CameraInput,
 } from './scan-camera';
-import { ScanDecider, type IdleStatus, type Lock, type PickerRequest } from './scan-decider';
+import { ScanDecider, type IdleStatus, type Lock, type LockEvidence, type NameRead, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
-import { ScanListStore, addScanned, applyPickerChoice, changePrinting, restoreLine, sessionStore, stepDown, stepUp, type ScanList } from './scan-list';
+import { ScanListStore, addScanned, applyPickerChoice, changePrinting, restoreLine, sessionStore, stepDown, stepUp, swapOne, type ScanLine, type ScanList } from './scan-list';
 import { ScanLoop } from './scan-loop';
-import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData } from './scan-picker';
+import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData, type ScanPickerResult } from './scan-picker';
 import { loadReader, type OcrWorker } from './scan-reader';
 import { makeScanSearch, type ScanSearch } from './scan-search';
 import { Chime, buzz, lockSoundNow, readChimeOn, soundAfterNameCheck, writeChimeOn } from './scan-signals';
+import { markAdded, notRightOptions, renameAdded, stripPrinting, withNames, type AddedOrder } from './scan-strip';
 import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
 import { buildCodeIndex, buildNameIndex, type CodeIndex, type NameIndex } from './snap';
@@ -69,7 +72,7 @@ import { buildCodeIndex, buildNameIndex, type CodeIndex, type NameIndex } from '
 /**
  * SPEC-020 SCAN-010 to SCAN-019, SCAN-030, SCAN-040 to SCAN-044, SCAN-060 to SCAN-075, SCAN-080, SCAN-090 to SCAN-095
  * (H-1229; Brief H-1229): the Scan cards view. A full-screen dialog (`FULL_SCREEN_DIALOG_PANEL`): the live rear camera,
- * the guide box, one status line, the lock strip, and the pending list (a bottom tray on phones, a side panel on
+ * the guide box, one status line, the card strip (it stays, SCAN-116 to SCAN-131), and the pending list (a bottom tray on phones, a side panel on
  * desktop). Nothing is written here: Add hands the list to the import review (IMP-084) through `data.review`.
  */
 export interface ScanScreenData {
@@ -105,10 +108,11 @@ export function scanErrorOf(c: CameraPart, reader: Part, data: Part) {
   return null;
 }
 
-interface Shown {
-  readonly key: number;
+/** The card strip: a printing on the list, and how many of it are there now. */
+interface Strip {
   readonly p: ScanPrinting;
   readonly count: number;
+  readonly notRightName: string;
 }
 
 interface Row {
@@ -131,6 +135,7 @@ interface ScanData {
 const DESKTOP = '(min-width: 64rem) and (orientation: landscape)';
 /** SCAN-097: wider than tall and under 500 px high. */
 const SIDEWAYS = '(orientation: landscape) and (max-height: 499.98px)';
+const STILL = '(prefers-reduced-motion: reduce)';
 const ZWSP = '\u200b';
 const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
   Promise.race([p, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), ms))]);
@@ -138,9 +143,12 @@ const timeout = <T,>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
 /** H-1255 #16: how long Remove's Undo stays (as the collection's Undo notices). */
 const REMOVE_UNDO_MS = 10_000;
 
+/** SCAN-092, SCAN-118 (e): the buttons that go while the camera restarts and get their focus back with it. */
+const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
+
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt],
+  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CountBadge],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss'],
   host: {
@@ -204,7 +212,32 @@ export class ScanScreen {
   /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
   private soundAfterCheck: number | null = null;
   protected readonly announcement = signal('');
-  protected readonly shown = signal<Shown | null>(null);
+  /** SCAN-117: what was added on this opening, the newest last (memory only); the strip shows the newest one on the list. */
+  private readonly order = signal<AddedOrder>([]);
+  protected readonly strip = computed<Strip | null>(() => {
+    const id = stripPrinting(this.order(), this.list());
+    const p = id === null ? undefined : this.scanData?.scan.byId.get(id);
+    return p ? { p, count: listCount(this.list(), p.printingId), notRightName: SCAN_TEXT.notRightName(p.name, printingText(p)) } : null;
+  });
+  /** SCAN-116 (a), (e): the strip's entrance: none (0), or one of two equal animations in turn, so it starts again. */
+  protected readonly entrance = signal<0 | 1 | 2>(0);
+  /** SCAN-123: the badge's count-up bump. */
+  protected readonly bump = signal(false);
+  /** SCAN-116 (b): the card whose 3 s run (the timer bar, the fresh row), with a key to start the bar again. */
+  private readonly counting = signal<{ readonly key: number; readonly id: string } | null>(null);
+  private readonly still = signal(globalThis.matchMedia?.(STILL).matches ?? false);
+  protected readonly bar = computed(() => {
+    const c = this.counting();
+    return c && !this.still() && c.id === this.strip()?.p.printingId ? c.key : null;
+  });
+  /** SCAN-119 (c): what the lock of the strip's card read, for "Not right?" (memory only, gone with the card). */
+  private evidence: { readonly id: string; readonly at: number; readonly e: LockEvidence } | null = null;
+
+  // ---- paused (SCAN-121, SCAN-125 to SCAN-127): one state, for the button and for the open "Not right?" sheet
+  private readonly buttonPaused = signal(false);
+  private readonly sheetPaused = signal(false);
+  protected readonly scanPaused = computed(() => this.buttonPaused() || this.sheetPaused());
+
   protected readonly locked = signal(false);
   protected readonly ring = signal<{ x: number; y: number; key: number } | null>(null);
   protected readonly torchCap = signal(false);
@@ -247,8 +280,8 @@ export class ScanScreen {
       };
     });
   });
-  /** Brief §3: the row just added carries the "Added" chip and a tint for the pause. */
-  protected readonly freshRow = computed(() => (this.locked() ? (this.shown()?.p.printingId ?? null) : null));
+  /** Brief §3: the row just added has a tint for the pause. */
+  protected readonly freshRow = computed(() => this.counting()?.id ?? null);
 
   // ---- "Add another" (SCAN-028, RJ Q18)
   /** The printing last locked or chosen (corrected with Change printing): what a press adds. */
@@ -257,21 +290,21 @@ export class ScanScreen {
   protected readonly addedAgain = signal<number | null>(null);
   private addedAgainTimer: ReturnType<typeof setTimeout> | undefined;
   private sameCardAt = -Infinity;
-  /** SCAN-053: the card in view was skipped in the picker, so "same card" reads "Skipped" until a card is added. */
-  private skipped = false;
+  /** SCAN-053, SCAN-120 (e): the card in view was skipped or removed: what the pill says in place of "Added. Next card." */
+  private gone: string | null = null;
   /** SCAN-097: the view is wider than tall and under 500 px high (a phone on its side). */
   protected readonly sideways = signal(false);
   /** SCAN-092: the button that had focus when a camera restart took it away. */
-  private focusWanted: '.torch' | '.try-again' | null = null;
-  /** The button, while the same-card message shows (it stays through "Added, now ×n", so a double tap adds two). */
+  private focusWanted: (typeof RETURNING)[number] | null = null;
+  /** The button, while the same-card message shows, and through "Added, now ×n" after a press (a double tap adds two). */
   protected readonly another = computed(() => {
     const p = this.last();
-    if (!p || !this.ready() || this.note() || this.status() !== SCAN_TEXT.sameCard) return null;
+    if (!p || !this.ready() || this.scanPaused() || this.note() || (this.status() !== SCAN_TEXT.sameCard && this.addedAgain() === null)) return null;
     return { name: SCAN_TEXT.addAnotherName(p.name, printingText(p)), atMax: listCount(this.list(), p.printingId) >= ADD_LIST_MAX };
   });
   protected readonly pillText = computed(() => {
     const again = this.addedAgain();
-    return this.note() || (again === null ? this.status() : again > 1 ? SCAN_TEXT.addedNow(again) : SCAN_TEXT.added);
+    return this.note() || (this.scanPaused() ? SCAN_TEXT.paused : again === null ? this.status() : again > 1 ? SCAN_TEXT.addedNow(again) : SCAN_TEXT.added);
   });
 
   private readonly decider = new ScanDecider((k) => this.scanData?.scan.printingsOf(k) ?? []);
@@ -299,7 +332,7 @@ export class ScanScreen {
   private pageLeft = false;
   private resumeOnShow = false;
   private resumePick: string | null = null;
-  private shownKey = 0;
+  private countKey = 0;
   private flip = false;
   private countdown: ReturnType<typeof setInterval> | undefined;
   private waitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -324,6 +357,9 @@ export class ScanScreen {
     const onSide = () => this.sideways.set(side?.matches ?? false);
     onSide();
     side?.addEventListener?.('change', onSide);
+    const motion = globalThis.matchMedia?.(STILL);
+    const onMotion = () => this.still.set(motion?.matches ?? false);
+    motion?.addEventListener?.('change', onMotion);
     // SCAN-042: the audio starts from the press that opened the screen.
     this.chime.prime();
     // SCAN-063: the list is kept in this tab's session storage after every change (once it has been read back).
@@ -342,21 +378,39 @@ export class ScanScreen {
       if (!err) return;
       untracked(() => {
         this.announce(err.message);
-        afterNextRender(() => this.host.querySelector<HTMLElement>('.error-message')?.focus(), { injector: this.injector });
+        // Not from under an open sheet: it takes focus when the sheet closes (`openPicker`).
+        if (!this.covered) this.focusError();
       });
+    });
+    // SCAN-118 (e): focus on "Not right?" is not lost when the strip has no card left.
+    effect(() => {
+      if (this.strip() || !this.host.querySelector('.not-right')?.matches(':focus')) return;
+      untracked(() => this.focusTitleIfLost());
+    });
+    // SCAN-123 (b): the badge bumps when the strip's own count rises.
+    let before: { id: string; count: number } | null = null;
+    effect(() => {
+      const s = this.strip();
+      const now = s && { id: s.p.printingId, count: s.count };
+      if (now && before?.id === now.id && now.count > before.count) untracked(() => this.bump.set(true));
+      before = now;
+      if (this.evidence && this.evidence.id !== now?.id) this.evidence = null;
+    });
+    // SCAN-116 (e): after a warm-up, an error or the review the strip is back as it was, with no entrance.
+    effect(() => {
+      if (this.ready()) return;
+      this.entrance.set(0);
+      this.bump.set(false);
     });
     // SCAN-028: focus on "Add another" is not lost when the message goes (it moves only then).
     effect(() => {
       if (this.another() || !this.host.querySelector('.again')?.matches(':focus')) return;
-      afterNextRender(
-        () => {
-          if (!document.activeElement || document.activeElement === document.body) this.host.querySelector<HTMLElement>('#scan-title')?.focus();
-        },
-        { injector: this.injector },
-      );
+      untracked(() => this.focusTitleIfLost());
     });
-    // SCAN-092 (H-1273): Torch and Try again go while the camera restarts; their focus waits on the title and returns.
+    // SCAN-092 (H-1273): Torch, Pause, "Not right?" and Try again go while the camera restarts; their focus waits on the
+    // title and returns.
     effect(() => {
+      this.ready();
       this.torchCap();
       this.error();
       untracked(() => this.keepFocus());
@@ -368,14 +422,30 @@ export class ScanScreen {
     inject(DestroyRef).onDestroy(() => {
       media?.removeEventListener?.('change', onMedia);
       side?.removeEventListener?.('change', onSide);
+      motion?.removeEventListener?.('change', onMotion);
       this.teardown();
     });
     afterNextRender(() => this.warmUp());
   }
 
-  /** Runs before the view changes: which of the two buttons had focus; then after it, where the focus belongs. */
+  private focusError(): void {
+    afterNextRender(() => this.host.querySelector<HTMLElement>('.error-message')?.focus(), { injector: this.injector });
+  }
+
+  /** A control that had focus is gone: `first` takes it when it is there, else the screen title, unless something else did. */
+  private focusTitleIfLost(first = '#scan-title'): void {
+    afterNextRender(
+      () => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        (this.host.querySelector<HTMLElement>(first) ?? this.host.querySelector<HTMLElement>('#scan-title'))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Runs before the view changes: which of the buttons had focus; then after it, where the focus belongs. */
   private keepFocus(): void {
-    const had = (['.torch', '.try-again'] as const).find((s) => this.host.querySelector(s)?.matches(':focus'));
+    const had = RETURNING.find((s) => this.host.querySelector(s)?.matches(':focus'));
     if (had) this.focusWanted = had;
     const wanted = this.focusWanted;
     if (!wanted) return;
@@ -657,7 +727,7 @@ export class ScanScreen {
         status: (s) => this.onStatus(s),
         lock: (l) => this.onLock(l),
         picker: (r) => void this.onPicker(r),
-        nameChecked: (l, asked) => this.onNameChecked(l, asked),
+        nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
       },
       workers,
@@ -667,7 +737,8 @@ export class ScanScreen {
     );
     this.decider.start();
     this.status.set(SCAN_TEXT.looking);
-    this.announce(this.note() || SCAN_TEXT.ready);
+    // SCAN-127 (d): a camera that restarted under a pause comes back paused: not "Ready".
+    if (this.note() || !this.scanPaused()) this.announce(this.note() || SCAN_TEXT.ready);
     clearTimeout(this.noteTimer);
     this.noteTimer = setTimeout(() => this.note.set(''), SCAN_TUNING.noteMs);
     this.loop.start();
@@ -681,9 +752,9 @@ export class ScanScreen {
     return guideInStream(rectOf(video), rectOf(guide), video.videoWidth, video.videoHeight);
   }
 
-  /** SCAN-017 (and a sheet or question over the view): nothing is read. */
+  /** SCAN-017, SCAN-126 (and a sheet or question over the view): nothing is read. */
   private isHidden(): boolean {
-    return !!globalThis.document?.hidden || this.covered > 0 || this.reviewing();
+    return !!globalThis.document?.hidden || this.covered > 0 || this.reviewing() || this.scanPaused();
   }
 
   private away(): boolean {
@@ -744,14 +815,14 @@ export class ScanScreen {
       looking: SCAN_TEXT.looking,
       reading: SCAN_TEXT.reading,
       steady: SCAN_TEXT.steady,
-      'same-card': this.skipped ? SCAN_TEXT.skipped : SCAN_TEXT.sameCard,
+      'same-card': this.gone ?? SCAN_TEXT.sameCard,
     };
     const t = text[s];
     if (!t) return;
     const now = performance.now();
     if (s === 'same-card') this.sameCardAt = now;
     // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
-    else if ((this.status() === SCAN_TEXT.sameCard || this.status() === SCAN_TEXT.skipped) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
+    else if ([SCAN_TEXT.sameCard, SCAN_TEXT.skipped, SCAN_TEXT.removedPill].includes(this.status() as never) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
     this.status.set(t);
   }
 
@@ -760,30 +831,29 @@ export class ScanScreen {
    * (SCAN-022) waits for its name check: the triad if the name is confirmed, else the picker's two-note.
    */
   private onLock(l: Lock): void {
-    this.skipped = false;
+    this.gone = null;
     this.list.update((list) => addScanned(list, l.printing));
+    this.evidence = { id: l.printing.printingId, at: l.at, e: l.evidence };
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
     this.signalAdded(l.printing, true, !waits);
   }
 
   /**
-   * SCAN-028 "Add another" (RJ Q18): one more copy of the card in view, with a lock's sound, buzz and words, and no
-   * pause. A press that comes as a read locks a card adds nothing: the message is gone by then.
+   * SCAN-028 "Add another" (RJ Q18): one more copy of the card in view, with a lock's sound, buzz and words. Since 0.4.0
+   * the strip enters again and the 3 s countdown starts again, at each press (SCAN-122, RJ Q24). A press that comes as a
+   * read locks a card adds nothing: the message is gone by then.
    */
   protected addAnother(): void {
     const p = this.last();
     const b = this.another();
-    if (!p || !b || this.decider.phase !== 'scanning') return;
+    if (!p || !b || (this.decider.phase !== 'scanning' && this.addedAgain() === null)) return;
     if (b.atMax) return this.announce(ADD_LIST_TEXT.atMax);
     this.loop?.dropReads();
     this.decider.addedByHand(p, performance.now());
-    this.sameCardAt = performance.now();
     this.list.update((l) => addScanned(l, p));
-    const count = listCount(this.list(), p.printingId);
-    this.signal('confirmed');
-    this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
-    this.addedAgain.set(count);
+    this.signalAdded(p, true, true);
+    this.addedAgain.set(listCount(this.list(), p.printingId));
     clearTimeout(this.addedAgainTimer);
     this.addedAgainTimer = setTimeout(() => this.addedAgain.set(null), SCAN_TUNING.addedAgainMs);
   }
@@ -794,7 +864,8 @@ export class ScanScreen {
     if (sound && this.chimeOn()) this.chime.play(sound);
   }
 
-  private onNameChecked(l: Lock, asked: boolean): void {
+  private onNameChecked(l: Lock, asked: boolean, reads: readonly NameRead[]): void {
+    if (this.evidence?.at === l.at) this.evidence = { ...this.evidence, e: withNames(this.evidence.e, reads.flatMap((r) => r.matches)) };
     if (this.soundAfterCheck !== l.at) return;
     this.soundAfterCheck = null;
     const kind = soundAfterNameCheck(asked);
@@ -811,14 +882,21 @@ export class ScanScreen {
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
     this.addedAgain.set(null);
-    this.shown.set({ key: ++this.shownKey, p, count });
+    this.toStrip(p);
+    this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
     this.note.set('');
     this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
     this.startCountdown();
   }
 
-  /** SCAN-030: "Next card in 3.2 s", every 0.1 s, as text (not announced). */
+  /** SCAN-116: the strip shows `p` now, with its entrance. */
+  private toStrip(p: ScanPrinting): void {
+    this.order.update((o) => markAdded(o, p.printingId));
+    this.entrance.update((n) => (n === 1 ? 2 : 1));
+  }
+
+  /** SCAN-030: "Next card in 2.8 s", every 0.1 s, as text (not announced). */
   private startCountdown(): void {
     clearInterval(this.countdown);
     const tick = () => {
@@ -835,9 +913,10 @@ export class ScanScreen {
     this.announce(SCAN_TEXT.nextCard);
   }
 
+  /** The countdown's signs go; the strip stays (SCAN-116). */
   private clearLockView(): void {
     clearInterval(this.countdown);
-    this.shown.set(null);
+    this.counting.set(null);
     this.locked.set(false);
     this.addedAgain.set(null);
   }
@@ -847,11 +926,10 @@ export class ScanScreen {
     const d = this.scanData;
     if (!d || this.destroyed) return;
     this.cameraMenu()?.closeMenu(); // a name check that ends late asks over the open menu
-    clearInterval(this.countdown);
-    this.shown.set(null);
-    this.locked.set(false);
-    // SCAN-042 (RJ 2026-12-11): an uncertain read, the player must choose: the two-note.
-    if (this.chimeOn()) this.chime.play('choose');
+    this.clearLockView();
+    // SCAN-042 (RJ 2026-12-11): an uncertain read, the player must choose: the two-note. Not for a confident lock, whose
+    // triad already played (SCAN-131 (a)).
+    if (this.chimeOn() && !request.quiet) this.chime.play('choose');
     const choice = await this.openPicker({
       mode: 'pick',
       title: SCAN_TEXT.pickerTitle,
@@ -860,32 +938,130 @@ export class ScanScreen {
       options: request.options,
       search: d.search,
     });
-    if (this.destroyed) return;
+    if (this.destroyed || choice === 'remove') return;
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so there is none to add another of; the pill says it was skipped.
-    this.skipped = !choice;
-    if (!choice) this.last.set(null);
+    this.gone = choice ? null : SCAN_TEXT.skipped;
+    if (!choice) {
+      this.last.set(null);
+      // An Undo of an older Remove does not bring the skipped guess back to the strip.
+      if (!listCount(this.list(), request.best.printingId)) this.order.update((o) => o.filter((id) => id !== request.best.printingId));
+    } else this.evidence = null; // SCAN-119 (c): a choice has none
     this.decider.chosen(request, choice, performance.now());
     if (out.shown) this.signalAdded(out.shown, out.signal);
     else this.startCountdown();
   }
 
-  private async openPicker(data: ScanPickerData): Promise<ScanPrinting | null> {
+  // ---------------------------------------------------------------- "Not right?" and the pause (SCAN-118 to SCAN-127)
+
+  /**
+   * SCAN-118 to SCAN-121 (RJ Q24, Q26, Q28): the strip's card may be wrong. The same sheet, with the card first; scanning
+   * is paused while it is open. Another printing replaces one copy, None of these removes one copy, any other way out
+   * keeps the card. No countdown follows.
+   */
+  protected async notRight(): Promise<void> {
+    const d = this.scanData;
+    const s = this.strip();
+    if (!d || !s || this.sheetPaused()) return;
+    const p = s.p;
+    const evidence = this.evidence?.id === p.printingId ? this.evidence.e : null;
+    this.setPaused(this.sheetPaused, true);
+    const choice = await this.openPicker(
+      {
+        mode: 'added',
+        title: SCAN_TEXT.pickerTitle,
+        reason: SCAN_TEXT.notRightReason,
+        best: p,
+        options: notRightOptions(p, evidence, d.index, (k) => d.scan.printingsOf(k)),
+        search: d.search,
+        full: new Set(this.list().flatMap((l) => (l.count >= ADD_LIST_MAX ? [l.printingId] : []))),
+      },
+      '.not-right',
+    );
+    if (this.destroyed) return;
+    // The card in view is the one last added; the strip may show an older one (its row was removed since).
+    const inView = this.last()?.printingId === p.printingId;
+    if (choice === 'remove') this.removeCopy(p, inView);
+    else if (choice && choice.printingId !== p.printingId) this.swap(p, choice, inView);
+    this.setPaused(this.sheetPaused, false);
+    this.focusTitleIfLost('.not-right'); // the strip was made anew under the sheet (a camera restart), or has no card left
+  }
+
+  /** SCAN-120 (a), (b): one copy of `from` becomes one of `to`: one change to the list, one buzz, no sound. */
+  private swap(from: ScanPrinting, to: ScanPrinting, inView: boolean): void {
+    this.evidence = null;
+    this.list.update((l) => swapOne(l, from.printingId, to));
+    this.toStrip(to);
+    if (inView) {
+      this.last.set(to);
+      this.decider.alsoCard(to);
+    }
+    buzz();
+    this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, listCount(this.list(), to.printingId)));
+  }
+
+  /** SCAN-120 (e) (RJ Q28, Q30): one copy leaves the list, with the row Remove's notice and Undo. */
+  private removeCopy(p: ScanPrinting, inView: boolean): void {
+    const index = this.list().findIndex((l) => l.printingId === p.printingId);
+    if (index < 0) return;
+    const line = { ...this.list()[index], count: 1 };
+    this.list.update((l) => removeOne(l, p.printingId));
+    if (inView) {
+      this.last.set(null);
+      this.gone = SCAN_TEXT.removedPill;
+    }
+    this.sayRemoved(p.name, p.code, line, index, () => {
+      // Nothing was scanned since: the card in view is on the list again.
+      if (inView && this.gone === SCAN_TEXT.removedPill) {
+        this.last.set(p);
+        this.gone = null;
+      }
+    });
+  }
+
+  /** SCAN-125: the pause / play button. */
+  protected togglePause(): void {
+    const on = !this.buttonPaused();
+    this.setPaused(this.buttonPaused, on);
+    this.announce(on ? SCAN_TEXT.pausedAnnounce : SCAN_TEXT.resumedAnnounce);
+  }
+
+  /** SCAN-121 (b), SCAN-126, SCAN-127: one of the two reasons to pause comes or goes; scanning waits while either holds. */
+  private setPaused(reason: WritableSignal<boolean>, on: boolean): void {
+    const was = this.scanPaused();
+    reason.set(on);
+    const now = performance.now();
+    if (!was && this.scanPaused()) {
+      this.decider.halt(now);
+      this.loop?.halt();
+      this.clearLockView();
+      this.soundAfterCheck = null;
+    } else if (was && !this.scanPaused()) {
+      this.decider.resume(now);
+      this.status.set(this.decider.isHeld ? (this.gone ?? SCAN_TEXT.sameCard) : SCAN_TEXT.looking);
+      this.sameCardAt = now;
+    }
+  }
+
+  private async openPicker(data: ScanPickerData, restoreFocus?: string): Promise<ScanPickerResult | null> {
     this.covered++;
     try {
-      const ref = this.dialog.open<ScanPicker, ScanPickerData, ScanPrinting>(
+      const ref = this.dialog.open<ScanPicker, ScanPickerData, ScanPickerResult>(
         ScanPicker,
         dialogConfig('large', {
           data,
           ariaLabelledBy: SCAN_PICKER_TITLE_ID,
           ariaDescribedBy: SCAN_PICKER_REASON_ID,
           autoFocus: '.opt-best',
+          // SCAN-092: back to "Not right?", also where a press does not focus a button (Safari).
+          restoreFocus: restoreFocus ? (this.host.querySelector<HTMLElement>(restoreFocus) ?? true) : true,
         }),
       );
       return (await firstValueFrom(ref.afterClosed())) ?? null;
     } finally {
       this.covered--;
+      if (this.error()) this.focusError(); // it came under the sheet
     }
   }
 
@@ -951,20 +1127,7 @@ export class ScanScreen {
   protected remove(row: Row, index: number): void {
     const line = this.list()[index];
     this.list.update((l) => removeLine(l, row.printingId));
-    this.announce(SCAN_TEXT.removedAnnounce(row.name));
-    // H-1255 #16 (*default, proposed*): the app's Undo notice, as for a deleted folder; Undo puts the row back.
-    this.removeNotice?.dismiss();
-    const ref = this.notices.open(SCAN_TEXT.removedNotice(row.name), SCAN_TEXT.undo, { duration: REMOVE_UNDO_MS, politeness: 'off', ...NOTICE_POSITION });
-    this.removeNotice = ref;
-    ref.onAction().subscribe(() => {
-      // Only the row comes back: cards added meanwhile stay ("Add another" may have added this one again).
-      if (this.destroyed || !line) return;
-      this.list.update((l) => restoreLine(l, line, index));
-      this.announce(SCAN_TEXT.putBackAnnounce(row.name, row.p?.code ?? row.printingId, listCount(this.list(), line.printingId)));
-    });
-    ref.afterDismissed().subscribe(() => {
-      if (this.removeNotice === ref) this.removeNotice = null;
-    });
+    this.sayRemoved(row.name, row.p?.code ?? row.printingId, line, index);
     afterNextRender(
       () => {
         const changes = [...this.host.querySelectorAll<HTMLElement>('.row-change')];
@@ -973,6 +1136,28 @@ export class ScanScreen {
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * H-1255 #16 (*default, proposed*), SCAN-060, SCAN-120 (e) (RJ Q30: "it'll be just like the current remove a card"): said
+   * once, with the app's Undo notice, as for a deleted folder. Undo puts `line` (the whole row, or the one copy "None of
+   * these" took) back at `index`, or into the row its card has by then.
+   */
+  private sayRemoved(name: string, code: string, line: ScanLine | undefined, index: number, undone?: () => void): void {
+    this.announce(SCAN_TEXT.removedAnnounce(name));
+    this.removeNotice?.dismiss();
+    const ref = this.notices.open(SCAN_TEXT.removedNotice(name), SCAN_TEXT.undo, { duration: REMOVE_UNDO_MS, politeness: 'off', ...NOTICE_POSITION });
+    this.removeNotice = ref;
+    ref.onAction().subscribe(() => {
+      // Only this comes back: cards added meanwhile stay ("Add another" may have added this one again).
+      if (this.destroyed || !line) return;
+      this.list.update((l) => restoreLine(l, line, index));
+      undone?.();
+      this.announce(SCAN_TEXT.putBackAnnounce(name, code, listCount(this.list(), line.printingId)));
+    });
+    ref.afterDismissed().subscribe(() => {
+      if (this.removeNotice === ref) this.removeNotice = null;
+    });
   }
 
   /** SCAN-061: Change printing; Back and Escape change nothing. */
@@ -988,14 +1173,17 @@ export class ScanScreen {
       options: d.scan.printingsOf(p.cardKey).filter((x) => x.printingId !== p.printingId),
       search: d.search,
     });
-    if (!choice || this.destroyed) return;
+    if (!choice || choice === 'remove' || this.destroyed) return;
+    this.order.update((o) => renameAdded(o, p.printingId, choice.printingId, listCount(this.list(), choice.printingId) > 0));
     this.list.update((l) => changePrinting(l, p.printingId, choice));
+    this.counting.update((c) => (c?.id === p.printingId ? { ...c, id: choice.printingId } : c));
     if (this.last()?.printingId === p.printingId) this.last.set(choice);
   }
 
   /** SCAN-063: Start over clears the kept list (no question; it only clears an unsaved list). */
   protected startOver(): void {
     this.list.set([]);
+    this.order.set([]);
     this.store.clear();
     this.keptCards.set(null);
     this.announce(SCAN_TEXT.listCleared);

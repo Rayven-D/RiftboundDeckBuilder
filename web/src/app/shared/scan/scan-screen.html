@@ -11,7 +11,6 @@
         <app-icon name="close" />
       </button>
       <h2 class="title" id="scan-title" tabindex="-1">{{ words.title }}</h2>
-      <span class="grow"></span>
       @if (torchCap()) {
         <button
           type="button"
@@ -59,6 +58,20 @@
       >
         <app-icon [name]="chimeOn() ? 'volume_up' : 'volume_off'" />
       </button>
+      @if (ready()) {
+        <!-- SCAN-125 (RJ Q24): last, so the others never move. -->
+        <button
+          type="button"
+          class="round pause"
+          [class.on]="scanPaused()"
+          [attr.aria-label]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltip]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltipShowDelay]="300"
+          (click)="togglePause()"
+        >
+          <app-icon [name]="scanPaused() ? 'play_arrow' : 'pause'" />
+        </button>
+      }
     </header>
 
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
@@ -93,20 +106,27 @@
 
     <div class="slot">
       @if (ready()) {
-        @if (shown(); as s) {
-          @for (k of [s.key]; track k) {
-            <div class="strip">
+        @if (strip(); as s) {
+          <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
+          <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2">
+            @for (id of [s.p.printingId]; track id) {
               <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
                 <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" decorative eager />
               </span>
-              <span class="strip-text">
-                <span class="strip-name">{{ s.p.name }}</span>
-                <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
-              </span>
-              <span class="added-chip"><app-icon name="check" />{{ s.count > 1 ? words.addedNow(s.count) : words.added }}</span>
-              <span class="drain" aria-hidden="true"></span>
-            </div>
-          }
+            }
+            <!-- SCAN-130: room for one more line under the code. -->
+            <span class="strip-text">
+              <span class="strip-name">{{ s.p.name }}</span>
+              <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
+            </span>
+            <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
+            <button type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+            @if (bar(); as k) {
+              @for (b of [k]; track b) {
+                <span class="drain" aria-hidden="true"></span>
+              }
+            }
+          </div>
         } @else {
           <p class="hint">{{ sideways() ? words.hintSideways : focusCap() ? words.hint : words.hintNoFocus }}</p>
         }

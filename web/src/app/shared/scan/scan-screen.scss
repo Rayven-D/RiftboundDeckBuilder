@@ -4,7 +4,6 @@
   --slot-h: 64px;
   --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --scan-accent: #14b8a6;
-  --scan-accent-contrast: #042f2e;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr); // H-1250: long names never widen the view
@@ -112,7 +111,7 @@
   text-align: left;
   cursor: pointer;
 }
-:is(.title, .round, .again, .error-message):focus-visible {
+:is(.title, .round, .again, .not-right, .error-message):focus-visible {
   outline: 2px solid var(--scan-on-video);
   outline-offset: 2px;
 }
@@ -127,7 +126,9 @@
 }
 
 .title {
-  margin: 0;
+  // SCAN-125 (c): it gives way first; the buttons stay at the right.
+  min-width: 0;
+  margin: 0 auto 0 0;
   font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 600;
@@ -138,10 +139,12 @@
   }
 }
 
-.grow {
-  flex: 1;
+// SCAN-125 (c): all four round buttons and Close fit at 390 (48 px) and at 320 (44 px, 4 px apart).
+@media (max-width: 25rem) {
+  .bar {
+    gap: var(--space-1);
+  }
 }
-
 // The menu's mark before the open camera (as the decks page's sort menu).
 .check {
   display: inline-block;
@@ -153,6 +156,11 @@
   width: 48px;
   height: 48px;
   font-size: 24px;
+
+  @media (max-width: 22.5rem) {
+    width: 44px;
+    height: 44px;
+  }
 
   &.on {
     background: var(--scan-on-video);
@@ -213,9 +221,12 @@
   }
 }
 .again {
+  margin: 2px;
+}
+.again,
+.not-right {
   flex: none;
   min-height: 44px;
-  margin: 2px;
   padding: 0 14px;
   border: 1px solid var(--scan-on-video);
   border-radius: 22px;
@@ -304,8 +315,10 @@
   max-width: 420px; // H-1255 #10: Brief §1.2's 420 px desktop slot, two lines at most
 }
 
+// Out of the layout, not out of the render tree: the strip's bar would start again when the tray closes (SCAN-116).
 :host(.expanded) .slot {
-  display: none;
+  position: absolute;
+  visibility: hidden;
 }
 
 .hint {
@@ -319,7 +332,8 @@
   text-wrap: balance;
 }
 
-// Brief §3: the lock strip, a receipt (takes no taps).
+// SCAN-116 to SCAN-130 / Brief §13: the card strip. Only "Not right?" takes taps. One height in every state: the text column
+// (20 + 16 px) has room for one more 16 px line under the code (SCAN-130).
 .strip {
   position: relative;
   display: flex;
@@ -335,14 +349,30 @@
   border-radius: var(--radius-lg);
   background: var(--scan-strip-bg);
   pointer-events: none;
-  animation: strip-in var(--dur-med) var(--ease-enter) both;
 
   @media (forced-colors: active) {
     border-color: CanvasText;
   }
+  @media (max-width: 22.5rem) {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
 }
 
+// The same entrance under two names, in turn: a new card starts it again on the same element (SCAN-116 (a)).
+.strip--in {
+  animation: strip-in var(--dur-med) var(--ease-enter) backwards;
+}
+.strip--in-again {
+  animation: strip-in-again var(--dur-med) var(--ease-enter) backwards;
+}
 @keyframes strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+@keyframes strip-in-again {
   from {
     opacity: 0;
     transform: translateY(var(--move-enter));
@@ -365,6 +395,7 @@
 
 .title,
 .strip-name,
+.strip-code,
 .row-name,
 .row-code {
   overflow: hidden;
@@ -375,29 +406,18 @@
 .strip-name {
   font-size: 16px;
   font-weight: 600;
+  line-height: 20px;
 }
 
 .strip-code {
   font-family: var(--font-mono);
   font-size: 13px;
+  line-height: 16px;
 }
 
-.added-chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px 2px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--scan-accent);
-  color: var(--scan-accent-contrast);
-  font-size: 13px;
-  font-weight: 700;
+.not-right {
+  min-width: 44px;
   white-space: nowrap;
-
-  app-icon {
-    font-size: 16px;
-  }
 }
 
 .drain {
@@ -406,7 +426,7 @@
   height: 2px;
   background: var(--scan-accent);
   transform-origin: left;
-  animation: drain 3500ms linear both;
+  animation: drain 3000ms linear both; // SCAN-030, SCAN-116 (b): the countdown's 3 s
 }
 
 @keyframes drain {

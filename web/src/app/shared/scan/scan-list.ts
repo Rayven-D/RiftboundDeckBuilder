@@ -34,7 +34,7 @@ export function stepDown(list: ScanList, printingId: PrintingId): ScanList {
   return list.map((l) => (l.printingId === printingId && l.count > 1 ? { ...l, count: l.count - 1 } : l));
 }
 
-/** SCAN-061 Undo: a removed line back at its place, or its count added to the line the card has got since (at most 99). */
+/** SCAN-061, SCAN-120 (e) Undo: a removed line (or copy) back at its place, or its count added to the line the card has got since (at most 99). */
 export function restoreLine(list: ScanList, line: ScanList[number], index: number): ScanList {
   if (!list.some((l) => l.printingId === line.printingId)) return [...list.slice(0, index), line, ...list.slice(index)];
   return list.map((l) => (l.printingId === line.printingId ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + line.count) } : l));
@@ -55,6 +55,16 @@ export function changePrinting(list: ScanList, from: PrintingId, to: { readonly 
       .map((l) => (l.printingId === to.printingId ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + src.count) } : l));
   }
   return list.map((l) => (l.printingId === from ? { printingId: to.printingId, cardKey: to.cardKey, count: src.count } : l));
+}
+
+/**
+ * SCAN-120 (a) (RJ Q28): "Not right?" answered with another printing: one copy of `from` leaves and one of `to` comes, so
+ * the total never changes. Unchanged when `to` is full (99) or `from` is not on the list.
+ */
+export function swapOne(list: ScanList, from: PrintingId, to: { readonly printingId: PrintingId; readonly cardKey: string }): ScanList {
+  if (from === to.printingId || !list.some((l) => l.printingId === from)) return list;
+  if (list.some((l) => l.printingId === to.printingId && l.count >= ADD_LIST_MAX)) return list;
+  return addScanned(removeOne(list, from), to);
 }
 
 /** What a picker answer does to the list (SCAN-053, SCAN-054). */

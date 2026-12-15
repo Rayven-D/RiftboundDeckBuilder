@@ -5,8 +5,8 @@
  * one to reach the acceptance checks and records it in the board report (SCAN-100).
  */
 export const SCAN_TUNING = {
-  /** SCAN-030: the wait after a lock or a picker choice (RJ: "waits like 3/4 seconds", read as 3.5 s). */
-  pauseMs: 3500,
+  /** SCAN-030: the wait after a lock, a picker choice or "Add another" (RJ Q27, 2026-12-15: "reduce the 3.5s countdown to just 3 seconds"). */
+  pauseMs: 3000,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */
