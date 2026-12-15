@@ -1,6 +1,6 @@
 ---
 tags: [handoffs, loop]
-next_id: 1508
+next_id: 1580
 ---
 # Handoff Board
 
