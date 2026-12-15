@@ -183,28 +183,30 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   return { s, angle: opts.angle, rect: r, w, h };
 }
 
-/** SCAN-029: the gate's grab: the code band copied so its short side is 64 px, and its sharpness. */
-export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
-  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
-  const w = Math.max(8, Math.round(r.w * k));
-  const h = Math.max(8, Math.round(r.h * k));
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return 0;
-  ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  return laplacianVariance(ctx.getImageData(0, 0, w, h).data, w, h);
-}
-
-/** SCAN-111, SCAN-132 (g): the picture check's copy of the guide box `r`, from the frame the gate just found sharp. */
-export function boxPicture(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): Picture | null {
-  const { w, h } = SCAN_TUNING.picture;
+/** The part `r` of a video frame, copied at `w` x `h` px; null without a canvas. */
+function smallCopy(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement, w: number, h: number): Uint8ClampedArray | null {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  return pictureOf(ctx.getImageData(0, 0, w, h).data, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
+/** SCAN-029: the gate's grab: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
+export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
+  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
+  const w = Math.max(8, Math.round(r.w * k));
+  const h = Math.max(8, Math.round(r.h * k));
+  const data = smallCopy(source, r, canvas, w, h);
+  return data ? laplacianVariance(data, w, h) : 0;
+}
+
+/** SCAN-111, SCAN-132 (g): the picture check's copy of the guide box `r`, from the frame the gate just found sharp. */
+export function boxPicture(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): Picture | null {
+  const { w, h } = SCAN_TUNING.picture;
+  const data = smallCopy(source, r, canvas, w, h);
+  return data && pictureOf(data, w, h);
 }
 
 export class ScanLoop {

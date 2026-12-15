@@ -194,7 +194,7 @@
   align-items: center;
   align-self: flex-start; // 320 wide: a three-line message grows downwards, never up over Close (SCAN-096 (a))
   border-radius: var(--radius-lg);
-  background: var(--scan-scrim);
+  background: var(--scan-strip-bg); // the accent on the 65 % scrim is under 4.5:1 over a bright video
 
   .pill {
     padding-right: var(--space-1);
@@ -518,13 +518,19 @@
   }
 }
 
-// The app's own buttons on the dark camera chrome (SCAN-129 (g), RJ Q33): only the colours differ, in both themes.
 .on-video {
   --mat-button-outlined-label-text-color: var(--scan-on-video);
   --mat-button-outlined-outline-color: rgb(255 255 255 / 70%);
-  --mat-button-outlined-state-layer-color: var(--scan-on-video);
-  --mat-button-text-label-text-color: var(--scan-on-video);
-  --mat-button-text-state-layer-color: var(--scan-on-video);
+}
+// The app's own outlined and text button (SCAN-129 (g), RJ Q33) in the green of the guide box and the timer bar (RJ Q34):
+// only the colours differ, the same in both themes.
+.anyway,
+.not-right {
+  --mat-button-outlined-label-text-color: var(--scan-accent);
+  --mat-button-outlined-outline-color: var(--scan-accent);
+  --mat-button-outlined-state-layer-color: var(--scan-accent);
+  --mat-button-text-label-text-color: var(--scan-accent);
+  --mat-button-text-state-layer-color: var(--scan-accent);
   --color-focus: var(--scan-on-video);
   flex: none;
   min-height: 44px;

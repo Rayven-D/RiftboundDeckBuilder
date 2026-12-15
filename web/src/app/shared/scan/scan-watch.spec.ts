@@ -76,8 +76,8 @@ describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
     expect(pictureDiff(flat(120), flat(60))).toBe(0);
   });
 
-  it('SCAN-111 / SCAN-100, SCAN-132 (g) the values: the whole box at 45 x 63 px, over 20 for "another card", under 14 for "back", 3 checks in a row, shifts up to 3 px, the light over 6 px taken out', () => {
-    expect(SCAN_TUNING.picture).toEqual({ w: 45, h: 63, otherAbove: 20, backBelow: 14, checks: 3, shiftPx: 3, lightPx: 6 });
+  it('SCAN-111 / SCAN-100, SCAN-132 (g) the values: the whole box at 45 x 63 px, over 25 for "another card", under 18 for "back", 3 checks in a row, shifts up to 3 px, the light and the contrast over 6 px evened out', () => {
+    expect(SCAN_TUNING.picture).toEqual({ w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 });
   });
 
   it('SCAN-111 the grey picture of the gate\'s RGBA copy', () => {

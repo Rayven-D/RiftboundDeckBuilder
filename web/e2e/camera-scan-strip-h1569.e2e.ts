@@ -425,8 +425,68 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
     expect(await said(page, 'bar', t0 - 100)).toEqual([]);
   });
 
+  for (const size of [SMALL, PHONE, DESKTOP]) {
+    test(`SCAN-116 (b), SCAN-030 / SPEC-020 AC 80 (${size.width}): with motion on the timer bar is drawn: 2 px of the accent at the strip's bottom, inside it, neither clipped nor covered, narrower at 2 s than at 0.5 s, gone at 3 s; also for a Battlefield`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { size });
+      /** The strip as it is drawn, read pixel by pixel: how much of its bottom edge has the accent, how high. */
+      const drawn = async (at: number) => {
+        await until(page, at);
+        const from = await pageNow(page);
+        const png = (await page.screenshot({ animations: 'allow' })).toString('base64');
+        const to = await pageNow(page);
+        const s = await rect(page, '.strip');
+        const seen = await page.evaluate(
+          async ([png, s]) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${png}`;
+            await img.decode();
+            const c = document.createElement('canvas');
+            [c.width, c.height] = [img.width, img.height];
+            const x = c.getContext('2d')!;
+            x.drawImage(img, 0, 0);
+            const k = img.width / innerWidth;
+            const accent = (px: number, py: number) => {
+              const [r, g, b] = x.getImageData(Math.round(px * k), Math.round(py * k), 1, 1).data;
+              return Math.abs(r - 20) < 12 && Math.abs(g - 184) < 12 && Math.abs(b - 166) < 12;
+            };
+            const along = (y: number) => {
+              let n = 0;
+              for (let i = 0; i < s.width; i++) if (accent(s.x + i, y)) n++;
+              return n;
+            };
+            // Every row from 6 px above the strip's bottom edge to 4 px below it.
+            const rows = Array.from({ length: 10 }, (_, i) => along(Math.round(s.y + s.height) - 6 + i));
+            const widest = Math.max(...rows);
+            return { width: widest, high: rows.filter((n) => n >= widest * 0.9).length, outside: rows.slice(6).some((n) => n > 0) };
+          },
+          [png, s] as const,
+        );
+        return { ...seen, share: seen.width / s.width, from, to };
+      };
+      for (const [card, want] of [[JINX, `${JINX_ROW} x1`], [ALTAR, 'OGN-275/298 x1']] as const) {
+        if (card === ALTAR) {
+          await show(page, null);
+          await page.waitForTimeout(1500);
+        }
+        const t0 = await lock(page, card, want);
+        const a = await drawn(t0 + 500);
+        const b = await drawn(t0 + 2000);
+        const part = (t: number) => 1 - (t - t0) / 3000;
+        console.log(`AC 80 ${size.width} ${want}: ${a.width} px at ${Math.round(a.from - t0)} ms, ${b.width} px at ${Math.round(b.from - t0)} ms, ${a.high} px high`);
+        for (const d of [a, b]) {
+          expect([d.high, d.outside]).toEqual([2, false]);
+          expect(d.share).toBeGreaterThan(part(d.to) - 0.08);
+          expect(d.share).toBeLessThan(part(d.from) + 0.08);
+        }
+        expect(b.width).toBeLessThan(a.width * 0.75);
+        expect((await drawn(t0 + 3300)).width).toBe(0);
+      }
+    });
+  }
+
   for (const size of [PHONE, DESKTOP]) {
-    test(`SCAN-129 (b), (c), (g), SCAN-118 (c), SCAN-132 (a) / SPEC-020 AC 104, AC 84 (${size.width}): "Not right?" is the app's text button and "Scan anyway" its outlined one, in both themes: text at 4.5:1, outline at 3:1, 44 px, a focus ring, not elevated; borders in forced colours; the same dark strip`, async ({ page }) => {
+    test(`SCAN-129 (b), (c), (g), SCAN-118 (c), SCAN-132 (a) / SPEC-020 AC 104, AC 84 (${size.width}): "Not right?" is the app's text button and "Scan anyway" its outlined one, in the green accent in both themes: text at 4.5:1, outline at 3:1, 44 px, a focus ring, not elevated; borders in forced colours; the same dark strip`, async ({ page }) => {
       test.setTimeout(90_000);
       await openScan(page, { size });
       await held(page, JINX, `${JINX_ROW} x1`);
@@ -467,6 +527,8 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         expect(l.strip).toBe(dark.strip);
         expect(l.text.border, theme).toMatch(/^0px|none$/);
         expect(l.outlined.border, theme).toBe('1px solid');
+        // RJ Q34: the green accent, the same in both themes.
+        expect([l.text.ink, l.outlined.ink, l.outlined.line], theme).toEqual(Array(3).fill('rgb(20, 184, 166)'));
         for (const b of [l.text, l.outlined]) {
           expect(b.fill, theme).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
           expect(b.shadow, theme).toBe('none');

@@ -109,12 +109,13 @@ export const SCAN_TUNING = {
   /**
    * SCAN-111, SCAN-132 (g) (H-1569, *default, proposed*): the picture check, on a `w` x `h` px copy of the whole guide box.
    * `otherAbove` / `backBelow`: the difference from the reference (`pictureDiff`, 0 to 100) with the light over `lightPx`
-   * px taken out, at the best of the shifts up to `shiftPx` either way; `checks`: in a row. Measured on drawn camera frames
-   * of 190 real card images: one card still, shaking or turned (2 %, 2 degrees), in changing light, shadow or glare at most
-   * 19.1; another card at least 20.3 (two printings with one art look the same: "Scan anyway"). Up to 0.4.0's first build it was
-   * the code band's mean grey difference over 12: it missed 117 of 1570 swaps and took a change of light for another card.
+   * px and the contrast over `contrastPx` px evened out, at the best of the shifts up to `shiftPx` either way; `checks`: in
+   * a row. Measured on drawn camera frames of 290 real card images: one card still, shaking (1 %) or turned (2 %, 2
+   * degrees), in changing light, shadow or glare: at most 23.0 in 1160 runs; 2774 swaps: 26 at 25 or under, 24 of them two
+   * printings with one art ("Scan anyway" is for those). The first 0.4.0 build took the code band's mean grey difference
+   * over 12: it missed 209 of the swaps and saw another card in 715 of the runs, mostly a change of light.
    */
-  picture: { w: 45, h: 63, otherAbove: 20, backBelow: 14, checks: 3, shiftPx: 3, lightPx: 6 },
+  picture: { w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 },
   /**
    * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
    * one at a time, a new one at most every `restGapMs`.

@@ -23,11 +23,11 @@ export function pictureOf(rgba: Uint8ClampedArray | Uint8Array, w: number, h: nu
   return { w, h, g };
 }
 
-/** What the comparison looks at: the picture with its fine grain and its local light taken out, at four half-pixel places. */
+/** What the comparison looks at: the picture without its fine grain, its local light and its local contrast, at four half-pixel places. */
 const details = new WeakMap<Picture, Float32Array[]>();
 
-/** Each point minus the mean around it (`r` px either way), or with `keep` that mean itself. */
-function local(g: ArrayLike<number>, w: number, h: number, r: number, keep: boolean): Float32Array {
+/** The mean around each point, `r` px either way. */
+function meanAround(g: ArrayLike<number>, w: number, h: number, r: number): Float32Array {
   const sum = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
     let s = 0;
@@ -43,8 +43,7 @@ function local(g: ArrayLike<number>, w: number, h: number, r: number, keep: bool
     for (let x = 0; x < w; x++) {
       const c = Math.max(0, x - r);
       const d = Math.min(w, x + r + 1);
-      const mean = (sum[b + d] - sum[a + d] - sum[b + c] + sum[a + c]) / (((b - a) / (w + 1)) * (d - c));
-      out[y * w + x] = keep ? mean : g[y * w + x] - mean;
+      out[y * w + x] = (sum[b + d] - sum[a + d] - sum[b + c] + sum[a + c]) / (((b - a) / (w + 1)) * (d - c));
     }
   }
   return out;
@@ -54,8 +53,13 @@ function detailsOf(p: Picture): Float32Array[] {
   let d = details.get(p);
   if (!d) {
     const { w, h } = p;
-    const soft = local(local(p.g, w, h, 1, true), w, h, 1, true);
-    const base = local(soft, w, h, SCAN_TUNING.picture.lightPx, false);
+    const { lightPx, contrastPx } = SCAN_TUNING.picture;
+    const soft = meanAround(meanAround(meanAround(p.g, w, h, 1), w, h, 1), w, h, 1);
+    const light = meanAround(soft, w, h, lightPx);
+    const raw = soft.map((v, i) => v - light[i]);
+    const power = meanAround(raw.map((v) => v * v), w, h, contrastPx);
+    // Even contrast: else the bright frame and text every Battlefield shares outweigh its art. Under about 6 grey levels it fades.
+    const base = raw.map((v, i) => v / Math.sqrt(power[i] + 36));
     const moved = (ax: number, ay: number) => {
       const o = new Float32Array(w * h);
       for (let y = 0; y < h; y++) {
@@ -76,7 +80,7 @@ function detailsOf(p: Picture): Float32Array[] {
 /**
  * SCAN-111, SCAN-132 (g) (H-1569): how different two pictures of the guide box are, 0 (the same card) to 100 (nothing in
  * common): 100 x (1 - the correlation of their details) at the best of the shifts up to `shiftPx` either way, then half a
- * pixel around it. The local light is taken out first, so a shadow, a glare or the camera's exposure is no other card; the
+ * pixel around it. The local light and contrast are taken out first, so a shadow, a glare or the camera's exposure is no other card; the
  * whole card is compared, art included, because the code band alone looks the same on many cards. Pictures of different
  * sizes, or one of them flat, are as different as can be.
  */
@@ -97,6 +101,7 @@ export function pictureDiff(a: Picture, b: Picture, shift: number = SCAN_TUNING.
     }
   }
   const va = saa - (sa * sa) / n;
+  const flat = 0.05 * n;
   const at = (q: Float32Array, dx: number, dy: number): number => {
     let sb = 0;
     let sbb = 0;
@@ -112,8 +117,8 @@ export function pictureDiff(a: Picture, b: Picture, shift: number = SCAN_TUNING.
       }
     }
     const vb = sbb - (sb * sb) / n;
-    // A flat picture (under one grey level of detail) has nothing to compare: two of them are the same.
-    if (va < n || vb < n) return va < n && vb < n ? 0 : 100;
+    // A flat picture has nothing to compare: two of them are the same.
+    if (va < flat || vb < flat) return va < flat && vb < flat ? 0 : 100;
     return 100 * (1 - (sab - (sa * sb) / n) / Math.sqrt(va * vb));
   };
   let best = at(pb[0], 0, 0);

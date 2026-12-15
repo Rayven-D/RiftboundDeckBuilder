@@ -1717,7 +1717,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.84):** no new storage, request or string; the picture check keeps two
   small grey pictures in memory only (SCAN-080).
   - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
-    = 0 (the same card) to 100: 100 x (1 - the correlation) of the two pictures with the light over 6 px taken out, at the
+    = 0 (the same card) to 100: 100 x (1 - the correlation) of the two pictures with the light and the contrast over 6 px evened out, at the
     best of the shifts up to 3 px and then half a px either way (100 for different sizes or one flat picture; v1.85);
     `PictureStreak(checks = 3).see(hit)`; `ReadPace` (`sharp(now)`, `pause()`, `reset()`, `resting`, `slots(now, free,
     busy)`, `started(now)`): sharp time without a lock counts from one sharp check to the next; past `restAfterMs` one read
@@ -1725,9 +1725,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
     **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
     pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the first sharp check
-    after the lock is the reference; over `picture.otherAbove` (20) for `picture.checks` (3) checks in a row is a swap
+    after the lock is the reference; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
     (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
-    `picture.backBelow` (14) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
+    `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
     counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
     `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames or `interrupted(now)`
     (SCAN-115). Guard: after a swap, a lock of the held card's own printing, or a picker for its name, is "back" instead
@@ -1750,8 +1750,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     0.4.0, RJ Q25, also for a confident exact code; what opens the picker then is in "The card strip" below). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
     reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
     a loop left waiting on a frame never runs beside the next one.
-  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, otherAbove: 20,
-    backBelow: 14, checks: 3, shiftPx: 3, lightPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
+  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, otherAbove: 25,
+    backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
     (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
 - **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
   binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
