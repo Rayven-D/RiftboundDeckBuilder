@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.80
+version: 1.82
 ---
 # API Contracts
 
@@ -1158,7 +1158,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.40 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.22 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521)
+## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.40 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.22 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521; v1.82)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1762,7 +1762,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.81)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * 1` in `UTC` (PRICE-010), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 1.8 }`.
@@ -2037,4 +2037,5 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
-- v1.80 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
+- v1.81 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
+- v1.82 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.

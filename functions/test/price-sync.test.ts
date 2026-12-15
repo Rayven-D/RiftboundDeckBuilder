@@ -190,9 +190,9 @@ describe('SPEC-021 sync: the written document and the run log (PRICE-002, PRICE-
 });
 
 describe('SPEC-021 linking (PRICE-020 to PRICE-025)', () => {
-  it('PRICE-020 PRICE-021 AC 3: Darius 652799 links to OGN-099a/298 as { id: 652799, f: 1.8 } and counts in stats.linked', () => {
+  it('PRICE-020 PRICE-021 AC 3: Darius 652799 links to OGN-099a/298 as { id: 652799, f: 2.35 } and counts in stats.linked', () => {
     const r = linkFixture();
-    expect(r.p['OGN-099a/298']).toEqual({ id: 652799, f: 1.8 });
+    expect(r.p['OGN-099a/298']).toEqual({ id: 652799, f: 2.35 });
     expect(r.stats.nameMismatch).not.toContain('OGN-099a/298');
     // Linked with matching names: OGN-012, OGN-012a, OGN-030, OGN-099a, OGN-033.
     expect(r.stats.linked).toBe(5);

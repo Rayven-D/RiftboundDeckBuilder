@@ -56,7 +56,7 @@ describe.skipIf(!ON_EMULATOR)('SPEC-021 sync against the Firestore emulator (H-1
     expect(data['enabled']).toBe(false);
     expect(data['buildAt']).toBe('2026-12-21T20:05:10.000Z');
     expect(data['p']['OGN-999/298']).toBeUndefined();
-    expect(data['p']['OGN-099a/298']).toEqual({ id: 652799, f: 1.8 });
+    expect(data['p']['OGN-099a/298']).toEqual({ id: 652799, f: 2.35 });
     expect(data['stats']).toMatchObject({ linked: 5, nameMismatch: ['OGN-271/298'], noMatch: ['UNL-T01', 'UNL-T02'], unlinkedProducts: 2, requests: 8 });
   });
 });

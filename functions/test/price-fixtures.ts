@@ -53,7 +53,7 @@ export function fixtureGroups(): FixtureGroup[] {
         price(900012, 'Foil', 1.1),
         price(900013, 'Foil', 2.5),
         price(900030, 'Normal', 5.57),
-        price(652799, 'Foil', 1.8),
+        price(652799, 'Foil', 2.35),
         price(900271, 'Normal', 0.12),
         price(900001, 'Normal', null),
         price(900001, 'Foil', null),
