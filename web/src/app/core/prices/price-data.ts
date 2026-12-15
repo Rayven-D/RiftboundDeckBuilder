@@ -1,0 +1,73 @@
+/**
+ * SPEC-021 TCGplayer Prices (H-1513): the price document in the browser. Read at most once a day and only when a page
+ * is about to show a price (PRICE-112), cached in this browser under a key sign-out does not clear (SYNC-091,
+ * SYNC-141 (e)), and shown only when the user's switch is on or the visitor is signed out (PRICE-080 to PRICE-082) and
+ * the document is valid and enabled (PRICE-100, PRICE-101).
+ */
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import type { TcgPriceDoc } from '@shared/tcg-prices';
+import { SyncService } from '../sync/sync.service';
+import { docAllowsPrices, readPriceDoc } from '../../shared/prices/price-doc';
+import { PRICE_CACHE_KEY, PRICE_ENV, PRICE_READER, type PriceCache, PriceNotice } from './price-notice';
+
+/** PRICE-112: at most one read per 24 hours per browser. */
+export const PRICE_READ_EVERY_MS = 24 * 60 * 60 * 1000;
+
+@Injectable({ providedIn: 'root' })
+export class PriceData {
+  private readonly sync = inject(SyncService);
+  /** The Firebase adapter through `SyncService`, unless a test gives its own reader. */
+  private readonly read = inject(PRICE_READER, { optional: true }) ?? (() => this.sync.readPriceDoc());
+  private readonly env = inject(PRICE_ENV);
+  private readonly cache = inject(PriceNotice).cache;
+  private reading: Promise<void> | null = null;
+  /** A page asked for prices; asked again when the switch turns on, so no reload is needed (PRICE-081). */
+  private readonly wanted = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (this.userOn() && this.wanted()) untracked(() => this.want());
+    });
+  }
+
+  /** PRICE-080 / PRICE-082: the user's switch, or on for a signed-out visitor. */
+  readonly userOn = computed(() => !this.sync.signedIn() || this.sync.showPrices());
+  /** PRICE-101: the last document this browser read, as the app may use it (null = none, missing or malformed). */
+  readonly doc = computed<TcgPriceDoc | null>(() => readPriceDoc(this.cache()?.doc));
+  /** Prices shown (SPEC-021 Definitions): the switch is on and a valid, enabled document is loaded. */
+  readonly shown = computed(() => this.userOn() && docAllowsPrices(this.doc()));
+  /** Brief H-1511 §1: a read is running and nothing is cached yet: the chips show their skeleton. */
+  readonly loading = signal(false);
+  readonly pending = computed(() => this.userOn() && this.loading() && !this.cache());
+  /**
+   * PRICE-112: a page about to show a price calls this. Reads only when prices may show (PRICE-081: never with the
+   * switch off) and the cache is older than 24 hours (or absent); one read at a time; a failed read keeps the cache.
+   */
+  want(): void {
+    this.wanted.set(true);
+    if (!this.userOn() || this.reading) return;
+    const c = this.cache();
+    if (c && this.env.now() - c.readAt < PRICE_READ_EVERY_MS) return;
+    this.loading.set(true);
+    this.reading = this.read()
+      .then((raw) => {
+        const next: PriceCache = { readAt: this.env.now(), doc: raw ?? null };
+        this.cache.set(next);
+        try {
+          this.env.storage?.setItem(PRICE_CACHE_KEY, JSON.stringify(next));
+        } catch {
+          // A full or blocked storage keeps the document for this page load only.
+        }
+      })
+      .catch(() => undefined) // PRICE-101: no error notice; nothing else changes
+      .finally(() => {
+        this.loading.set(false);
+        this.reading = null;
+      });
+  }
+
+  /** Tests: settles when the running read (if any) is done. */
+  settled(): Promise<void> {
+    return this.reading ?? Promise.resolve();
+  }
+}

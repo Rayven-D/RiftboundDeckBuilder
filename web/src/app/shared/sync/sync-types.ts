@@ -57,6 +57,8 @@ export interface AccountDoc extends DocMeta {
    * `claimUsername`). With no `username` it opens the "Choose a new username" prompt at the account check.
    */
   usernameReleased?: string;
+  /** SPEC-010 SYNC-187 (H-1513): the "Show TCGplayer prices" switch; absent or true = on, false = off. */
+  showPrices?: boolean;
 }
 export interface CloudCard {
   q: number;
@@ -341,6 +343,12 @@ export interface StoredSyncLog {
    * `null` (or absent) = no username.
    */
   username?: string | null;
+  /**
+   * SYNC-187 (c) (H-1513): cache of `users/{uid}.showPrices` (absent or true = on), refreshed with the account check;
+   * `showPricesPending` = a change made on this device not written yet (pushed at the next sync). Cleared with the log.
+   */
+  showPrices?: boolean;
+  showPricesPending?: boolean;
 }
 
 /** SPEC-019 TRADE-104 / TRADE-105 (H-881): a receipt as the pull returns it (times in ms). */
@@ -556,6 +564,8 @@ export interface RemoteStore {
    * network: not a pending item. Never throws: failures come back as a code.
    */
   setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode>;
+  /** SYNC-187 (b) (H-1513): one `update()` of `users/{uid}.showPrices` (with the meta fields). Never throws. */
+  setShowPrices?(uid: string, on: boolean): Promise<'ok' | RemoteErrorCode>;
   /** Never throws for a single document: each document's result is in the outcome (SYNC-043, SYNC-118). */
   push(uid: string, changes: PushChanges): Promise<PushOutcome>;
   /** SYNC-096 step 2: account document first, then every deck, then the state documents (v0.22: `folders`; v0.23: `wishlist`). */

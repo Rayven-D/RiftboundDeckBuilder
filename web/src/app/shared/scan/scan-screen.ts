@@ -1,4 +1,6 @@
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
+import { CardPrice, PriceAttribution } from '../prices/card-price';
+import { PriceData } from '../../core/prices/price-data';
 import { injectNotices } from '../notice/notice-snack-bar';
 import { NOTICE_POSITION } from '../sync/notice';
 import {
@@ -140,12 +142,13 @@ const REMOVE_UNDO_MS = 10_000;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt],
+  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, PriceAttribution],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss'],
   host: {
     '[class.desktop]': 'desktop()',
     '[class.expanded]': 'expanded() && !desktop()',
+    '[class.priced]': 'prices.shown() || prices.pending()',
     '(pointerdown)': 'primeAudio()',
     '(document:visibilitychange)': 'onVisibility()',
     '(window:pagehide)': 'onPageHide()',
@@ -306,8 +309,11 @@ export class ScanScreen {
   private ringTimer: ReturnType<typeof setTimeout> | undefined;
   private result: ScanScreenResult | undefined;
   private readonly sheet: CardSheet;
+  /** SCAN-108 (H-1513): the card view's slot is taller while prices show. */
+  protected readonly prices = inject(PriceData);
 
   constructor() {
+    this.prices.want(); // SCAN-108 (g) / PRICE-112: read once when the screen opens; scanning never waits
     // SCAN-062: Close, Escape and Back ask "Discard your list?" on a non-empty list (Keep adding focused).
     this.sheet = new CardSheet(this.ref as MatDialogRef<unknown, unknown>, () => this.ref.close(this.result), {}, () => this.canClose());
     this.ref.disableClose = true;

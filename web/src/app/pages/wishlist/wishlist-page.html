@@ -5,6 +5,12 @@
 <header class="page-header head">
   <div class="page-title-row">
     <h1 tabindex="-1">{{ text.title }}</h1>
+    @if (wishTotal(); as wt) {
+      <!-- PRICE-066 / WISH-004 (a) (H-1513, Brief H-1511 §3.3): beside the title (1440), under it (390). -->
+      <span class="wish-total"><app-price-chip [text]="wt.text" [tooltip]="wt.tooltip" /><span class="visually-hidden">{{ wt.extra }}</span></span>
+    } @else if (prices.pending() && phase() === 'ready') {
+      <span class="wish-total"><app-price-chip text="" [loading]="true" /></span>
+    }
     @if (phase() !== 'empty' && phase() !== 'loading') {
       <!-- WISH-004 (a): outlined Add cards in the title row (icon-only on phones); no floating button. -->
       <button
@@ -154,5 +160,7 @@
         </aside>
       }
     </div>
+    <!-- PRICE-090 (H-1513): the attribution at the foot of the page's content. -->
+    <app-price-attribution class="price-attribution" />
   }
 }

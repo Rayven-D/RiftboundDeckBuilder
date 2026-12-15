@@ -324,6 +324,8 @@ for (const size of [
       if (!phone) {
         await tile.nth(i).scrollIntoViewIfNeeded();
         await tile.nth(i).click();
+        // The Card tab shows the selected tile's card: wait for the selection, or the previous card is read.
+        await expect(tile.nth(i)).toHaveAttribute('aria-current', 'true');
       } else if (i > 0) {
         if (!(await next.isEnabled())) break;
         await next.click();

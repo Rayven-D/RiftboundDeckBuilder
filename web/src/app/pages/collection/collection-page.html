@@ -52,7 +52,7 @@
   @switch (phase()) {
     @case ('ready') {
       @if (place().kind === 'master') {
-        <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countText() }}</p>
+        <p id="count-line" class="count-line chip-row" role="status" aria-live="polite">{{ countText() }}<ng-container [ngTemplateOutlet]="headerTotalTpl" /></p>
       } @else if (isPhone()) {
         <!-- COLL-121 (b): a place's count line (COLL-113 status) right under the switcher. -->
         <ng-container [ngTemplateOutlet]="placeStatus" />
@@ -140,6 +140,16 @@
     </mat-menu>
   }
 </ng-template>
+<ng-template #headerTotalTpl>
+  @if (!isDesktop()) {
+    @if (headerTotal(); as h) {
+      <!-- COLL-138 (b) / PRICE-064 (b) (H-1513): below 64rem the selected place's total, after its count chips. -->
+      <span class="visually-hidden sr-zero">, </span><app-price-chip class="header-total" [text]="h.text" [tooltip]="h.tooltip" /><span class="visually-hidden">{{ h.extra }}</span>
+    } @else if (prices.pending()) {
+      <app-price-chip class="header-total" text="" [loading]="true" />
+    }
+  }
+</ng-template>
 <ng-template #placeStatus>
   <!-- COLL-112 v0.40 (H-1212, idea B): the count, then the folder's states as chips with their icons (the live region
        reads them, "2 copies of 1 card, Used for decks"). -->
@@ -154,7 +164,7 @@
         <!-- H-833 FRND-042: the place header shows the hidden mark too. -->
         <app-meta-chip class="deck-status" icon="visibility_off" text="Hidden from friends" />
       }
-    }
+    }<ng-container [ngTemplateOutlet]="headerTotalTpl" />
   </p>
   <!-- UI sweep 2026-12-13 finding 11 (C11): gone while its view is on (the "Excluded from decks" chip takes over). -->
   @if (tagLine(); as line) {
@@ -597,6 +607,8 @@
       </section>
     }
   }
+  <!-- PRICE-090 (H-1513): the attribution at the foot of the page's content. -->
+  <app-price-attribution class="price-attribution" />
   </div>
   </div>
 }

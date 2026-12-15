@@ -1,4 +1,5 @@
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { PriceNotice } from '../prices/price-notice';
 import { DestroyRef, Injectable, InjectionToken, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -42,6 +43,8 @@ export type AdapterLoader = () => Promise<{
   remote: RemoteStore;
   friends?: FriendsRemote;
   trades?: TradesRemote;
+  /** SPEC-021 PRICE-112 (H-1513): the public price document's reader. */
+  prices?: { read(): Promise<unknown> };
 }>;
 
 /**
@@ -126,6 +129,8 @@ export class SyncService {
   });
   /** SYNC-150 / SYNC-156: the username from the sync log (`null` = none). Read synchronously at the first frame. */
   readonly username = signal<string | null>(this.app.account.log.peek()?.username ?? null);
+  /** SPEC-010 SYNC-187 (c) (H-1513): the cached "Show TCGplayer prices" switch, read at the first frame (absent = on). */
+  readonly showPrices = inject(PriceNotice).switchOn;
   /** SYNC-154: the first sync of this device completed, so a username can be saved. */
   readonly accountReady = computed(() => this.gate.state() === 'open');
   /** SYNC-096: this device's own unfinished deletion of the signed-in account (Try again, Cancel deletion). */
@@ -173,6 +178,7 @@ export class SyncService {
         if (s.kind !== 'signed-out' || this.engine.gate() !== 'signed-out') this.app.leaveGuest();
         this.status.set(s);
         this.username.set(this.engine.username());
+        this.showPrices.set(this.engine.showPrices());
         this.deletion.set(this.engine.unfinishedDeletion());
         this.uid.set(this.engine.signedInUid);
         this.gate.set(this.engine.gate()); // SYNC-009
@@ -234,6 +240,21 @@ export class SyncService {
    */
   async friendsRemote(): Promise<FriendsRemote | null> {
     return (await this.adapters()).friends ?? null;
+  }
+
+  /**
+   * SPEC-021 PRICE-111, PRICE-112 (H-1513): one read of `prices/tcgplayer`, signed in or not (SYNC-125's one exception).
+   * Loads the adapters if no session did; throws when the read fails.
+   */
+  async readPriceDoc(): Promise<unknown> {
+    const reader = (await this.adapters()).prices;
+    return reader ? reader.read() : null;
+  }
+
+  /** SYNC-187 (d), (e) (H-1513): the switch changes at once here and is written now or at the next sync. */
+  setShowPrices(on: boolean): void {
+    this.showPrices.set(on);
+    void this.engine.setShowPrices(on).then(() => this.showPrices.set(this.engine.showPrices()));
   }
 
   // ---- H-880 trades (SPEC-019 TRADE-101, TRADE-102) ----

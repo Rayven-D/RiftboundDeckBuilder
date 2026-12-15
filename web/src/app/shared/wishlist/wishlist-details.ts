@@ -4,6 +4,7 @@ import { formatIsoDate } from '../../core/decks';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { WISH_TEXT, printingLabelOf } from '../../core/wishlist/wishlist';
+import { CardPrice } from '../prices/card-price';
 import { WISH_MAX_WANT } from '../storage/wishlist-entries';
 import type { Folder, UserDeck } from '../storage/records';
 import { CardArt } from '../deck/card-art';
@@ -120,7 +121,7 @@ export class WishlistStepper {
  */
 @Component({
   selector: 'app-wishlist-details',
-  imports: [CardArt, Icon, MetaChip, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList],
+  imports: [CardArt, Icon, MetaChip, RouterLink, StatusLabel, WishlistStepper, CardFactsSection, KeywordList, CardPrice],
   template: `
     @let v = view();
     <div class="art-block">
@@ -137,6 +138,9 @@ export class WishlistStepper {
     </div>
 
     @if (v.cardName !== null) {
+      <!-- WISH-033 (i) / PRICE-060 (H-1513, Brief H-1511 §2): the entry's printing's link chip (an Any entry: its default
+           printing), on its own line under the name; a Printing change or a step updates it. -->
+      <app-card-price class="price" [cardName]="name()" [printingLabel]="v.printingLabel" [printingId]="v.entry.printingId" />
       <section class="section">
         <h3 [id]="ids + '-want'">Want</h3>
         <app-wishlist-stepper [want]="v.entry.want" [cardName]="name()" [announce]="announceWant()" (set)="want.emit($event)" (remove)="remove.emit()" />

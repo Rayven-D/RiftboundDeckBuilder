@@ -438,6 +438,49 @@ describe('Account Information Password row (SPEC-010 v0.37 SYNC-181)', () => {
   });
 });
 
+describe('Account Information prices switch (SPEC-010 SYNC-187 (a), SPEC-021 PRICE-080 / AC 19, H-1513)', () => {
+  function open(on: boolean, online = true) {
+    const showPrices = signal(on);
+    const setShowPrices = vi.fn((v: boolean) => showPrices.set(v));
+    const data: AccountInfoDialogData = {
+      username: signal('RJ Smith'),
+      online: signal(online),
+      deletionError: signal(null),
+      editUsername: async () => undefined,
+      deleteAccount: async () => undefined,
+      showPrices,
+      setShowPrices,
+    };
+    TestBed.configureTestingModule({ imports: [AccountInfoDialog], providers: [{ provide: MAT_DIALOG_DATA, useValue: data }] });
+    const fixture = TestBed.createComponent(AccountInfoDialog);
+    fixture.detectChanges();
+    const sw = () => fixture.nativeElement.querySelector('[role="switch"]') as HTMLButtonElement;
+    return { fixture, sw, setShowPrices };
+  }
+
+  it('SYNC-187 (a) / AC 19: "Show TCGplayer prices" is a native button switch, on by default; a press turns it off at once', () => {
+    const { fixture, sw, setShowPrices } = open(true);
+    expect(sw().tagName).toBe('BUTTON');
+    expect(text(fixture.nativeElement.querySelector(`label[for="${sw().id}"]`))).toBe('Show TCGplayer prices');
+    expect(sw().getAttribute('aria-checked')).toBe('true');
+    sw().click();
+    fixture.detectChanges();
+    expect(setShowPrices).toHaveBeenCalledWith(false);
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    sw().click();
+    fixture.detectChanges();
+    expect(setShowPrices).toHaveBeenLastCalledWith(true);
+  });
+
+  it('SYNC-187 (e): the switch works offline', () => {
+    const { sw, setShowPrices } = open(true, false);
+    expect(sw().disabled).toBe(false);
+    expect(sw().getAttribute('aria-disabled')).toBeNull();
+    sw().click();
+    expect(setShowPrices).toHaveBeenCalledWith(false);
+  });
+});
+
 describe('Set a password, required (SPEC-010 v0.38 SYNC-185)', () => {
   async function setPw(over: Partial<SetPasswordDialogData> = {}) {
     const close = vi.fn();

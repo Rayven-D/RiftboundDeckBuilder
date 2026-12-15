@@ -463,3 +463,12 @@ p {
     font-size: 12px;
   }
 }
+
+/* PRICE-090 (H-1513): the attribution under the last section. */
+.price-attribution {
+  margin-top: var(--space-5, 1.5rem);
+}
+/* PRICE-062 (Brief H-1511 §3.1): one wrapping item of the ownership row, never truncated. */
+.deck-chip {
+  flex: none;
+}

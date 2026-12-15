@@ -281,6 +281,46 @@ export class SyncEngine {
     return this.lastLog.username ?? null;
   }
 
+  /** SYNC-187 (c) (H-1513): the cached "Show TCGplayer prices" switch (absent = on). */
+  showPrices(): boolean {
+    return this.lastLog.showPrices !== false;
+  }
+
+  /**
+   * SYNC-187 (b), (d), (e) (H-1513): the switch applies at once on this device (the log) and is written to
+   * `users/{uid}.showPrices`; offline or before the first sync it stays pending and is written at the next sync.
+   */
+  async setShowPrices(on: boolean): Promise<void> {
+    if (!this.uid || this.stopped) return;
+    const gen = this.generation;
+    await this.updateLog((l) => {
+      l.showPrices = on;
+      l.showPricesPending = true;
+    }, gen);
+    this.emit();
+    await this.flushShowPrices(gen);
+  }
+
+  /** Writes a pending switch change (SYNC-187 (e)); keeps it pending when the write fails. */
+  private async flushShowPrices(gen = this.generation): Promise<void> {
+    if (!this.lastLog.showPricesPending || !this.uid || this.stopped || !this.remote?.setShowPrices) return;
+    if (!this.deps.isOnline() || this.gate() !== 'open') return;
+    const on = this.lastLog.showPrices !== false;
+    const r = await this.remote.setShowPrices(this.uid, on);
+    if (this.stale(gen) || r !== 'ok') return;
+    await this.updateLog((l) => {
+      // A newer change made while this write ran stays pending.
+      if ((l.showPrices !== false) === on) delete l.showPricesPending;
+    }, gen);
+  }
+
+  /** SYNC-187 (c): the account document's switch into the log, unless this device has a change not written yet. */
+  private static readShowPrices(l: StoredSyncLog, account: AccountDoc | null): void {
+    if (l.showPricesPending) return;
+    if (account?.showPrices === false) l.showPrices = false;
+    else delete l.showPrices;
+  }
+
   /**
    * SYNC-155 / SYNC-168: one `claimUsername` call (v0.27; it writes username, updatedAt, syncedAt); not debounced,
    * not pending, needs the network. `value` must already be normalized and valid (SYNC-153). 'not-ready' while the
@@ -713,6 +753,7 @@ export class SyncEngine {
     // SYNC-156: the header shows the name as soon as the account document has been read (SYNC-150 e).
     await this.updateLog((l) => {
       l.username = account?.username ?? null;
+      SyncEngine.readShowPrices(l, account);
     }, gen);
     if (this.stale(gen)) return;
     this.emit();
@@ -806,9 +847,10 @@ export class SyncEngine {
       this.accountChecked = true;
       const acct = pulled.account as AccountDoc;
       // SYNC-156: the account check refreshes the cached username (another device may have changed it).
-      if ((log.username ?? null) !== (acct.username ?? null)) {
+      if ((log.username ?? null) !== (acct.username ?? null) || (!log.showPricesPending && (log.showPrices !== false) !== (acct.showPrices !== false))) {
         await this.updateLog((l) => {
           l.username = acct.username ?? null;
+          SyncEngine.readShowPrices(l, acct); // SYNC-187 (c)
         }, gen);
       }
       this.checkReleased(uid, acct);
@@ -828,6 +870,9 @@ export class SyncEngine {
         }, gen);
       }
     }
+    // SYNC-187 (e) (H-1513): a switch change made offline (or before the account check) is written at the next sync.
+    if (this.accountChecked) await this.flushShowPrices(gen);
+    if (this.stale(gen)) return false;
     this.clockCheck(pulled);
     const merged = await this.deps.queue.run(async () => {
       if (this.stale(gen)) return null;
@@ -948,6 +993,7 @@ export class SyncEngine {
       }
       await this.updateLog((l) => {
         l.username = account.username ?? null; // SYNC-156: every read of the account document refreshes it
+        SyncEngine.readShowPrices(l, account); // SYNC-187 (c)
       });
       // The account is there: a not-found document is simply gone, so the next write creates it.
       const gone = failed.filter(([, c]) => c === 'not-found').map(([ref]) => ref);

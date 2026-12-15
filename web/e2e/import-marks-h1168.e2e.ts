@@ -1,9 +1,10 @@
 /**
- * H-1168 (SPEC-003 0.28.1 IMP-083, ACs 73 and 77; RJ 2026-12-10: foil and promo tracked, "Not display for it yet"):
+ * H-1168 (SPEC-003 IMP-083, ACs 73 and 77), updated by H-1514 for SPEC-003 0.34 IMP-083 (j) and AC 79 (RJ 2026-12-14:
+ * "Foil and promo marks will be shown with FOIL and PROMO"): marks show in Collection only.
  * AC 73's invented lines go through the Add menu's Paste in a real browser on the real card snapshot, at 1440 and 390.
  * The review adds no foil or promo text (only the existing IMP-067 / IMP-078 (b) messages that quote the typed code),
- * the stored collection carries the marks, and Collection, the Fury Rune OGN-007a and Gust card dialogs and Deck detail
- * show no "foil" or "promo" in their text or accessible names. Screenshots go to E2E_SHOTS when it is set.
+ * the stored collection carries the marks, Collection shows each mark kind on its own tile, and Deck detail shows no
+ * "foil" or "promo" in its text or accessible names. Screenshots go to E2E_SHOTS when it is set.
  */
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -46,7 +47,7 @@ async function expectNoMarkText(scope: Locator, allowed: readonly string[] = [])
 }
 
 for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
-  test(`SPEC-003 0.28.1 ACs 73 and 77 (${label}): marked lines import with no added foil or promo text, are stored with their marks, and no page shows them`, async ({ page }) => {
+  test(`SPEC-003 ACs 73 and 79 / IMP-083 (j) (${label}): marked lines import with no added foil or promo text, are stored with their marks, and show in Collection only`, async ({ page }) => {
     await openPage(page, '/collection', size);
     await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
     await page.locator('app-page-fab button').click();
@@ -73,22 +74,29 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
     expect(cards['fury rune'].marks).toEqual({ [P]: { f: 1 } });
     expect(cards['gust'].marks).toEqual({ u: { p: 1, fp: 1 } });
 
-    // AC 77: Collection and the card dialogs.
-    for (const [q, entry] of [['fury rune', `p:${P}`], ['gust', 'u:gust']] as const) {
+    // AC 79 / IMP-083 (j): in Collection each mark kind has its own tile with its own count; the unmarked tile names no mark.
+    const tileOf = (entry: string) => page.locator('app-collection-tile', { has: page.locator(`button[data-entry="${entry}"]`) });
+    for (const [q, entry, rows] of [
+      ['fury rune', `p:${P}`, [['', 2, null], ['~f', 1, ['AA', /foil/i]]]],
+      ['gust', 'u:gust', [['', 1, null], ['~p', 1, ['PROMO', /promo/i]], ['~fp', 1, ['PROMO', /promo foil/i]]]],
+    ] as const) {
       await page.goto(`/collection?q=${encodeURIComponent(q)}`);
-      const tile = page.locator('app-collection-tile', { has: page.locator(`button[data-entry="${entry}"]`) });
-      await expect(tile).toBeVisible({ timeout: 20_000 });
-      await expect(tile.locator('app-count-badge .badge')).toHaveText('×3');
-      await expectNoMarkText(page.locator('body'));
+      for (const [mark, count, shown] of rows) {
+        const tile = tileOf(entry + mark);
+        await expect(tile).toBeVisible({ timeout: 20_000 });
+        // A single copy has no count badge.
+        await expect(tile.locator('app-count-badge .badge')).toHaveText(count > 1 ? [`×${count}`] : []);
+        if (!shown) await expectNoMarkText(tile);
+        else {
+          // COLL-135 (l): one chip, a printing type before PROMO before FOIL; the tile's name always says the mark.
+          await expect(tile.locator('.ribbon')).toHaveText(shown[0]);
+          await expect(tile.locator('button.tile')).toHaveAccessibleName(shown[1]);
+        }
+      }
       if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1168-collection-${q.replace(' ', '-')}-${label}.png`) });
-      await tile.locator('button.tile').click();
-      const card = page.locator('mat-dialog-container, .cdk-overlay-pane.card-sheet-panel').first();
-      await expect(card).toBeVisible();
-      await expectNoMarkText(page.locator('body'));
-      if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1168-dialog-${q.replace(' ', '-')}-${label}.png`) });
     }
 
-    // AC 77: Deck detail.
+    // AC 79: Deck detail shows no mark.
     await page.goto(`/decks/${OPEN_DECK_ID}`);
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 });
     await expectNoMarkText(page.locator('body'));

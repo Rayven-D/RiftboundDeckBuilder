@@ -6,6 +6,8 @@ import type { DeckCardCopiesView } from './copies-view';
 import type { CardUse, OwnershipCard } from '../../core/decks';
 import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
+import { NgTemplateOutlet } from '@angular/common';
+import { CardPrice } from '../prices/card-price';
 import { Icon } from '../icon';
 import { StatusLabel, StatusVariant } from '../status-label';
 import type { NameLockContext } from './name-lock-action';
@@ -38,9 +40,16 @@ import { tileOwnership } from '../deck/ownership';
  */
 @Component({
   selector: 'app-deck-card-content',
-  imports: [CardArt, StatusLabel, Icon, MetaChip, RouterLink, MatButton, CardFactsSection, KeywordList],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, RouterLink, MatButton, CardFactsSection, KeywordList, CardPrice, NgTemplateOutlet],
   template: `
     @let c = card();
+    <ng-template #priceTpl>
+      @if (pricePrinting(); as pid) {
+        <!-- SPEC-021 PRICE-060 / OWN-172 (a) / FRND-071 (g) (H-1513): the link chip of the printing the art shows (the
+             default printing, OWN-016); decks ignore marks (PRICE-033). -->
+        <app-card-price [cardName]="c.name" [printingLabel]="pid" [printingId]="pid" />
+      }
+    </ng-template>
     @if (headingLevel() === 2) {
       <h2 class="title" [id]="titleId()">{{ c.name }}</h2>
     }
@@ -69,9 +78,11 @@ import { tileOwnership } from '../deck/ownership';
               @for (line of splitLines(); track $index) {
                 <p class="muted">{{ line }}</p>
               }
+              <ng-container [ngTemplateOutlet]="priceTpl" />
             </div>
           } @else if (!ownershipAvailable()) {
             <p class="lead lead--plain">{{ zoneLabel() }}</p>
+            <ng-container [ngTemplateOutlet]="priceTpl" />
             <p class="muted">{{ text.ownershipUnavailable }}</p>
           } @else {
             <div class="section">
@@ -80,6 +91,7 @@ import { tileOwnership } from '../deck/ownership';
               @for (line of splitLines(); track $index) {
                 <p class="muted">{{ line }}</p>
               }
+              <ng-container [ngTemplateOutlet]="priceTpl" />
             </div>
             <section class="section" data-test="this-deck">
               <h3>This deck</h3>
@@ -486,6 +498,8 @@ export class DeckCardContent {
   });
   protected readonly keywordAsOf = computed(() => this.keywordIndex().asOf);
   protected readonly unknown = computed(() => this.card().flags.includes('unknown-card'));
+  /** PRICE-060 (H-1513): the printing the details art shows (OWN-016: the default printing); none for an unknown card. */
+  protected readonly pricePrinting = computed(() => this.card().card?.defaultPrintingId ?? null);
   protected readonly zoneLabel = computed(() => ZONE_LABEL[this.card().zone]);
   protected readonly parts = computed(() => labelParts(this.card()));
   protected readonly landscape = computed(() => (this.card().card?.category === 'battlefield' ? true : null));

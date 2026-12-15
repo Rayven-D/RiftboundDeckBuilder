@@ -125,6 +125,11 @@ import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/shari
 import { HiddenBadge } from '../../shared/deck/hidden-badge';
 import { isDeckHidden } from '@shared/sharing';
 import type { StoredSharing } from '../../shared/storage/records';
+import { deckCards } from '../../shared/storage/records';
+import { PriceData } from '../../core/prices/price-data';
+import { PriceChip } from '../../shared/prices/price-chip';
+import { PriceAttribution } from '../../shared/prices/card-price';
+import { type DeckStep, deckChipName, deckChipText, deckTotalOnly, deckTotals, nextStep, noPriceText } from '../../shared/prices/prices';
 import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
@@ -225,6 +230,8 @@ function localToday(): string {
 @Component({
   selector: 'app-deck-detail',
   imports: [
+    PriceChip,
+    PriceAttribution,
     MetaChip,
     BackLink,
     RouterLink,
@@ -295,6 +302,38 @@ export class DeckDetail {
   });
   /** A second press while the write runs does nothing. */
   private wishlistBusy = false;
+
+  // ---- SPEC-021 PRICE-062, PRICE-063 / OWN-172 (b) to (e) (H-1513): the deck chip
+  protected readonly prices = inject(PriceData);
+  /** PRICE-062 (c): not saved; another deck, a reload or coming back starts on Deck total. */
+  protected readonly deckStep = signal<DeckStep>('deck');
+  protected readonly deckChip = computed(() => {
+    const d = this.loaded();
+    if (!d?.catalog || !this.prices.shown()) return null;
+    const doc = this.prices.doc();
+    const cards = d.catalog.cards;
+    const def = (k: string) => cards[k]?.defaultPrintingId;
+    const holdings = d.view.ownershipAvailable ? d.pool?.places?.byDeck[d.deck.id]?.cards : undefined;
+    if (!holdings) {
+      // PRICE-063 / OWN-062: ownership unavailable: the deck total only, every copy at the default printing; plain.
+      const need: Record<string, number> = {};
+      for (const c of deckCards(d.deck)) need[c.cardKey] = (need[c.cardKey] ?? 0) + c.qty;
+      const t = deckTotalOnly(doc, need, def);
+      return { cycles: false, text: deckChipText('deck', t), label: deckChipName('deck', t, false), tooltip: noPriceText(t.noPrice) || null, reserve: [] as string[] };
+    }
+    const totals = deckTotals(doc, holdings, def);
+    const step = this.deckStep();
+    const t = totals[step];
+    // Brief H-1511 §3.1: the other two texts are reserved, so the row never shifts.
+    const reserve = (['deck', 'collected', 'missing'] as const).filter((s) => s !== step).map((s) => deckChipText(s, totals[s]));
+    return { cycles: true, text: deckChipText(step, t), label: deckChipName(step, t), tooltip: noPriceText(t.noPrice) || null, reserve };
+  });
+  /** PRICE-062 (b), (d): a press cycles; focus stays on the button and the new text is announced politely. */
+  protected cycleDeckChip(): void {
+    this.deckStep.update(nextStep);
+    const c = this.deckChip();
+    if (c) this.status.set(c.text);
+  }
 
   protected readonly text = DETAIL_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
@@ -394,6 +433,7 @@ export class DeckDetail {
   private leaving = false;
 
   constructor() {
+    this.prices.want(); // PRICE-112: Deck detail shows the deck chip
     // OWN-084 / COLL-093 (e): this deck's scroll position, saved when the page is left (the component is reused from
     // deck to deck, so the key is read then); restored by afterBack().
     saveListScrollOnLeave(this.router, () => `/decks/${this.deckId()}`, () => this.phase() === 'ready', DECK_CARDS);
@@ -410,6 +450,7 @@ export class DeckDetail {
         this.descExpanded.set(false);
         this.nameExpanded.set(false);
         this.banDismissed.set(false);
+        this.deckStep.set('deck'); // PRICE-062 (c)
         this.loadedId = null;
         void this.load(id, true);
       });

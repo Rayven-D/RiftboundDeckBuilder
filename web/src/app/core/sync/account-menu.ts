@@ -565,6 +565,8 @@ export class AccountMenu {
       deletionError: computed(() => (this.sync.deletion() ? MESSAGES.deleteIncomplete : null)),
       editUsername: (opener) => this.editUsername(opener),
       deleteAccount: (opener) => this.openDelete(opener),
+      showPrices: this.sync.showPrices, // SYNC-187 (a)
+      setShowPrices: (on) => this.sync.setShowPrices(on),
     };
     if (this.providers.includes('password')) data.sendPasswordReset = () => this.sync.sendPasswordResetToMe(); // SYNC-181
     const ref = this.dialog.open<AccountInfoDialog, AccountInfoDialogData>(AccountInfoDialog, dialogConfig('medium', { data, restoreFocus: trigger ?? true }));

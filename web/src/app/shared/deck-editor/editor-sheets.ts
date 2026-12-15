@@ -10,6 +10,7 @@ import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { LIMITS } from '../storage/records';
 import { EditorSearch, EditorSearchContext } from './editor-search';
+import { CardPrice } from '../prices/card-price';
 
 // ---------------------------------------------------------------- phone "Add cards" sheet (Brief H-706 B2 phone)
 
@@ -98,6 +99,9 @@ export interface EditorCardData {
   card(): PlayableCard | null;
   name(): string;
   imageUrl(): string | null;
+  /** DECK-150 (H-1513): the printing the details show (the card's default printing, PRICE-032) and its label. */
+  printingId?(): string | null;
+  printingLabel?(): string;
   /** The draft's entries of the card, Riot order. */
   inZones(): readonly { zone: DeckZone; qty: number }[];
   /** Allowed zones (DECK-114) the card is not in yet. */
@@ -113,7 +117,7 @@ export interface EditorCardData {
  */
 @Component({
   selector: 'app-editor-card-dialog',
-  imports: [CardArt, Icon, MatIconButton, CardFactsSection],
+  imports: [CardArt, Icon, MatIconButton, CardFactsSection, CardPrice],
   template: `
     <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -132,6 +136,10 @@ export interface EditorCardData {
           <app-card-art [name]="data.name()" state="full" [fill]="1" [imageUrl]="data.imageUrl()" [landscape]="landscape()" />
         </div>
         <div class="info">
+          @if (data.printingId?.(); as pid) {
+            <!-- DECK-150 (H-1513): the shown printing's link chip, no marks (PRICE-033); under the name, before In this deck. -->
+            <app-card-price class="price" [cardName]="data.name()" [printingLabel]="data.printingLabel?.() ?? pid" [printingId]="pid" />
+          }
           <section class="in-deck" aria-labelledby="editor-card-in-deck">
             <h3 id="editor-card-in-deck">In this deck</h3>
             @for (z of data.inZones(); track z.zone) {

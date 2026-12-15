@@ -25,6 +25,8 @@ import { startScopedTransition } from './shared/scoped-transition';
 import { AttentionBadge } from './shared/attention-badge';
 import { TradeBannerView } from './core/trades/trade-banner';
 import { FriendsBadge } from './core/friends/friends-badge';
+import { PriceNotice } from './core/prices/price-notice';
+import { TCGPLAYER_NOTICE } from './shared/prices/price-doc';
 import { TITLE_SEP, titleParts } from './core/page-title';
 // ---- end H-832 ----
 
@@ -130,6 +132,9 @@ export class App {
 
   // ---- H-832 friends (SPEC-018 FRND-003): the badge count, set by the deferred friends side; 0 = no badge. ----
   protected readonly friendsBadge = inject(FriendsBadge);
+  /** HOME-005 / PRICE-090 (H-1513): Home's footer carries TCGplayer's notice unless prices are off for this user. */
+  protected readonly prices = inject(PriceNotice);
+  protected readonly tcgNotice = TCGPLAYER_NOTICE;
   /** FRND-002 (a): the rail tooltip ("Friends, 3 waiting" while the badge shows; OWN-170 B6, a plain-text comma). */
   protected navTooltip(item: NavItem): string {
     const n = item.badge ? this.friendsBadge.count() : 0;

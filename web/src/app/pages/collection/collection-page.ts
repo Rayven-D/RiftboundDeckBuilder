@@ -88,8 +88,13 @@ import {
   storedSort,
   urlParams,
   baseEntryId,
+  copiesText,
   markedLabel,
 } from '../../shared/collection/collection-view';
+import { PriceData } from '../../core/prices/price-data';
+import { PriceAttribution } from '../../shared/prices/card-price';
+import { PriceChip } from '../../shared/prices/price-chip';
+import { type Total, collectionTotal, formatUsd, noPricePart, noPriceText, placeTotal } from '../../shared/prices/prices';
 import { kindCount, markedCount } from '@shared/marks';
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import {
@@ -308,6 +313,8 @@ interface Loaded {
     MatMenuTrigger,
     PlaceRail,
     NgTemplateOutlet,
+    PriceChip,
+    PriceAttribution,
   ],
   templateUrl: './collection-page.html',
   styleUrl: './collection-page.scss',
@@ -455,7 +462,46 @@ export class CollectionPage {
   protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
   protected readonly railRows = computed(() => {
     const v = this.view();
-    return v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders) : [];
+    const rows = v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders) : [];
+    const total = this.placeTotalOf();
+    if (!this.isDesktop()) return rows; // COLL-138 (b): below 64rem only the place header shows a total
+    if (!total) return this.prices.pending() ? rows.map((r) => ({ ...r, total: '' })) : rows;
+    // PRICE-064 (a) / COLL-138 (b) (H-1513): "Master collection, 12 copies, total $4.40, 2 copies with no price info".
+    return rows.map((r) => {
+      const t = total(r.sel);
+      if (!t) return r;
+      const label = r.label.replace(`${r.name}, ${copiesText(r.count)}`, `${r.name}, ${copiesText(r.count)}, total ${formatUsd(t.cents)}`);
+      return { ...r, total: formatUsd(t.cents), label: `${label}${noPricePart(t.noPrice)}` };
+    });
+  });
+  /** SPEC-021 (H-1513): prices for this page (PRICE-112: asked for once the page shows). */
+  protected readonly prices = inject(PriceData);
+  /**
+   * PRICE-064 / PRICE-065: a place's total, every copy with that place's marks, whatever the search and filters; null
+   * while prices are not shown. Without readable folders only Master exists (COLL-119), from the collection record.
+   */
+  private readonly placeTotalOf = computed((): ((sel: PlaceSel) => Total | null) | null => {
+    const loaded = this.loaded();
+    if (!loaded || !this.prices.shown()) return null;
+    const doc = this.prices.doc();
+    const cards = loaded.ownership.catalog.cards;
+    const def = (k: string) => cards[k]?.defaultPrintingId;
+    const places = this.places();
+    const memo = new Map<string, Total>();
+    return (sel) => {
+      if (!places && sel.kind !== 'master') return null;
+      const key = placeParam(sel) ?? 'master';
+      let t = memo.get(key);
+      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def) : collectionTotal(doc, loaded.ownership.collection.cards, def)));
+      return t;
+    };
+  });
+  /** COLL-138 (b) below 64rem: the selected place's "Total: $4.40" chip, with the no-price part in its name. */
+  protected readonly headerTotal = computed(() => {
+    const t = this.placeTotalOf()?.(this.place());
+    if (!t) return null;
+    const text = `Total: ${formatUsd(t.cents)}`;
+    return { text, extra: noPricePart(t.noPrice), tooltip: noPriceText(t.noPrice) || null };
   });
   /** H-833 FRND-042: the open folder is hidden from friends. */
   protected readonly folderHidden = computed(() => {
@@ -694,6 +740,7 @@ export class CollectionPage {
   private destroyed = false;
 
   constructor() {
+    this.prices.want(); // PRICE-112: this page shows place totals
     const rem =
       Number.parseFloat(globalThis.getComputedStyle?.(document.documentElement).fontSize ?? '') ||
       16;

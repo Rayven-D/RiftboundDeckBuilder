@@ -48,3 +48,10 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-0
 
 ## 2026-12-14: Weekly TCGCSV price sync (H-1512, `loop/board-2026-12-14-1656`)
 - Built `syncTcgPrices` (scheduled, Mondays 21:00 UTC), pure linking in `functions/src/price-link.ts`, `shared/tcg-prices.ts`, `prices/tcgplayer` rules (public get, no client write), the printing list build step. Tests by PRICE id on invented fixtures; AC 6 on the local cache: 1,394 / 7 / 14, 412 unlinked. Not deployed (RJ). Contracts: [[API Contracts]] "TCGplayer prices", [[Cloud Functions]].
+
+## 2026-12-14: Price chips and mark tiles (H-1534, H-1535, H-1536, H-1514, H-1513, `loop/board-2026-12-14-1656`)
+- H-1514 / H-1536: FOIL and PROMO chips, mark tiles in every Collection place, the Move dialog's (printing, mark kind) options. H-1534: made-up example price. H-1535: SPEC-003 AC 76 tests restored.
+- H-1513: `PriceData` (one read per 24 h, cached outside `rift.*`), `PriceNotice` (light, for Home's footer, keeps the sync side out of the initial bundle), `app-price-chip` / `app-card-price` / `app-price-attribution`, pure rules in `shared/prices/`, the `showPrices` account switch (engine, rules, dialog), every placement of SPEC-021. All test prices are invented.
+- Tests: every `ng test` TestBed starts with a stub price reader (`web/src/test-providers.ts`), so page specs load no Firebase; `npm run test:functions` gives the emulator 60 s to load the code (10 s failed 80 of 147 tests on a busy PC).
+- Found by the new AC 30 test: the chips' hit area was 42 px high, now 44. Full e2e also showed tests left behind: the import marks test now follows SPEC-003 AC 79 (H-1514), Home's footer has three lines (HOME-005), and two tests that read a page before it had settled now wait.
+- RJ to look at: the rail's total on its own line (the 14rem rail cut "Master collection"), the deck chip, the scan card view (32 px taller while prices show).

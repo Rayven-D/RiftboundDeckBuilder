@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { Icon } from '../icon';
 import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } from './places-view';
+import { PriceChip } from '../prices/price-chip';
 
 /**
  * One place row (Brief H-707 §2.1): icon · name (ellipsis, full name in `title`) · count; a folder not used for decks
@@ -11,7 +12,7 @@ import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } fr
  */
 @Component({
   selector: 'app-place-row',
-  imports: [Icon],
+  imports: [Icon, PriceChip],
   template: `
     <app-icon [name]="row().icon" class="row-icon" />
     <span class="row-name" [attr.title]="row().name">{{ row().name }}</span>
@@ -23,6 +24,11 @@ import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } fr
       <app-icon name="visibility_off" class="row-block row-hidden" />
     }
     <span class="row-count">{{ row().count.toLocaleString('en-US') }}</span>
+    @if (row().total !== undefined) {
+      <!-- PRICE-064 (a) / Brief H-1511 §3.2: the amount only, lighter border; the row's name already says it. On a second
+           line, right aligned: the 14rem rail cuts "Master collection" when the chip sits beside it. -->
+      <app-price-chip class="row-total" aria-hidden="true" [text]="row().total!" [loading]="!row().total" [icon]="false" [quiet]="true" />
+    }
   `,
   styles: `
     :host {
@@ -33,7 +39,7 @@ import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } fr
       font-size: 20px;
     }
     .row-name {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -43,6 +49,10 @@ import { FOLDER_TEXT, type PlaceSel, type RailRow, placeParam, samePlaceSel } fr
       flex: none;
       font-size: 14px;
       color: var(--color-text-muted);
+    }
+    .row-total {
+      flex: 0 0 100%;
+      justify-content: flex-end;
     }
     .row-count {
       flex: none;
@@ -74,6 +84,11 @@ const ROW_STYLES = `
     color: var(--color-text);
     font-size: var(--font-size-sm);
     text-decoration: none;
+  }
+  .place-link--priced {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-block: var(--space-2);
   }
   .place-link:hover {
     background: color-mix(in srgb, var(--color-surface-raised) 60%, transparent);
@@ -138,6 +153,7 @@ const ROW_STYLES = `
           <li>
             <a
               class="place-link"
+              [class.place-link--priced]="row.total !== undefined"
               [attr.href]="href(row.sel)"
               [attr.aria-current]="isActive(row.sel) ? 'page' : null"
               [attr.aria-label]="row.label"
@@ -154,6 +170,7 @@ const ROW_STYLES = `
             <li>
               <a
                 class="place-link"
+              [class.place-link--priced]="row.total !== undefined"
                 [attr.href]="href(row.sel)"
                 [attr.aria-current]="isActive(row.sel) ? 'page' : null"
                 [attr.aria-label]="row.label"

@@ -74,7 +74,9 @@ service cloud.firestore {
     }
 
     function validAccountUpdate(d, before) {
-      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased'])
+      // SYNC-187 (b) (H-1513): the optional `showPrices` switch, a bool, written by the client.
+      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased', 'showPrices'])
+        && d.get('showPrices', true) is bool
         && validMeta(d)
         && d.createdAt is timestamp
         && shortString(d.lastClientVersion, 40)

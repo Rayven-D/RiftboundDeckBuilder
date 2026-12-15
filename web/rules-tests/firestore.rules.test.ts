@@ -534,6 +534,27 @@ describe('SYNC-112 field validation', () => {
   });
 });
 
+describe('SYNC-187 (b) the account showPrices switch (H-1513; SPEC-021 PRICE-080)', () => {
+  const upd = (f: Firestore, fields: Record<string, unknown>) =>
+    updateDoc(ref(f, 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });
+
+  it('SYNC-187 (b) / PRICE-080: the owner may set showPrices to false or true, and remove it', async () => {
+    const a = db('uA');
+    await assertSucceeds(upd(a, { showPrices: false }));
+    await assertSucceeds(upd(a, { showPrices: true }));
+    await assertSucceeds(upd(a, { showPrices: deleteField() }));
+  });
+
+  it('SYNC-187 (b): a non-bool showPrices, another user writing it, and a create carrying it are denied', async () => {
+    await assertFails(upd(db('uA'), { showPrices: 'off' }));
+    await assertFails(upd(db('uA'), { showPrices: 0 }));
+    await assertFails(upd(db('uB'), { showPrices: false }));
+    await assertFails(
+      setDoc(ref(db('uC'), 'users/uC'), { schemaVersion: 1, createdAt: T, updatedAt: T, syncedAt: serverTimestamp(), lastClientVersion: 'web-1', showPrices: false }),
+    );
+  });
+});
+
 describe('SYNC-171 (f) the account username fields are function-only (v0.27, H-831; AC 105)', () => {
   const upd = (f: Firestore, fields: Record<string, unknown>) =>
     updateDoc(ref(f, 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });

@@ -171,6 +171,8 @@ export interface RailRow {
   readonly hidden?: boolean;
   /** Accessible name: "Main binder, 612 copies" (+ ", not used for decks") (+ ", hidden from friends", H-833). */
   readonly label: string;
+  /** SPEC-021 PRICE-064 (a) / COLL-138 (b) (H-1513): the place's total chip text ("$4.40"); '' = still loading; absent = prices not shown. */
+  readonly total?: string;
 }
 
 const railLabel = (name: string, count: number, notForDecks: boolean, hidden = false): string =>
