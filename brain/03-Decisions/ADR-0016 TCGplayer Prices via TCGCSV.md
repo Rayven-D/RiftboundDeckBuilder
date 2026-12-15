@@ -95,7 +95,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
    - So a single card's price chip is the link, the deck total chip is not a link, and there is no separate "Buy" or "View on TCGplayer" link anywhere.
    - *Default, proposed:*
      - The link is `https://www.tcgplayer.com/product/<productId>`, opening in a new tab. Checked 2026-12-14 to open the right product.
-     - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $1.80 on TCGplayer".
+     - The link's accessible name names the card and TCGplayer, for example "Darius, Trifarian (Alternate Art): $2.35 on TCGplayer".
      - **Plain links, no affiliate code** (RJ, words 13: "2no").
 7. **The user switch** (RJ). "Have the price on)off switch in the account settings for the user. Default is on".
    - *Default, proposed:*
