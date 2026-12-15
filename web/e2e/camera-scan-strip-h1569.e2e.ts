@@ -25,6 +25,7 @@ import { buildRealSeed } from './real-cards';
 
 const PHONE = { width: 390, height: 844 };
 const SMALL = { width: 320, height: 640 };
+const SHORT = { width: 390, height: 600 };
 const DESKTOP = { width: 1440, height: 900 };
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 const JINX: FakeCard = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
@@ -221,8 +222,8 @@ const hidePage = (page: Page, hidden: boolean) =>
   }, hidden);
 
 test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 to SCAN-130)', () => {
-  for (const size of [SMALL, PHONE, DESKTOP]) {
-    test(`SCAN-116, SCAN-118 (a) to (c), SCAN-123, SCAN-128, SCAN-130 / SPEC-020 AC 80, AC 81, AC 84, AC 95, AC 103, AC 104, AC 105 (${size.width}): the hint, then one strip that stays, with its badge and "Not right?"; the guide box and the strip's height never change; nothing in it overlaps`, async ({ page }) => {
+  for (const size of [SMALL, PHONE, SHORT, DESKTOP]) {
+    test(`SCAN-116, SCAN-118 (a) to (c), SCAN-123, SCAN-128, SCAN-130 / SPEC-020 AC 80, AC 81, AC 84, AC 95, AC 103, AC 104, AC 105 (${size.width} x ${size.height}): the hint, then one strip about 80 px tall that stays, with its badge and "Not right?"; the guide box and the strip's height never change; nothing in it overlaps or is clipped, the badge and the variant chip stay apart, the strip is off the guide`, async ({ page }) => {
       test.setTimeout(150_000);
       await openScan(page, { size });
       await expect(screen(page).locator('.hint')).toBeVisible();
@@ -244,6 +245,9 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
       await expect(strip(page)).not.toContainText('Added');
       await expect(strip(page).locator('.drain')).toHaveCount(1);
       const height = (await rect(page, '.strip')).height;
+      expect(height).toBeCloseTo(80, 0); // SCAN-129 (h), RJ Q33
+      expect((await rect(page, '.strip-art')).width).toBeCloseTo(48, 0);
+      expect(await strip(page).locator('.strip-art .ribbon').count()).toBe(1); // the AA chip
       // AC 80, AC 103: 10 s (and more) with the card in view: still there, no bar, nothing animates, no read.
       await until(page, t0 + 3400);
       await expect(strip(page).locator('.drain')).toHaveCount(0);
@@ -264,8 +268,10 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         expect(overlaps(boxes.text, boxes.button), `${what}: text over the button`).toBe(false);
         expect(overlaps(boxes.art, boxes.text), `${what}: art over the text`).toBe(false);
         const chip = strip(page).locator('.strip-art .ribbon');
-        if (await chip.count()) expect(overlaps(boxes.badge, (await chip.boundingBox())!), `${what}: the variant chip over the badge`).toBe(false);
-        for (const b of Object.values(boxes)) {
+        const ribbon = (await chip.count()) ? (await chip.boundingBox())! : null;
+        if (ribbon) expect(overlaps(boxes.badge, ribbon), `${what}: the variant chip over the badge`).toBe(false);
+        expect(overlaps(s, await rect(page, '.guide')), `${what}: the strip over the guide`).toBe(false);
+        for (const b of [...Object.values(boxes), ...(ribbon ? [ribbon] : [])]) {
           expect(b.x, what).toBeGreaterThanOrEqual(s.x - 0.5);
           expect(b.x + b.width, what).toBeLessThanOrEqual(s.x + s.width + 0.5);
           expect(b.y, what).toBeGreaterThanOrEqual(s.y - 0.5);
@@ -419,32 +425,72 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
     expect(await said(page, 'bar', t0 - 100)).toEqual([]);
   });
 
-  test('SCAN-129 (b), (c), (g) / SPEC-020 AC 104 (390): borders in forced colours; the same dark strip in both themes; "Not right?" at 4.5:1 or more', async ({ page }) => {
-    test.setTimeout(90_000);
-    await openScan(page);
-    await held(page, JINX, `${JINX_ROW} x1`);
-    const look = () =>
-      page.evaluate(() => {
-        const of = (s: string) => getComputedStyle(document.querySelector(`app-scan-screen ${s}`)!);
-        const b = (s: string) => `${of(s).borderTopWidth} ${of(s).borderTopStyle}`;
-        return { strip: of('.strip').backgroundColor, ink: of('.not-right').color, fill: of('.not-right').backgroundColor, borders: [b('.strip'), b('.not-right'), b('.strip .badge')] };
-      });
-    const dark = await look();
-    await page.emulateMedia({ colorScheme: 'light' });
-    const light = await look();
-    expect([light.strip, light.ink]).toEqual([dark.strip, dark.ink]);
-    expect(dark.fill).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
-    const lum = (c: string) => {
-      const [r, g, b] = c.match(/[\d.]+/g)!.map(Number).map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const alpha = Number(dark.strip.match(/[\d.]+/g)![3] ?? 1);
-    // Worst case: the strip's fill over white video.
-    const over = `rgb(${dark.strip.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) * alpha + 255 * (1 - alpha)).join(',')})`;
-    expect((lum(dark.ink) + 0.05) / (lum(over) + 0.05)).toBeGreaterThanOrEqual(4.5);
-    await page.emulateMedia({ forcedColors: 'active' });
-    expect((await look()).borders).toEqual(['1px solid', '1px solid', '1px solid']);
-  });
+  for (const size of [PHONE, DESKTOP]) {
+    test(`SCAN-129 (b), (c), (g), SCAN-118 (c), SCAN-132 (a) / SPEC-020 AC 104, AC 84 (${size.width}): "Not right?" is the app's text button and "Scan anyway" its outlined one, in both themes: text at 4.5:1, outline at 3:1, 44 px, a focus ring, not elevated; borders in forced colours; the same dark strip`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { size });
+      await held(page, JINX, `${JINX_ROW} x1`);
+      const look = () =>
+        page.evaluate(() => {
+          const of = (s: string) => getComputedStyle(document.querySelector(`app-scan-screen ${s}`)!);
+          const button = (s: string) => {
+            const c = of(s);
+            return { ink: c.color, fill: c.backgroundColor, border: `${c.borderTopWidth} ${c.borderTopStyle}`, line: c.borderTopColor, shadow: c.boxShadow, radius: c.borderTopLeftRadius };
+          };
+          const b = (s: string) => `${of(s).borderTopWidth} ${of(s).borderTopStyle}`;
+          return { strip: of('.strip').backgroundColor, scrim: of('.pill-box').backgroundColor, text: button('.not-right'), outlined: button('.anyway'), borders: [b('.strip'), b('.not-right'), b('.anyway'), b('.strip .badge')], control: getComputedStyle(document.documentElement).getPropertyValue('--radius-control').trim() };
+        });
+      await expect(notRight(page)).toHaveClass(/mat-mdc-button(?!-)\b/);
+      await expect(anyway(page)).toHaveClass(/mat-mdc-outlined-button/);
+      const dark = await look();
+      await page.emulateMedia({ colorScheme: 'light' });
+      const light = await look();
+      type Rgba = [number, number, number, number];
+      const rgba = (c: string): Rgba => {
+        const [r, g, b, a = 1] = c.match(/[\d.]+/g)!.map(Number);
+        return [r, g, b, a];
+      };
+      const on = (top: string, under: Rgba): Rgba => {
+        const t = rgba(top);
+        return [0, 1, 2].map((i) => t[i] * t[3] + under[i] * (1 - t[3])).concat(1) as Rgba;
+      };
+      const lum = (c: Rgba) => {
+        const [r, g, b] = c.slice(0, 3).map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const contrast = (top: string, under: Rgba) => {
+        const [a, b] = [lum(on(top, under)), lum(under)].sort((x, y) => y - x);
+        return (a + 0.05) / (b + 0.05);
+      };
+      const white: Rgba = [255, 255, 255, 1]; // the worst case: white video behind
+      for (const [theme, l] of [['dark', dark], ['light', light]] as const) {
+        expect(l.strip).toBe(dark.strip);
+        expect(l.text.border, theme).toMatch(/^0px|none$/);
+        expect(l.outlined.border, theme).toBe('1px solid');
+        for (const b of [l.text, l.outlined]) {
+          expect(b.fill, theme).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+          expect(b.shadow, theme).toBe('none');
+          expect(b.radius, theme).toBe(l.control.endsWith('rem') ? `${parseFloat(l.control) * 16}px` : l.control);
+        }
+        const ratios = [contrast(l.text.ink, on(l.strip, white)), contrast(l.outlined.ink, on(l.scrim, white)), contrast(l.outlined.line, on(l.scrim, white))];
+        console.log(`AC 104 ${theme} at ${size.width}: Not right? ${ratios[0].toFixed(1)}, Scan anyway ${ratios[1].toFixed(1)}, its outline ${ratios[2].toFixed(1)} to 1 over white video`);
+        expect(ratios[0], theme).toBeGreaterThanOrEqual(4.5);
+        expect(ratios[1], theme).toBeGreaterThanOrEqual(4.5);
+        expect(ratios[2], theme).toBeGreaterThanOrEqual(3);
+      }
+      // 44 px and a ring that shows on the dark chrome (the light theme is on).
+      await anyway(page).focus();
+      for (const [key, b] of [['Tab', notRight(page)], ['Shift+Tab', anyway(page)]] as const) {
+        await page.keyboard.press(key);
+        await expect(b).toBeFocused();
+        const box = (await b.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.9);
+        expect(await b.evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth, getComputedStyle(e).outlineColor])).toEqual(['solid', '2px', 'rgb(255, 255, 255)']);
+      }
+      await page.emulateMedia({ forcedColors: 'active' });
+      expect((await look()).borders).toEqual(['1px solid', '1px solid', '1px solid', '1px solid']);
+    });
+  }
 });
 
 test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', () => {

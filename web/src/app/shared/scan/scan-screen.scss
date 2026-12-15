@@ -1,7 +1,7 @@
 // SPEC-020 / Brief H-1229: camera chrome always dark; the tray and the panel follow the theme.
 :host {
   --bar-h: 56px;
-  --slot-h: 64px;
+  --slot-h: 80px; // the hint and the card strip (SCAN-129 (h), RJ Q33: a little taller)
   --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --scan-accent: #14b8a6;
   display: grid;
@@ -111,7 +111,7 @@
   text-align: left;
   cursor: pointer;
 }
-:is(.title, .round, .anyway, .not-right, .error-message):focus-visible {
+:is(.title, .round, .error-message):focus-visible {
   outline: 2px solid var(--scan-on-video);
   outline-offset: 2px;
 }
@@ -193,7 +193,7 @@
   display: flex;
   align-items: center;
   align-self: flex-start; // 320 wide: a three-line message grows downwards, never up over Close (SCAN-096 (a))
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   background: var(--scan-scrim);
 
   .pill {
@@ -205,21 +205,6 @@
 }
 .anyway {
   margin: 2px;
-}
-.anyway,
-.not-right {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--scan-on-video);
-  border-radius: 22px;
-  background: transparent;
-  color: var(--scan-on-video);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  pointer-events: auto;
 }
 
 .pill {
@@ -362,6 +347,9 @@
   flex: none;
   width: 40px;
 }
+.strip-art {
+  width: 48px; // 67 px tall: the badge at the top and the variant chip at the bottom leave its picture free (SCAN-129 (h))
+}
 .strip-art--wide,
 .row-art--wide {
   width: 56px;
@@ -407,8 +395,9 @@
 }
 
 .not-right {
-  min-width: 44px;
-  white-space: nowrap;
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText; // a text button has none of its own (SCAN-129 (b))
+  }
 }
 
 .drain {
@@ -529,7 +518,15 @@
   }
 }
 
+// The app's own buttons on the dark camera chrome (SCAN-129 (g), RJ Q33): only the colours differ, in both themes.
 .on-video {
   --mat-button-outlined-label-text-color: var(--scan-on-video);
   --mat-button-outlined-outline-color: rgb(255 255 255 / 70%);
+  --mat-button-outlined-state-layer-color: var(--scan-on-video);
+  --mat-button-text-label-text-color: var(--scan-on-video);
+  --mat-button-text-state-layer-color: var(--scan-on-video);
+  --color-focus: var(--scan-on-video);
+  flex: none;
+  min-height: 44px;
+  pointer-events: auto;
 }

@@ -81,7 +81,7 @@
           <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ pillText() }}</p>
           @if (anyway()) {
             <!-- SCAN-132: a press never moves focus here (mousedown). -->
-            <button type="button" class="anyway" (mousedown)="$event.preventDefault()" (click)="scanAnyway()">{{ words.scanAnyway }}</button>
+            <button matButton="outlined" type="button" class="on-video anyway" (mousedown)="$event.preventDefault()" (click)="scanAnyway()">{{ words.scanAnyway }}</button>
           }
         </div>
       }
@@ -109,7 +109,7 @@
               <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
             </span>
             <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
-            <button type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+            <button matButton type="button" class="on-video not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
             @if (bar(); as k) {
               @for (b of [k]; track b.key) {
                 <span class="drain" aria-hidden="true"></span>
