@@ -87,7 +87,10 @@ import {
   sortTiles,
   storedSort,
   urlParams,
+  baseEntryId,
+  markedLabel,
 } from '../../shared/collection/collection-view';
+import { kindCount, markedCount } from '@shared/marks';
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import {
   CardFilters,
@@ -138,6 +141,7 @@ import {
   PlaceNames,
   PlaceSel,
   cardPlaceDetail,
+  actionMark,
   copyKeyOf,
   deckBandOf,
   deleteFolderText,
@@ -155,6 +159,7 @@ import {
   placeTiles,
   railRows,
   samePlaceSel,
+  tileKind,
   useForDecksNotice,
   type DeckBand,
 } from '../../shared/collection/places-view';
@@ -481,7 +486,7 @@ export class CollectionPage {
     const names = new Map(loaded.decks.map((d) => [d.id, d.name] as const));
     const out = new Map<string, DeckBand | null>();
     for (const t of this.placeTilesAll()) {
-      const b = deckBandOf(loaded.places, names, t.cardKey, copyKeyOf(t.entryId));
+      const b = deckBandOf(loaded.places, names, t.cardKey, copyKeyOf(t.entryId), tileKind(loaded.view, t));
       out.set(t.entryId, b.copies > 0 ? b : null);
     }
     return out;
@@ -494,7 +499,9 @@ export class CollectionPage {
   private readonly placeNames = computed((): PlaceNames | null => {
     const loaded = this.loaded();
     if (!loaded) return null;
-    const labels = new Map(loaded.view.tiles.map((t) => [t.entryId, t.printingLabel] as const));
+    // H-1514: a printing's label, whichever of its tiles (unmarked or a mark tile) is there.
+    const labels = new Map<string, string>();
+    for (const t of loaded.view.tiles) if (!labels.has(baseEntryId(t.entryId))) labels.set(baseEntryId(t.entryId), t.printingLabel);
     const locked = new Set(Object.entries(loaded.places.byDeck).filter(([, d]) => d.locked).map(([id]) => id));
     return {
       folders: loaded.folders ?? [],
@@ -559,10 +566,14 @@ export class CollectionPage {
     const out: CopyMove[] = [];
     for (const t of this.selectedTiles()) {
       const ck = copyKeyOf(t.entryId);
+      // COLL-137 (f) (H-1514): a tile's copies are those of its kind.
+      const kind = tileKind(loaded.view, t);
       for (const r of loaded.places.byCard[t.cardKey]?.rows ?? []) {
-        if (r.copyKey !== ck || r.count < 1 || !inScope(r.place)) continue;
+        const count = kind ? kindCount(r.count, r.marks, kind) : r.count;
+        if (r.copyKey !== ck || count < 1 || !inScope(r.place)) continue;
         if ((r.place.kind === 'deck' && names.locked.has(r.place.deckId)) !== locked) continue;
-        out.push({ cardKey: t.cardKey, copyKey: ck, count: r.count, from: r.place, to: NONE });
+        const mark = actionMark(kind, r.marks);
+        out.push({ cardKey: t.cardKey, copyKey: ck, ...(mark ? { mark } : {}), count, from: r.place, to: NONE });
       }
     }
     return out;
@@ -926,7 +937,7 @@ export class CollectionPage {
       catalog: result.catalog,
     };
     const folders = folderRead.f;
-    const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday() });
+    const view = buildCollectionView({ ownership, decks, locks, folders, banData, today: localToday(), splitMarks: true });
     const places = computePlaces({
       collection,
       tags: ownership.tags,
@@ -1393,7 +1404,8 @@ export class CollectionPage {
     const tiles = this.selectedTiles();
     const data: BulkTagsDialogData = {
       tags: computed(() => this.tagState() ?? EMPTY_TAGS),
-      targets: tiles.map((t) => t.entryId as TagTarget),
+      // COLL-137 (g): a mark tile's tags are its printing's; one target per printing.
+      targets: [...new Set(tiles.map((t) => baseEntryId(t.entryId) as TagTarget))],
       copies: tiles.reduce((s, t) => s + t.count, 0),
       apply: (mode, pick) => this.applyBulkTags(data.targets, mode, pick),
     };
@@ -1592,7 +1604,7 @@ export class CollectionPage {
     const v = this.view();
     const tile = v?.tiles.find((t) => t.entryId === entryId);
     if (!loaded || !names || !tile) return null;
-    const d = cardPlaceDetail(loaded.places, names, this.place(), tile.cardKey, copyKeyOf(entryId));
+    const d = cardPlaceDetail(loaded.places, names, this.place(), tile.cardKey, copyKeyOf(entryId), tileKind(loaded.view, tile));
     // COPY-026 / COLL-119: while the folders can't be read nothing moves.
     return loaded.folders === null ? { ...d, unavailable: COPIES_UNREADABLE } : d;
   }
@@ -1611,6 +1623,8 @@ export class CollectionPage {
       sources: moveSources(loaded.places, tile.cardKey, names),
       from: fixed,
       copyKey: copyKeyOf(entryId),
+      // COPY-108 (c) (H-1536): the dialog starts on this tile's kind.
+      mark: tile.mark ?? 'n',
       printingLabel: (ck) => names.printingLabel(tile.cardKey, ck),
       destinations: (f, picks) => moveDestinations(loaded.places, names, f, picks),
     };
@@ -1649,7 +1663,11 @@ export class CollectionPage {
     const sel = this.place();
     const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
     if (sel.kind !== 'folder' || !tile) return;
-    await this.runMove([{ cardKey: tile.cardKey, copyKey: copyKeyOf(entryId), count: n, from: { kind: 'folder', folderId: sel.folderId }, to: NONE }], tile.name);
+    const ck = copyKeyOf(entryId);
+    const row = this.loaded()?.places.byCard[tile.cardKey]?.rows.find((r) => r.copyKey === ck && r.place.kind === 'folder' && r.place.folderId === sel.folderId);
+    // COLL-137 (f): Remove from folder takes the copies of the tile's kind.
+    const mark = actionMark(tile.mark ?? 'n', row?.marks);
+    await this.runMove([{ cardKey: tile.cardKey, copyKey: ck, ...(mark ? { mark } : {}), count: n, from: { kind: 'folder', folderId: sel.folderId }, to: NONE }], tile.name);
   }
 
   /** COPY-073: Delete from collection (From asked in Master; never a deck, COPY-066). */
@@ -1660,15 +1678,19 @@ export class CollectionPage {
     if (!loaded || !names || !tile || loaded.folders === null) return this.unavailable();
     const ck = copyKeyOf(entryId);
     const sel = this.place();
-    const sources = (loaded.places.byCard[tile.cardKey]?.rows ?? [])
-      .filter((r) => r.copyKey === ck && r.place.kind !== 'deck')
+    // COLL-137 (f) / IMP-083 (g2) (H-1514): a tile deletes the copies of its kind; the counts offered are that kind's.
+    const kind = tile.mark ?? 'n';
+    const rows = (loaded.places.byCard[tile.cardKey]?.rows ?? []).filter((r) => r.copyKey === ck && r.place.kind !== 'deck');
+    const mark = kind !== 'n' || rows.some((r) => markedCount(r.marks) > 0) ? kind : undefined;
+    const sources = rows
+      .filter((r) => kindCount(r.count, r.marks, kind) > 0)
       .filter((r) =>
         sel.kind === 'none' ? r.place.kind === 'none' : sel.kind === 'folder' ? r.place.kind === 'folder' && r.place.folderId === sel.folderId : true,
       )
       .map((r) => ({
         place: r.place,
         name: r.place.kind === 'none' ? CARD_INBOX : (loaded.folders!.find((f) => f.id === (r.place as { folderId: string }).folderId)?.name ?? ''),
-        count: r.count,
+        count: kindCount(r.count, r.marks, kind),
       }));
     if (!sources.length) return;
     const ref = this.dialog.open<DeleteCopiesDialog, DeleteCopiesData, DeleteCopiesResult>(DeleteCopiesDialog, dialogConfig('small', {
@@ -1681,7 +1703,7 @@ export class CollectionPage {
       if (this.dialogOpen) this.deletedEntry = entryId;
       let done;
       try {
-        done = await this.copies.deleteFromCollection(tile.cardKey, ck, r.count, r.from);
+        done = await this.copies.deleteFromCollection(tile.cardKey, ck, r.count, r.from, mark);
       } catch {
         done = 'unavailable' as const;
       }
@@ -1803,10 +1825,12 @@ export class CollectionPage {
     const items: MoveItem[] = this.selectedTiles().map((t) => ({
       cardKey: t.cardKey,
       copyKey: copyKeyOf(t.entryId),
-      label: `${t.name} (${t.printingLabel})`,
+      label: `${t.name} (${markedLabel(t.printingLabel, t.mark)})`,
       name: t.name,
-      code: t.printingLabel,
+      code: markedLabel(t.printingLabel, t.mark),
       max: t.count,
+      // COPY-108 (c) / COLL-137 (f): each selected tile moves its kind.
+      ...(t.mark ? { mark: t.mark } : {}),
     }));
     if (!items.length) return;
     const sources = this.selectionSources();

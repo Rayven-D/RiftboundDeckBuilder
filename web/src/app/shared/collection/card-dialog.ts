@@ -20,7 +20,8 @@ import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
-import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
+import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor } from './collection-view';
+import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
@@ -263,7 +264,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (data.tags && data.tags.tags()) {
             <!-- SPEC-007 0.28 COLL-128 (H-1029): the Tags section, Collection only (COLL-126 (b): no other host passes
                  tags); after the Card section, before the places (*default, proposed*). -->
-            <app-card-tags class="section" [target]="entryId()" [api]="data.tags" />
+            <app-card-tags class="section" [target]="tagTarget()" [api]="data.tags" />
           }
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
@@ -397,6 +398,8 @@ export class CardDialog {
   protected readonly decksUnreadableText = DECKS_UNREADABLE;
   readonly entryId = signal(this.data.entryId);
   protected readonly detail = computed(() => this.data.detail(this.entryId()));
+  /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
+  protected readonly tagTarget = computed(() => baseEntryId(this.entryId()) as TagTarget);
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));
   /** SPEC-011 KW-030…053: rows from the card text's reminders (or `keywords[]`); none hides the section and its heading. */
   protected readonly keywordIndex = inject(KEYWORD_INDEX);

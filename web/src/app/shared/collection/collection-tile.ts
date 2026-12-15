@@ -4,6 +4,7 @@ import {
   CollectionTile as TileModel,
   CardSummary,
   landscapeFor,
+  markNameSuffix,
   tileAccessibleName,
 } from './collection-view';
 import { CountBadge } from './count-badge';
@@ -49,6 +50,7 @@ import { type DeckBand, deckBandText } from './places-view';
           [eager]="eager()"
           [variant]="ribbon() ? tile().variantKind : null"
           [recordTypes]="ribbon() ? tile().variantRecordTypes : null"
+          [mark]="ribbon() ? (tile().mark ?? null) : null"
           [badge]="tile().count >= 2"
           decorative
         />
@@ -201,7 +203,7 @@ export class CollectionTile {
   protected onSpaceUp(e: Event): void {
     if (this.selecting()) e.preventDefault();
   }
-  protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}`);
+  protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}`);
   protected readonly bandText = computed(() => {
     const b = this.band();
     return b ? deckBandText(b) : null;

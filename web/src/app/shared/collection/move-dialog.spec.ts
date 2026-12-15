@@ -124,4 +124,109 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     const title = container().querySelector('h2.mat-mdc-dialog-title')!;
     expect(text(title)).toBe('Move Ion Arc');
   });
+
+  // SPEC-015 0.10 AC 34's data: Fury Rune OGN-007a ×3 in Card Inbox, 1 foil; Main binder is empty.
+  const AC34: MoveDialogData = {
+    cardName: 'Fury Rune',
+    cardKey: 'fury rune',
+    sources: [{ place: { kind: 'none' }, name: 'Card Inbox', byKey: new Map([['OGN-007a/298', 3]]), marks: new Map([['OGN-007a/298', { f: 1 }]]) }],
+    from: { kind: 'none' },
+    copyKey: 'OGN-007a/298',
+    printingLabel: () => 'OGN-007a Alt art',
+    destinations: () => [
+      { key: 'none', place: { kind: 'none' }, icon: 'inbox', name: 'Card Inbox', note: null, disabled: 'Here now', cap: null },
+      { key: 'f:f_main01', place: { kind: 'folder', folderId: 'f_main01' }, icon: 'menu_book', name: 'Main binder', note: null, disabled: null, cap: null },
+    ],
+  };
+  const settle = async () => {
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 0));
+    TestBed.tick();
+  };
+  const printingSelect = () => container().querySelector<HTMLElement>('mat-select[aria-labelledby~="move-printing-label"]');
+  const more = () => Array.from(container().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.getAttribute('aria-label') === 'More copies')!;
+
+  it('SPEC-015 COPY-108 (c) / AC 34 (H-1536): the Printing select lists each (printing, mark kind) of From; picking "OGN-007a Alt art Foil" caps the stepper at 1 and the move carries mark f', async () => {
+    const ref = dialog.open(MoveDialog, dialogConfig('medium', { data: AC34 }));
+    let closed: unknown;
+    ref.afterClosed().subscribe((v) => (closed = v));
+    await settle();
+    const sel = printingSelect()!;
+    expect(sel).not.toBeNull();
+    // Opened from the unmarked tile: it starts on the unmarked copies.
+    expect(text(sel)).toBe('OGN-007a Alt art, 2 copies');
+    expect(text(container().querySelector('.of'))).toBe('of 2');
+    sel.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+    await settle();
+    expect(Array.from(document.querySelectorAll('mat-option')).map(text)).toEqual(['OGN-007a Alt art, 2 copies', 'OGN-007a Alt art Foil, 1 copy']);
+    document.querySelectorAll<HTMLElement>('mat-option')[1].click();
+    await settle();
+    expect(text(sel)).toBe('OGN-007a Alt art Foil, 1 copy');
+    // The stepper's maximum is that kind's copies in From.
+    expect(text(container().querySelector('.of'))).toBe('of 1');
+    expect(more().disabled).toBe(true);
+    container().querySelector<HTMLInputElement>('input[type="radio"][value="f:f_main01"]')!.click();
+    await settle();
+    Array.from(container().querySelectorAll<HTMLButtonElement>('button')).find((b) => text(b) === 'Move 1 copy')!.click();
+    await settle();
+    expect(closed).toEqual([{ cardKey: 'fury rune', copyKey: 'OGN-007a/298', mark: 'f', count: 1, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } }]);
+  });
+
+  it('SPEC-015 COPY-108 (c) (H-1536): opened from a FOIL tile the dialog starts on the foil copies; from the unmarked tile a move carries mark n', async () => {
+    dialog.open(MoveDialog, dialogConfig('medium', { data: { ...AC34, mark: 'f' } }));
+    await settle();
+    expect(text(printingSelect())).toBe('OGN-007a Alt art Foil, 1 copy');
+    expect(text(container().querySelector('.of'))).toBe('of 1');
+    dialog.closeAll();
+    await settle();
+
+    const ref = dialog.open(MoveDialog, dialogConfig('medium', { data: { ...AC34, mark: 'n' } }));
+    let closed: unknown;
+    ref.afterClosed().subscribe((v) => (closed = v));
+    await settle();
+    container().querySelector<HTMLInputElement>('input[type="radio"][value="f:f_main01"]')!.click();
+    await settle();
+    more().click();
+    await settle();
+    expect(text(container().querySelector('.num'))).toBe('2');
+    expect(more().disabled).toBe(true); // the unmarked kind's 2 copies
+    Array.from(container().querySelectorAll<HTMLButtonElement>('button')).find((b) => text(b) === 'Move 2 copies')!.click();
+    await settle();
+    expect(closed).toEqual([{ cardKey: 'fury rune', copyKey: 'OGN-007a/298', mark: 'n', count: 2, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } }]);
+  });
+
+  it('SPEC-015 COPY-108 (c) (H-1536): the Printing select shows only when From holds more than one (printing, kind) pair; with no marks the move carries no kind', async () => {
+    const plain: MoveDialogData = { ...AC34, sources: [{ place: { kind: 'none' }, name: 'Card Inbox', byKey: new Map([['OGN-007a/298', 3]]) }] };
+    const ref = dialog.open(MoveDialog, dialogConfig('medium', { data: plain }));
+    let closed: unknown;
+    ref.afterClosed().subscribe((v) => (closed = v));
+    await settle();
+    expect(printingSelect()).toBeNull();
+    expect(text(container().querySelector('.of'))).toBe('of 3');
+    container().querySelector<HTMLInputElement>('input[type="radio"][value="f:f_main01"]')!.click();
+    await settle();
+    Array.from(container().querySelectorAll<HTMLButtonElement>('button')).find((b) => text(b) === 'Move 1 copy')!.click();
+    await settle();
+    expect(closed).toEqual([{ cardKey: 'fury rune', copyKey: 'OGN-007a/298', count: 1, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } }]);
+  });
+
+  it('SPEC-015 COPY-108 (c) / COPY-024 (a) (H-1514): Select mode\'s Move to… moves each selected tile\'s kind', async () => {
+    const ref = dialog.open(MoveDialog, dialogConfig('medium', {
+      data: { ...AC34, sources: [], copyKey: null, items: [
+        { cardKey: 'fury rune', copyKey: 'OGN-007a/298', label: 'Fury Rune (OGN-007a Alt art Foil)', max: 1, mark: 'f' },
+        { cardKey: 'fury rune', copyKey: 'OGN-007a/298', label: 'Fury Rune (OGN-007a Alt art)', max: 2 },
+      ] },
+    }));
+    let closed: unknown;
+    ref.afterClosed().subscribe((v) => (closed = v));
+    await settle();
+    container().querySelector<HTMLInputElement>('input[type="radio"][value="f:f_main01"]')!.click();
+    await settle();
+    Array.from(container().querySelectorAll<HTMLButtonElement>('button')).find((b) => text(b) === 'Move 3 copies')!.click();
+    await settle();
+    expect(closed).toEqual([
+      { cardKey: 'fury rune', copyKey: 'OGN-007a/298', mark: 'f', count: 1, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } },
+      { cardKey: 'fury rune', copyKey: 'OGN-007a/298', count: 2, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } },
+    ]);
+  });
 });

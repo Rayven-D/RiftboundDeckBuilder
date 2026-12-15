@@ -149,6 +149,14 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
       background: var(--color-variant-on);
       color: var(--color-variant-on-text);
     }
+    .ribbon--foil {
+      background: var(--color-variant-foil);
+      color: var(--color-variant-foil-text);
+    }
+    .ribbon--promo {
+      background: var(--color-variant-promo);
+      color: var(--color-variant-promo-text);
+    }
     @media (forced-colors: active) {
       .ribbon {
         border: 1px solid CanvasText;
@@ -246,8 +254,10 @@ export class CardArt {
   readonly recordTypes = input<readonly string[] | null | undefined>(null);
   /** COLL-135 (f): the host shows a ×N badge on this art, so the chip sits 4 px above it (else where its top would be). */
   readonly badge = input(false, { transform: booleanAttribute });
+  /** COLL-135 (l) (H-1514): a Collection mark tile's kind (FOIL / PROMO chip, last in the precedence); null elsewhere. */
+  readonly mark = input<'f' | 'p' | 'fp' | null | undefined>(null);
   protected readonly ribbon = computed(() => {
-    const key = variantChipKey(this.recordTypes(), this.variant());
+    const key = variantChipKey(this.recordTypes(), this.variant(), this.mark());
     return key ? { kind: key, text: VARIANT_CHIP_TEXT[key] } : null;
   });
 
