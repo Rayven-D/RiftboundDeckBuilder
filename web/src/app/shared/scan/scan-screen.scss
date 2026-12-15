@@ -186,7 +186,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 48px; // fixed: the guide box below must not move when "Add another" comes (SCAN-028)
+  height: 48px; // fixed: the guide box below must not move when "Scan anyway" comes (SCAN-132)
   padding: 0 var(--side);
 }
 .pill-box--anyway {
@@ -220,11 +220,6 @@
   font-weight: 600;
   cursor: pointer;
   pointer-events: auto;
-
-  &[aria-disabled='true'] {
-    opacity: 0.6;
-    cursor: default;
-  }
 }
 
 .pill {

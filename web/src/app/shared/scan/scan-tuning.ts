@@ -107,12 +107,14 @@ export const SCAN_TUNING = {
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
   /**
-   * SCAN-111 (0.3.0, *default, proposed*): the picture check on the gate's 64 px code-band picture. `otherAbove` /
-   * `backBelow`: the mean absolute grey difference (of 255) from the reference, at the best of the shifts up to
-   * `shiftPx` either way (H-1561: a plain difference cannot tell a card that shakes 1 % of the box from another one);
-   * `checks`: in a row.
+   * SCAN-111, SCAN-132 (g) (H-1569, *default, proposed*): the picture check, on a `w` x `h` px copy of the whole guide box.
+   * `otherAbove` / `backBelow`: the difference from the reference (`pictureDiff`, 0 to 100) with the light over `lightPx`
+   * px taken out, at the best of the shifts up to `shiftPx` either way; `checks`: in a row. Measured on drawn camera frames
+   * of 190 real card images: one card still, shaking or turned (2 %, 2 degrees), in changing light, shadow or glare at most
+   * 19.1; another card at least 20.3 (two printings with one art look the same: "Scan anyway"). Up to 0.4.0's first build it was
+   * the code band's mean grey difference over 12: it missed 117 of 1570 swaps and took a change of light for another card.
    */
-  picture: { otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 },
+  picture: { w: 45, h: 63, otherAbove: 20, backBelow: 14, checks: 3, shiftPx: 3, lightPx: 6 },
   /**
    * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
    * one at a time, a new one at most every `restGapMs`.

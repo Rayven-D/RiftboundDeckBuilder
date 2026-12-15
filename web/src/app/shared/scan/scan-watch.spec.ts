@@ -8,32 +8,9 @@ import { ScanDecider, filterOf, type CodeRead, type Decision, type Tick } from '
 import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
 import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
-import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
-const W = 97;
-const H = 64;
-
-/**
- * A 97 x 64 grey picture like the gate's: a light card on a dark table, a code line, and a shaded rules box whose
- * shaded thirds are `parts` (bits); moved by `dx`, `dy` px.
- */
-function picture(parts = 0b011, dx = 0, dy = 0, light = 241): Picture {
-  const g = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const cx = x - dx;
-      const cy = y - dy;
-      let v = cx >= 2 && cy < 44 ? light : 59; // the card, and the table below it
-      if (cy >= 2 && cy < 22 && cx >= 4) {
-        const third = Math.floor((cx - 4) / 28);
-        if (third < 3 && parts & (1 << third)) v = 170;
-      }
-      if (cy >= 30 && cy < 35 && cx >= 6 && cx < 60 && (cx * 7 + cy * 3) % 5 < 2) v = 17; // the code's strokes
-      g[y * W + x] = v;
-    }
-  }
-  return { w: W, h: H, g };
-}
+const { w: W, h: H } = SCAN_TUNING.picture;
 
 const decider = () => {
   const d = new ScanDecider((k) => realScan().scan.printingsOf(k));
@@ -45,8 +22,8 @@ const lockOf = (r: Decision | null) => (r?.kind === 'lock' ? r.lock : null);
 const pickerOf = (r: Decision | null) => (r?.kind === 'picker' ? r.picker : null);
 const A = () => codeRead('OGN • 247/298', 90);
 const B = () => codeRead('OGN • 265/298', 90);
-const PIC_A = picture(0b011);
-const PIC_B = picture(0b101);
+const PIC_A = cardPicture(1);
+const PIC_B = cardPicture(2);
 
 /** Card A locked at `at` and its picture taken by the first check after it. */
 function lockedA(at = 1000): ScanDecider {
@@ -62,23 +39,45 @@ function checks(d: ScanDecider, pic: Picture, from: number, n = 3): (string | nu
 }
 
 describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
-  it('SCAN-111 the measure: the same picture is 0; a card moved up to 3 px (1 % of the box is about 2 px) stays under 6; another card is over 12; pictures of different sizes differ fully', () => {
+  it('SCAN-111, SCAN-132 (g) / AC 118 the measure: the same picture is 0; a card moved up to 3 px (1 % of the box is under 1 px) is under `backBelow`; another card is over `otherAbove`; pictures of different sizes differ fully', () => {
     expect(pictureDiff(PIC_A, PIC_A)).toBe(0);
     for (const [dx, dy] of [
       [2, 0],
       [0, 2],
       [-2, 1],
       [3, -3],
+      [-3, 3],
     ]) {
-      expect(pictureDiff(PIC_A, picture(0b011, dx, dy))).toBeLessThan(SCAN_TUNING.picture.backBelow);
+      expect(pictureDiff(PIC_A, cardPicture(1, dx, dy))).toBeLessThan(SCAN_TUNING.picture.backBelow);
     }
     expect(pictureDiff(PIC_A, PIC_B)).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
-    expect(pictureDiff(PIC_A, picture(0b110, 1, 1))).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
-    expect(pictureDiff(PIC_A, { w: 64, h: 64, g: new Uint8Array(64 * 64) })).toBe(255);
+    expect(pictureDiff(PIC_A, cardPicture(3, 1, 1))).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
+    expect(pictureDiff(PIC_A, { w: 64, h: 64, g: new Uint8Array(64 * 64) })).toBe(100);
   });
 
-  it('SCAN-111 / SCAN-100 the starting values: over 12 for "another card", under 6 for "back", 3 checks in a row, shifts up to 3 px', () => {
-    expect(SCAN_TUNING.picture).toEqual({ otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 });
+  it('SCAN-111, SCAN-132 (g) / AC 118 a change of light is no other card: darker, brighter, a shadow or a glare over a part; and another card is another card in any light', () => {
+    const lit = (p: Picture, f: (x: number, y: number, v: number) => number): Picture => ({ ...p, g: p.g.map((v, i) => Math.max(0, Math.min(255, f(i % p.w, Math.floor(i / p.w), v)))) });
+    const lights: ((x: number, y: number, v: number) => number)[] = [
+      (_x, _y, v) => v * 0.6,
+      (_x, _y, v) => v * 0.7 + 70,
+      (x, _y, v) => v * (0.55 + (0.45 * x) / W),
+      (x, y, v) => v + 60 * Math.exp(-((x - 25) ** 2 + (y - 20) ** 2) / 200) * (v < 190 ? 1 : 0.2),
+    ];
+    for (const f of lights) {
+      expect(pictureDiff(lit(PIC_A, f), PIC_A)).toBeLessThan(SCAN_TUNING.picture.otherAbove);
+      expect(pictureDiff(lit(PIC_B, f), PIC_A)).toBeGreaterThan(SCAN_TUNING.picture.otherAbove);
+    }
+  });
+
+  it('SCAN-111 a flat picture has nothing to compare: another one than a card, the same as a flat one', () => {
+    const flat = (v: number): Picture => ({ w: W, h: H, g: new Uint8Array(W * H).fill(v) });
+    expect(pictureDiff(flat(120), PIC_A)).toBe(100);
+    expect(pictureDiff(PIC_A, flat(120))).toBe(100);
+    expect(pictureDiff(flat(120), flat(60))).toBe(0);
+  });
+
+  it('SCAN-111 / SCAN-100, SCAN-132 (g) the values: the whole box at 45 x 63 px, over 20 for "another card", under 14 for "back", 3 checks in a row, shifts up to 3 px, the light over 6 px taken out', () => {
+    expect(SCAN_TUNING.picture).toEqual({ w: 45, h: 63, otherAbove: 20, backBelow: 14, checks: 3, shiftPx: 3, lightPx: 6 });
   });
 
   it('SCAN-111 the grey picture of the gate\'s RGBA copy', () => {
@@ -93,14 +92,14 @@ describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
 });
 
 describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () => {
-  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3 s pause and after it, while the same picture stays; the status is the countdown, then "Added. Next card." (same-card)', () => {
+  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3 s pause and after it, while the same picture stays; the status is the countdown, then "Card already scanned." (same-card)', () => {
     const d = lockedA(1000);
     expect(d.isHeld).toBe(true);
     expect(d.readSlots(1100, 2, 0)).toBe(0);
     expect(d.heldStatus()).toBe('paused');
     for (let t = 1100; t < 16_000; t += 66) {
       if (d.endPauseIfDue(t)) expect(d.takeFired()).toBeNull();
-      expect(d.picture(picture(0b011, (t / 66) % 3 === 0 ? 1 : 0), t)).toBeNull();
+      expect(d.picture(cardPicture(1, (t / 66) % 3 === 0 ? 1 : 0), t)).toBeNull();
       expect(d.readSlots(t, 2, 0)).toBe(0);
       expect(d.needsPicture()).toBe(true);
     }
@@ -273,7 +272,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     checks(d, PIC_B, 1500);
     d.handle(tick(B()), 1700);
     d.picture(PIC_B, 1800);
-    expect(checks(d, picture(0b110), 2000)).toEqual([null, null, 'another']);
+    expect(checks(d, cardPicture(3), 2000)).toEqual([null, null, 'another']);
     expect(d.isPending).toBe(false);
     expect(d.readSlots(2200, 2, 0)).toBe(2);
     d.handle(tick(B()), 2400);
@@ -309,7 +308,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
   it('SCAN-112 (a) guard (H-1561): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4000);
-    checks(d, picture(0b011, 0, 0, 200), 5000); // the same card in other light: another picture
+    checks(d, cardPicture(4), 5000); // the same card half behind a hand: another picture
     expect(d.isHeld).toBe(false);
     expect(d.handle(tick(A()), 5300)).toEqual({ kind: 'idle', status: 'same-card' });
     expect(d.isHeld).toBe(true);
@@ -343,7 +342,7 @@ describe('SPEC-020 0.3.0 burst, then rest (SCAN-113)', () => {
     expect(d.readSlots(t + 1000, 1, 1)).toBe(0); // never two in flight
     expect(d.readSlots(t + 1000, 2, 0)).toBe(1);
     expect(d.needsPicture()).toBe(true);
-    const there = picture(0b000);
+    const there = cardPicture(5);
     d.picture(there, t);
     expect(checks(d, PIC_A, t + 100)).toEqual([null, null, 'another']);
     expect(d.pace.resting).toBe(false);

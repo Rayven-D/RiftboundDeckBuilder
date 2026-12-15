@@ -12,7 +12,7 @@ import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
 import type { Picture } from './scan-watch';
 import { editDistance } from './snap';
-import { codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
 const JINX_ALT = 'OGN-030a/298';
 const JINX = 'OGN-030/298';
@@ -29,10 +29,8 @@ const decider = () => {
 const tick = (code: CodeRead | null, ...names: string[]): Tick => ({ code, names: names.map(nameRead) });
 const lockOf = (r: Decision | null): Lock | null => (r?.kind === 'lock' ? r.lock : null);
 const sure = (code: string) => codeRead(code, 90);
-/** A flat grey picture: two of different greys are another card's, two of one grey the same card's. */
-const pic = (grey: number): Picture => ({ w: 97, h: 64, g: new Uint8Array(97 * 64).fill(grey) });
-const A = pic(40);
-const B = pic(140);
+const A = cardPicture(1);
+const B = cardPicture(2);
 const look = (d: ScanDecider, p: Picture, from: number, n = 3) => Array.from({ length: n }, (_, i) => d.picture(p, from + i * 66));
 /** OGN-030a/298 locked at 1000, its picture taken. */
 const held = () => {

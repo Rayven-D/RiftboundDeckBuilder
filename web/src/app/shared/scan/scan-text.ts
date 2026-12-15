@@ -52,7 +52,6 @@ export const SCAN_TEXT = {
   putBackAnnounce: (name: string, code: string, count: number) => `Put back ${name}, ${code}. Now ${n(count)}.`,
   /** *Default, proposed* (Brief §9, open item 7): after Start over. */
   listCleared: 'List cleared.',
-  /** SCAN-040. */
   /** SCAN-118 (RJ Q24): the strip's button. */
   notRight: 'Not right?',
   notRightName: (name: string, label: string) => `Not right? ${name}, ${label}`,

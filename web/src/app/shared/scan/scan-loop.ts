@@ -34,6 +34,9 @@ import { matchNames, type CodeIndex, type NameIndex } from './snap';
 import { snapFor, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
 import { pictureOf, type Picture } from './scan-watch';
 
+/** The whole guide box, in its own fractions. */
+const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
 /** What the loop needs from the screen. */
 export interface ScanLoopHost {
   readonly video: HTMLVideoElement;
@@ -180,26 +183,28 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   return { s, angle: opts.angle, rect: r, w, h };
 }
 
-/**
- * SCAN-029, SCAN-111: the gate's one grab: the code band copied so its short side is 64 px, its sharpness, and the same
- * copy in grey for the picture check (no second grab).
- */
-export function gateOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): { sharp: number; pic: Picture | null } {
+/** SCAN-029: the gate's grab: the code band copied so its short side is 64 px, and its sharpness. */
+export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
   const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
   const w = Math.max(8, Math.round(r.w * k));
   const h = Math.max(8, Math.round(r.h * k));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return { sharp: 0, pic: null };
+  if (!ctx) return 0;
   ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  return { sharp: laplacianVariance(data, w, h), pic: pictureOf(data, w, h) };
+  return laplacianVariance(ctx.getImageData(0, 0, w, h).data, w, h);
 }
 
-/** SCAN-029: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
-export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
-  return gateOf(source, r, canvas).sharp;
+/** SCAN-111, SCAN-132 (g): the picture check's copy of the guide box `r`, from the frame the gate just found sharp. */
+export function boxPicture(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): Picture | null {
+  const { w, h } = SCAN_TUNING.picture;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  return pictureOf(ctx.getImageData(0, 0, w, h).data, w, h);
 }
 
 export class ScanLoop {
@@ -221,6 +226,7 @@ export class ScanLoop {
   /** The binarisation that last found the code in each band (forgotten on a miss). */
   private bandBin: Partial<Record<Orientation, Binarisation>> = {};
   private readonly sharpCanvas: HTMLCanvasElement;
+  private readonly pictureCanvas: HTMLCanvasElement;
   private readonly nameCanvas: HTMLCanvasElement;
   /** H-1563: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
   private readonly nameCanvasOtsu: HTMLCanvasElement;
@@ -236,6 +242,7 @@ export class ScanLoop {
     const doc = host.video.ownerDocument;
     this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false }));
     this.sharpCanvas = doc.createElement('canvas');
+    this.pictureCanvas = doc.createElement('canvas');
     this.nameCanvas = doc.createElement('canvas');
     this.nameCanvasOtsu = doc.createElement('canvas');
   }
@@ -355,13 +362,14 @@ export class ScanLoop {
     if (!free.length || (!d.readSlots(now, free.length, busy) && !d.needsPicture())) return;
     const pref = d.preferredOrientation();
     const band = cropRect(g, stripFraction(pref, 'code'), vw, vh);
-    const { sharp, pic } = gateOf(video, band, this.sharpCanvas);
+    const sharp = sharpnessOf(video, band, this.sharpCanvas);
     this.pace?.looked();
     if (isSoft(sharp)) {
       this.emit(d.handle({ soft: true }, now), g);
       return;
     }
     // SCAN-111, SCAN-112: another picture starts the reads; the held card back stops them. Reads running count for nothing.
+    const pic = boxPicture(video, cropRect(g, WHOLE, vw, vh), this.pictureCanvas);
     if (pic && d.picture(pic, now)) this.dropReads();
     if (d.isHeld || d.isPending) {
       d.pace.pause();
