@@ -8,7 +8,7 @@ import type { CollectionCatalogView } from '../../../core/decks/types';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from '../scan-catalog';
 import { buildCodeIndex, buildNameIndex, matchNames, type CodeIndex, type NameIndex } from '../snap';
 import { snapFor, type CodeRead, type NameRead } from '../scan-decider';
-import type { Orientation } from '../scan-geometry';
+import type { Binarisation, Orientation } from '../scan-geometry';
 
 let cached: { catalog: CollectionCatalogView; scan: ScanCatalog; index: CodeIndex; names: NameIndex } | null = null;
 
@@ -28,9 +28,9 @@ export function printing(code: string): ScanPrinting {
   return p;
 }
 
-/** A code read of `text`, snapped as the loop snaps it, at `confidence`. */
-export function codeRead(text: string, confidence = 80, orient: Orientation = 'up'): CodeRead {
-  return { orient, snap: snapFor(text, orient, realScan().index), confidence, how: 'band', raw: text };
+/** A code read of `text`, snapped as the loop snaps it, at `confidence`, made with filter `bin` (SCAN-022, 0.3.1). */
+export function codeRead(text: string, confidence = 80, orient: Orientation = 'up', bin: Binarisation = 'adapt'): CodeRead {
+  return { orient, snap: snapFor(text, orient, realScan().index), confidence, how: 'band', raw: text, bin };
 }
 
 /** A name read of `text`, matched as the loop matches it. */

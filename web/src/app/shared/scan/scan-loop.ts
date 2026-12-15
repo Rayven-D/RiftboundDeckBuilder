@@ -5,6 +5,11 @@
  *
  * SCAN-080: frames, crops and the binarised images live in two in-memory canvases per worker and are overwritten on
  * the next read; the text read goes to the decider and nowhere else. Nothing is stored, sent or logged.
+ *
+ * 0.3.0 (H-1561): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second,
+ * SCAN-114) and grabs the gate's picture only when a read may start or the picture check needs it. No text read starts
+ * while a card is held or a decision waits for the pause to end (SCAN-110, SCAN-112); past 10 s of sharp frames with
+ * no lock, one read at a time, at most one a second (SCAN-113).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsuBinarise, toGray } from './image-ops';
@@ -27,6 +32,7 @@ import {
 } from './scan-geometry';
 import { matchNames, type CodeIndex, type NameIndex } from './snap';
 import { snapFor, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
+import { pictureOf, type Picture } from './scan-watch';
 
 /** What the loop needs from the screen. */
 export interface ScanLoopHost {
@@ -55,7 +61,94 @@ type Attempt =
   | { readonly kind: 'name'; readonly read: NameRead; readonly hit: boolean };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const nextFrame = () => new Promise<void>((r) => (typeof globalThis.requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
+
+type FrameVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (cb: () => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
+
+/**
+ * SCAN-114: resolves on the video's next new frame (`requestVideoFrameCallback`, or after `frameWaitMs` when the video
+ * stalls), else after about 1/15 s.
+ */
+export function nextVideoFrame(video: HTMLVideoElement): Promise<void> {
+  const v = video as FrameVideo;
+  return new Promise<void>((resolve) => {
+    if (typeof v.requestVideoFrameCallback !== 'function') {
+      setTimeout(resolve, 1000 / SCAN_TUNING.gateHz);
+      return;
+    }
+    const timer = setTimeout(() => {
+      v.cancelVideoFrameCallback?.(handle);
+      resolve();
+    }, SCAN_TUNING.frameWaitMs);
+    const handle = v.requestVideoFrameCallback(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+/**
+ * SCAN-114, SCAN-113 (a) (H-1563): the loop's frame pace. The gate looks at most once per camera frame, but a look never
+ * waits for a frame when a new one already came while the reads ran, so the burst keeps its pre-0.3.0 speed (the next
+ * reads start on the newest frame as soon as the last ones end). With `requestVideoFrameCallback` it counts the video's
+ * new frames; without it, a look is at least 1/15 s after the last one.
+ */
+export class FramePace {
+  private frames = 0;
+  private seen = 0;
+  private lastLook = -Infinity;
+  private watching = false;
+
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly now: () => number,
+    private readonly live: () => boolean,
+  ) {}
+
+  private get rvfc(): boolean {
+    return typeof (this.video as FrameVideo).requestVideoFrameCallback === 'function';
+  }
+
+  /** Starts counting the video's frames (once per loop run; stops when the run ends). */
+  start(): void {
+    if (!this.rvfc || this.watching) return;
+    this.watching = true;
+    const v = this.video as FrameVideo;
+    const step = () => {
+      if (!this.live()) {
+        this.watching = false;
+        return;
+      }
+      this.frames++;
+      v.requestVideoFrameCallback!(step);
+    };
+    v.requestVideoFrameCallback!(step);
+  }
+
+  /** The gate grabbed the current frame now. */
+  looked(): void {
+    this.seen = this.frames;
+    this.lastLook = this.now();
+  }
+
+  /** Resolves when the loop may look again: at once if a newer frame than the last look is here, else on the next one. */
+  async next(): Promise<void> {
+    if (this.rvfc) {
+      if (this.frames > this.seen) {
+        this.seen = this.frames;
+        return;
+      }
+      await nextVideoFrame(this.video);
+      this.seen = this.frames;
+      return;
+    }
+    const wait = 1000 / SCAN_TUNING.gateHz - (this.now() - this.lastLook);
+    if (wait > 0) await sleep(wait);
+    this.lastLook = this.now();
+  }
+}
 
 /**
  * Draws a region of the source onto `canvas`, turned upright by `angle` and scaled, then binarises it ('adapt': local
@@ -84,21 +177,34 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   return { s, angle: opts.angle, rect: r, w, h };
 }
 
-/** SCAN-029: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
-export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
+/**
+ * SCAN-029, SCAN-111: the gate's one grab: the code band copied so its short side is 64 px, its sharpness, and the same
+ * copy in grey for the picture check (no second grab).
+ */
+export function gateOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): { sharp: number; pic: Picture | null } {
   const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
   const w = Math.max(8, Math.round(r.w * k));
   const h = Math.max(8, Math.round(r.h * k));
-  canvas.width = w;
-  canvas.height = h;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return 0;
+  if (!ctx) return { sharp: 0, pic: null };
   ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  return laplacianVariance(ctx.getImageData(0, 0, w, h).data, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  return { sharp: laplacianVariance(data, w, h), pic: pictureOf(data, w, h) };
+}
+
+/** SCAN-029: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
+export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
+  return gateOf(source, r, canvas).sharp;
 }
 
 export class ScanLoop {
   private running = false;
+  /** A loop left waiting on a frame from before a stop never runs on beside the new one. */
+  private gen = 0;
+  /** SCAN-114: the frame pace of the running loop. */
+  private pace: FramePace | null = null;
   private readonly slots: Slot[];
   private readonly planner = new JobPlanner();
   /** Goes up when running reads no longer count (`dropReads`). */
@@ -111,6 +217,8 @@ export class ScanLoop {
   private bandBin: Partial<Record<Orientation, Binarisation>> = {};
   private readonly sharpCanvas: HTMLCanvasElement;
   private readonly nameCanvas: HTMLCanvasElement;
+  /** H-1563: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
+  private readonly nameCanvasOtsu: HTMLCanvasElement;
 
   constructor(
     private readonly host: ScanLoopHost,
@@ -124,6 +232,7 @@ export class ScanLoop {
     this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false }));
     this.sharpCanvas = doc.createElement('canvas');
     this.nameCanvas = doc.createElement('canvas');
+    this.nameCanvasOtsu = doc.createElement('canvas');
   }
 
   /** SCAN-032: the number of reader workers (2). */
@@ -134,11 +243,16 @@ export class ScanLoop {
   start(): void {
     if (this.running) return;
     this.running = true;
-    void this.run();
+    void this.run(++this.gen);
   }
 
   stop(): void {
     this.running = false;
+    this.gen++;
+  }
+
+  private live(gen: number): boolean {
+    return this.running && gen === this.gen;
   }
 
   /** SCAN-028: a read running now does not count (a copy was just added by hand). */
@@ -167,27 +281,37 @@ export class ScanLoop {
     this.decider.guideMoved(this.now());
   }
 
-  private async run(): Promise<void> {
+  private async run(gen: number): Promise<void> {
     const video = this.host.video;
-    while (this.running) {
+    this.pace = new FramePace(video, this.now, () => this.live(gen));
+    const pace = this.pace;
+    pace.start();
+    while (this.live(gen)) {
       const d = this.decider;
       if (this.host.hidden() || d.phase === 'warming' || d.phase === 'picker' || video.readyState < 2 || !video.videoWidth) {
+        // SCAN-115: nothing is read or grabbed; a decision waiting for the pause is dropped (SCAN-112 (d)).
+        if (d.phase !== 'warming') d.interrupted(this.now());
         await sleep(100);
         continue;
       }
-      if (d.endPauseIfDue(this.now())) this.host.nextCard();
       const g = this.host.guide();
       if (!g || g.w < 8 || g.h < 8) {
         await sleep(100);
         continue;
       }
       this.watchGuide(g);
+      if (d.endPauseIfDue(this.now())) {
+        // SCAN-112 (c): a lock or picker reached in the pause fires now, all at once.
+        const fired = d.takeFired();
+        if (fired) this.emit(fired, g);
+        else this.host.nextCard();
+      }
       try {
-        if (!(await this.tick(g))) await sleep(15);
+        await this.tick(g);
       } catch {
         await sleep(500);
       }
-      await nextFrame();
+      if (this.live(gen)) await pace.next();
     }
   }
 
@@ -204,34 +328,64 @@ export class ScanLoop {
     }
   }
 
-  /** One tick: the sharpness gate, then up to two reads in parallel; the first hit wins. False when no worker was free. */
-  private async tick(g: Rect): Promise<boolean> {
+  /**
+   * One look at the current frame: the gate (only when a read may start or the picture check needs it, SCAN-114), the
+   * picture check (SCAN-111), then the reads the pace allows (SCAN-113), in parallel; the first hit wins.
+   */
+  private async tick(g: Rect): Promise<void> {
     const video = this.host.video;
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const d = this.decider;
+    const free = this.slots.filter((s) => !s.busy);
+    const busy = this.slots.length - free.length;
+    const now = this.now();
+    // SCAN-114: never while both workers are busy; else only for a read that may start, or the picture check.
+    if (!free.length || (!d.readSlots(now, free.length, busy) && !d.needsPicture())) return;
     const pref = d.preferredOrientation();
     const band = cropRect(g, stripFraction(pref, 'code'), vw, vh);
-    const sharp = sharpnessOf(video, band, this.sharpCanvas);
+    const { sharp, pic } = gateOf(video, band, this.sharpCanvas);
+    this.pace?.looked();
     if (isSoft(sharp)) {
-      this.emit(d.handle({ soft: true }, this.now()), g);
-      return true;
+      this.emit(d.handle({ soft: true }, now), g);
+      return;
     }
-    const free = this.slots.filter((s) => !s.busy);
-    if (!free.length) return false;
-    const jobs = this.planner
-      .plan({ pref, scanning: d.phase === 'scanning', nameDue: d.nameDue(this.now()), tracked: this.tracked, bandBin: this.bandBin })
-      .slice(0, free.length);
+    // SCAN-111, SCAN-112: another picture starts the reads; the held card back stops them. Reads running count for nothing.
+    if (pic && d.picture(pic, now)) this.dropReads();
+    if (d.isHeld || d.isPending) {
+      d.pace.pause();
+      this.emit({ kind: 'idle', status: d.heldStatus() }, g);
+      return;
+    }
+    if (!d.readsAllowed()) {
+      d.pace.pause(); // SCAN-113 (c): a pause after Skip does not count towards the rest
+      return;
+    }
+    d.pace.sharp(now);
+    const n = d.readSlots(now, free.length, busy);
+    if (!n) return;
+    // SCAN-113 (c): resting, one read (the planner's rest turns, which alternate the filters for SCAN-022 0.3.1); else as
+    // many as there are free workers.
+    const rest = d.pace.resting;
+    const plan = this.planner.plan({ pref, scanning: d.readsCount(), nameDue: d.nameDue(now), tracked: this.tracked, bandBin: this.bandBin, rest });
+    const jobs = rest ? plan.slice(0, 1) : plan.slice(0, n);
+    d.pace.started(now);
     const attempts: Attempt[] = [];
     const epoch = this.epoch;
     const hit = await firstHit(
       jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
       attempts,
+      (late) => {
+        // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
+        // decided on as the tick's own (a confident read locks; it is one of the last 3). Not once the reads were dropped.
+        if (late.kind !== 'code' || !this.running || this.host.hidden() || epoch !== this.epoch) return;
+        this.emit(d.handle({ code: late.read, codes: [] }, this.now()), g);
+      },
     );
     const after = this.host.guide();
     if (after) this.watchGuide(after);
     // A sheet or a menu opened over the view while this read ran: it does not count (SCAN-050, SCAN-106).
-    if (!this.running || this.host.hidden() || epoch !== this.epoch) return true;
+    if (!this.running || this.host.hidden() || epoch !== this.epoch) return;
     const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
     const chosen =
       hit?.kind === 'code'
@@ -240,7 +394,6 @@ export class ScanLoop {
     // Evidence was noted as each read finished (a late read still counts, as in the spike).
     // H-1249: when only a name read finished (the code read lost the race to a name hit), the tick has no code read.
     this.emit(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), g);
-    return true;
   }
 
   private runOn<T>(slot: Slot, job: (slot: Slot) => Promise<T>): Promise<T> {
@@ -272,7 +425,7 @@ export class ScanLoop {
       this.bandBin[o] = bin;
       confidence = this.learn(g, o, code.lines, info, snap.printing!.printingId, bin) ?? code.confidence;
     } else if (this.bandBin[o] === bin) delete this.bandBin[o]; // another card: try them in turn again
-    const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text };
+    const read: CodeRead = { orient: o, snap, confidence, how: 'band', raw: code.text, bin };
     this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }
@@ -294,7 +447,8 @@ export class ScanLoop {
     // sure reads (`ScanDecider`, SCAN-028).
     if (hit && !this.decider.isOtherCard(snap.printing!)) tr.misses = 0;
     else tr.misses++;
-    const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text };
+    // SCAN-022 (0.3.1): a tight read carries the filter that found the code there.
+    const read: CodeRead = { orient: o, snap, confidence: code.confidence, how: 'tight', raw: code.text, bin: tr.bin };
     this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read, hit };
   }
@@ -361,23 +515,40 @@ export class ScanLoop {
     try {
       const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
       preprocess(video, rect, this.nameCanvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin: 'adapt', textPx: SCAN_TUNING.nameTextPx });
+      preprocess(video, rect, this.nameCanvasOtsu, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin: 'otsu', textPx: SCAN_TUNING.nameTextPx });
       return true;
     } catch {
       return false;
     }
   }
 
+  /**
+   * SCAN-027: the name check on the snapshot of the lock's frame. H-1563: when the local threshold's copy finds no name
+   * that confirms the lock, the same frame's Otsu copy is read too (the two binarisations of SCAN-020, as the code band
+   * takes them in turn); a confirming read wins, else one that found any name, else the first. Only a lock the check can
+   * question (not a confident exact code, SCAN-021) gets the second read.
+   */
   private async checkName(lock: Lock): Promise<void> {
     const slot = await this.acquire();
-    const text = slot
-      ? await slot.ocr
-          .readName(this.nameCanvas)
-          .then((r) => r.text)
-          .catch(() => null)
-          .finally(() => (slot.busy = false))
-      : null;
+    let read: NameRead | null = null;
+    if (slot) {
+      try {
+        const readOf = (canvas: HTMLCanvasElement) =>
+          slot.ocr
+            .readName(canvas)
+            .then((r): NameRead => ({ text: r.text, matches: matchNames(r.text, this.names) }))
+            .catch(() => null);
+        read = await readOf(this.nameCanvas);
+        if (this.running && lock.rule !== 'exact code' && !(read && this.decider.nameConfirms(lock, read))) {
+          const second = await readOf(this.nameCanvasOtsu);
+          if (second && (this.decider.nameConfirms(lock, second) || !read || (!read.matches.length && second.matches.length))) read = second;
+        }
+      } finally {
+        slot.busy = false;
+      }
+    }
     if (!this.running) return;
-    const request = text === null ? null : this.decider.checkName(lock, { matches: matchNames(text, this.names), text });
+    const request = read === null ? null : this.decider.checkName(lock, read);
     // The sound first: the picker's own two-note plays when it opens (SCAN-042 (b)).
     this.host.nameChecked(lock, request !== null);
     if (request) this.host.picker(request);
@@ -400,14 +571,24 @@ export class ScanLoop {
  * The first read that hits (a full code snapped, or a strong name), or null once every read has finished without one.
  * A partial code is not a hit: the other read may still get the whole code. Reads still running keep their worker.
  */
-function firstHit(promises: readonly Promise<Attempt>[], attempts: Attempt[]): Promise<Attempt | null> {
+/**
+ * The reads of one tick, in parallel: resolves with the first hit (else null once all are done), with every attempt
+ * that finished by then in `attempts`. H-1563: a read that finishes after the tick was decided goes to `late` (it used
+ * to count only as evidence, so a confident read of the right card that lost the race to a weak "hit" never locked).
+ */
+export function firstHit<T extends { readonly hit: boolean }>(promises: readonly Promise<T>[], attempts: T[], late?: (a: T) => void): Promise<T | null> {
   return new Promise((resolve) => {
     let left = promises.length;
+    let decided = false;
     if (!left) resolve(null);
     for (const p of promises) {
       p.then((a) => {
+        if (decided) return late?.(a);
         attempts.push(a);
-        if (a.hit) resolve(a);
+        if (a.hit) {
+          decided = true;
+          resolve(a);
+        }
       })
         .catch(() => undefined)
         .finally(() => {
