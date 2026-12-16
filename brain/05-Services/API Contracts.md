@@ -1811,7 +1811,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     running name check are dropped; the resume starts no countdown, and the held card stays held against its picture from
     before the pause). `alsoCard(p)`: after a swap the chosen printing is the card in view too. `Lock.evidence: LockEvidence { sure, names, codes }`: what its reads saw, for "Not right?".
     `checkName(lock, reads)` takes every read of the check: a 2-of-3 lock as before; a **confident** lock opens the picker only
-    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note).
+    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note). v1.86: its answer counts after the countdown too, unless a newer card was added.
   - **Every picker pauses scanning while it is open (RJ Q35, SCAN-121 (f)):** one place, `ScanScreen.openPicker(data, done)`,
     for the four that open by themselves, "Not right?" and Change printing. After a choice or Skip in the first four the 3 s
     run; a pause made with the button stays on, with no countdown. A scan of a printing at 99 is announced with
