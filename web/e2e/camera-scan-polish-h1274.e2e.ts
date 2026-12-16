@@ -137,7 +137,7 @@ test.describe('H-1274 SCAN-096: 320 px wide and the Back arrow', () => {
   test('SCAN-096 (a), (b) / SPEC-020 AC 64 (320 x 640): the pill with "Scan anyway" does not cover Close; a row shows its whole code and variant, the name shortens first', async ({ page }) => {
     test.setTimeout(150_000);
     await installHeldReader(page, { hold: 'none', confidence: 90 });
-    await open(page, NARROW, {}, [{ p: 'OGN-301*/298', n: 1 }]);
+    await open(page, NARROW, {}, [{ p: 'OGN-301*/298', n: 99 }]);
     await openScan(page);
     await ready(page);
     await showCard(page, ALT);
@@ -148,6 +148,17 @@ test.describe('H-1274 SCAN-096: 320 px wide and the Back arrow', () => {
     expect(box.y).toBeGreaterThanOrEqual(close.y + close.height); // under Close, not over it
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width);
+    // A camera note in its place (SCAN-107) keeps clear of Close too.
+    await page.evaluate((text) => {
+      type Any = { getComponent(e: Element | null): Record<string, { set(v: string): void }> };
+      const ng = (window as unknown as { ng: Any & { applyChanges(c: unknown): void } }).ng;
+      const c = ng.getComponent(document.querySelector('app-scan-screen'));
+      c['note'].set(text);
+      ng.applyChanges(c);
+    }, SCAN_TEXT.cameraFailedTo('Camera 2', 'Camera 0', true));
+    await expect(pill(page)).toContainText("didn't open");
+    const said = (await screen(page).locator('.pill-box').boundingBox())!;
+    expect(said.y).toBeGreaterThanOrEqual(close.y + close.height);
     // The rows: the 301* printing has a long variant label; its code is whole.
     await openTray(page);
     const row = screen(page).locator('.row', { hasText: 'OGN-301*/298' });

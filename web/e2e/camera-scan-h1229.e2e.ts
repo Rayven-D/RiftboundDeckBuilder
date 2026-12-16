@@ -1893,6 +1893,8 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 }); // it locked, as any lock
     expect(await rows(page)).toEqual(one(99));
     await expect(strip(page).locator('.badge')).toHaveText('×99');
+    // Nothing was added, so it does not say "Added" (H-1573).
+    await expect(screen(page).locator('p[role="status"]')).toContainText('You can add up to 99 copies of one printing at once.');
     await expect(pill(page)).toHaveText(SAME, { timeout: 5000 });
     await expect(screen(page).locator('#scan-at-max')).toHaveText('You can add up to 99 copies of one printing at once.');
     await screen(page).locator('.step.remove').click();

@@ -1651,7 +1651,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.4.0 SCAN-001…131; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569)
+## Camera card scan (as built: SPEC-020 0.4.0 SCAN-001…132; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1725,8 +1725,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
     **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
     pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
-    picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read; after a choice, the
-    first sharp check); over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
+    picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read) or a picker
+    was opened for (kept through it and after the choice, H-1571); without one, the first sharp check; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
     (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
     `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
     counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
@@ -1763,7 +1763,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
   returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
   B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
-- **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-131, RJ Q24 to Q30, H-1569, v1.85):** no new storage,
+- **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-132, RJ Q24 to Q35, H-1569, v1.85):** no new storage,
   request or read; `SCAN_TUNING.pauseMs` is 3000 (RJ Q27).
   - `scan-strip.ts` (pure): `AddedOrder` = the printing ids added on this opening, the newest last (memory only).
     `markAdded(order, id)`, `stripPrinting(order, list)` (the newest one still on the list, or null: the hint),
@@ -1774,6 +1774,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     before the pause). `alsoCard(p)`: after a swap the chosen printing is the card in view too. `Lock.evidence: LockEvidence { sure, names, codes }`: what its reads saw, for "Not right?".
     `checkName(lock, reads)` takes every read of the check: a 2-of-3 lock as before; a **confident** lock opens the picker only
     when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note).
+  - **Every picker pauses scanning while it is open (RJ Q35, SCAN-121 (f)):** one place, `ScanScreen.openPicker(data, done)`,
+    for the four that open by themselves, "Not right?" and Change printing. After a choice or Skip in the first four the 3 s
+    run; a pause made with the button stays on, with no countdown. A scan of a printing at 99 is announced with
+    `ADD_LIST_TEXT.atMax`, not "Added".
   - `ScanLoop.halt()`: reads in flight and a running name check count for nothing. `nameChecked(lock, asked, reads)`.
   - `ScanPickerData.mode` `'added'` (the sheet "Not right?" opens): the first option is "Added as", one footer button None of
     these, no search and no Skip; `full?: ReadonlySet<string>` = the printings at 99, whose options refuse. It closes with
@@ -2077,4 +2081,5 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   strip that stays (`scan-strip.ts`), "Not right?" (`ScanPickerData.mode` `'added'`, `ScanPickerResult`, `swapOne`), the pause
   (`ScanDecider.halt` / `resume`, `ScanLoop.halt`), the 3 s countdown, the name check of a confident lock
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
-  picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone).
+  picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
+  picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).

@@ -29,6 +29,8 @@ export interface FakeCard {
    * which "2 of 3" needs (SCAN-022 0.3.1).
    */
   readonly light?: boolean;
+  /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
+  readonly art?: string;
 }
 
 export interface FakeCamState {
@@ -173,7 +175,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       // crop (to 80 %; its left edge there read as an "l" before the name) and of the code's line (from about 93 %).
       if (!c.plain) {
         let hash = 7;
-        for (const ch of c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+        for (const ch of c.art ?? c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
         ctx.fillStyle = c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
         for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);

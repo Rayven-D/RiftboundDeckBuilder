@@ -184,6 +184,22 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
     expect((await log(page)).filter((e) => e.m === 'lock').at(-1)!.t - t0).toBeGreaterThanOrEqual(2950);
   });
 
+  test('SCAN-111, SCAN-132 / SPEC-020 AC 122: a known limit, two printings with one art: the plain one swapped in for the star is taken for the same card; "Scan anyway" adds it', async ({ page }) => {
+    test.setTimeout(90_000);
+    const star: Answer = ['OGN 299*/298', 93];
+    const plain: Answer = ['OGN 299/298', 93];
+    await openScan(page, { adapt: [star], otsu: [star] });
+    await showCard(page, { code: 'OGN • 299*/298', name: ['Daughter of the Void'], art: 'one art' });
+    await expect.poll(() => list(page), { timeout: 15_000 }).toBe('OGN-299*/298 x1');
+    await script(page, { adapt: [plain], otsu: [plain] });
+    await showCard(page, { code: 'OGN • 299/298', name: ['Daughter of the Void'], art: 'one art' });
+    await page.waitForTimeout(6000);
+    await expect(page.locator('app-scan-screen .pill')).toHaveText('Card already scanned.');
+    expect(await list(page)).toBe('OGN-299*/298 x1');
+    await page.locator('app-scan-screen .anyway').click();
+    await expect.poll(() => list(page), { timeout: 5000 }).toBe('OGN-299*/298 x1, OGN-299/298 x1');
+  });
+
   for (const both of [false, true]) {
     test(`SCAN-112 (b), SCAN-022 / SPEC-020 AC 79: a card swapped in during the countdown, read at 45 by ${both ? 'both filters: its lock waits for the end of the countdown' : 'adapt only: nothing locks'}`, async ({ page }) => {
       test.setTimeout(90_000);

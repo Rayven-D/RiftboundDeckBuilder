@@ -235,7 +235,7 @@ export class ScanScreen {
   /** SCAN-119 (c): what the lock of the strip's card read, for "Not right?" (memory only, gone with the card). */
   private evidence: { readonly id: string; readonly at: number; readonly e: LockEvidence } | null = null;
 
-  // ---- paused (SCAN-121, SCAN-125 to SCAN-127): one state, for the button and for the open "Not right?" sheet
+  // ---- paused (SCAN-121, SCAN-125 to SCAN-127): one state, for the button and for any open picker (RJ Q35)
   private readonly buttonPaused = signal(false);
   private readonly sheetPaused = signal(false);
   protected readonly scanPaused = computed(() => this.buttonPaused() || this.sheetPaused());
@@ -717,7 +717,7 @@ export class ScanScreen {
         hidden: () => this.isHidden(),
         status: (s) => this.onStatus(s),
         lock: (l) => this.onLock(l),
-        picker: (r) => void this.onPicker(r),
+        picker: (r) => this.onPicker(r),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
       },
@@ -823,11 +823,12 @@ export class ScanScreen {
    */
   private onLock(l: Lock): void {
     this.gone = null;
+    const before = this.list();
     this.list.update((list) => addScanned(list, l.printing));
     this.evidence = { id: l.printing.printingId, at: l.at, e: l.evidence };
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
-    this.signalAdded(l.printing, true, !waits);
+    this.signalAdded(l.printing, true, !waits, this.list() === before);
   }
 
   /**
@@ -862,9 +863,9 @@ export class ScanScreen {
   /**
    * SCAN-040 to SCAN-043: the card view, the buzz (once per card added) and the announcement; the countdown. SCAN-042
    * (RJ 2026-12-11): a lock plays the bright triad (`confirmed`); a card added from the picker plays nothing more (its
-   * two-note played when the picker opened; *default, proposed*).
+   * two-note played when the picker opened; *default, proposed*). `atMax`: the list had 99 of it, so nothing was added.
    */
-  private signalAdded(p: ScanPrinting, signal: boolean, triad = false): void {
+  private signalAdded(p: ScanPrinting, signal: boolean, triad = false, atMax = false): void {
     const count = listCount(this.list(), p.printingId);
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
@@ -872,7 +873,7 @@ export class ScanScreen {
     this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
     this.note.set('');
-    this.announce(SCAN_TEXT.addedAnnounce(p.name, p.code, count));
+    this.announce(atMax ? ADD_LIST_TEXT.atMax : SCAN_TEXT.addedAnnounce(p.name, p.code, count));
     this.startCountdown();
   }
 
@@ -885,6 +886,11 @@ export class ScanScreen {
   /** SCAN-030: "Next card in 2.8 s", every 0.1 s, as text (not announced). */
   private startCountdown(): void {
     clearInterval(this.countdown);
+    if (this.buttonPaused()) {
+      // RJ Q35: the user had paused before the picker came: it stays paused, with no countdown.
+      this.decider.halt(performance.now());
+      return this.clearLockView();
+    }
     const tick = () => {
       if (this.decider.phase === 'paused') this.status.set(SCAN_TEXT.nextIn(this.decider.pauseLeft(performance.now())));
     };
@@ -906,8 +912,8 @@ export class ScanScreen {
     this.locked.set(false);
   }
 
-  /** SCAN-050 to SCAN-054: the picker; the scan waits while it is open, and the pause starts after the choice. */
-  private async onPicker(request: PickerRequest): Promise<void> {
+  /** SCAN-050 to SCAN-054: the picker; scanning is paused while it is open, and the 3 s start after the choice. */
+  private onPicker(request: PickerRequest): void {
     const d = this.scanData;
     if (!d || this.destroyed) return;
     this.cameraMenu()?.closeMenu(); // a name check that ends late asks over the open menu
@@ -915,15 +921,20 @@ export class ScanScreen {
     // SCAN-042 (RJ 2026-12-11): an uncertain read, the player must choose: the two-note. Not for a confident lock, whose
     // triad already played (SCAN-131 (a)).
     if (this.chimeOn() && !request.quiet) this.chime.play('choose');
-    const choice = await this.openPicker({
+    const data: ScanPickerData = {
       mode: 'pick',
       title: SCAN_TEXT.pickerTitle,
       reason: request.reason,
       best: request.best,
       options: request.options,
       search: d.search,
-    });
-    if (this.destroyed || choice === 'remove') return;
+    };
+    void this.openPicker(data, (choice) => this.picked(request, choice === 'remove' ? null : choice));
+  }
+
+  /** SCAN-053: the picker that opened by itself closed, with a choice or none (Skip). */
+  private picked(request: PickerRequest, choice: ScanPrinting | null): void {
+    const before = listCount(this.list(), choice?.printingId ?? '');
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
@@ -934,7 +945,8 @@ export class ScanScreen {
       if (!listCount(this.list(), request.best.printingId)) this.order.update((o) => o.filter((id) => id !== request.best.printingId));
     } else this.evidence = null; // SCAN-119 (c): a choice has none
     this.decider.chosen(request, choice, performance.now());
-    if (out.shown) this.signalAdded(out.shown, out.signal);
+    const kept = request.mode === 'confirm' && out.shown?.printingId === request.best.printingId;
+    if (out.shown) this.signalAdded(out.shown, out.signal, false, !kept && listCount(this.list(), out.shown.printingId) === before);
     else this.startCountdown();
   }
 
@@ -951,8 +963,7 @@ export class ScanScreen {
     if (!d || !s || this.sheetPaused()) return;
     const p = s.p;
     const evidence = this.evidence?.id === p.printingId ? this.evidence.e : null;
-    this.setPaused(this.sheetPaused, true);
-    const choice = await this.openPicker(
+    await this.openPicker(
       {
         mode: 'added',
         title: SCAN_TEXT.pickerTitle,
@@ -962,14 +973,15 @@ export class ScanScreen {
         search: d.search,
         full: new Set(this.list().flatMap((l) => (l.count >= ADD_LIST_MAX ? [l.printingId] : []))),
       },
+      (choice) => {
+        // The card in view is the one last added; the strip may show an older one (its row was removed since).
+        const inView = this.last()?.printingId === p.printingId;
+        if (choice === 'remove') this.removeCopy(p, inView);
+        else if (choice && choice.printingId !== p.printingId) this.swap(p, choice, inView);
+      },
       '.not-right',
     );
     if (this.destroyed) return;
-    // The card in view is the one last added; the strip may show an older one (its row was removed since).
-    const inView = this.last()?.printingId === p.printingId;
-    if (choice === 'remove') this.removeCopy(p, inView);
-    else if (choice && choice.printingId !== p.printingId) this.swap(p, choice, inView);
-    this.setPaused(this.sheetPaused, false);
     this.focusTitleIfLost('.not-right'); // the strip was made anew under the sheet (a camera restart), or has no card left
   }
 
@@ -1023,14 +1035,23 @@ export class ScanScreen {
       this.clearLockView();
       this.soundAfterCheck = null;
     } else if (was && !this.scanPaused()) {
+      // SCAN-053: after a choice or Skip in the picker that opened by itself the 3 s run, as after a lock.
+      if (this.decider.phase === 'paused') return;
       this.decider.resume(now);
       this.status.set(this.decider.isHeld ? (this.gone ?? SCAN_TEXT.sameCard) : SCAN_TEXT.looking);
       this.sameCardAt = now;
     }
   }
 
-  private async openPicker(data: ScanPickerData, restoreFocus?: string): Promise<ScanPickerResult | null> {
+  /**
+   * A card sheet over the view. Scanning is paused while it is open, whatever opened it (RJ Q35: "When the picker opens it
+   * should pause the scanner always."): the same automatic pause as "Not right?" (SCAN-121). `done` gets what was chosen
+   * (null: nothing) before scanning goes on.
+   */
+  private async openPicker(data: ScanPickerData, done: (choice: ScanPickerResult | null) => void, restoreFocus?: string): Promise<void> {
+    this.setPaused(this.sheetPaused, true);
     this.covered++;
+    let choice: ScanPickerResult | null;
     try {
       const ref = this.dialog.open<ScanPicker, ScanPickerData, ScanPickerResult>(
         ScanPicker,
@@ -1043,11 +1064,14 @@ export class ScanScreen {
           restoreFocus: restoreFocus ? (this.host.querySelector<HTMLElement>(restoreFocus) ?? true) : true,
         }),
       );
-      return (await firstValueFrom(ref.afterClosed())) ?? null;
+      choice = (await firstValueFrom(ref.afterClosed())) ?? null;
     } finally {
       this.covered--;
       if (this.error()) this.focusError(); // it came under the sheet
     }
+    if (this.destroyed) return;
+    done(choice);
+    this.setPaused(this.sheetPaused, false);
   }
 
   // ---------------------------------------------------------------- the two icon buttons (SCAN-019, SCAN-044)
@@ -1150,19 +1174,20 @@ export class ScanScreen {
     const d = this.scanData;
     const p = row.p;
     if (!d || !p) return;
-    const choice = await this.openPicker({
+    const data: ScanPickerData = {
       mode: 'change',
       title: SCAN_TEXT.changePrinting,
       reason: p.name,
       best: p,
       options: d.scan.printingsOf(p.cardKey).filter((x) => x.printingId !== p.printingId),
       search: d.search,
+    };
+    await this.openPicker(data, (choice) => {
+      if (!choice || choice === 'remove') return;
+      this.order.update((o) => renameAdded(o, p.printingId, choice.printingId, listCount(this.list(), choice.printingId) > 0));
+      this.list.update((l) => changePrinting(l, p.printingId, choice));
+      if (this.last()?.printingId === p.printingId) this.last.set(choice);
     });
-    if (!choice || choice === 'remove' || this.destroyed) return;
-    this.order.update((o) => renameAdded(o, p.printingId, choice.printingId, listCount(this.list(), choice.printingId) > 0));
-    this.list.update((l) => changePrinting(l, p.printingId, choice));
-    this.counting.update((c) => (c?.id === p.printingId ? { ...c, id: choice.printingId } : c));
-    if (this.last()?.printingId === p.printingId) this.last.set(choice);
   }
 
   /** SCAN-063: Start over clears the kept list (no question; it only clears an unsaved list). */

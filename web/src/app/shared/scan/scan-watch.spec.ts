@@ -4,7 +4,7 @@
  * gate's pace (SCAN-114) and the states that stop all reads (SCAN-115). The fake-camera checks of ACs 66 to 75 are in
  * `e2e/camera-scan-heat-h1561.e2e.ts`.
  */
-import { ScanDecider, filterOf, type CodeRead, type Decision, type Tick } from './scan-decider';
+import { ScanDecider, filterOf, type CodeRead, type Decision, type PickerRequest, type Tick } from './scan-decider';
 import { FramePace, firstHit, nextVideoFrame } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
 import { PictureStreak, ReadPace, pictureDiff, pictureOf, type Picture } from './scan-watch';
@@ -163,6 +163,91 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     expect(e.isHeld).toBe(false);
     e.endPauseIfDue(5500);
     expect(e.readSlots(5600, 2, 0)).toBe(2);
+  });
+
+  describe('AC 120, AC 121 / SCAN-121 (f2), SCAN-111, SCAN-112 (a) (H-1571) a card chosen in a picker that opened by itself is held with the picture the picker was opened for', () => {
+    const PIC_C = cardPicture(3);
+    const jinx = 'Jinx\nDEMOLITIONIST';
+    /** Each picker, opened for the card of PIC_A at about 1000. */
+    const opened: Record<string, () => { d: ScanDecider; request: PickerRequest }> = {
+      'a confident lock with another name (RJ Q25)': () => {
+        const d = decider();
+        const l = lockOf(d.handle(tick(B()), 1000))!;
+        d.readFrom(PIC_A);
+        return { d, request: d.checkName(l, nameRead(jinx))! };
+      },
+      'the same, the card swapped before the name was read': () => {
+        const d = decider();
+        const l = lockOf(d.handle(tick(B()), 1000))!;
+        d.readFrom(PIC_A);
+        expect(checks(d, PIC_C, 1060)).toEqual([null, null, 'another']);
+        return { d, request: d.checkName(l, nameRead(jinx))! };
+      },
+      'confirm (2 of 3)': () => {
+        const d = decider();
+        const unsure = (bin: 'adapt' | 'otsu') => ({ ...codeRead('OGN • 265/298', 45, 'up', bin) });
+        d.handle(tick(unsure('adapt')), 900);
+        d.readFrom(PIC_C);
+        const l = lockOf(d.handle(tick(unsure('otsu')), 1000))!;
+        d.readFrom(PIC_A);
+        return { d, request: d.checkName(l, nameRead(jinx))! };
+      },
+      'name only': () => {
+        const d = decider();
+        const request = pickerOf(d.handle(tick(null, jinx), 1000))!;
+        d.readFrom(PIC_A);
+        return { d, request };
+      },
+      'name only, decided on a later frame': () => {
+        const d = decider();
+        d.noteName(nameRead(jinx), 900, 800, PIC_A);
+        const request = pickerOf(d.handle(tick(null), 1000))!;
+        d.readFrom(PIC_C);
+        return { d, request };
+      },
+      'partial code': () => {
+        const d = decider();
+        let request: PickerRequest | null = null;
+        for (let t = 0; t <= 2600 && !request; t += 200) {
+          request = pickerOf(d.handle(tick(codeRead('SFD 203/2', 90)), t));
+          if (request) d.readFrom(PIC_A);
+        }
+        return { d, request: request! };
+      },
+      'name only, reached in the countdown': () => {
+        const d = lockedA(-5000);
+        checks(d, PIC_B, -4000);
+        expect(d.handle(tick(null, jinx), -3700)).toEqual({ kind: 'idle', status: 'paused' });
+        d.readFrom(PIC_A);
+        d.endPauseIfDue(-2000);
+        return { d, request: pickerOf(d.takeFired())! };
+      },
+    };
+    for (const [what, open] of Object.entries(opened)) {
+      it(`${what}: another card in the box afterwards is seen at once, in the countdown; the same card stays held`, () => {
+        const { d, request } = open();
+        expect(d.phase).toBe('picker');
+        d.halt(4000); // RJ Q35: paused while it is open; that takes nothing the picker needs
+        expect(d.phase).toBe('picker');
+        d.chosen(request, request.best, 5000);
+        expect(checks(d, PIC_C, 5060)).toEqual([null, null, 'another']);
+        expect(d.phase).toBe('paused');
+        expect(d.readSlots(5300, 2, 0)).toBe(2);
+        d.handle(tick(codeRead('OGN • 247/298', 90)), 5400);
+        d.readFrom(PIC_C);
+        expect(d.endPauseIfDue(7999)).toBe(false);
+        expect(d.endPauseIfDue(8000)).toBe(true);
+        expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
+
+        const same = open();
+        same.d.chosen(same.request, same.request.best, 5000);
+        for (let t = 5060; t < 20_000; t += 66) {
+          expect(same.d.picture(PIC_A, t)).toBeNull();
+          same.d.endPauseIfDue(t);
+        }
+        expect(same.d.isHeld).toBe(true);
+      });
+    }
   });
 
   it('SCAN-110 after a camera restart (warm-up) the reads run again, and reading the held card\'s code holds it again with no add', () => {

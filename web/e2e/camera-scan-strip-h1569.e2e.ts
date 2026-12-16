@@ -150,6 +150,12 @@ async function enter(page: Page): Promise<void> {
   await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
   await ready(page);
   await installScanLog(page);
+  // The screen's and the guide's own opening animations are over before a test measures anything (H-1574).
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => {
+    const el = (a.effect as KeyframeEffect | null)?.target;
+    return a.playState === 'running' && !!(el?.matches('app-scan-screen .guide') || el?.querySelector('app-scan-screen .guide'));
+  }).length)).toBe(0);
+  await page.waitForTimeout(50);
 }
 const ready = (page: Page) => expect(pill(page)).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
 
@@ -228,9 +234,6 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
       await openScan(page, { size });
       await expect(screen(page).locator('.hint')).toBeVisible();
       await expect(strip(page)).toHaveCount(0);
-      // The screen's own opening animation is over before its boxes are measured.
-      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect as KeyframeEffect | null)?.target?.querySelector('app-scan-screen')).length)).toBe(0);
-      await page.waitForTimeout(100);
       const guide = await rect(page, '.guide');
       const slot = await rect(page, '.slot');
       const start = await pageNow(page);
@@ -841,7 +844,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
       await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
       await expect(sheet(page).locator('mat-dialog-actions button')).toHaveText(['Skip', 'None of these']);
       await expect(sheet(page).locator('.opt-best')).toContainText('Best guess');
-      await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning'); // it is not the paused state (SCAN-121 (f))
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning'); // paused while it is open (RJ Q35)
     };
     await open();
     const c = await pageNow(page);
@@ -1377,6 +1380,199 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${VIKTOR_ROW} x1`);
     expect(await list(page)).toBe(`${JINX_ROW} x1, ${VIKTOR_ROW} x1`);
   });
+});
+
+test.describe('SPEC-020 0.4.0 the pickers that open by themselves (SCAN-111, SCAN-112, RJ Q35, H-1571)', () => {
+  const KINDS: { what: string; card: FakeCard; confidence: number; reason: RegExp }[] = [
+    { what: 'a confident lock with another name (RJ Q25)', card: MIXED, confidence: 75, reason: /^The name didn't match/ },
+    { what: 'confirm, a 2-of-3 lock', card: { ...MIXED, light: true }, confidence: 10, reason: /^The name didn't match/ },
+    { what: 'name only', card: { code: null, name: ['Herald of the Arcane'] }, confidence: 75, reason: /^Read by name only/ },
+    { what: 'partial code', card: { code: 'SFD • 203/2' }, confidence: 75, reason: /^Only part of the code/ },
+  ];
+  /** The picker open for `k`, scanning paused: the pill, the button, no reader call, nothing said about it. */
+  const opened = async (page: Page, k: (typeof KINDS)[number]) => {
+    await openScanFor(page, k);
+    const t = await show(page, k.card);
+    await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+    await expect(sheet(page)).toHaveAccessibleDescription(k.reason);
+    await expect(pill(page)).toHaveText(PAUSED);
+    await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+    await expect(pause(page).locator('app-icon path')).toHaveAttribute('d', ICON.play_arrow);
+    await expect(anyway(page)).toHaveCount(0);
+    return t;
+  };
+  let size: typeof PHONE = PHONE;
+  const openScanFor = (page: Page, k: (typeof KINDS)[number]) => openScan(page, { confidence: k.confidence, size });
+  /** The best guess is chosen; when its line (or its 3 s) began. */
+  const choose = async (page: Page) => {
+    const c = await page.evaluate(() => {
+      (document.querySelector('app-scan-picker .opt-best') as HTMLElement).click();
+      return performance.now();
+    });
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(pill(page)).toHaveText(/^Next card in/);
+    await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning');
+    return (await rec(page)).pill.find((x) => x.t >= c && x.v.startsWith('Next card in'))!.t;
+  };
+
+  for (const k of KINDS) {
+    for (const s of [PHONE, DESKTOP]) {
+      test(`SCAN-121 (f), (f1), (f2), SCAN-111, SCAN-112 (a), (c), SCAN-053, SCAN-126 / SPEC-020 AC 119, AC 120, AC 121 (${s.width}), ${k.what}: scanning is paused while the picker is open; a card swapped in meanwhile is added as the 3 s end, after the best guess is chosen`, async ({ page }) => {
+        test.setTimeout(120_000);
+        size = s;
+        const t = await opened(page, k);
+        await page.waitForTimeout(400);
+        const o = await pageNow(page);
+        await show(page, { ...KAISA, light: k.card.light });
+        await quiet(page, o);
+        await expect(pill(page)).toHaveText(PAUSED);
+        const from = await choose(page);
+        const guess = await list(page);
+        expect(guess).toMatch(/^\S+ x1$/);
+        await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${KAISA_ROW} x1`);
+        const at = (await rec(page)).list.find((x) => x.t >= from && x.v.includes(KAISA_ROW))!.t - from;
+        console.log(`H-1571 ${s.width} ${k.what}: the swapped card came ${Math.round(at)} ms after the choice`);
+        expect(at).toBeGreaterThanOrEqual(2900);
+        expect(at).toBeLessThanOrEqual(4000);
+        expect((await list(page)).split(', ').sort()).toEqual([guess, `${KAISA_ROW} x1`].sort());
+        expect((await said(page, 'live', t)).filter((v) => /paused|resumed/.test(v))).toEqual([]);
+        // Nothing said "already scanned" of a card that was not.
+        expect((await said(page, 'pill', from)).slice(0, (await said(page, 'pill', from)).findIndex((v) => !v.startsWith('Next')))).not.toContain(SAME);
+      });
+    }
+
+    test(`SCAN-121 (f2), SCAN-110, SCAN-028 / SPEC-020 AC 92, AC 113, AC 120, AC 121 (390), ${k.what}: the card still in the box after the best guess is chosen is held: no read, not added again for 15 s`, async ({ page }) => {
+      test.setTimeout(120_000);
+      size = PHONE;
+      await opened(page, k);
+      const from = await choose(page);
+      const guess = await list(page);
+      await until(page, from + 18_000);
+      expect(await list(page)).toBe(guess);
+      expect((await readerCalls(page, from + 100)).starts).toEqual([]);
+      await expect(pill(page)).toHaveText(SAME);
+      await expect(sheet(page)).toHaveCount(0);
+    });
+  }
+
+  const ways = ['Skip', 'Escape', 'backdrop', 'Back', 'swipe'] as const;
+  ways.forEach((way, i) => {
+    const k = KINDS[i % KINDS.length];
+    test(`SCAN-121 (f), (f1), SCAN-127 / SPEC-020 AC 119 (390), ${k.what}, left by ${way}: scanning runs again after the 3 s; nothing "paused" or "resumed" is said; the guess is not on the list`, async ({ page }) => {
+      test.setTimeout(120_000);
+      size = PHONE;
+      const t = await opened(page, k);
+      await page.waitForTimeout(400);
+      if (way === 'Skip') await sheet(page).getByRole('button', { name: way }).click();
+      else await LEAVE[way](page);
+      await expect(sheet(page)).toHaveCount(0);
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning');
+      await expect(pill(page)).toHaveText(/^Next card in/);
+      expect(await list(page)).toBe('');
+      await show(page, null);
+      await page.waitForTimeout(1500);
+      await lock(page, { ...KAISA, light: k.card.light }, `${KAISA_ROW} x1`);
+      expect((await said(page, 'live', t)).filter((v) => /paused|resumed/.test(v))).toEqual([]);
+    });
+  });
+
+  for (const way of ['the best guess', 'Skip'] as const) {
+    test(`SCAN-121 (b), (f) / SPEC-020 AC 119 (390): the user's own pause is on under the picker: left by ${way} it is still paused, with no countdown; the resume scans the card swapped in`, async ({ page }) => {
+      test.setTimeout(120_000);
+      size = PHONE;
+      await opened(page, KINDS[0]);
+      // The sheet covers the button, so it is pressed by script.
+      await page.evaluate(() => (document.querySelector('app-scan-screen .pause') as HTMLElement).click());
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+      const t = await pageNow(page);
+      if (way === 'Skip') await sheet(page).getByRole('button', { name: way }).click();
+      else await sheet(page).locator('.opt-best').click();
+      await expect(sheet(page)).toHaveCount(0);
+      await show(page, KAISA);
+      await page.waitForTimeout(300);
+      await quiet(page, await pageNow(page));
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+      await expect(pill(page)).toHaveText(PAUSED);
+      expect((await said(page, 'pill', t)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
+      expect(await list(page)).toBe(way === 'Skip' ? '' : `${VIKTOR_ROW} x1`);
+      const r = await pageNow(page);
+      await pause(page).click();
+      await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${KAISA_ROW} x1`);
+      expect((await rec(page)).list.find((x) => x.t >= r && x.v.includes(KAISA_ROW))!.t - r).toBeLessThan(3000);
+    });
+  }
+
+  for (const k of [KINDS[0], KINDS[3]]) {
+    for (const how of ['the guide box moves', 'the camera ends, then Try again'] as const) {
+      test(`SCAN-121 (e), (f2), SCAN-028, SCAN-018 / SPEC-020 AC 121 (390), ${k.what}: ${how} while the picker is open: the chosen card in the box is not added again for 15 s`, async ({ page }) => {
+        test.setTimeout(120_000);
+        // The card follows the guide box here: the player frames it again.
+        await openScan(page, { confidence: k.confidence, cam: { fixed: false } });
+        await show(page, k.card);
+        await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+        const again = screen(page).getByRole('button', { name: 'Try again' });
+        if (how === 'the guide box moves') {
+          const g = await rect(page, '.guide');
+          await page.setViewportSize({ width: 390, height: 700 });
+          await expect.poll(async () => Math.abs((await rect(page, '.guide')).height - g.height)).toBeGreaterThan(20);
+        } else {
+          await page.evaluate(() => {
+            const stream = (document.querySelector('app-scan-screen video') as HTMLVideoElement).srcObject as MediaStream;
+            stream.getVideoTracks()[0].dispatchEvent(new Event('ended'));
+          });
+          await expect(again).toBeAttached();
+        }
+        await sheet(page).locator('.opt-best').click();
+        await expect(sheet(page)).toHaveCount(0);
+        const guess = await list(page);
+        expect(guess).toMatch(/^\S+ x1$/);
+        if (how !== 'the guide box moves') {
+          await again.click();
+          await expect(again).toHaveCount(0);
+        }
+        await page.waitForTimeout(18_000);
+        expect(await list(page)).toBe(guess);
+        await expect(overScreen(page)).toHaveCount(0);
+      });
+    }
+  }
+
+  for (const s of [PHONE, DESKTOP]) {
+    test(`SCAN-121 (f), (f1), SCAN-126, SCAN-061, SCAN-053 / SPEC-020 AC 119, AC 120 (${s.width}): Skip in the picker that opened by itself resumes with the 3 s; Change printing pauses too, with no countdown, and leaves the user's own pause on`, async ({ page }) => {
+      test.setTimeout(120_000);
+      size = s;
+      await opened(page, KINDS[0]);
+      const t = await pageNow(page);
+      await sheet(page).getByRole('button', { name: 'Skip' }).click();
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning');
+      await expect(pill(page)).toHaveText(SKIPPED, { timeout: 8000 });
+      expect((await said(page, 'pill', t)).filter((v) => v.startsWith('Next card in')).length).toBeGreaterThan(20);
+      await show(page, null);
+      await page.waitForTimeout(1500);
+      await held(page, JINX, `${JINX_ROW} x1`);
+      const change = page.getByRole('dialog', { name: 'Change printing' });
+      const edit = async () => {
+        if (s === PHONE) await toggleList(page, true);
+        await row(page, JINX_ROW).locator('.row-change').click();
+        await expect(change).toBeVisible();
+        await expect(pill(page)).toHaveText(PAUSED);
+        await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+        await page.keyboard.press('Escape');
+        await expect(change).toHaveCount(0);
+        if (s === PHONE) await toggleList(page, false);
+      };
+      const e = await pageNow(page);
+      await edit();
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning');
+      await expect(pill(page)).toHaveText(SAME);
+      await pause(page).click();
+      await edit();
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+      await expect(pill(page)).toHaveText(PAUSED);
+      expect((await said(page, 'pill', e)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
+      expect(await list(page)).toBe(`${JINX_ROW} x1`);
+    });
+  }
 });
 
 test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () => {

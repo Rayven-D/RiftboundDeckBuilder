@@ -394,7 +394,7 @@ export class ScanLoop {
     const attempts: Attempt[] = [];
     const epoch = this.epoch;
     const hit = await firstHit(
-      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
+      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g, pic))),
       attempts,
       (late) => {
         // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
@@ -430,8 +430,8 @@ export class ScanLoop {
     });
   }
 
-  private read(job: Job, slot: Slot, g: Rect): Promise<Attempt> {
-    if (job.kind === 'name') return this.readName(slot, g, job.bin);
+  private read(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<Attempt> {
+    if (job.kind === 'name') return this.readName(slot, g, job.bin, pic);
     if (job.kind === 'tight') return this.readTight(slot, g, job.o);
     return this.readBand(slot, g, job.o, job.bin);
   }
@@ -480,7 +480,7 @@ export class ScanLoop {
     return { kind: 'code', read, hit };
   }
 
-  private async readName(slot: Slot, g: Rect, bin: Binarisation): Promise<Attempt> {
+  private async readName(slot: Slot, g: Rect, bin: Binarisation, pic: Picture | null): Promise<Attempt> {
     const video = this.host.video;
     const rect = cropRect(g, SCAN_TUNING.crops.name, video.videoWidth, video.videoHeight);
     preprocess(video, rect, slot.canvas, { angle: 0, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
@@ -488,7 +488,7 @@ export class ScanLoop {
     const name = await slot.ocr.readName(slot.canvas);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text };
-    this.decider.noteName(read, this.now(), frameAt);
+    this.decider.noteName(read, this.now(), frameAt, pic);
     return { kind: 'name', read, hit: !!matches[0] && matches[0].score >= SCAN_TUNING.nameStrong };
   }
 
