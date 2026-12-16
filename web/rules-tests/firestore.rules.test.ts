@@ -493,6 +493,21 @@ describe('SYNC-112 field validation', () => {
     await assertSucceeds(writeDeck({ ...AC131, copiesUpdatedAt: T }));
   });
 
+  it('SPEC-010 AC 134 / SYNC-189 (b) rules (H-1559): a mark relabel, an update of state/folders and a set() of the deck with unchanged change times, is allowed', async () => {
+    const a = db('uA');
+    const key = 'f_Bnd001|gust';
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), placements: { [key]: { c: { 'OGN-169/298': 3 }, t: 1000 } } }));
+    await assertSucceeds(
+      updateDoc(ref(a, 'users/uA/state/folders'), 'updatedAt', T, 'syncedAt', serverTimestamp(), new FieldPath('placements', key), {
+        c: { 'OGN-169/298': 3 },
+        t: 1000,
+        m: { 'OGN-169/298': { f: 3 } },
+      }),
+    );
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies: AC131.copies, copiesUpdatedAt: T })));
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ ...AC131, copiesUpdatedAt: T })));
+  });
+
   it('SPEC-010 AC 131 / SYNC-112 rules: live deck rejects copyMarks without copies', async () => {
     await assertFails(writeDeck({ copyMarks: AC131.copyMarks }));
   });

@@ -105,7 +105,7 @@ describe('TRADE-106 / TRADE-109 rebaseOnReceipt(): the four cases for each item 
       expect(out.rebased[kind]).toEqual({});
     });
 
-    it(`TRADE-106 (c) ${kind}: the cloud is this device's own last push (same stamp and hash) → rebased and pending`, () => {
+    it(`TRADE-106 (c) ${kind}: the cloud is this device's own last push (same stamp) → rebased and pending`, () => {
       const { log, cloud, key } = situation(kind, { logT: S + 300, cloudT: S + 300 });
       const out = rebaseOnReceipt(local(), cloud, log, receipt, NOW);
       expect(out.cases[`${kind}:${key}`]).toBe('c');
@@ -120,9 +120,9 @@ describe('TRADE-106 / TRADE-109 rebaseOnReceipt(): the four cases for each item 
     });
   }
 
-  it('TRADE-106 (c) needs the hash too: same stamp, other value → (d)', () => {
+  it('TRADE-106 (c), v0.1.24: the same stamp with another value (a mark relabel keeps the time) is still this device\'s own value → (c)', () => {
     const { log, cloud } = situation('cards', { logT: S + 300, logH: 'mine', cloudT: S + 300, cloudH: 'other' });
-    expect(rebaseOnReceipt(local(), cloud, log, receipt, NOW).cases[`cards:${ION}`]).toBe('d');
+    expect(rebaseOnReceipt(local(), cloud, log, receipt, NOW).cases[`cards:${ION}`]).toBe('c');
   });
 
   it('TRADE-106 only the documents this pull returned after the write are handled', () => {

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.89
+version: 1.90
 ---
 # API Contracts
 
@@ -1114,7 +1114,7 @@ Not an endpoint. Pure, no catalog in the parser.
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
 
-## Foil and promo marks (SPEC-003 0.28.1 IMP-083, SPEC-015 0.6 COPY-108, SPEC-010 0.31, SPEC-019 0.1.15; H-1168)
+## Foil and promo marks (SPEC-003 0.37 IMP-083, SPEC-015 0.11 COPY-108, SPEC-010 0.44, SPEC-019 0.1.24; H-1168, H-1559)
 
 RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
 it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
@@ -1127,7 +1127,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   `takeMarks(m, ck, owned, n) → { marks, taken }` (unmarked copies first, then `f`, `p`, `fp`; a copy key left with no
   copy loses its entry), `dropMarksOf(m, ck)` (whole entry, for the SAMPLE drop of SPEC-007 COLL-120 (h), which H-640
   builds once a marker exists), `clampMarks(m, owned)` (a key with no copy goes; `f`, then `p`, then `fp` lowered until
-  `f + p + fp` fits), `marksDelta(before, after)`, `applyMarksDelta(m, d)`, `validMarks(m, q, p, max = 9999)`.
+  `f + p + fp` fits), `marksDelta(before, after)`, `applyMarksDelta(m, d)`, `readCardMarks(m, q, p, max = 9999)` (SYNC-190, next section).
 - **Stored shape:** `CollectionCard` (SPEC-003 `StoredCollection.cards[k]`) adds `marks?: CopyMarks`; absent = every
   copy unmarked; `schemaVersion` stays 1 and nothing is migrated (IMP-083 (c)). Rule per copy key c:
   `f + p + fp ≤ owned(k, c)` and a printing key is also a `byPrinting` key.
@@ -1147,18 +1147,17 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
 - **Sync:** `CloudCard` adds `m?: CopyMarks` (SYNC-013 v0.31; never `{}`, never on a tombstone). `cardFromCloud(c)` /
   `cardToCloud(card, t)` in `sync-types.ts` convert (push one `FieldPath` per card with `m` when present; pull into
   `marks`). `hashCard` hashes `{ q, p, m }` only when the card has marks, so a card without marks hashes as before and
-  nothing is re-pushed; a marks-only change is a card change. `validCard` (SYNC-047) rejects `m` with a key other than
-  `f`/`p`/`fp`, a count outside 1–9999, a sum above its copy key's count, a printing key missing from `p`, an empty map
-  or entry, or `m` on a tombstone. No `firestore.rules` change (map entries are not checked by the rules, SYNC-112);
+  nothing is re-pushed; a marks-only change is a card change. `validCard` (SYNC-047) does not look at
+  `m`: marks that can't be true are ignored per copy key by the one reader (SYNC-190, next section). No `firestore.rules` change (map entries are not checked by the rules, SYNC-112);
   the emulator test `SPEC-010 AC 115 / SYNC-114 v0.31` allows a `set()` and a one-card `update()` with `m`.
 - **Trades (`shared/trade-plan.ts`, `shared/trade-rebase.ts`):** `PlanCard.m?`, `CardValue.m?`. TRADE-091: the giver's
   copies leave unmarked first (`takeMarks`), and the marked ones that left go to the receiver on that line (TRADE-092).
   `UserWrites.cards[k]` carries `m` when the card has marks (the functions write it whole per card; `trade-data.ts`
-  reads `m` and treats an invalid one as an invalid card). `TradeDeltas.cards[k].m?: Record<copyKey, MarkCounts>` is
+  reads `m` with the same reader, so a bad entry never hides the card). `TradeDeltas.cards[k].m?: Record<copyKey, MarkCounts>` is
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.10 COPY-108, COPY-109; SPEC-010 0.43 SYNC-018 (h), SYNC-020, SYNC-115; SPEC-019 0.1.23 TRADE-090…106; SPEC-018 0.3.4 FRND-062; H-1521; v1.86)
+## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559; v1.86, v1.90)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1168,8 +1167,12 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
 - **`shared/marks.ts` additions:** `PlaceMark = 'n' | MarkKind` (`n` = unmarked); `PLACE_MARK_ORDER = ['n','f','p','fp']`
   (take order; a release goes the other way, `RELEASE_MARK_ORDER` in `core/copies`); `PlaceMarks = Record<cardKey,
   CopyMarks>`; `kindCount(count, m, x)`; `clampToCounts(m, counts)`, `clampPlaceMarks(m, counts)` (a key with no copy
-  goes; `f`, then `p`, then `fp` lowered); `validCountMarks(m, c, max)` (SYNC-020 `m`: keys of `c`, non-empty, f + p + fp
-  ≤ c[key]); `validPlaceMarks(m, copies, max)` (SYNC-018 (h)); `copyPlaceMarks(m)`.
+  goes; `f`, then `p`, then `fp` lowered); `copyPlaceMarks(m)`.
+- **The one reader of marks (SYNC-190, v1.90), used by the stores, the merge, the trade rebase and the functions:**
+  `readMarks(m, counts)`, `readCardMarks(m, q, p)` and `readPlaceMarks(m, copies)` → `ReadMarks { marks, ignored }`. An
+  entry whose copy key has no copies, with a key other than `f` / `p` / `fp`, a count that is not an integer from 1 to
+  9999, or more marks than copies is **ignored whole**, per copy key; the other entries and every copy stay, and
+  `marks` is `undefined` when none is left. `validCountMarks`, `validPlaceMarks` and `validMarks` are gone.
 - **Stored shapes (`records.ts`):** `StoredFolders.placementMarks?: Record<FolderId, PlaceMarks>` and
   `UserDeck.copyMarks?: PlaceMarks`, both absent when no copy there is marked (never `{}`). Card Inbox's marks are the
   remainder: `marks[c].x` − every folder's and deck's x (`CopiesLedger.marksAt(NONE, k, c)`, floored at 0 and kept
@@ -1182,7 +1185,7 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   move takes unmarked copies); `AppliedMoves.moves` are the moves as applied (what an Undo reverses).
   `CardPlaceRow.marks?: MarkCounts` (Card Inbox: the remainder). New `place-marks.ts`: `placeMarks(input) → { relabels:
   MarkRelabel[] }` (COPY-109 steps 1 and 2, mark order folders by COPY-014 then decks by OWN-005, locked decks
-  included) and `placeMarksStored({ collection, folders, decks, now }) → { folders, decks } | null`.
+  included) and `placeMarksStored({ collection, folders, decks }) → { folders, decks } | null` (marks only: no time moves).
 - **Service (`copies.service.ts`):** `move` caps per kind and returns the moves with their kinds; `moveHere` takes
   unmarked first; `deleteFolder` returns `DeletedFolder.marks?` and `restoreFolder` puts each kind back as far as Card
   Inbox still holds it; `deleteFromCollection(cardKey, ck, n, from, mark?)` and `deleteManyFromCollection` items
@@ -1190,18 +1193,32 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   the collection's `marks` by exactly the marked copies taken (`removeCopiesWithMarks(…, takenMarks?)`); `deleteAcross`
   the same per requested move (`CopyMove.mark`); `undoDelete` puts the copies back in the same folder with the same
   kinds. The settle (every load and store write) and `repairAfterPull` run COPY-065 and then COPY-109; COPY-109 writes
-  the folders record and every deck whose `copyMarks` changed (deck stamp `copiesUpdatedAt`), with no notice. The
+  the marks of the folders record and of every deck whose `copyMarks` changed as a **relabel** (next bullet), with no notice. The
   copies migration (COPY-090) still writes no marks: the next settle places them (COPY-109 (a)). `duplicateDeck` drops
   `copies`, `copyMarks` and `copiesUpdatedAt` (the copy fills itself, COPY-038).
 - **Sync:** `CloudPlacement.m?: CopyMarks` (never on a tombstone); `DeckDocLive.copyMarks?: PlaceMarks` (only beside a
   non-empty `copies`). `hashPlacement(c, m?)` hashes `{ c, m }` only when there are marks, so an unmarked placement
   hashes as before and nothing is re-pushed; a change to `m` alone is a placement change. `isCopiesOnlyChange` counts a
-  `copyMarks`-only change as copies-only. `validPlacement` / `validDeck` (SYNC-047) reject `m` / `copyMarks` above
-  their counts, with keys outside `c` / `copies`, empty, with other kinds, or `m` on a tombstone.
+  `copyMarks`-only change as copies-only. `validPlacement` / `validDeck` (SYNC-047) do not look at marks.
+- **Relabels (SYNC-189, COPY-109; v1.90, H-1559; `shared/sync/relabel.ts`):** a write that only places, repairs or cleans
+  marks keeps every change time (`t`, deck `updatedAt` and `copiesUpdatedAt`, the records' `updatedAt`). The one way to
+  make it is `BrowserStores.relabel.run(place)` (`MarkRelabeler`) or the engine after a pull (`repairAfterPull` returns
+  `relabels`); both save the sync log first, then the records. Device-local `StoredSyncLog.relabels?: string[]` =
+  `<item ref>@<change time>`, counted only while that item is pending with that very time, so an edit made by an older build in
+  the same browser is never read as a relabel. A push that carries one always pulls first; an equal change time goes to
+  the cloud's copy, then COPY-109 runs again; an item leaves pending only when the value sent is still the stored one.
+  Not a user edit for the trade rebase (TRADE-106). Records read with marks that can't be true are stored cleaned and
+  queued the same way (`settleCollection`, `settleFolders`, `settleDecks`, `cleanPulled`). The first sign-in on a browser
+  writes only the account (SYNC-050), so the first regular push carries the relabels.
+- **Refused changes (SYNC-118, SYNC-124; v1.90):** an item in `rejected` is sent again when its content changes, in a new
+  build, at the first sync of each page load, and at a pressed Sync now (account menu or Sign out dialog:
+  `SyncService.syncNowPressed()` = `SyncEngine.syncNow({ retryRejected: true })`; plain `syncNow()` never retries). While one
+  waits the status is `{ kind: 'error', refused: true }` ("Some data couldn't be synced: …"), never "Synced"; Offline comes
+  first. `StoredSyncLog.rejectedTooLarge?: string[]` keeps the too-large text after a reload.
 - **Rules / indexes:** `validLiveDeck` allows `copyMarks` (map, 1 to 150 entries, only with `copies`); placements are
   map entries (unchecked by the rules, SYNC-112). `firestore.indexes.json`: `decks.copyMarks` exempt (SYNC-115).
-- **Trades:** `PlanPlacement.m?`, `PlanDeck.copyMarks?` (`trade-data.ts` reads them; an invalid placement `m` is read as
-  none, an invalid deck `copyMarks` makes the deck unreadable). TRADE-091: Card Inbox, folders, unlocked decks, each
+- **Trades:** `PlanPlacement.m?`, `PlanDeck.copyMarks?` (`trade-data.ts` reads them with the shared
+  reader, so marks that can't be true are ignored and the deck, placement and card stay tradable, TRADE-084). TRADE-091: Card Inbox, folders, unlocked decks, each
   **unmarked first**; a folder's `m` and a deck's `copyMarks` drop by the marked copies taken; `marks[c]` drops by all
   of them, which go to the receiver (Card Inbox, no placement). `UserWrites.placements[key].m?`;
   `UserWrites.deckMarks: Record<deckId, PlaceMarks | null>`; the deck `update()` writes `copies`, `copyMarks` (or
@@ -1858,7 +1875,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.4 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.85)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.5 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.85)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * 1` in `UTC` (PRICE-010), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
@@ -1866,7 +1883,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
 - **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
-- **Browser (v1.87, H-1513; v1.88, H-1541):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h; one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. The scan screen settles its room for prices when the scanner becomes ready (`priceRoom`) and keeps it, so a read never moves the guide box. Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Browser (v1.87, H-1513; v1.88, H-1541):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.90; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. The scan screen settles its room for prices when the scanner becomes ready (`priceRoom`) and keeps it, so a read never moves the guide box. Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
 - **Account switch (v1.87, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
 ## Changelog
@@ -2153,3 +2170,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
   picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
   picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
+- v1.90 (2026-12-15, H-1559, H-1553): no endpoint or document shape change. Mark relabels keep their change times (`BrowserStores.relabel`,
+  `StoredSyncLog.relabels`), one shared reader ignores marks that can't be true (`readMarks`, `readCardMarks`, `readPlaceMarks`; the
+  functions too), refused changes are tried again (`syncNow({ retryRejected })`, `syncNowPressed()`, `rejectedTooLarge`, `SyncStatus` `refused`),
+  and a missing price document is remembered for 1 hour. Pins: SPEC-010 0.44, SPEC-015 0.11, SPEC-019 0.1.24, SPEC-003 0.37, SPEC-021 0.2.5.

@@ -604,13 +604,14 @@ export interface RemoteStore {
 }
 
 // ---- Status (SYNC-084) ----
+/** `refused` (SYNC-118): the error is only that refused changes wait, so Offline comes before it. */
 export type SyncStatus =
   | { kind: 'signed-out' }
   | { kind: 'synced'; at: Ms; pendingCount: number }
   | { kind: 'syncing'; pendingCount: number }
   | { kind: 'offline'; pendingCount: number }
   | { kind: 'paused'; pendingCount: number }
-  | { kind: 'error'; message: string; pendingCount: number };
+  | { kind: 'error'; message: string; pendingCount: number; refused?: true };
 
 /** SYNC-013: a live cloud card `{ q, p, m? }` as the local `CollectionCard` (`marks` only when `m` is there). */
 export function cardFromCloud(c: Pick<CloudCard, 'q' | 'p' | 'm'>): CollectionCard {

@@ -448,7 +448,7 @@ export class SyncEngine {
     if (this.problem) return { kind: 'error', message: this.problem.message, pendingCount: pending };
     if (this.syncing) return { kind: 'syncing', pendingCount: pending };
     const rejected = this.rejectedMessage();
-    if (rejected) return { kind: 'error', message: rejected, pendingCount: pending };
+    if (rejected) return { kind: 'error', message: rejected, pendingCount: pending, refused: true };
     return { kind: 'synced', at: this.lastLog.lastSyncAt ?? this.deps.now(), pendingCount: pending };
   }
 

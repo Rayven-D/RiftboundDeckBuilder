@@ -15,7 +15,7 @@ import type { StoredFolders, UserDeck } from '../storage/records';
 import { type LocalSnapshot, deckFromDoc, deckToDoc, mergePulled } from './merge';
 import { planPush } from './push-plan';
 import { isCopiesOnlyChange, stampFolders } from './stamp';
-import { emptySyncLog, hashPlacement } from './sync-log';
+import { emptySyncLog, hashPlacement, isRelabel } from './sync-log';
 import type { FoldersDoc } from './sync-types';
 import { validDeck, validPlacement } from './validate';
 
@@ -86,23 +86,48 @@ describe('SPEC-010 0.40 AC 130: place marks sync (SYNC-018 (h), SYNC-020, SYNC-0
     expect(deckFromDoc(D1, deckDoc).copyMarks).toEqual({ [K]: { [C]: { f: 1 } } });
   });
 
-  it('AC 130 / SYNC-047: a pulled placement with m { f: 3 } over c 1 is invalid; so are m keys outside c, an empty m and m on a tombstone', () => {
+  const pull = (m: unknown, c: Record<string, number> = { [C]: 1 }) => {
+    const doc = {
+      schemaVersion: 1,
+      updatedAt: NOW,
+      syncedAt: NOW,
+      folders: { [F]: { name: 'Binder', icon: 'binder', useForDecks: true, createdAt: NOW, updatedAt: NOW } },
+      placements: { [`${F}|${K}`]: { c, t: 1000, m } },
+      copiesMigratedAt: NOW,
+    } as FoldersDoc;
+    return mergePulled({ local: snap(), log: emptySyncLog(), pulled: { folders: doc, decks: {}, fullRead: true }, absentMeansDeleted: true, now: NOW });
+  };
+
+  it('AC 130 / SYNC-190: a pulled placement with m { f: 3 } over c 1 keeps its copy, its m is ignored and it waits as a relabel with the same t; the same for m keys outside c, an empty m and an unknown kind', () => {
     const key = `${F}|${K}`;
-    expect(validPlacement(key, { c: { [C]: 1 }, t: 1, m: { [C]: { f: 3 } } })).toBe(false);
-    expect(validPlacement(key, { c: { [C]: 1 }, t: 1, m: { u: { f: 1 } } })).toBe(false);
-    expect(validPlacement(key, { c: { [C]: 1 }, t: 1, m: {} })).toBe(false);
-    expect(validPlacement(key, { c: { [C]: 1 }, t: 1, m: { [C]: { x: 1 } } })).toBe(false);
-    expect(validPlacement(key, { c: {}, t: 1, m: { [C]: { f: 1 } } })).toBe(false);
-    expect(validPlacement(key, { c: { [C]: 2 }, t: 1, m: { [C]: { f: 1, p: 1 } } })).toBe(true);
-    expect(validPlacement(key, { c: { [C]: 2 }, t: 1 })).toBe(true);
+    for (const m of [{ [C]: { f: 3 } }, { u: { f: 1 } }, {}, { [C]: { x: 1 } }, 'x']) {
+      const r = pull(m);
+      expect(r.invalid).toBe(false);
+      expect(r.folders!.placements).toEqual({ [F]: { [K]: { [C]: 1 } } });
+      expect(r.folders!.placementMarks).toBeUndefined();
+      expect(r.log.placements![key]).toEqual({ t: 1000, deleted: false, h: hashPlacement({ [C]: 1 }) });
+      expect(isRelabel(r.log, 'placements', key)).toBe(true);
+    }
+    const ok = pull({ [C]: { f: 1, p: 1 } }, { [C]: 2 });
+    expect(ok.folders!.placementMarks).toEqual({ [F]: { [K]: { [C]: { f: 1, p: 1 } } } });
+    expect(ok.log.pending.placements).toEqual([]);
+    expect(validPlacement(key, { c: { [C]: -1 }, t: 1 })).toBe(false); // the copies themselves are still checked
   });
 
-  it('SYNC-018 (h) / SYNC-047: a deck copyMarks above its copies, for a card it does not hold, or empty is invalid', () => {
+  it('SYNC-018 (h) / SYNC-190: a pulled deck whose copyMarks are above its copies, for a card it does not hold, or empty stays, without those marks', () => {
     const base = { ...deckToDoc(deck({ copies: { [K]: { [C]: 1 } } })), syncedAt: 1 };
-    expect(validDeck(D1, { ...base, copyMarks: { [K]: { [C]: { f: 2 } } } })).toBe(false);
-    expect(validDeck(D1, { ...base, copyMarks: { gust: { u: { f: 1 } } } })).toBe(false);
-    expect(validDeck(D1, { ...base, copyMarks: {} })).toBe(false);
-    expect(validDeck(D1, { ...base, copyMarks: { [K]: { [C]: { fp: 1 } } } })).toBe(true);
+    const merged = (copyMarks: unknown) =>
+      mergePulled({ local: snap(), log: emptySyncLog(), pulled: { decks: { [D1]: { ...base, copyMarks } as typeof base }, fullRead: true }, absentMeansDeleted: true, now: NOW });
+    for (const bad of [{ [K]: { [C]: { f: 2 } } }, { gust: { u: { f: 1 } } }, {}, 'x']) {
+      const r = merged(bad);
+      expect(r.invalid).toBe(false);
+      expect(r.decksPut[0].copies).toEqual({ [K]: { [C]: 1 } });
+      expect('copyMarks' in r.decksPut[0]).toBe(false);
+      expect([r.decksPut[0].updatedAt, r.decksPut[0].copiesUpdatedAt]).toEqual([new Date(2000).toISOString(), undefined]);
+      expect(isRelabel(r.log, 'decks', D1)).toBe(true);
+    }
+    expect(merged({ [K]: { [C]: { fp: 1 } } }).log.pending.decks).toEqual([]);
+    expect(validDeck(D1, { ...base, copies: { [K]: { [C]: -1 } } })).toBe(false);
   });
 
   it('SYNC-020 v0.40: a change to m alone is a placement change (pending); a placement with no marks hashes as before', () => {

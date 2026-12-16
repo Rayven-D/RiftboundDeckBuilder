@@ -294,14 +294,18 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
     expect(placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })).toBeNull();
   });
 
-  it('AC 37 (service): the first load writes the folders record once, moves no copy and shows no notice; the next load writes nothing', async () => {
+  it('AC 37 (service): the first load writes the folders record once, moves no copy and shows no notice; the next load writes nothing (as a relabel, never a user save: SYNC-189)', async () => {
     const copies = await setup(AC34, [furyDeck(2, { [FURY]: { [P]: 2 } })], ionFolders({ [MAIN_BINDER]: { [FURY]: { [P]: 1 } } }));
     const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
-    const saves = vi.spyOn(stores.folders, 'save');
+    const saves = vi.spyOn(stores.raw.folders, 'save');
+    const userSaves = vi.spyOn(stores.folders, 'save');
     const updates = vi.spyOn(stores.decks, 'update');
+    const puts = vi.spyOn(stores.raw.decks, 'put');
     await copies.settle();
     expect(saves).toHaveBeenCalledTimes(1);
+    expect(userSaves).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
+    expect(puts).not.toHaveBeenCalled(); // Fury Aggro gets no mark
     expect((await folders()).placementMarks).toEqual({ [MAIN_BINDER]: { [FURY]: { [P]: { f: 1 } } } });
     expect((await folders()).placements).toEqual({ [MAIN_BINDER]: { [FURY]: { [P]: 1 } } });
     await copies.settle();
@@ -339,7 +343,7 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
     ]);
     const r = placeMarksStored({ collection: i.collection, folders: i.folders, decks: i.decks })!;
     expect(r.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [ION]: { 'OGN-012': { f: 1 } } }, [SHOWCASE]: { [ION]: { 'OGN-012': { f: 1 } } } });
-    expect(r.decks.map((d) => [d.id, d.copyMarks, d.copiesUpdatedAt, d.updatedAt])).toEqual([[KENNEN, { [ION]: { 'OGN-012': { p: 1 } } }, AT, ionDeck(KENNEN, '', 0).updatedAt]]);
+    expect(r.decks.map((d) => [d.id, d.copyMarks, d.copiesUpdatedAt, d.updatedAt])).toEqual([[KENNEN, { [ION]: { 'OGN-012': { p: 1 } } }, undefined, ionDeck(KENNEN, '', 0).updatedAt]]); // no new change time (v0.11)
     // Every place adds up: Card Inbox keeps 1 copy, the fp one.
     const inbox = computePlaces({ ...i, folders: r.folders!, decks: [i.decks[0], r.decks[0]] }).byCard[ION].rows.find((x) => x.place.kind === 'none')!;
     expect([inbox.count, inbox.marks]).toEqual([1, { fp: 1 }]);
@@ -360,12 +364,14 @@ describe('SPEC-015 0.10 AC 37 / AC 38: COPY-109 placing marks, the migration and
     ]);
   });
 
-  it('COPY-109 (b) after a pull: repairAfterPull places the marks silently (no notice) and returns the folders record', () => {
+  it('COPY-109 (b) after a pull: repairAfterPull places the marks silently (no notice) and returns them as relabels, not as a change of its own (SYNC-189)', () => {
     const i = ac37(false);
     const out = repairAfterPull({ collection: i.collection, folders: i.folders, decks: i.decks, locks: NO_LOCKS }, AT)!;
-    expect(out.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [FURY]: { [P]: { f: 1 } } } });
+    expect(out.folders).toBeUndefined();
+    expect(out.decks ?? []).toEqual([]);
+    expect(out.relabels!.folders).toEqual({ ...i.folders, placementMarks: { [MAIN_BINDER]: { [FURY]: { [P]: { f: 1 } } } } }); // updatedAt as it was
     expect(out.notice).toBeUndefined();
-    expect(repairAfterPull({ collection: i.collection, folders: out.folders!, decks: i.decks, locks: NO_LOCKS }, AT)).toBeNull();
+    expect(repairAfterPull({ collection: i.collection, folders: out.relabels!.folders!, decks: i.decks, locks: NO_LOCKS }, AT)).toBeNull();
   });
 
   it('COPY-108 (f) / COPY-065: the repair takes unmarked copies first from each place; COPY-109 then leaves the marks in line', () => {

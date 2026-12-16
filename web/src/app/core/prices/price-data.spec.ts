@@ -166,7 +166,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.loading()).toBe(false);
   });
 
-  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 81 (e) (H-1541): a failed read is not repeated for every new chip; one new read after 5 minutes', async () => {
+  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 141 (e) (H-1541): a failed read is not repeated for every new chip; one new read after 5 minutes', async () => {
     read.mockRejectedValue(new Error('offline'));
     const p = setup();
     for (let i = 0; i < 5; i++) {
@@ -186,7 +186,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.shown()).toBe(true);
   });
 
-  it('PRICE-081 / PRICE-112 / AC 35 / SCAN-108 (g) AC 81 (e) (H-1541): after a failed read, the switch turned off and on reads at once', async () => {
+  it('PRICE-081 / PRICE-112 / AC 35 / SCAN-108 (g) AC 141 (e) (H-1541): after a failed read, the switch turned off and on reads at once', async () => {
     read.mockRejectedValueOnce(new Error('offline'));
     signedIn.set(true);
     const p = setup();
@@ -224,7 +224,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 81 (a): the scan screen opens inside the wait after a failed read with a 30 h old cache: exactly one read; a chip in the same minute reads nothing', async () => {
+  it('PRICE-112 / PRICE-101 / AC 35 / SCAN-108 (g) AC 141 (a): the scan screen opens inside the wait after a failed read with a 30 h old cache: exactly one read; a chip in the same minute reads nothing', async () => {
     read.mockRejectedValueOnce(new Error('offline'));
     const p = setup({ readAt: now - 30 * HOUR, doc: DOC });
     p.want(); // Collection's chip: the read fails
@@ -241,14 +241,68 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.shown()).toBe(true);
   });
 
-  it('PRICE-112 / AC 35 / SCAN-108 (g) AC 81 (a): the scan screen opens with a document 3 h old (even just after a failed read): no read', async () => {
+  it('PRICE-112 / AC 35 / SCAN-108 (g) AC 141 (a): the scan screen opens with a document 3 h old (even just after a failed read): no read', async () => {
     const p = setup({ readAt: now - 3 * HOUR, doc: DOC });
     p.want({ scanScreen: true });
     expect(read).not.toHaveBeenCalled();
     expect(p.shown()).toBe(true);
   });
 
-  it('PRICE-112 / PRICE-081 / SCAN-108 (g) AC 81 (a): the scan screen opens with the switch off: no read, and none later by itself', async () => {
+  it('PRICE-112 / PRICE-101 / SPEC-021 AC 36 (H-1558): no document is remembered for 1 hour only: dialogs, a reload and the scan screen read nothing for 59 minutes, 1 read after 60, then 24 h', async () => {
+    const MIN = 60_000;
+    const t0 = now;
+    read.mockResolvedValueOnce(null); // not written yet
+    let p = setup();
+    p.want();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(p.shown()).toBe(false);
+    expect(JSON.parse(storage.getItem(PRICE_CACHE_KEY)!)).toEqual({ readAt: t0, doc: null });
+    // The document is written at 10:10.
+    now = t0 + 30 * MIN;
+    p.want();
+    TestBed.resetTestingModule(); // a reload
+    p = setup();
+    p.want();
+    now = t0 + 59 * MIN;
+    p.want({ scanScreen: true });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(p.shown()).toBe(false);
+    now = t0 + 60 * MIN;
+    p.want();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(p.shown()).toBe(true);
+    now = t0 + 60 * MIN + 24 * HOUR - MIN;
+    p.want();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('PRICE-112 / SPEC-021 AC 36: a document that is switched off or malformed is a document: no read 1.5 hours later', () => {
+    for (const doc of [{ ...DOC, enabled: false }, { schemaVersion: 1 }, 'x']) {
+      TestBed.resetTestingModule();
+      const p = setup({ readAt: now - 1.5 * HOUR, doc });
+      p.want();
+      p.want({ scanScreen: true });
+      expect(read).not.toHaveBeenCalled();
+      expect(p.shown()).toBe(false);
+    }
+  });
+
+  it('SCAN-108 (g) / SPEC-020 AC 141 (a): a read 30 min ago found no document: the scan screen reads nothing; 61 min ago: 1 read', async () => {
+    let p = setup({ readAt: now - 30 * 60_000, doc: null });
+    p.want({ scanScreen: true });
+    expect(read).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    p = setup({ readAt: now - 61 * 60_000, doc: null });
+    p.want({ scanScreen: true });
+    p.want();
+    await p.settled();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(p.shown()).toBe(true);
+  });
+
+  it('PRICE-112 / PRICE-081 / SCAN-108 (g) AC 141 (a): the scan screen opens with the switch off: no read, and none later by itself', async () => {
     signedIn.set(true);
     showPrices.set(false);
     const p = setup();
@@ -258,7 +312,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     expect(p.pending()).toBe(false);
   });
 
-  it('PRICE-101 / AC 35 / SCAN-108 (h) AC 81 (d): a failed first read on the scan screen shows nothing: no document, no error, not loading', async () => {
+  it('PRICE-101 / AC 35 / SCAN-108 (h) AC 141 (d): a failed first read on the scan screen shows nothing: no document, no error, not loading', async () => {
     read.mockRejectedValue(new Error('offline'));
     const p = setup();
     p.want({ scanScreen: true });

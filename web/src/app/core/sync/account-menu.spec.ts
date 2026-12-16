@@ -676,6 +676,48 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     localStorage.clear();
   });
 
+  it('AC 135 / SYNC-118 (H-1559): a change the rules refuse keeps "Some data couldn\'t be synced" with 1 change waiting; a pressed Sync now and the Sign out dialog\'s Sync now try it again, with "Synced." only when it went through', async () => {
+    localStorage.clear();
+    const auth = new FakeAuth();
+    auth.nextSignIn = 'uA';
+    const db = new FakeFirestore();
+    const { fixture, sync, remote } = realService(auth, db);
+    await fixture.whenStable();
+    await sync.signInWithGoogle();
+    await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
+    remote.failRules = [{ ref: 'tags', code: 'permission-denied' }];
+    const stores = TestBed.inject(AppStores).stores;
+    const iso = new Date().toISOString();
+    await stores.tags.save({ schemaVersion: 3, updatedAt: iso, tags: [{ id: 't_aaaaaa', label: 'Trade', key: 'trade', colour: null, excludeFromDecks: false, createdAt: iso }], assignments: {} });
+    const tries = () => db.pushLog.filter((c) => c.tags).length;
+    await sync.syncNow();
+    expect(tries()).toBe(1);
+    expect(sync.statusParts()).toEqual({ line: "Some data couldn't be synced: tags.", sub: null, chip: '1 change not synced yet' });
+    sync.online.set(false);
+    expect(sync.statusParts().line).toBe('Offline. Changes are saved on this device.'); // Offline comes first
+    sync.online.set(true);
+    await sync.syncNow(); // the app's own sync: not tried again
+    expect(tries()).toBe(1);
+    const notify = vi.spyOn(sync, 'notify');
+    await openMenu(fixture);
+    menuButton('Sync now')!.click();
+    await vi.waitFor(() => expect(tries()).toBe(2));
+    await vi.waitFor(() => expect(sync.status().kind).toBe('error'));
+    expect(notify).not.toHaveBeenCalledWith('Synced.', 'success');
+    // The Sign out dialog's Sync now, once the rules allow it.
+    remote.failRules = [];
+    await openMenu(fixture);
+    menuButton('Sign out')!.click();
+    const dialogButton = (label: string) =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).find((b) => text(b) === label);
+    await vi.waitFor(() => expect(dialogButton('Sync now')).toBeDefined());
+    dialogButton('Sync now')!.click();
+    await vi.waitFor(() => expect(tries()).toBe(3));
+    await vi.waitFor(() => expect(sync.status()).toMatchObject({ kind: 'synced', pendingCount: 0 }));
+    dialogButton('Cancel')?.click();
+    localStorage.clear();
+  });
+
   const allLocalStorage = () =>
     Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!)
       .map((k) => `${k}=${localStorage.getItem(k)}`)

@@ -2,7 +2,7 @@
 tags: [services, data, firestore, design]
 status: proposed
 as_of: 2026-12-04
-board: H-061, H-070, H-732, H-829, H-881, H-1168, H-1520, H-1546
+board: H-061, H-070, H-732, H-829, H-881, H-1168, H-1520, H-1546, H-1559
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0012 Cloud Functions and Friends]]"]
 sources:
   - url: https://firebase.google.com/docs/firestore/quotas
@@ -363,11 +363,13 @@ The indexing page (https://firebase.google.com/docs/firestore/query-data/indexin
 above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
 ### Marks per place (H-1520, 2026-12-14)
-RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.43 and [[Physical Copies and Folders]] 0.10 COPY-108 (*default, proposed* there):
+RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.44 and [[Physical Copies and Folders]] 0.11 COPY-108 (*default, proposed* there; trades: [[Trades]] 0.1.24). **H-1559 (2026-12-15) changed no shape, rule or index:**
 - `state/collection` keeps `cards[k].m` as the collection's total (SYNC-013, unchanged).
 - `state/folders`: a placement `<folderId>|<cardKey>` becomes `{ c, t, m? }`, where `m` is `CopyKey` → `{ f?, p?, fp? }`, the folder's marked copies (SYNC-020). Covered by the existing `placements` exemption.
 - `decks/{deckId}`: an optional `copyMarks` field, `cardKey` → `CopyKey` → `{ f?, p?, fp? }` (SYNC-018 (h)), written with `copies` and exempt from single-field indexing like it.
 - Card Inbox stays unstored; its marks are the remainder.
+- **Marks that can't be true** (more marks than copies, a key without copies; left by an older app version or the older `acceptTrade`) are ignored per copy key by the web app and the functions, and the copies stay (SYNC-190). The user's own app then writes the cleaned value back.
+- **The app's own placing, repairing and cleaning of marks keeps every change time** (placement and card `t`, deck `updatedAt` and `copiesUpdatedAt`, SYNC-189): such a write moves only the document's `syncedAt` (and a state document's own `updatedAt`), so a real edit from another device still wins.
 - **Size (spec estimate, not measured):** about 20 B per marked copy key in a placement or a deck. A user with no marked copies adds nothing; 200 marked copy keys spread over folders and decks add about 4 KB in all. Writes are unchanged: a mark change rides on the placement or deck write the move already makes, and the one-time placement of existing marks (COPY-109) is one folders write plus one write per deck it changes.
 
 ## Friends, usernames and sharing (H-829, 2026-12-04)
