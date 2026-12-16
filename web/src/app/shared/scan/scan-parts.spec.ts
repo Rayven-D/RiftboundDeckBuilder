@@ -82,7 +82,7 @@ class MemoryStorage {
 
 describe('SPEC-020 SCAN-100 tuned values', () => {
   it('AC 29 / SCAN-100 the tuned values exist in one named constants object and equal the table (not user settings)', () => {
-    expect(SCAN_TUNING.pauseMs).toBe(3500);
+    expect(SCAN_TUNING.pauseMs).toBe(3000); // RJ Q27
     expect(SCAN_TUNING.guideHeightShare).toBe(0.55);
     expect(SCAN_TUNING.camera).toEqual({ width: 2560, height: 1440, frameRate: 15 }); // SCAN-032 0.3.0; SCAN-103: no zoom
     expect(SCAN_TUNING.codeTextPx).toBe(32);
@@ -767,7 +767,7 @@ describe('AC 38 / H-1255 #23 kept scan lists of an account that left (SCAN-004, 
 
 describe('H-1255 strings (SCAN-030, SCAN-101)', () => {
   it('AC 37 / H-1255 #20 / SCAN-030 the countdown never reads 0.0 s while the pause runs', () => {
-    expect(SCAN_TEXT.nextIn(3500)).toBe('Next card in 3.5 s');
+    expect(SCAN_TEXT.nextIn(SCAN_TUNING.pauseMs)).toBe('Next card in 3.0 s');
     expect(SCAN_TEXT.nextIn(40)).toBe('Next card in 0.1 s');
     expect(SCAN_TEXT.nextIn(0)).toBe('Next card in 0.1 s');
   });

@@ -33,7 +33,7 @@ const B_ROW = 'OGN-265/298';
 const NAME_ONLY: FakeCard = { code: null, name: ['Jinx', 'DEMOLITIONIST'] };
 /** AC 72: sharp text that never locks. */
 const FOX: FakeCard = { code: 'the quick brown fox 2025' };
-const SAME = 'Added. Next card.';
+const SAME = 'Card already scanned.';
 const TRIAD = 1047;
 const TWO_NOTE = 880;
 
@@ -139,7 +139,7 @@ async function lock(page: Page, card: FakeCard, want: string): Promise<number> {
   return first((await rec(page)).list, shown, (v) => v.split(', ').includes(want))!.t;
 }
 
-/** The countdown's end after t0: the first status that is not "Next card in ..." (or, with a lock waiting, a new 3.x s one). */
+/** The countdown's end after t0: the first status that is not "Next card in ..." (or, with a lock waiting, a new 3.0 s one). */
 function countdownEnd(r: Rec, t0: number): number | null {
   let prev = Infinity;
   for (const p of r.pill) {
@@ -171,7 +171,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(c[1].video).not.toHaveProperty('height');
   });
 
-  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: no reader call from t0 + 1 s, still x1, the countdown ends 3.5 s after t0, then "Added. Next card."', async ({ page }) => {
+  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: no reader call from t0 + 1 s, still x1, the countdown ends 3 s after t0, then "Card already scanned."', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -180,7 +180,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     const r = await rec(page);
     expect(r.list.filter((x) => x.t > t0)).toEqual([]);
     const end = countdownEnd(r, t0)!;
-    expect(Math.abs(end - t0 - 3500)).toBeLessThanOrEqual(200);
+    expect(Math.abs(end - t0 - 3000)).toBeLessThanOrEqual(200);
     expect(first(r.pill, end, (v) => v === SAME)).not.toBeNull();
     await expect(pill(page)).toHaveText(SAME);
   });
@@ -223,7 +223,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(calls.workers.length).toBe(2);
     const r = await rec(page);
     const cam = await camState(page);
-    const end = t0 + 3500;
+    const end = t0 + 3000;
     const early = end - 200;
     // Nothing of B before the countdown ends (A's own buzz and triad came at t0).
     expect(cam.vibrateAt.filter((t) => t > t0 + 500 && t < early)).toEqual([]);
@@ -246,7 +246,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(before.every((x) => !Number.isNaN(x))).toBe(true);
     for (let i = 1; i < before.length; i++) expect(before[i]).toBeLessThanOrEqual(before[i - 1]);
     // A new countdown for B.
-    expect(first(r.pill, lineAt - 50, (v) => /^Next card in 3\.[0-9] s$/.test(v))).not.toBeNull();
+    expect(first(r.pill, lineAt - 50, (v) => /^Next card in (3\.0|2\.9) s$/.test(v))).not.toBeNull();
     expect((await list(page)).split(', ').sort()).toEqual([`${A_ROW} x1`, `${B_ROW} x1`]);
   });
 
@@ -261,7 +261,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect((await readerCalls(page, ts)).starts[0] - ts).toBeLessThanOrEqual(500);
     const r = await rec(page);
     const cam = await camState(page);
-    const end = t0 + 3500;
+    const end = t0 + 3000;
     const openedAt = first(r.dialog, t0, (v) => v === 'picker')!.t;
     expect(openedAt).toBeGreaterThanOrEqual(end - 200);
     expect(openedAt).toBeLessThanOrEqual(end + 200 + 500);
@@ -345,21 +345,27 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(after.maxInFlight).toBe(2);
   });
 
-  test('SCAN-110 / SPEC-020 AC 73: "Add another" while the reader is idle: x2 with the triad, the buzz and "Added, now ×2", and no reader call because of it or in the next 5 s', async ({ page }) => {
+  test('SCAN-110, SCAN-132 / SPEC-020 AC 73: no reader call while held; "Scan anyway" starts a burst; the same card locks once more with the triad and the buzz, then the reader is idle again', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     await lock(page, A, `${A_ROW} x1`);
     await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
     const notes = (await camState(page)).notes.length;
+    const held = await pageNow(page);
+    await page.waitForTimeout(2000);
     const tp = await pageNow(page);
-    await screen(page).locator('.again').click();
-    await expect(pill(page)).toHaveText('Added, now ×2');
-    await expect.poll(() => list(page)).toBe(`${A_ROW} x2`);
+    expect((await readerCalls(page, held, tp)).starts).toEqual([]);
+    await screen(page).locator('.anyway').click();
+    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${A_ROW} x2`);
     const cam = await camState(page);
     expect(cam.vibrate).toEqual([80, 80]);
     expect(cam.notes.slice(notes)[0]).toBe(TRIAD);
-    await until(page, tp + 5000);
-    expect((await readerCalls(page, tp)).starts).toEqual([]);
+    const calls = (await readerCalls(page, tp)).starts;
+    expect(calls[0] - tp).toBeLessThanOrEqual(500);
+    const t2 = await pageNow(page);
+    await until(page, t2 + 6000);
+    expect((await readerCalls(page, t2 + 1000)).starts).toEqual([]);
+    expect(await list(page)).toBe(`${A_ROW} x2`);
   });
 
   for (const fps of [15, 20]) {

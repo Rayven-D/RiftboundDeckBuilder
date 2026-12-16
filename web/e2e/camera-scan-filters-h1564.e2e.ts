@@ -57,7 +57,7 @@ async function scriptReads(page: Page): Promise<void> {
         const queues = (window as unknown as { __script: Record<string, (readonly [string, number] | null)[]> }).__script;
         const q = queues[next.bin];
         const answer = next.o !== 'up' ? null : q.length > 1 ? q.shift()! : q[0];
-        await new Promise((r) => setTimeout(r, 40));
+        await new Promise((r) => setTimeout(r, (window as unknown as { __readMs?: number }).__readMs ?? 40));
         return { text: answer?.[0] ?? '', confidence: answer?.[1] ?? 0, lines: null };
       };
       slot['ocr'].readName = async () => ({ text: '', confidence: 0 });
@@ -164,6 +164,42 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
     await expect.poll(() => locks(page), { timeout: 10_000 }).toEqual(['SFD-205/221 2 of 3']);
   });
 
+  test('SCAN-111, SCAN-112 (c) / SPEC-020 AC 66: a card swapped in while the locking read runs, its name not readable, is another card: it locks as the countdown ends, with no press', async ({ page }) => {
+    test.setTimeout(90_000);
+    const sureA: Answer = ['OGN 247/298', 93];
+    const sureB: Answer = ['OGN 265/298', 93];
+    await openScan(page, { adapt: [sureA], otsu: [sureA] });
+    // A phone's read takes about this long (SCAN-113); what it answers is of the frame it started on.
+    await page.evaluate(() => ((window as unknown as { __readMs: number }).__readMs = 1500));
+    await showCard(page, A);
+    await page.waitForTimeout(700);
+    await script(page, { adapt: [sureB], otsu: [sureB] });
+    await showCard(page, B);
+    const swapped = await pageNow(page);
+    await expect.poll(() => list(page), { timeout: 10_000, intervals: [30] }).toBe('OGN-247/298 x1');
+    await page.evaluate(() => ((window as unknown as { __readMs: number }).__readMs = 40));
+    const t0 = (await log(page)).find((e) => e.m === 'lock')!.t;
+    expect(t0 - swapped).toBeGreaterThan(200); // B was in the box before A locked
+    await expect.poll(() => list(page), { timeout: 8000, intervals: [30] }).toBe('OGN-247/298 x1, OGN-265/298 x1');
+    expect((await log(page)).filter((e) => e.m === 'lock').at(-1)!.t - t0).toBeGreaterThanOrEqual(2950);
+  });
+
+  test('SCAN-111, SCAN-132 / SPEC-020 AC 122: a known limit, two printings with one art: the plain one swapped in for the star is taken for the same card; "Scan anyway" adds it', async ({ page }) => {
+    test.setTimeout(90_000);
+    const star: Answer = ['OGN 299*/298', 93];
+    const plain: Answer = ['OGN 299/298', 93];
+    await openScan(page, { adapt: [star], otsu: [star] });
+    await showCard(page, { code: 'OGN • 299*/298', name: ['Daughter of the Void'], art: 'one art' });
+    await expect.poll(() => list(page), { timeout: 15_000 }).toBe('OGN-299*/298 x1');
+    await script(page, { adapt: [plain], otsu: [plain] });
+    await showCard(page, { code: 'OGN • 299/298', name: ['Daughter of the Void'], art: 'one art' });
+    await page.waitForTimeout(6000);
+    await expect(page.locator('app-scan-screen .pill')).toHaveText('Card already scanned.');
+    expect(await list(page)).toBe('OGN-299*/298 x1');
+    await page.locator('app-scan-screen .anyway').click();
+    await expect.poll(() => list(page), { timeout: 5000 }).toBe('OGN-299*/298 x1, OGN-299/298 x1');
+  });
+
   for (const both of [false, true]) {
     test(`SCAN-112 (b), SCAN-022 / SPEC-020 AC 79: a card swapped in during the countdown, read at 45 by ${both ? 'both filters: its lock waits for the end of the countdown' : 'adapt only: nothing locks'}`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -181,8 +217,8 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
         const [first, held, fired, ...more] = (await log(page)).filter((e) => e.m === 'lock');
         expect([first, held, fired].map((e) => `${e.lock} ${e.rule}`)).toEqual(['OGN-247/298 exact code', 'OGN-265/298 2 of 3', 'OGN-265/298 2 of 3']);
         expect(more).toEqual([]);
-        expect(held.t - t0).toBeLessThan(3300);
-        expect(fired.t - t0).toBeGreaterThanOrEqual(3450);
+        expect(held.t - t0).toBeLessThan(2800);
+        expect(fired.t - t0).toBeGreaterThanOrEqual(2950); // 3 s (SCAN-030, RJ Q27)
       } else {
         await page.waitForTimeout(8000);
         expect((await readsOf(page, 'OGN-265/298'))['adapt']).toBeGreaterThan(3);

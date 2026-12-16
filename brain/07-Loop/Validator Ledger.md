@@ -725,7 +725,15 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-15 | H-1544 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1545 | spec-writer | opus | PASS | try 1 | — | — |
 | 2026-12-15 | H-1539 | validator | opus | FAIL | try 1 | runtime, spec-drift | — |
-| 2026-12-15 | H-1513 | builder | opus | FAIL | try 3 | spec-drift | L-032, L-034 |
-| 2026-12-15 | H-1548 | spec-writer | opus | FAIL | try 1 | spec-drift | L-032, L-034 |
-| 2026-12-15 | H-1549 | spec-writer | opus | FAIL | try 1 | spec-drift | L-032, L-034 |
+| 2026-12-15 | H-1513 | builder | opus | FAIL | try 3 | spec-drift | L-032, L-035 |
+| 2026-12-15 | H-1548 | spec-writer | opus | FAIL | try 1 | spec-drift | L-032, L-035 |
+| 2026-12-15 | H-1549 | spec-writer | opus | FAIL | try 1 | spec-drift | L-032, L-035 |
 | 2026-12-15 | H-1551 | builder | opus | PASS | try 1 | — | L-033 |
+| 2026-12-15 | H-1568 | spec-writer | opus | FAIL | try 1 | spec-drift | L-011, L-032 |
+| 2026-12-15 | H-1569 | builder | opus | FAIL | try 1 | spec-drift, test-fail | L-020, L-027, L-030 |
+| 2026-12-15 | H-1568 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1569 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1571 | builder | opus | PASS | try 1 | — | L-027 |
+| 2026-12-15 | H-1572 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1573 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1574 | builder | opus | PASS | try 1 | — | — |

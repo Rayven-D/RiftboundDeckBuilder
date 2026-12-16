@@ -12,7 +12,7 @@ import { buildRealSeed } from './real-cards';
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 const DAUGHTER = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
-const SAME = 'Added. Next card.';
+const SAME = 'Card already scanned.';
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 
 let seed: Seed;
@@ -193,12 +193,12 @@ for (const [shake, open] of [
   });
 }
 
-test('SCAN-028, SCAN-053 / SPEC-020 AC 59 (390): a skipped name-only card left in view is not asked about again for 30 s, with no sound and no "Add another"; taken away and shown again, it is', async ({ page }) => {
+test('SCAN-028, SCAN-053 / SPEC-020 AC 59 (390): a skipped name-only card left in view is not asked about again for 30 s, with no sound; "Scan anyway" is offered after the countdown (0.4.0); taken away and shown again, it is', async ({ page }) => {
   test.setTimeout(150_000);
   const jinx = { code: null, name: ['Jinx', 'DEMOLITIONIST'] };
   const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
   await openScan(page, PHONE);
-  // A card added before: it must not be the one "Add another" offers while the skipped card is in view.
+  // A card added before: it stays at x1 while the skipped card is in view.
   await lockDaughter(page);
   await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
   await showCard(page, jinx);
@@ -209,7 +209,7 @@ test('SCAN-028, SCAN-053 / SPEC-020 AC 59 (390): a skipped name-only card left i
   for (let i = 0; i < 30; i++) {
     await page.waitForTimeout(1000);
     await expect(picker).toHaveCount(0);
-    await expect(screen(page).locator('.again')).toHaveCount(0);
+    if (i >= 4) await expect(screen(page).locator('.anyway')).toHaveText('Scan anyway');
   }
   expect((await camState(page)).oscillators).toBe(sounds);
   expect(await list(page)).toEqual(['OGN-247/298 x1']);

@@ -9,7 +9,7 @@
  *
  * H-1561 (SCAN-111 to SCAN-114, ACs 66 to 75): each card prints a grey **rules box** above its code, which parts of
  * it are shaded taken from the card's code (real cards differ there: rules text, frame; two fake cards that differ only
- * in two digits of a 5 px code are the same picture to the 64 px check), too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
+ * in two digits of a 5 px code are the same picture to the check), and since H-1569 blocks of art above its name, too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
  */
 import type { Page, TestInfo } from '@playwright/test';
@@ -29,6 +29,8 @@ export interface FakeCard {
    * which "2 of 3" needs (SCAN-022 0.3.1).
    */
   readonly light?: boolean;
+  /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
+  readonly art?: string;
 }
 
 export interface FakeCamState {
@@ -173,10 +175,18 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       // crop (to 80 %; its left edge there read as an "l" before the name) and of the code's line (from about 93 %).
       if (!c.plain) {
         let hash = 7;
-        for (const ch of c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+        for (const ch of c.art ?? c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
         ctx.fillStyle = c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
         for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);
+        // H-1569: the art, 4 x 4 blocks above the name crop (from 50 %), shaded by the code in the same faint grey: the
+        // picture check looks at the whole card (SCAN-132 (g)), and every real card has its own art. A dark card's is lighter,
+        // as real art is beside its white print.
+        if (c.light) ctx.fillStyle = 'rgb(150, 150, 146)';
+        for (let i = 0; i < 16; i++) {
+          hash = (Math.imul(hash, 1103515245) + 12345) >>> 0;
+          if (hash & 0x10000) ctx.fillRect(w * (0.2 + (i % 4) * 0.15), h * (0.08 + Math.floor(i / 4) * 0.09), w * 0.15, h * 0.09);
+        }
         ctx.fillStyle = ink;
       }
       const lines = c.name ?? [];
@@ -526,7 +536,7 @@ export async function installScanLog(page: Page): Promise<void> {
     wrap('handle', (a, res) => (a[0]['soft'] ? null : { code: a[0]['code'] === undefined ? 'none' : code(a[0]['code']), res: res['kind'] === 'idle' ? res['status'] : res['kind'] }));
     wrap('lock', (a) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'] }));
     wrap('picture', (_a, res) => (res ? { picture: res } : null));
-    wrap('checkName', (a, res) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'], text: typeof a[1] === 'string' ? a[1] : a[1]['text'], asked: !!res }));
+    wrap('checkName', (a, res) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'], text: ([a[1]].flat() as Any[]).map((x) => (typeof x === 'string' ? x : x['text'])).join(' | '), asked: !!res }));
   });
 }
 

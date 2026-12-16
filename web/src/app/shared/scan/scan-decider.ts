@@ -74,6 +74,16 @@ export type Tick =
       readonly names?: readonly NameRead[];
     };
 
+/** SCAN-119 (c): the evidence of one lock, in memory only (SCAN-080). */
+export interface LockEvidence {
+  /** A confident exact code (SCAN-021). */
+  readonly sure: boolean;
+  /** The name reads' matches at 0.6 or more. */
+  readonly names: readonly NameMatch[];
+  /** The close codes of its reads, nearest first, at most 5. */
+  readonly codes: readonly ScanPrinting[];
+}
+
 /** A card the scan locked (SCAN-021, SCAN-022, SCAN-025). */
 export interface Lock {
   readonly printing: ScanPrinting;
@@ -81,6 +91,8 @@ export interface Lock {
   readonly orient: Orientation;
   /** The near codes the read gave, for the picker after a failed name check. */
   readonly snapTop: readonly { readonly printing: ScanPrinting; readonly dist: number }[];
+  /** SCAN-119 (c): what the reads of this lock found besides it, for the strip's "Not right?" sheet. */
+  readonly evidence: LockEvidence;
   /** SCAN-027: a name check follows (not after "code + name", which already read it). */
   readonly nameCheck: boolean;
   readonly at: number;
@@ -98,6 +110,8 @@ export interface PickerRequest {
   readonly reason: string;
   /** SCAN-028: the other card the name check read, part of "the card in view" after the picker. */
   readonly otherName?: string;
+  /** SCAN-131 (a): it questions a confident lock, whose triad and buzz already played: no two-note. */
+  readonly quiet?: boolean;
 }
 
 /** The status the screen shows while nothing locks (SCAN-014, SCAN-029, SCAN-028). */
@@ -173,7 +187,12 @@ interface NameEvidence {
   readonly at: number;
   readonly frame: number;
   readonly kind: 'name';
+  /** At 0.7 or more (SCAN-025, SCAN-026). */
   readonly names: readonly NameMatch[];
+  /** At 0.6 or more, for the "Not right?" sheet only (SCAN-119 (c)). */
+  readonly near: readonly NameMatch[];
+  /** The picture of the frame the name was read from. */
+  readonly pic: Picture | null;
 }
 type Evidence = CodeEvidence | NameEvidence;
 
@@ -187,8 +206,11 @@ interface Recent {
   readonly read: CodeRead | null;
 }
 
+/** A lock before its moment and its evidence are set. */
+type LockDraft = Omit<Lock, 'at' | 'evidence'> & { readonly evidence?: LockEvidence };
+
 /** SCAN-112 (c): what a swap reached during the pause; it fires when the pause ends. */
-type Pending = { readonly kind: 'lock'; readonly lock: Omit<Lock, 'at'> } | { readonly kind: 'picker'; readonly picker: PickerRequest };
+type Pending = { readonly kind: 'lock'; readonly lock: LockDraft } | { readonly kind: 'picker'; readonly picker: PickerRequest };
 
 /** SCAN-111: what one picture check saw. */
 export type PictureEvent = 'another' | 'back' | null;
@@ -237,7 +259,7 @@ export class ScanDecider {
   lastOrient: Orientation = 'up';
   /** SCAN-110: a locked card is held: no text read starts until the picture check or a soft gap ends it. */
   private held = false;
-  /** SCAN-111: the held card's picture, taken by the first check after the lock (null: the next check takes it). */
+  /** SCAN-111: the held card's picture: of the frame its lock was read from (`readFrom`); null: the next check takes it. */
   private ref: Picture | null = null;
   /** SCAN-112: after a swap, the held card's picture, to see it come back ("back"), until a lock or a soft gap. */
   private firstRef: Picture | null = null;
@@ -248,7 +270,11 @@ export class ScanDecider {
   /** SCAN-112 (c), (d): a lock or picker reached in the pause, its picture, and the decision it fired. */
   private pending: Pending | null = null;
   private pendingRef: Picture | null = null;
+  /** SCAN-111 (H-1571): the picture of the card an open picker asks about; the card chosen is held with it (`chosen`). */
+  private pickerRef: Picture | null = null;
   private fired: Decision | null = null;
+  /** SCAN-127 (b): scanning was paused and no picture has been looked at since. */
+  private blind = false;
   /** The time of the tick being handled. */
   private clock = 0;
   private readonly another = new PictureStreak();
@@ -318,6 +344,7 @@ export class ScanDecider {
     if (this.phase !== 'scanning' && this.phase !== 'paused') return null;
     // A sharp frame: a stretch of soft ones is over (SCAN-028 (a); while held, `handle` sees no sharp tick).
     this.softSince = null;
+    this.blind = false;
     if (now < this.gapHoldUntil) {
       // SCAN-028 (H-1272): the guide box moved, so the band did: the pictures are taken again once it has settled.
       if (this.held) this.ref = pic;
@@ -371,6 +398,16 @@ export class ScanDecider {
     return null;
   }
 
+  /**
+   * SCAN-111 (H-1569): the read just decided was of the frame `pic` shows. The card it locked is compared with that frame, not
+   * with the next one: a card swapped in while the read ran would else be taken for the locked one and never be read.
+   */
+  readFrom(pic: Picture | null): void {
+    if (this.held) this.ref ??= pic;
+    if (this.pending) this.pendingRef ??= pic;
+    if (this.phase === 'picker') this.pickerRef ??= pic;
+  }
+
   /** SCAN-112 (a): another card is in the box: the last card has left, both workers read at once (in the pause too). */
   private swap(now: number): void {
     this.held = false;
@@ -416,7 +453,7 @@ export class ScanDecider {
     this.backAgain.reset();
   }
 
-  /** The card is held from now (a lock, a choice, "Add another", or the held card read again). */
+  /** The card is held from now (a lock, a choice, or the held card read again). */
   private holdCard(): void {
     if (!this.hold) return;
     this.held = true;
@@ -434,6 +471,43 @@ export class ScanDecider {
     this.pending = null;
     this.pendingRef = null;
     this.restartReads(now);
+  }
+
+  /**
+   * SCAN-126: scanning is paused by the user (the button or the "Not right?" sheet). The countdown is abandoned, a waiting
+   * decision and a pending name check are dropped, and reads in flight count for nothing. The card in view stays the card
+   * in view, with its reference picture.
+   */
+  halt(now: number): void {
+    if (this.phase === 'warming' || this.phase === 'picker') return;
+    this.phase = 'scanning';
+    this.pauseUntil = 0;
+    this.pauseReads = false;
+    this.pending = null;
+    this.pendingRef = null;
+    this.fired = null;
+    this.lastLockAt = -Infinity;
+    this.softSince = null;
+    this.restartReads(now);
+    this.noLockSince = null;
+    this.blind = true;
+  }
+
+  /**
+   * SCAN-127: scanning goes on at once, with no countdown: the held card's picture is checked against its reference first
+   * (a card locked a moment before the pause has none: its code is read again, which holds it again, SCAN-028).
+   */
+  resume(now: number): void {
+    if (this.phase !== 'scanning') return;
+    if (!this.ref) this.held = false;
+    this.restartReads(now);
+    this.noLockSince = null;
+  }
+
+  /** SCAN-121 (d): the card in view is now listed as `p` ("Not right?"): its code and name are that card's too. */
+  alsoCard(p: ScanPrinting): void {
+    this.lastAdded = new Set([...this.lastAdded, p.printingId]);
+    this.lastAddedName = new Set([...this.lastAddedName, p.name]);
   }
 
   /** SCAN-112 (c): the lock or picker that fired as the pause ended (once). */
@@ -510,7 +584,7 @@ export class ScanDecider {
       const ref = this.pendingRef;
       this.fired = this.lock(pending.lock, now);
       this.ref = ref;
-    } else if (pending) this.fired = this.picker(pending.picker);
+    } else if (pending) this.fired = this.picker(pending.picker, this.pendingRef);
     this.pendingRef = null;
     // SCAN-112 (b): reads made in the pause count; without a swap there were none.
     if (!reading) {
@@ -532,6 +606,9 @@ export class ScanDecider {
     this.recent = [];
     this.evidence = [];
     this.evidenceFloor = now;
+    // SCAN-127 (b): moved while scanning was paused: the reference is of another place, and the card may be another one, so
+    // the code is read again (the same-card rule holds meanwhile).
+    if (this.held && this.blind) this.held = false;
     if (this.held) this.ref = null;
     if (this.pending) this.pendingRef = null;
     this.restRef = null;
@@ -557,19 +634,25 @@ export class ScanDecider {
   }
 
   /**
-   * SCAN-028 "Add another": a copy of `p` was added by hand. It is the card in view again, and what was read before the
-   * press no longer counts, so the same copy is not added a second time by a read (no pause: scanning goes on).
+   * SCAN-132 "Scan anyway" (RJ 2026-12-15: "It'll force a scan and ignore what the last card scanned was"): the last card is
+   * forgotten, with its picture and what was read, and a burst starts at once. What is in the box then is scanned as on an
+   * empty list: the same card adds one more copy. That lock or choice is the last card again (SCAN-028).
    */
-  addedByHand(p: ScanPrinting, now: number): void {
-    this.lastAdded = new Set([...this.lastAdded, p.printingId]);
-    this.lastAddedName = new Set([...this.lastAddedName, p.name]);
-    this.cardInView();
+  scanAnyway(now: number): void {
+    if (this.phase !== 'scanning') return;
+    this.lastAdded = new Set();
+    this.lastAddedName = new Set();
+    this.lastByName = false;
+    this.gapSeen = true;
+    this.nameGapSeen = true;
+    this.leftAt = -Infinity;
+    this.lastLockAt = -Infinity;
+    this.held = false;
+    this.ref = null;
+    this.firstRef = null;
+    this.swapped = false;
     this.softSince = null;
-    this.recent = [];
-    this.evidence = [];
-    this.evidenceFloor = now;
-    this.noLockSince = null;
-    // SCAN-110: a held card stays held ("Add another" needs no read); reads already running for a card swapped in go on.
+    this.restartReads(now);
   }
 
   /** One tick's reads -> what happens (SCAN-021 to SCAN-030). Nothing happens while warming or in the picker. */
@@ -604,8 +687,8 @@ export class ScanDecider {
         this.recent = [];
         // SCAN-110 (H-1561, *default, proposed*): the reads ran with the last card in view (after a camera restart):
         // reading it is enough to hold it again.
-        if (this.phase === 'scanning') this.holdCard();
-        return { kind: 'idle', status: 'same-card' };
+        this.holdCard();
+        return { kind: 'idle', status: this.heldStatus() };
       }
       this.pushRecent(read);
       const rule = this.lockRule(read, c, now);
@@ -617,7 +700,7 @@ export class ScanDecider {
       const card = named.names[0].card;
       if (this.nameBlocked(card.name)) return { kind: 'idle', status: 'same-card' };
       // Another card's name asks only once the last card has left: until then its code may still be read (H-1271).
-      if (!this.lastInView()) return this.picker(this.namePicker(named, now));
+      if (!this.lastInView()) return this.picker(this.namePicker(named, now), named.pic);
     }
     if (p && read) {
       this.pushRecent(read);
@@ -671,8 +754,8 @@ export class ScanDecider {
       const codes = e.codes.filter((c) => !last(c.p.name));
       return codes.length ? [{ ...e, codes }] : [];
     }
-    const names = e.names.filter((m) => !last(m.card.name));
-    return names.length ? [{ ...e, names }] : [];
+    const near = e.near.filter((m) => !last(m.card.name));
+    return near.length ? [{ ...e, names: e.names.filter((m) => !last(m.card.name)), near }] : [];
   }
 
   private isGone(s: Streak, now: number): boolean {
@@ -773,15 +856,16 @@ export class ScanDecider {
     for (const x of e.frame < this.leftAt ? this.withoutLast(e) : [e]) this.evidence.push(x);
   }
 
-  /** Evidence from one name read (similarity 0.7 or more), kept 3 s for SCAN-025 and SCAN-026. */
-  noteName(read: NameRead, now: number, frameAt = now): void {
+  /** Evidence from one name read (similarity 0.7 or more) of the frame `pic` shows, kept 3 s for SCAN-025 and SCAN-026. */
+  noteName(read: NameRead, now: number, frameAt = now, pic: Picture | null = null): void {
     if (!this.readsCount() || this.held || this.pending || frameAt < this.evidenceFloor) return;
     const names = read.matches.filter((m) => m.score >= this.t.nameEvidence);
     // SCAN-028: the last card's name keeps it in the box (not from a frame before the code went missing).
     if (names.some((m) => this.lastAddedName.has(m.card.name))) {
       if (frameAt >= Math.max(this.missing?.since ?? 0, this.other?.since ?? 0)) this.resetStreaks();
     } else if (names.length && now >= this.gapHoldUntil) this.noteOther(now);
-    if (names.length) this.keep({ at: now, frame: frameAt, kind: 'name', names });
+    const near = read.matches.filter((m) => m.score >= this.t.nameOption);
+    if (near.length) this.keep({ at: now, frame: frameAt, kind: 'name', names, near, pic });
   }
 
   private note(tick: Exclude<Tick, { soft: true }>, now: number): void {
@@ -827,7 +911,7 @@ export class ScanDecider {
     const ev = this.fresh(now);
     for (let i = ev.length - 1; i >= 0; i--) {
       const e = ev[i];
-      if (e.kind === 'name' && e.names[0].score >= this.t.nameStrong) return e;
+      if (e.kind === 'name' && (e.names[0]?.score ?? 0) >= this.t.nameStrong) return e;
     }
     return null;
   }
@@ -850,19 +934,21 @@ export class ScanDecider {
     return { mode: 'partial', best, options, reason: PICKER_REASONS.partial(printedCode(read.snap.parsed?.code ?? best.code)) };
   }
 
-  private picker(picker: PickerRequest): Decision {
+  /** `pic`: of the frame that asks (null: the read being decided, `readFrom`). */
+  private picker(picker: PickerRequest, pic: Picture | null = null): Decision {
     if (this.swapped && this.lastAddedName.has(picker.best.name)) return this.cameBack();
     // SCAN-112 (g): reached in the pause, it opens when the pause ends.
-    if (this.phase === 'paused') return this.wait({ kind: 'picker', picker });
+    if (this.phase === 'paused') return this.wait({ kind: 'picker', picker }, pic);
     this.phase = 'picker';
+    this.pickerRef = pic;
     this.pace.reset();
     return { kind: 'picker', picker };
   }
 
   /** SCAN-112 (c): a decision reached in the pause waits for its end; the reads stop meanwhile. */
-  private wait(p: Pending): Decision {
+  private wait(p: Pending, pic: Picture | null = null): Decision {
     this.pending = p;
-    this.pendingRef = null;
+    this.pendingRef = pic;
     this.another.reset();
     return { kind: 'idle', status: 'paused' };
   }
@@ -878,10 +964,25 @@ export class ScanDecider {
     return { kind: 'idle', status: this.heldStatus() };
   }
 
+  /** SCAN-119 (c): what the reads of the last 3 s found, for a lock made now. */
+  private evidenceOf(l: LockDraft, now: number): LockEvidence {
+    const names: NameMatch[] = [];
+    const dist = new Map<ScanPrinting, number>();
+    const code = (p: ScanPrinting, d: number) => dist.set(p, Math.min(dist.get(p) ?? Infinity, d));
+    for (const e of this.fresh(now)) {
+      if (e.kind === 'name') names.push(...e.near);
+      else for (const c of e.codes) code(c.p, c.d);
+    }
+    for (const t of l.snapTop) if (t.dist <= this.t.maxDist) code(t.printing, t.dist);
+    const codes = [...dist].sort((a, b) => a[1] - b[1]).slice(0, this.t.pickerCodeCandidates).map(([p]) => p);
+    return { sure: l.rule === 'exact code', names, codes };
+  }
+
   /** A lock: the card is the card in view; the pause starts (SCAN-030). */
-  private lock(l: Omit<Lock, 'at'>, now: number): Decision {
+  private lock(draft: LockDraft, now: number): Decision {
     this.clock = now;
-    if (this.swapped && this.lastAdded.has(l.printing.printingId)) return this.cameBack();
+    if (this.swapped && this.lastAdded.has(draft.printing.printingId)) return this.cameBack();
+    const l = { ...draft, evidence: draft.evidence ?? this.evidenceOf(draft, now) };
     if (this.phase === 'paused') return this.wait({ kind: 'lock', lock: l });
     const lock: Lock = { ...l, at: now };
     this.lastAdded = new Set([lock.printing.printingId]);
@@ -914,18 +1015,25 @@ export class ScanDecider {
 
   /**
    * SCAN-027: the name check after a lock by SCAN-021 or SCAN-022. Confirmed (0.7 or more for the locked card): nothing.
-   * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A lock that
-   * is no longer the one on screen (its pause ended, or another came) asks nothing.
+   * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A confident
+   * exact code is questioned only by a clearly different name (0.4.0, RJ Q25: "Yes, open picker"; "clearly" is *default,
+   * proposed*): a strong name (0.8 or more) of another card, and its own name under 0.7 in every read of the check. A lock
+   * that is no longer the one on screen (its pause ended, another came, or scanning was paused, SCAN-131) asks nothing.
+   * `reads`: the check's reads in order (the adaptive one, and the Otsu one when the first did not confirm).
    */
-  checkName(lock: Lock, read: NameRead | string, nameIndex?: NameIndex): PickerRequest | null {
+  checkName(lock: Lock, reads: NameRead | string | readonly NameRead[], nameIndex?: NameIndex): PickerRequest | null {
     if (!lock.nameCheck) return null;
-    const text = typeof read === 'string' ? read : read.text;
-    const matches = typeof read === 'string' ? (nameIndex ? matchNames(text, nameIndex) : []) : read.matches;
-    const p = lock.printing;
-    const score = this.ownNameScore(lock, text, matches);
-    if (score >= this.t.nameEvidence) return null;
-    if (lock.rule === 'exact code') return null;
+    const all = typeof reads === 'string' ? [{ text: reads, matches: nameIndex ? matchNames(reads, nameIndex) : [] }] : 'text' in reads ? [reads] : reads;
+    if (!all.length || all.some((r) => this.nameConfirms(lock, r))) return null;
     if (this.phase !== 'paused' || this.lastLockAt !== lock.at) return null;
+    const p = lock.printing;
+    const sure = lock.rule === 'exact code';
+    const strong = (r: NameRead) => Math.max(0, ...r.matches.filter((m) => m.card.name !== p.name).map((m) => m.score));
+    if (sure && !all.some((r) => strong(r) >= this.t.nameStrong)) return null;
+    // A confident lock: the read with the strongest other name; else the first read that found any name.
+    const read = sure ? all.reduce((a, b) => (strong(b) > strong(a) ? b : a)) : (all.find((r) => r.matches.length) ?? all[0]);
+    const matches = read.matches;
+    const score = this.ownNameScore(lock, read.text, matches);
     const other = matches.find((m) => m.card.name !== p.name && m.score >= this.t.nameEvidence && m.score > score);
     const request: PickerRequest = {
       mode: 'confirm',
@@ -933,8 +1041,11 @@ export class ScanDecider {
       options: confirmOptions(p, lock.snapTop, matches, this.printingsOf),
       reason: other ? PICKER_REASONS.confirmOther(other.card.name) : PICKER_REASONS.confirmNone,
       otherName: other?.card.name,
+      quiet: sure,
     };
     this.phase = 'picker';
+    // Swapped while the name was read: the locked card's picture is the one before.
+    this.pickerRef = this.ref ?? this.firstRef;
     return request;
   }
 
@@ -962,12 +1073,16 @@ export class ScanDecider {
     this.pending = null;
     this.pace.reset();
     // SCAN-110: a choice that adds a card holds it; after Skip the reads go on (SCAN-028's same-card rule keeps it quiet).
-    if (choice) this.holdCard();
-    else {
+    // It is compared with the picture the picker was opened for: a card swapped in while it was open is another one (H-1571).
+    if (choice) {
+      this.holdCard();
+      this.ref = this.pickerRef;
+    } else {
       this.held = false;
       this.firstRef = null;
       this.swapped = false;
     }
+    this.pickerRef = null;
   }
 }
 

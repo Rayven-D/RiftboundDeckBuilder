@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatD
 import { CardArt } from '../deck/card-art';
 import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
+import { ADD_LIST_TEXT } from '../import/add-list';
 import { MetaChip } from '../meta-chip';
 import type { ScanPrinting } from './scan-catalog';
 import { SCAN_SEARCH_PAGE, type ScanSearch } from './scan-search';
@@ -15,9 +16,12 @@ import { SCAN_TEXT } from './scan-text';
  * printing", one sheet (a phone sheet through AppDialog, a 40rem dialog on desktop). Closes with the chosen printing,
  * or with nothing: Skip, Escape, Back, the backdrop and a swipe are all Skip (SCAN-053) or, for Change printing, Back
  * (no change, SCAN-061).
+ *
+ * `added` (0.4.0, SCAN-119, SCAN-120; H-1569): the strip's "Not right?" opened it about a card already on the list. Its
+ * one footer button, None of these, closes with `'remove'` (RJ Q28; no search, no Skip); every other way out keeps the card.
  */
 export interface ScanPickerData {
-  readonly mode: 'pick' | 'change';
+  readonly mode: 'pick' | 'change' | 'added';
   readonly title: string;
   /** The reason line (pick) or the card's name (change); read when the sheet opens (`aria-describedby`). */
   readonly reason: string;
@@ -26,7 +30,11 @@ export interface ScanPickerData {
   /** Pick: the other possibilities (at most 9, SCAN-051). Change: every other printing of the card. */
   readonly options: readonly ScanPrinting[];
   readonly search: ScanSearch;
+  /** SCAN-120 (c): the printings at the 99 limit: their options refuse. */
+  readonly full?: ReadonlySet<string>;
 }
+
+export type ScanPickerResult = ScanPrinting | 'remove';
 
 export const SCAN_PICKER_TITLE_ID = 'scan-picker-title';
 export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
@@ -48,11 +56,11 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
             <span class="caption" aria-hidden="true">
               <span class="name">{{ data.best.name }}</span>
               <span class="code">{{ data.best.code }}@if (data.best.variantLabel) { {{ data.best.variantLabel }}}</span>
-              <app-meta-chip [text]="data.mode === 'pick' ? words.bestGuess : words.onYourList" [lead]="false" />
+              <app-meta-chip [text]="firstChip" [lead]="false" />
             </span>
           </button>
           @if (data.options.length) {
-            <p class="others-label" aria-hidden="true">{{ data.mode === 'pick' ? words.otherPossibilities : words.otherPrintings }}</p>
+            <p class="others-label" aria-hidden="true">{{ data.mode === 'change' ? words.otherPrintings : words.otherPossibilities }}</p>
             <div class="grid">
               @for (p of data.options; track p.printingId) {
                 <ng-container [ngTemplateOutlet]="tile" [ngTemplateOutletContext]="{ $implicit: p }" />
@@ -103,16 +111,21 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
       }
     </mat-dialog-content>
     <mat-dialog-actions class="picker-actions" align="end">
-      <button matButton type="button" class="skip" (click)="ref.close()">{{ data.mode === 'pick' ? words.skip : words.back }}</button>
-      @if (!searching()) {
+      @if (data.mode === 'added') {
+        <button matButton="outlined" type="button" class="none" (click)="ref.close('remove')">{{ words.noneOfThese }}</button>
+      } @else {
+        <button matButton type="button" class="skip" (click)="ref.close()">{{ data.mode === 'pick' ? words.skip : words.back }}</button>
+      }
+      @if (data.mode !== 'added' && !searching()) {
         <button matButton="outlined" type="button" class="none" (click)="openSearch()">{{ words.noneOfThese }}</button>
       }
     </mat-dialog-actions>
     <!-- H-1255 #19 (SCAN-091): the reason is also spoken as the sheet opens (filled after the first render). -->
     <p class="visually-hidden" role="status">{{ spoken() }}</p>
+    <span class="visually-hidden" [id]="fullId">{{ maxText }}</span>
 
     <ng-template #tile let-p>
-      <button type="button" class="opt" [class.opt--wide]="p.landscape" [attr.aria-label]="label(p, false)" (click)="choose(p)">
+      <button type="button" class="opt" [class.opt--wide]="p.landscape" [attr.aria-label]="label(p, false)" [attr.aria-disabled]="isFull(p) ? 'true' : null" [attr.aria-describedby]="isFull(p) ? fullId : null" [attr.title]="isFull(p) ? maxText : null" (click)="choose(p)">
         <span class="art" [class.art--wide]="p.landscape">
           <app-card-art [name]="p.name" state="full" [fill]="1" [imageUrl]="p.imageUrl" [landscape]="p.landscape" [variant]="p.variant" [recordTypes]="p.recordTypes" decorative />
         </span>
@@ -127,12 +140,15 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
 })
 export class ScanPicker {
   protected readonly data = inject<ScanPickerData>(MAT_DIALOG_DATA);
-  protected readonly ref = inject<MatDialogRef<ScanPicker, ScanPrinting>>(MatDialogRef);
+  protected readonly ref = inject<MatDialogRef<ScanPicker, ScanPickerResult>>(MatDialogRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   protected readonly words = SCAN_TEXT;
   protected readonly titleId = SCAN_PICKER_TITLE_ID;
   protected readonly reasonId = SCAN_PICKER_REASON_ID;
+  protected readonly fullId = 'scan-picker-full';
+  protected readonly maxText = ADD_LIST_TEXT.atMax;
+  protected readonly firstChip = { pick: SCAN_TEXT.bestGuess, change: SCAN_TEXT.onYourList, added: SCAN_TEXT.addedAs }[this.data.mode];
 
   protected readonly searching = signal(false);
   protected readonly spoken = signal('');
@@ -141,14 +157,20 @@ export class ScanPicker {
   protected readonly results = computed(() => this.data.search(this.query()));
   protected readonly shown = computed(() => this.results().slice(0, this.limit()));
 
-  /** SCAN-055: "<name>, <code>" (plus ", best guess" for the first, in pick mode). */
+  /** SCAN-055: "<name>, <code>" (plus ", best guess" for the first, in pick mode; ", added" from the strip, SCAN-119). */
   protected label(p: ScanPrinting, best: boolean): string {
     const code = p.variantLabel ? `${p.code} ${p.variantLabel}` : p.code;
-    return SCAN_TEXT.optionName(p.name, code, best && this.data.mode === 'pick');
+    return SCAN_TEXT.optionName(p.name, code, !best || this.data.mode === 'change' ? null : this.data.mode === 'pick' ? 'best guess' : 'added');
   }
 
   protected choose(p: ScanPrinting): void {
-    this.ref.close(p);
+    // SCAN-120 (c): said again on every press (a trailing zero-width space toggles).
+    if (this.isFull(p)) this.spoken.update((s) => (s === this.maxText ? `${s}\u200b` : this.maxText));
+    else this.ref.close(p);
+  }
+
+  protected isFull(p: ScanPrinting): boolean {
+    return !!this.data.full?.has(p.printingId) && p.printingId !== this.data.best.printingId;
   }
 
   constructor() {

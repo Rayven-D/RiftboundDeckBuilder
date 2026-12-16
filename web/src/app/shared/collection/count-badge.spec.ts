@@ -15,13 +15,14 @@ import type { DeckBand } from './places-view';
 
 @Component({
   imports: [CountBadge],
-  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" /></div>`,
+  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" [topLeft]="topLeft()" /></div>`,
 })
 class BadgeHost {
   readonly count = signal(3);
   readonly from = signal(2);
   readonly bump = signal(false);
   readonly middle = signal(false);
+  readonly topLeft = signal(false);
 }
 
 const TILE: TileModel = {
@@ -109,6 +110,20 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
     expect(el.querySelector('.badge')!.classList).toContain('middle');
     expect(css()).toMatch(/\.badge\.middle(\[[^\]]*\])? \{ top: 0(px)?; bottom: 0(px)?; margin-block: auto; \}/);
+  });
+
+  it('SPEC-020 SCAN-123 (b), (c) / AC 95: the scan strip shows the same badge from 1 in the top left corner (`topLeft`), 4 px in; every other host has no such class', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.badge')!.classList).not.toContain('top-left');
+    f.componentInstance.topLeft.set(true);
+    f.componentInstance.from.set(1);
+    f.componentInstance.count.set(1);
+    f.detectChanges();
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
+    expect(el.querySelector('.badge')!.classList).toContain('top-left');
+    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ inset: var\(--space-1\) auto auto var\(--space-1\); \}/);
   });
 
   it('DECK-125 / SPEC-006 AC 68: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {

@@ -34,18 +34,24 @@ import { matchNames, type CodeIndex, type NameIndex } from './snap';
 import { snapFor, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
 import { pictureOf, type Picture } from './scan-watch';
 
+/** The whole guide box, in its own fractions. */
+const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
 /** What the loop needs from the screen. */
 export interface ScanLoopHost {
   readonly video: HTMLVideoElement;
   /** The guide box in the stream's pixels (SCAN-012), or null while it can't be measured. */
   guide(): Rect | null;
-  /** SCAN-017: the page is hidden. */
+  /** SCAN-017, SCAN-115, SCAN-126: the page is hidden, something is over the view, or scanning is paused: no read, no grab. */
   hidden(): boolean;
   status(status: IdleStatus): void;
   lock(lock: Lock): void;
   picker(request: PickerRequest): void;
-  /** SCAN-027 / SCAN-042: the name check after `lock` ended; `asked` = it opened the picker. Always called once per checked lock. */
-  nameChecked(lock: Lock, asked: boolean): void;
+  /**
+   * SCAN-027 / SCAN-042: the name check after `lock` ended; `asked` = it opens the picker; `reads`: what it read. Called
+   * once per checked lock, unless scanning was paused before it ended (`halt`: the check is dropped).
+   */
+  nameChecked(lock: Lock, asked: boolean, reads: readonly NameRead[]): void;
   /** SCAN-030: the pause just ended ("Next card"). */
   nextCard(): void;
 }
@@ -177,26 +183,30 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   return { s, angle: opts.angle, rect: r, w, h };
 }
 
-/**
- * SCAN-029, SCAN-111: the gate's one grab: the code band copied so its short side is 64 px, its sharpness, and the same
- * copy in grey for the picture check (no second grab).
- */
-export function gateOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): { sharp: number; pic: Picture | null } {
-  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
-  const w = Math.max(8, Math.round(r.w * k));
-  const h = Math.max(8, Math.round(r.h * k));
+/** The part `r` of a video frame, copied at `w` x `h` px; null without a canvas. */
+function smallCopy(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement, w: number, h: number): Uint8ClampedArray | null {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return { sharp: 0, pic: null };
+  if (!ctx) return null;
   ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  return { sharp: laplacianVariance(data, w, h), pic: pictureOf(data, w, h) };
+  return ctx.getImageData(0, 0, w, h).data;
 }
 
-/** SCAN-029: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
+/** SCAN-029: the gate's grab: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
 export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
-  return gateOf(source, r, canvas).sharp;
+  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
+  const w = Math.max(8, Math.round(r.w * k));
+  const h = Math.max(8, Math.round(r.h * k));
+  const data = smallCopy(source, r, canvas, w, h);
+  return data ? laplacianVariance(data, w, h) : 0;
+}
+
+/** SCAN-111, SCAN-132 (g): the picture check's copy of the guide box `r`, from the frame the gate just found sharp. */
+export function boxPicture(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): Picture | null {
+  const { w, h } = SCAN_TUNING.picture;
+  const data = smallCopy(source, r, canvas, w, h);
+  return data && pictureOf(data, w, h);
 }
 
 export class ScanLoop {
@@ -209,6 +219,8 @@ export class ScanLoop {
   private readonly planner = new JobPlanner();
   /** Goes up when running reads no longer count (`dropReads`). */
   private epoch = 0;
+  /** SCAN-126 (b), SCAN-131: goes up when the name checks still running are dropped (`halt`). */
+  private checks = 0;
   /** SCAN-028 (H-1272): the guide box the reads are made in, to see it move. */
   private guide: Rect | null = null;
   /** SCAN-032: where the code was last found, per orientation (guide-box fractions). */
@@ -216,6 +228,7 @@ export class ScanLoop {
   /** The binarisation that last found the code in each band (forgotten on a miss). */
   private bandBin: Partial<Record<Orientation, Binarisation>> = {};
   private readonly sharpCanvas: HTMLCanvasElement;
+  private readonly pictureCanvas: HTMLCanvasElement;
   private readonly nameCanvas: HTMLCanvasElement;
   /** H-1563: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
   private readonly nameCanvasOtsu: HTMLCanvasElement;
@@ -231,6 +244,7 @@ export class ScanLoop {
     const doc = host.video.ownerDocument;
     this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false }));
     this.sharpCanvas = doc.createElement('canvas');
+    this.pictureCanvas = doc.createElement('canvas');
     this.nameCanvas = doc.createElement('canvas');
     this.nameCanvasOtsu = doc.createElement('canvas');
   }
@@ -255,9 +269,15 @@ export class ScanLoop {
     return this.running && gen === this.gen;
   }
 
-  /** SCAN-028: a read running now does not count (a copy was just added by hand). */
+  /** A read running now does not count (the card changed, or "Scan anyway", SCAN-132). */
   dropReads(): void {
     this.epoch++;
+  }
+
+  /** SCAN-126: scanning was paused: reads in flight and name checks still running count for nothing. */
+  halt(): void {
+    this.dropReads();
+    this.checks++;
   }
 
   /** A new camera or a resized view means new geometry: forget where the code was. */
@@ -324,7 +344,7 @@ export class ScanLoop {
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
-      else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false);
+      else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false, []);
     }
   }
 
@@ -344,13 +364,14 @@ export class ScanLoop {
     if (!free.length || (!d.readSlots(now, free.length, busy) && !d.needsPicture())) return;
     const pref = d.preferredOrientation();
     const band = cropRect(g, stripFraction(pref, 'code'), vw, vh);
-    const { sharp, pic } = gateOf(video, band, this.sharpCanvas);
+    const sharp = sharpnessOf(video, band, this.sharpCanvas);
     this.pace?.looked();
     if (isSoft(sharp)) {
       this.emit(d.handle({ soft: true }, now), g);
       return;
     }
     // SCAN-111, SCAN-112: another picture starts the reads; the held card back stops them. Reads running count for nothing.
+    const pic = boxPicture(video, cropRect(g, WHOLE, vw, vh), this.pictureCanvas);
     if (pic && d.picture(pic, now)) this.dropReads();
     if (d.isHeld || d.isPending) {
       d.pace.pause();
@@ -373,13 +394,13 @@ export class ScanLoop {
     const attempts: Attempt[] = [];
     const epoch = this.epoch;
     const hit = await firstHit(
-      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g))),
+      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g, pic))),
       attempts,
       (late) => {
         // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
         // decided on as the tick's own (a confident read locks; it is one of the last 3). Not once the reads were dropped.
         if (late.kind !== 'code' || !this.running || this.host.hidden() || epoch !== this.epoch) return;
-        this.emit(d.handle({ code: late.read, codes: [] }, this.now()), g);
+        this.decided(d.handle({ code: late.read, codes: [] }, this.now()), pic, g);
       },
     );
     const after = this.host.guide();
@@ -393,7 +414,13 @@ export class ScanLoop {
         : (codes.find((a) => a.hit && a.read.orient === pref) ?? codes.find((a) => a.hit) ?? codes.find((a) => a.read.orient === pref) ?? codes[0]);
     // Evidence was noted as each read finished (a late read still counts, as in the spike).
     // H-1249: when only a name read finished (the code read lost the race to a name hit), the tick has no code read.
-    this.emit(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), g);
+    this.decided(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), pic, g);
+  }
+
+  /** What reads of the frame `pic` shows led to. */
+  private decided(decision: Decision, pic: Picture | null, g: Rect): void {
+    this.decider.readFrom(pic);
+    this.emit(decision, g);
   }
 
   private runOn<T>(slot: Slot, job: (slot: Slot) => Promise<T>): Promise<T> {
@@ -403,8 +430,8 @@ export class ScanLoop {
     });
   }
 
-  private read(job: Job, slot: Slot, g: Rect): Promise<Attempt> {
-    if (job.kind === 'name') return this.readName(slot, g, job.bin);
+  private read(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<Attempt> {
+    if (job.kind === 'name') return this.readName(slot, g, job.bin, pic);
     if (job.kind === 'tight') return this.readTight(slot, g, job.o);
     return this.readBand(slot, g, job.o, job.bin);
   }
@@ -453,7 +480,7 @@ export class ScanLoop {
     return { kind: 'code', read, hit };
   }
 
-  private async readName(slot: Slot, g: Rect, bin: Binarisation): Promise<Attempt> {
+  private async readName(slot: Slot, g: Rect, bin: Binarisation, pic: Picture | null): Promise<Attempt> {
     const video = this.host.video;
     const rect = cropRect(g, SCAN_TUNING.crops.name, video.videoWidth, video.videoHeight);
     preprocess(video, rect, slot.canvas, { angle: 0, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
@@ -461,7 +488,7 @@ export class ScanLoop {
     const name = await slot.ocr.readName(slot.canvas);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text };
-    this.decider.noteName(read, this.now(), frameAt);
+    this.decider.noteName(read, this.now(), frameAt, pic);
     return { kind: 'name', read, hit: !!matches[0] && matches[0].score >= SCAN_TUNING.nameStrong };
   }
 
@@ -525,12 +552,14 @@ export class ScanLoop {
   /**
    * SCAN-027: the name check on the snapshot of the lock's frame. H-1563: when the local threshold's copy finds no name
    * that confirms the lock, the same frame's Otsu copy is read too (the two binarisations of SCAN-020, as the code band
-   * takes them in turn); a confirming read wins, else one that found any name, else the first. Only a lock the check can
-   * question (not a confident exact code, SCAN-021) gets the second read.
+   * takes them in turn); either read confirms. 0.4.0 (RJ Q25): a confident exact code too, since a clearly different name
+   * questions it now. Dropped when scanning is paused meanwhile (SCAN-126, SCAN-131).
    */
   private async checkName(lock: Lock): Promise<void> {
+    const checks = this.checks;
+    const wanted = () => this.running && checks === this.checks;
     const slot = await this.acquire();
-    let read: NameRead | null = null;
+    const reads: NameRead[] = [];
     if (slot) {
       try {
         const readOf = (canvas: HTMLCanvasElement) =>
@@ -538,19 +567,19 @@ export class ScanLoop {
             .readName(canvas)
             .then((r): NameRead => ({ text: r.text, matches: matchNames(r.text, this.names) }))
             .catch(() => null);
-        read = await readOf(this.nameCanvas);
-        if (this.running && lock.rule !== 'exact code' && !(read && this.decider.nameConfirms(lock, read))) {
-          const second = await readOf(this.nameCanvasOtsu);
-          if (second && (this.decider.nameConfirms(lock, second) || !read || (!read.matches.length && second.matches.length))) read = second;
+        for (const canvas of [this.nameCanvas, this.nameCanvasOtsu]) {
+          if (!wanted() || reads.some((r) => this.decider.nameConfirms(lock, r))) break;
+          const read = await readOf(canvas);
+          if (read) reads.push(read);
         }
       } finally {
         slot.busy = false;
       }
     }
-    if (!this.running) return;
-    const request = read === null ? null : this.decider.checkName(lock, read);
+    if (!wanted()) return;
+    const request = this.decider.checkName(lock, reads);
     // The sound first: the picker's own two-note plays when it opens (SCAN-042 (b)).
-    this.host.nameChecked(lock, request !== null);
+    this.host.nameChecked(lock, request !== null, reads);
     if (request) this.host.picker(request);
   }
 
@@ -568,12 +597,9 @@ export class ScanLoop {
 }
 
 /**
- * The first read that hits (a full code snapped, or a strong name), or null once every read has finished without one.
- * A partial code is not a hit: the other read may still get the whole code. Reads still running keep their worker.
- */
-/**
- * The reads of one tick, in parallel: resolves with the first hit (else null once all are done), with every attempt
- * that finished by then in `attempts`. H-1563: a read that finishes after the tick was decided goes to `late` (it used
+ * The reads of one tick, in parallel: resolves with the first that hits (a full code snapped, or a strong name), or null
+ * once every read has finished without one, with every attempt that finished by then in `attempts`. A partial code is not
+ * a hit: the other read may still get the whole code. Reads still running keep their worker. H-1563: a read that finishes after the tick was decided goes to `late` (it used
  * to count only as evidence, so a confident read of the right card that lost the race to a weak "hit" never locked).
  */
 export function firstHit<T extends { readonly hit: boolean }>(promises: readonly Promise<T>[], attempts: T[], late?: (a: T) => void): Promise<T | null> {
