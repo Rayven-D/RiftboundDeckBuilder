@@ -503,7 +503,6 @@ export class ScanScreen {
       if (gen !== this.cameraGen || this.destroyed) return;
       clearTimeout(this.waitTimer);
       this.waitingLong.set(false);
-      this.loop?.resetTracking();
       // H-1265: the capabilities are read once the video plays, and looked for a little longer without holding `ready`.
       this.focusCap.set(hasFocusControl(capsOf(track)));
       if (track) void this.followCaps(gen, track).then(() => this.seekFocus(gen, track));
@@ -813,7 +812,7 @@ export class ScanScreen {
     const now = performance.now();
     if (s === 'same-card') this.sameCardAt = now;
     // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
-    else if (HELD_TEXTS.includes(this.status()) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
+    else if (!this.decider.cardChanged && HELD_TEXTS.includes(this.status()) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
     this.status.set(t);
   }
 

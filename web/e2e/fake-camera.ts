@@ -31,6 +31,8 @@ export interface FakeCard {
   readonly light?: boolean;
   /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
   readonly art?: string;
+  /** H-1600: the card it was laid on, showing 8 % below it: the lower card's printed code peeks out, its name does not. */
+  readonly under?: FakeCard;
 }
 
 export interface FakeCamState {
@@ -133,7 +135,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean } | null };
+    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; under?: object } | null };
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -229,15 +231,21 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.fillStyle = '#3b3b3b';
       ctx.fillRect(0, 0, W, H);
       const g = cam['fixed'] ? { ...heldAt, x: heldAt.x + jolt.x * heldAt.w, y: heldAt.y + jolt.y * heldAt.h } : guide();
+      if (c.under) lay(c.under as typeof c, g, 0.08);
+      lay(c, g, 0);
+    };
+    /** `c` in the box `g`, moved `down` (a share of the card's height) towards its own lower edge. */
+    const lay = (c: NonNullable<typeof cam.card>, g: ReturnType<typeof guide>, down: number) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!c.turn) {
-        ctx.translate(g.x, g.y);
+        ctx.translate(g.x, g.y + g.h * down);
         face(g.w, g.h, c);
         return;
       }
       // A Battlefield (landscape) held portrait: its long edge along the box's height, turned either way.
       ctx.translate(g.x + g.w / 2, g.y + g.h / 2);
       ctx.rotate(c.turn === 'cw' ? Math.PI / 2 : -Math.PI / 2);
-      ctx.translate(-g.h / 2, -g.w / 2);
+      ctx.translate(-g.h / 2, -g.w / 2 + g.w * down);
       face(g.h, g.w, c);
     };
     const drawAll = () => {
@@ -514,7 +522,7 @@ export async function installScanLog(page: Page): Promise<void> {
     const code = (x: Any | null | undefined) =>
       x && {
         raw: x['raw'],
-        how: x['how'],
+        o: x['orient'],
         bin: x['bin'], // SCAN-022 (0.3.1): the read's filter
         conf: x['confidence'],
         p: x['snap']?.printing?.printingId ?? null,

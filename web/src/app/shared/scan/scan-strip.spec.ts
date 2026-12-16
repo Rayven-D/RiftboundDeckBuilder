@@ -198,8 +198,9 @@ describe('SPEC-020 0.4.0 paused and resumed (SCAN-121, SCAN-126, SCAN-127)', () 
       expect(d.readSlots(t, 2, 0)).toBe(0);
     }
     expect(look(d, B, 27_100)).toEqual([null, null, 'another']);
-    expect(d.readSlots(27_300, 2, 0)).toBe(2);
-    expect(lockOf(d.handle(tick(sure('OGN • 247/298')), 27_400))?.printing.code).toBe(KAISA);
+    look(d, B, 27_300); // it stands still (SCAN-155)
+    expect(d.readSlots(27_500, 2, 0)).toBe(2);
+    expect(lockOf(d.handle(tick(sure('OGN • 247/298')), 27_600))?.printing.code).toBe(KAISA);
   });
 
   it('AC 92 / SCAN-121 (d), SCAN-028 after a swap the chosen printing is the held card too: read in either printing, the card in view adds nothing', () => {
@@ -208,11 +209,12 @@ describe('SPEC-020 0.4.0 paused and resumed (SCAN-121, SCAN-126, SCAN-127)', () 
     d.alsoCard(printing(JINX));
     d.resume(2000);
     look(d, B, 2100); // it moved a lot: read again
-    for (const code of ['OGN • 030/298', 'OGN • 030a/298']) {
-      expect(lockOf(d.handle(tick(sure(code)), 2400))).toBeNull();
+    for (const [i, code] of ['OGN • 030/298', 'OGN • 030a/298'].entries()) {
+      const t = 2400 + i * 1000;
+      expect(lockOf(d.handle(tick(sure(code), 'Jinx\nDEMOLITIONIST'), t))).toBeNull(); // by its own name too: SCAN-153
       expect(d.isHeld).toBe(true);
-      look(d, A, 2500);
-      look(d, B, 2800);
+      look(d, A, t + 100);
+      look(d, B, t + 400);
     }
   });
 

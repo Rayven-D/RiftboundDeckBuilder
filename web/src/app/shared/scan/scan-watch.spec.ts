@@ -25,12 +25,21 @@ const B = () => codeRead('OGN • 265/298', 90);
 const PIC_A = cardPicture(1);
 const PIC_B = cardPicture(2);
 
-/** Card A locked at `at` and its picture taken by the first check after it. */
+const JINX = 'Jinx\nDEMOLITIONIST';
+const DAUGHTER = 'Daughter of the Void';
+
+/** Card A locked at `at`, held with the picture its lock was read from. */
 function lockedA(at = 1000): ScanDecider {
   const d = decider();
   expect(lockOf(d.handle(tick(A()), at))?.printing.code).toBe('OGN-247/298');
-  d.picture(PIC_A, at + 60);
+  d.readFrom(PIC_A);
   return d;
+}
+
+/** SCAN-155: after a swap at `from` the new card stands still for 3 looks: the reads may start. */
+function settles(d: ScanDecider, pic: Picture, from: number): void {
+  expect(d.readSlots(from, 2, 0)).toBe(0);
+  checks(d, pic, from + 66);
 }
 
 /** `n` picture checks of `pic`, 66 ms apart from `from`; the events they gave. */
@@ -92,7 +101,7 @@ describe('SPEC-020 0.3.0 the picture check (SCAN-111)', () => {
 });
 
 describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () => {
-  it('AC 67 / SCAN-110 from the lock the reader is idle, through the 3 s pause and after it, while the same picture stays; the status is the countdown, then "Card already scanned." (same-card)', () => {
+  it('AC 67 / SCAN-110 from the lock no read of a new card starts (only the light check, SCAN-150), through the 3 s pause and after it, while the same picture stays; the status is the countdown, then "Card already scanned." (same-card)', () => {
     const d = lockedA(1000);
     expect(d.isHeld).toBe(true);
     expect(d.readSlots(1100, 2, 0)).toBe(0);
@@ -108,10 +117,9 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     expect(d.heldStatus()).toBe('same-card');
   });
 
-  it('SCAN-110 a read still running when the hold begins finishes and counts for nothing', () => {
+  it('SCAN-110, SCAN-151 a read of a frame from before the hold counts for nothing; one sure read of another code after it is not enough either', () => {
     const d = lockedA(1000);
     d.noteCode(B(), 1300, 900);
-    d.noteCode(B(), 1300, 1200);
     d.endPauseIfDue(4000);
     expect(d.handle(tick(B()), 4600)).toEqual({ kind: 'idle', status: 'same-card' });
     expect(d.isHeld).toBe(true);
@@ -129,7 +137,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     expect(d.readSlots(5010, 2, 0)).toBe(2);
   });
 
-  it('SCAN-110 (b) / SCAN-028 (a) the frame soft for 0.8 s ends the hold (the card has left); taken away and shown again it locks again', () => {
+  it('SCAN-110 (b) / SCAN-028 (a) the frame soft for 0.8 s ends the hold (the card has left); taken away and shown again it locks again, by its code and name (SCAN-152)', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4000);
     d.handle({ soft: true }, 5000);
@@ -137,7 +145,7 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
     d.handle({ soft: true }, 5800);
     expect(d.isHeld).toBe(false);
     expect(d.readSlots(5900, 2, 0)).toBe(2);
-    expect(lockOf(d.handle(tick(A()), 6000))?.printing.code).toBe('OGN-247/298');
+    expect(lockOf(d.handle(tick(A(), DAUGHTER), 6000))?.printing.code).toBe('OGN-247/298');
   });
 
   it('AC 71 / SCAN-110, SCAN-028 (a) soft stretches with sharp frames between are not one 0.8 s gap: covered 0.1 s, then 0.6 s, the card stays held', () => {
@@ -154,34 +162,35 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 
   it('SCAN-110 a picker choice that adds a card holds it; Skip does not (SCAN-028\'s same-card rule keeps the skipped card quiet)', () => {
     const d = decider();
-    const named = pickerOf(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000))!;
-    d.chosen(named, named.best, 2000);
+    d.handle(tick(null), 0);
+    const named = pickerOf(d.handle(tick(null, JINX), 6000))!;
+    d.chosen(named, named.best, 7000);
     expect(d.isHeld).toBe(true);
     const e = decider();
-    const named2 = pickerOf(e.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000))!;
-    e.chosen(named2, null, 2000);
+    e.handle(tick(null), 0);
+    const named2 = pickerOf(e.handle(tick(null, JINX), 6000))!;
+    e.chosen(named2, null, 7000);
     expect(e.isHeld).toBe(false);
-    e.endPauseIfDue(5500);
-    expect(e.readSlots(5600, 2, 0)).toBe(2);
+    e.endPauseIfDue(10_500);
+    expect(e.readSlots(10_600, 2, 0)).toBe(2);
   });
 
   describe('AC 120, AC 121 / SCAN-121 (f2), SCAN-111, SCAN-112 (a) (H-1571) a card chosen in a picker that opened by itself is held with the picture the picker was opened for', () => {
     const PIC_C = cardPicture(3);
-    const jinx = 'Jinx\nDEMOLITIONIST';
     /** Each picker, opened for the card of PIC_A at about 1000. */
     const opened: Record<string, () => { d: ScanDecider; request: PickerRequest }> = {
       'a confident lock with another name (RJ Q25)': () => {
         const d = decider();
         const l = lockOf(d.handle(tick(B()), 1000))!;
         d.readFrom(PIC_A);
-        return { d, request: d.checkName(l, nameRead(jinx))! };
+        return { d, request: d.checkName(l, nameRead(JINX))! };
       },
       'the same, the card swapped before the name was read': () => {
         const d = decider();
         const l = lockOf(d.handle(tick(B()), 1000))!;
         d.readFrom(PIC_A);
         expect(checks(d, PIC_C, 1060)).toEqual([null, null, 'another']);
-        return { d, request: d.checkName(l, nameRead(jinx))! };
+        return { d, request: d.checkName(l, nameRead(JINX))! };
       },
       'confirm (2 of 3)': () => {
         const d = decider();
@@ -190,17 +199,19 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
         d.readFrom(PIC_C);
         const l = lockOf(d.handle(tick(unsure('otsu')), 1000))!;
         d.readFrom(PIC_A);
-        return { d, request: d.checkName(l, nameRead(jinx))! };
+        return { d, request: d.checkName(l, nameRead(JINX))! };
       },
       'name only': () => {
         const d = decider();
-        const request = pickerOf(d.handle(tick(null, jinx), 1000))!;
+        d.handle(tick(null), -5000);
+        const request = pickerOf(d.handle(tick(null, JINX), 1000))!;
         d.readFrom(PIC_A);
         return { d, request };
       },
       'name only, decided on a later frame': () => {
         const d = decider();
-        d.noteName(nameRead(jinx), 900, 800, PIC_A);
+        d.handle(tick(null), -5000);
+        d.noteName(nameRead(JINX), 900, 800, PIC_A);
         const request = pickerOf(d.handle(tick(null), 1000))!;
         d.readFrom(PIC_C);
         return { d, request };
@@ -214,10 +225,11 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
         }
         return { d, request: request! };
       },
-      'name only, reached in the countdown': () => {
+      'partial code, reached in the countdown': () => {
         const d = lockedA(-5000);
-        checks(d, PIC_B, -4000);
-        expect(d.handle(tick(null, jinx), -3700)).toEqual({ kind: 'idle', status: 'paused' });
+        checks(d, PIC_B, -4900);
+        for (let t = -4500; t < -2200; t += 200) d.handle(tick(codeRead('SFD 203/2', 90)), t);
+        expect(d.handle(tick(codeRead('SFD 203/2', 90)), -2200)).toEqual({ kind: 'idle', status: 'paused' });
         d.readFrom(PIC_A);
         d.endPauseIfDue(-2000);
         return { d, request: pickerOf(d.takeFired())! };
@@ -232,12 +244,13 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
         d.chosen(request, request.best, 5000);
         expect(checks(d, PIC_C, 5060)).toEqual([null, null, 'another']);
         expect(d.phase).toBe('paused');
-        expect(d.readSlots(5300, 2, 0)).toBe(2);
-        d.handle(tick(codeRead('OGN • 247/298', 90)), 5400);
+        settles(d, PIC_C, 5192);
+        expect(d.readSlots(5400, 2, 0)).toBe(2);
+        d.handle(tick(codeRead('OGN • 147/298', 90)), 5400);
         d.readFrom(PIC_C);
         expect(d.endPauseIfDue(7999)).toBe(false);
         expect(d.endPauseIfDue(8000)).toBe(true);
-        expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
+        expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-147/298');
 
         const same = open();
         same.d.chosen(same.request, same.request.best, 5000);
@@ -262,15 +275,16 @@ describe('SPEC-020 0.3.0 no reads while a locked card is held (SCAN-110)', () =>
 });
 
 describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => {
-  it('AC 68 / SCAN-112 (a), (f) after the pause: another picture for 3 checks starts both workers at once and one sure read locks (no 2-sure-reads wait)', () => {
+  it('AC 68 / SCAN-112 (a), (f) after the pause: another picture for 3 checks starts both workers once it stands still (SCAN-155) and one sure read locks (no 2-sure-reads wait)', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4000);
     expect(checks(d, PIC_B, 6000, 2)).toEqual([null, null]);
     expect(d.isHeld).toBe(true);
     expect(d.picture(PIC_B, 6132)).toBe('another');
     expect(d.isHeld).toBe(false);
-    expect(d.readSlots(6132, 2, 0)).toBe(2);
-    const l = lockOf(d.handle(tick(B()), 6300));
+    settles(d, PIC_B, 6132);
+    expect(d.readSlots(6330, 2, 0)).toBe(2);
+    const l = lockOf(d.handle(tick(B()), 6400));
     expect(l?.printing.code).toBe('OGN-265/298');
     expect(l?.rule).toBe('exact code');
   });
@@ -281,10 +295,11 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     const end = t0 + SCAN_TUNING.pauseMs;
     expect(checks(d, PIC_B, t0 + 1000)).toEqual([null, null, 'another']);
     expect(d.readsCount()).toBe(true);
-    expect(d.readSlots(t0 + 1140, 2, 0)).toBe(2);
+    settles(d, PIC_B, t0 + 1132);
+    expect(d.readSlots(t0 + 1330, 2, 0)).toBe(2);
     expect(d.pauseLeft(t0 + 1140)).toBe(end - (t0 + 1140));
     // B read surely in the pause: no lock now, the countdown goes on.
-    expect(d.handle(tick(B()), t0 + 1300)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.handle(tick(B()), t0 + 1350)).toEqual({ kind: 'idle', status: 'paused' });
     expect(d.isPending).toBe(true);
     expect(d.readSlots(t0 + 1400, 2, 0)).toBe(0);
     expect(d.pauseLeft(t0 + 2000)).toBe(end - (t0 + 2000));
@@ -310,7 +325,7 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(d.readSlots(2300, 2, 0)).toBe(0);
     expect(d.picture(PIC_A, 2500)).toBe('another');
     expect(d.readSlots(2500, 2, 0)).toBe(2);
-    expect(d.handle(tick(A()), 2600)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.handle(tick(A(), DAUGHTER), 2600)).toEqual({ kind: 'idle', status: 'paused' }); // its name too: SCAN-152
     d.endPauseIfDue(4000);
     expect(lockOf(d.takeFired())?.printing.code).toBe('OGN-247/298');
   });
@@ -342,15 +357,15 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(lockOf(d.takeFired())?.rule).toBe('2 of 3');
   });
 
-  it('AC 70 / SCAN-112 (g) a name-only card swapped in during the countdown opens the picker only when it ends', () => {
+  it('AC 70 / SCAN-112 (g), SCAN-155 a name-only card swapped in during the countdown: no picker in it; the app asks after 6 s without a lock', () => {
     const d = lockedA(1000);
     checks(d, PIC_B, 2000);
-    expect(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 2300)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.handle(tick(null, JINX), 2300).kind).toBe('idle');
     expect(d.phase).toBe('paused');
-    expect(d.endPauseIfDue(3999)).toBe(false);
     expect(d.endPauseIfDue(4000)).toBe(true);
-    const p = pickerOf(d.takeFired());
-    expect(p?.mode).toBe('name');
+    expect(d.takeFired()).toBeNull();
+    expect(d.handle(tick(null, JINX), 8100).kind).toBe('idle');
+    expect(pickerOf(d.handle(tick(null, JINX), 8132))?.mode).toBe('name');
     expect(d.phase).toBe('picker');
   });
 
@@ -406,12 +421,15 @@ describe('SPEC-020 0.3.0 a new card starts the reads at once (SCAN-112)', () => 
     expect(d.readSlots(5600, 2, 0)).toBe(0);
   });
 
-  it('SCAN-112 (a) guard (H-1561): after a swap, a read of the held card\'s own code is the card back, never a second copy', () => {
+  it('SCAN-112 (a) guard (H-1561): after a swap, a read of the held card\'s own name is the card back, never a second copy; its code alone may be the old card\'s edge (SCAN-152, SCAN-153)', () => {
     const d = lockedA(1000);
     d.endPauseIfDue(4000);
     checks(d, cardPicture(4), 5000); // the same card half behind a hand: another picture
     expect(d.isHeld).toBe(false);
-    expect(d.handle(tick(A()), 5300)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.handle(tick(A()), 5300)).toEqual({ kind: 'idle', status: 'looking' });
+    expect(d.isHeld).toBe(false);
+    d.noteName(nameRead(DAUGHTER), 5500, 5400, cardPicture(4));
+    expect(d.handle(tick(A()), 5500)).toEqual({ kind: 'idle', status: 'same-card' });
     expect(d.isHeld).toBe(true);
   });
 
@@ -430,7 +448,7 @@ describe('SPEC-020 0.3.0 burst, then rest (SCAN-113)', () => {
     const d = decider();
     let t = 0;
     d.handle(tick(null), 0); // sharp text that never locks: the name timer runs from 0
-    expect(d.nameDue(2000)).toBe(true);
+    expect(d.noLockMs(2000)).toBe(2000);
     for (; t < 9900; t += 66) {
       d.pace.sharp(t);
       expect(d.readSlots(t, 2, 0)).toBe(2);
@@ -448,8 +466,8 @@ describe('SPEC-020 0.3.0 burst, then rest (SCAN-113)', () => {
     expect(checks(d, PIC_A, t + 100)).toEqual([null, null, 'another']);
     expect(d.pace.resting).toBe(false);
     expect(d.readSlots(t + 400, 2, 0)).toBe(2);
-    // The new card is read as a new card: its name is not due at once (the last one's 1.2 s timer is dropped).
-    expect(d.nameDue(t + 400)).toBe(false);
+    // The new card is read as a new card: the last one's time without a lock is dropped.
+    expect(d.noLockMs(t + 400)).toBeLessThan(400);
   });
 
   it('SCAN-113 (c) time with the gate shut, the picker or a hidden page does not count towards the 10 s; a lock starts the count again', () => {
@@ -616,7 +634,8 @@ describe('SPEC-020 0.3.0 the gate\'s pace (SCAN-114) and what stops all reads (S
     expect(d.readSlots(0, 2, 0)).toBe(0);
     expect(d.needsPicture()).toBe(false);
     d.start();
-    pickerOf(d.handle(tick(null, 'Jinx\nDEMOLITIONIST'), 1000));
+    d.handle(tick(null), -5000);
+    pickerOf(d.handle(tick(null, JINX), 1000));
     expect(d.phase).toBe('picker');
     expect(d.readSlots(1100, 2, 0)).toBe(0);
     expect(d.needsPicture()).toBe(false);
@@ -685,7 +704,7 @@ describe('H-1563 the name check reads the other binarisation when the first find
 
 describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () => {
   type Bin = 'adapt' | 'otsu' | 'flip';
-  const read = (text: string, confidence: number, bin: Bin, how: 'band' | 'tight' = 'band'): CodeRead => ({ ...codeRead(text, confidence, 'up', bin), how });
+  const read = (text: string, confidence: number, bin: Bin): CodeRead => codeRead(text, confidence, 'up', bin);
   const sfd205 = (bin: Bin) => read('SFD 205/221', 33, bin);
 
   it('SCAN-022 the filters: adapt is one, otsu and flip are the other', () => {
@@ -754,22 +773,16 @@ describe('SPEC-020 0.3.1 two of three needs two filters (SCAN-022, RJ Q23)', () 
     expect(m?.nameCheck).toBe(true); // SCAN-027 decides whether the picker opens
   });
 
-  it('SCAN-022 H-1564 (the logged AC 61 run): band OGN 265/298 at 45.7, two tight OGN * 200/298 at 55 in one filter with a band misread between: nothing locks', () => {
-    for (const tightBin of ['adapt', 'otsu'] as const) {
+  it('SCAN-022 H-1564 (the logged AC 61 run): band OGN 265/298 at 45.7, two OGN * 200/298 at 55 in one filter with a band misread between: nothing locks', () => {
+    for (const bin of ['adapt', 'otsu'] as const) {
       const d = decider();
-      expect(d.handle(tick(read('OGN 265/298', 45.7, tightBin === 'adapt' ? 'otsu' : 'adapt')), 1876).kind).toBe('idle');
-      expect(d.handle(tick(read('OGN * 200/298', 55, tightBin, 'tight')), 1926).kind).toBe('idle');
-      expect(d.handle(tick(read('DGNI66/208', 0, tightBin === 'adapt' ? 'otsu' : 'adapt')), 1952).kind).toBe('idle');
-      const res = d.handle(tick(read('OGN * 200/298', 55, tightBin, 'tight')), 1961);
+      expect(d.handle(tick(read('OGN 265/298', 45.7, bin === 'adapt' ? 'otsu' : 'adapt')), 1876).kind).toBe('idle');
+      expect(d.handle(tick(read('OGN * 200/298', 55, bin)), 1926).kind).toBe('idle');
+      expect(d.handle(tick(read('DGNI66/208', 0, bin === 'adapt' ? 'otsu' : 'adapt')), 1952).kind).toBe('idle');
+      const res = d.handle(tick(read('OGN * 200/298', 55, bin)), 1961);
       expect(res.kind).toBe('idle');
       expect(d.phase).toBe('scanning');
     }
-  });
-
-  it('SCAN-022 a tight read carries the filter that found the code: a tight read and a band read of the other filter agreeing lock', () => {
-    const d = decider();
-    expect(d.handle(tick(read('OGN 265/298', 45, 'otsu', 'tight')), 1000).kind).toBe('idle');
-    expect(lockOf(d.handle(tick(read('OGN 265/298', 45, 'adapt')), 1100))?.rule).toBe('2 of 3');
   });
 
   it('SCAN-021 unchanged: one confident exact read locks in any filter', () => {

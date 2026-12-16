@@ -50,10 +50,38 @@ export const SCAN_TUNING = {
   /** SCAN-022: the same full code on 2 of the last 3 reads. */
   readsToLock: 2,
   readsWindow: 3,
-  /** SCAN-024: the name read starts after this long on a sharp card without a lock. */
-  nameAfterMs: 1200,
   /** SCAN-025: code and name reads this recent are combined. */
-  evidenceMs: 3000,
+  evidenceMs: 5000,
+  /** SCAN-150 to SCAN-155 (H-1600, *default, proposed*): the light text check of a held card, and the pile. */
+  held: {
+    /** The first check, this long after the lock. */
+    firstMs: 300,
+    /** Then one this often, for `slowAfterMs`; after that one every `slowMs`, as long as the card is held. */
+    everyMs: 1000,
+    slowAfterMs: 10_000,
+    slowMs: 3000,
+    /** A check that did not find the held card is followed by the next at once, this many times in a row; then every `everyMs`. */
+    doubts: 6,
+    /** A picture difference (0 to 100) over this is a stir: checks at once, until `stirMs` after the last one. */
+    stirAbove: 12,
+    stirMs: 2000,
+    /** The last cards whose code counts only with their own name. */
+    pile: 12,
+    /** The last card's own code this many times over `ownMs`, and no name: it is still there. */
+    ownReads: 3,
+    ownMs: 4000,
+    /** While held (the guide box moved), also only after this many checks found nothing else: every direction was read once. */
+    searched: 10,
+    /** After a swap the reads start once the picture differs less than this from the one before, `stillChecks` times in a row. */
+    stillBelow: 8,
+    stillChecks: 2,
+    /** They start this long after the swap at the latest. */
+    settleMs: 1000,
+  },
+  /** SCAN-152, SCAN-155: a name alone, or a lower card's code alone, asks (the picker) only after this long without a lock. */
+  namePickerMs: 6000,
+  /** SCAN-150: a read that takes longer counts as one that found nothing. */
+  readTimeoutMs: 8000,
   /** SCAN-052 (c): a partial code opens the picker after this long. */
   partialPickerMs: 2500,
   /** SCAN-024, SCAN-051: name similarity as evidence / as a strong name / as a picker option. */
@@ -95,8 +123,6 @@ export const SCAN_TUNING = {
   },
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
-  /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */
-  tightMissLimit: 1,
   /**
    * SCAN-032, SCAN-100 tracking: the tracked spot is padded by this many text heights above and below (the spike's 0.4
    * until H-1564). A card that moved further than the padding since the spot was found has its digits cut, and a cut

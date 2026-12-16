@@ -44,7 +44,7 @@ const script = (page: Page, s: Script): Promise<void> =>
     (window as unknown as { __script: unknown }).__script = q;
   }, s);
 
-/** Puts the script between the loop and its reader: `readBand` and `readTight` say which filter the next read has. */
+/** Puts the script between the loop and its reader: `readBand` says which filter the next read has. */
 async function scriptReads(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,7 +58,7 @@ async function scriptReads(page: Page): Promise<void> {
         const q = queues[next.bin];
         const answer = next.o !== 'up' ? null : q.length > 1 ? q.shift()! : q[0];
         await new Promise((r) => setTimeout(r, (window as unknown as { __readMs?: number }).__readMs ?? 40));
-        return { text: answer?.[0] ?? '', confidence: answer?.[1] ?? 0, lines: null };
+        return { text: answer?.[0] ?? '', confidence: answer?.[1] ?? 0, lines: [] };
       };
       slot['ocr'].readName = async () => ({ text: '', confidence: 0 });
     }
@@ -66,11 +66,6 @@ async function scriptReads(page: Page): Promise<void> {
     loop['readBand'] = function (this: unknown, slot: Any, g: unknown, o: string, bin: string) {
       Object.assign(slot['next'], { bin, o });
       return band.call(this, slot, g, o, bin);
-    };
-    const tight = loop['readTight'];
-    loop['readTight'] = function (this: Any, slot: Any, g: unknown, o: string) {
-      Object.assign(slot['next'], { bin: this['tracked'][o].bin, o });
-      return tight.call(this, slot, g, o);
     };
   });
 }
