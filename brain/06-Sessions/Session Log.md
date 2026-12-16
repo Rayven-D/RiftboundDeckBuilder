@@ -14,7 +14,8 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-0
 - RJ after the screenshots (Q33, Q34): the strip is 80 px tall with bigger art; "Scan anyway" is the app's outlined button and "Not right?" its text button, both in the green accent.
 - After validation try 1 (H-1571, H-1573, H-1574; RJ Q35): every picker pauses scanning while it is open; a card swapped in while a picker is open is scanned as the 3 s end (the picture the picker was opened for stays the reference); at 99 copies the limit is announced instead of "Added"; the flaky guide box test waits for the opening animation.
 - Seen on screenshots and fixed: the art's AA chip covered the count badge, and a Battlefield's picture box was taller than the strip.
-- Next: validator; RJ to try it on a phone. The prices branch adds its line under the code (the room is there).
+- Validation try 2: PASS ([[Validation H-1568 H-1569]]), with the shorter check RJ asked for (the scan e2e run is the builder's, 271 of 271; both AC 61 batches are the validator's, 168 of 168). Still missed: a swap under a picker on a phone with the list open and few rows (H-1575).
+- Next: RJ to merge and try it on a phone; H-1575 to H-1577. The prices branch adds its line under the code (the room is there).
 
 ## 2026-12-15: SPEC-020 0.4.0 written (spec-writer, H-1568)
 - Did: [[Camera Card Scan]] 0.4.0 from RJ's phone-scan words (Q24 to Q27): the card strip stays after the first card; "Not right?" replaces the Added chip and reuses the picker sheet, pausing scanning by itself until it closes; "Add another" restarts the strip; a top-left count badge (`app-count-badge`); a pause / play button; the countdown is 3 s; a confident code lock with a clearly different name opens the picker (H-1565 done). New SCAN-116 to SCAN-131, ACs 80 to 113, Open question 35. SCAN-108 and 0.3.2 are left to the prices branch. The brief has §13.

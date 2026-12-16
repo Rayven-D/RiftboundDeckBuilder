@@ -58,3 +58,32 @@ The builder's direction holds (far fewer missed swaps of different art, no false
 - At 320 px the strip's code line shortens the variant ("OGN-030a/298 Al..."); the number stays whole and the AA chip shows it.
 - No changelog entry for this change yet; entry 0.0.5 still says "Tap Add another." Due at release.
 - Nits: H-1573. Not measured on a phone.
+
+## Retry 2
+2026-12-15 · H-1568, H-1569, H-1571, H-1572, H-1573, H-1574 · PASS · commit 28cf5fc8 (code db5f404c) · lint, build, unit (3845), AC 61 x 168, H-1574 x 40, own picker probes (106 + 28), real card images, emulator sign-out, docs · 0 failures, 3 follow-up rows (H-1575 to H-1577)
+
+**Checks run by the validator**
+- **V-008, L-002:** lint 0, build 0, unit 234 files, 3845 tests passed; no `NG0` code.
+- **AC 61** (`AC61_ALL=1`, `--repeat-each=4`, twice): 84 + 84 = 168 of 168.
+- **H-1574, L-020, L-034:** `--repeat-each=20` on the two tests: 40 of 40, the 1 px tolerance unchanged.
+- **`camera-scan-signout.emu.ts`** on the emulators: 2 passed.
+- **Traceability (L-003, L-007):** every SCAN MUST and every AC 80 to 122 is in a test title.
+
+**Reused from the builder:** the camera-scan e2e set (commit db5f404c, `AC61_ALL=1`, 271 passed, 0 failed, flaky or skipped; all six `camera-scan-*.e2e.ts` files). Since then only the spec and the board changed; no uncommitted code.
+
+**Own fake-camera runs, each of the four self-opening pickers (RJ Q35, H-1571)**
+- Open, also in the search step, after a hidden page, under "Not right?" and Change printing: 0 reads, 0 grabs, 0 picture checks; pill "Scanning paused", button "Resume scanning".
+- Card swapped while open: added 3.2 to 3.4 s after the best guess, another option or a search pick (390 and 1440). After Skip, Escape, backdrop, Back and a swipe: added 3.4 to 4.6 s after (no held card, so it reads as a new one; AC 120 sets no time for it).
+- Two swaps under the picker, or the second one in the countdown: only the last card is added. Swapped and back, shaking 1 %, page hidden, camera ended and Try again: the chosen card is not added again in 17 to 18 s.
+- Change printing: no countdown after it, a running one ends, the held card is not added again, a swapped card is added within 0.7 s. A pause made with the button stays through Change printing and "Not right?".
+- No console error or warning besides the blocked network.
+
+**Not a failure, filed as H-1575 (P2):** on a phone with the card list open and few rows, the choice's new row moves the guide box, the reference is dropped and the swapped card is missed (18 of 18 name-only runs at 0 to 3 rows; Q25 only when the choice comes within about 1.5 s of the lock). SCAN-121 (f2) allows this ("the guide moved"), and the list closed and 1440 are right.
+
+**Real card images (L-027; decider and loop changed):** 150 cards, twice: right 133 and 139, variant of the card 6 and 6, picker 11 and 5, wrong card 0 and 0, nothing 0, counted twice 0. Try 1 had 138 and 139, dev 127. Run 1 shared the machine with another probe. The picture-check simulation was not repeated: `scan-watch.ts` and `scan-tuning.ts` are unchanged since d480e87f, so try 1's numbers stand.
+
+**Docs (H-1568, H-1572, 28cf5fc8)**
+- SCAN-111's measure matches `pictureDiff`; SCAN-100's table equals `SCAN_TUNING.picture`. No two MUSTs disagree on the pill, the pause or the countdown. RJ's Q35 is verbatim where quoted; (f1) to (f3) are labelled *default, proposed* and listed in Open question 35. Pins are current; wikilinks resolve.
+- **H-1573:** the heading names SCAN-132; a scan at 99 announces the limit, and AC 94's "list's 99 text" agrees.
+- (f3) has no acceptance criterion; small wording gaps: H-1576. Two edge cases at 99 in the picker, and the missing (f3) test: H-1577.
+- No template or style changed since try 1, so its accessibility and look results stand.
