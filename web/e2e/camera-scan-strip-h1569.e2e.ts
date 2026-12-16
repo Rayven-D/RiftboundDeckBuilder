@@ -237,6 +237,19 @@ const freezable = (page: Page) =>
     };
   });
 const freeze = (page: Page, on: boolean) => page.evaluate((v) => ((window as unknown as { __freeze: boolean }).__freeze = v), on);
+/** The name reads wait from the moment a name check starts (the reads before the lock, names among them, go on). */
+async function holdNameChecks(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __reader: { hold: string } };
+    const loop = w.ng.getComponent(document.querySelector('app-scan-screen'))['loop'] as Any;
+    const check = loop['checkName'] as (...a: unknown[]) => unknown;
+    loop['checkName'] = function (this: unknown, ...a: unknown[]) {
+      w.__reader.hold = 'names';
+      return check.apply(this, a);
+    };
+  });
+}
 /** The reader's answers wait until `releaseReader`. */
 const holdReads = (page: Page) => page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
 const hidePage = (page: Page, hidden: boolean) =>
@@ -1610,17 +1623,7 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
   test('SCAN-131 (b), (c) / SPEC-020 AC 107 (390): "Not right?" or the pause pressed while a name check runs: the check is dropped, no second dialog, the card stays', async ({ page }) => {
     test.setTimeout(150_000);
     await openScan(page, { confidence: 10 });
-    // The name reads wait from the moment a name check starts (the reads before the lock, names among them, go on).
-    await page.evaluate(() => {
-      type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-      const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __reader: { hold: string } };
-      const loop = w.ng.getComponent(document.querySelector('app-scan-screen'))['loop'] as Any;
-      const check = loop['checkName'] as (...a: unknown[]) => unknown;
-      loop['checkName'] = function (this: unknown, ...a: unknown[]) {
-        w.__reader.hold = 'names';
-        return check.apply(this, a);
-      };
-    });
+    await holdNameChecks(page);
     for (const how of ['sheet', 'button'] as const) {
       // Two cards: a second copy counts only with its own name (SCAN-152), which these never show.
       await show(page, { ...(how === 'sheet' ? MIXED : { code: JINX.code, name: VIKTOR.name }), light: true });
@@ -1674,6 +1677,22 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
     expect(await list(page)).toBe('');
     const after = await camState(page);
     expect([after.notes, after.vibrate]).toEqual([cam.notes, cam.vibrate]);
+  });
+
+  test('SCAN-027, SCAN-131 / SPEC-020 AC 108 (390): a name check that ends after the countdown (a slow phone) still opens the picker; Skip takes the card off the list', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { confidence: 75 });
+    await holdNameChecks(page);
+    const t0 = await lock(page, MIXED, `${VIKTOR_ROW} x1`);
+    await expect(sheet(page)).toHaveCount(0);
+    await until(page, t0 + 4000);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(pill(page)).not.toHaveText(/^Next card in/);
+    await releaseReader(page);
+    await expect(sheet(page)).toBeVisible({ timeout: 3000 });
+    await expect(sheet(page)).toHaveAccessibleDescription("The name didn't match (name looks like Jinx, Demolitionist)");
+    await sheet(page).getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(() => list(page)).toBe('');
   });
 
   test('SCAN-027, SCAN-131 (a) / SPEC-020 AC 108, AC 111, AC 113 (390, muted): OGN-030a/298 chosen replaces the guess, with no more buzz and no sound at all; only the light checks (SCAN-150) run while it is held and it is not added again', async ({ page }) => {

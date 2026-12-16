@@ -1320,7 +1320,8 @@ export class ScanDecider {
     if (!lock.nameCheck) return null;
     const all = typeof reads === 'string' ? [{ text: reads, matches: nameIndex ? matchNames(reads, nameIndex) : [] }] : 'text' in reads ? [reads] : reads;
     if (!all.length || all.some((r) => this.nameConfirms(lock, r))) return null;
-    if (this.phase !== 'paused' || this.lastLockAt !== lock.at) return null;
+    // A slow phone's two reads end after the countdown: the question still comes, unless a newer card was added (SCAN-131).
+    if ((this.phase !== 'paused' && this.phase !== 'scanning') || this.lastLockAt !== lock.at) return null;
     const p = lock.printing;
     const sure = lock.rule === 'exact code';
     const strong = (r: NameRead) => Math.max(0, ...r.matches.filter((m) => m.card.name !== p.name).map((m) => m.score));

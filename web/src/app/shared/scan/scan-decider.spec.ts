@@ -230,12 +230,12 @@ describe('SPEC-020 names (SCAN-024 to SCAN-027)', () => {
     expect(d.phase).toBe('paused');
   });
 
-  it('SCAN-027 a name check for a lock no longer on screen (its pause ended) asks nothing', () => {
+  it('SCAN-027 / SCAN-052 (a) a name check that ends after the countdown still asks', () => {
     const d = decider();
     d.handle(tick(farRead()), 0);
     const l = lockOf(d.handle(tick(farRead(75, 'otsu')), 100))!;
     d.endPauseIfDue(100 + SCAN_TUNING.pauseMs);
-    expect(d.checkName(l, nameRead('Herald of the Arcane'))).toBeNull();
+    expect(d.checkName(l, nameRead('Herald of the Arcane'))?.reason).toBe(PICKER_REASONS.confirmOther('Viktor, Herald of the Arcane'));
   });
 });
 

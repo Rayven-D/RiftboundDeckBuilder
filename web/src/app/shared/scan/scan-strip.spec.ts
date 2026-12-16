@@ -373,6 +373,29 @@ describe('SPEC-020 0.4.0 a confident lock and a clearly different name (SCAN-027
     expect(d.phase).toBe('picker');
   });
 
+  it('AC 108, AC 24 / SCAN-027, SCAN-131 a name check that ends after the countdown (a slow phone) still asks, for a confident lock and for 2 of 3; not once a newer card was added', () => {
+    const other = [nameRead('Jinx\nDEMOLITIONIST')];
+    const a = viktor();
+    expect(a.d.endPauseIfDue(1000 + SCAN_TUNING.pauseMs)).toBe(true);
+    expect(a.d.phase).toBe('scanning');
+    expect(a.d.checkName(a.lock, other)?.mode).toBe('confirm');
+    expect(a.d.phase).toBe('picker');
+
+    const b = decider();
+    b.handle(tick(codeRead('OGN • 265/298', 45)), 0);
+    const two = lockOf(b.handle(tick(codeRead('OGN • 265/298', 45, 'up', 'otsu')), 100))!;
+    expect(two.rule).toBe('2 of 3');
+    b.endPauseIfDue(100 + SCAN_TUNING.pauseMs);
+    expect(b.checkName(two, other)?.mode).toBe('confirm');
+
+    const c = viktor();
+    c.d.endPauseIfDue(1000 + SCAN_TUNING.pauseMs);
+    c.d.scanAnyway(4100);
+    expect(lockOf(c.d.handle(tick(codeRead('OGN • 247/298', 90)), 4200))?.printing.code).toBe('OGN-247/298');
+    expect(c.d.checkName(c.lock, other)).toBeNull();
+    expect(c.d.phase).toBe('paused');
+  });
+
   it('AC 108 / SCAN-053 (a) Skip takes the guess off the list; OGN-030a/298 chosen replaces it', () => {
     const { d, lock } = viktor();
     const p = d.checkName(lock, [nameRead('Jinx\nDEMOLITIONIST')])!;
