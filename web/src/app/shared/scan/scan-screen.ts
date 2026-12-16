@@ -159,7 +159,6 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
   host: {
     '[class.desktop]': 'desktop()',
     '[class.expanded]': 'expanded() && !desktop()',
-    '[class.priced]': 'priceRoom()',
     '(pointerdown)': 'primeAudio()',
     '(document:visibilitychange)': 'onVisibility()',
     '(window:pagehide)': 'onPageHide()',
@@ -336,7 +335,8 @@ export class ScanScreen {
   private readonly sheet: CardSheet;
   private readonly prices = inject(PriceData);
   /**
-   * SCAN-108 (H-1513): room for the price chips and the attribution. Settled when the scanner becomes ready (prices
+   * SCAN-108 (h) (H-1513, H-1588): the list's room for the price chips and the attribution (the strip needs none: its
+   * height never changes). Settled when the scanner becomes ready (prices
    * shown, or their first read still running) and then kept: a read that starts, ends or fails while cards are scanned
    * would move the guide box, and a moved box drops the read of a card swapped in (SCAN-028, SCAN-112; H-1541).
    */

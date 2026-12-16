@@ -107,10 +107,8 @@
             <span class="strip-text">
               <span class="strip-name">{{ s.p.name }}</span>
               <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
-              <!-- SCAN-108 (a), (f) (H-1513, Brief H-1511 §4): the scanned printing's link chip on its own line. -->
-              @if (priceRoom()) {
-                <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
-              }
+              <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line; no room to decide here. -->
+              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
             </span>
             <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
             <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>

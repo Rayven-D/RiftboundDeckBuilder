@@ -251,9 +251,10 @@
   }
 }
 
-// SCAN-108 (H-1513, Brief H-1511 §4): the row's chip is a second line under its text (art 40 + gap 8), the card view's
-// chip a third line in its text column. Both keep their line while it is empty (H-1541: the guide box must not move);
-// the parent class outranks the chip host's own margins. The card view is dark in both themes, so its chip takes the on-video colours.
+// SCAN-108 (H-1513, H-1588, Brief H-1511 §4): the row's chip is a second line under its text (art 40 + gap 8) and keeps
+// that line while it is empty (H-1541: the guide box must not move); the strip's chip is the third line of its text
+// column, inside the strip's one height, with no empty line. The parent class outranks the chip host's own margins. The
+// strip is dark in both themes, so its chip takes the on-video colours.
 .row {
   flex-wrap: wrap;
 }
@@ -275,13 +276,15 @@
   --color-chip-bg: rgb(255 255 255 / 12%);
   --color-focus: var(--scan-locked);
 
-  display: flex;
-  min-height: 24px;
-  margin: var(--space-1) 0 0;
-}
-// The card view's slot grows with the chip's line (at most 32 px), only with room for prices (priceRoom).
-:host(.priced) {
-  --slot-h: 96px;
+  // SCAN-108 (f): 44 px to touch, reaching up over the name and code lines, inside the strip.
+  --price-chip-hit: -17px -5px -5px;
+
+  &.price-host {
+    margin: var(--space-1) 0 0;
+  }
+  @media (max-width: 22.5rem) {
+    --price-chip-icon: none;
+  }
 }
 .scan-attribution {
   padding: var(--space-2) var(--space-4);

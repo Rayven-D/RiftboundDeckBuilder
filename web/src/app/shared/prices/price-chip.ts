@@ -82,10 +82,13 @@ import { productUrl } from './prices';
     }
     .lead,
     .trail {
+      /* A host may hide both (the scan strip on a narrow phone, SCAN-108 (f)). */
+      display: var(--price-chip-icon, inline-flex);
       font-size: 14px;
       color: var(--color-text-muted);
     }
     .chip--action {
+      pointer-events: auto; /* also in a host that takes no taps itself (the scan strip, SCAN-118 (c)) */
       cursor: pointer;
       transition:
         border-color var(--dur-fast) var(--ease-out),
@@ -109,7 +112,7 @@ import { productUrl } from './prices';
       .chip--action::before {
         content: '';
         position: absolute;
-        inset: -11px -5px;
+        inset: var(--price-chip-hit, -11px -5px);
       }
     }
     .chip--skeleton {

@@ -223,7 +223,7 @@ for (const [label, size] of [
   ['1440', { width: 1440, height: 900 }],
   ['390', { width: 390, height: 844 }],
 ] as const) {
-  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 80 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
+  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await blockFirebase(context);
     await installFakeCamera(page, {});
@@ -256,7 +256,7 @@ for (const [label, size] of [
     expect(del.x + del.width).toBeLessThanOrEqual(Math.min(size.width, r.x + r.width + 1));
     expect(name.width).toBeGreaterThan(100); // the chip sits under the text, so the name keeps its room
     await expect(screen.locator('app-price-attribution')).toContainText(ATTRIBUTION);
-    // SPEC-020 AC 80: a card with no match in the document: the plain chip in both places, and no list total.
+    // SPEC-020 AC 140: a card with no match in the document: the plain chip in both places, and no list total.
     // On a phone with the list closed again: the full-size guide box, its move over (SCAN-028).
     if (label === '390') await toggle.click();
     await page.waitForTimeout(2000);
@@ -418,7 +418,7 @@ for (const width of [1440, 1024]) {
   });
 }
 
-test('SPEC-020 AC 80 / SCAN-108 (390): with the price switch off the scan shows no chip and no attribution, and a card is still added', async ({ page, context }) => {
+test('SPEC-020 AC 140 / SCAN-108 (390): with the price switch off the scan shows no chip and no attribution, and a card is still added', async ({ page, context }) => {
   test.setTimeout(120_000);
   await blockFirebase(context);
   await installFakeCamera(page, {});
