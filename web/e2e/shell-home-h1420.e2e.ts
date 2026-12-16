@@ -108,7 +108,7 @@ test('H-1420 Home finding 5 / 6: /privacy dates read like What\'s new; following
   await page.locator('footer a.legal-short').click();
   await expect(page).toHaveURL(/\/privacy#who-we-are$/);
   await expect(page.locator('#who-we-are')).toBeFocused();
-  await expect(page.locator('p.dates')).toHaveText(['Effective November 25, 2026', 'Last updated December 13, 2026']);
+  await expect(page.locator('p.dates')).toHaveText(['Effective November 25, 2026', 'Last updated December 15, 2026']);
 });
 
 test('H-1420 Shell finding 3 / 5 / 6 (S4): sign-in panel line; invalid email error on the email link way; dialog content clears the action bar', async ({ page }) => {
