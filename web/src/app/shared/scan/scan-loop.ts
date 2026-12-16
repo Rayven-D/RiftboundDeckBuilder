@@ -273,8 +273,8 @@ export class ScanLoop {
   }
 
   /**
-   * SCAN-028 (H-1272): the guide box changed size or place in the picture, whatever moved it (the tray, a row, a line,
-   * the window): reads made before do not count, and for a moment nothing counts as the card leaving.
+   * SCAN-028 (H-1272): the guide box changed size or place in the picture, whatever moved it (the window, a
+   * turned phone; never the card list, SCAN-157): reads made before do not count, and for a moment nothing counts as the card leaving.
    */
   private watchGuide(g: Rect): void {
     const was = this.guide;

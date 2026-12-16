@@ -27,22 +27,27 @@ const knownJobs = (o: Orientation, first: Binarisation): Job[] => [
   { kind: 'name', o, bin: 'otsu' },
 ];
 
-/** Nothing read yet: every direction's code in the better filter first, then the names and the other filter. */
+/**
+ * Nothing read yet: every direction's code in the better filter first, then the names and the other filter. The likely
+ * direction's code is every third read: in the rest (one a second) a card that gets readable must not wait long for it.
+ */
 function unknownJobs(pref: Orientation): Job[] {
   const [a, b, c] = [pref, ...ORIENTATION_ORDER.filter((o) => o !== pref)];
   return [
     { kind: 'band', o: a, bin: 'adapt' },
     { kind: 'band', o: b, bin: 'adapt' },
     { kind: 'band', o: c, bin: 'adapt' },
-    { kind: 'name', o: a, bin: 'adapt' },
     { kind: 'band', o: a, bin: 'otsu' },
+    { kind: 'name', o: a, bin: 'adapt' },
     { kind: 'name', o: b, bin: 'adapt' },
+    { kind: 'band', o: a, bin: 'adapt' },
     { kind: 'name', o: c, bin: 'adapt' },
     { kind: 'band', o: b, bin: 'otsu' },
-    { kind: 'band', o: c, bin: 'otsu' },
     { kind: 'band', o: a, bin: 'flip' },
+    { kind: 'band', o: c, bin: 'otsu' },
     // Some names only the other filter reads.
     { kind: 'name', o: a, bin: 'otsu' },
+    { kind: 'band', o: a, bin: 'adapt' },
     { kind: 'name', o: b, bin: 'otsu' },
     { kind: 'name', o: c, bin: 'otsu' },
   ];

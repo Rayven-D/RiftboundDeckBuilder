@@ -429,8 +429,11 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
     await page.waitForTimeout(500);
     expect((await said(page, 'entrance', t))).toEqual([]);
     await expect(strip(page).locator('.drain')).toHaveCount(0);
+    // SCAN-157: with a strip, the kept list's line and Start over are in the open list.
+    await toggleList(page, true);
     await screen(page).locator('.start-over').click();
     await expect(strip(page)).toHaveCount(0);
+    await toggleList(page, false);
     await expect(screen(page).locator('.hint')).toBeVisible();
   });
 

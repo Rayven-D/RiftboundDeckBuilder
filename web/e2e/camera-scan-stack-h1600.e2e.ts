@@ -35,10 +35,10 @@ const list = (page: Page): Promise<string[]> =>
     return lines.map((l) => `${l.p} x${l.n}`).sort();
   }, KEPT_KEY);
 
-async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; kept?: { p: string; n: number }[] } = {}): Promise<void> {
+async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; /** The card follows the guide box: the player frames it again. */ follow?: boolean; kept?: { p: string; n: number }[] } = {}): Promise<void> {
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: 90 });
-  await installFakeCamera(page, { fixed: true, shake: o.shake ?? 0 });
+  await installFakeCamera(page, { fixed: !o.follow, shake: o.shake ?? 0 });
   // What the pill says, on the page clock.
   await page.addInitScript(() => {
     const pills: { t: number; v: string }[] = [];
@@ -279,11 +279,28 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
     });
 
   for (const at of [400, 1900])
-    test(`AC 153 / SCAN-153, H-1552 (390, the list open): a card laid on ${at / 1000} s after the first one was added, its new row having moved the guide box, is added`, async ({ page }) => {
+    test(`AC 153 / SCAN-153, H-1552 (390, the list open): a card laid on ${at / 1000} s after the first one was added, its new row in the list, is added`, async ({ page }) => {
       test.setTimeout(90_000);
       await openScan(page, { open: true });
       await lay(page, KAISA, null);
       const t0 = await added(page, lineOf(KAISA));
+      await until(page, t0 + at);
+      await lay(page, VIKTOR, KAISA);
+      expect((await added(page, lineOf(VIKTOR))) - t0).toBeLessThan(6000);
+      await page.waitForTimeout(6000);
+      expect(await list(page)).toEqual([lineOf(KAISA), lineOf(VIKTOR)].sort());
+    });
+
+  for (const at of [400, 1900])
+    test(`AC 153 / SCAN-153, H-1552 (390): the window gets lower as the first card is added, which moves the guide box; a card laid on ${at / 1000} s after it is added`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { follow: true });
+      const height = () => screen(page).locator('.guide').evaluate((e) => e.getBoundingClientRect().height);
+      const before = await height();
+      await lay(page, KAISA, null);
+      const t0 = await added(page, lineOf(KAISA));
+      await page.setViewportSize({ width: 390, height: 700 });
+      expect(before - (await height())).toBeGreaterThan(20);
       await until(page, t0 + at);
       await lay(page, VIKTOR, KAISA);
       expect((await added(page, lineOf(VIKTOR))) - t0).toBeLessThan(6000);

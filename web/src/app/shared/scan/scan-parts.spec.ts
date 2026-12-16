@@ -217,11 +217,14 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
   });
 
   it('AC 155 / SCAN-031, SCAN-020, SCAN-022 one round reads the code and the name of every direction in both filters, the upright code in the third too', () => {
-    const round = take(13);
+    const round = take(15);
     for (const o of ['up', 'cw', 'ccw']) for (const job of [`name ${o} adapt`, `name ${o} otsu`, `band ${o} adapt`, `band ${o} otsu`]) expect(round).toContain(job);
     expect(round).toContain('band up flip');
     expect(new Set(round).size).toBe(13);
-    expect(take(26).slice(13)).toEqual(round);
+    expect(take(30).slice(15)).toEqual(round);
+    // AC 77: the likely direction's code is every third read (one a second in the rest), over the end of the round too.
+    const codes = take(30).flatMap((j, i) => (j.startsWith('band up') ? [i] : []));
+    expect(codes).toEqual([0, 3, 6, 9, 12, 15, 18, 21, 24, 27]);
   });
 
   it('AC 155 / SCAN-155 a direction that gave a code or name is read next: name, the other filter; then the others get their turn too (it may be a misread)', () => {
@@ -246,7 +249,8 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     const p = new JobPlanner();
     expect([0, 0, 0].map((d) => key(p.check('up', null, d)))).toEqual(['name up adapt', 'band up adapt', 'name up adapt']);
     const looked = Array.from({ length: 10 }, (_, i) => key(p.check('up', null, i + 1)));
-    expect(new Set(looked)).toEqual(new Set(take(10)));
+    expect(looked).toHaveLength(new Set(looked).size); // no read twice
+    expect(new Set(looked)).toEqual(new Set([...new Set(take(15))].slice(0, 10)));
   });
 
   it('AC 150 / SCAN-150 a held card whose code only the other filter reads is checked with that filter from then on', () => {
