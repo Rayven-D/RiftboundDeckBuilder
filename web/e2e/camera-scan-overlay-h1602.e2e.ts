@@ -91,7 +91,7 @@ const lock = async (page: Page, rows: number) => {
 test.describe('SPEC-020 SCAN-157 the card list is an overlay (H-1602)', () => {
   for (const { size, guide, video } of SIZES)
     for (const rows of [0, 1, 3, 12])
-      test(`AC 159 / SCAN-157 (${size.width} x ${size.height}, ${rows} rows): the box and the video never move or change size: list closed, open, the kept banner, Start over, a card added`, async ({ page }) => {
+      test(`AC 159 / SCAN-157 (${size.width} x ${size.height}, ${rows} rows): the box and the video never move or change size: list closed, open, the kept banner, a card added, a row removed, Undo, Start over`, async ({ page }) => {
         test.setTimeout(90_000);
         await openScan(page, size, rows);
         await page.waitForTimeout(400);
@@ -104,6 +104,17 @@ test.describe('SPEC-020 SCAN-157 the card list is an overlay (H-1602)', () => {
         await expect(screen(page).locator('.row').first()).toContainText('OGN-265/298');
         expect(row[1]).toBeGreaterThanOrEqual(wrap[1]);
         expect(row[1] + row[3]).toBeLessThanOrEqual(wrap[1] + wrap[3] + 0.5);
+        // A row removed and put back by Undo, with the list open and closed.
+        for (const open of [true, false]) {
+          await setList(page, true);
+          await screen(page).locator('.row').first().locator('.remove').click();
+          await expect(screen(page).locator('.row')).toHaveCount(rows);
+          await setList(page, open);
+          await page.getByRole('button', { name: 'Undo' }).click();
+          await setList(page, true);
+          await expect(screen(page).locator('.row')).toHaveCount(rows + 1);
+          await page.waitForTimeout(300);
+        }
         await setList(page, false);
         if (rows) {
           await setList(page, true);
