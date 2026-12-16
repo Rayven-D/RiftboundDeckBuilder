@@ -5,8 +5,8 @@
  * one to reach the acceptance checks and records it in the board report (SCAN-100).
  */
 export const SCAN_TUNING = {
-  /** SCAN-030: the wait after a lock or a picker choice (RJ: "waits like 3/4 seconds", read as 3.5 s). */
-  pauseMs: 3500,
+  /** SCAN-030: the wait after a lock, or a picker choice (RJ Q27, 2026-12-15: "reduce the 3.5s countdown to just 3 seconds"). */
+  pauseMs: 3000,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */
@@ -24,8 +24,7 @@ export const SCAN_TUNING = {
   releaseWaitMs: 300,
   /** SCAN-107: how long the status line says that a picked camera did not open. */
   noteMs: 6000,
-  /** SCAN-028 "Add another": how long "Added, now ×n" shows, and how long the message stays once the card has left. */
-  addedAgainMs: 1000,
+  /** SCAN-028: how long "Card already scanned." and its button stay once the card has left. */
   sameCardStayMs: 2000,
   /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
   capsWaitMs: 2000,
@@ -108,12 +107,15 @@ export const SCAN_TUNING = {
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
   /**
-   * SCAN-111 (0.3.0, *default, proposed*): the picture check on the gate's 64 px code-band picture. `otherAbove` /
-   * `backBelow`: the mean absolute grey difference (of 255) from the reference, at the best of the shifts up to
-   * `shiftPx` either way (H-1561: a plain difference cannot tell a card that shakes 1 % of the box from another one);
-   * `checks`: in a row.
+   * SCAN-111, SCAN-132 (g) (H-1569, *default, proposed*): the picture check, on a `w` x `h` px copy of the whole guide box.
+   * `otherAbove` / `backBelow`: the difference from the reference (`pictureDiff`, 0 to 100) with the light over `lightPx`
+   * px and the contrast over `contrastPx` px evened out, at the best of the shifts up to `shiftPx` either way; `checks`: in
+   * a row. Measured on drawn camera frames of 290 real card images: one card still, shaking (1 %) or turned (2 %, 2
+   * degrees), in changing light, shadow or glare: at most 23.0 in 1160 runs; 2774 swaps: 26 at 25 or under, 24 of them two
+   * printings with one art ("Scan anyway" is for those). The first 0.4.0 build took the code band's mean grey difference
+   * over 12: it missed 209 of the swaps and saw another card in 715 of the runs, mostly a change of light.
    */
-  picture: { otherAbove: 12, backBelow: 6, checks: 3, shiftPx: 3 },
+  picture: { w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 },
   /**
    * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
    * one at a time, a new one at most every `restGapMs`.
