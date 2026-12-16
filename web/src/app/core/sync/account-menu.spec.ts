@@ -715,6 +715,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     await vi.waitFor(() => expect(tries()).toBe(3));
     await vi.waitFor(() => expect(sync.status()).toMatchObject({ kind: 'synced', pendingCount: 0 }));
     dialogButton('Cancel')?.click();
+    await sync.signOut(); // ends this service's timers: the next tests share this browser storage
     localStorage.clear();
   });
 

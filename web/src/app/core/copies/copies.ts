@@ -274,6 +274,7 @@ class Ledger {
   marksAt(place: PlaceRef, k: CardKey, ck: CopyKey): MarkCounts {
     if (place.kind === 'folder') return { ...(this.folderMarks.get(place.folderId)?.get(k)?.get(ck) ?? {}) };
     if (place.kind === 'deck') return { ...(this.deckMarks.get(place.deckId)?.get(k)?.get(ck) ?? {}) };
+    if (!this.collection.cards[k]?.marks?.[ck]) return {}; // nothing left over of none: no walk over every place (COPY-107)
     const raw: MarkCounts = {};
     for (const x of MARK_KINDS) {
       const n = this.inboxMarkRaw(k, ck, x);
