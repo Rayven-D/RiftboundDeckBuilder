@@ -52,6 +52,11 @@ export const SCAN_TUNING = {
   readsWindow: 3,
   /** SCAN-025: code and name reads this recent are combined. */
   evidenceMs: 5000,
+  /**
+   * SCAN-025 (H-1604, *default, proposed*): a card known by code and name that also has an `a` or `*` print: how long its
+   * printing may stay open (`ScanDecider.settle`). Replayed on 384 recorded placements, 2 to 4 s differ by at most 2 cards.
+   */
+  printWaitMs: 3000,
   /** SCAN-150 to SCAN-155 (H-1600, *default, proposed*): the light text check of a held card, and the pile. */
   held: {
     /** The first check, this long after the lock. */

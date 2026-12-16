@@ -869,6 +869,8 @@ export class ScanScreen {
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
     this.toStrip(p);
+    // SCAN-157 (e): the closed list's kept line makes room for the strip; it would stay over "Not right?" while focused.
+    if (!this.expanded() && this.host.querySelector('.kept')?.contains(document.activeElement)) this.host.querySelector<HTMLElement>('.toggle')?.focus();
     this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
     this.note.set('');

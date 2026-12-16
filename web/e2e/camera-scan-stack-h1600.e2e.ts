@@ -16,6 +16,7 @@ const KAISA: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'
 const VIKTOR: FakeCard = { code: 'OGN • 265/298', name: ['Herald of the Arcane'] };
 const JINX: FakeCard = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
 const MISTRESS: FakeCard = { code: 'SFD • 203/221', name: ['Battle Mistress'] };
+const YI: FakeCard = { code: 'UNL • 113a/219', name: ['Master Yi', 'TEMPERED'] };
 const ALTAR: FakeCard = { code: 'OGN • 275/298', name: ['Altar to Unity'], turn: 'cw' };
 const GROVE: FakeCard = { code: 'OGN • 280/298', name: ['Grove of the God-Willow'], turn: 'ccw' };
 const TOMB: FakeCard = { code: 'OGN • 281/298', name: ['Hallowed Tomb'], turn: 'cw' };
@@ -35,9 +36,9 @@ const list = (page: Page): Promise<string[]> =>
     return lines.map((l) => `${l.p} x${l.n}`).sort();
   }, KEPT_KEY);
 
-async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; /** The card follows the guide box: the player frames it again. */ follow?: boolean; kept?: { p: string; n: number }[] } = {}): Promise<void> {
+async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; /** The card follows the guide box: the player frames it again. */ follow?: boolean; kept?: { p: string; n: number }[]; confidence?: number } = {}): Promise<void> {
   await blockFirebase(page.context());
-  await installHeldReader(page, { hold: 'none', confidence: 90 });
+  await installHeldReader(page, { hold: 'none', confidence: o.confidence ?? 90 });
   await installFakeCamera(page, { fixed: !o.follow, shake: o.shake ?? 0 });
   // What the pill says, on the page clock.
   await page.addInitScript(() => {
@@ -231,6 +232,23 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
       expect(await noticed(page, laid, t0)).toBeLessThan(600);
     }
     expect(await list(page)).toEqual([lineOf(KAISA), lineOf(ALTAR), lineOf(GROVE)].sort());
+  });
+
+  test('AC 157 / SCAN-025 (H-1604, 390): an alt art whose small `a` reads as a digit (UNL 1132/219), unsure: UNL-113a/219 is added, not the plain card; the plain card laid on it is added as itself', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { confidence: 20 });
+    await lay(page, { ...YI, code: 'UNL • 1132/219' }, null);
+    await added(page, 'UNL-113a/219 x1');
+    await until(page, (await lastLock(page)) + 4000);
+    expect(await list(page)).toEqual(['UNL-113a/219 x1']);
+    await noQuestion(page);
+    await lay(page, KAISA, YI);
+    await added(page, lineOf(KAISA));
+    await lay(page, { ...YI, code: 'UNL • 113/219' }, KAISA);
+    await added(page, 'UNL-113/219 x1');
+    await page.waitForTimeout(2000);
+    expect(await list(page)).toEqual(['UNL-113a/219 x1', 'UNL-113/219 x1', lineOf(KAISA)].sort());
+    await noQuestion(page);
   });
 
   test('AC 152 / SCAN-152 A, B, A: the first card laid on again is a second copy, by itself', async ({ page }) => {

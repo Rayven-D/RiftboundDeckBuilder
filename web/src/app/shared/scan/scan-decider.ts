@@ -24,7 +24,7 @@
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
-import { nameScore, snapCode, type CodeIndex, type NameMatch, type NameIndex, matchNames, type Snap } from './snap';
+import { hasAddedCharacter, matchNames, nameScore, plainCode, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
 import type { Seen } from './scan-jobs';
 import { PictureStreak, ReadPace, detailOf, pictureDiff, type Picture } from './scan-watch';
 
@@ -221,6 +221,17 @@ interface NameEvidence {
 }
 type Evidence = CodeEvidence | NameEvidence;
 
+/** SCAN-025: a code read and a name read of one card. */
+interface Agreement {
+  readonly p: ScanPrinting;
+  readonly d: number;
+  readonly read: CodeRead;
+  /** H-1604: its printing is settled too: it may lock. */
+  readonly settled: boolean;
+  /** Not settled for `printWaitMs`: the app asks. */
+  readonly ask?: boolean;
+}
+
 /** SCAN-028: reads in a row that did not find the last card, the first one at `since`. */
 interface Streak {
   readonly since: number;
@@ -268,6 +279,8 @@ export class ScanDecider {
    * evidence from frames before then no longer count: it locks again only from reads made after it was shown again.
    */
   private leftAt = -Infinity;
+  /** H-1604: the card that code and name agree on while its printing is open (its plain code), and since when. */
+  private known: { readonly plain: string; readonly since: number } | null = null;
   /** When the current stretch of sharp frames without a lock began (null = none). */
   private noLockSince: number | null = null;
   private softSince: number | null = null;
@@ -282,7 +295,7 @@ export class ScanDecider {
   private lastLockAt = 0;
   /** SCAN-031: the orientation that last locked is tried first. */
   lastOrient: Orientation = 'up';
-  /** SCAN-110: a locked card is held: no text read starts until the picture check or a soft gap ends it. */
+  /** SCAN-110: a locked card is held: only its light text check runs (SCAN-150), until another card is seen or the card leaves. */
   private held = false;
   /** SCAN-111: the held card's picture: of the frame its lock was read from (`readFrom`); null: the next check takes it. */
   private ref: Picture | null = null;
@@ -346,7 +359,7 @@ export class ScanDecider {
     this.pace = new ReadPace(t);
   }
 
-  /** SCAN-110: a locked card is held (no text reads). */
+  /** SCAN-110: a locked card is held: no reads but its checks (SCAN-150). */
   get isHeld(): boolean {
     return this.held;
   }
@@ -876,21 +889,25 @@ export class ScanDecider {
     if (this.phase === 'paused' && !this.pauseReads) return { kind: 'idle', status: 'paused' };
 
     const agree = this.agreement(now);
-    if (agree) return this.lock({ printing: agree.p, rule: 'code + name', orient: agree.read.orient, snapTop: agree.read.snap.top, nameCheck: false }, now);
+    if (agree?.settled) return this.lock({ printing: agree.p, rule: 'code + name', orient: agree.read.orient, snapTop: agree.read.snap.top, nameCheck: false }, now);
     if (c && read && p) {
-      if (this.lastInView() && this.lastAdded.has(c)) {
+      // H-1604: the number may be read without its `a` or `*`, though another read of the last 5 s showed it.
+      const print = this.addedPrint(p, now)?.p ?? p;
+      if (this.lastInView() && this.lastAdded.has(print.printingId)) {
         this.recent = [];
         // SCAN-110 (H-1561, *default, proposed*): the reads ran with the last card in view (after a camera restart):
         // reading it is enough to hold it again.
         this.holdCard();
         return { kind: 'idle', status: this.heldStatus() };
       }
-      if (this.inPile(p)) return this.pileCode(read, p, now);
+      if (this.inPile(print)) return this.pileCode(read, print, now);
       this.pushRecent(read);
       const rule = this.lockRule(read, c, now);
-      if (rule) return this.lock({ printing: p, rule, orient: read.orient, snapTop: read.snap.top, nameCheck: true }, now);
+      if (rule) return this.lock({ printing: print, rule, orient: read.orient, snapTop: read.snap.top, nameCheck: true }, now);
       return { kind: 'idle', status: 'reading' };
     }
+    // SCAN-025 (H-1604): the card is known, its printing is not yet: another read of its code.
+    if (agree) return agree.ask ? this.picker(this.partialPicker(agree.read, now, agree.p)) : { kind: 'idle', status: 'reading' };
     const named = this.strongName(now);
     if (named) {
       const card = named.names[0].card;
@@ -924,6 +941,7 @@ export class ScanDecider {
     const agree = this.agreement(now);
     if (agree) {
       this.release(now);
+      if (!agree.settled) return { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'reading' };
       return this.lock({ printing: agree.p, rule: 'code + name', orient: agree.read.orient, snapTop: agree.read.snap.top, nameCheck: false }, now);
     }
     const read = tick.code ?? null;
@@ -1106,7 +1124,9 @@ export class ScanDecider {
     if (this.sure(read)) return 'exact code';
     // SCAN-022 (0.3.1, RJ Q23): the agreeing full reads among the last 3 must include both filters; two of one filter
     // never lock, from one frame or from several.
-    const agreeing = this.recent.filter((x) => x.read?.snap.printing?.printingId === printingId && !x.read.snap.partial);
+    // H-1604: a card and its `a` or `*` print share their number; `addedPrint` says which of them it is.
+    const plain = plainCode(read.snap.printing!.code);
+    const agreeing = this.recent.filter((x) => x.read?.snap.printing && plainCode(x.read.snap.printing.code) === plain && !x.read.snap.partial);
     const filters = new Set(agreeing.map((x) => filterOf(x.read!.bin)));
     return agreeing.length >= this.t.readsToLock && filters.size >= 2 ? '2 of 3' : null;
   }
@@ -1178,8 +1198,16 @@ export class ScanDecider {
    * from the last 5 s. Closest code first, then the better name. H-1280: a candidate that may not lock now (the last
    * card while it is in view, or its name while that is held, SCAN-028) is passed over, so it never hides the card
    * swapped in.
+   *
+   * H-1604: the name proves the card, not which of its prints. `settled`: the printing is known too (`settle`).
    */
-  private agreement(now: number): { p: ScanPrinting; d: number; read: CodeRead } | null {
+  private agreement(now: number): Agreement | null {
+    const found = this.nearestNamed(now);
+    if (!found) this.known = null;
+    return found && this.settle(found, now);
+  }
+
+  private nearestNamed(now: number): Omit<Agreement, 'settled'> | null {
     const ev = this.fresh(now);
     const names = new Map<string, number>();
     for (const e of ev) if (e.kind === 'name') for (const m of e.names) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
@@ -1193,6 +1221,51 @@ export class ScanDecider {
         const key = c.d - s;
         if (!best || key < best.key) best = { key, p: c.p, d: c.d, read: e.read };
       }
+    }
+    return best;
+  }
+
+  /**
+   * SCAN-025 (H-1604, *default, proposed*): which print of a card known by code and name. An added character read in its code
+   * (`UNL 113a/219`, or a digit in its place, `UNL 1132/219`) is the `a` or `*` print. A code without one is the plain print when
+   * the read was sure, or both filters read it so; else the reader may have missed the character: the reads go on, for
+   * `printWaitMs` at most. Then it is the plain print if a read had exactly its number; if none had ('OGN 2022'), the app asks.
+   * A card without such a print needs no more than the one read.
+   */
+  private settle(found: Omit<Agreement, 'settled'>, now: number): Agreement {
+    const other = this.otherPrint(found.p);
+    if (!other) return { ...found, settled: true };
+    const plain = plainCode(found.p.code);
+    if (this.known?.plain !== plain) this.known = { plain, since: now };
+    const added = this.addedPrint(found.p, now);
+    if (added) return { ...added, settled: true };
+    const filters = new Set(this.fresh(now).flatMap((e) => (e.kind === 'code' && e.codes[0].p === found.p && e.codes[0].d <= this.t.exactDist ? [filterOf(e.read.bin)] : [])));
+    const waited = now - this.known.since >= this.t.printWaitMs;
+    return { ...found, settled: this.sure(found.read) || filters.size > 1 || (waited && filters.size > 0), ask: waited };
+  }
+
+  /** H-1604: the other print of the same number: the plain one of an `a` or `*` print, or the reverse. At most one exists. */
+  private otherPrint(p: ScanPrinting): ScanPrinting | undefined {
+    const plain = plainCode(p.code);
+    return this.printingsOf(p.cardKey).find((x) => x.code !== p.code && plainCode(x.code) === plain);
+  }
+
+  /**
+   * H-1604: the `a` or `*` print of `p`'s number, when a read of the last 5 s showed it: its number has a character more, and it
+   * is at least as near to that print as to the plain one. The nearest such read.
+   */
+  private addedPrint(p: ScanPrinting, now: number): Omit<Agreement, 'settled'> | null {
+    const other = this.otherPrint(p);
+    if (!other) return null;
+    const [plain, added] = other.code === plainCode(p.code) ? [other, p] : [p, other];
+    const number = plain.code.replace(/\/.*/, '');
+    let best: Omit<Agreement, 'settled'> | null = null;
+    for (const e of this.fresh(now)) {
+      if (e.kind !== 'code' || !hasAddedCharacter(e.read.snap.parsed, plain.code)) continue;
+      const dist = (x: ScanPrinting) => e.codes.find((c) => c.p === x)?.d ?? Infinity;
+      // The plain number and one more ('UNL-1132'): as near to both, also when others as near cut this print off the near codes.
+      const d = e.read.snap.parsed!.code.startsWith(number) ? Math.min(dist(added), dist(plain)) : dist(added) <= dist(plain) ? dist(added) : Infinity;
+      if (d < (best?.d ?? Infinity)) best = { p: added, d, read: e.read };
     }
     return best;
   }
@@ -1217,8 +1290,7 @@ export class ScanDecider {
   }
 
   /** SCAN-052 (c): the card it most likely is, its printings, the other cards whose codes start the same way, and names read. */
-  private partialPicker(read: CodeRead, now: number): PickerRequest {
-    const best = read.snap.printing!;
+  private partialPicker(read: CodeRead, now: number, best = read.snap.printing!): PickerRequest {
     const near = read.snap.top.filter((t) => t.dist <= this.t.maxDist).map((t) => t.printing);
     const names = this.fresh(now).flatMap((e) => (e.kind === 'name' ? e.names.map((m) => m.card.printings) : []));
     const options = optionList(best, [near, ...near.map((p) => this.printingsOf(p.cardKey)), ...names], this.printingsOf);
@@ -1312,8 +1384,8 @@ export class ScanDecider {
    * SCAN-027: the name check after a lock by SCAN-021 or SCAN-022. Confirmed (0.7 or more for the locked card): nothing.
    * Another card or no name, and the lock was not a confident exact code: the picker, which waits the scan. A confident
    * exact code is questioned only by a clearly different name (0.4.0, RJ Q25: "Yes, open picker"; "clearly" is *default,
-   * proposed*): a strong name (0.8 or more) of another card, and its own name under 0.7 in every read of the check. A lock
-   * that is no longer the one on screen (its pause ended, another came, or scanning was paused, SCAN-131) asks nothing.
+   * proposed*): a strong name (0.8 or more) of another card, and its own name under 0.7 in every read of the check. It still
+   * asks when the countdown is over, but not once a newer card was added, or while a picker is open (SCAN-131).
    * `reads`: the check's reads in order (the adaptive one, and the Otsu one when the first did not confirm).
    */
   checkName(lock: Lock, reads: NameRead | string | readonly NameRead[], nameIndex?: NameIndex): PickerRequest | null {

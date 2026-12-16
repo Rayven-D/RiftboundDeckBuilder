@@ -108,6 +108,24 @@ export function editDistance(a: string, b: string): number {
   return prev[n];
 }
 
+/**
+ * H-1604: the printed code without the `a` or `*` after its number: an alt art or signed card and its plain print share it
+ * ('UNL-113a/219' and 'UNL-113/219', 'RAD-R01a' and 'RAD-R01').
+ */
+export function plainCode(code: string): string {
+  return code.replace(/[a*](?=\/|$)/i, '');
+}
+
+/**
+ * H-1604: the read's number has one character more than `plain`'s. The reader often takes the small `a` for a digit
+ * ('UNL 1132/219'), but reads no extra one on a plain card. Without a slash only an `a` or `*` counts: a digit may be the slash
+ * or the size run into the number ('RAD 1144', 'SFD 230221').
+ */
+export function hasAddedCharacter(read: ParsedCode | null, plain: string): boolean {
+  const number = /-([^/]+)/.exec(plain)?.[1];
+  return !!read && !!number && read.num.length === number.length + 1 && (read.slash || /[A*]$/.test(read.num));
+}
+
 /** One entry of the code index: a printing, its code upper-cased, and the code without "/size". */
 export interface CodeIndexEntry {
   readonly p: ScanPrinting;

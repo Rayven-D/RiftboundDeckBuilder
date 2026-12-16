@@ -744,3 +744,88 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
     expect(bad).toEqual([]);
   }, 60_000);
 });
+
+describe('SCAN-025 (H-1604) the name proves the card, the code proves the printing', () => {
+  const NAME = printing('UNL-113/219').name.replace(', ', '\n');
+  /** A card known by name; then code reads `[text, filter, confidence, ms after the name]`: each one's lock or picker. */
+  const reads = (d: ScanDecider, name: string, ...codes: [text: string, bin: 'adapt' | 'otsu', confidence: number, ms: number][]) => {
+    expect(d.handle(tick(null, name), 0).kind).toBe('idle');
+    return codes.map(([text, bin, confidence, ms]) => {
+      const r = d.handle({ code: codeRead(text, confidence, 'up', bin) }, ms);
+      return lockOf(r) ?? (pickerOf(r) ? 'asks' : null);
+    });
+  };
+
+  it('the `a` read as a digit: UNL 1132/219 and the name add UNL-113a/219 at once, never UNL-113/219', () => {
+    for (const text of ['UNL 1132/219', 'UNL 1133/219', 'UNL 1134/219', 'UNL 113a/219', 'UNL 113a', 'UNL 1132/2']) expect(reads(decider(), NAME, [text, 'adapt', 18, 500])).toEqual(['UNL-113a/219']);
+    // The `*` too.
+    expect(reads(decider(), printing('UNL-227/219').name.replace(', ', '\n'), ['UNL 2277/219', 'adapt', 18, 500])).toEqual(['UNL-227*/219']);
+  });
+
+  it('without a slash a digit more proves nothing (RAD 114/167 was read RAD 1144, SFD 230/221 was read SFD 230221): the reads go on, a read of the number itself settles it', () => {
+    const riven = printing('RAD-114/167').name.replace(', ', '\n');
+    expect(reads(decider(), riven, ['RAD 1144', 'otsu', 54, 500], ['RAD 114/167', 'adapt', 73, 1000])).toEqual([null, 'RAD-114/167']);
+    expect(reads(decider(), printing('SFD-230/221').name.replace(', ', '\n'), ['SFD 230221', 'adapt', 51, 500])).toEqual([null]);
+  });
+
+  it('when no read had the number itself for 3 s, the app asks, the plain card first and the alt art among the options', () => {
+    const d = decider();
+    const ms = 500 + T.printWaitMs;
+    expect(reads(d, printing('OGN-202/298').name.replace(', ', '\n'), ['OGN 2022', 'adapt', 48, 500], ['OGN 2022', 'adapt', 48, ms - 1])).toEqual([null, null]);
+    const p = pickerOf(d.handle(tick(codeRead('OGN 2022', 48)), ms))!;
+    expect([p.mode, p.best.code, p.options[0].code, p.reason]).toEqual(['partial', 'OGN-202/298', 'OGN-202a/298', 'Only part of the code was readable (OGN 2022). Tap the right card.']);
+  });
+
+  it('an unsure read without the `a` waits; the second read settles it: the same in the other filter is the plain card, one with the `a` is the alt art', () => {
+    expect(reads(decider(), NAME, ['UNL 113/219', 'adapt', 45, 500], ['UNL 113/219', 'otsu', 45, 1000])).toEqual([null, 'UNL-113/219']);
+    expect(reads(decider(), NAME, ['UNL 113/219', 'adapt', 45, 500], ['UNL 113a/219', 'otsu', 20, 1000])).toEqual([null, 'UNL-113a/219']);
+    expect(reads(decider(), NAME, ['UNL 113/219', 'adapt', 45, 500], ['UNL 1132/219', 'otsu', 20, 1000])).toEqual([null, 'UNL-113a/219']);
+  });
+
+  it('the same filter again proves nothing more; after 3 s the plain card is added, with no question', () => {
+    const ms = 500 + T.printWaitMs;
+    expect(
+      reads(decider(), NAME, ['UNL 113/219', 'adapt', 45, 500], ['UNL 113/219', 'adapt', 45, 1500], ['UNL 113/219', 'adapt', 45, ms - 1], ['UNL 113/219', 'adapt', 45, ms]),
+    ).toEqual([null, null, null, 'UNL-113/219']);
+  });
+
+  it('no delay for a sure read of a card with an alt art, or for any read of a card without one', () => {
+    expect(reads(decider(), NAME, ['UNL 113/219', 'adapt', 60, 500])).toEqual(['UNL-113/219']);
+    expect(reads(decider(), A.name, ['OGN 247/298', 'adapt', 10, 500])).toEqual([A.code]);
+    // Nor for part of its code, or another print with another number.
+    expect(reads(decider(), A.name, ['OGN 247', 'adapt', 10, 500])).toEqual([A.code]);
+  });
+
+  it('without a name: an `a` read in the last 5 s also counts for a later read that misses it (sure, or the second of two)', () => {
+    const codes = (...list: [string, number, 'adapt' | 'otsu', number][]) => {
+      const d = decider();
+      return list.map(([text, confidence, bin, ms]) => lockOf(d.handle(tick(codeRead(text, confidence, 'up', bin)), ms)));
+    };
+    expect(codes(['VEN 063a/166', 30, 'adapt', 0], ['VEN 063/166', 68, 'adapt', 500])).toEqual([null, 'VEN-063a/166']);
+    expect(codes(['VEN 063a/166', 30, 'adapt', 0], ['VEN 063/166', 40, 'otsu', 500])).toEqual([null, 'VEN-063a/166']);
+    expect(codes(['VEN 063/166', 68, 'adapt', 0])).toEqual(['VEN-063/166']);
+    expect(codes(['VEN 063a/166', 30, 'adapt', 0], ['VEN 063/166', 68, 'adapt', T.evidenceMs + 1])).toEqual([null, 'VEN-063/166']);
+  });
+
+  it('laid on another card: the hold and its notice end at once, the printing follows with the next read', () => {
+    const d = locked(A);
+    d.checkStarted(10_000);
+    d.noteName(nameRead(NAME), 10_000, 10_000, C.pic);
+    d.handle({ code: undefined }, 10_000);
+    const r = check(d, 10_500, { code: codeRead('UNL 113/219', 45) }, C.pic);
+    expect(d.isHeld).toBe(false);
+    expect(r).toEqual({ kind: 'idle', status: 'reading' });
+    expect(lockOf(d.handle(tick(codeRead('UNL 113a/219', 20)), 11_000))).toBe('UNL-113a/219');
+  });
+
+  it('an alt art on its own plain card, and the reverse: sure reads of the new code, in a row, add it', () => {
+    for (const [under, top] of [
+      ['UNL-113/219', 'UNL-113a/219'],
+      ['UNL-113a/219', 'UNL-113/219'],
+    ]) {
+      const d = locked({ code: under, name: NAME, pic: A.pic });
+      const both = [10_000, 11_000].map((t) => lockOf(check(d, t, { code: codeRead(top, 90) }, B.pic)));
+      expect(both).toEqual([null, top]);
+    }
+  });
+});

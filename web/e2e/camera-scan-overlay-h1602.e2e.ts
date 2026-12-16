@@ -198,4 +198,13 @@ test.describe('SPEC-020 SCAN-157 the card list is an overlay (H-1602)', () => {
     await expect(notRight).toBeVisible();
     await expect(kept).toBeHidden();
   });
+
+  test('AC 159 / SCAN-157 (e) (390): Start over has the focus when a card is added: the focus moves to the list button, and the kept banner goes from over "Not right?"', async ({ page }) => {
+    await openScan(page, SIZES[0].size, 3);
+    await screen(page).locator('.start-over').focus();
+    await lock(page, 3);
+    await expect(screen(page).locator('.not-right')).toBeVisible();
+    await expect(screen(page).locator('.kept')).toBeHidden();
+    await expect(toggle(page)).toBeFocused();
+  });
 });
