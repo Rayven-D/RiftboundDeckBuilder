@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.85
+version: 1.86
 ---
 # API Contracts
 
@@ -1651,7 +1651,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.4.0 SCAN-001…132; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569)
+## Camera card scan (as built: SPEC-020 0.4.1 SCAN-001…132, 150…157; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1689,19 +1689,16 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
   `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
-  `restoreLine(list, line, index)`: Undo brings back only that row.
+  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row.
 - **When the last card has left (SCAN-028, H-1271 to H-1273):** `ScanDecider` keeps the last card (locked, chosen, or
-  skipped in the picker) until 0.8 s of soft frames, or 3 code reads in a row over 0.8 s without its code and no name read
-  of it (`goneReads`, `goneMs`). Its name alone, or a partial code with its name, brings it back only after soft frames or
+  skipped in the picker) until 0.8 s of soft frames that do not show it (v1.86, SCAN-156: see "Cards scanned as a pile"), or 3 code reads in a row over 0.8 s without its code and no name read
+  of it (`goneReads`, `goneMs`). Since v1.86 the same card counts again only with its name too (SCAN-152), so missing codes alone never add a copy. Its name alone, or a partial code with its name, brings it back only after soft frames or
   3 such reads of another card; until it has left, another card's name or partial code opens no picker. `ScanLoop` compares the guide box (in stream pixels) before and after every read; a move
   over 1 % of its height (`guideSlack`) calls `ScanDecider.guideMoved(now)`: reads made before are dropped and nothing
   counts as leaving for 1.5 s (`layoutSettleMs`). Replaces `holdGaps(until)`. `PickerRequest.otherName?`: the other card a
   name check read.
   H-1276 (0.2.11): while the last card is in view, another card locks by SCAN-021 only on 2 sure code reads in a row and
-  not when a name read of the last 3 s named the last card and not it (SCAN-025 code + name still locks); `ScanLoop` does
-  not re-learn its tracked crop or band binarisation from a read of another card then. (Corrected in v1.77, H-1279: the
-  tight crop only gets a miss, so the next preferred read is usually the band, but a band read of the held card re-learns
-  the crop and the read after it can be the same tight crop again; what guards the lock is the row rule below.)
+  not when a name read of the last 5 s (3 s before v1.86) named the last card and not it (SCAN-025 code + name still locks).
   H-1278 to H-1280 (0.2.11, v1.77): "2 code reads in a row" counts **every** code read `noteCode` sees, in the order they
   finish (`ScanDecider.sureRow`), not only the read a tick decides on: any code read between two sure reads of another card
   (of the last card, unsure, or of nothing) breaks the row. When the last card counts as having left (its code, or its
@@ -1723,16 +1720,17 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     busy)`, `started(now)`): sharp time without a lock counts from one sharp check to the next; past `restAfterMs` one read
     at a time, a new one at most every `restGapMs`.
   - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
-    **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
-    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
+    **held** (`isHeld`): `readsAllowed()` (the burst) is false, and the held card's light checks run instead (v1.86,
+    SCAN-150, below; before, no text was read). `heldStatus()` = 'paused' in the pause, 'looking' while its picture is not
+    trusted (SCAN-153), else 'same-card'. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
     picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read) or a picker
     was opened for (kept through it and after the choice, H-1571); without one, the first sharp check; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
     (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
     `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
     counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
-    `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames or `interrupted(now)`
+    `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames that show something else, or `interrupted(now)`
     (SCAN-115). Guard: after a swap, a lock of the held card's own printing, or a picker for its name, is "back" instead
-    (never a second copy). A card that left in the pause (soft 0.8 s) and a sharp picture again also starts the reads.
+    (never a second copy; v1.86: its code and name together, or its name; its code alone only as SCAN-153's fallback). A card that left in the pause and a sharp picture again also starts the reads.
     The guide box moving (`guideMoved`) retakes the references after the 1.5 s settle. After a warm-up the reads run and
     reading the held card's code holds it again. `needsPicture()`: held, a swap that may come back, a rest, or any pause.
     `readSlots(now, free, busy)` = reads that may start now; `pace` is the `ReadPace`. `hold = false` keeps the pre-0.3.0
@@ -1752,17 +1750,57 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
     a loop left waiting on a frame never runs beside the next one.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, otherAbove: 25,
-    backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
-    (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+    backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`.
+- **Cards scanned as a pile (SCAN-150 to SCAN-156, H-1600, v1.86):** no new storage, request or string. Every number is
+  *default, proposed*.
+  - **Checks while a card is held (SCAN-150), `ScanDecider`:** `checkDue(now)` (a check may start), `checkStarted(now)`,
+    `checkDone(now)` (sets the next one's time), `heldFound` (the check that just ran found the held card), `doubts` (checks
+    in a row that did not). One worker, one read at a time: the first 0.3 s after the lock, one a second for 10 s, then one
+    every 3 s. The next follows at once after a check that missed, while the picture is not trusted, or within 2 s of a
+    picture difference over 12; after 6 misses in a row, one a second. The countdown does not stop them; what SCAN-115
+    names does.
+  - **Another card ends the hold (SCAN-151), whatever the picture says:** its code and name together, its full code sure on
+    2 code reads in a row, or its strong name (0.8; the hold ends, nothing is added by it). In the pause the lock waits for
+    the countdown. `cardChanged`: another card was seen on the held one, so the notice goes at once (SCAN-154).
+  - **The pile (SCAN-152):** `inPile(p)` = one of the last 12 cards added. Its code locks only together with its own name
+    (`agreement`). Another pile card's code, sure 3 times with no name read and 6 s without a lock, opens the picker (`mode:
+    'confirm'`, that card as the best guess, reason `confirmNone`); it is never added by itself. `snapOnTop(text, o, index,
+    old, held)` = `snapFor`, but lines with pile codes give way to another code in the same text, and among pile codes the
+    held card's own (`isHeldCard`) wins.
+  - **Trust (SCAN-153):** a guide box move retakes the reference untrusted. The held card's own name confirms it, or its own
+    code alone 3 times over 4 s with no name read; while it is held, that fallback also waits for 10 checks in a row that
+    found nothing else (`held.searched`, builder's choice), because its code may peek out from under a new card.
+  - **After a swap (SCAN-155):** the burst waits until the picture stands still (under 8 from the one before, twice in a
+    row), 1 s at most. A code and a name combine over 5 s; a name alone asks after 6 s without a lock.
+  - **Blur (SCAN-156):** `Tick` `{ soft: true, pic? }` carries the soft frame's picture while a card is in question; 0.8 s of
+    blur is the card leaving only if those frames differ from it by over 25, 3 in a row (or there is no picture). With no reference picture yet (the guide box just moved), only frames with hardly any
+    detail (`detailOf` in `scan-watch.ts` under `SCAN_TUNING.emptyBelow`, 3 in a row: an empty table) count as the card leaving.
+  - **`JobPlanner` (`scan-jobs.ts`; replaces `plan(PlanInput)`):** `Job { kind: 'band' | 'name', o, bin }`, always the whole
+    code band or name area of one direction; `Seen { o, bin }` = where something was read (`ScanDecider.seen()`).
+    `next(n, pref, seen)`: the next `n` reads of a card not locked yet: the code in every direction (adaptive), then the names
+    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest.
+    `check(o, seen, doubts)`: a held card's one read: its name and its code in turn, each with the filter that last found it
+    (`found(job)`); after a miss the other of the two, then every direction; with `seen`, that place first. `reset(read?)`:
+    another card; `read` = how the code of a card just added was read; `back()`: the held card came back, checked as before.
+    The lock's name check tells it which filter read the name (`found`), so the checks read it that way too.
+  - **The list is an overlay (SCAN-157, H-1602):** on a phone the stage keeps room for the closed tray only (`--tray-row`), and
+    the open list lies over it (`--tray-max`, worked out in `scan-screen.scss` from the sizes the guide box uses), so opening,
+    filling or closing the list never calls `guideMoved`; a resized window or a turned phone still does.
+  - **Gone:** the tracked spot and its tight reads (`Tracked`, `CropInfo`, `tightFraction`, `canvasBoxToStream`,
+    `ScanLoop.resetTracking`), `PlanInput`, `CodeRead.how`, `nameDue()`, and `nameAfterMs`, `tightMissLimit`, `tightPad`.
+    `scan-reader.ts` `readCode(image)` always reads sparse text and returns `lines` (empty, never null) without boxes.
+  - **`SCAN_TUNING`:** `held: { firstMs: 300, everyMs: 1000, slowAfterMs: 10_000, slowMs: 3000, doubts: 6, stirAbove: 12,
+    stirMs: 2000, pile: 12, ownReads: 3, ownMs: 4000, searched: 10, stillBelow: 8, stillChecks: 2, settleMs: 1000 }`,
+    `evidenceMs: 5000` (was 3000), `namePickerMs: 6000`, `readTimeoutMs: 8000` (a read that takes longer counts as one that
+    found nothing). The reading areas (`crops`, `landscapeCrops`) are unchanged.
 - **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
-  binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
+  binarisation the read was made with (its job's `bin`).
   `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
   needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
   lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
   the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
-  A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
-  returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
-  B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
+  A late read (H-1563) counts as any other. In the rest (SCAN-113 (c), Open question 34 (d)) the loop
+  takes one job at a time from `JobPlanner.next`, so its order brings both filters (v1.86). The e2e scan log (`installScanLog`) records each read's `bin`.
 - **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-132, RJ Q24 to Q35, H-1569, v1.85):** no new storage,
   request or read; `SCAN_TUNING.pauseMs` is 3000 (RJ Q27).
   - `scan-strip.ts` (pure): `AddedOrder` = the printing ids added on this opening, the newest last (memory only).
@@ -2083,3 +2121,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
   picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
   picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
+- v1.86 (2026-12-16, H-1600, H-1602): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.1 (SCAN-001…132, 150…157):
+  cards scanned as a pile. A held card is read at a light pace (`checkDue`, `checkStarted`, `checkDone`), the codes of the
+  last 12 cards count only with their own name (`inPile`, `snapOnTop`), blur alone is not the card leaving, the new
+  `JobPlanner` (`next`, `check`, `found`, `reset`, `back`), `detailOf`, `SCAN_TUNING.held`, `namePickerMs`, `readTimeoutMs`; the tracked spot, the tight
+  read and `tightPad` are gone.
