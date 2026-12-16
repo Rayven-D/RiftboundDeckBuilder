@@ -12,7 +12,7 @@
  * in two digits of a 5 px code are the same picture to the check), and since H-1569 blocks of art above its name, too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
  */
-import type { Page, TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 export interface FakeCard {
   /** The printed code, e.g. 'OGN • 247/298'; null prints none (a name-only card). */
@@ -495,6 +495,24 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
     },
     [since, until] as const,
   );
+}
+
+/**
+ * SCAN-150: from `from` to `to` (page clock) the only reads are the light checks of a card held since `heldAt`: at least one,
+ * never two in flight, at most one a second for 10 s, then one every 3 s. A check that misses is followed at once by the next, at
+ * most 6 in a row: `unread` 'half': the reader can't read this card's name (or its code), so every other check misses (half as
+ * many again); 'all': neither, so after the 6 it is one a second throughout. Returns their starts.
+ */
+export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all' } = {}): Promise<number[]> {
+  const { starts, maxInFlight } = await readerCalls(page, from, to);
+  const slowFrom = Math.min(to, Math.max(from, heldAt + 10_000));
+  const fast = slowFrom > from ? Math.floor((slowFrom - from) / 1000) + 1 : 0;
+  const slow = to > slowFrom ? Math.floor((to - slowFrom) / 3000) + 1 : 0;
+  const most = o.unread === 'all' ? Math.floor((to - from) / 1000) + 1 + 6 : Math.ceil((fast + slow) * (o.unread ? 1.5 : 1));
+  expect(starts.length, 'SCAN-150: the checks go on').toBeGreaterThan(0);
+  expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most);
+  expect(maxInFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
+  return starts;
 }
 
 /** The page's clock (ms), to time windows against the counters. */

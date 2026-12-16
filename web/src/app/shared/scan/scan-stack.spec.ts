@@ -3,7 +3,7 @@
  * to 156), and AC 158: a seeded random run of piles in which no card may stay stuck. The fake-camera run is
  * `e2e/camera-scan-stack-h1600.e2e.ts`.
  */
-import { ScanDecider, snapOnTop, type CodeRead, type Decision, type Tick } from './scan-decider';
+import { ScanDecider, snapOnTop, type CodeRead, type Decision, type Lock, type Tick } from './scan-decider';
 import { JobPlanner, type Job } from './scan-jobs';
 import { ScanLoop } from './scan-loop';
 import { SCAN_TUNING } from './scan-tuning';
@@ -499,6 +499,36 @@ describe('SPEC-020 0.4.1 after a swap (SCAN-155)', () => {
   });
 });
 
+describe('SPEC-020 0.4.1 the held card is checked as its lock\'s name check read it (SCAN-150)', () => {
+  /** The loop's own name check, with a reader that answers `adapt` and `otsu`; what the next two checks read. */
+  const afterNameCheck = async (adapt: string, otsu: string, held = true) => {
+    const planner = new JobPlanner();
+    const d = locked(C);
+    const r = { printing: printing(C.code), orient: 'up', rule: 'exact code' } as unknown as Lock;
+    if (!held) d.scanAnyway(10_000);
+    const self = {
+      running: true,
+      checks: 0,
+      nameCanvas: 'adapt',
+      nameCanvasOtsu: 'otsu',
+      names: realScan().names,
+      decider: d,
+      planner,
+      host: { nameChecked: () => undefined, picker: () => undefined },
+      acquire: async () => ({ busy: true, ocr: { readName: async (c: string) => ({ text: c === 'adapt' ? adapt : otsu }) } }),
+    };
+    await (ScanLoop.prototype as unknown as { checkName(this: object, l: Lock): Promise<void> }).checkName.call(self, r);
+    return [0, 0].map(() => planner.check('up', null, 0)).map((j) => `${j.kind} ${j.bin}`);
+  };
+
+  it('AC 94, AC 150 / SCAN-150 a name only the Otsu copy reads: the checks read it in that filter; else, or once it is not held, as before', async () => {
+    expect(await afterNameCheck('on HIONIS.', C.name)).toEqual(['name otsu', 'band adapt']);
+    expect(await afterNameCheck(C.name, C.name)).toEqual(['name adapt', 'band adapt']);
+    expect(await afterNameCheck('', '')).toEqual(['name adapt', 'band adapt']);
+    expect(await afterNameCheck('', C.name, false)).toEqual(['name adapt', 'band adapt']);
+  });
+});
+
 describe('SPEC-020 0.4.1 blur alone is not the card leaving (SCAN-156)', () => {
   const TABLE: Picture = { w: T.picture.w, h: T.picture.h, g: new Uint8Array(T.picture.w * T.picture.h).fill(122) };
   const soft = (d: ScanDecider, pic: Picture, from: number, ms: number) => {
@@ -530,6 +560,16 @@ describe('SPEC-020 0.4.1 blur alone is not the card leaving (SCAN-156)', () => {
     soft(d, A.pic, 10_066, 4000);
     expect(d.isHeld).toBe(true);
     expect(check(d, 14_200, { name: A.name, code: sure(A) }, A.pic).kind).toBe('idle');
+  });
+
+  it('AC 156, AC 58 / SCAN-156 taken away as the guide box moves (no reference yet): an empty table ends the hold, and the card shown again counts', () => {
+    const d = locked(A);
+    d.guideMoved(10_000);
+    soft(d, TABLE, 10_050, 2100); // the 1.5 s settle, and under 0.8 s of the empty table after it
+    expect(d.isHeld).toBe(true);
+    soft(d, TABLE, 12_216, 300);
+    expect(d.isHeld).toBe(false);
+    expect(lockOf(d.handle(tick(sure(A), A.name), 13_500))).toBe(A.code);
   });
 
   it('AC 156 / SCAN-156, SCAN-112 (d) a card that waits for the countdown still waits after a blur; a blurred empty table drops it', () => {

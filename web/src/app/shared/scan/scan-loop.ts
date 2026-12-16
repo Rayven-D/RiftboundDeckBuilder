@@ -359,9 +359,11 @@ export class ScanLoop {
     }
     // SCAN-111, SCAN-112: another picture starts the reads; the held card back stops them. Reads running count for nothing.
     const pic = boxPicture(video, cropRect(g, WHOLE, vw, vh), this.pictureCanvas);
-    if (pic && d.picture(pic, now)) {
+    const seen = pic && d.picture(pic, now);
+    if (seen) {
       this.dropReads();
-      this.planner.reset();
+      if (seen === 'back') this.planner.back();
+      else this.planner.reset();
       // SCAN-154: the notice goes with the card, not with the next read.
       if (d.cardChanged) this.emit({ kind: 'idle', status: d.phase === 'paused' ? 'paused' : 'looking' }, g);
     }
@@ -530,10 +532,16 @@ export class ScanLoop {
             .readName(canvas)
             .then((r): NameRead => ({ text: r.text, matches: matchNames(r.text, this.names) }))
             .catch(() => null);
-        for (const canvas of [this.nameCanvas, this.nameCanvasOtsu]) {
-          if (!wanted() || reads.some((r) => this.decider.nameConfirms(lock, r))) break;
-          const read = await readOf(canvas);
-          if (read) reads.push(read);
+        for (const bin of ['adapt', 'otsu'] as const) {
+          if (!wanted()) break;
+          const read = await readOf(bin === 'adapt' ? this.nameCanvas : this.nameCanvasOtsu);
+          if (!read) continue;
+          reads.push(read);
+          if (this.decider.nameConfirms(lock, read)) {
+            // SCAN-150: the held card's own checks read its name the same way.
+            if (this.decider.isHeldCard(lock.printing)) this.planner.found({ kind: 'name', o: lock.orient, bin });
+            break;
+          }
         }
       } finally {
         slot.busy = false;

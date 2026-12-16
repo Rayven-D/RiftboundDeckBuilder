@@ -123,13 +123,6 @@ export const SCAN_TUNING = {
   },
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
-  /**
-   * SCAN-032, SCAN-100 tracking: the tracked spot is padded by this many text heights above and below (the spike's 0.4
-   * until H-1564). A card that moved further than the padding since the spot was found has its digits cut, and a cut
-   * "265" reads as a sure "200" (AC 61). Fake camera, 1800 reads a value with the card moving up to 2 % of the box, sure
-   * reads of a wrong code: 0.4: 13, 0.6: 9, 0.8: 1, 1: 0. From 1.2 on one print misreads the other way ("266").
-   */
-  tightPad: 1,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
   /**
@@ -142,6 +135,12 @@ export const SCAN_TUNING = {
    * over 12: it missed 209 of the swaps and saw another card in 715 of the runs, mostly a change of light.
    */
   picture: { w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 },
+  /**
+   * SCAN-156 (H-1600): with no picture of the card to compare with (the guide box just moved), a soft frame with less detail
+   * (`detailOf`) than this shows no card. Measured on 50 card images: out of focus by up to 48 px at least 0.46, 64 px 0.37;
+   * a plain table 0.01, wood at most 0.32.
+   */
+  emptyBelow: 0.3,
   /**
    * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
    * one at a time, a new one at most every `restGapMs`.

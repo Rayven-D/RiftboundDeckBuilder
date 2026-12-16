@@ -35,7 +35,7 @@ const list = (page: Page): Promise<string[]> =>
     return lines.map((l) => `${l.p} x${l.n}`).sort();
   }, KEPT_KEY);
 
-async function openScan(page: Page, o: { open?: boolean; shake?: number; kept?: { p: string; n: number }[] } = {}): Promise<void> {
+async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; kept?: { p: string; n: number }[] } = {}): Promise<void> {
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true, shake: o.shake ?? 0 });
@@ -48,7 +48,7 @@ async function openScan(page: Page, o: { open?: boolean; shake?: number; kept?: 
       if (pills.at(-1)?.v !== v) pills.push({ t: performance.now(), v });
     }, 10);
   });
-  await page.setViewportSize(PHONE);
+  await page.setViewportSize(o.size ?? PHONE);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
   await page.goto('/collection');
@@ -110,6 +110,33 @@ const PILE: readonly (readonly [card: FakeCard, afterMs: number])[] = [
   [MISTRESS, 6000],
 ];
 
+/** AC 157: 20 cards, units (U) and Battlefields (B) in every pairing, each laid this long after the last one was added. */
+const unit = (code: string, name: string): FakeCard => ({ code, name: [name] });
+const field = (code: string, name: string, turn: 'cw' | 'ccw'): FakeCard => ({ code, name: [name], turn });
+const PILE_20: readonly (readonly [card: FakeCard, afterMs: number])[] = [
+  [KAISA, 0],
+  [unit('VEN • 055/166', 'Applied Researchers'), 400], // U on U, in the countdown
+  [ALTAR, 1000], // B on U
+  [field('OGN • 277/298', 'Back-Alley Bar', 'cw'), 1600], // B on B
+  [VIKTOR, 2200], // U on B
+  [unit('RAD • 080/167', 'Bloodscent Swarm'), 3500], // after the countdown
+  [GROVE, 5000],
+  [field('OGN • 288/298', 'Startipped Peak', 'cw'), 3500],
+  [unit('OGN • 015/298', 'Captain Farron'), 4500],
+  [unit('UNL • 102/219', 'Crowd Favorite'), 600],
+  [unit('RAD • 125/167', 'Dune Devourer'), 1400],
+  [TOMB, 2600],
+  [unit('OGN • 059/298', 'Eclipse Herald'), 800],
+  [HILLOCK, 1800],
+  [field('OGN • 293/298', 'The Grand Plaza', 'ccw'), 400],
+  [unit('SFD • 137/221', 'Harpoon Squad'), 10_000], // one long wait
+  [unit('OGN • 070/298', 'Mageseeker Warden'), 1200],
+  [field('OGN • 284/298', 'Obelisk of Power', 'cw'), 4000],
+  [unit('VEN • 006/166', 'Oasis Raider'), 2000],
+  [MISTRESS, 2800],
+];
+const sheetOf = (page: Page) => page.getByRole('dialog', { name: 'Is this the right card?' });
+
 test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
   for (const shake of [0, 0.01])
     for (const open of [false, true])
@@ -135,6 +162,57 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
         await page.waitForTimeout(5000); // the last one lies there
         expect(await list(page)).toEqual([...lines].sort());
       });
+
+  for (const [size, open] of [
+    [PHONE, false],
+    [{ width: 360, height: 640 }, false],
+    [{ width: 320, height: 640 }, false],
+    [PHONE, true],
+  ] as const)
+    test(`AC 157 / SCAN-150 to SCAN-156 (${size.width} x ${size.height}, on a stand, the list ${open ? 'open' : 'closed'}): a pile of 20 cards, laid in the countdown and after it: at most 2 missed, none added wrongly, none twice`, async ({ page }) => {
+      test.setTimeout(420_000);
+      await openScan(page, { size, open });
+      const missed: string[] = [];
+      const miss = (c: FakeCard, why: string) => void missed.push(`${lineOf(c)}: ${why}`);
+      let under: FakeCard | null = null;
+      let t0 = 0;
+      for (const [card, after] of PILE_20) {
+        await until(page, t0 + after);
+        // The name check of the card before may still ask: that card needed a press.
+        if (await sheetOf(page).count()) {
+          miss(under!, 'a question');
+          await sheetOf(page).getByRole('button', { name: 'Skip' }).click();
+          await expect(sheetOf(page)).toHaveCount(0);
+        }
+        const laid = await lay(page, card, under);
+        let got = '';
+        while (!got && (await pageNow(page)) - laid < 15_000) {
+          if ((await list(page)).includes(lineOf(card))) got = 'added';
+          else if (await sheetOf(page).count()) got = 'a question';
+          else await page.waitForTimeout(30);
+        }
+        if (got === 'added') t0 = await lastLock(page);
+        else {
+          miss(card, got || 'not added');
+          if (got) {
+            await sheetOf(page).getByRole('button', { name: 'Skip' }).click();
+            await expect(sheetOf(page)).toHaveCount(0);
+          }
+          t0 = await pageNow(page);
+        }
+        // SCAN-154: never "already scanned" over another card for longer than a check.
+        expect(await noticed(page, laid, t0), lineOf(card)).toBeLessThan(600);
+        under = card;
+      }
+      await page.waitForTimeout(5000); // the last one lies there
+      if (await sheetOf(page).count()) miss(under!, 'a question');
+      console.log(`AC 157 ${size.width}x${size.height} ${open ? 'open' : 'closed'}: ${missed.length} of 20 missed ${missed.join('; ')}`);
+      const lines = await list(page);
+      const placed = PILE_20.map(([c]) => lineOf(c));
+      expect(lines.filter((l) => !placed.includes(l)), 'a wrong card, or one added twice').toEqual([]);
+      expect(missed.length, missed.join('; ')).toBeLessThanOrEqual(2);
+      expect(lines.length).toBeGreaterThanOrEqual(18);
+    });
 
   test('AC 157 / SCAN-150, SCAN-151 a card laid on 10 s and 30 s after the last one was added is added by itself', async ({ page }) => {
     test.setTimeout(120_000);

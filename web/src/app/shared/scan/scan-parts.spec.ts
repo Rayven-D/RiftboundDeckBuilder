@@ -216,12 +216,12 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     expect(new Set(take(3, null, 'ccw'))).toEqual(new Set(take(3)));
   });
 
-  it('AC 155 / SCAN-031, SCAN-020, SCAN-022 one round reads the name in every direction and the code in both filters in every direction, upright in the third too', () => {
-    const round = take(10);
-    for (const o of ['up', 'cw', 'ccw']) for (const job of [`name ${o} adapt`, `band ${o} adapt`, `band ${o} otsu`]) expect(round).toContain(job);
+  it('AC 155 / SCAN-031, SCAN-020, SCAN-022 one round reads the code and the name of every direction in both filters, the upright code in the third too', () => {
+    const round = take(13);
+    for (const o of ['up', 'cw', 'ccw']) for (const job of [`name ${o} adapt`, `name ${o} otsu`, `band ${o} adapt`, `band ${o} otsu`]) expect(round).toContain(job);
     expect(round).toContain('band up flip');
-    expect(new Set(round).size).toBe(10);
-    expect(take(20).slice(10)).toEqual(round);
+    expect(new Set(round).size).toBe(13);
+    expect(take(26).slice(13)).toEqual(round);
   });
 
   it('AC 155 / SCAN-155 a direction that gave a code or name is read next: name, the other filter; then the others get their turn too (it may be a misread)', () => {
@@ -258,6 +258,20 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     p.reset();
     p.check('up', null, 0);
     expect(key(p.check('up', null, 0))).toBe('name up adapt'); // another card: from the start
+  });
+
+  it('AC 71, AC 150 / SCAN-150, SCAN-111 the held card back after a hand passed is checked with the filters that read it before; a card just added is not', () => {
+    const p = new JobPlanner();
+    p.reset({ kind: 'band', o: 'up', bin: 'otsu' });
+    const pace = () => [0, 0].map((d) => key(p.check('up', null, d)));
+    p.reset(); // another picture
+    p.back();
+    expect(pace()).toEqual(['name up adapt', 'band up otsu']);
+    p.reset();
+    p.reset({ kind: 'name', o: 'up', bin: 'adapt' }); // another card was added
+    p.reset();
+    p.back();
+    expect(pace()).toEqual(['name up adapt', 'band up adapt']);
   });
 
   it('AC 151 (b) / SCAN-151 another code read while a card is held: its name, then the same read again, wherever the search was', () => {

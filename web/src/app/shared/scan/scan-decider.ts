@@ -26,7 +26,7 @@ import type { ScanPrinting } from './scan-catalog';
 import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
 import { nameScore, snapCode, type CodeIndex, type NameMatch, type NameIndex, matchNames, type Snap } from './snap';
 import type { Seen } from './scan-jobs';
-import { PictureStreak, ReadPace, pictureDiff, type Picture } from './scan-watch';
+import { PictureStreak, ReadPace, detailOf, pictureDiff, type Picture } from './scan-watch';
 
 /** `warming` until camera, reader and card data are all ready (SCAN-018); nothing is read or locked then. */
 export type ScanPhase = 'warming' | 'scanning' | 'paused' | 'picker';
@@ -1060,10 +1060,10 @@ export class ScanDecider {
     this.another.reset();
     this.backAgain.reset();
     this.pace.pause();
-    // A held card with no reference yet (the guide box moved) stays: its text checks tell.
+    // A held card with no reference yet (the guide box moved) stays, unless the frames show no card at all.
     const card = this.pending ? this.pendingRef : this.held ? this.ref : this.firstRef;
     const unknown = !card && (this.held || !!this.pending);
-    const gone = !pic || (!unknown && (!card || this.blurOther.see(pictureDiff(pic, card) > this.t.picture.otherAbove)));
+    const gone = !pic || (card ? this.blurOther.see(pictureDiff(pic, card) > this.t.picture.otherAbove) : !unknown || this.blurOther.see(detailOf(pic) < this.t.emptyBelow));
     if (gone && now - this.softSince >= this.t.softGapMs) {
       this.settled();
       // SCAN-110 (b), SCAN-112 (d): the card has left: the hold ends, a waiting decision is dropped.

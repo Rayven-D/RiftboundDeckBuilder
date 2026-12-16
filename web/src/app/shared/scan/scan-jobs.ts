@@ -41,6 +41,10 @@ function unknownJobs(pref: Orientation): Job[] {
     { kind: 'band', o: b, bin: 'otsu' },
     { kind: 'band', o: c, bin: 'otsu' },
     { kind: 'band', o: a, bin: 'flip' },
+    // Some names only the other filter reads.
+    { kind: 'name', o: a, bin: 'otsu' },
+    { kind: 'name', o: b, bin: 'otsu' },
+    { kind: 'name', o: c, bin: 'otsu' },
   ];
 }
 
@@ -53,6 +57,8 @@ export class JobPlanner {
   /** SCAN-150: the held card's checks: their turn, the reads that found it, the step and cause of the search for another card. */
   private turn = 0;
   private good: Partial<Record<Job['kind'], Job>> = {};
+  /** The same of the card held before another was seen, should it come back. */
+  private before: Partial<Record<Job['kind'], Job>> = {};
   private searchStep = 0;
   private searchFor: string | null = null;
 
@@ -61,7 +67,18 @@ export class JobPlanner {
     this.step = 0;
     this.knownStep = 0;
     this.knownFor = null;
-    this.good = read ? { [read.kind]: read } : {};
+    this.before = { ...this.before, ...this.good };
+    this.good = {};
+    if (read) {
+      this.good = { [read.kind]: read };
+      this.before = {};
+    }
+  }
+
+  /** SCAN-111: the held card came back (a hand passed): it is checked as before. */
+  back(): void {
+    this.reset();
+    this.good = this.before;
   }
 
   /** The next `n` reads of a card not locked yet. `pref` is tried first; `seen`: where something was read. */

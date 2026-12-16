@@ -136,6 +136,18 @@ export function pictureDiff(a: Picture, b: Picture, shift: number = SCAN_TUNING.
   return best;
 }
 
+/** How much detail a picture has (0 to about 1), evened out as for `pictureDiff`. */
+export function detailOf(p: Picture): number {
+  const [d] = detailsOf(p);
+  let sum = 0;
+  let squares = 0;
+  for (const v of d) {
+    sum += v;
+    squares += v * v;
+  }
+  return (squares - (sum * sum) / d.length) / d.length;
+}
+
 /** SCAN-111: "another card" = more than `otherAbove` on `checks` checks in a row; "back" = under `backBelow` as often. */
 export class PictureStreak {
   private run = 0;
